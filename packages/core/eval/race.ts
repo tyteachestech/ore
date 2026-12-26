@@ -69,30 +69,30 @@ const exercise = (c: Case) => createHash("sha256").update(`${c.question}\n${c.mo
 /** An exercise with knowledge points of its own keeps them; the rest get theirs drawn from the model answer. */
 const needsPoints = (c: Case) => !c.rubric.some((p) => !avoids(p));
 
-// The grading prompt as it was raced (grade@4): today's grade@5 (D400) without the doubt rule it gained after the race,
-// so "flagged", "doubt" and "ruled" keep scoring what their saved runs scored.
-const GRADE4 = readFileSync(join(HERE, "../src/ai/prompts/grade.md"), "utf8").replace(`\n\n${text("doubt.md").trim()}`, "").replace("version: 5", "version: 4");
+// The grading prompt as it was raced (grade@4), kept as its own file so "flagged", "doubt" and "ruled" stay on the
+// prompt their saved runs used when the app's prompt moves on. The same for the order its reply is written in.
+const GRADE4 = text("grade4.md");
+const { rating, gaps, feedback, covered, evidence } = GradeOutput.shape;
+const Grade4 = z.strictObject({ rating, gaps, feedback, covered, evidence });
+async function grade4(root: string, c: Case, schema: z.ZodType<z.infer<typeof Grade4> & { sure?: boolean }>): Promise<Graded> {
+  const r = await runAgent({ root }, { prompt: "grade", cwd: root, schema, input: { ...shown(c), answer: c.answer },
+    check: (d) => (d.covered.length !== c.rubric.length || d.evidence.length !== c.rubric.length ? `covered and evidence need exactly ${c.rubric.length} entries each, one per rubric point` : null) });
+  return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, sure: r.data.sure, note: short(r.data.gaps), cost: r.usage.cost_usd };
+}
 
 export const METHODS: Method[] = [
-  // Today's grader: one call, a 1 to 4 rating. Its saved runs of 2026-12-02 are grade@4; grade@5 is grade@4 plus the
-  // doubt rule (`race/doubt.md`, D400), so "doubt" below is what grade@5 scored before it shipped.
+  // The app's grader as it is now: one call, a 1 to 4 rating. Its saved runs of 2026-12-02 are grade@4, so start a new
+  // run number to race a later one. grade@5 is grade@4 plus the doubt rule (`race/doubt.md`, D400): "doubt" below is
+  // what it scored before it shipped. grade@6 (F2310) was not raced; its numbers are in docs/guides/grading-eval.md.
   { name: "holistic", grade: async (root, c) => {
     const r = await gradeShown({ root }, shown(c), c.answer);
     return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, note: short(r.data.gaps), cost: r.usage.cost_usd };
   } },
-  // Today's grader with one more field: whether a careful teacher could have gone the other way (the "check this one" signal).
-  { name: "flagged", prompt: GRADE4.trimEnd() + `\n- sure: false when a careful teacher could reasonably have rated this on the other side of the line between 2 and 3; true otherwise.\n`, grade: async (root, c) => {
-    const s = shown(c);
-    const r = await runAgent({ root }, { prompt: "grade", cwd: root, schema: GradeOutput.extend({ sure: z.boolean() }), input: { ...s, answer: c.answer },
-      check: (d) => (d.covered.length !== s.rubric.length || d.evidence.length !== s.rubric.length ? `covered and evidence need exactly ${s.rubric.length} entries each, one per rubric point` : null) });
-    return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, sure: r.data.sure, note: short(r.data.gaps), cost: r.usage.cost_usd };
-  } },
+  // grade@4 with one more field: whether a careful teacher could have gone the other way (the "check this one" signal).
+  { name: "flagged", prompt: GRADE4.trimEnd() + `\n- sure: false when a careful teacher could reasonably have rated this on the other side of the line between 2 and 3; true otherwise.\n`, grade: (root, c) => grade4(root, c, Grade4.extend({ sure: z.boolean() })) },
   // grade@4 with rules the verdict's prompt has, after the bias test: "doubt" adds the one on an unsure tone (SimpleQA's;
   // shipped as grade@5), "ruled" that and one on text aimed at the grader.
-  ...(["doubt", "ruled"] as const).map((name): Method => ({ name, prompt: GRADE4.replace("\n\nRatings:", `\n\n${text(name === "doubt" ? "doubt.md" : "rules.md").trim()}\n\nRatings:`), grade: async (root, c) => {
-    const r = await gradeShown({ root }, shown(c), c.answer);
-    return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, note: short(r.data.gaps), cost: r.usage.cost_usd };
-  } })),
+  ...(["doubt", "ruled"] as const).map((name): Method => ({ name, prompt: GRADE4.replace("\n\nRatings:", `\n\n${text(name === "doubt" ? "doubt.md" : "rules.md").trim()}\n\nRatings:`), grade: (root, c) => grade4(root, c, Grade4) })),
   // The checklist (PR #659, closed unbuilt; its own prompt was also numbered grade@5): yes or no per rubric point, or for the model answer as one point; code makes the rating.
   { name: "checklist", prompt: text("checklist.md"), grade: (root, c) => checklist(root, c) },
   // One verdict (right, partial, wrong, blank) by written rules for matching, after SimpleQA's grader.

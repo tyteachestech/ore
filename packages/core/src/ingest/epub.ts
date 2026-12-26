@@ -119,7 +119,8 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
 /** Joins again the words a book's floated quote splits, set mid-word in the paragraph it stands beside (F2309:
  *  "“BusinBusiness 101 is surprisingess 101”"). The quote goes when the chapter says it anyway, else after the paragraph. */
 function floatedQuotes(document: Document) {
-  const LETTER = /\p{L}/u;
+  // In a script written with no spaces, a phrase in another one always stands against letters.
+  const LETTER = /(?![\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}])\p{L}/u;
   for (const e of Array.from(document.querySelectorAll("p > span"))) {
     const before = e.previousSibling, after = e.nextSibling;
     if (before?.nodeType !== 3 || after?.nodeType !== 3) continue;

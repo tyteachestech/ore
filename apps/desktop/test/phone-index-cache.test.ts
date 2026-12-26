@@ -552,10 +552,10 @@ for (const scope of ["year", "source", "document"]) {
 for (const scope of ["file", "folder"]) for (const warm of [true, false]) {
   test(`an unreadable exercise cannot declare Today caught up (${scope}, ${warm ? "warm" : "cold"}, F1794)`, () => {
     const result = phoneLibrary(String.raw`
-      const { isCaughtUp } = await import("../../packages/core/src/study.ts");
+      const { sessionQueue } = await import("../../packages/core/src/study.ts");
       const card = "cards/" + good + ".md";
       const check = f => { try { return f(); } catch (e) { if (e.code !== "EBUSY") throw e; return "incomplete"; } };
-      const read = () => [check(() => today(lib).due), check(() => isCaughtUp(lib, new Date())), check(() => dueQueue(lib).length)];
+      const read = () => [check(() => today(lib).due), check(() => sessionQueue(lib, new Date()).caughtUp), check(() => dueQueue(lib).length)];
       const path = "${scope}" === "folder" ? "cards" : card;
       if (!${warm}) blocked = [path];
       await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });

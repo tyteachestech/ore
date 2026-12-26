@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sourceFile, type Item } from "../items.ts";
+import { scriptLanguage } from "./language.ts";
 
 export interface YoutubeDoc {
   title: string;
@@ -243,7 +244,7 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
     const res = await fetch(track.url);
     if (!res.ok) throw new Error(`Couldn’t download the captions (HTTP ${res.status}). Try again in a minute.`);
     vtt = await captions(await res.text(), track.url);
-  } else if (opts.listen) vtt = await listen(bin, info.webpage_url ?? url, info.language ?? titleLanguage(info), opts.onProgress);
+  } else if (opts.listen) vtt = await listen(bin, info.webpage_url ?? url, info.language ?? scriptLanguage(info.title), opts.onProgress);
   else throw new Error("This video has no captions, so there’s no transcript to read. If you have one, paste it here instead.");
   const d = info.upload_date;
   return {
@@ -255,9 +256,6 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
     body: vttToBody(vtt, info.chapters ?? []) + description(info.description),
   };
 }
-
-/** The language of a Bilibili video, which names none: Chinese when its title is, never the Mac's own by default (F2192). */
-const titleLanguage = (info: Info) => (/bilibili\.com\//.test(info.webpage_url ?? "") && /\p{sc=Han}/u.test(info.title) ? "zh-CN" : undefined);
 
 async function ytdlpRun(bin: string, args: string[]): Promise<string> {
   const proc = Bun.spawn([bin, ...args], { stdout: "pipe", stderr: "pipe" });
@@ -274,6 +272,8 @@ export function videoError(stderr: string): string {
   // anyone can watch: it passes with time, so it says that, not that the video is private.
   if (/not a bot/i.test(why)) return "YouTube is checking for bots and wouldn’t hand over that video just now. Try again in a few minutes; if it has a transcript, you can copy it and paste it here instead.";
   if (/logged[- ]in|log ?in|sign in|registered users|--cookies|account credentials|members[- ]only/i.test(why)) return "That video needs a sign-in to watch, so Ore can’t get it. If it has a transcript, copy it and paste it here instead.";
+  const shut = why.match(/^(?!\[youtube)\[.*Unable to download webpage.*HTTP Error (40[13])/i)?.[1];
+  if (shut) return `That video’s site wouldn’t let Ore in (HTTP ${shut}). If it plays in your browser and has a transcript, copy it and paste it here instead.`;
   return `Couldn’t get that video: ${why}. Check the link; if it plays in the browser, run \`brew upgrade yt-dlp\` and try again.`;
 }
 

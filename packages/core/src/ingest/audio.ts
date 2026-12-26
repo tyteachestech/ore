@@ -2,6 +2,7 @@ import { pageNodes } from "./json-ld.ts";
 import { parseHTML } from "linkedom";
 import { cleanDate, unreachable } from "./check.ts";
 import { AUDIO_TYPES } from "./hear.ts";
+import { languageTag } from "./language.ts";
 import { episodeHeading } from "./web.ts";
 
 // Audio and podcast episodes (D96 phase 3): their pages and feeds. Hearing the speech itself is hear.ts.
@@ -21,14 +22,6 @@ export interface Episode {
   description?: string;
 }
 
-/** A feed's or page's language tag in its usual spelling ("en-us" → "en-US"); none when it isn't one. */
-function languageTag(tag: string | undefined): string | undefined {
-  try {
-    return tag?.trim() ? Intl.getCanonicalLocales(tag.trim())[0] : undefined;
-  } catch {
-    return undefined;
-  }
-}
 const feedLanguage = (xml: string) => {
   const tag = xml.match(/<(language|itunes:language)>([\s\S]*?)<\/\1>/i)?.[2];
   return languageTag(tag && decodeXml(tag.trim()));
@@ -211,7 +204,10 @@ export function pageAudio(html: string, url: string, player = false): string | u
   if (declared) return abs(declared);
   // A player's own og:audio is its episode, whatever its address looks like (as before D215).
   if (player && og) return og;
-  if (!player) {
+  // WordPress's podcast plugin draws its player on an episode's own page, at any address (Lex Fridman's). One beside
+  // an article is the show's latest.
+  const drawn = () => /\bpowerpress_player\b/.test(html) && [...parseHTML(html).document.querySelectorAll(".powerpress_player")].some((p) => !p.closest("aside, nav, footer, .sidebar, #sidebar, .widget-area, .widget"));
+  if (!player && !(new URL(url).pathname !== "/" && drawn())) {
     const { hostname, pathname } = new URL(url);
     if (!EPISODE_PATH.test(pathname) && !(PODCAST_HOST.test(hostname) && pathname !== "/")) {
       if (!COMPOUND_EPISODE_PATH.test(pathname)) return undefined;
@@ -237,6 +233,8 @@ export function pageAudio(html: string, url: string, player = false): string | u
   add(og);
   const src = (tag: string) => tag.match(/\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
   for (const m of html.matchAll(/<audio\b([^>]*)>([\s\S]*?)<\/audio>/gi)) {
+    // A clip that asks for money (99% Invisible's thank-you) is not the episode.
+    if (/\b(?:id|class)\s*=\s*["'][^"']*donat/i.test(m[1]!)) continue;
     // One player: its own file, else the first of its sources the Mac hears.
     const own = abs(src(m[1]!));
     add(own && isAudio(own) ? own : (m[2]!.match(/<source\b[^>]*>/gi) ?? []).map((t) => abs(src(t))).find((u) => u && isAudio(u)));
@@ -262,6 +260,9 @@ export function pageAudio(html: string, url: string, player = false): string | u
     const stem = (u: string) => new URL(u).pathname.replace(/\.\w+$/, "").toLowerCase();
     const videos = new Set(links.filter((u) => /\.(?:mp4|m4v|mov|webm)$/i.test(new URL(u).pathname)).map(stem));
     for (const u of links) if (videos.has(stem(u))) add(u);
+    // Or as the page's own address with "/download" after it, which leads to the file.
+    const own = links.find((u) => stem(u).replace(/\/$/, "") === `${new URL(url).pathname.replace(/\/$/, "").toLowerCase()}/download`);
+    if (!found.size && own) return own;
   }
   return found.size === 1 ? [...found.values()][0] : undefined;
 }
