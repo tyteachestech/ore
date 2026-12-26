@@ -1602,12 +1602,9 @@ journey("Reader: a source that became available while away opens when the librar
   if (await page.locator(".reader [role=alert]").count()) throw new Error("the old error still covers the article");
 });
 
-// Month rehearsal, 2026-12-25: a formula wider than the column stopped at its edge and read as a whole, wrong one.
 journey("reader: a passage looked up, by a link in the text or in search, leaves his reading place where he read, until he reads on there", async (page) => {
-  const dir = mkdtempSync(join(tmpdir(), "ore-look-"));
-  const file = join(dir, "look.md");
   const part = (n: number) => `## ${n === 39 ? "39. References" : `Part ${n}`}${n === 30 ? " $$x \\to y$$" : ""}\n\n${n === 1 ? "[Begin reading](#part-2)\n\n" : ""}${n < 8 ? "The proof is in [the references](#39-references).\n\n" : ""}` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
-  writeFileSync(file, `# A long source to look things up in\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}\n`);
+  const file = await textFile("look.md", `# A long source to look things up in\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
   await ore("highlight", made.id, "--exact", "Part 30 says one thing at length", "--intent", "keep");
   const title = "A long source to look things up in";
@@ -1676,13 +1673,14 @@ journey("reader: a passage looked up, by a link in the text or in search, leaves
     if ((await again()) < 30) throw new Error(`he read on from what he looked up, and it opened again at part ${await at()}`);
   } finally {
     await ore("archive", made.id).catch(() => {});
-    rmSync(dir, { recursive: true, force: true });
   }
 });
 
-journey("Reader: a formula wider than the column fades at the edge that hides more, and a short one doesn't", async (page) => {
+// Month rehearsal, 2026-12-25: a formula, a line of code or a table wider than the column stopped at its edge and read as a whole, wrong one.
+journey("Reader: a formula, a line of code and a table wider than the column fade at the edge that hides more, and a short one doesn't", async (page) => {
+  const row = (cell: (i: number) => string) => `|${Array.from({ length: 14 }, (_, i) => ` ${cell(i)} |`).join("")}`;
   await page.getByRole("button", { name: "+ Add" }).click();
-  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\na + b \\tag{3}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\nThat is all.`);
+  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\na + b \\tag{3}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThis table is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nThat is all.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("That is all.").waitFor();
   const formula = page.locator(".doc .katex-display");
@@ -1710,22 +1708,13 @@ journey("Reader: a formula wider than the column fades at the edge that hides mo
     return el.querySelector(".tag, .katex-tag")!.getBoundingClientRect().left - right;
   });
   if (!(clear > 20)) throw new Error(`the number of a highlighted formula stands ${clear}px after it`);
-});
-
-// Month rehearsal, 2026-12-25: a paper's table wider than the column was cut at its edge, its last column unseen.
-journey("Reader: a table wider than the column fades at its right edge until its last column shows, and a narrow one doesn't", async (page) => {
-  const row = (cell: (i: number) => string) => `|${Array.from({ length: 14 }, (_, i) => ` ${cell(i)} |`).join("")}`;
-  await page.getByRole("button", { name: "+ Add" }).click();
-  await page.getByLabel("Link, file path or text").fill(`# Wide tables\n\nThe first is wide.\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThe second is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nThat is every table.`);
-  await page.keyboard.press("Enter");
-  await page.locator(".doc").getByText("That is every table.").waitFor();
+  // A wide table fades until its last column shows: it was unseen.
   const table = page.locator(".doc table");
   const fade = (at: number) => table.nth(at).evaluate((el) => {
     const s = getComputedStyle(el);
     return s.maskImage === "none" ? "none" : parseFloat(s.getPropertyValue("--more-r"));
   });
   await until("the wide table fades on the right", async () => (await fade(0)) === 32);
-  if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });
   if ((await fade(1)) !== "none") throw new Error("a table that fits is faded");
   await table.first().evaluate((el) => { el.scrollLeft = el.scrollWidth; });
   await until("at its last column it doesn't", async () => (await fade(0)) === 0);

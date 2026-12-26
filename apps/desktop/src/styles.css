@@ -984,10 +984,10 @@ img.doc-thumb { cursor: zoom-in; }
 }
 /* So does a wide table's right edge, whose cut last column was missed; not its left, where the first column stays in view. */
 @supports (animation-timeline: scroll(self inline)) {
-  .doc table { animation: more-right linear both; animation-timeline: scroll(self inline); }
+  .doc table { animation: more-on linear both; animation-timeline: scroll(self inline); }
 }
-@keyframes more-right {
-  from, to { mask-image: linear-gradient(to right, #000 calc(100% - var(--more-r)), transparent); }
+@keyframes more-on {
+  from, to { mask-image: linear-gradient(var(--more-to, to right), #000 calc(100% - var(--more-r)), transparent); }
   0%, 90% { --more-r: 32px; }
   100% { --more-r: 0px; }
 }
@@ -1239,14 +1239,8 @@ body.resizing iframe { pointer-events: none; }
 .vc-transcript { max-height: 38vh; overflow-y: auto; padding: 4px 16px 4px 80px; border-top: 1px solid var(--border); /* edge: divider */ overscroll-behavior: contain; }
 .vc-transcript > h2:first-child { display: none; }
 /* Its foot fades while there is more: cut between two lines, it read as the end of the talk. Run by its own scroll, as a wide formula's fade is. */
-@property --more-b { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @supports (animation-timeline: scroll(self)) {
-  .vc-transcript { animation: more-below linear both; animation-timeline: scroll(self); }
-}
-@keyframes more-below {
-  from, to { mask-image: linear-gradient(#000 calc(100% - var(--more-b)), transparent); }
-  0%, 90% { --more-b: 32px; }
-  100% { --more-b: 0px; }
+  .vc-transcript { --more-to: to bottom; animation: more-on linear both; animation-timeline: scroll(self); }
 }
 .vc-foot { position: relative; height: 0; display: flex; justify-content: center; }
 .vc-foot .back-current { position: absolute; bottom: 12px; }

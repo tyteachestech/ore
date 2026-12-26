@@ -188,7 +188,9 @@ describe("card remixing (D66)", () => {
 
   test("remixCard writes two ahead: a failed code check is retried, a checker no is kept with its reason", async () => {
     const lib = await tempLibrary();
-    const c = await concept(lib);
+    const item = await createItem(lib, { type: "article", title: "Talks", body: "Your task is *training the pupil to behavior*; nothing less." });
+    const mark = addHighlight(item, { exact: "*training the pupil to behavior", intent: "card" });
+    const c = await concept(lib, { item: item.meta.id, annotation: mark.id });
     await review(lib, c.meta.id, 3);
     await review(lib, c.meta.id, 3);
     fakeClaude([
@@ -210,6 +212,8 @@ describe("card remixing (D66)", () => {
     const calls = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
     expect(calls[5]![1]).toContain("idea the card doesn't have");
     expect(calls[2]![1]).toContain(CONCEPT.rubric[0]);
+    // The highlight as it reads: cut through italics, it went as "*training the pupil…" (month rehearsal).
+    expect(calls[0]![1]).toContain('"training the pupil to behavior"');
     expect(cardsToRemix(lib, [findCard(lib, c.meta.id)])).toEqual([]);
   });
 
@@ -275,20 +279,6 @@ describe("card remixing (D66)", () => {
     expect(out!.map((r) => [r.card, r.written.length])).toEqual([[c.meta.id, 2], [later.meta.id, 2]]);
     expect(Number(readFileSync(join(binDir, "count"), "utf8"))).toBe(8); // no request asked twice
     expect(await remixPending(lib)).toEqual([]);
-  });
-
-  // Month rehearsal, 2026-12-26: a highlight cut through italics went to the writer as "*training the pupil…".
-  test("the writer is given the highlighted passage as it reads", async () => {
-    const lib = await tempLibrary();
-    const item = await createItem(lib, { type: "article", title: "Talks", body: "Your task is *training the pupil to behavior*; nothing less." });
-    const mark = addHighlight(item, { exact: "*training the pupil to behavior", intent: "card" });
-    const c = await concept(lib, { item: item.meta.id, annotation: mark.id });
-    await review(lib, c.meta.id, 3);
-    await review(lib, c.meta.id, 3);
-    fakeClaude([goodWriter("a YouTube explainer"), pass, goodWriter("a creator newsletter", "predict"), pass]);
-    await remixCard(lib, c.meta.id);
-    const input = JSON.parse(readFileSync(join(binDir, "args.jsonl"), "utf8").split("\n")[0]!)[1] as string;
-    expect(input).toContain('"training the pupil to behavior"');
   });
 
   test("a rating's run writes its own exercise and what comes due meanwhile, and leaves the backlog to the session's run", async () => {

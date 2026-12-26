@@ -675,7 +675,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
             )}
 
           </div>
-          <Goal skill={skill} lastTry={lastGoalTry(notes.text)} onTry={() => setRecalling("goal")} onChanged={onSkillChanged} notify={notify} tools={<Tools tries={tries} onSub={onSub} />} ten={canTen && (
+          <Goal skill={skill} lastTry={lastGoalTry(noteParts_)} onTry={() => setRecalling("goal")} onChanged={onSkillChanged} notify={notify} tools={<Tools tries={tries} onSub={onSub} />} ten={canTen && (
             <Hint text="A guided ten minutes: recall a part, read what you missed, your try, a recap">
               <button ref={tenBtn} className="settings-btn skill-ten" aria-pressed={!!ten} onClick={() => (ten ? stopTen() : void startTen())}>
                 Ten minutes
@@ -1049,8 +1049,8 @@ function headH(page: HTMLElement): number {
 }
 
 /** The date of his latest dig at the goal, from the skill note's "Dig, <date>" headings ("Goal try" before D325). */
-function lastGoalTry(text: string | null): string | null {
-  return noteParts(text ?? "").flatMap((p) => DIG.exec(p.heading)?.[1] ?? []).sort().at(-1) ?? null;
+function lastGoalTry(parts: ReturnType<typeof noteParts>): string | null {
+  return parts.flatMap((p) => DIG.exec(p.heading)?.[1] ?? []).sort().at(-1) ?? null;
 }
 function shortDate(day: string): string {
   return new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });

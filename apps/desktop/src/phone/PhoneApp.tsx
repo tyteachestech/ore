@@ -4,7 +4,6 @@ import { sourceLists } from "../source-rows";
 // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
 // Everything inside the screens is the Mac app's own code.
 import { settleOpenNotes } from "../open-notes";
-import { useDigResult } from "../Dig";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, XSmall } from "../icons";
 import { flushSync } from "react-dom";
@@ -557,7 +556,6 @@ function LibraryApp() {
   const editSkills = (change: (all: Skill[]) => Skill[]) => setSkills(all => change(all ?? []));
   const [skillsKnown, setSkillsKnown] = useState(false);
   const [skill, setSkill] = useState<string | null>(start.skill);
-  useDigResult(skill);
   const skillNow = useRef(skill);
   skillNow.current = skill;
   const [skillBar, setSkillBar] = useState<HTMLSpanElement | null>(null);

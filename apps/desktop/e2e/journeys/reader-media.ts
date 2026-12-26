@@ -198,7 +198,7 @@ journey("a lesson's transcript in its own box: it opens where he left it, its fo
     return `${line?.textContent?.match(/Sentence \d+/)?.[0]}, page at ${Math.round(document.querySelector(".reader-scroll")!.scrollTop / 100)}`;
   });
   const frame = Bun.serve({ port: 0, fetch: () => new Response() });
-  const fades = () => box.evaluate((el) => { const m = getComputedStyle(el).maskImage; return m === "none" ? m : getComputedStyle(el).getPropertyValue("--more-b"); });
+  const fades = () => box.evaluate((el) => { const m = getComputedStyle(el).maskImage; return m === "none" ? m : getComputedStyle(el).getPropertyValue("--more-r"); });
   try {
     await page.reload();
     await openSource(page, "A lesson with a talk");
