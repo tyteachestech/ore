@@ -126,8 +126,8 @@ test("pressing the chip ends the trip, and the scroll back does not start one", 
   r.read(1000);
   r.jump(20000);
   r.rest();
-  r.w.take(r.top, 1e9);
-  r.w.scroll(1000, 1e9 + 16);
+  r.w.take(1000, 1e9);
+  r.w.scroll(1000, 1e9 + 400); // told of it late, by a busy page
   expect(r.w.from).toBeNull();
 });
 

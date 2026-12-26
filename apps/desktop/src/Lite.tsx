@@ -12,7 +12,8 @@ export const useLite = () => useContext(Lite);
 // switch) never leaves the old one holding its detached rows.
 const observers = new Map<Element | null, { io: IntersectionObserver; rows: Set<Element> }>();
 const waiting = new Map<Element, Set<() => void>>();
-const scroller = (el: Element): Element | null => {
+/** What scrolls `el`: the nearest thing around it that can. */
+export const scroller = (el: Element): Element | null => {
   for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
   return null;
 };

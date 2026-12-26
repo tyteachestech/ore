@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
+import { scroller } from "./Lite";
 
 /** What changed between two layouts of a list's rows (row id → its top): the rows that moved and by how much,
  *  the rows that arrived, and how many left. A glide only when a few rows left or a few arrived, not both:
@@ -37,20 +38,22 @@ export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, vi
     for (const r of rows) at.set(r.id, r.offsetTop);
     return { rows, at };
   };
-  // How far what holds the list was scrolled before this change (the list itself, or a skill page's column).
-  const scroller = () => list.current?.closest(".skill-col") ?? list.current;
+  // What scrolls the list (itself, or a skill's page around it), and how far down it was before this change.
+  const box = useRef<Element | null>(null);
   const scrolled = useRef(0);
   useEffect(() => {
-    const on = (e: Event) => void (e.target === scroller() && (scrolled.current = (e.target as Element).scrollTop));
+    const on = (e: Event) => void (e.target === box.current && (scrolled.current = box.current!.scrollTop));
     addEventListener("scroll", on, { capture: true, passive: true });
     return () => removeEventListener("scroll", on, { capture: true });
   }, []);
   useLayoutEffect(() => {
     const el = list.current;
-    if (!el) return;
+    // A source is open in its place: back from it the list is drawn anew, with nothing to slide from.
+    if (!el) return void (last.current = null);
     const { rows, at } = measure();
     const prev = last.current;
-    const top = scroller()!.scrollTop;
+    box.current = rows[0] ? scroller(rows[0]) : null;
+    const top = box.current?.scrollTop ?? 0;
     const pulled = Math.max(0, scrolled.current - top);
     scrolled.current = top; // Another list's place never counts here: a page opened at its top tells of no scroll.
     last.current = { view, at };
@@ -59,10 +62,10 @@ export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, vi
     if (!plan || !rows.length) return;
     // One measure: every row shares an offset parent, so a row's place on screen is its offsetTop plus this.
     const shift = rows[0]!.getBoundingClientRect().top - rows[0]!.offsetTop;
-    const box = el.getBoundingClientRect();
+    const edge = el.getBoundingClientRect();
     const seen = (id: string) => {
       const top = at.get(id)! + shift;
-      return top < box.bottom && top + 120 > box.top;
+      return top < edge.bottom && top + 120 > edge.top;
     };
     for (const [id, dy] of plan.moved) {
       if (!seen(id)) continue;

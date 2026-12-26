@@ -366,6 +366,19 @@ journey("⌘K: words that start with a dash are searched for, never read as flag
   }
 });
 
+journey("⌘K: a source's other matches unfold from its count, and the caret stays in the field for the next word (F1294)", async (page) => {
+  await page.keyboard.press("Meta+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const input = palette.locator("[cmdk-input]");
+  await input.fill("practice");
+  const count = palette.getByRole("button", { name: /matches, show all$/ }).first();
+  await count.waitFor();
+  await count.click();
+  await until("its other matches show under it", async () => (await palette.locator(".palette-hit.under").count()) > 0);
+  await page.keyboard.type("x");
+  if ((await input.inputValue()) !== "practicex") throw new Error("the click on the count took the caret out of the field");
+});
+
 journey("⌘K: a match in the text opens the source at that place, the find bar on the words", async (page) => {
   await searchPick(page, "confidence matters", TESTING);
   await foundOnScreen(page, "confidence matters", ".doc");

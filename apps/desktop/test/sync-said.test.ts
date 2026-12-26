@@ -23,6 +23,20 @@ test("a refusal or failure is said once while it lasts, and again once it comes 
   ]);
 });
 
+test("a failure that follows another is said too, so a library that can't be verified is never hidden behind an earlier wait (F2479)", () => {
+  const said: string[] = [];
+  const tell = syncTeller("this Mac", (t) => said.push(t));
+  for (const m of ["busy", "no library", "busy", "no library"]) tell(new Error(m));
+  expect(said).toEqual(["Ore Sync couldn’t sync: busy", "Ore Sync couldn’t sync: no library"]);
+  // The same failure names another temporary file each time.
+  for (const m of ["open '/a/.Tyler's chart.png.1.tmp'", "open '/a/.Tyler's chart.png.2.tmp'"]) tell(new Error(m));
+  expect(said).toHaveLength(3);
+  // A sync that is still waiting is no good sync yet.
+  tell({ changed: 0, conflicts: [], pending: true });
+  tell(new Error("busy"));
+  expect(said).toHaveLength(4);
+});
+
 test("pending sync is announced once and resets after a completed sync", () => {
   const said: string[] = [];
   const tell = syncTeller("this Mac", (text) => said.push(text));

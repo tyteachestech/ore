@@ -920,9 +920,19 @@ const resting = (target: Locator) => target.evaluateAll(async (els) => {
 /** Waits until what the locator finds stands still: measure, touch or drag it only after this. */
 export const atRest = (target: Locator) => until(`${target} has stopped moving`, () => resting(target));
 
+/** A key tapped, down and up in one moment, as a finger does. Playwright's own `press` lets go only once the page has
+ *  answered the key going down, so on a busy machine a tap of a key that means something held becomes a hold. */
+export const tapKey = (page: Page, key: string) => Promise.all([page.keyboard.down(key), page.keyboard.up(key)]);
+
 /** Waits until a note's editor is done taking the focus: up to 20 ms after a click it looks once more, and puts its own
  *  caret back over a selection the page set meanwhile. Timers run in the order they are due, so this one comes after it. */
 export const editorAwake = (page: Page) => page.evaluate(() => new Promise<void>((done) => setTimeout(done, 60)));
+
+/** The iPhone's picture view is open and counts taps: for 350 ms after it opens it takes none (F2470). */
+export async function pictureOpen(page: Page) {
+  await page.locator(".figure-view.open").waitFor();
+  await page.waitForTimeout(350);
+}
 
 /** A real touch on the middle of what the locator finds, once it has stopped moving (a page or sheet sliding in). */
 export async function tap(page: Page, target: Locator) {

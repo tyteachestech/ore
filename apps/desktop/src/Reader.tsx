@@ -1317,7 +1317,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const speaker = useRef<Speaker | null>(null);
   const sentence = useRef<Range | null>(null);
   const currentRect = () => (words ? wordRect(Math.max(0, currentWord.current)) : (sentence.current ? rectOf(sentence.current) : null));
-  const updateAway = () => setAway(awayOf(currentRect(), following.current, followBand));
+  const updateAway = () => {
+    if (scrollRef.current) setAway(awayOf(currentRect(), following.current, followBand)); // asked a frame later, he may have left
+  };
   /** Paints the spoken text and, while following, keeps the current line a third of the way down. */
   const sync = (force = false) => {
     const index = idx.current;
@@ -1841,7 +1843,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const onScroll = () => {
       if (Math.abs(scroll.scrollTop - topAt) < 1) {
         if (!held || unfolded.current || Math.abs(held.top() - topAt) < 1) return;
-        held.back();
+        held.back(), wayPut();
       }
       take();
     };
@@ -3632,8 +3634,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || !origin.current) return;
     if (popup) closePopup();
     places.current = { back: [], fwd: [stop(el)] };
-    way.current.take(el.scrollTop, performance.now());
     origin.current.put();
+    way.current.take(el.scrollTop, performance.now());
+    rested.current = origin.current; // off again before the page has come to rest: from here
     origin.current = null;
     setBackTo(null);
     publishPlaces();

@@ -18,21 +18,31 @@ export class RowSensor extends PointerSensor {
     },
   ];
 
-  /** Where he lets go is where it lands: the last move is drawn before the drop is read. On a busy Mac, or let go
-   *  quickly, the drop was read from an earlier move, and the row went back. */
+  /** Where he lets go is where it lands: the drag's start and where he let go are drawn before the drop is read. On
+   *  a busy Mac, or let go quickly, the drop was read from an earlier move, and the row went back; a flick over before
+   *  its start was drawn was never dropped, nor given up with Esc, and its title stayed beside the pointer. */
   constructor(props: PointerSensorProps) {
-    let last: Parameters<typeof props.onMove>[0] | undefined;
+    let began = false;
     super({
       ...props,
-      onMove: (at) => props.onMove((last = at)),
+      onStart: (at) => (flushSync(() => props.onStart(at)), (began = true)),
       onEnd: () => {
         // Twice: dnd-kit finds the row under the pointer with the first, and reads it for the drop with the second.
-        if (last) for (let i = 0; i < 2; i++) flushSync(() => props.onMove(last!));
+        if (began) for (let i = 0; i < 2; i++) flushSync(() => props.onMove(pointer!));
         props.onEnd();
       },
     });
   }
 }
+
+/** Where the pointer is, kept as it moves and as it lets go. A drag's own count of how far it moved also takes in
+ *  how far the list scrolled under it (a long list scrolls as the pointer nears its edge), so where it began plus
+ *  that count is not the pointer once the list has scrolled: the drop missed the skill under it and the carried
+ *  title sat above the hand (real-use round 5). */
+export let pointer: { x: number; y: number } | undefined;
+if (typeof window !== "undefined") for (const t of ["pointermove", "pointerup"] as const) window.addEventListener(t, (e) => void (pointer = { x: e.clientX, y: e.clientY }), true);
+/** The sidebar skill under the pointer (`data-drop-skill`): where a dragged source would be filed. */
+export const skillUnder = (): string | null => (pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>("[data-drop-skill]")?.dataset.dropSkill) || null;
 
 /** A sortable list's drop target, only while the pointer is over the list: let go anywhere else (the page beside
  *  the sidebar) and there is none, so the drag cancels instead of landing on the nearest row (Codex sweep 5). A

@@ -369,16 +369,21 @@ journey("Home: ⌘-click and ⇧-click pick Continue reading rows, ⋯ acts on t
   const ids = await targets.evaluateAll((els) => els.map((el) => el.getAttribute("data-drop-skill")!));
   const k = ids.findIndex((id) => !under.includes(id));
   if (k < 0) throw new Error(`no skill “${title}” isn't under`);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 480 });
   const from = (await rows.nth(0).locator(".thumb, .title").first().boundingBox())!;
   const to = (await targets.nth(k).boundingBox())!;
   await page.mouse.move(from.x + 4, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 40, from.y + from.height / 2, { steps: 4 });
   await page.locator(".row-ghost").waitFor();
+  // Home scrolls under the drag: the pointer, not the row, says where he is.
+  if (!(await page.locator(".home").evaluate((h) => ((h.scrollTop += 60), h.scrollTop)))) throw new Error("Home has nothing to scroll");
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await until("the skill under the pointer is lit", async () => (await targets.nth(k).getAttribute("class"))?.includes("drop-on") ?? false);
   await page.mouse.up();
   await page.getByText(`Filed “${title}” under ${names[k]}`).first().waitFor();
+  await page.setViewportSize(size);
   if (await page.locator(".doc-head").count()) throw new Error("the drop opened the source");
   // ⌘Z takes it back off the skill.
   const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;

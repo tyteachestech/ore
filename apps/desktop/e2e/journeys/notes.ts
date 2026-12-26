@@ -367,6 +367,7 @@ journey("note / menu at the bottom of a long note: it opens above the line, insi
   await page.setViewportSize({ width: 1280, height: 900 });
   await openSource(page, AGENTS);
   await page.locator(".note-editor [contenteditable=true]").first().click();
+  await editorAwake(page);
   // To the end of the note: ⌘↓ on the Mac (⌘End is not a Mac key), Ctrl+End elsewhere.
   await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
   for (let i = 0; i < 40; i++) await page.keyboard.press("Enter");

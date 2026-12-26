@@ -1,6 +1,6 @@
 import { type Locator, type Page, type Route } from "playwright";
 import { join } from "node:path";
-import { ownClock, atRest, slid, AGENTS, fits44, journey, keyboardUp, PHONE_LIB, phoneSource, phoneWith, press, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
+import { ownClock, atRest, slid, AGENTS, fits44, journey, keyboardUp, PHONE_LIB, pictureOpen, phoneSource, phoneWith, press, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
 import { MAX_TYPE } from "../../src/phone/dynamic-type";
 
 journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
@@ -574,8 +574,7 @@ journey("phone: a double tap on an open picture zooms it, and keeps it open (Pho
   await until("the saved picture loads from the library", () => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
   await tap(page, img);
   const view = page.locator(".figure-view");
-  await view.locator("img").waitFor();
-  await page.waitForTimeout(400); // grown in
+  await pictureOpen(page);
   const scale = () => view.evaluate((v) => Math.max(...[...v.querySelectorAll<HTMLElement>("*")].map((el) => new DOMMatrix(getComputedStyle(el).transform === "none" ? undefined : getComputedStyle(el).transform).a)));
   await page.touchscreen.tap(195, 422);
   await page.waitForTimeout(80);
@@ -616,7 +615,7 @@ journey("phone: a slow double tap on an open picture zooms it: the first tap's c
   await until("the saved picture loads from the library", () => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
   await tap(page, img);
   const view = page.locator(".figure-view");
-  await page.locator(".figure-view.open").waitFor();
+  await pictureOpen(page);
   await atRest(view);
   await view.evaluate(async (v) => {
     const send = (type: string) => {

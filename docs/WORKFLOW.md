@@ -18,6 +18,7 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
 
   Never merge or run `bun run ids` by hand: hand merges skipped the numbering and left placeholders on master twice (#881, #898).
 - **Red master.** `ship` names the open PR labelled `master-red` that is fixing it: wait for that one. If none is named, claim it before you start, by opening a draft PR with that label, so other threads wait instead of fixing the same thing (three threads fixed one red journey at once on 2026-12-14). The labelled PR itself ships through the red.
+  - The fault may be any merge's since the last green run, not only the red one's: while one test run goes on master, of the merges waiting behind it only the newest is tested (the others' runs end "cancelled"). Why: on a busy night nearly every master run tested code already replaced, on the machines PRs were waiting for. Reopen it if finding which merge broke master costs more than the wait did.
 - **Stacked PRs** merge in order, each with master brought in first.
 
 ## Parallel threads
@@ -37,7 +38,7 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
 
 ## Promote, roll back, publish
 - **Promote the Mac build.** From a clean `~/Developer/ore` on master, on an idle Mac with the display unlocked, run `bun run app:promote "$(git rev-parse HEAD)"`. Quit Ore and keep the Nightly window visible and uncovered while it measures. `--check` verifies without installing.
-  - It takes any commit of master whose full `test.yml` and `bench.yml` runs there are green, unless the installed build is newer. Merges can go on meanwhile.
+  - It takes any commit of master whose full `test.yml` and `bench.yml` runs there are green, unless the installed build is newer. A merge whose test run was cancelled for a newer one can't be installed: take the next one that is green. Merges can go on meanwhile.
   - It builds from a fresh clone and runs the bundle, release and speed checks.
   - It swaps the app atomically, keeping the old one for `bun run app:rollback <sha>`.
 
