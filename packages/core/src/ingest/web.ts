@@ -467,7 +467,9 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   const host = (URL.parse(page.url)?.hostname ?? "").split(".").slice(0, -1).filter((l) => l.length >= 5 && l !== "www");
   // The address names the site when a part of the title is that name, a word or two around it at most ("Project
   // Gutenberg" at gutenberg.org): a part that only mentions it ("Create a Stripe customer") is the title's.
+  const mast = page.mast.map(flat);
   const isSite = (part: string) => {
+    if (mast.some((h) => same(h, part))) return true;
     const name = letters(part);
     const named = (l: string) => name === l || ((name.startsWith(l) || name.endsWith(l)) && name.length <= l.length + 12) || (name.length >= 5 && (l.startsWith(name) || l.endsWith(name)));
     return !!name && ((!!page.site && letters(page.site) === name) || host.some(named));
@@ -479,6 +481,7 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   const head = full.endsWith(t) ? full.slice(0, -t.length).match(new RegExp(`^(.+)\\s${DASH}\\s$`))?.[1] : undefined;
   if (head && !isSite(head) && (h1.some((h) => same(h, head)) || isSite(t))) t = full;
   for (const h of h1) {
+    if (mast.some((m) => same(m, h)) && !same(t, h)) continue;
     const rest = same(t.slice(0, h.length), h) ? t.slice(h.length) : "";
     // The heading is the whole title: a dash in it is the title's own ("PEP 8 – Style Guide for Python Code").
     if (!rest && same(t, h)) return t;
@@ -488,9 +491,11 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
     const wiki = t.match(/^(.+) in (\S+)$/);
     if (wiki && same(h, `${wiki[2]} ${wiki[1]}`)) return wiki[1]!;
   }
-  // "Lecture 1 | Linear Algebra | Mathematics" under the heading "Linear Algebra": the heading is the course.
+  // "MDN | Closures | JavaScript" under the heading "Closures". In "Lecture 1 | Linear Algebra | Mathematics" that heading
+  // is the course, and the lecture is a heading under it.
   const parts = t.split(/\s+\|\s+/);
-  if (parts.slice(1, -1).some((p) => h1.some((h) => same(h, p)))) return parts[0]!;
+  const heading = parts.slice(1, -1).find((p) => h1.some((h) => same(h, p)) && !isSite(p));
+  if (heading) return page.h2.map(flat).some((h) => same(h, parts[0]!)) ? parts[0]! : heading;
   const cut = t.match(new RegExp(`^(.+)\\s+${DASH}\\s+(.+)$`));
   if (!cut) return t;
   const [, first, last] = cut as unknown as [string, string, string];
@@ -498,7 +503,7 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   if (headed && page.h2.map(flat).some((h) => same(h, first))) return first;
   if (isSite(last)) return first;
   // The site or book first, then what the page's heading says ("LearnOpenGL - Hello Triangle").
-  return headed && !page.mast.map(flat).some((h) => same(h, last)) ? last : t;
+  return headed ? last : t;
 }
 /** What sites put between a page's title and their own name. */
 const DASH = "(?:[-–—|·•»]|::|--)";
@@ -1302,10 +1307,22 @@ function sentArticle(html: string, url: string): string | undefined {
 export function proseOf(doc: Document): { length: number; main: Element } | undefined {
   const BLOCK = "p, li, pre, blockquote, dd, td";
   const APART = 'nav, aside, footer, header, form, [hidden], [aria-hidden="true"], [role="navigation"], ' + ["comment", "repl", "related", "recommend", "more", "post-list", "promo", "teaser"].map((w) => `[class*="${w}" i], [id*="${w}" i]`).join(", ");
-  // A list of other pages, each entry opening with its link, is not the page's prose.
+  // A list of other pages, each entry opening with its link, is not the page's prose. Its entries may be cards of any
+  // tag, each headed by that link: a thread's replies open with who wrote them, a section's heading links to itself.
+  const kind = (el: Element) => `${el.tagName} ${(el.getAttribute("class") ?? "").replace(/\d+/g, "")}`;
+  const isCard = (el: Element) => !!el.className && !!el.querySelector("h1, h2, h3, h4, h5, h6")?.querySelector('a[href]:not([href*="#"])') && Array.from(el.parentElement!.children).filter((c) => kind(c) === kind(el)).length > 4;
+  const cards = new Map<Element, boolean>();
+  const card = (el: Element) => {
+    for (let up = el.parentElement; up?.parentElement; up = up.parentElement) {
+      if (!cards.has(up)) cards.set(up, isCard(up));
+      if (cards.get(up)) return up;
+    }
+  };
   const listed = (el: Element) => {
-    const entry = el.closest("li, article");
-    const link = entry?.querySelector("a[href]");
+    const item = el.closest("li, article");
+    const entry = item ?? card(el);
+    // A card may open with its picture, which links there too.
+    const link = (item ?? entry?.querySelector("h1, h2, h3, h4, h5, h6"))?.querySelector("a[href]");
     return !!link && !link.getAttribute("href")!.startsWith("#") && (link.textContent ?? "").trim() !== "" && (entry!.textContent ?? "").trim().startsWith(link.textContent!.trim()) && entry!.parentElement!.children.length > 4;
   };
   const held = new Map<Element, number>();
