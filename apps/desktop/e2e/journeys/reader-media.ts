@@ -221,6 +221,11 @@ journey("a lesson's transcript in its own box: it opens where he left it, its fo
     await until("the mark went with its sentence", async () => (await off()) === null);
     await page.waitForTimeout(500);
     const left = await at();
+    // A highlight he looks up from Collected is not where he was in the talk.
+    await page.getByRole("tab", { name: /Collected/ }).click();
+    await page.locator(".cp-line").filter({ hasText: "Sentence 3 of" }).click();
+    await until("the box went to the highlight", async () => /Sentence [1-3],/.test(await at()));
+    await page.waitForTimeout(500);
     await page.evaluate((port) => { (window as unknown as { __ORE_PLAYER_PORT: number }).__ORE_PLAYER_PORT = port; }, frame.port!); // to play from, below
     await page.getByRole("button", { name: /^All sources/ }).click();
     await openSource(page, "A lesson with a talk");

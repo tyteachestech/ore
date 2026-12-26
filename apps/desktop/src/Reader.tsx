@@ -1045,7 +1045,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The eye (⌥H): the source hidden while he writes, remembered. A chapter block turns it on and puts it back after. */
   const [hideSource, setHideSource] = useState(() => load("ore.hidesource") === "1");
   const hideBefore = useRef<boolean | null>(null);
-  const [chapterFb, setChapterFb] = useState<{ n: number; title: string; /** Asked for by itself as the source opened: his note stays where it is. */ quiet?: boolean; feedback?: ChapterFeedback; error?: string } | null>(null);
+  const [chapterFb, setChapterFb] = useState<{ n: number; title: string; /** The recall it is for, by its time, once that is saved. */ at?: string; /** Asked for by itself as the source opened: his note stays where it is. */ quiet?: boolean; feedback?: ChapterFeedback; error?: string } | null>(null);
   const margin = useRef<MarginHandle | null>(null);
   const notesField = useRef<NoteEditorHandle>(null);
   const sideBody = useRef<HTMLDivElement>(null);
@@ -1390,6 +1390,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Where he scrolled the card's transcript to himself is kept, as his place in the page is: it opened at the top each
   // time. Following the speaker, the player's own time says where he is; Play follows them again.
   const reopened = useRef(false);
+  /** The box's scrolling is his own, since the last jump to a passage (`markPlace`): one he looks up is not his place. */
+  const his = useRef(false);
   useEffect(() => {
     if (player.playing && reopened.current) (reopened.current = false), follow();
   }, [player.playing]);
@@ -1397,10 +1399,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const box = boxRef.current;
     if (!ready || !cardMode || !box) return;
     if (!p.jumpTo && toPlace(box, box, load(talkKey) ?? "")) (following.current = false), (reopened.current = true);
-    let his = false;
-    const off = onHisScroll(box, () => void (his = true));
+    his.current = false;
+    const off = onHisScroll(box, () => void (his.current = true));
     const keep = () => {
-      const at = his && !following.current && placeAt(box, box);
+      const at = his.current && !following.current && placeAt(box, box);
       if (at) save(talkKey, at);
     };
     box.addEventListener("scroll", keep, { passive: true });
@@ -2085,8 +2087,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       return !v;
     });
   };
-  /** Each chapter's recall now (its time): feedback still on the way for one taken back or written anew is dropped. */
-  const recallAt = useRef(new Map<number, string>());
   async function endBlock(record: boolean) {
     const c = block;
     if (!c || !doc) return;
@@ -2121,13 +2121,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       at = await whileOut(record());
       // On the history (Codex UX sweep 7): ⌘Z offers the chapter again; what he wrote stays in his note. A feedback
       // still on its way for it is dropped; ⇧⌘Z records it again and asks for feedback again.
-      p.notify(`Recalled “${title}”`, "quiet", () => {
-        recallAt.current.delete(c.n);
-        return ore("recall", id, opt("chapter", String(c.n)), "--undo").then(() => {
-          setChapterFb((f) => (f?.n === c.n ? null : f));
-          setDoc((cur) => cur && cur.id === id ? { ...cur, chapter_recalls: (cur.chapter_recalls ?? []).filter((x) => x.n !== c.n) } : cur);
-        });
-      }, () => record().then((at) => void feedbackFor(c.n, title, at)));
+      p.notify(`Recalled “${title}”`, "quiet", () => ore("recall", id, opt("chapter", String(c.n)), "--undo").then(() => {
+        setChapterFb((f) => (f?.n === c.n ? null : f));
+        setDoc((cur) => cur && cur.id === id ? { ...cur, chapter_recalls: (cur.chapter_recalls ?? []).filter((x) => x.n !== c.n) } : cur);
+      }), () => record().then((at) => void feedbackFor(c.n, title, at)));
     } catch (e) {
       p.notify(`Recall not saved: ${errorText(e)}`, "error");
       setChapterFb(null);
@@ -2137,21 +2134,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
   async function feedbackFor(n: number, title: string, at: string, quiet = false) {
     if (!doc) return;
-    recallAt.current.set(n, at);
-    setChapterFb({ n, title, quiet });
+    setChapterFb({ n, title, at, quiet });
+    // One panel for every recall: an answer that comes after a newer one, or once he has closed it, doesn't take it.
+    const show = (got: { feedback: ChapterFeedback } | { error: string }) => setChapterFb((f) => (f?.at === at ? { ...f, ...got } : f));
     if (PHONE) return; // no AI runs there (D78.3): the line says so
     const key = `${doc.id} ${at}`;
     try {
       // One ask a recall, though he leaves the source and opens it again meanwhile.
       if (!asking.has(key)) asking.set(key, ore<ChapterFeedback>("recall", doc.id, opt("chapter", String(n)), "--feedback").finally(() => asking.delete(key)));
       const f = await asking.get(key)!;
-      if (recallAt.current.get(n) !== at) return;
-      setChapterFb({ n, title, quiet, feedback: f });
+      show({ feedback: f });
       // The answer comes without the AI stamp the file keeps; the next read of the source brings it, and nothing here reads it.
-      setDoc((cur) => cur && { ...cur, chapter_recalls: (cur.chapter_recalls ?? []).map((x) => (x.n === n ? { ...x, feedback: f as NonNullable<typeof x.feedback> } : x)) });
+      setDoc((cur) => cur && { ...cur, chapter_recalls: (cur.chapter_recalls ?? []).map((x) => (x.at === at ? { ...x, feedback: f as NonNullable<typeof x.feedback> } : x)) });
     } catch (e) {
-      if (recallAt.current.get(n) !== at) return;
-      setChapterFb({ n, title, quiet, error: errorText(e) });
+      show({ error: errorText(e) });
     }
   }
   // A recall written on the phone, or whose feedback had not come when Ore closed, never got any and nothing said so
@@ -3602,6 +3598,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const markPlace = (look = false) => {
     const el = scrollRef.current;
     if (!el) return;
+    his.current = false;
     if (places.current.back.at(-1)?.at !== el.scrollTop) places.current = { back: [...places.current.back, stop(el)], fwd: [] };
     // Before a long text is whole there is no way back to keep yet: where he was is kept for it (the first jump's).
     if (!docEl.current && drawing.current) earlyFrom.current = { was: earlyFrom.current?.was ?? placeHeld(el, drawing.current), look };
@@ -5020,7 +5017,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                     {chapterFb.error && (
                       <p className="err">
                         Feedback failed: {chapterFb.error}
-                        <button className="retry" onClick={() => void feedbackFor(chapterFb.n, chapterFb.title, recallAt.current.get(chapterFb.n)!)}>
+                        <button className="retry" onClick={() => void feedbackFor(chapterFb.n, chapterFb.title, chapterFb.at!)}>
                           Retry
                         </button>
                       </p>

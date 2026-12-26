@@ -912,14 +912,29 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await release(page, "recall");
     // Written on the phone, or Ore closed before the feedback came: the Mac asks for it as he opens the source, and
     // leaves his note where he left it (month rehearsal, book M33 and M47).
-    await page.evaluate(() => { for (let e = document.querySelector<HTMLElement>(".note-editor"); e; e = e.parentElement) e.scrollTop = 0; });
-    await page.waitForTimeout(500);
+    await page.locator(".mynotes-text").hover();
+    await page.mouse.wheel(0, -5000); // his own scroll: one the page makes as the note is drawn again isn't kept
+    await until("the note's place is kept", () => page.evaluate((id) => localStorage.getItem(`ore.sourcenote.scroll.${id}`) === "0", made.id));
     await ore("recall", made.id, "--chapter=1", "--heading=Part 1", "--text=Spacing beats cramming.");
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.getByText("You left out that recall beats rereading.").waitFor();
     await page.waitForTimeout(300);
     if (!(await page.locator(".chapter-fb").evaluate((el) => el.getBoundingClientRect().top >= innerHeight))) throw new Error("the feedback he did not ask for moved his note");
+    // The panel is one recall's: feedback that comes once he has closed it, or started another, stays out of it.
+    await ore("recall", made.id, "--chapter=1", "--undo");
+    await ore("recall", made.id, "--chapter=1", "--heading=Part 1", "--text=Spacing.");
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.evaluate(() => void ((window as unknown as { __ORE_HOLD: Record<string, unknown[]> }).__ORE_HOLD = { recall: ["manual"] }));
+    await openSource(page, "A book in two chapters");
+    await until("the feedback is on its way", () => isHeld(page, "recall"));
+    // Not by the pointer: the note is still going back to its place, and the button moves with it.
+    await page.getByRole("button", { name: "Dismiss the feedback" }).evaluate((b: HTMLElement) => b.click());
+    await page.locator(".chapter-fb").waitFor({ state: "detached" });
+    await release(page, "recall");
+    await until("the feedback came", async () => !(await isHeld(page, "recall")));
+    await page.waitForTimeout(300);
+    if (await page.locator(".chapter-fb").count()) throw new Error("feedback that came after he closed its panel opened it again");
   } finally {
     await ore("archive", made.id).catch(() => {});
   }
