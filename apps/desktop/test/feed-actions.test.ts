@@ -411,6 +411,12 @@ test("a post's day counts calendar days, not 24-hour spans (F988)", () => {
   expect(postDay(at(28, 22), now.getTime())).not.toMatch(/Today|Yesterday/);
 });
 
+test("a post from another year says which (F-new-feed-year)", () => {
+  const now = new Date(2027, 9, 25, 8, 0).getTime();
+  expect(postDay("2026-12-22T15:00:00.000Z", now)).toContain("2026");
+  expect(postDay("2027-02-22T15:00:00.000Z", now)).not.toContain("2027");
+});
+
 // A feed that gives only a day writes it as midnight in London ("2026-07-17T00:00:00+00:00", jvns.ca): that is the
 // day itself, not the evening before in California, where the Feed said Jul 16 over a post the Reader dated Jul 17
 // (F2297, learning week).

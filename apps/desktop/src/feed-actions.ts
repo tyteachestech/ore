@@ -260,7 +260,7 @@ export const postDay = (iso?: string, now = Date.now()) => {
   const days = day(new Date(now)) - day(d);
   if (days < 1) return "Today";
   if (days < 2) return "Yesterday";
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(d.getFullYear() !== new Date(now).getFullYear() && { year: "numeric" }) });
 };
 
 /** The posts a view lists. A post on Later is in Later only, read or not; `kept` are posts read while he is on the
