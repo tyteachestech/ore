@@ -583,6 +583,16 @@ describe("today (D60)", () => {
     expect(await endSession(lib, new Date(Date.parse(first.due_next) + 61 * 864e5))).toMatchObject({ kept: 2, rescued: 1 });
   });
 
+  test("an exercise missed yesterday and answered today is on time, no rescue (F-new-rescued-yesterday)", async () => {
+    const { lib, cards } = await library(1);
+    const at = T();
+    for (const rating of [1, 1, 2] as const) await recordReview(lib, cards[0]!.meta.id, { rating, confidence: 2, now: at });
+    const next = new Date(at.getTime() + 15 * 3600_000);
+    await startSession(lib, next);
+    await recordReview(lib, cards[0]!.meta.id, { rating: 3, confidence: 2, now: next });
+    expect(await endSession(lib, next)).toMatchObject({ kept: 1, rescued: 0 });
+  });
+
   test("a source whose doc.md can't be read is named, every time, until it reads again (files-10)", async () => {
     const { lib, item } = await library(1);
     expect(today(lib).unreadable).toEqual([]);
