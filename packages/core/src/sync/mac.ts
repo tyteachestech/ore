@@ -248,11 +248,21 @@ export function syncedTo(root: string): Had {
 /** Asked before `ore init` makes a library at `root`. One that synced from there and is gone was moved, or its disk or
  *  iCloud folder isn't there yet: an empty one in its place passes for the same library, and the next sync deletes on
  *  every device what it doesn't hold (F2372). With Ore Sync off he may start again there; the history goes, so turning
- *  it on brings the synced files into the new library. */
-export function beforeInit(root: string) {
-  if (existsSync(join(root, "skills.yaml")) || !syncedTo(root).seq) return;
+ *  it on brings the synced files into the new library. Returns what puts it back when the library couldn't be made. */
+export function beforeInit(root: string): (() => void) | undefined {
+  const path = join(home(), STATE);
+  if (existsSync(join(root, "skills.yaml")) || !existsSync(path)) return;
+  const history = readFileSync(path, "utf8");
+  try {
+    const { library, state } = JSON.parse(history) as { library: string; state: State };
+    // A first sync that stopped part way has files and no place in the log yet.
+    if (library !== root || !(state.seq || Object.keys(state.files).length)) return;
+  } catch {
+    return; // unreadable: the next sync says so and stops
+  }
   if (read(KEY)) throw new Error(`Your library isn’t at ${root}, and Ore Sync is on for it. If the folder was moved, put it back there. If it is on another disk, connect the disk. Then try again.`);
-  rmSync(join(home(), STATE));
+  rmSync(path);
+  return () => writeAtomic(path, history);
 }
 
 /** Ore Sync's live line for this Mac (live.ts): `news` when another device has written past what this Mac has.

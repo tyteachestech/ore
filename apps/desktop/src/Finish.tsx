@@ -79,7 +79,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   const [leave, setLeave] = useState(draft?.leave ?? doc.leave_out?.text ?? "");
   // Stopped before the last few lines: the finish covers what he reached, shown as where he stopped.
   const partway = reached !== undefined && stopsPartway(doc.body, reached);
-  const upTo = partway ? (stampBefore(doc.body, reached) ?? headingBefore(doc.body, reached, doc.title)) : undefined;
+  const upTo = useMemo(() => partway ? (stampBefore(doc.body, reached) ?? headingBefore(doc.body, reached, doc.title)) : undefined, [partway, doc.body, reached, doc.title]);
   const [step, setStep] = useState(draft?.step ?? 0); // 0 recall, 1..n questions, n + 1 done
   const [recall, setRecall] = useState(draft?.recall ?? doc.recall?.text ?? "");
   const [answers, setAnswers] = useState(() => draft?.answers ?? qs.map((q) => q.after ?? ""));
@@ -816,7 +816,8 @@ function Missed({ items }: { items?: string[] }) {
 
 /** Where a text he stopped partway through got to: the last heading before that point (not the title, nor one over its first words). */
 function headingBefore(body: string, at: number, title: string): string | undefined {
-  const all = [...body.slice(0, at).matchAll(/^#{1,4}[ \t]+.+$/gm)].filter((m) => body.slice(0, m.index).replace(/<!--.*?-->|^#.*$/gm, "").trim()).map((m) => passageText(m[0])).filter((h) => h !== title.trim());
+  const words = /^(?!\s*$|#|<!--).+$/m.exec(body)?.index ?? 0;
+  const all = [...body.slice(words, at).matchAll(/^#{1,4}[ \t]+.+$/gm)].map((m) => passageText(m[0])).filter((h) => h !== title.trim());
   const h = all[all.length - 1];
   return h ? `“${h}”` : undefined;
 }

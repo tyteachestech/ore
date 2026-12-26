@@ -68,7 +68,7 @@ export type Screen<S> = {
  *  `elapsed`: the exercise's clock so far. */
 type Put<S> = { id: string; after: ReviewEntry[] | null; off: Set<string>; won: boolean; shown: S; elapsed: number; forget?: Forget };
 /** A rating of this session, with the session as it was before it. */
-type Rated<S> = { card: string; ts: string; queue: ReviewEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; /** When the rating made it due next. */ next: string; day: string; ms: number; answered?: { shown: S; elapsed: number }; gap: number };
+type Rated<S> = { card: string; ts: string; queue: ReviewEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number; answered?: { shown: S; elapsed: number }; gap: number };
 type Again = { forget: Forget; setTs: (ts: string) => void };
 
 /** What `ore due` is asked for: the picked skills, or one source. */
@@ -418,18 +418,10 @@ export class ReviewSession<S> {
     }, () => {});
   }
 
-  /** The library no longer has a rating of this session (its day was rolled back from the history): that exercise is
-   *  due again, at another time than the rating gave it (F825). */
-  rolledBack = false;
   /** Which exercises still belong in this session after another window or device changed the library. */
   async availableExercises(): Promise<Set<string>> {
     const args = pickArgs(this.pick, this.source);
-    const rated = new Map(this.undos.map((u) => [u.card, u]));
     const due = await this.run<ReviewEntry[]>("due", "--review", "--all", ...args);
-    this.rolledBack = due.some((e) => {
-      const u = rated.get(e.id);
-      return !!u && this.undos.includes(u) && !e.relearn && e.due !== u.next;
-    });
     if (!this.practising) return new Set(due.map((e) => e.id));
 
     const future = await this.run<ReviewEntry[]>("due", "--review", ...args, "--early");
@@ -767,7 +759,7 @@ export class ReviewSession<S> {
     // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
     const on = this.screen.shown();
     const answered = on?.id === id && on.answered ? { shown: on.shown, elapsed } : undefined;
-    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, next: r.due_next, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered, gap }];
+    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered, gap }];
     // Every rating is a step, a miss too: a rating always moves "Exercise N of M" on, and a miss adds its retry
     // as one more step (D59).
     this.done++;

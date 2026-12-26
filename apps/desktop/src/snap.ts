@@ -180,7 +180,6 @@ function pastMarks(r: Range): Range {
  *  opens with goes on to its first word, an end in one goes back before the paragraph. Neither is part of what was said. */
 export function pastStamp(range: Range): Range {
   const r = pastMarks(range);
-  const out = r.cloneRange();
   // Where a text point stands in its block's opening time, if it does: the block, and its first words after it.
   const inStamp = (node: Node | null | undefined, offset: number) => {
     const block = node?.nodeType === Node.TEXT_NODE && node.parentElement?.closest(BLOCK);
@@ -199,7 +198,7 @@ export function pastStamp(range: Range): Range {
   }
   const start = inStamp(first, first === r.startContainer ? r.startOffset : 0);
   const end = inStamp(r.endContainer, r.endOffset);
-  if (start?.words) out.setStart(...start.words);
-  if (end) out.setEnd(end.block, 0);
-  return out;
+  if (start?.words) r.setStart(...start.words);
+  if (end) r.setEnd(end.block, 0);
+  return r;
 }

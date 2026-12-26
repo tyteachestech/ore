@@ -245,25 +245,6 @@ test("practice reads the same source and skill filters before and after it start
   stop();
 });
 
-// F825: a day rolled back from the library's history while Review was open kept its count, and the exercise stayed out.
-test("a rating the library no longer has is told from one that stands, was missed, or was just taken back", async () => {
-  const next = "2026-11-29T00:00:00Z";
-  const t = await open({ dueNext: next });
-  await t.rate("a");
-  await t.rate("b", 1);
-  const read = async (...now: ReviewEntry[]) => {
-    t.route(async (args, canned) => (args[0] === "due" ? now : canned()));
-    await t.s.availableExercises();
-    return t.s.rolledBack;
-  };
-  expect(await read(due("c"), due("b", { due: next, relearn: true }))).toBe(false);
-  expect(await read(due("a", { due: next }))).toBe(false); // past midnight: due again by that rating
-  expect(await read(due("a"), due("c"))).toBe(true);
-  expect(await read(due("b"), due("c"))).toBe(true);
-  await t.steps[1]!.undo!();
-  expect(await read(due("b"), due("c"))).toBe(false);
-});
-
 test("a practice miss keeps its single retry when the scheduler returns it as a future review", async () => {
   const next = "2026-11-29T00:00:00Z";
   const t = await open({ begin: false, slow: ["due"], dueNext: next });

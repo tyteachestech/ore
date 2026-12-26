@@ -122,10 +122,28 @@ export function winFirst(ordered: QueueEntry[]): QueueEntry[] {
   let from = best, to = best + 1;
   while (sameBlock(ordered[from - 1], ordered[best])) from--;
   while (sameBlock(ordered[best], ordered[to])) to++;
+  // Of a topic's concepts with nothing left between them, its own three.
+  if (ordered[best]!.content_type === "concept") {
+    from = best - ((best - from) % SIDE_BY_SIDE);
+    to = Math.min(from + SIDE_BY_SIDE, to);
+  }
   // The same topic's block that opened the session takes the place this one leaves, so the two never run on.
   let lead = 0;
   while (lead < from && sameBlock(ordered[lead], ordered[best])) lead++;
-  return [ordered[best]!, ...ordered.slice(from, best), ...ordered.slice(best + 1, to), ...ordered.slice(lead, from), ...ordered.slice(0, lead), ...ordered.slice(to)];
+  const block = [...ordered.slice(from, best), ...ordered.slice(best + 1, to)];
+  const before = [...ordered.slice(lead, from), ...ordered.slice(0, lead)];
+  // Two blocks of one topic it stood between don't run on either: the rest of its block stays there, and with none, the
+  // next other exercises come between. When nothing else is left, they do.
+  const parts = sameBlock(before.at(-1), ordered[to]) && !sameBlock(ordered[best], ordered[to]);
+  const out = parts ? [ordered[best]!, ...before, ...block] : [ordered[best]!, ...block, ...before];
+  const held: QueueEntry[][] = [];
+  for (let i = to, end = to; i < ordered.length; i = end) {
+    while (++end < ordered.length && sameBlock(ordered[i], ordered[end]));
+    const run = ordered.slice(i, end);
+    if (sameBlock(out.at(-1), run[0])) held.push(run);
+    else out.push(...run, ...(held.shift() ?? []));
+  }
+  return [...out, ...held.flat()];
 }
 
 /** Below this chance of recall an exercise is a likely miss. For now: a coin flip. */
@@ -144,8 +162,9 @@ const MISS_RUN = 2;
 export function pace(ordered: QueueEntry[], already = 0): QueueEntry[] {
   const single = ordered.map((e, i) => !sameBlock(ordered[i - 1], e) && !sameBlock(e, ordered[i + 1]));
   const miss = (e: QueueEntry) => e.retrievability < LIKELY_MISS;
-  // The likely recalls that may move, in queue order: `win` walks them once, so the whole pass is linear.
-  const wins = ordered.flatMap((e, i) => (single[i] && !miss(e) ? [i] : []));
+  // The likely recalls that may move, in queue order: `win` walks them once, so the whole pass is linear. One that
+  // keeps two blocks of a topic apart stays.
+  const wins = ordered.flatMap((e, i) => (single[i] && !miss(e) && !sameBlock(ordered[i - 1], ordered[i + 1]) ? [i] : []));
   const taken = new Set<number>();
   const out: QueueEntry[] = [];
   let run = already, win = 0;

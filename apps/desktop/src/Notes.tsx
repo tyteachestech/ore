@@ -287,16 +287,18 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
       (e) => live && setError(`Couldn’t open this note: ${errorText(e)}`),
     );
     // A diagram linked into this note's file after its editor closed (Diagram.tsx), a chapter's recall: show the file as it
-    // is now, unless he has typed since his last save (that save merges it in).
-    const untouched = () => (pull.current?.() ?? draft.current) === saved.current;
+    // is now, unless he has typed since his last save, or one began while it was read (that save merges it in).
+    const reread = () => {
+      let was: string | null;
+      return queue(() => ((was = saved.current), ore<Notes>("notes", ...key.split(" ")))).then((r) => live && saved.current === was && (pull.current?.() ?? draft.current) === was && r.text !== was && apply(r.text), () => {});
+    };
     const written = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== key) return;
-      void flush().then((ok) => ok && queue(() => ore<Notes>("notes", ...key.split(" "))).then((r) => live && untouched() && apply(r.text), () => {}));
+      void flush().then((ok) => ok && reread());
     };
     window.addEventListener("ore:note-written", written);
     // Back after time away: the note as the file has it now (the phone, `/ore`), unless he has typed since his last save.
-    const outside = () =>
-      void queue(() => ore<Notes>("notes", ...key.split(" "))).then((r) => live && untouched() && r.text !== saved.current && apply(r.text), () => {});
+    const outside = () => void reread();
     window.addEventListener(LIBRARY_BACK, outside);
     // Leaving (or quitting) writes what is pending; the CLI call outlives this view.
     const left = onLeave(flush);

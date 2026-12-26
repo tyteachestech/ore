@@ -36,8 +36,11 @@ export const commands: Record<string, Command> = {
   init: {
     usage: "[path]                create library skeleton, AGENTS.md, skills.yaml, git init",
     async run([path]) {
-      (await import("@ore/core/sync/mac")).beforeInit(libraryRoot(path));
-      const r = await initLibrary(path);
+      const putBack = (await import("@ore/core/sync/mac")).beforeInit(libraryRoot(path));
+      const r = await initLibrary(path).catch((e) => {
+        putBack?.();
+        throw e;
+      });
       const text = r.created.length
         ? `Library at ${r.root}\n${r.created.map((c) => `  created ${c}`).join("\n")}`
         : `Library at ${r.root} (already initialized)`;

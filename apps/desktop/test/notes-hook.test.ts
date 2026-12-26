@@ -349,6 +349,24 @@ test("back from time away, the note shows what the file gained outside, unless h
   await act(async () => root.unmount());
 });
 
+// Second review of #964: the save counted the words as read, and what the file had just been given went with it.
+test("a save that begins while the note is read again keeps what the file gained: the reading from before it is let go", async () => {
+  let notes!: Notes;
+  const quiet = () => forget();
+  const Probe = () => ((notes = useSourceNote("p", quiet)), null);
+  disk.p = "Mine.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  disk.p = "Mine.\n\nRecall.";
+  slow = 30;
+  await act(async () => (window.dispatchEvent(new w.CustomEvent("ore:note-written", { detail: "p" as never }) as unknown as Event), await new Promise((r) => setTimeout(r, 5))));
+  await act(async () => (notes.edit("Mine. And more."), await notes.flush()));
+  slow = 0;
+  expect(notes.text).toBe("Mine. And more.");
+  expect(calls.findLast((c) => c[1] === "p" && c[2]?.startsWith("--set="))).toContain("--base=Mine.");
+  await act(async () => root.unmount());
+});
+
 test("words typed while a save that merges an outside edit is in flight are kept, and saved next", async () => {
   let notes!: Notes;
   const quiet = () => forget();

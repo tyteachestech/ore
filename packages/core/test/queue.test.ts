@@ -65,6 +65,18 @@ describe("due queue ordering", () => {
     // The likeliest recall brings its own three, not the paper, whose earlier three then wait their turn.
     const kept = [...rag.slice(0, 3), ...cot, ...rag.slice(3, 5).toReversed(), { ...rag[5]!, retrievability: 0.45 }];
     expect(ids(winFirst(kept))).toEqual(["r4", "r3", "r5", "c0", "c1", "r0", "r1", "r2"]);
+    // One that stood between two of a paper's threes doesn't leave them to run on: the rest of its own stay there, or
+    // the next other exercise comes between.
+    const [r, c] = [rag.map((x) => ({ ...x, retrievability: 0.2 })), cot.map((x, i) => ({ ...x, retrievability: 0.8 + i / 10 }))];
+    const g = e({ id: "g", topics: ["tools"], retrievability: 0.3 });
+    expect(ids(winFirst([...r.slice(0, 3), ...c, ...r.slice(3, 6), g]))).toEqual(["c1", "r0", "r1", "r2", "c0", "r3", "r4", "r5", "g"]);
+    expect(ids(winFirst([...r.slice(0, 3), { ...f, retrievability: 0.9 }, ...r.slice(3, 6), g, r[6]!]))).toEqual(["f", "r0", "r1", "r2", "g", "r3", "r4", "r5", "r6"]);
+    // A paper with nothing left to stand between its threes doesn't come to the front whole (second review of #964).
+    const many = Array.from({ length: 10 }, (_, i) => e({ id: `a${i}`, content_type: "concept", topics: ["rag"], retrievability: 0.1 + i * 0.08 }));
+    expect(ids(winFirst(orderQueue([...many, { ...f, retrievability: 0.15 }])))).toEqual(["a8", "a6", "a7", "f", "a3", "a4", "a5", "a0", "a1", "a2", "a9"]);
+    // Nor does the likely recall brought forward between misses.
+    const misses = [1, 2, 3].map((i) => e({ id: `m${i}`, topics: [`m${i}`], retrievability: 0.1 }));
+    expect(ids(pace([...misses, ...r.slice(0, 3), { ...f, retrievability: 0.9 }, ...r.slice(3, 6)]))).toEqual(["m1", "m2", "m3", "r0", "r1", "r2", "f", "r3", "r4", "r5"]);
   });
 
   test("relearn passes last in the ordered group; placeRetries brings them forward", () => {
