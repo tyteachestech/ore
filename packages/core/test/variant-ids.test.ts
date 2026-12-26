@@ -4,7 +4,7 @@ import { writeNewCard } from "../src/cards.ts";
 import { appendJsonl } from "../src/fsutil.ts";
 import { createItem } from "../src/items.ts";
 import { paths } from "../src/library.ts";
-import { findVariant, rejectVariant, restoreVariant, setVariant } from "../src/remix.ts";
+import { findVariant, rejectVariant, restoreVariant, writeVariantContent } from "../src/remix.ts";
 import { tempLibrary } from "./helpers.ts";
 
 test("variant references resolve unique prefixes and suffixes and refuse ambiguity before writes (JSON-03)", async () => {
@@ -22,7 +22,7 @@ test("variant references resolve unique prefixes and suffixes and refuse ambigui
     for (const ref of ["00001", "01"]) {
       await expect(rejectVariant(lib, card.meta.id, ref)).rejects.toThrow(/ambiguous.*more of the id/i);
       await expect(restoreVariant(lib, card.meta.id, ref)).rejects.toThrow(/ambiguous/i);
-      await expect(setVariant(lib, card.meta.id, ref, { question: "Changed?" })).rejects.toThrow(/ambiguous/i);
+      expect(() => writeVariantContent(lib, card.meta.id, ref, { question: "Changed?" })).toThrow(/ambiguous/i);
       expect(readFileSync(path, "utf8")).toBe(before);
     }
     expect(findVariant(lib, card.meta.id, "01k").id).toBe(ids[1]!);

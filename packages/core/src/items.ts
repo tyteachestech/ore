@@ -175,8 +175,7 @@ export interface NewItem {
 
 export type Asset = { name: string; data: Uint8Array };
 
-/** How many words a text holds: what a list says is left to read of a source. */
-/** Runs of non-space, as `s.split(/\s+/).filter(Boolean).length` counts them, without building the words: every
+/** How many words a text holds (what a list says is left to read of a source): runs of non-space, as `s.split(/\s+/).filter(Boolean).length` counts them, without building the words: every
  *  list read counts every source, and the split was half of `ore ls` at 1,900 sources (F932). */
 export function wordCount(s: string): number {
   let n = 0, inWord = false;

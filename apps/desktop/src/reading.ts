@@ -178,13 +178,12 @@ function toBlock(scroll: HTMLElement, el: HTMLElement, at: number): boolean {
 /** Finds the block at the top of `scroll`'s view inside `doc` and returns a function that scrolls it
  *  back to the same spot, as Books keeps your paragraph when the text size changes. */
 export function placeOf(scroll: HTMLElement, doc: HTMLElement): () => void {
-  const b = topBlock(scroll, doc);
-  return b ? () => void toBlock(scroll, b.el, b.at) : () => {};
+  return placeHeld(scroll, doc).back;
 }
 
-/** The same, and how far down the page that spot is now (the distance he was at, while it has no block: the
- *  source's title). Reading it moves nothing. */
-export function placeHeld(scroll: HTMLElement, doc: HTMLElement): { put: () => void; top: () => number } {
+/** The same as `back`, and how far down the page that spot is now, `top` (the distance he was at, while it has no
+ *  block: the source's title), which moves nothing to read; `put` goes to that distance. */
+export function placeHeld(scroll: HTMLElement, doc: HTMLElement): { back: () => void; put: () => void; top: () => number } {
   const was = scroll.scrollTop;
   const b = topBlock(scroll, doc);
   const top = () => {
@@ -192,7 +191,7 @@ export function placeHeld(scroll: HTMLElement, doc: HTMLElement): { put: () => v
     const n = rectOf(b.el);
     return scroll.scrollTop + n.top + b.at * n.height - scroll.getBoundingClientRect().top;
   };
-  return { put: () => void (b && reveal(b.el), (scroll.scrollTop = top())), top };
+  return { back: () => void (b && toBlock(scroll, b.el, b.at)), put: () => void (b && reveal(b.el), (scroll.scrollTop = top())), top };
 }
 
 /** His place in a source, to save: the block at the top of the view and how far into it. A passage, never a
