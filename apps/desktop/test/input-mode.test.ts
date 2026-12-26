@@ -18,9 +18,10 @@ test("a modifier held for a click is not a key press", () => {
 const css = readFileSync(join(import.meta.dir, "../src/styles.css"), "utf8");
 test("popups grow from their trigger, only for the pointer, and not under Reduce Motion", () => {
   expect(css).toMatch(/\.popover\[data-state\][^{]*\{[^}]*transform-origin: var\(--radix-popper-transform-origin\)/);
-  const moving = [...css.matchAll(/([^{}]*)\{[^{}]*animation: pop-[a-z]+[^{}]*\}/g)].map((m) => m[1]!.trim());
-  expect(moving.length).toBe(1);
-  for (const selector of moving) expect(selector).toStartWith(":root:not([data-keys]) .popover");
+  // The floating tutor moves in a view transition, which morph.ts never starts from a key; the iPhone has no keys to gate on.
+  const moving = [...css.matchAll(/([^{}]*)\{[^{}]*animation: (?:pop-in|dim-in|page-in|unfold) [^{}]*\}/g)].map((m) => m[1]!.trim()).filter((s) => !s.includes("::view-transition") && !s.startsWith(".phone"));
+  expect(moving.length).toBeGreaterThan(4);
+  for (const selector of moving) expect(selector.split("\n").at(-1)).toStartWith(":root:not([data-keys]");
   expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.popover\[data-state\] \{ animation: none !important; \} \}/);
 });
 
