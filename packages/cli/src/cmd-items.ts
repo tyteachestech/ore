@@ -36,13 +36,13 @@ import type { Command } from "./types.ts";
  *  post now kept, which wasn't yet), and every PDF's pages once the optional reader is installed (D125, D346). */
 function afterAdd(lib: Library, item: Awaited<ReturnType<typeof addSource>>, noEnrich: boolean): string {
   const kept = !!item.kept;
-  const enrich = noEnrich || (kept && !item.fromFeed) ? "skipped" : startEnrich(lib, item.meta.id);
+  const enrich = noEnrich || (kept && !item.fromFeed) ? "skipped" : startEnrich(lib, [item.meta.id]);
   if (noEnrich && !kept) markEnrichSkipped(lib, item.meta.id);
   if (!kept && item.meta.type === "pdf" && paddlePath()) startTables(lib, item.meta.id);
   return enrich;
 }
 import { fromBase64, int, need, oneOf, place, progress, readStdin, str, strs, table } from "./util.ts";
-import { startEnrich, startEnrichMany, startTables } from "./background.ts";
+import { startEnrich, startTables } from "./background.ts";
 import { canFill, fillOwed, importedSource, importQueued, moveQueuedRetry, queueFile, queueLink, queuedLinks, removeQueuedLink, restoreQueuedLink } from "@ore/core";
 
 const INTENTS = Intent.options;
@@ -93,7 +93,7 @@ export type AddedCourse = ReturnType<typeof addedCourse>;
 /** His first highlight or note line in a Feed post keeps it as a source, and starts its enrich. */
 async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
   if (!item.meta.preview || !(await keepPreview(lib, item.meta.id))) return false;
-  startEnrich(lib, item.meta.id);
+  startEnrich(lib, [item.meta.id]);
   return true;
 }
 
@@ -138,7 +138,7 @@ async function importedInbox(lib: Library, owe: boolean) {
       const missing = c.failed[0];
       const retry = missing && `Lesson ${missing.part}${c.failed.length > 1 ? ` and ${c.failed.length - 1} more` : ""} failed. ${missing.error} Ore will retry the missing lessons.`;
       if (retry && !c.added.length && !c.filled.length && !c.filings.length && !c.restored.length) throw new Error(retry);
-      const enrich = startEnrichMany(lib, c.added.map((i) => i.meta.id));
+      const enrich = startEnrich(lib, c.added.map((i) => i.meta.id));
       const first = c.added[0] ?? courseLessons(lib, c.course.id)[0];
       return { ...addedCourse(lib, c, enrich), ...(retry && { retry }), id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
     }
@@ -149,7 +149,7 @@ async function importedInbox(lib: Library, owe: boolean) {
   // What a phone added with a part owed (a video's transcript) is filled here, then enriched.
   // --owe (the iPhone): an episode is in at once, and the app fills it after, showing how far it is.
   const filled = owe ? [] : (await fillOwed(lib)).map((i) => ({ id: i.meta.id, title: i.meta.title }));
-  for (const i of filled) startEnrich(lib, i.id);
+  for (const i of filled) startEnrich(lib, [i.id]);
   return { ...r, filled };
 }
 export type InboxImports = Awaited<ReturnType<typeof importedInbox>>;
@@ -201,7 +201,7 @@ export const itemCommands: Record<string, Command> = {
         const plan = await planCourse(need(input, "<url>"));
         const r = await addCourse(lib, plan, { skills: strs(f.skill), onLesson: (done, of, t) => progress(done, of, plan.title, `Adding lesson ${done + 1} of ${of}: ${t}`) });
         // One background run enriches the lessons in course order, so the AI isn't asked 14 things at once.
-        const enrich = f["no-enrich"] ? "skipped" : startEnrichMany(lib, r.added.map((i) => i.meta.id));
+        const enrich = f["no-enrich"] ? "skipped" : startEnrich(lib, r.added.map((i) => i.meta.id));
         if (f["no-enrich"]) for (const i of r.added) markEnrichSkipped(lib, i.meta.id);
         const data = addedCourse(lib, r, enrich);
         const { lessons, filled } = data;
@@ -325,7 +325,7 @@ export const itemCommands: Record<string, Command> = {
       const { item, annotation } = await addSnippet(lib, {
         text, url: str(f.url), app: str(f.app), intent: oneOf(f.intent, INTENTS, "intent"), note: str(f.note), skills: strs(f.skill),
       });
-      const enrich = f["no-enrich"] ? "skipped" : startEnrich(lib, item.meta.id);
+      const enrich = f["no-enrich"] ? "skipped" : startEnrich(lib, [item.meta.id]);
       if (f["no-enrich"]) markEnrichSkipped(lib, item.meta.id);
       return {
         data: { id: item.meta.id, title: item.meta.title, path: relative(lib.root, item.docPath), annotation, enrich },
@@ -500,7 +500,7 @@ export const itemCommands: Record<string, Command> = {
     async run([ref], f) {
       const lib = openLibrary();
       const { question, item } = await answerQuestion(lib, need(ref, "<question>"), { text: str(f.text), item: str(f.item), quote: str(f.quote), done: !!f.done, card: !!f.card, remove: str(f.remove), edit: str(f.edit) });
-      const enrich = f.card ? startEnrich(lib, item.meta.id) : "skipped";
+      const enrich = f.card ? startEnrich(lib, [item.meta.id]) : "skipped";
       const view = markView(question, "question");
       return { data: { ...view, enrich }, text: `Question ${question.id}: ${view.status === "done" ? "answered" : "open"}, ${question.answers?.length ?? 0} contribution(s)${f.card ? `; card draft ${enrich}` : ""}` };
     },
@@ -580,7 +580,7 @@ export const itemCommands: Record<string, Command> = {
         return { data: r, text: `${r.line.text}\n(${r.line.ai.vendor} ${r.line.ai.model} ${r.line.ai.prompt_version})` };
       }
       const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), again: !!f.again, undo: !!f.undo });
-      const enrich = card ? startEnrich(lib, item.meta.id) : "skipped";
+      const enrich = card ? startEnrich(lib, [item.meta.id]) : "skipped";
       const view = tryView(item, tried);
       return { data: { ...view, enrich }, text: `Try ${tried.id}: ${view.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };
     },
@@ -982,17 +982,17 @@ export const itemCommands: Record<string, Command> = {
     usage: "<item> accept|dismiss|undo <json>   accept creates the skill enrich suggested (if new, Light: P3; an archived one comes back) and files the item, its cards and topics under it; undo takes back an accept (its `undo`) or a dismiss ({\"suggestion\":…})",
     async run([ref, action, json]) {
       const lib = openLibrary();
-      need(ref, "<item>");
+      const id = need(ref, "<item>");
       const a = need(oneOf(action, ["accept", "dismiss", "undo"] as const, "<action>"), "accept|dismiss|undo");
       if (a === "undo") {
-        const meta = await undoSuggestedSkill(lib, need(ref, "<item>"), JSON.parse(need(json, "<json>")));
+        const meta = await undoSuggestedSkill(lib, id, JSON.parse(need(json, "<json>")));
         return { data: meta, text: `${meta.title}: suggests ${meta.suggested_skill!.name} again` };
       }
       if (a === "dismiss") {
-        const meta = await dismissSuggestedSkill(lib, need(ref, "<item>"));
+        const meta = await dismissSuggestedSkill(lib, id);
         return { data: meta, text: `${meta.title}: suggestion dismissed` };
       }
-      const r = await acceptSuggestedSkill(lib, need(ref, "<item>"));
+      const r = await acceptSuggestedSkill(lib, id);
       return { data: r, text: `${r.created ? "Created" : "Using"} skill ${r.skill.name} (${r.skill.id}); ${r.item.title} filed under it` };
     },
   },

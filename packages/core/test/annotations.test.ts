@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { openIndex } from "../src/db.ts";
 import { doctor } from "../src/doctor.ts";
-import { addHighlight, addPoint, anchorAnnotations, sentenceAt, annotationRevs, annotationsPath, findAnnotation, isQuestionOnly, moveHighlight, readAnnotations, reanchorItem, reviseAnnotation } from "../src/annotations.ts";
+import { addHighlight, addPoint, anchorAnnotations, sentenceAt, annotationRevs, annotationsPath, findAnnotation, highlightMove, isQuestionOnly, readAnnotations, reanchorItem, reviseAnnotation } from "../src/annotations.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { listQuestions } from "../src/questions.ts";
 import { findItem } from "../src/items.ts";
@@ -169,13 +169,14 @@ describe("questions (D47)", () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: TEXT });
     const h = addHighlight(item, { exact: "Retrieval practice strengthens memory", intent: "card", note: "core" });
-    const moved = moveHighlight(findItem(lib, item.meta.id), h, "practice strengthens memory more than restudy", h.start);
+    const before = findItem(lib, item.meta.id);
+    const moved = reviseAnnotation(before, h, highlightMove(before, h, "practice strengthens memory more than restudy", h.start)!);
     expect(moved).toMatchObject({ id: h.id, rev: 2, intent: "card", note: "core", start: h.start + "Retrieval ".length });
     expect(moved.prefix.endsWith("Retrieval ")).toBe(true);
     const fresh = findItem(lib, item.meta.id);
     expect(anchorAnnotations(fresh).find((a) => a.id === h.id)?.anchor?.method).toBe("position");
-    expect(moveHighlight(fresh, moved, moved.exact, moved.start)).toBe(moved); // no change, no rev
-    expect(() => moveHighlight(fresh, moved, "not in the text")).toThrow(/text not found/);
+    expect(highlightMove(fresh, moved, moved.exact, moved.start)).toBeUndefined(); // no change, no rev
+    expect(() => highlightMove(fresh, moved, "not in the text")).toThrow(/text not found/);
   });
 
   test("each device appends to its own highlight log; the latest rev wins across them", async () => {
