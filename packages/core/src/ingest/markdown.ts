@@ -140,19 +140,15 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
 export const headingSlugs = (body: string) => [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingSlug(m[1]!.replace(/\]\(#[^)\s]*\)/g, "")));
 /** A text with each `#` link that has no heading to land on (a book's page was left out: a cover, a notes page
  *  emptied when its notes moved under their chapters) back to plain words. Read as the Reader reads one
- *  (`headingFor`, apps/desktop/src/heading-link.ts). `to` names the heading a page's own `#id` lands on. A link to one
- *  of `lines` (`lineLinks`) stays. */
-export function liveLinks(body: string, to: (id: string) => string | undefined = (id) => id, lines?: Set<string>): string {
+ *  (`headingFor`, apps/desktop/src/heading-link.ts). A link to one of `lines` (`lineLinks`) stays. */
+export function liveLinks(body: string, lines?: Set<string>): string {
   const slugs = headingSlugs(body);
   const lands = (id: string) => {
     if (slugs.includes(id) || lines?.has(id)) return true;
     const m = /^(.+)-(\d+)$/.exec(id);
     return !!m && slugs.filter((s) => s === m[1]).length > Number(m[2]);
   };
-  return placeLinks(body, (id) => {
-    const place = to(id);
-    return place && lands(place) ? place : undefined;
-  });
+  return placeLinks(body, (id) => (lands(id) ? id : undefined));
 }
 
 /** Blocks a link can't cross in Markdown. */

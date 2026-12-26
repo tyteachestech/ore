@@ -754,8 +754,7 @@ const cited = (t: string) => [...t.matchAll(/(\d+)(?: ?[–-] ?(\d+))?/g)].flatM
 
 /** Footnotes as Markdown's: a mark in the text ("rational²") becomes `[^2]` when its page, or the
  *  next one (a paragraph joined across the break), has that note, and the note becomes `[^2]: …`.
- *  A mark with no note found is dropped, a range or list of them ("1-3") stays as it was printed, and so does a note
- *  no mark points to. */
+ *  A mark with no note found stays as it was printed ("study¹²"), and so does a note no mark points to. */
 function footnotes(paras: Para[][]): (text: string, page: number) => string {
   const label = (p: Para) => (p.note ? plain(p.text).match(/^(\d{1,3})\s+[^\s).,;]/)?.[1] : undefined);
   const defs = paras.map((page) => new Set(page.map(label).filter(Boolean)));
@@ -768,7 +767,7 @@ function footnotes(paras: Para[][]): (text: string, page: number) => string {
     return emphasis(text.replace(CITED, (_, t: string) => {
       const has = (l: string) => defs[page]!.has(l) || defs[page + 1]?.has(l);
       const all = cited(t);
-      if (!all.some(has)) return /^\d+$/.test(t) ? "" : raise(t);
+      if (!all.some(has)) return raise(t);
       return all.map((l) => (has(l) ? `[^${l}]` : raise(l))).join(",").replace(/(?<=\]),|,(?=\[)/g, "");
     }));
   };

@@ -1982,7 +1982,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const only = place.replace(/-\d+$/, "");
       return !slugs.includes(place) && slugs.filter((s) => s === only).length === 1 ? only : place;
     }), (n) => heads[n]);
-    const markdown = liveLinks(body, undefined, ids);
+    const markdown = liveLinks(body, ids);
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));

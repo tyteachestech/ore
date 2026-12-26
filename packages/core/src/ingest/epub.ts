@@ -746,5 +746,5 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   // Gutenberg's date is the e-book's release (2011 for Strunk's 1918 book), not the book's: none is better.
   const published = gutenberg ? undefined : cleanDate(text("dc:date")[0]);
   const { body, ids } = lineLinks(drawnMath(chapters.join("\n\n")) + "\n", (n) => heads[n]);
-  return { title: cleanTitle(title, { numbers: true }), author: authorList(creators), published, body: liveLinks(body, undefined, ids), assets: [...assets.values()] };
+  return { title: cleanTitle(title, { numbers: true }), author: authorList(creators), published, body: liveLinks(body, ids), assets: [...assets.values()] };
 }

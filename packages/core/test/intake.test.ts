@@ -1778,17 +1778,18 @@ describe("import coverage: files", () => {
     expect(body).toMatch(/Rest helps the hands\[\^2\]\[\^3\] ?and the effect was n ?p² ?= 0\.12 in all\./);
   });
 
-  test("PDF: a raised range or list of citations is every note it names, and stays as printed where the page has no such notes", async () => {
+  test("PDF: a raised citation, range or list of them is every note it names, and stays as printed where the page has no such notes", async () => {
     // The Science of Learning (Deans for Impact): "2,3,4" after a sentence, its references at the end, went altogether.
     const cited = (words: string, mark: string, x: number): Drawn[] => [[10, words], [6, mark, { down: -4, x }], [10, "and the crews agreed.", { down: 4, x: x + 30 }]];
     const { body } = await pdfToDoc(drawn([
       [...dusk(4), ...cited("Rest helps the hands", "1-3", 166), ...dusk(4), [7, "1 Okafor kept the first board.", { down: 40 }], [7, "2 Reyes kept the next one."], [7, "3 Bell kept the last one."]],
-      [...dusk(4), ...cited("Rest helps the hands", "11-13", 166), ...cited("It was so in 1950.", "14,15", 150), ...dusk(4)],
+      [...dusk(4), ...cited("Rest helps the hands", "11-13", 166), ...cited("It was so in 1950.", "14,15", 150), ...cited("Rest helps the hands", "12", 166), ...dusk(4)],
     ]));
     expect(body).toMatch(/Rest helps the hands\[\^1\]\[\^2\]\[\^3\] ?and/);
     for (const note of ["[^1]: Okafor", "[^2]: Reyes", "[^3]: Bell"]) expect(body).toContain(note);
     expect(body).toMatch(/Rest helps the hands¹¹⁻¹³ ?and/);
     expect(body).toMatch(/It was so in 1950\.¹⁴,¹⁵ ?and/);
+    expect(body).toMatch(/Rest helps the hands¹² ?and/);
   });
 
   test("PDF: a term in bold that opens its line after a sentence's end opens a paragraph", async () => {
