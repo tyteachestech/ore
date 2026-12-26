@@ -226,8 +226,10 @@ export function bySource<H extends Pick<Hit, "key" | "item" | "skill">>(hits: H[
 }
 
 const TITLES = 8;
-/** How many sources the Mac's "In the text" lists: what he reads through before he types another word. */
+/** How many sources the Mac's "In the text" lists (what he reads through before he types another word), and how many
+ *  matches of each: a book's own highlights were the first 20 and hid every other source (F1294). */
 const TEXTS = 20;
+const EACH = 5;
 
 const titledIn = (listed: Pick<Item, "id" | "title">[], query: string) => listed.filter((i) => nameRank(i.title, query) > 0).map((i) => i.id);
 
@@ -308,10 +310,9 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     if (page || query.length < 2) return;
     let live = true;
     const t = setTimeout(() => {
-      // Many more matches than rows: a book's own highlights could be the first 20 and hide every other source (F1294).
       // The Mac leaves out the sources it lists by title in the search itself: taken out of the 20 that came back,
       // theirs could be all of them and "In the text" came up empty.
-      ore<SearchHit[]>("search", opt("query", query), "--limit", PHONE ? "500" : "200", ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
+      ore<SearchHit[]>("search", opt("query", query), ...(PHONE ? ["--limit", "500"] : ["--limit", String(TEXTS * EACH), "--each", String(EACH)]), ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
         (rows) => {
           if (!live) return;
           // One row per match, each landing on its own place: the words in the text, a highlight's popup,
@@ -549,6 +550,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         inText.flatMap(([h, ...more]): Row[] => {
           if (!more.length) return [hitRow(h!)];
           const open = unfolded.has(h!.item!);
+          // The Mac asks for no more than EACH, so a full list may have others.
+          const full = !PHONE && more.length + 1 === EACH;
           return [
             {
               ...hitRow(h!),
@@ -557,7 +560,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                 <button
                   className={`palette-more${open ? " open" : ""}`}
                   aria-expanded={open}
-                  aria-label={`${more.length + 1} matches${open ? "" : ", show all"}`}
+                  aria-label={`${more.length + 1}${full ? " or more" : ""} matches${open ? "" : ", show all"}`}
                   // The Mac's caret stays in the field, so the arrows and his next word still go to it.
                   onMouseDown={(e) => !PHONE && e.preventDefault()}
                   onClick={(e) => {
@@ -565,7 +568,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                     fold(h!.item!, !open);
                   }}
                 >
-                  {more.length + 1}
+                  {more.length + 1}{full && "+"}
                   <CaretRight size={12} aria-hidden="true" />
                 </button>
               ),
@@ -654,8 +657,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             e.stopPropagation();
             setNumbers(false);
             pick(n);
-          } else if (matching && e.key === (matchesOpen ? "ArrowLeft" : "ArrowRight") && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && inputRef.current!.selectionStart === q.length) {
-            // As in Finder's list, once the caret is past his last word, where → does nothing else.
+          } else if (matching && e.key === "ArrowRight" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && inputRef.current!.selectionStart === q.length) {
+            // Once the caret is past his last word, where → does nothing else. ← stays the caret's, to go back into it.
             e.preventDefault();
             fold(matching[0]!.item!, !matchesOpen);
             setSelected(matching[0]!.key);
@@ -763,7 +766,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                 )}
                 {!PHONE && matching && (
                   <span>
-                    <kbd>{matchesOpen ? "←" : "→"}</kbd> {matchesOpen ? "Fold" : "All matches"}
+                    <kbd>→</kbd> {matchesOpen ? "Fold" : "More matches"}
                   </span>
                 )}
                 {stepInto && (

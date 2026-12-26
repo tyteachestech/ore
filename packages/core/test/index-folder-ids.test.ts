@@ -179,3 +179,15 @@ test("F2377: a source whose folder was copied beside itself is found once, and r
   expect(search(lib2, "zebra")).toHaveLength(2);
   expect(search(lib2, "c++").map((h) => h.snippet)).toEqual([expect.stringContaining("Written in")]);
 });
+
+// F1294: a book's own highlights took every place ⌘K asks for.
+test("a search can take only the best few matches of each source, so one source never takes every place", async () => {
+  const lib = await tempLibrary();
+  const book = await createItem(lib, { type: "article", title: "A long book", body: Array.from({ length: 12 }, (_, i) => `Quernstone ${i}.`).join(" ") });
+  for (let i = 0; i < 12; i++) addHighlight(book, { intent: "card", exact: `Quernstone ${i}.` });
+  const essay = await createItem(lib, { type: "article", title: "Essay", body: "A long day at the mill, and then one quernstone among many other things that were lying about there." });
+  const from = (each?: number) => withIndex(lib, undefined, (i) => i.search("quernstone", 10, false, undefined, undefined, each)).map((h) => h.item);
+  expect(from()).not.toContain(essay.meta.id);
+  expect(from(5).filter((id) => id === book.meta.id)).toHaveLength(5);
+  expect(from(5)).toContain(essay.meta.id);
+});

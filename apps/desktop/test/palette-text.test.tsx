@@ -64,7 +64,7 @@ test("⌘K lists a source that matches only in its text, however many matches th
 });
 
 // F1294
-test("⌘K lists a source once for its matches in the text, so one with many never hides the others; → shows the rest, ← folds them", async () => {
+test("⌘K lists a source once for its matches in the text, so one with many never hides the others; → shows the rest and folds them", async () => {
   const [{ createRoot }, { Palette }] = await Promise.all([import("react-dom/client"), import("../src/Palette")]);
   const item = (id: string, title: string) => ({ id, title, type: "article", status: "reading", skills: [], captured_at: "2026-11-01T00:00:00Z" }) as unknown as Item;
   const items = [item("book", "A long book"), ...Array.from({ length: 30 }, (_, i) => item(`t${i}`, `Turing essay ${i}`))];
@@ -73,7 +73,12 @@ test("⌘K lists a source once for its matches in the text, so one with many nev
   Object.assign(w, {
     __TAURI_INTERNALS__: {
       convertFileSrc: (p: string) => p,
-      invoke: async (_: string, { args }: { args: string[] }) => (args[0] === "search" ? found.slice(0, Number(args[args.indexOf("--limit") + 1])) : []),
+      invoke: async (_: string, { args }: { args: string[] }) => {
+        if (args[0] !== "search") return [];
+        const seen = new Map<string, number>();
+        const each = Number(args[args.indexOf("--each") + 1]);
+        return found.filter((h) => (seen.set(h.item!, (seen.get(h.item!) ?? 0) + 1), seen.get(h.item!)! <= each)).slice(0, Number(args[args.indexOf("--limit") + 1]));
+      },
     },
   });
   const at = document.createElement("div");
@@ -95,19 +100,22 @@ test("⌘K lists a source once for its matches in the text, so one with many nev
     expect(rows()).toHaveLength(20);
     expect(rows().filter((r) => r.textContent!.includes("A long book"))).toHaveLength(1);
     expect(rows()[1]!.textContent).toContain("Turing essay 0");
-    expect(rows()[0]!.querySelector("button")!.getAttribute("aria-label")).toBe("25 matches, show all");
+    expect(rows()[0]!.querySelector("button")!.getAttribute("aria-label")).toBe("5 or more matches, show all");
     expect(selected()).toContain("A long book");
+    expect(rows()[0]!.querySelector("button")!.textContent).toBe("5+");
     // The caret still moves through his words: → is the list's only past the last of them.
     input.setSelectionRange(3, 3);
     await press("ArrowRight");
     expect(rows()).toHaveLength(20);
     input.setSelectionRange(12, 12);
     await press("ArrowRight");
-    expect(rows()).toHaveLength(44);
-    // ← from a match under it folds them and goes back to the source's row.
+    expect(rows()).toHaveLength(24);
+    // ← stays the caret's, to go back into the word. → again folds them, from any of them, back to the source's row.
+    await press("ArrowLeft");
+    expect(rows()).toHaveLength(24);
     await press("ArrowDown");
     expect(selected()).toContain("h1");
-    await press("ArrowLeft");
+    await press("ArrowRight");
     expect(rows()).toHaveLength(20);
     expect(selected()).toContain("A long book");
     await press("ArrowRight");
