@@ -5,7 +5,7 @@ import { locate } from "../anchoring.ts";
 import { readAnnotations } from "../annotations.ts";
 import { withIndex, type LibraryIndex } from "../db.ts";
 import { bookText } from "../ingest/front-matter.ts";
-import { findItem } from "../items.ts";
+import { findItem, type Item } from "../items.ts";
 import type { Library } from "../library.ts";
 import { readNotes, skillNotesPath } from "../notes.ts";
 import { loadSkills } from "../skills.ts";
@@ -72,6 +72,13 @@ export function passageText(lib: Library, p: Pick<Passage, "item" | "from" | "re
   }
 }
 
+/** A source's passages as evidence of what it says. A book's publisher's pages speak about it, not for it: a praise
+ *  blurb was cited as what the book says (F2364). */
+export function sourcePassages(item: Item) {
+  const [from, to] = item.meta.type === "epub" ? bookText(item.body) : [0, undefined];
+  return splitPassages(item.body.slice(from, to)).map((p) => ({ ...p, start: p.start + from, end: p.end + from }));
+}
+
 /** His notes cut into passages: the ones the index says hold the words, or every one of the sources in `only`. */
 function notePassages(lib: Library, terms: string[], only: string[] | undefined, index?: LibraryIndex): (Omit<Passage, "id"> & { archived: boolean })[] {
   const rows = only
@@ -94,11 +101,12 @@ function notePassages(lib: Library, terms: string[], only: string[] | undefined,
         if (skill) cut(passageText(lib, { item: "", from: "skill", ref: r.ref }), { item: "", title: skill.name, from: "skill", ref: r.ref, archived: !!skill.archived });
         continue;
       }
+      // Once each: a copied folder's note is in the index twice.
+      if (r.kind === "notes" && seen.has(r.item!)) continue;
       const item = findItem(lib, r.item!);
       const base = { item: item.meta.id, title: item.meta.title, archived: !!item.meta.archived_at };
-      // Once each: a copied folder's note is in the index twice.
       if (r.kind === "notes") {
-        if (!seen.has(item.meta.id)) cut(readNotes(item), { ...base, from: "note" });
+        cut(readNotes(item), { ...base, from: "note" });
         seen.add(item.meta.id);
       }
       // One highlight the index named, or every highlight of a source in `only`.
@@ -196,12 +204,10 @@ export function retrieve(lib: Library, question: string, max = PASSAGES, only?: 
   for (const id of ids) {
     let item;
     try { item = findItem(lib, id); } catch { continue; } // gone since the index was built
-    // The publisher's pages speak about the book, not for it: a praise blurb was cited as what it says (F2364).
-    const [from, to] = item.meta.type === "epub" ? bookText(item.body) : [0, undefined];
-    for (const p of splitPassages(item.body.slice(from, to))) {
+    for (const p of sourcePassages(item)) {
       const ts = tokens(p.text);
       const tf = new Map(terms.map((t) => [t, ts.filter((w) => w.startsWith(t)).length]));
-      cands.push({ ...p, start: p.start + from, end: p.end + from, id: "", item: item.meta.id, title: item.meta.title, tf, len: ts.length, around: words(`${item.meta.title} ${p.heading}`), note: p.text.startsWith("[^"), archived: !!item.meta.archived_at });
+      cands.push({ ...p, id: "", item: item.meta.id, title: item.meta.title, tf, len: ts.length, around: words(`${item.meta.title} ${p.heading}`), note: p.text.startsWith("[^"), archived: !!item.meta.archived_at });
     }
   }
   // What he wrote himself counts as his sources' text does (F1009): the title around it counts, "Your note" doesn't.
