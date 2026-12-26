@@ -961,6 +961,8 @@ img.doc-thumb { cursor: zoom-in; }
 .doc .col-cover:hover { color: var(--text); background: var(--bg-hover); }
 @media (hover: none) { .doc .col-cover { opacity: 1; } }
 :is(.doc, .ask-text) .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+/* KaTeX counts the lines of an align itself; a number the text gives (\tag) shows, one it doesn't would be Ore's own. */
+:is(.eqn-num, .mml-eqn-num)::before { content: none !important; }
 /* A formula in a line of text: WebKit lets a line end after it whatever follows, so the punctuation that touches it is
    held to it; its own breaks, at + and =, stay. */
 .math-end { white-space: nowrap; }

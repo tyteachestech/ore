@@ -1779,7 +1779,7 @@ journey("reader: a passage looked up, by a link in the text or in search, leaves
 journey("Reader: a formula, a line of code and a table wider than the column fade at the edge that hides more, and a short one doesn't", async (page) => {
   const row = (cell: (i: number) => string) => `|${Array.from({ length: 14 }, (_, i) => ` ${cell(i)} |`).join("")}`;
   await page.getByRole("button", { name: "+ Add" }).click();
-  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\na + b \\tag{3}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThis table is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nThat is all.`);
+  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\na + b \\tag{3}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThis table is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n$$\n\\begin{align} a &= b \\\\ c &= d \\end{align}\n$$\n\nThat is all.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("That is all.").waitFor();
   const formula = page.locator(".doc .katex-display");
@@ -1808,6 +1808,8 @@ journey("Reader: a formula, a line of code and a table wider than the column fad
     return el.querySelector(".tag, .katex-tag")!.getBoundingClientRect().left - right;
   });
   if (!(clear > 20)) throw new Error(`the number of a highlighted formula stands ${clear}px after it`);
+  // Lines set together get no number the text doesn't have: on the iPhone it lay over the formula (F-new-lines-numbered).
+  if (await formula.nth(2).locator(".eqn-num").first().evaluate((el) => getComputedStyle(el, "::before").content !== "none")) throw new Error("a formula of two lines is numbered");
   // A wide table fades until its last column shows: it was unseen.
   const table = page.locator(".doc table");
   for (const [part, fades] of [[0, "right"], [0.7, "right"], [1, "none"]] as const) {
