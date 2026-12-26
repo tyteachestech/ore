@@ -54,8 +54,22 @@ describe("course links", () => {
   test("lessons come in page order, once each, without the start button, quiz, badge or other courses", () => {
     const r = academyLessons(COURSE, "ai-fluency", "https://academy.claude.com");
     expect(r.title).toBe("AI Fluency: Framework and foundations");
-    expect(r.lessons.map((l) => l.title)).toEqual(["1 Introduction to AI Fluency", "The 4D Framework", "Capabilities & limitations", "Additional activities"]);
+    expect(r.lessons.map((l) => l.title)).toEqual(["Introduction to AI Fluency", "The 4D Framework", "Capabilities & limitations", "Additional activities"]);
     expect(r.lessons[1]!.url).toBe("https://academy.claude.com/courses/ai-fluency/the-4d-framework");
+  });
+
+  test("a course page of cards names each lesson by its own name, in the list's order, not a section card's", () => {
+    const card = (slug: string, ...parts: string[]) => `<a href="/courses/ai-limits/${slug}"><span aria-hidden="true"><img src="/a.png" alt=""><span>\ue064</span></span>${parts.map((p) => `<span>${p}</span>`).join("")}<span aria-hidden="true">\ue020</span></a>`;
+    const r = academyLessons(`<h1>AI limits</h1><a href="/courses/ai-limits/intro">Start course</a>${[
+      card("intro", "Lesson 1 · How it learned", "15 min"),
+      card("intro", "01", "Explain its habits", "See how training shapes an answer.", "Start at lesson 1"),
+      card("memory", "02", "Keep it on track", "Put the facts where it looks.", "Start at lesson 3"),
+      card("intro", "How it learned", "Lesson 1 · Read and watch · 15 min", "Start"),
+      card("guessing", "2 + 2 and other guesses", "Lesson 2 · Practice · 5 min"),
+      card("memory", "Working memory", "Lesson 3 · Read and watch · 23 min"),
+      card("course-quiz", "Course Quiz", "Quiz · 8 min"),
+    ].join("")}`, "ai-limits", "https://academy.claude.com");
+    expect(r.lessons.map((l) => `${l.url.split("/").pop()}: ${l.title}`)).toEqual(["intro: How it learned", "guessing: 2 + 2 and other guesses", "memory: Working memory"]);
   });
 });
 
@@ -101,6 +115,17 @@ describe("adding a course", () => {
     expect(again.added.map((i) => i.meta.course!.part)).toEqual([2]);
     expect(courseLessons(lib, id).map((l) => l.meta.title)).toEqual(["intro", "delegation", "description"]);
     expect((await addCourse(lib, plan)).added).toEqual([]);
+  });
+
+  test("a lesson with nothing on its page to read is named as failed, never saved as the page's footer", async () => {
+    const lib = await tempLibrary();
+    globalThis.fetch = (async (input: string | URL | Request) =>
+      new Response(String(input).endsWith("/delegation")
+        ? `<html><head><title>Try it out</title></head><body><main><h1>Try it out</h1><div role="group" aria-label="Guess the next word" data-living-embed="Guess the next word"><div aria-busy="true"><div role="status"><span>Loading</span></div></div></div></main><footer><p>© 2027 Course Makers</p></footer></body></html>`
+        : page(String(input).split("/").pop()!), { headers: { "content-type": "text/html" } })) as typeof fetch;
+    const { added, failed } = await addCourse(lib, plan);
+    expect(added.map((i) => i.meta.title)).toEqual(["intro", "description"]);
+    expect(failed).toEqual([{ part: 2, title: "delegation", error: expect.stringMatching(/^Found almost no text on academy\.claude\.com .*Open it in your browser/) }]);
   });
 
   // F1712

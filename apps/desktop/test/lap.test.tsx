@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, jest, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
 
@@ -225,9 +225,15 @@ test("the end screen's sounds are layered: a gem chimes on the ring, each stone 
   reduce = false;
   const now = today(16, { skills: [str("ai", 45, 3), str("learning", 9, 1)] });
   const was = today(4, { skills: [str("ai", 44, 2), str("learning", 6, 1)] });
-  const body = await screen(was, now, { depth_days: 41 });
-  for (let i = 0; i < 80 && !body.querySelector(".end-tally li:last-child:not([data-wait])"); i++) await act(async () => void (await new Promise((r) => setTimeout(r, 100))));
-  setPlayer(null);
+  // By a clock of its own: on a busy machine the real one ran late timers together, and the landings fell out of order.
+  jest.useFakeTimers();
+  try {
+    const body = await screen(was, now, { depth_days: 41 });
+    for (let i = 0; i < 1000 && !body.querySelector(".end-tally li:last-child:not([data-wait])"); i++) await act(async () => void jest.advanceTimersByTime(10));
+  } finally {
+    jest.useRealTimers();
+    setPlayer(null);
+  }
   const layers = heard.filter((h) => h.includes("+"));
   // The skill that went up has the big ring: its gem lands with a chime, and the new level's chime over it.
   expect(layers.slice(0, 2)).toEqual(["right+0", "goal+0"]);

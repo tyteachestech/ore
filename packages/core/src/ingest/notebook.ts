@@ -4,6 +4,7 @@
 import { existsSync } from "node:fs";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
+import { absolutize } from "./links.ts";
 // `fenced`: a fence longer than any run of backticks inside, so a cell that prints Markdown (or holds a ``` string) stays one block.
 import { fenced, htmlBlocksToMarkdown, rewriteImageUrls, td } from "./markdown.ts";
 import { inlineMath } from "./inline-math.ts";
@@ -53,7 +54,8 @@ const htmlBlocks = (md: string) =>
     : md;
 
 /** `base`: where the notebook is (its link, or its file as a file:// URL), so a picture its Markdown shows
- *  from beside it ("images/neuron.png") is found and saved like any other. */
+ *  from beside it ("images/neuron.png") is found and saved like any other, and a link to the next notebook on the web
+ *  goes there. */
 export function notebookToDoc(json: string, base?: string): NotebookDoc {
   let nb: { cells?: Cell[]; metadata?: { language_info?: { name?: string }; kernelspec?: { language?: string }; authors?: unknown } };
   try {
@@ -70,7 +72,7 @@ export function notebookToDoc(json: string, base?: string): NotebookDoc {
   for (const c of nb.cells ?? []) {
     const src = joined(c.source).trim();
     if (c.cell_type === "markdown" && src) {
-      parts.push(inlineMath(rewriteImageUrls(htmlImages(htmlBlocks(src)), (url) => {
+      parts.push(inlineMath(rewriteImageUrls(htmlImages(htmlBlocks(base && /^https?:/.test(base) ? absolutize(src, base) : src)), (url) => {
         if (!url.startsWith("attachment:")) {
           if (!base || /^[a-z][\w+.-]*:|^\/\/|^#/i.test(url)) return;
           try {

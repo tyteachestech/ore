@@ -613,6 +613,8 @@ export async function fadedEdges(page: Page, box: Locator): Promise<string> {
   for (const [side, [ex, ey]] of Object.entries(edges)) if (!(await at(ex, ey)).equals(middle)) faded.push(side);
   await box.evaluate((el) => el.removeAttribute("data-red"));
   await style.evaluate((el) => (el as Element).remove());
+  // Something landing above it meanwhile (the prequestions' line) moves it out from under the pictures: look again.
+  if ((await box.boundingBox())!.y !== y) return fadedEdges(page, box);
   return faded.join(" ") || "none";
 }
 

@@ -30,7 +30,10 @@ const label = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const IMAGE = new RegExp(String.raw`!\[(?:\\.|[^\]\\\n])*\]${TAIL}`, "g");
 const LINK_TAIL = new RegExp(String.raw`\]${TAIL}`, "g");
 const DEFINITION = new RegExp(String.raw`^ {0,3}\[(${LABEL})\]:[ \t]*(?:<[^<>\n]*>|\S+)(?:[ \t]+${TITLE})?[ \t]*$`, "gm");
-const FULL_REF = new RegExp(String.raw`\[(${LABEL})\]\[(${LABEL})\]`, "g");
+/** `c` as a mark, not a character written with a "\\" before it: an even run of them escapes each other. */
+const mark = (c: string) => String.raw`${c}(?<=(?<!\\)(?:\\\\)*${c})`;
+const FULL_REF = new RegExp(String.raw`${mark("\\[")}(${LABEL})\]\[(${LABEL})\]`, "g");
+const REFERENCE = new RegExp(String.raw`${mark("&")}(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`, "g");
 const FOOTNOTE_REF = /\[\^[^\]\s]+\]/g;
 const WORD = /[\p{L}\p{N}]/u;
 const SPACE = /\s/;
@@ -194,7 +197,7 @@ function shown(md: string, code = codeOf(md)): { code: Uint8Array; mask: Uint8Ar
   hide(/(?<=^ {0,3}\[\^[^\]\s]+\]):/gm); // a footnote's "[^7]:" shows as its number alone (`footnotes`)
   // A character reference shows as its character ("&amp;" is "&"), kept at its "&".
   const sub = new Map<number, { text: string; len: number }>();
-  for (const m of prose.matchAll(/(?<!\\)&(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});/g)) {
+  for (const m of prose.matchAll(REFERENCE)) {
     const text = mask[m.index] ? null : entity(m[0]);
     if (text === null) continue;
     sub.set(m.index, { text, len: m[0].length });
@@ -226,6 +229,34 @@ export function sourceSkeleton(md: string): Skeleton {
     }
   }
   return { chars: parts.join(""), map, refs };
+}
+
+/** The index in a skeleton's `map` of the first source character at or after `at`. */
+export function sourceIndex(map: number[], at: number): number {
+  let lo = 0;
+  let hi = map.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (map[mid]! < at) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** A text's words alone: its skeleton without the formulas and pictures, whose places are `objects`. */
+export type WordMap = { words: string; map: number[]; end: (at: number) => number; objects: { start: number; end: number }[] };
+
+export function wordMap(md: string): WordMap {
+  // A picture stands as one object, as a formula does: written as a formula of the same length, every offset holds.
+  const { chars, map, refs } = sourceSkeleton(md.replace(IMAGE, (m) => "$$" + "x".repeat(m.length - 4) + "$$"));
+  const end = (at: number) => at + (refs.get(at) ?? 1);
+  const objects: WordMap["objects"] = [];
+  const at: number[] = [];
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] === MATH) objects.push({ start: map[i]!, end: end(map[i]!) });
+    else at.push(map[i]!);
+  }
+  return { words: chars.replaceAll(MATH, ""), map: at, end, objects };
 }
 
 /** A passage's Markdown as it reads on the page, on one line (a highlight in a list): `a [link](…)` is
@@ -302,7 +333,7 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array): string {
       mask[end - 1] = 1;
     } else mask.fill(1, m.index, end);
   }
-  const syntax = (i: number) => !mask[i] && code[i] !== 1 && md[i - 1] !== "\\";
+  const syntax = (i: number) => !mask[i] && code[i] !== 1 && !(md[i - 1] === "\\" && mask[i - 1]);
   // A closed pair of brackets that isn't a link's is text ("[1]"); one the passage's edge cuts off is a link's.
   const text = new Set<number>();
   const open: number[] = [];
@@ -351,3 +382,15 @@ export function plainSkeleton(text: string, code = false): string {
   return out;
 }
 
+
+/** The letters and figures a line starts with, as a `#` link to it is matched. */
+export const lineStart = (text: string) => text.slice(0, 400).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+/** Which of `texts`, a source's lines (its paragraphs and list items) as they show, a `#` link's id means, or -1: the
+ *  first one that starts with its words, or with `~3` at its end the third. Import writes the id (`lineLinks`,
+ *  ingest/markdown.ts). */
+export function lineFor(texts: string[], id: string): number {
+  const [words = "", nth = "1"] = id.split("~");
+  const want = lineStart(words);
+  let n = Number(nth);
+  return want ? texts.findIndex((t) => lineStart(t).startsWith(want) && --n === 0) : -1;
+}

@@ -21,10 +21,11 @@ import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
 import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
-import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
+import { academyVideo, isCourseUrl, isPlaylistUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
 import { languageTag, scriptLanguage, soundLanguage } from "./language.ts";
+import { arxivId } from "./links.ts";
 import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
 import { fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
 export { courseCoverFile, epubCover, makeCourseCover, makeThumbnail, pageImage, thumbnailFile } from "./thumbnail.ts";
@@ -99,6 +100,18 @@ function headingWords(heading: string): string {
   return words || (/!\[([^\]]+)\]/.exec(heading)?.[1] ?? /<img\b[^>]*\balt="([^"]+)"/i.exec(heading)?.[1] ?? "").trim();
 }
 
+/** An email's own lines on top of it, as a mail app copies them ("From: …", "Subject: …", a long one carried on, set in,
+ *  below), or forwards them, under a line that says so: its subject, sender and day name the source, as frontmatter does,
+ *  and its text starts after them. A line broken where its next word still fit (a signature's) was broken by its writer. */
+function emailHead(text: string): { title: string; author?: string; date?: string; body: string } | undefined {
+  const head = /^\s*(?:[- ]*(?:begin )?(?:forwarded|original) message:?[- ]*\n\s*)?(?:(?:From|To|Cc|Bcc|Reply-To|Subject|Date|Sent): .*\n(?:[ \t]+\S.*\n)*)+\s*\n/i.exec(text)?.[0];
+  const line = (name: string) => new RegExp(`^(?:${name}): (.+)$`, "m").exec(head?.replace(/\n[ \t]+(?=\S)/g, " ") ?? "")?.[1]!.trim();
+  const title = line("Subject")?.replace(/^(?:(?:re|fwd?): *)+/i, "");
+  const from = line("From");
+  if (!title || !from) return undefined;
+  return { title, author: from.replace(/\s*(?:<[^>]*>|\([^)]*\)|\[[^\]]*\])$/, "").replace(/^"(.*)"$/, "$1"), date: /^(?:\p{L}+, )?(.*?\d{4}(?![\p{L}\d])(?:[-/]\d\d?[-/]\d\d?)?)/u.exec(line("Date|Sent") ?? "")?.[1], body: text.slice(head!.length).replace(/^(.*\S) *\n(?=(\S+))/gm, (all, line: string, next: string) => (line.length + next.length < 60 ? `${line}  \n` : all)) };
+}
+
 /** A Markdown file's own YAML frontmatter (Obsidian, Jekyll, Hugo notes) isn't text to read: it comes
  *  off the body, and its title, author and date fill the source's. One that won't parse stays as text. */
 async function markdownFile(text: string, fallback: string): Promise<{ title: string; author?: string; published?: string; body: string }> {
@@ -109,6 +122,8 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
       ({ data, body } = parseFrontmatter(text));
     } catch { /* not frontmatter after all */ }
   }
+  const email = emailHead(body.replace(/\r\n/g, "\n"));
+  if (email) body = email.body;
   const one = (v: unknown) => (typeof v === "string" ? v : v instanceof Date ? v.toISOString() : Array.isArray(v) && v.every((x) => typeof x === "string") ? v.join(", ") : undefined);
   // Inline `$…$` math in the reader's own `$$…$$` (D38), as a web page's is; prices and code stay as written.
   body = inlineMath(body.replace(/^\n+/, ""));
@@ -116,9 +131,9 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
   if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
   if (/\]\(<?http:\/\//.test(body)) body = (await import("./markdown.ts")).unlinkFileNames(body);
   return {
-    title: one(data.title)?.trim() || titleFromMarkdown(body, fallback),
-    author: cleanAuthor(one(data.author) ?? one(data.authors)),
-    published: cleanDate(one(data.date) ?? one(data.published) ?? one(data.created)),
+    title: one(data.title)?.trim() || email?.title || titleFromMarkdown(body, fallback),
+    author: cleanAuthor(one(data.author) ?? one(data.authors) ?? email?.author),
+    published: cleanDate(one(data.date) ?? one(data.published) ?? one(data.created) ?? email?.date),
     body,
   };
 }
@@ -134,7 +149,6 @@ async function vimeoDate(id: string): Promise<string | undefined> {
 
 /** Video sites yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
 export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/)/;
-const PLAYLIST = /^https?:\/\/(?:www\.|m\.)?youtube\.com\/playlist\?/;
 /** A podcast's own page on Apple Podcasts or Spotify: a list of episodes, which came in as an article of their blurbs. */
 const SHOW = /^https?:\/\/(?:podcasts\.apple\.com\/(?!.*[?&]i=)(?:.+\/)?id\d+|open\.spotify\.com\/(?:intl-\w+\/)?show\/)/;
 const PODCAST = /^https?:\/\/(?:podcasts\.apple\.com\/.+[?&]i=|open\.spotify\.com\/episode\/|overcast\.fm\/|pca\.st\/|(?:play\.)?pocketcasts\.com\/podcasts?\/)/;
@@ -174,7 +188,7 @@ const noPaste = (what: string) => `${what} If it has a transcript or text, copy 
 
 /** Links Ore can't read yet, refused before anything downloads, with the next step. */
 function refuseLink(url: string): string | null {
-  if (PLAYLIST.test(url)) return "That link is a playlist. Add it as a course (in the app it’s offered as one; in Terminal, `ore add <link> --course`) to get each video as a lesson.";
+  if (isPlaylistUrl(url)) return "That link is a playlist. Add it as a course (in the app it’s offered as one; in Terminal, `ore add <link> --course`) to get each video as a lesson.";
   if (SHOW.test(url)) return "That link is a whole show, not one episode. Open the episode you want there and add its link instead.";
   if (X_POST.test(url)) return `X only shows posts to signed-in browsers. Open the post in Safari or Chrome and ${FROM_TAB}, or copy it and paste it here instead.`;
   return null;
@@ -251,7 +265,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
       if (!(e instanceof (await import("./pdf.ts")).ScannedPdf)) throw e;
       return (await import("./ocr.ts")).scannedText(bytes, "pdf");
     });
-    return { type: "pdf", title: p.title ?? fileStem(name), author: "author" in p ? p.author : undefined, url, body: p.body, source: { ext: "pdf", data: bytes }, assets: "assets" in p ? p.assets : undefined, structure: "structure" in p ? p.structure : undefined, ...(stale ? { staleLayout: true as const } : {}) };
+    return { type: "pdf", title: p.title ?? fileStem(name), author: "author" in p ? p.author : undefined, published: "published" in p ? p.published : undefined, url, body: p.body, source: { ext: "pdf", data: bytes }, assets: "assets" in p ? p.assets : undefined, structure: "structure" in p ? p.structure : undefined, ...(stale ? { staleLayout: true as const } : {}) };
   }
   if (IMAGE_TYPES.includes(kind)) {
     // A screenshot or photo of text: its text to read, the image above it (D96).
@@ -467,7 +481,7 @@ async function wholePaper(paper: { full?: string; pdf?: string }, opts: AddOptio
     const pdf = paper.pdf && (await fromUrl(paper.pdf, opts, 3).catch(() => null));
     if (pdf && pdf.type === "pdf") return pdf;
   }
-  throw new Error(`That page holds only the paper’s abstract, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and add that page.`);
+  throw new Error(`That page holds only part of the text, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and add that page.`);
 }
 
 async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem> {
@@ -503,16 +517,20 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
     const published = y.published ?? (vimeo ? await vimeoDate(vimeo) : undefined);
     return { type: "article", title: y.title, url, author: y.author, published, body: y.body, source: { ext: "vtt", data: y.vtt } };
   }
-  const rw = (await import("./links.ts")).rewrite(url);
+  // An arXiv paper's PDF, the one he linked if he linked one: for a paper arXiv has no whole page of.
+  const arxivPdf = opts.type !== "pdf" && arxivId(url) ? url.replace(/\/(?:abs|html)\//, "/pdf/") : undefined;
+  const rw = arxivId(url) && !arxivPdf ? null : (await import("./links.ts")).rewrite(url);
   if (rw?.kind === "readme") return readme(url, rw.owner, rw.repo);
   // Every failure says what to do next: a page that won't open or parse can still be pasted as text.
   const host = new URL(url).host;
-  // An arXiv paper with no HTML version (older ones) is read from its PDF.
   // A Google Doc or deck that isn't shared answers its export link with a sign-in page or an error.
   const google = rw && /^https:\/\/(?:docs|drive)\.google\.com\//.test(rw.url) ? `That Google ${rw.url.includes("/presentation/") ? "Slides deck" : rw.url.includes("/spreadsheets/") ? "Sheet" : rw.url.includes("//drive.") ? "Drive file" : "Doc"} isn’t shared publicly, so Ore can’t download it. In Google, choose Share › Anyone with the link, then add it again; or open it in your browser and ${FROM_TAB}.` : null;
-  let res = await get(rw?.url ?? url, host).catch((e) => {
+  let res = await get(rw?.url ?? url, host).catch(async (e) => {
     if (google && e.name !== "Unanswered") throw new Error(google);
-    return rw?.url.startsWith("https://arxiv.org/html/") ? get(rw.url.replace("/html/", "/pdf/"), host) : Promise.reject(e);
+    // A Gutenberg book read aloud has a page and no book to download.
+    if (/^https:\/\/www\.gutenberg\.org\/ebooks\//.test(rw?.url ?? "") && /\btype="audio\//.test(await get(url, host).then((r) => r.text(), () => ""))) throw new Error("That Project Gutenberg book is a recording, with no text of its own. Add the link of one of its audio files instead, or look there for the same book as text.");
+    // Older papers have no page.
+    return arxivPdf ? get(arxivPdf, host) : Promise.reject(e);
   });
   // A page for a file (an .html kept on Drive) comes as a download; Google's own pages don't.
   if (google && /html/.test(res.headers.get("content-type") ?? "") && !res.headers.get("content-disposition")) {
@@ -564,7 +582,15 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
     // Its share picture sits at the article's own address, not the link's.
     return { ...(await fromBytes(page, kind, name, url, inner.url || article, opts)), picture: pageImage(decodeText(page), inner.url || article) };
   }
-  const draft = await fromBytes(bytes, kind, name, url, res.url || rw?.url || url, opts);
+  const pdf = async () => ({ ...(await fromUrl(arxivPdf!, { ...opts, type: "pdf" })), url });
+  const draft = await fromBytes(bytes, kind, name, url, res.url || rw?.url || url, opts).catch((e) => {
+    // arXiv shows a page even where it could make nothing of the paper.
+    if (arxivPdf && kind === "html") return pdf().catch(() => Promise.reject(e));
+    throw e;
+  });
+  // A page that names the PDF pages it left out ("See pages 1-60 of system-card.pdf") is not the whole paper. With no PDF either it
+  // is refused: a paper imported again would lose its text, and the highlights on it, to such a page.
+  if (arxivPdf && kind === "html" && /^See pages\b.{0,30}\bof\b.{1,300}\.pdf/m.test(draft.body)) return pdf();
   if (rw?.kind !== "fetch") return draft;
   // A GitHub link to a code file is code: one fenced block, titled by its file name (F178).
   const lang = rw.base && draft.type === "markdown" ? CODE_EXT[extname(urlName).slice(1).toLowerCase()] : undefined;
@@ -723,12 +749,15 @@ function untracked(url: string): string {
   return `${head}${kept.length ? `?${kept.join("&")}` : ""}${hash ?? ""}`;
 }
 /** The same page's link, however it was written: with or without tags, the host in any case, a default port,
- *  http or https, with or without `www.`. For YouTube, the video ID is the link's identity. */
+ *  http or https, with or without `www.`. For YouTube, the video ID is the link's identity;
+ *  for arXiv, the paper's (its abstract, page and PDF are one paper). */
 export const linkKey = (url: string) => {
   if (!URL.canParse(url)) return url;
   const u = new URL(untracked(url));
   const video = youtubeId(u);
   if (video) return `youtube.com/watch?v=${video}`;
+  const paper = arxivId(url);
+  if (paper) return `arxiv.org/abs/${paper}`;
   return `${u.host.replace(/^www\./, "")}${u.pathname}${u.search}${u.hash}`;
 };
 /** The source already here from this link (a course's lessons aside); `preview` counts Feed posts being read. */
@@ -738,12 +767,14 @@ const byLink = (lib: Library, url: string, preview = false) => allItems(lib, { p
 // inbox/ are removed after a successful ingest (they now live as source.*).
 // A link already in the library isn't added twice: it comes back `kept`, filed under the new skills too.
 /** An arXiv paper's authors and first date from arXiv's own listing (its metadata is CC0): its HTML version names no
- *  date and its PDF neither date nor authors (deep import pass, 2026-11-27). Only what the paper left blank is
- *  filled, and a title that is arXiv's margin stamp; with no listing (offline, arXiv down) it comes in as it was. */
+ *  date and its PDF neither date nor authors (deep import pass, 2026-11-27). The authors are the listing's, since a paper's
+ *  own markup can hold several in one name; a date is filled where the paper has none, and a title that is arXiv's margin
+ *  stamp. With no listing (offline, arXiv down) it comes in as it was. */
 export async function arxivListing(url: string, draft: NewItem): Promise<NewItem> {
-  const id = url.match(/^https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf|html)\/((?:\d{4}\.\d{4,5})|(?:[a-z-]+(?:\.[A-Z]{2})?\/\d{7}))(?:v\d+)?(?:\.pdf)?\/?(?:[?#].*)?$/)?.[1];
+  const id = arxivId(url);
   // A title that is arXiv's margin stamp ("arXiv:hep-th/9711200v3 22 Jan 1998"), an older PDF's first line.
-  const stamp = /^arXiv:\S+/i.test(draft.title ?? "");
+  // One with no title in its markup has its link's.
+  const stamp = /^(?:arXiv:\S+|https?:\/\/)/i.test(draft.title ?? "");
   if (!id || (draft.author && draft.published && !stamp)) return draft;
   const res = await fetch(`https://export.arxiv.org/api/query?id_list=${id}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) }).catch(() => null);
   const xml = res?.ok ? await res.text().catch(() => "") : "";
@@ -755,7 +786,9 @@ export async function arxivListing(url: string, draft: NewItem): Promise<NewItem
   const published = entry.match(/<published>([^<]+)<\/published>/)?.[1]?.trim();
   const author = byline(names);
   const title = xmlText(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? "") || undefined;
-  return { ...draft, title: stamp && title ? title : draft.title, author: draft.author ?? author, published: draft.published ?? published };
+  // With no listing, the paper's number says the month it came out (1602.07032, hep-th/9711200).
+  const [, year, month] = id.match(/(?:^|\/)(\d{2})(\d{2})/)!;
+  return { ...draft, title: stamp && title ? title : draft.title, author: author ?? draft.author, published: draft.published ?? published ?? `${Number(year) > 90 ? 19 : 20}${year}-${month}` };
 }
 
 export async function addSource(lib: Library, input: string, opts: AddOptions = {}): Promise<Item & Partial<Kept>> {
@@ -1400,7 +1433,7 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
     draft.originalView = await savedHtmlView(decodeText(new Uint8Array(readFileSync(path))), path, decodeText, { keptIn: item.dir }).catch(() => undefined);
   }
   if (kept) await savedPictures(draft, item);
-  return turn(() => rewrite(lib, item, draft, draft.staleLayout ? undefined : regions, kept, stash));
+  return turn(() => rewrite(lib, item, draft, draft.type !== "pdf" || draft.staleLayout ? undefined : regions, kept, stash));
 }
 
 /** A date's day (2024-01-01), however it is written; undefined when it is no date. */
@@ -1499,7 +1532,7 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
     writeAtomic(item.docPath, stringifyFrontmatter(meta, draft.body));
     // The inverse records only what this rewrite wrote, before another command can edit it.
     const next = readItemDir(item.dir);
-    const report = reanchorAnnotations(next);
+    const report = reanchorAnnotations(next, current.body);
     const orphans = readAnnotations(next).filter((a) => report.orphaned.includes(a.id));
     const gone = orphans.filter((a) => !hasMark(a, "question"));
     for (const a of gone) reviseAnnotation(next, a, { status: "deleted" });
@@ -1680,7 +1713,7 @@ export async function undoReimport(lib: Library, ref: string, step?: string): Pr
     // are still the other version's (F853).
     if ([...current.values()].some((a) => !keep.has(a.id) && a.status !== "deleted")) {
       const currentItem = readItemDir(now.dir);
-      reanchorAnnotations({ ...currentItem, meta: { ...currentItem.meta, text_sha256: "" } });
+      reanchorAnnotations({ ...currentItem, meta: { ...currentItem.meta, text_sha256: "" } }, item.body);
       if (currentItem.meta.text_sha256 !== sha256(currentItem.body)) writeAtomic(currentItem.docPath, stringifyFrontmatter({ ...currentItem.meta, text_sha256: sha256(currentItem.body) }, currentItem.body));
     }
     writeAtomic(afterPath, JSON.stringify({ meta: readItemDir(now.dir).meta, highlights: latestRevs(annotationRevs(now.dir)) }));
@@ -1688,4 +1721,4 @@ export async function undoReimport(lib: Library, ref: string, step?: string): Pr
   });
 }
 
-export { academyLessons, addCourse, isCourseUrl, planCourse, type CourseAdded, type CourseLesson, type CoursePlan } from "./course.ts";
+export { academyLessons, addCourse, isCourseUrl, isPlaylistUrl, planCourse, type CourseAdded, type CourseLesson, type CoursePlan } from "./course.ts";

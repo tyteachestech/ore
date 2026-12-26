@@ -85,13 +85,14 @@ function captionLines(vtt: string): { t: number; text: string; words: Word[] }[]
   const out: { t: number; text: string; words: Word[] }[] = [];
   let last = "";
   let lastEnd = -Infinity;
-  // A cue streamed captions send again at a segment's edge (TED's HLS): the same start and lines (deep import pass).
+  // A cue streamed captions send again at a segment's edge (TED's HLS): the same start and lines (deep import pass),
+  // and for a cue of one line the same end too, often after a cue that starts later.
   const sent = new Set<string>();
   for (const cue of cues(vtt)) {
     const fresh: { raw: string; text: string }[] = [];
     const texts = cue.lines.map(clean);
-    const key = `${cue.start}\n${texts.join("\n")}`;
-    if (texts.length > 1 && sent.has(key)) continue;
+    const key = `${cue.start}${texts.length > 1 ? "" : `-${cue.end}`}\n${texts.join("\n")}`;
+    if (sent.has(key)) continue;
     sent.add(key);
     texts.forEach((text, i) => {
       const rolls = cue.start <= lastEnd + 1 || texts.slice(i + 1).some((t) => t && t !== text);
@@ -127,27 +128,41 @@ export function vttWords(vtt: string): Word[] {
 export type Chapter = { start_time: number; title: string };
 
 // Paragraphs of roughly 30–60 s, each opening with [mm:ss]. A video's chapters become headings, so
-// the reader's outline jumps through it; a paragraph never runs across one.
+// the reader's outline jumps through it; a paragraph never runs across one. A caption's line ends where the
+// screen does, so both go where a sentence starts: a chapter to the start nearest its time, within 10 s. Captions
+// with no full stops (YouTube's automatic ones) are cut at a line.
 export function vttToBody(vtt: string, chapters: Chapter[] = []): string {
-  const paras: string[] = [];
-  const next = [...chapters].sort((a, b) => a.start_time - b.start_time);
-  let start = -1;
-  let text = "";
-  for (const l of captionLines(vtt)) {
-    const elapsed = l.t - start;
-    const heading = next.length && next[0]!.start_time <= l.t + 0.5;
-    if (heading) {
-      if (text) paras.push(`${stamp(start)} ${text}`);
-      while (next.length && next[0]!.start_time <= l.t + 0.5) paras.push(`### ${next.shift()!.title.trim()}`);
-      start = l.t;
-      text = l.text;
-    } else if (start < 0 || elapsed >= 60 || (elapsed >= 30 && /[.!?♪]$/.test(text))) {
-      if (text) paras.push(`${stamp(start)} ${text}`);
-      start = l.t;
-      text = l.text;
-    } else text += " " + l.text;
+  const words = captionLines(vtt).flatMap((l) => l.words.map((w, i) => ({ ...w, line: i === 0 })));
+  const starts = words.map((w, i) => i > 0 && (/[.!?♪]["'”’)\]]*$/.test(words[i - 1]!.w) && !/^\p{Ll}/u.test(w.w)));
+  if (starts.includes(true)) starts[0] = true;
+  const heads = new Map<number, string[]>();
+  let from = 0;
+  for (const c of [...chapters].sort((a, b) => a.start_time - b.start_time)) {
+    let at = words.findIndex((w) => w.line && c.start_time <= w.t + 0.5);
+    let off = 10;
+    words.forEach((w, i) => {
+      const away = Math.abs(w.t - c.start_time);
+      if (starts[i] && away < off) [at, off] = [i, away];
+    });
+    if (at < 0) continue;
+    from = Math.max(from, at);
+    heads.set(from, [...(heads.get(from) ?? []), `### ${c.title.trim()}`]);
   }
-  if (text) paras.push(`${stamp(start)} ${text}`);
+  const paras: string[] = [];
+  let start = 0;
+  let text: string[] = [];
+  const close = () => {
+    if (text.length) paras.push(`${stamp(start)} ${text.join(" ")}`);
+    text = [];
+  };
+  words.forEach((w, i) => {
+    const elapsed = w.t - start;
+    if (heads.has(i) || (elapsed >= 60 && w.line) || (elapsed >= 30 && starts[i])) close();
+    paras.push(...(heads.get(i) ?? []));
+    if (!text.length) start = w.t;
+    text.push(w.w);
+  });
+  close();
   return paras.join("\n\n") + "\n";
 }
 

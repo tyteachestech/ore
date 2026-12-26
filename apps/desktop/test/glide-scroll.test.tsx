@@ -33,7 +33,9 @@ function setUp(scrolls: "page" | "list") {
   const root = createRoot(at);
   const moved: string[] = [];
   const box = () => at.querySelector<HTMLElement>(`.${scrolls}`)!;
+  // happy-dom's windows share this prototype, so what is laid over it here is taken off in `done`: end-screen sounds in another file went by this `animate`.
   const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+  const over = ["offsetTop", "getBoundingClientRect", "animate"], had = over.map((k) => Object.getOwnPropertyDescriptor(proto, k));
   Object.defineProperty(proto, "offsetTop", { configurable: true, get(this: HTMLElement) { return [...(this.parentElement?.children ?? [])].indexOf(this) * 72; } });
   proto.getBoundingClientRect = function (this: HTMLElement) {
     const top = this.id.startsWith("row-") ? this.offsetTop - box().scrollTop : 0;
@@ -44,7 +46,7 @@ function setUp(scrolls: "page" | "list") {
     moved, box,
     draw: (rows: string[], open?: string) => act(() => root.render(<Page rows={rows} open={open} />)),
     scrollTo: (top: number) => { box().scrollTop = top; box().dispatchEvent(new (w as unknown as typeof globalThis).Event("scroll")); },
-    done: () => { act(() => root.unmount()); at.remove(); },
+    done: () => { act(() => root.unmount()); at.remove(); over.forEach((k, i) => had[i] ? Object.defineProperty(proto, k, had[i]) : delete proto[k]); },
   };
 }
 

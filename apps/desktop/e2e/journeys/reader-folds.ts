@@ -81,7 +81,7 @@ journey("reader: a book opens on its text, its publisher's pages under one shut 
   }
 });
 
-journey("reader: a book's own link (its Begin Reading) goes to that page's heading, out of the opened front matter (F1028)", async (page) => {
+journey("reader: a book's own link (its Begin Reading) goes to that page's heading, out of the opened front matter, and one to a page goes to the line there (F1028)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "front-matter.epub"), "--no-enrich")) as { id: string };
   try {
     await page.reload();
@@ -97,6 +97,28 @@ journey("reader: a book's own link (its Begin Reading) goes to that page's headi
       return !!h && !!pane && h.y >= pane.y - 2 && h.y < pane.y + pane.height / 2;
     });
     if (await page.locator(".toast.error").count()) throw new Error(`the link said: ${await page.locator(".toast.error").first().textContent()}`);
+    // One to a page of answers names the line there by its words, here the second that starts so.
+    const picture = "https://pictures.test/sums.svg";
+    await page.route(picture, (route) => route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240"/></svg>` }));
+    const sums = "Work this one out by hand, then look at the answer.\n\n".repeat(30);
+    const answers = (await ore("add", await textFile("answers.md", `# Sums at the Back\n\n**Set II.** (See [page 9](#set-ii~2) and [Fig. 1](#figure-1-the-sums).)\n\n${sums}## Answers\n\n${sums}**Set II.** All are $$x$$.\n\n${sums}![](${picture})\n\nFigure 1. The sums. ${"What each part of it shows is told at length. ".repeat(60)}\n\n${sums}`), "--no-enrich")) as { id: string };
+    try {
+      await page.reload();
+      await openSource(page, "Sums at the Back");
+      await page.locator(".doc a", { hasText: "page 9" }).click();
+      await until("the link brings the second Set II into view", () => page.locator(".doc p", { hasText: "All are" }).evaluate((p) => {
+        const [r, pane] = [p.getBoundingClientRect(), p.closest(".reader-scroll")!.getBoundingClientRect()];
+        return r.top > pane.top && r.bottom < pane.bottom;
+      }));
+      // A figure's long caption stood in the middle of the page, its picture out of sight over it (month rehearsal, science M24).
+      await page.locator(".doc a", { hasText: "Fig. 1" }).click();
+      await until("the link to a figure shows its picture and its caption's start", () => page.locator(".doc p", { hasText: "Figure 1. The sums" }).evaluate((p) => {
+        const [picture, pane] = [p.previousElementSibling!.getBoundingClientRect(), p.closest(".reader-scroll")!.getBoundingClientRect()];
+        return picture.top >= pane.top - 20 && p.getBoundingClientRect().top < pane.bottom - 40;
+      }));
+    } finally {
+      await ore("archive", answers.id).catch(() => {});
+    }
   } finally {
     await ore("archive", made.id).catch(() => {});
   }

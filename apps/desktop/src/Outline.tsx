@@ -50,18 +50,25 @@ function headsOf(slab: HTMLElement, text: string): Heading[] {
   return heads;
 }
 
-/** H1 to H3 of the rendered source, shallow levels only when a book has too many to show. With `text` (the
- *  Markdown the page is drawn from), a long text still being drawn: every slab's headings, drawn or not. */
-function outlineHeadings(doc: HTMLElement, text?: string): Heading[] {
-  // A book's front matter is not part of its outline: "Contents" and "Praise for" are no sections of the text.
-  const all = text === undefined ? fromDom(doc).filter((h) => !h.el.closest(".front-body")) : [...doc.children].flatMap((c) => (c.classList.contains("slab") ? headsOf(c as HTMLElement, text) : []));
+/** The headings the outline shows: shallow levels only when a book has too many, but its chapters stay, and a level
+ *  whose loss would leave next to nothing does too. */
+export function outlined<T extends { level: number; title: string }>(all: T[]): T[] {
   let levels = [...new Set(all.map((h) => h.level))].sort();
   let shown = all.filter((h) => h.title);
   while (shown.length > MAX_LINES && levels.length > 1) {
     levels = levels.slice(0, -1);
-    shown = shown.filter((h) => levels.includes(h.level));
+    const fewer = shown.filter((h) => levels.includes(h.level) || /^(?:chapter|appendix)\b/i.test(h.title));
+    if (fewer.length < 5) break;
+    shown = fewer;
   }
   return shown;
+}
+
+/** H1 to H3 of the rendered source, as many as it shows. With `text` (the
+ *  Markdown the page is drawn from), a long text still being drawn: every slab's headings, drawn or not. */
+function outlineHeadings(doc: HTMLElement, text?: string): Heading[] {
+  // A book's front matter is not part of its outline: "Contents" and "Praise for" are no sections of the text.
+  return outlined(text === undefined ? fromDom(doc).filter((h) => !h.el.closest(".front-body")) : [...doc.children].flatMap((c) => (c.classList.contains("slab") ? headsOf(c as HTMLElement, text) : [])));
 }
 
 /** The section he is in, for the pill. Above the first heading it is the source's own first line when

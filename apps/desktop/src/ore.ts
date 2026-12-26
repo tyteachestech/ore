@@ -209,6 +209,11 @@ export function courseThumb(lessons: Item[]): Pick<Item, "type" | "thumbnail"> |
   const own = lessons.find((l) => l.course_cover)?.course_cover;
   return own ? { type: "article", thumbnail: own } : lessons.find((l) => l.thumbnail);
 }
+/** Who made a course: the author its lessons share. A playlist of several speakers has none. */
+export function courseAuthor(lessons: Item[]): string | undefined {
+  const names = new Set(lessons.flatMap((l) => l.author ?? []));
+  return names.size === 1 ? [...names][0] : undefined;
+}
 /** A pin time that lists a source between two pinned ones (they list by `pinned_at`): halfway
  *  between them, or a second past the end it goes to. */
 export function pinBetween(before?: string, after?: string): string {

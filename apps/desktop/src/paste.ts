@@ -79,9 +79,9 @@ export function withHtml(list: Entry[], pasted: Pasted | null): Entry[] {
   return e?.kind === "text" && pasted?.html && same(e.text) === same(pasted.text) ? [{ ...e, html: pasted.html }] : list;
 }
 
-/** A link Ore adds lesson by lesson (D79): a Claude Academy course or lesson, a YouTube playlist (as core's isCourseUrl). */
+/** A link Ore adds lesson by lesson (D79): a Claude Academy course or lesson, a YouTube or TED playlist (as core's isCourseUrl). */
 export const isCourseLink = (url: string) =>
-  /^https?:\/\/(?:www\.)?academy\.claude\.com\/courses\/[\w-]+(?:\/[\w-]*)?\/?(?:[?#].*)?$/.test(url) || /^https?:\/\/(?:www\.|m\.)?youtube\.com\/playlist\?(?:.*&)?list=[\w-]+/.test(url);
+  /^https?:\/\/(?:www\.)?academy\.claude\.com\/courses\/[\w-]+(?:\/[\w-]*)?\/?(?:[?#].*)?$/.test(url) || /^https?:\/\/(?:www\.|m\.)?youtube\.com\/playlist\?(?:.*&)?list=[\w-]+/.test(url) || /^https?:\/\/(?:www\.)?ted\.com\/playlists\/\d+/.test(url);
 
 /** `ore add` arguments and stdin for one entry; a course link adds every lesson. */
 export const addArgs = (e: Entry): { args: string[]; stdin: string | null } =>

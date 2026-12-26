@@ -65,10 +65,12 @@ describe("file drop position", () => {
 });
 
 describe("course links (D79)", () => {
-  test("a Claude Academy course or lesson and a YouTube playlist add every lesson; a video or other page adds one source", () => {
+  test("a Claude Academy course or lesson and a YouTube or TED playlist add every lesson; a video or other page adds one source", () => {
     expect(addArgs({ kind: "link", url: "https://academy.claude.com/courses/ai-fluency-framework-foundations" }).args).toEqual(["add", "https://academy.claude.com/courses/ai-fluency-framework-foundations", "--course"]);
     expect(addArgs({ kind: "link", url: "https://academy.claude.com/courses/ai-fluency-framework-foundations/the-4d-framework" }).args).toContain("--course");
     expect(addArgs({ kind: "link", url: "https://www.youtube.com/playlist?list=PL123" }).args).toContain("--course");
+    expect(addArgs({ kind: "link", url: "https://www.ted.com/playlists/171/the_most_popular_ted_talks_of_all_time" }).args).toContain("--course");
+    expect(addArgs({ kind: "link", url: "https://www.ted.com/talks/ken_robinson_x" }).args).not.toContain("--course");
     expect(addArgs({ kind: "link", url: "https://www.youtube.com/watch?v=W4Ua6XFfX9w&list=PL123" }).args).not.toContain("--course");
     expect(addArgs({ kind: "link", url: "https://academy.claude.com/" }).args).not.toContain("--course");
   });
