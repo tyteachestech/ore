@@ -656,6 +656,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
             </>
           )}
           {passages.length > 0 && <Stepper at={at} total={passages.length} go={go} keyPoint={keyPoint} />}
+          {/* The iPhone's panel covers the source, so the passage is read here. */}
+          {PHONE && passages[at] && <p className="quiz-passage"><ExerciseText text={passages[at].e.exact} inline /></p>}
           <div className="quiz-grow" />
           <div className="quiz-foot">
             <Hint text={step < n ? "Next question · the source hides again" : "Last step"} keys="finish" side="top">
