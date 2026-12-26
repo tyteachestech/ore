@@ -30,9 +30,14 @@ export const queuePicked = async (name: string, bytes: Uint8Array, skill?: strin
 export const fillOwed = async (landed: () => void): Promise<void> => {
   if (PHONE) await (await import("./phone/core")).fill(landed);
 };
-/** Retry pending local files without waiting for a sync. The command table only exists in the phone build. */
-export const rereadLocal = async (): Promise<void> => {
-  if (PHONE) await (await import("./phone/core")).rereadLocal();
+/** Retry pending local files without waiting for a sync. The command table only exists in the phone build. Whichever
+ *  screen asked, the source lists read again after it: Sources went on saying a file could not be read once the
+ *  Reader's Try again had read it (F-new-sources-stale-error). Sources' own Try again asks for its lists itself and waits
+ *  for them: `lists: false`. */
+export const rereadLocal = async ({ lists = true } = {}): Promise<void> => {
+  if (!PHONE) return;
+  const read = import("./phone/core").then((core) => core.rereadLocal());
+  await (lists ? store.writing(["sources"], read) : read);
 };
 /** Pick up changes since the last read, including changes from the Mac. */
 export const pullFromMac = async (): Promise<boolean> => (PHONE ? (await import("./phone/core")).pull() : false);
