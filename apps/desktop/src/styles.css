@@ -1393,7 +1393,7 @@ body.resizing iframe { pointer-events: none; }
 .outline-lines span { flex: none; height: 2px; background: var(--border); }
 .outline-panel {
   /* Hidden but focusable (not display: none), so Tab can reach its current heading and open it. */
-  opacity: 0; pointer-events: none; position: absolute; top: 50%; right: 0; transform: translateY(-50%); width: 260px; max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; padding: 4px;
+  opacity: 0; pointer-events: none; position: absolute; top: 50%; right: 0; transform: translateY(-50%); width: max-content; min-width: 260px; max-width: min(400px, 40vw); max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; padding: 4px;
   background: var(--bg-raised); border-radius: var(--radius); box-shadow: var(--float);
 }
 .outline.open .outline-panel, .outline:focus-within .outline-panel { opacity: 1; pointer-events: auto; }
