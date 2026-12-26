@@ -133,8 +133,8 @@ describe("a selection on the page snaps across inline marks", () => {
   // Month rehearsal, 2026-12-25: a double tap on a talk's paragraph saved "05:13] Just the words…".
   test("a highlight never takes the time a transcript's paragraph opens with", () => {
     for (const stamp of ["[05:13] ", "[1:05:13] ", "<span class='ts'>05:13</span>"]) {
-      const el = html(`<p>Before it.</p><p>${stamp}Just the words, <em>not yet</em>.</p>`);
-      const p = el.lastChild!, before = textAt(el, "Before it.")[0];
+      const el = html(`<p>Before it.</p><p>${stamp}Just the words, <em>not yet</em>.</p><p>[06:02] And more.</p>`);
+      const p = el.children[1]!, before = textAt(el, "Before it.")[0];
       const range = (a: Node, ao: number, z: Node, zo: number) => {
         const r = document.createRange();
         r.setStart(a, ao);
@@ -149,6 +149,15 @@ describe("a selection on the page snaps across inline marks", () => {
       // A range that has no part in the time stays as it was, also across one.
       expect(range(dot, 0, dot, 3)).toBe("not");
       expect(range(before, 7, dot, 3)).toContain("05:13");
+    }
+  });
+  test("a time in code, or alone among a page's paragraphs, is what the text says", () => {
+    for (const inside of ["<pre><code>[1:10] every tenth</code></pre>", "<ul><li>[1:10] every tenth</li></ul>", "<p><code>[1:10]</code> every tenth</p><p>[2:20] And.</p>", "<p>[1:10] every tenth</p>"]) {
+      const [node] = textAt(html(`<p>Slices:</p>${inside}`), "[1:10]");
+      const r = document.createRange();
+      r.setStart(node, 0);
+      r.setEnd(node, 6);
+      expect(pastStamp(r).toString()).toBe("[1:10]");
     }
   });
 });
