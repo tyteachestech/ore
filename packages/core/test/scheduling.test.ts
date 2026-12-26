@@ -87,6 +87,19 @@ describe("card history (D149)", async () => {
     for (const t of d) expect(t).toBeGreaterThan(T0);
   });
 
+  test("the longest gap he has recalled anything across comes with the history, whatever exercise it was on; a miss is no recall (D462)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing strengthens memory." });
+    const make = () => writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "q", answer: "a", rubric: [] });
+    const [x, y] = [make(), make()];
+    const at = (d: number) => new Date(T0 + d * DAY);
+    expect(cardHistory(lib, y.meta.id, at(0)).longest_days).toBe(0);
+    await recordReview(lib, x.meta.id, { rating: 3, confidence: 2, now: at(0) });
+    await recordReview(lib, x.meta.id, { rating: 3, confidence: 2, now: at(9) });
+    await recordReview(lib, x.meta.id, { rating: 1, confidence: 2, now: at(60) });
+    expect(cardHistory(lib, y.meta.id, at(61)).longest_days).toBe(9);
+  });
+
   test("after reviews, the log's dates and ratings come back oldest first and the next gap is from the last review", async () => {
     await recordReview(lib, card.meta.id, { rating: 3, confidence: 2, now: new Date(T0) });
     await recordReview(lib, card.meta.id, { rating: 1, confidence: 2, now: new Date(T0 + 3 * DAY) });

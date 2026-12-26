@@ -35,7 +35,7 @@ import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBR
 import { useLate, Working } from "./Working";
 import { Timeline } from "./Timeline";
 import { ExerciseText } from "./ExerciseText";
-import { MOMENT_MOOD, momentFor, type Moment } from "./moment";
+import { daysSince, MOMENT_MOOD, momentFor, type Moment } from "./moment";
 import { Trap } from "./Trap";
 import { waiting } from "./Home";
 import { stampBefore } from "./transcript";
@@ -632,11 +632,12 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       if (guard !== rating) guardAt.current = Date.now();
       return void setGuard(rating);
     }
-    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant });
+    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: s.longestGap });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
       card, rating, conf, answer, grade: grade ?? read, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
       noteSeen: !moment,
+      gap: rating > 1 ? daysSince(card.history, Date.now()) : 0,
       saved: () => {
         tick.rate();
         // An everyday rating leaves a moment still showing to run its time.
@@ -1934,6 +1935,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   const held = t.caught_up && t.new_waiting > 0 && <p className="quiz-faint">{waiting(t)}</p>;
   // Put the two answers before the numbers. The quick quiz keeps its compact list first.
   const lines = quick ? said : said.slice(0, 1);
+  const about = lines[0]?.question && <p className="says-about"><ExerciseText text={lines[0].question.replace(/_{4,}/g, "____")} inline /></p>;
   const comparison = s.then_now && <ThenNow key={s.id} pair={s.then_now} showInterval={!lines.some((l) => l.rare?.kind === "then")} />;
   return (
     <div className={`review-end${pour ? " carted" : ""}`} role="status" ref={setHost} data-ending={quick ? undefined : spotlight ? "spotlight" : "daily"} data-missed={missedOpen || undefined}>
@@ -1953,7 +1955,9 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           <div className="end-emblem" data-glint={(closed && full) || undefined}>
             <span className="review-mole">{up && <Mole bare size={96} mood={mood} />}{up && <Mound />}</span>
             {/* D243, D252: the mole says one line, the rarest true thing or his verdict; the numbers are the row's. */}
-            {speaks && <MoleSays className="end-says" lines={lines} blip={!aloud} />}
+            {speaks && <MoleSays className="end-says" lines={lines} blip={!aloud}>{about}</MoleSays>}
+            {/* A box that names an exercise is taller than the mole: its room is kept, so nothing under it moves when he speaks. */}
+            {!speaks && about && <div className="says end-says" data-unsaid aria-hidden="true"><p className="says-line">{lines[0]!.text}<i className="says-block" /></p>{about}</div>}
             <div className="end-ring" data-staged={!!staged || onStage === -3 || undefined}>
               {ring}
               {away ? <LapCentre min={lap.min} under={under} today={end.turned} /> : cluster}

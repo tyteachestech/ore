@@ -398,9 +398,22 @@ function stats(lib: Library, open: LibraryIndex | undefined, only?: string) {
 export type CardGem = { kind: "empty" | "rough" | "ready" | "cut" | "dull"; seam?: boolean; polished?: boolean };
 type Rating = 1 | 2 | 3 | 4;
 
+/** The longest gap, in whole days, between two reviews of one card where the second was a pass; 0 with none. */
+function longestRecalled(lib: Library): number {
+  const seen = new Map<string, number>();
+  let longest = 0;
+  for (const r of readReviews(lib)) {
+    const at = Date.parse(r.ts), last = seen.get(r.card);
+    if (last !== undefined && r.rating > 1) longest = Math.max(longest, at - last);
+    seen.set(r.card, at);
+  }
+  return Math.floor(longest / 864e5);
+}
+
 /** A card's reviews, where each rating would put the next one (D149), and its gem: as it is now and as each
- *  rating would leave it, with the days of memory (FSRS stability) that rating adds. */
-export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
+ *  rating would leave it, with the days of memory (FSRS stability) that rating adds. `longest_days`: the longest gap he
+ *  has recalled any exercise across, so review can tell his longest yet (D462). */
+export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; longest_days: number; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
   const card = typeof cardRef === "string" ? findCard(lib, cardRef) : cardRef;
   const { retention, w, prior, before, at } = stateBefore(lib, card, now);
   const after = (rating: Rating) => nextState(before, at, rating, retention, w, zoneOf(now));
@@ -428,6 +441,7 @@ export function cardHistory(lib: Library, cardRef: string | Card, now = new Date
   };
   return {
     reviews: prior.map((r) => ({ ts: r.ts, rating: r.rating as Rating })),
+    longest_days: longestRecalled(lib),
     next: { 1: after(1).due, 2: after(2).due, 3: after(3).due, 4: after(4).due },
     gem: { ...today(), after: { 1: then(1), 2: then(2), 3: then(3), 4: then(4) } },
   };

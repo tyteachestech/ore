@@ -4,8 +4,9 @@ import type { CardGem, CardHistory } from "../src/ore";
 
 const NOW = Date.parse("2026-11-12T12:00:00Z");
 const DAY = 86_400_000;
-const h = (now: CardGem, after: Partial<Record<1 | 2 | 3 | 4, CardGem & { days: number }>>, lastDaysAgo = 38): CardHistory => ({
+const h = (now: CardGem, after: Partial<Record<1 | 2 | 3 | 4, CardGem & { days: number }>>, lastDaysAgo = 38, longest = 30): CardHistory => ({
   reviews: [{ ts: new Date(NOW - lastDaysAgo * DAY).toISOString(), rating: 3 }],
+  longest_days: longest,
   next: { 1: "", 2: "", 3: "", 4: "" },
   gem: { ...now, after: { 1: { kind: "rough", days: 0 }, 2: { kind: "rough", days: 1 }, 3: { kind: "rough", days: 3 }, 4: { kind: "rough", days: 6 }, ...after } },
 });
@@ -37,7 +38,14 @@ test("the moment after a rating (D237): only a gem that is cut, comes loose, is 
   expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 4 } }), 3, { now: NOW, remix: true })).toMatchObject({ tone: "cut", kind: "polished", to: { polished: true }, line: "Polished" });
   expect(momentFor(h({ kind: "cut", polished: true }, { 3: { kind: "cut", polished: true, days: 4 } }), 3, { now: NOW, remix: true })).toBeNull();
   // A hard recall on a gem already cut: three weeks or more of memory is the biggest reward there is.
-  expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 61 } }), 3, { now: NOW })).toMatchObject({ tone: "deep", kind: "deep", days: 61, line: "Last seen 38 days ago" });
+  expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 61 } }), 3, { now: NOW })).toMatchObject({ tone: "deep", kind: "deep", days: 61, line: "Longest gap yet · 38 days" });
+  // Only past the longest gap he has recalled anything across (D462): in a grown library an on-time review
+  // of any old gem adds three weeks, so without this the rarest moment came every few answers.
+  expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 61 } }, 38, 38), 3, { now: NOW })).toBeNull();
+  // The next exercise was fetched before the last rating was in the log, so this session's own longest counts too.
+  expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 61 } }), 3, { now: NOW, longest: 53 })).toBeNull();
+  // A gem that is cut still gets its moment, however short the gap.
+  expect(momentFor(h({ kind: "ready" }, { 3: { kind: "cut", days: 27 } }, 38, 90), 3, { now: NOW })!.kind).toBe("cut");
   // The mole's pose per kind: the laugh is for a gem won back alone, and a miss never gets a sad one (D62).
   expect(MOMENT_MOOD).toEqual({ cut: "proud", won: "laugh", polished: "wink", deep: "surprised", miss: "nod" });
 });
