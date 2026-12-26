@@ -309,12 +309,12 @@ export function orderedDue(selected: ReturnType<typeof selectDue>, reviews: Revi
   const live = pace(opts.start ? winFirst(ordered) : ordered, missed);
   // New exercises get every fifth place while due exercises last (D144).
   const out: QueueEntry[] = [];
-  let next = 0;
+  const fresh = drafts.map((c) => entry(c));
   for (const e of live) {
     out.push(e);
-    if (out.length % NEW_EVERY === NEW_EVERY - 1 && next < drafts.length) out.push(entry(drafts[next++]!));
+    if (out.length % NEW_EVERY === NEW_EVERY - 1 && fresh.length) addNew(out, fresh);
   }
-  addNew(out, drafts.slice(next).map((c) => entry(c)));
+  while (fresh.length) addNew(out, fresh);
   return retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
 }
 
