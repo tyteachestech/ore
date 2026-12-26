@@ -5,6 +5,8 @@
  "fp": {
   "type": "article",
   "title": "The JavaScript Object Notation (JSON) Data Interchange Format",
+  "author": "T. Bray",
+  "published": "2017-12",
   "words": 3034,
   "headings": [
    "## Abstract",

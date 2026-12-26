@@ -6,7 +6,7 @@
   "type": "article",
   "title": "夏目漱石 吾輩は猫である",
   "author": "夏目漱石",
-  "words": 325011,
+  "words": 324980,
   "headings": [
    "#### 一",
    "#### 二",
@@ -30,7 +30,7 @@
  "flags": [
   {
    "rule": "html-left-in",
-   "detail": "30: <sub> </sub> <sub>"
+   "detail": "12: <sub> </sub> <sub>"
   }
  ]
 }

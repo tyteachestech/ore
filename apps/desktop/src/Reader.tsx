@@ -619,7 +619,7 @@ type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElem
 /** The document body, rendered in slices so a 100k-word book stays responsive while it mounts. With a
  *  video card, the transcript before VIDEO_END goes in the card and the page's text follows it. */
 /** `place`: where he left this text (`placeAt`); `onPlaced` once the page is there, before the rest is drawn. */
-const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: () => void; onDrawn?: (el: HTMLElement) => void }) {
+const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: (hold: () => void) => void; onDrawn?: (el: HTMLElement) => void }) {
   // A book's front matter (its title page, copyright, contents) folds under one row, shut, so it opens on its text;
   // the publisher's last pages (also by, about the author) fold the same way under the text.
   // Drawing another slice must not scan the entire book again for the two fold markers.
@@ -669,15 +669,18 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     const scroll = ref.current?.closest<HTMLElement>(".reader-scroll");
     const doc = ref.current;
     if (!place || slabOfPlace(place) === null || !scroll || !doc || !toPlace(scroll, doc, place)) return;
-    onPlaced?.();
     let at = scroll.scrollTop;
-    const ro = new ResizeObserver(() => {
+    let on = true;
+    const hold = () => {
+      if (!on) return;
       if (Math.abs(scroll.scrollTop - at) > 1) return stop();
       toPlace(scroll, doc, place);
       at = scroll.scrollTop;
-    });
+    };
+    onPlaced?.(hold);
+    const ro = new ResizeObserver(hold);
     const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
-    const stop = () => (ro.disconnect(), scroll.removeEventListener("scroll", moved));
+    const stop = () => ((on = false), ro.disconnect(), scroll.removeEventListener("scroll", moved));
     ro.observe(doc);
     scroll.addEventListener("scroll", moved, { passive: true });
     return stop;
@@ -1513,7 +1516,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Only with a distance saved too: back at the very top there is no block to save, so the place is an older one.
   const savedPlace = useMemo(() => (Number(load(scrollKey) ?? 0) > 0 ? (load(placeKey) ?? undefined) : undefined), [placeKey, scrollKey]);
   const placed = useRef("");
-  const onPlaced = useCallback(() => void (placed.current = placeKey), [placeKey]);
+  /** Puts the page back at that place, while he has not moved from it. */
+  const holdPlaced = useRef(() => {});
+  const onPlaced = useCallback((hold: () => void) => void ((placed.current = placeKey), (holdPlaced.current = hold)), [placeKey]);
   const onReady = useCallback((el: HTMLElement) => {
     docEl.current = el;
     idx.current = indexText(el);
@@ -1761,15 +1766,29 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const scroll = scrollRef.current;
     if (!ready || !scroll) return;
-    let back = () => {};
+    let held: ReturnType<typeof placeHeld> | null = null;
     // How far down the page the text starts: what lies above it (the head, the prequestions) moves his place.
     const textTop = () => (docEl.current && pageRef.current ? docEl.current.getBoundingClientRect().top - pageRef.current.getBoundingClientRect().top : 0);
     let textAt = 0;
+    let topAt = 0;
     const take = () => {
-      if (docEl.current) back = placeOf(scroll, docEl.current);
+      if (docEl.current) held = placeHeld(scroll, docEl.current);
       textAt = textTop();
+      topAt = scroll.scrollTop;
     };
+    // A picture above him may have loaded with the observer below not yet told: his place is put back before it is
+    // taken, here and on a scroll event that finds the page where it was. Taken first, it was the passage the
+    // picture had pushed down to, and the observer then held him there (F2267). On a scroll that is now, not left to
+    // the observer: the same scroll lays the text out around him (slabs.ts), and the place is taken again on that.
+    holdPlaced.current();
     take();
+    const onScroll = () => {
+      if (Math.abs(scroll.scrollTop - topAt) < 1) {
+        if (!held || unfolded.current || Math.abs(held.top() - topAt) < 1) return;
+        held.back();
+      }
+      take();
+    };
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
     const onUnfold = () => {
       unfolded.current = true;
@@ -1782,7 +1801,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // Not when the page grew because a folded transcript opened to show a passage: the passage is where he
       // was taken, and putting the old place back threw it off the window (Codex UX sweep 12).
       if (unfolded.current) unfolded.current = false;
-      else back(), wayPut();
+      else held?.back(), wayPut();
       take();
     });
     ro.observe(scroll);
@@ -1791,7 +1810,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // source's head changes height too, as the library is read again (F2236).
     if (docEl.current) ro.observe(docEl.current);
     if (pageRef.current) ro.observe(pageRef.current);
-    scroll.addEventListener("scroll", take, { passive: true });
+    scroll.addEventListener("scroll", onScroll, { passive: true });
     const doc = docEl.current;
     // And once the text he scrolled to is laid out (slabs.ts): taken on the scroll alone, a place in text still
     // parked was a guess, and the next reflow put the page there (F969).
@@ -1800,7 +1819,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       doc?.removeEventListener("slabs", take);
       doc?.removeEventListener("unfold", onUnfold);
       ro.disconnect();
-      scroll.removeEventListener("scroll", take);
+      scroll.removeEventListener("scroll", onScroll);
     };
   }, [ready]);
 

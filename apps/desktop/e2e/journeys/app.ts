@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
+import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 import { skillReady, visibility } from "../../scripts/bench-ux";
 
@@ -28,6 +28,52 @@ journey("Tab shows a focus ring on a control whose hover is a fill (Home's gear)
   await gear.focus();
   const ring = await gear.evaluate((b) => b.matches(":focus-visible") && getComputedStyle(b).outlineStyle);
   if (ring !== "solid") throw new Error(`the focused gear shows outline ${ring}`);
+});
+
+journey("the window takes the open skill's colour, and its source's; Home gives it back, and a tile has no arrow (D460)", async (page) => {
+  const side = () => page.locator("nav.sidebar").evaluate((n) => getComputedStyle(n).backgroundColor);
+  const arrow = () => page.locator(".side-cursor").evaluate((a) => getComputedStyle(a).visibility);
+  await page.getByRole("button", { name: /^Home/ }).first().click();
+  await until("Home's window has no colour", async () => !(await page.evaluate(() => document.documentElement.dataset.frame)));
+  const plain = await side();
+  await until("no arrow beside a tile", async () => (await arrow()) === "hidden");
+  const seen = new Set([plain]);
+  for (const name of ["Learning", "Teaching"]) {
+    await page.locator(".sidebar .side-item", { hasText: name }).first().click();
+    await until(`the window takes ${name}'s colour`, async () => !seen.has(await side()));
+    seen.add(await side());
+    await until(`the arrow points at ${name}`, async () => (await arrow()) === "visible");
+  }
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await until("All sources gives the colour back", async () => (await side()) === plain);
+  await openSource(page, "Lecture 4");
+  await until("a source open from there takes its skill's colour", async () => (await side()) !== plain);
+  // A post or a source with no skill open: the place it came from still shows (the quieter row rule once took its fill).
+  await page.getByRole("button", { name: /^Home/ }).first().click();
+  const [on, off] = await page.locator("nav.sidebar").evaluate((n) => {
+    n.classList.add("within");
+    const fill = (s: string) => getComputedStyle(n.querySelector(s)!).backgroundColor;
+    const both = [fill(".side-tile.on"), fill(".side-tile:not(.on)")];
+    n.classList.remove("within");
+    return both;
+  });
+  if (on === off) throw new Error(`with a source open, its place's tile looks like the others: ${on}`);
+});
+
+journey("the first source with no skill adds a row, and never moves the tiles from under the pointer (D460)", async (page) => {
+  const at = () => page.getByRole("button", { name: /^All sources/ }).boundingBox();
+  const noSkill = page.locator(".sidebar").getByRole("button", { name: "No skill", exact: true });
+  await until("All sources has its place", async () => !!(await at()));
+  if (await noSkill.count()) throw new Error("the library already has a source with no skill, so this proves nothing");
+  const before = await at();
+  const made = (await ore("add", join(FIXTURES, "textbook.pdf"), "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await noSkill.waitFor();
+    if (JSON.stringify(await at()) !== JSON.stringify(before)) throw new Error(`All sources moved from ${JSON.stringify(before)} to ${JSON.stringify(await at())}`);
+  } finally {
+    await ore("archive", made.id);
+  }
 });
 
 journey("⌘K groups commands by task before typing and ↵ on Home starts review, never flips a display setting", async (page) => {
@@ -726,8 +772,13 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
   }
   await page.keyboard.press("ArrowDown");
   await until("↓ from Search reaches Home", async () => (await focused()).label === "Home");
+  // The places are a row of tiles (D460): → and ← move along it, ↓ leaves it for the skills.
+  await page.keyboard.press("ArrowRight");
+  await until("→ moves to the next tile", async () => (await focused()).label === "Feed");
+  await page.keyboard.press("ArrowLeft");
+  await until("← comes back along the tiles", async () => (await focused()).label === "Home");
   await page.keyboard.press("ArrowDown");
-  await until("↓ moves to the next item", async () => (await focused()).label === "Feed");
+  await until("↓ leaves the tiles for the skills", async () => !["Home", "Feed", "All sources", "No skill"].includes((await focused()).label));
   // Down to a skill's row, then → to its ⋯.
   for (let n = 0; n < 12 && !(await focused()).skill; n++) await page.keyboard.press("ArrowDown");
   const skill = (await focused()).label;
