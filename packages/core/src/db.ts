@@ -369,7 +369,7 @@ export class LibraryIndex {
     const long = new Set(this.db.query<{ id: number }, []>(`select rowid as id from fts where rowid in (${shown}) and length(body) > ${LONG_ROW}`).all().map((r) => r.id));
     const snips = new Map([
       ...this.db
-        .query<{ id: number; snippet: string }, [string]>(`select rowid as id, snippet(fts, ${unspaced.length ? 4 : -1}, '[', ']', '…', 12) as snippet from fts where fts match ? and rowid in (${shown})${long.size ? ` and rowid not in (${[...long].join(",")})` : ""}`)
+        .query<{ id: number; snippet: string }, [string]>(`select rowid as id, ${own ? "case when kind in ('annotation', 'notes') then snippet(fts, 4, '[', ']', '…', 12) else snippet(fts, -1, '[', ']', '…', 12) end" : `snippet(fts, ${unspaced.length ? 4 : -1}, '[', ']', '…', 12)`} as snippet from fts where fts match ? and rowid in (${shown})${long.size ? ` and rowid not in (${[...long].join(",")})` : ""}`)
         .all(match)
         .map((r) => [r.id, r.snippet] as const),
       ...[...long].map((id) => {

@@ -197,5 +197,8 @@ test("a folded search gives a source one place, its best match and how many it h
   // A highlight is listed under its source's title: that word is the source's one match, not one in every highlight.
   const called = (query: string, one: { fold?: boolean; only?: string }) => withIndex(lib, undefined, (i) => i.search(query, 500, false, undefined, undefined, one));
   expect(called("long book", { fold: true }).map((h) => [h.item, h.matches])).toEqual([[book.meta.id, 1]]);
-  expect(called("book quernstone", { only: book.meta.id })).toHaveLength(31);
+  // Each says its own passage, not the title they share.
+  const passages = called("book quernstone", { only: book.meta.id }).filter((h) => h.kind === "annotation").map((h) => h.snippet);
+  expect(passages).toHaveLength(30);
+  expect(new Set(passages).size).toBe(30);
 });
