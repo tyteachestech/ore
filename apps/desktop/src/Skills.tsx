@@ -11,7 +11,7 @@ import { focusFilter, IconPicker, SkillIcon, Swatches } from "./IconPicker";
 import { change, valueChange } from "./change";
 import { settleOpenNotes } from "./open-notes";
 import { ore, opt, type Skill, type SkillColor } from "./ore";
-import { count, load, save, settleFocus, usable, useFocusWhileMounted, type Notify } from "./util";
+import { count, load, save, settleFocus, usable, useEscCloses, useFocusWhileMounted, type Notify } from "./util";
 
 /** How skill tags show in lists (Settings → General): icon and name, or the icon alone for a small
  *  screen or less to read; the name is then said on hover and to VoiceOver. */
@@ -377,21 +377,8 @@ export function SkillEditor({ skill, rename, collections, onSaved, onClose, onDe
     }));
   };
 
-  // Esc closes the editor from inside the panel, and from the body: Radix hands focus back to the
-  // icon button a tick after the picker unmounts, so an Esc in that tick lands on the body. One from
-  // inside a popover (its portal sits outside the panel) is Radix's, which closes the popover.
   const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const panel = panelRef.current;
-      const t = e.target as Node | null;
-      if (e.key !== "Escape" || e.defaultPrevented || !panel || !(t === document.body || panel.contains(t))) return;
-      e.preventDefault();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscCloses(panelRef, onClose);
 
   return (
     <div className="overlay" onMouseDown={onBackdrop(onClose, () => commitName.current?.() ?? true)}>

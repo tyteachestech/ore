@@ -1,6 +1,6 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, jest, test } from "bun:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";

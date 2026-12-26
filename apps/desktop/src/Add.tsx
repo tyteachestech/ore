@@ -11,7 +11,7 @@ import { peekLine, usePeek } from "./link-peek";
 import { copiedFiles, pastesFiles, takeCopied } from "./copied";
 import { copiedWhat, entries, entryName, entryText, fileKind, isCourseLink, pastedHtml, withHtml, words, type Entry, type FileKind, type Pasted } from "./paste";
 import { SkillChip, SkillPicker } from "./Skills";
-import { count, useFocusWhileMounted, type Notify } from "./util";
+import { count, useEscCloses, useFocusWhileMounted, type Notify } from "./util";
 import { Working } from "./Working";
 
 /** A site's front page: what it holds is its feed, not one page to read. */
@@ -145,6 +145,8 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   const ref = useRef<HTMLTextAreaElement>(null);
   const skillsRef = useRef<HTMLSpanElement>(null);
   useFocusWhileMounted(ref, giveBack);
+  const panel = useRef<HTMLDivElement>(null);
+  useEscCloses(panel, onClose);
   const open = useRef(true);
   /** What to keep if the box closes now: nothing while an add runs or once it went in. */
   /** It went in (or was followed): the box closes with nothing to keep. */
@@ -238,7 +240,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Trap>
-      <div className="panel add-box" role="dialog" aria-modal="true" aria-label={following ? "Follow a feed" : "Add a source"} data-gives-back={giveBack ? "" : undefined}>
+      <div ref={panel} className="panel add-box" role="dialog" aria-modal="true" aria-label={following ? "Follow a feed" : "Add a source"} data-gives-back={giveBack ? "" : undefined}>
         <Grow
           ref={ref}
           className="panel-input add-input"

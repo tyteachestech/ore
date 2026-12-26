@@ -23,6 +23,7 @@ updates:
       minor-and-patch: { update-types: [minor, patch] }
     ignore:
       - { dependency-name: ureq, update-types: ["version-update:semver-major"] } # 3 is a new API; the phone's build fails
+      - { dependency-name: sha2 } # moves when the crates under it do: 0.11 now ships a second copy beside their 0.10
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
