@@ -50,8 +50,8 @@ export type Screen<S> = {
   shown: () => { id: string; shown: S; answered?: boolean } | null;
   /** Keeps the time on an unfinished draft when Review leaves the exercise. */
   keepDraftTime?: (elapsedMs: number) => void;
-  /** A rating is being taken back: its moment goes at once. */
-  unrated: () => void;
+  /** An exercise's rating is being taken back: its moment goes at once. */
+  unrated: (card: string) => void;
   /** Sends a key press on to the app history: his own ⌘Z that waited for a save, or the history's Undo or Redo. */
   press: (key: "undo" | "redo" | KeyboardEventInit) => void;
 };
@@ -786,7 +786,7 @@ export class ReviewSession<S> {
     const last = this.undos.at(-1);
     if (!last || this.busy) return;
     const { end } = this;
-    this.screen.unrated();
+    this.screen.unrated(last.card);
     this.dropAhead();
     // The history is already moving this step to Redo. Forgetting it here can erase that
     // entry when a held Undo runs behind the history's previous write.

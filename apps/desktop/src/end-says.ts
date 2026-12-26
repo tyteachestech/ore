@@ -35,6 +35,7 @@ export const recallLine = (ts: string) => `${weeksAgo(ts)} later, you remembered
 export function endSays(o: { session: SessionEnd; today: Today; closed: boolean; short: boolean; ups: { skill?: string; name: string; level: number }[]; minutesLeft: string | null; roll?: number; plain?: boolean; napped?: boolean; row?: boolean }): Said[] {
   const s = o.session, roll = o.roll ?? 0;
   const hard = !!o.row && hardDay(s);
+  const turn = o.row ? (roll * 2) % 1 : 0; // the quick quiz has no mole, so it keeps the plain wording
   // His verdict is a corny mining pun (Tyler, 2026-11-13), one of a few per case so it isn't the same every day.
   // `plain`: the quick quiz has no mole, so its one verdict (a session of misses) stays in plain words.
   const verdict: Said = { verdict: true, text: o.plain && s.kept === 0 ? "Every miss comes back sooner. That’s how they stick." : pick(s.kept === 0 || hard ? PUNS.missed : o.closed ? (o.napped ? PUNS.nappedClosed : PUNS.closed) : o.short ? PUNS.short : o.napped ? PUNS.napped : PUNS.plain, roll) };
@@ -42,8 +43,8 @@ export function endSays(o: { session: SessionEnd; today: Today; closed: boolean;
     ...o.ups.map((k): Said => ({ text: `${k.name} hit level ${k.level}.`, rare: { kind: "level", skill: k.skill ?? "" } })),
     // Then and now (D248): name the milestone even if the answers stay closed.
     ...(s.then_now ? [{ text: recallLine(s.then_now.then_ts), rare: { kind: "then" } } satisfies Said] : []),
-    ...(longGapText(s) ? [{ text: pick(LONG, (roll * 2) % 1)(s.longest_days!), ...(s.longest_question ? { question: s.longest_question } : {}), rare: { kind: "long" } } satisfies Said] : []),
-    ...(rescuedWorthSaying(s) ? [{ text: pick(RESCUED, (roll * 2) % 1)(s.rescued), rare: { kind: "rescued" } } satisfies Said] : []),
+    ...(longGapText(s) ? [{ text: pick(LONG, turn)(s.longest_days!), ...(s.longest_question ? { question: s.longest_question } : {}), rare: { kind: "long" } } satisfies Said] : []),
+    ...(rescuedWorthSaying(s) ? [{ text: pick(RESCUED, turn)(s.rescued), rare: { kind: "rescued" } } satisfies Said] : []),
   ];
   const extra = s.depth_extra_days ?? 0;
   const depth: Said[] = (s.depth_days ?? 0) > 0

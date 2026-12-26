@@ -379,6 +379,19 @@ test("the end screen is one emblem over one row of results (D242, D252): the gem
   reduce = false;
 });
 
+test("a line that names an exercise keeps its box's room, unseen, until the mole speaks, so nothing under it moves", async () => {
+  jest.useFakeTimers();
+  const e = end([], today(true, 600_000)) as unknown as { session: Record<string, unknown> };
+  Object.assign(e.session, { depth_days: 41, longest_days: 53, longest_question: "Why space it?" });
+  const s = await mount(e as never);
+  const waiting = s.body.querySelector(".end-says[data-unsaid]")!;
+  expect([waiting.getAttribute("aria-hidden"), waiting.textContent]).toEqual(["true", "53 days gone and you still had it.Why space it?"]);
+  for (let i = 0; i < 100 && s.q(".end-says[data-unsaid]"); i++) await act(async () => void jest.advanceTimersByTime(20));
+  expect([s.q(".end-says[data-unsaid]"), s.q(".end-says")]).toEqual([0, 1]);
+  await s.done();
+  jest.useRealTimers();
+});
+
 test("what the mole says at a session's end (D243): the verdict, then only what the numbers say", async () => {
   const { endSays } = await import("../src/end-says");
   const base = { today: today(true, 600_000) as never, closed: false, short: false, ups: [], minutesLeft: null };
@@ -660,6 +673,9 @@ test("on the full end screen the mole never says a number the row under the ring
   const firsts = new Set(Array.from({ length: 40 }, (_, i) => endSays({ ...base, closed: true, roll: i / 40, session: session({ longest_days: 18, rescued: 2 }) })[0]!.text));
   expect(firsts.size).toBe(5);
   expect([...firsts].every((t) => /18 days|2 /.test(t))).toBe(true);
+  // The quick quiz has no mole, so its long gap and rescued lines keep their plain wording whatever the roll.
+  const quiz = endSays({ ...base, row: false, plain: true, roll: 0.4, session: session({ longest_days: 18, rescued: 2 }) }).map((l) => l.text);
+  expect(quiz).toEqual(expect.arrayContaining(["18 days gone and you still had it.", "2 pulled back just before you’d have lost them."]));
   // The exercise he recalled is named with the long gap, and with nothing else.
   const q = { longest_days: 18, longest_question: "Why space it?" };
   expect(endSays({ ...base, closed: true, session: session(q) })[0]!.question).toBe("Why space it?");
