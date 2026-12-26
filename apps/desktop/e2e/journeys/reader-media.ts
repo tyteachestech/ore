@@ -707,7 +707,7 @@ journey("Open in source on an exercise from a recording puts the player at the p
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor();
     // Esc as the page jumps to the passage, before the next frame: the Reader is gone when that frame comes, and it
-    // must not look for its page then (a page error fails the run, F-new-frame-after-close).
+    // must not look for its page then (a page error fails the run, F2490).
     await page.evaluate(() => {
       const { scrollTo } = Element.prototype;
       Element.prototype.scrollTo = function (this: Element, ...to: unknown[]) {
