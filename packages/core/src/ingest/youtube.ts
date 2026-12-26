@@ -118,11 +118,6 @@ function captionLines(vtt: string): { t: number; text: string; words: Word[] }[]
   return out;
 }
 
-// VTT → de-duplicated lines with start times.
-export function vttLines(vtt: string): { t: number; text: string }[] {
-  return captionLines(vtt).map(({ t, text }) => ({ t, text }));
-}
-
 /** Every word of the transcript in body order (D49), with its start time in seconds, never decreasing. */
 export function vttWords(vtt: string): Word[] {
   let t = 0;
@@ -138,7 +133,7 @@ export function vttToBody(vtt: string, chapters: Chapter[] = []): string {
   const next = [...chapters].sort((a, b) => a.start_time - b.start_time);
   let start = -1;
   let text = "";
-  for (const l of vttLines(vtt)) {
+  for (const l of captionLines(vtt)) {
     const elapsed = l.t - start;
     const heading = next.length && next[0]!.start_time <= l.t + 0.5;
     if (heading) {

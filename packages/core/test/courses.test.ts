@@ -5,7 +5,7 @@ import { courseLessons, renameCourse, setCourseArchived, setCourseSkills } from 
 import { academyLessons, addCourse, isCourseUrl, type CoursePlan } from "../src/ingest/course.ts";
 import { addSource, courseCoverFile } from "../src/ingest/index.ts";
 import { createItem, findItem, listItems, setItemArchived, setItemStatus } from "../src/items.ts";
-import { archiveSkill, setItemSkills } from "../src/skills.ts";
+import { archiveSkill, fileItemSkills } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 const COURSE = `<html><head><title>AI Fluency: Framework and foundations · Claude Academy</title></head><body>
@@ -110,7 +110,7 @@ describe("adding a course", () => {
     const { added } = await addCourse(lib, plan, { skills: ["ai"] });
     const archived = added[0]!.meta.id;
     const active = added[1]!.meta.id;
-    await setItemSkills(lib, active, ["teaching"]);
+    await fileItemSkills(lib, active, ["teaching"]);
     await setItemArchived(lib, archived, true);
     serve(new Set());
     await archiveSkill(lib, "learning", true);

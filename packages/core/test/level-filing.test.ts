@@ -4,7 +4,7 @@ import { addText } from "../src/ingest/index.ts";
 import { writeNewCard } from "../src/cards.ts";
 import { readReviews } from "../src/reviews.ts";
 import { recordReview } from "../src/study.ts";
-import { itemCardSkills, setItemSkills } from "../src/skills.ts";
+import { itemCardSkills, fileItemSkills } from "../src/skills.ts";
 import { skillStrength, today } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -18,11 +18,11 @@ test("moving solid exercises keeps the earned level after rebuilding, and its Un
   expect(skillStrength(lib, "learning")).toMatchObject({ solid: 5, peak: 5, level: 1 });
   const reviews = readReviews(lib);
   const cards = itemCardSkills(lib, item.meta.id);
-  await setItemSkills(lib, item.meta.id, ["habits"]);
+  await fileItemSkills(lib, item.meta.id, ["habits"]);
   expect(skillStrength(lib, "learning")).toMatchObject({ solid: 0, peak: 5, level: 1 });
   rebuildIndex(lib);
   expect(today(lib).skills.find(s => s.skill === "learning")).toMatchObject({ solid: 0, peak: 5, level: 1 });
-  await setItemSkills(lib, item.meta.id, ["learning"], cards);
+  await fileItemSkills(lib, item.meta.id, ["learning"], cards);
   expect(skillStrength(lib, "learning")).toMatchObject({ solid: 5, peak: 5, level: 1 });
   // The filing was taken back: habits never kept those exercises, so it earned nothing.
   expect(skillStrength(lib, "habits")).toMatchObject({ solid: 0, peak: 0, level: 0 });

@@ -174,17 +174,15 @@ export const studyCommands: Record<string, Command> = {
           return { data: shownJson(lib, writeCardContent(c, edit), null, before), text: `Saved ${c.meta.id}` };
         });
       }
-      if (sub === "retire" || sub === "restore") {
-        const state: CardState = sub === "retire" ? "retired" : need(oneOf(f.state, ["draft", "live"] as const, "state"), "--state draft|live");
-        return withLock(paths.lock(lib), () => {
-          const c = findCard(lib, id);
-          const next = { ...c, meta: { ...c.meta, state } };
-          const data = { ...cardJson(lib, next, cardStates(lib)(next)), ...figureJson(lib, c) };
-          writeCardMeta(c, next.meta);
-          return { data, text: `${sub === "retire" ? "Retired" : "Restored"} ${c.meta.id}` };
-        });
-      }
-      throw new Error("usage: ore card show|edit|set|retire|restore <id>");
+      // retire or restore
+      const state: CardState = sub === "retire" ? "retired" : need(oneOf(f.state, ["draft", "live"] as const, "state"), "--state draft|live");
+      return withLock(paths.lock(lib), () => {
+        const c = findCard(lib, id);
+        const next = { ...c, meta: { ...c.meta, state } };
+        const data = { ...cardJson(lib, next, cardStates(lib)(next)), ...figureJson(lib, c) };
+        writeCardMeta(c, next.meta);
+        return { data, text: `${sub === "retire" ? "Retired" : "Restored"} ${c.meta.id}` };
+      });
     },
   },
 
@@ -226,10 +224,10 @@ export const studyCommands: Record<string, Command> = {
     },
     async run([ref], f) {
       const lib = openLibrary();
-      need(ref, "<card>");
+      const id = need(ref, "<card>");
       if (f.undo !== undefined) {
-        await undoReview(lib, ref!, str(f.undo)!);
-        return { data: { card: ref, undone: f.undo }, text: `Took back the review of ${ref} at ${f.undo}` };
+        await undoReview(lib, id, str(f.undo)!);
+        return { data: { card: id, undone: f.undo }, text: `Took back the review of ${id} at ${f.undo}` };
       }
       const rating = need(int(f.rating, "rating"), "--rating");
       const confidence = need(int(f.confidence, "confidence"), "--confidence");
@@ -243,7 +241,7 @@ export const studyCommands: Record<string, Command> = {
       // The model is whatever sits between the two (a name with a space, or none): a rating is never lost to its stamp.
       const by = str(f["ai-by"])?.trim().split(/\s+/);
       if (by && by.length < 2) throw new Error('--ai-by takes "vendor model prompt@n", as `ore grade` prints them');
-      const r = await recordReview(lib, need(ref, "<card>"), {
+      const r = await recordReview(lib, id, {
         rating: rating as 1 | 2 | 3 | 4, confidence, answer: str(f.answer), ai_rating: aiRating, ai: by && { vendor: by[0]!, model: by.slice(1, -1).join(" "), prompt_version: by.at(-1)! },
         elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]), cued: int(f.cued, "cued"), retried: Boolean(f.retried),
       });
