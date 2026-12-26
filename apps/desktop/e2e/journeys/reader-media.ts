@@ -704,8 +704,8 @@ journey("Open in source on an exercise from a recording puts the player at the p
     // must not look for its page then (a page error fails the run, F-new-frame-after-close).
     await page.evaluate(() => {
       const { scrollTo } = Element.prototype;
-      Element.prototype.scrollTo = function (this: Element, ...to: []) {
-        scrollTo.apply(this, to);
+      Element.prototype.scrollTo = function (this: Element, ...to: unknown[]) {
+        scrollTo.apply(this, to as [number, number]);
         if (!this.matches(".reader-scroll")) return;
         Element.prototype.scrollTo = scrollTo;
         queueMicrotask(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
