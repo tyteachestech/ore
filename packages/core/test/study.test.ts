@@ -11,7 +11,7 @@ import { lineId, readReviews, reviewHistory, reviewTimes } from "../src/reviews.
 import { endSession, openSessionId, readSessions, reopenSession, sessionMissed, startSession } from "../src/sessions.ts";
 import { paths } from "../src/library.ts";
 import { setReviewSettings } from "../src/skills.ts";
-import { dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
+import { dueQueue, libraryStats, gradeReview, recordReview, undoReview } from "../src/study.ts";
 import { reviewOpening } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -42,6 +42,22 @@ describe("review loop", () => {
     // (F947).
     for (const log of readdirSync(paths.reviews(lib)).filter((f) => f.endsWith(".jsonl"))) writeFileSync(join(paths.reviews(lib), log), "");
     expect(readReviews(lib)).toEqual([]);
+  });
+
+  // F2306: the AI's grade landed after his rating and was lost to AI agreement.
+  test("a grade that lands after the rating is read with it: his rating and schedule stay, and Undo still takes it back", async () => {
+    const { lib, a, b } = await setup();
+    const ai = { vendor: "claude", model: "m", prompt_version: "grade@5" };
+    const r = await recordReview(lib, a.meta.id, { rating: 3, answer: "Retrieval" });
+    const before = readReviews(lib)[0]!;
+    await gradeReview(lib, a.meta.id, r.ts, 2, ai);
+    expect(readReviews(lib)).toEqual([{ ...before, ai_rating: 2, ai }]);
+    expect((await doctor(lib)).issues.filter((i) => i.path.includes("reviews"))).toEqual([]);
+    await undoReview(lib, a.meta.id, r.ts);
+    expect(readReviews(lib)).toEqual([]);
+    // Taken back before it landed, or of another exercise: nothing is written.
+    await expect(gradeReview(lib, a.meta.id, r.ts, 2, ai)).rejects.toThrow("no longer in the library");
+    await expect(gradeReview(lib, b.meta.id, r.ts, 2, ai)).rejects.toThrow("no longer in the library");
   });
 
   test("draft → finishing review → live; log replays into the index; due respects schedule", async () => {

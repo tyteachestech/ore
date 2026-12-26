@@ -33,6 +33,8 @@ export type Answer = {
   conf?: number;
   answer: string;
   grade: Grade | null;
+  /** The check still out as he rated: its grade is added to the rating once it lands (F2306). */
+  late?: Promise<Grade | null> | null;
   inHead: boolean;
   /** Hints he took before answering (D358); 0 for none. */
   cued?: number;
@@ -66,7 +68,7 @@ export type Screen<S> = {
  *  `elapsed`: the exercise's clock so far. */
 type Put<S> = { id: string; after: ReviewEntry[] | null; off: Set<string>; won: boolean; shown: S; elapsed: number; forget?: Forget };
 /** A rating of this session, with the session as it was before it. */
-type Rated<S> = { card: string; ts: string; queue: ReviewEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number; answered?: { shown: S; elapsed: number }; gap: number };
+type Rated<S> = { card: string; ts: string; queue: ReviewEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; /** When the rating made it due next. */ next: string; day: string; ms: number; answered?: { shown: S; elapsed: number }; gap: number };
 type Again = { forget: Forget; setTs: (ts: string) => void };
 
 /** What `ore due` is asked for: the picked skills, or one source. */
@@ -74,6 +76,9 @@ export const pickArgs = (pick: string[] | null, source?: string) => [...(pick ??
 
 /** The command a review opens with. */
 export const openingArgs = (pick: string[], quick = false) => ["due", "--review", ...(quick ? [] : ["--start"]), "--with-today", "--with-first", ...pick];
+
+/** The AI's rating goes with its stamp or not at all (D21; the CLI refuses one without the other). */
+const gradeArgs = (g: Grade | null | undefined) => (g?.ai ? [opt("ai-rating", String(g.rating)), opt("ai-by", `${g.ai.vendor} ${g.ai.model} ${g.ai.prompt_version}`)] : []);
 
 /** The remixed version shown, for the CLI calls that act on it (D66). */
 export const variantOpt = (c: CardFull) => (c.variant ? [opt("variant", c.variant)] : []);
@@ -413,10 +418,18 @@ export class ReviewSession<S> {
     }, () => {});
   }
 
+  /** The library no longer has a rating of this session (its day was rolled back from the history): that exercise is
+   *  due again, at another time than the rating gave it (F825). */
+  rolledBack = false;
   /** Which exercises still belong in this session after another window or device changed the library. */
   async availableExercises(): Promise<Set<string>> {
     const args = pickArgs(this.pick, this.source);
+    const rated = new Map(this.undos.map((u) => [u.card, u]));
     const due = await this.run<ReviewEntry[]>("due", "--review", "--all", ...args);
+    this.rolledBack = due.some((e) => {
+      const u = rated.get(e.id);
+      return !!u && this.undos.includes(u) && !e.relearn && e.due !== u.next;
+    });
     if (!this.practising) return new Set(due.map((e) => e.id));
 
     const future = await this.run<ReviewEntry[]>("due", "--review", ...args, "--early");
@@ -616,8 +629,7 @@ export class ReviewSession<S> {
         opt("rating", String(rating)),
         ...(a.conf ? [opt("confidence", String(a.conf))] : []),
         ...(a.answer.trim() ? [opt("answer", a.answer)] : []),
-        // The AI's rating goes with its stamp or not at all (D21; the CLI refuses one without the other).
-        ...(a.grade?.ai ? [opt("ai-rating", String(a.grade.rating)), opt("ai-by", `${a.grade.ai.vendor} ${a.grade.ai.model} ${a.grade.ai.prompt_version}`)] : []),
+        ...gradeArgs(a.grade),
         opt("elapsed-ms", String(elapsed)),
         ...variantOpt(card),
         ...(a.inHead ? ["--in-head"] : []),
@@ -625,7 +637,7 @@ export class ReviewSession<S> {
         ...(a.retried ? ["--retried"] : []),
         ...(this.session ? [opt("session", this.session.id)] : []),
       ];
-      await this.submit(args, rating, elapsed, a.gap ?? 0);
+      await this.submit(args, rating, elapsed, a.gap ?? 0, undefined, a.late);
       saved = true;
       // Its sound, once it is saved: a rating that failed to save is silent.
       rated(rating);
@@ -709,7 +721,7 @@ export class ReviewSession<S> {
 
   /** Writes a rating and moves on. The first time (`again` absent) it goes on the app history, so
    *  ⌘Z takes it back and ⇧⌘Z gives it again: the same rating, answer and time. Throws if the write fails. */
-  private async submit(args: string[], rating: number, elapsed: number, gap: number, again?: Again) {
+  private async submit(args: string[], rating: number, elapsed: number, gap: number, again?: Again, late?: Answer["late"]) {
     const { run } = this;
     const was = { queue: this.queue ?? [], done: this.done, activeMs: this.activeMs, off: new Set(this.off), won: this.wonLast, told: this.goalTold };
     // An Undo on the end screen whose reopen failed (F618): open the session again before the next rating. If
@@ -733,6 +745,12 @@ export class ReviewSession<S> {
     let ts = r.ts;
     again?.setTs(ts);
     const setTs = (t: string) => void (ts = t);
+    // Taken back by the time it lands, the log refuses it; given again (⇧⌘Z), the rating carries it.
+    late?.then((g) => {
+      const grade = gradeArgs(g);
+      args.push(...grade);
+      return grade.length ? run("review", id, opt("grade", ts), ...grade) : null;
+    }).catch(() => {});
     const forget: Forget =
       again?.forget ??
       this.screen.notify(
@@ -749,7 +767,7 @@ export class ReviewSession<S> {
     // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
     const on = this.screen.shown();
     const answered = on?.id === id && on.answered ? { shown: on.shown, elapsed } : undefined;
-    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered, gap }];
+    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, next: r.due_next, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered, gap }];
     // Every rating is a step, a miss too: a rating always moves "Exercise N of M" on, and a miss adds its retry
     // as one more step (D59).
     this.done++;

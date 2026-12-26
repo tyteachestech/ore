@@ -28,8 +28,12 @@ function compare(a: QueueEntry, b: QueueEntry): number {
   return score(b) - score(a) || a.priority.localeCompare(b.priority) || (a.due ?? "").localeCompare(b.due ?? "") || a.id.localeCompare(b.id);
 }
 
-// A unit is served as one block: all concepts of a topic (confusables
-// adjacent), all definitions from one source item, or a single item.
+/** How many concepts of a topic come side by side before another topic's turn. For now: three, enough to tell
+ *  confusables apart (D24). All of them at once made a session after days away one paper long. */
+const SIDE_BY_SIDE = 3;
+
+// What a block is made of: concepts of a topic (confusables adjacent, three
+// at a time), all definitions from one source item, or a single item.
 function blockKey(e: QueueEntry): string | undefined {
   if (e.content_type === "definition") return `def:${e.item}`;
   if (e.content_type === "concept") return `concept:${primaryTopic(e)}`;
@@ -43,8 +47,11 @@ function orderGroup(entries: QueueEntry[]): QueueEntry[] {
     if (u) u.push(e);
     else units.set(k, [e]);
   }
-  for (const unit of units.values()) if (unit.length > 1) unit.sort(compare);
-  const sortedUnits = [...units.values()].sort((a, b) => compare(a[0]!, b[0]!));
+  const sortedUnits = [...units.values()].flatMap((unit) => {
+    unit.sort(compare);
+    const size = unit[0]!.content_type === "concept" ? SIDE_BY_SIDE : unit.length;
+    return Array.from({ length: Math.ceil(unit.length / size) }, (_, i) => unit.slice(i * size, (i + 1) * size));
+  }).sort((a, b) => compare(a[0]!, b[0]!));
 
   // Round-robin over topics: each turn serves the next unit of each topic.
   const byTopic = new Map<string, QueueEntry[][]>();
@@ -112,9 +119,13 @@ export function winFirst(ordered: QueueEntry[]): QueueEntry[] {
     if (e.retrievability > ordered[best]!.retrievability) best = i;
   });
   if (!best) return ordered;
-  const win = ordered[best]!;
-  const rest = ordered.filter((e) => e !== win);
-  return [win, ...rest.filter((e) => sameBlock(e, win)), ...rest.filter((e) => !sameBlock(e, win))];
+  let from = best, to = best + 1;
+  while (sameBlock(ordered[from - 1], ordered[best])) from--;
+  while (sameBlock(ordered[best], ordered[to])) to++;
+  // The same topic's block that opened the session takes the place this one leaves, so the two never run on.
+  let lead = 0;
+  while (lead < from && sameBlock(ordered[lead], ordered[best])) lead++;
+  return [ordered[best]!, ...ordered.slice(from, best), ...ordered.slice(best + 1, to), ...ordered.slice(lead, from), ...ordered.slice(0, lead), ...ordered.slice(to)];
 }
 
 /** Below this chance of recall an exercise is a likely miss. For now: a coin flip. */

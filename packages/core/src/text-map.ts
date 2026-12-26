@@ -34,7 +34,8 @@ const DEFINITION = new RegExp(String.raw`^ {0,3}\[(${LABEL})\]:[ \t]*(?:<[^<>\n]
 const mark = (c: string) => String.raw`${c}(?<=(?<!\\)(?:\\\\)*${c})`;
 const FULL_REF = new RegExp(String.raw`${mark("\\[")}(${LABEL})\]\[(${LABEL})\]`, "g");
 const REFERENCE = new RegExp(String.raw`${mark("&")}(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`, "g");
-const FOOTNOTE_REF = /\[\^[^\]\s]+\]/g;
+/** A footnote's mark, also one the passage's end cuts through. */
+const FOOTNOTE_REF = /\[\^[^\]\s]+(?:\]|$)/g;
 const WORD = /[\p{L}\p{N}]/u;
 const SPACE = /\s/;
 
@@ -267,7 +268,7 @@ export function passageText(md: string, drawn = false): string {
 }
 
 /** A line that is one link and nothing else, in a list or not. */
-const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
+export const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
 /** What starts a new part: a heading, or a book's next chapter. */
 const HEADING = /^(?:#{1,6}\s|\*\*[^*]+\*\*\s*$|<!-- chapter \d+ -->)/;
 /** What heads the end of a paper or a wiki page: kept for the record, not read. */

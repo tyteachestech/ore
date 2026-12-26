@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { locate, quoteSelector } from "../anchoring.ts";
 import { readAnnotations, sentenceAt } from "../annotations.ts";
-import { passageText, readTo, stopsPartway } from "../text-map.ts";
+import { LINK_LINE, passageText, readTo, stopsPartway } from "../text-map.ts";
 import { findItem, updateItemMeta, updatePrequestion, type AiStamp, type Evidence, type Item, type KeyPoint, type Prequestion } from "../items.ts";
 import type { Library } from "../library.ts";
 import { runAgent } from "./adapter.ts";
+import { queryTerms } from "./ask.ts";
 
 export const KeyPointsOutput = z.strictObject({
   questions: z.array(
@@ -33,6 +34,16 @@ export function anchorEvidence(body: string, quotes: (string | { quote: string; 
  *  no quote to show and Open in source went to wherever he last was (real-use round 7). */
 export const prequestionEvidence = (item: { body: string; meta: { prequestions?: { points?: { evidence: Evidence[] }[] }[] } }, n: number): Evidence[] =>
   anchorEvidence(item.body, (item.meta.prequestions?.[n - 1]?.points ?? []).flatMap((k) => k.evidence.map((e) => ({ quote: e.exact, start: e.start }))));
+
+/** `evidence` with the passage sharing the most words with an exercise's question and answer first, the others in
+ *  their order: a prequestion's exercise carries every passage of its key points, and Review opens on the first (F2571). */
+export function bestFirst(evidence: Evidence[], text: string): Evidence[] {
+  const terms = queryTerms(text);
+  const shared = (e: Evidence) => queryTerms(e.exact).filter((w) => terms.some((t) => w.startsWith(t))).length;
+  const best = Math.max(0, ...evidence.map(shared));
+  const top = evidence.find((e) => shared(e) === best);
+  return top ? [top, ...evidence.filter((e) => e !== top)] : evidence;
+}
 
 // D56: the key points of every prequestion that has none yet, each with the passages that support
 // it. Runs when the quiz opens, while Tyler writes his free recall.
@@ -163,11 +174,15 @@ export function mayLeaveOut(item: Item, p: Prequestion): boolean {
 }
 
 /** What the AI is told about a partway finish (D100), or null when it covers the whole source. Where he stopped is
- *  the sentence, with the one before when it had only begun or is a scrap ("1f)." after "FIG. "). */
+ *  the last sentence he read, with the one before when it had only begun or is a scrap ("1f)." after "FIG. "). */
 export function finishScope(item: Item): { stopped_after: string | null; leave_out: string | null } | null {
   const reached = stoppedAt(item, item.meta.reached);
   const leave_out = item.meta.leave_out?.text ?? null;
   if (reached === undefined) return leave_out ? { stopped_after: null, leave_out } : null;
-  const sentence = (back: number) => sentenceAt(item.body, Math.max(0, reached - back));
+  // A heading at his place opens what he has not read, and a picture or a link alone names no place.
+  const lines = item.body.slice(0, reached).split("\n");
+  while (lines.length > 1 && (/^#{1,6}\s/.test(lines.at(-1)!) || LINK_LINE.test(lines.at(-1)!) || !passageText(lines.at(-1)!))) lines.pop();
+  const read = lines.join("\n").length;
+  const sentence = (back: number) => sentenceAt(item.body, Math.max(0, read - back));
   return { stopped_after: passageText(item.body.slice(sentence(20).start, sentence(1).end)), leave_out };
 }

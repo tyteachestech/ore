@@ -49,11 +49,18 @@ export type Review = z.infer<typeof ReviewSchema>;
 export const UndoSchema = z.object({ ts: z.string(), card: z.string(), undo: z.string(), of: z.string().optional() });
 export type Undo = z.infer<typeof UndoSchema>;
 
+/** The AI's rating for a review he rated before it landed (`ore review --grade`, F2306): appended, as an undo is, and
+ *  read as part of that review, named by its line (`lineId`). His rating and the schedule stay as they are; an older build skips the line. */
+export const LateGradeSchema = z.object({ ts: z.string(), card: z.string(), grade: z.string(), ai_rating: z.number().int().min(1).max(4), ai: AiStamp });
+export type LateGrade = z.infer<typeof LateGradeSchema>;
+
 /** Edits can keep an exercise or variant id. Never pair answers on the id alone. */
 export const questionHash = (text: string) => createHash("sha256").update(text.trim()).digest("hex").slice(0, 32);
 
-/** A short name for one review line, as read from the log. */
-export const lineId = (r: Review): string => createHash("sha256").update(JSON.stringify(r)).digest("hex").slice(0, 16);
+/** A review read with its late grade, and the line it was written as. */
+const written = new WeakMap<Review, Review>();
+/** A short name for one review line, as written in the log. */
+export const lineId = (r: Review): string => createHash("sha256").update(JSON.stringify(written.get(r) ?? r)).digest("hex").slice(0, 16);
 
 // What a review line needs to be replayed: looser than ReviewSchema, so a line from an older build still counts,
 // but a rating outside 1–4 or a missing state (which stopped every screen) doesn't.
@@ -115,6 +122,7 @@ function parseReviews(files: string[]) {
   const times = new Map<string, Set<string>>();
   const repeated = new Set<string>();
   const undoByReview = new Map<string, Undo[]>();
+  const grades = new Map<string, LateGrade>();
   for (const file of files) {
     for (const line of readJsonl<Record<string, unknown>>(file)) {
       if ("undo" in line) {
@@ -124,6 +132,9 @@ function parseReviews(files: string[]) {
         const list = undoByReview.get(key);
         if (list) list.push(undo.data);
         else undoByReview.set(key, [undo.data]);
+      } else if ("grade" in line) {
+        const late = LateGradeSchema.safeParse(line);
+        if (late.success) grades.set(late.data.grade, late.data);
       } else if (replayable(line)) {
         lines.push(line);
         const own = times.get(line.card);
@@ -160,6 +171,13 @@ function parseReviews(files: string[]) {
       }
       return true;
     })
+    .map((l) => {
+      const late = grades.size && l.ai_rating === undefined && grades.get(lineId(l));
+      if (!late) return l;
+      const graded = { ...l, ai_rating: late.ai_rating, ai: late.ai };
+      written.set(graded, l);
+      return graded;
+    })
     .sort((a, b) => a.ts.localeCompare(b.ts));
   return { reviews, times, undone };
 }
@@ -170,4 +188,8 @@ export function appendReview(lib: Library, r: Review): void {
 
 export function appendUndo(lib: Library, u: Undo): void {
   appendJsonl(deviceLog(paths.reviewLog(lib, new Date(u.ts))), UndoSchema.parse(u));
+}
+
+export function appendLateGrade(lib: Library, g: LateGrade): void {
+  appendJsonl(deviceLog(paths.reviewLog(lib, new Date(g.ts))), LateGradeSchema.parse(g));
 }

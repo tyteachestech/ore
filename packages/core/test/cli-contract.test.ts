@@ -226,6 +226,20 @@ echo "Edited" >> "$1"
     for (const args of [["--review"], []]) expect(JSON.parse((await ore(lib.root, ["card", "show", card.meta.id, ...args, "--json"])).out).evidence).toEqual(evidence);
   });
 
+  // F2571: it opened on the first of its question's passages, whatever the exercise asks.
+  test("an exercise from a source's question opens on the passage it asks about, kept in its file or not", async () => {
+    const lib = await tempLibrary();
+    const quotes = ["Greedy methods are fast to run.", "A greedy search can stop at a local maximum.", "Knapsack problems have a weight limit."];
+    const item = await addText(lib, `# Greedy\n\n${quotes.join(" ")}`);
+    const evidence = anchorEvidence(findItem(lib, item.meta.id).body, quotes);
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, prequestions: [{ q: "When is greedy a poor choice?", points: [{ text: "It can stop early", evidence }] }] }));
+    for (const own of [{ evidence }, {}]) {
+      const card = writeNewCard(lib, { kind: "prompt", item: item.meta.id, from: "prequestion", prequestion: 1, ...own, skills: [], topics: [], content_type: "concept", question: "Why can a greedy search end far from the best setting?", answer: "It stops at a local maximum.", rubric: ["Stops at a local maximum", "Never looks past it"] });
+      const shown = JSON.parse((await ore(lib.root, ["card", "show", card.meta.id, "--review", "--json"])).out);
+      expect(shown.evidence.map((e: { exact: string }) => e.exact)).toEqual([quotes[1], quotes[0], quotes[2]]);
+    }
+  });
+
   test("a review with no confidence records none, as a valid line", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");

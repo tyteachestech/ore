@@ -47,6 +47,35 @@ journey("review: Hint before No idea shows first letters, then half the words; t
   }
 });
 
+journey("review: an Explain rated before its check lands moves on, and the grade is added to that rating (F2306)", async (page) => {
+  const calls = oreCalls(page);
+  try {
+    await startReview(page, null);
+    await page.locator(".review-q").waitFor();
+    for (let n = 0; n < 8 && (await isFact(page)); n++) {
+      const was = await page.locator(".review-card").getAttribute("data-id");
+      await page.keyboard.press("Meta+KeyL");
+      await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
+    }
+    if (await isFact(page)) throw new Error("no Explain exercise came up");
+    const id = (await page.locator(".review-card").getAttribute("data-id"))!;
+    await page.evaluate(() => void ((window as unknown as MockReplyWindow).__ORE_REPLY = { grade: { rating: 2, gaps: [], feedback: "", covered: [], evidence: [], ai: { vendor: "claude", model: "m", prompt_version: "grade@5" } } }));
+    await hold(page, "grade");
+    await page.getByRole("textbox", { name: "Your answer" }).fill("What I remember of it");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await until("the check is out", () => isHeld(page, "grade"));
+    await page.getByRole("button", { name: "Good", exact: true }).click();
+    await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== id);
+    await release(page, "grade");
+    await until("the grade is added to his rating", async () => calls.calls.some((a) => a[0] === "review" && a[1] === id && a.some((x) => x.startsWith("--grade=")) && a.includes("--ai-rating=2")));
+  } finally {
+    await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
+    await calls.undoAll();
+    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
+  }
+});
+
 // On a blank line Return reveals the answer, so it only belongs on Check after he types (D359).
 async function factCheckKey(page: Page, key: string) {
   const check = page.getByRole("button", { name: "Check", exact: true }).locator("kbd");

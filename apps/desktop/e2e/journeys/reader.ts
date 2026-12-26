@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { atRest, fadedEdges, AGENTS, awayAndBack, BRIDGE, hold, isHeld, itemFile, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, longPassages, textFile } from "../harness";
+import { duringReply, atRest, fadedEdges, AGENTS, awayAndBack, BRIDGE, hold, isHeld, itemFile, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, longPassages, textFile } from "../harness";
 import { type Locator, type Page } from "playwright";
 
 journey("reader width: a recording's transcript keeps about the column an article gets in a narrow pane (D207)", async (page) => {
@@ -951,8 +951,17 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await until("⌘Z took the second recall back", async () => !(await recalls()).some((r) => r.n === 1));
     await sign.click();
     await page.keyboard.type("Spacing beats cramming.");
-    await page.getByRole("button", { name: "Done", exact: true }).click();
+    // He writes on in his note while the recall is being saved: its reply put the note back as it was before those words.
+    const field = page.locator(".mynotes-text .ProseMirror");
+    await duringReply(page, "recall", () => page.getByRole("button", { name: "Done", exact: true }).click(), async () => {
+      await field.getByText("Earlier line 30.").click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" Typed meanwhile.");
+    });
     await page.getByText("You left out that recall beats rereading.").waitFor();
+    await page.waitForTimeout(1000); // the reply's text is shown, and a save has gone
+    const meanwhile = { note: (await field.innerText()).includes("Typed meanwhile."), file: ((await ore("notes", made.id)) as { text: string }).text.includes("Typed meanwhile.") };
+    if (!meanwhile.note || !meanwhile.file) throw new Error(`words typed while the recall was saved are gone: ${JSON.stringify(meanwhile)}`);
     await release(page, "recall");
     // Written on the phone, or Ore closed before the feedback came: the Mac asks for it as he opens the source, and
     // leaves his note where he left it (month rehearsal, book M33 and M47).
@@ -1775,6 +1784,13 @@ journey("Reader: a formula, a line of code and a table wider than the column fad
   // The language's name lay over a long line of code (course M26).
   const nameEnds = await page.locator(".doc pre.code-block").evaluate((el) => { const name = getComputedStyle(el, "::after"); return parseFloat(name.top) + parseFloat(name.height); });
   if (nameEnds > 0) throw new Error(`the language's name lies ${nameEnds}px into the code's box`);
+  // Copy too: it came up on the end of the first line, and a drag to that end let go on the button (coder M9).
+  await code.hover();
+  const under = await code.evaluate((el) => {
+    const { right, top } = el.getBoundingClientRect();
+    return document.elementFromPoint(right - 4, top + 8)?.closest("code, button")?.tagName;
+  });
+  if (under !== "CODE") throw new Error(`at the end of the code's first line the pointer is on a ${under}`);
   // A highlight's tint is as wide as its formula, and its number stays at the edge: the number was drawn over the formula.
   const clear = await formula.nth(1).evaluate((el) => {
     el.querySelector(".katex")!.setAttribute("data-tint", "hl-keep");

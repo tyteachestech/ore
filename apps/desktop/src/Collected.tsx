@@ -7,7 +7,7 @@ import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { still } from "./SideCursor";
 import { PixelKeep, PixelQuestion, PixelGem, PixelTry } from "./PixelIcon";
 import { INTENTS, PHONE, type Annotation, type Intent } from "./ore";
-import { passagesIn } from "./text";
+import { codeOf, passagesIn } from "./text";
 import { Formulas } from "./ExerciseText";
 import { rankScore } from "./match";
 import { focusQuietly, load, save } from "./util";
@@ -205,6 +205,9 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   const headings = useMemo(() => PHONE ? [] : sourceHeadings(body, true), [body]);
   const read = useMemo(() => passagesIn(body, true), [body]);
   const passage = (a: Annotation) => read(a.exact, a.anchor?.start ?? a.start);
+  const code = useMemo(() => (/`|~~~/.test(body) ? codeOf(body) : undefined), [body]);
+  /** A highlight of nothing but code reads as it does on the page: its letters, its lines. */
+  const isCode = (a: Annotation, at = a.anchor?.start ?? a.start) => !!code && body.startsWith(a.exact, at) && ![...a.exact.matchAll(/\S/g)].some((m) => !code[at + m.index]);
   const questionProps = { ...questions, annotations: anns, filter, read };
   const [shut, setShut] = useState<Set<string>>(() => new Set((load("ore.collected.shut") ?? "keep").split(",").filter(Boolean)));
   const setOpen = (g: string, open: boolean) => {
@@ -278,7 +281,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
         <div className="cp-line">
           <button className={`cp-row${a.point ? " point" : ""}${note ? " noted" : ""}`} onClick={() => onJump(a.id)}>
             {!PHONE && <Glyph size={20} className={`cp-symbol ${i}`} aria-label={LABEL[i]} />}
-            <span className="cp-text">{text || <Formulas text={passage(a)} />}</span>
+            <span className="cp-text">{text || (isCode(a) ? <code>{a.exact}</code> : <Formulas text={passage(a)} />)}</span>
             {t && <span className="cp-time">{t}</span>}
             {note && <span className="cp-note">{note}</span>}
           </button>

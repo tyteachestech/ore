@@ -42,7 +42,7 @@ function afterAdd(lib: Library, item: Awaited<ReturnType<typeof addSource>>, noE
   return enrich;
 }
 import { fromBase64, int, need, oneOf, place, progress, readStdin, str, strs, table } from "./util.ts";
-import { startEnrich, startTables } from "./background.ts";
+import { startCatchUp, startEnrich, startTables } from "./background.ts";
 import { canFill, fillOwed, importedSource, importQueued, moveQueuedRetry, queueFile, queueLink, queuedLinks, removeQueuedLink, restoreQueuedLink } from "@ore/core";
 
 const INTENTS = Intent.options;
@@ -272,6 +272,7 @@ export const itemCommands: Record<string, Command> = {
       }
       if (f.import) {
         const r = await importedInbox(lib, !!f.owe);
+        startCatchUp(lib); // the app asks this as it opens, on whatever screen: one that opened on a skill all week drafted nothing
         const { filled } = r;
         // Every link failing for a new reason is a failure (the links stay for a retry); some failing is reported, not
         // fatal. A retry failing for the same reason exits 0, or the Mac, which imports each time it comes to the front,

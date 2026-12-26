@@ -184,6 +184,22 @@ test("a partway finish marks his answer on the key points he had read, and one f
   }, read.length);
 });
 
+// Month rehearsal, 2026-12-26, coder M6: a transcript's one heading, over its first page, was named as the place he read to.
+test("a heading over the source's first words is never the place he read to", async () => {
+  const more = "More of the same to read. ".repeat(30);
+  const body = `<!-- page 1 -->\n\n### MITOCW | watch\n\n${more}\n\n## Greedy algorithms\n\n${more}`;
+  const said = async (id: string, reached: number, text = body) => {
+    let line: string | null | undefined;
+    await finish({ id, title: "Lecture 1", body: text, skills: [], prequestions: [] } as unknown as Doc, () => ({}), async ({ at }) => void (line = at.querySelector(".quiz-sub")?.textContent), reached);
+    return line;
+  };
+  expect(await said("finish-first-heading", body.indexOf("## Greedy") - 40)).toBe("Everything, in your own words.");
+  // The source's own title over it is no text he read.
+  const titled = `# Lecture 1\n\n## Abstract\n\n${more}\n\n## Greedy algorithms\n\n${more}`;
+  expect(await said("finish-titled", titled.indexOf("## Greedy") - 40, titled)).toBe("Everything, in your own words.");
+  expect(await said("finish-second-heading", body.indexOf("## Greedy") + 40)).toBe("Everything up to “Greedy algorithms”, in your own words.");
+});
+
 // Its key points came once the questions were up (Go on), so it wasn't left out: the source's end is not his miss.
 test("a question answered only past where he stopped is not marked against him", async () => {
   const body = `Spacing beats cramming.\n\n${"More of the same to read. ".repeat(30)}\n\nSleep fixes it.`;

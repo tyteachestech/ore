@@ -200,6 +200,9 @@ test("a passage reads as the page shows it, not as its Markdown", async () => {
   // footnote mark (a raised number on the page) has no place on one plain line.
   expect(passageText("the [memory][1] of it[^3] and [this][] goes")).toBe("the memory of it and this goes");
   expect(passageText("[^3]: A note.")).toBe("3 A note.");
+  // One saved before an edge kept out of the marks (month rehearsal, food M5) ends inside one.
+  expect(passageText("For newborns.[^5")).toBe("For newborns.");
+  expect(passageText("bone marrow.[^17][^18")).toBe("bone marrow.");
   expect(passageText("`a[b][c]` and `x[^1]`")).toBe("a[b][c] and x[^1]");
 });
 

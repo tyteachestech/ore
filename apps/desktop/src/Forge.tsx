@@ -30,7 +30,7 @@ export const TryLine = ({ t }: { t: Try }) => <>{t.note || <Formulas text={passa
 export const tryLabel = (t: Try): string => t.note || spokenPassage(t.exact);
 /** Times he has used it: the rounds he closed, and the last one once it is his. */
 export const usesOf = (t: Try): number => (t.uses?.length ?? 0) + (t.status === "done" ? 1 : 0);
-/** Uses before "It's mine" is offered: this one would be the third. */
+/** Uses before "It's mine" is offered on its own pages: this one would be the third. */
 const MINE_FROM = 2;
 
 /** The rock an idea is until it is his, drawn in the gem's loose dots (Gem.tsx, 10×8). */
@@ -281,8 +281,8 @@ function TechniqueStatus({ tries }: { tries: Tries }) {
 /** A write-up he was typing, by try: kept through a closed panel and an app opened again (real-use round 7). */
 const drafts = kept<string>("ore.try-use-drafts", 30 * 24 * 3600_000);
 
-/** "How did it go?" after a use (Linear's inline edit): Enter keeps it in the works, and from the third use
- *  "It's mine" makes it a tool. Esc closes and keeps the draft. */
+/** "How did it go?" after a use (Linear's inline edit): Enter keeps it in the works, and from the third use, or when
+ *  Ore asked, "It's mine" makes it a tool. Esc closes and keeps the draft. */
 export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; onSave: (text: string, mine: boolean) => Promise<boolean>; onClose: () => void; onAgain?: () => void; /** The check-in: a way on without answering, with its words ("Not yet"); the use is saved with Save. */ skip?: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
   const [v, setV] = useState(() => drafts.get(t.id) ?? "");
   const field = useRef<HTMLTextAreaElement>(null);
@@ -305,9 +305,12 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
       if (!mine) onAgain?.();
     });
   };
-  const canMine = usesOf(t) >= MINE_FROM;
+  // Asked "Did you try it?", a thing done once can end there too, and what he wrote last time is in front of him (D-new-one-off-try).
+  const canMine = !!skip || usesOf(t) >= MINE_FROM;
+  const last = skip && t.uses?.findLast((u) => u.reflection)?.reflection;
   return (
     <div className="try-did">
+      {last && <p className="try-last"><small>Last time</small> {last}</p>}
       <Grow
         ref={field}
         className="field"

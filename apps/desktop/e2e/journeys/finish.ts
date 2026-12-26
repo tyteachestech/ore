@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, BRIDGE, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, TESTING, until } from "../harness";
+import { AGENTS, BRIDGE, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, TESTING, until } from "../harness";
 
 journey("Done source with prequestions he never answered: Move to To read from its menu keeps the reader open, the questions back (real-use round 5)", async (page) => {
   const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === AGENTS)!;
@@ -411,7 +411,7 @@ journey("finish: drafting the cards starts on Done, not after the moment, so clo
 journey("finish: with the tutor open its first question has the room, and the heading he stopped at reads as on the page", async (page) => {
   const more = "This paragraph is long enough to fill a few lines of the page and leave something unread. ".repeat(6);
   await page.getByRole("button", { name: "+ Add" }).click();
-  await page.getByLabel("Link, file path or text").fill(`# Stopped at a number\n\n## 2\\. Selectivity of *memory*\n\n${Array.from({ length: 30 }, (_, i) => `${i === 19 ? "## Timing\n\n" : ""}${i + 1} of thirty. ${more}`).join("\n\n")}`);
+  await page.getByLabel("Link, file path or text").fill(`# Stopped at a number\n\nWhat memory keeps.\n\n## 2\\. Selectivity of *memory*\n\n${Array.from({ length: 30 }, (_, i) => `${i === 19 ? "## Timing\n\n" : ""}${i + 1} of thirty. ${more}`).join("\n\n")}`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("1 of thirty.", { exact: false }).first().hover();
   await page.mouse.wheel(0, 900);
@@ -706,4 +706,13 @@ journey("finish: with the source note open, Finish puts the caret in Free recall
   await page.waitForTimeout(600); // the note's panel leaving took focus back a moment after the box had it
   await page.keyboard.type("Recall practice helps me explain ideas.");
   if ((await box.inputValue()) !== "Recall practice helps me explain ideas.") throw new Error(`Free recall holds “${await box.inputValue()}”: his typing went to ${await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName)}`);
+  // He closes Finish while the recall is being saved and writes on in the note: its reply put the note back as it was before those words.
+  await duringReply(page, "recall", () => page.getByRole("button", { name: "Continue", exact: true }).click(), async () => {
+    await page.keyboard.press("Escape");
+    await note.getByText("A line in the note.").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Typed meanwhile.");
+  });
+  await note.getByText("Recall practice helps me explain ideas.").waitFor();
+  if (!(await note.innerText()).includes("Typed meanwhile.")) throw new Error(`words typed while the recall was saved are gone: ${await note.innerText()}`);
 });

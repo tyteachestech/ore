@@ -10,15 +10,15 @@ import { ExerciseText } from "./ExerciseText";
 import { spoken } from "./math-md";
 import { Hint } from "./Hint";
 import { is } from "./keys";
-import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Notes, type Prequestion, type Skill } from "./ore";
+import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Prequestion, type Skill } from "./ore";
 import { stampBefore } from "./transcript";
 import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
 import { Matrix, OVER_MS, useLate, Working } from "./Working";
 import { PixelBurst } from "./Burst";
 
-/** What Finish and ChapterRecall need from the source note: wait for a pending edit before the CLI
- *  appends to notes.md, then take the text it returns. */
-type NotesSync = { flushNotes: () => Promise<boolean>; onNotes: (text: string) => void };
+/** What Finish needs from the source note: wait for a pending edit before the CLI appends to notes.md, then show the
+ *  file, with what he has typed since (Finish closes while it saves). */
+type NotesSync = { flushNotes: () => Promise<boolean>; onNotes: () => void };
 
 /** The source behind the quiz panel: null keeps it blurred (D52); otherwise it shows, stepping
  *  through `quotes` with `at` the current one (D55). */
@@ -267,7 +267,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
       const left = await applyScope();
       if (left === null) return;
       if (recall.trim()) {
-        onNotes((await ore<{ notes: string }>("recall", doc.id, opt("text", recall.trim()))).notes);
+        await ore("recall", doc.id, opt("text", recall.trim()));
+        onNotes();
         // Feedback on the recall is AI, which the phone can't run (D78.3): nothing to wait for or fail.
         if (!PHONE) setWantFeedback(true);
       }
@@ -308,6 +309,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
 
   const next = () => setStep(step + 1);
 
+  const saveUse = () => ore("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections")).then(onNotes);
+
   // Its step goes on the history only after the write and the moment (App's onDone): ⌘Z meanwhile waits for it
   // (F481), so it takes back the finish, not the step before it.
   const finish = (then?: () => void) => whileOut(finishNow(then));
@@ -315,7 +318,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     setBusy(true);
     try {
       if (!marked) await markDone();
-      if (use.trim()) onNotes((await ore<Notes>("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections"))).text);
+      if (use.trim()) await saveUse();
     } catch (e) {
       notify(errorText(e), "error");
       onMarked?.(false);
@@ -341,7 +344,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   async function keepReading() {
     setBusy(true);
     try {
-      if (use.trim()) onNotes((await ore<Notes>("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections"))).text);
+      if (use.trim()) await saveUse();
     } catch (e) {
       notify(errorText(e), "error");
       setBusy(false);
@@ -811,9 +814,9 @@ function Missed({ items }: { items?: string[] }) {
   );
 }
 
-/** Where a text he stopped partway through got to: the last heading before that point (not the title). */
+/** Where a text he stopped partway through got to: the last heading before that point (not the title, nor one over its first words). */
 function headingBefore(body: string, at: number, title: string): string | undefined {
-  const all = [...body.slice(0, at).matchAll(/^#{1,4}[ \t]+.+$/gm)].map((m) => passageText(m[0])).filter((h) => h !== title.trim());
+  const all = [...body.slice(0, at).matchAll(/^#{1,4}[ \t]+.+$/gm)].filter((m) => body.slice(0, m.index).replace(/<!--.*?-->|^#.*$/gm, "").trim()).map((m) => passageText(m[0])).filter((h) => h !== title.trim());
   const h = all[all.length - 1];
   return h ? `“${h}”` : undefined;
 }

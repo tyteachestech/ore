@@ -507,6 +507,13 @@ test("a failed catch-up launch leaves the next attempt due (F1903)", async () =>
   expect(catchUpDue(lib)).toBe(true);
 });
 
+test("the Mac opened on another screen than Home starts the day's catch-up (month rehearsal)", async () => {
+  // What the app asks as it opens and each time he comes back to it, whatever is on screen.
+  const lib = await tempLibrary();
+  expect((await ore(lib, ["inbox", "--import"], { background: true })).code).toBe(0);
+  expect(catchUpDue(lib)).toBe(false);
+});
+
 test("a failed worker launch keeps the saved goal, rejection and session receipts (F1867)", async () => {
   const lib = await tempLibrary();
   const id = await reviewedExercise(lib);

@@ -1,7 +1,7 @@
 // Review's exercise once answered: its passage, editing it, key points, retiring, failures to load, and the try check-in.
 import { type Page } from "playwright";
 import type { ReviewOpening } from "../../src/ore";
-import { ownClock, answered, duringReply, settled, typeFact, awayAndBack, hold, isHeld, journey, loaded, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, until } from "../harness";
+import { ownClock, answered, duringReply, settled, typeFact, awayAndBack, hold, isHeld, journey, loaded, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, unhold, until } from "../harness";
 
 for (const ratedBefore of [false, true]) journey(`review: a Tutor card with no passage still offers Open in source after the answer, and it opens that source; ${ratedBefore ? "earned end screen" : "no ratings"} (F107)`, async (page) => {
   const log = oreCalls(page);
@@ -559,14 +559,22 @@ journey("review: changing an Explain card's key points after it was checked keep
   await startReview(page, /Teaching/);
   await page.getByRole("textbox", { name: "Your answer" }).fill("Fluency feels like knowing, so you overrate yourself");
   await page.getByRole("radio", { name: "Think so" }).click();
+  await hold(page, "show");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   const points = page.locator(".quiz-points");
   const suggested = page.locator(".review-rate .suggested");
   await until("the AI marked both points", async () => (await points.locator("li.got").count()) === 2);
   await suggested.waitFor();
-  // The passage it came from lands above Edit exercise and pushes it down: pressed as that happens, the click is lost (F2404).
+  // The passage it came from lands above Edit exercise and pushed it down: pressed as that happened, the click was
+  // lost. The button is there to press only once it stays put (F2404).
+  const pencil = page.locator(".review-tools button[aria-label='Edit exercise']");
+  await until("its source is asked for", () => isHeld(page, "show"));
+  const early = (await pencil.isVisible()) ? (await pencil.boundingBox())!.y : null;
+  await unhold(page, "show");
   await loaded(page);
-  await page.getByRole("button", { name: "Edit exercise" }).click();
+  const y = (await pencil.boundingBox())!.y;
+  if (early !== null && early !== y) throw new Error(`Edit exercise moved ${y - early} px when the passage landed`);
+  await pencil.click();
   const field = page.getByRole("textbox", { name: "Key points" });
   const was = await field.inputValue();
   const [kept, changed] = was.split("\n") as [string, string];

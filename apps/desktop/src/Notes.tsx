@@ -36,8 +36,6 @@ type MyNotes = {
   /** `ore notes --append` under `heading` (`at`: the note's part of that place, from 0, D441); resolves
    *  false when it failed (already reported). */
   append: (text: string, heading: string, at?: number) => Promise<boolean>;
-  /** Takes the full text a CLI call returned (recall, chapter recall, append). */
-  apply: (text: string) => void;
   /** Picks an image and copies it into images/ beside the note; its relative path, or null. */
   attach: (from?: string | { ext: string; data: string }) => Promise<string | null>;
   /** Reads the open editor's text now; NoteEditor sets it. */
@@ -288,16 +286,17 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
       },
       (e) => live && setError(`Couldn’t open this note: ${errorText(e)}`),
     );
-    // A diagram linked into this note's file after its editor closed (Diagram.tsx): show the file as it
+    // A diagram linked into this note's file after its editor closed (Diagram.tsx), a chapter's recall: show the file as it
     // is now, unless he has typed since his last save (that save merges it in).
+    const untouched = () => (pull.current?.() ?? draft.current) === saved.current;
     const written = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== key) return;
-      void flush().then((ok) => ok && queue(() => ore<Notes>("notes", ...key.split(" "))).then((r) => live && draft.current === saved.current && apply(r.text), () => {}));
+      void flush().then((ok) => ok && queue(() => ore<Notes>("notes", ...key.split(" "))).then((r) => live && untouched() && apply(r.text), () => {}));
     };
     window.addEventListener("ore:note-written", written);
     // Back after time away: the note as the file has it now (the phone, `/ore`), unless he has typed since his last save.
     const outside = () =>
-      void queue(() => ore<Notes>("notes", ...key.split(" "))).then((r) => live && draft.current === saved.current && r.text !== saved.current && apply(r.text), () => {});
+      void queue(() => ore<Notes>("notes", ...key.split(" "))).then((r) => live && untouched() && r.text !== saved.current && apply(r.text), () => {});
     window.addEventListener(LIBRARY_BACK, outside);
     // Leaving (or quitting) writes what is pending; the CLI call outlives this view.
     const left = onLeave(flush);
@@ -310,8 +309,8 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   }, [key, tries, apply, flush, notify, queue]);
 
   return useMemo(
-    () => ({ text, dir, error, retry, version, edit, flush, append, apply, attach, pull, close, args: key.split(" "), notify }),
-    [text, dir, error, retry, version, edit, flush, append, apply, attach, close, key, notify],
+    () => ({ text, dir, error, retry, version, edit, flush, append, attach, pull, close, args: key.split(" "), notify }),
+    [text, dir, error, retry, version, edit, flush, append, attach, close, key, notify],
   );
 }
 
@@ -322,10 +321,13 @@ export const useSourceNote = (id: string, notify: Notify, onKept?: () => void) =
  *  macOS 1 MB in all: F929). */
 const saving = (set: string, base: string) => JSON.stringify({ set, base });
 
+/** The note's file was written outside its editor: the open copy saves what he has typed since, then shows the file. */
+export const noteWritten = (key: string) => void window.dispatchEvent(new CustomEvent("ore:note-written", { detail: key }));
+
 /** Sets a note's file to `text`, keeping what changed since `base` (an agent, his own typing elsewhere), then
  *  says so, so whichever copy of the note is open then reads it again: a step on the history. */
 const put = (key: string, text: string, base: string) => () =>
-  queueNote(key, () => oreWith(saving(text, base), "notes", ...key.split(" "), "--stdin")).then(() => void window.dispatchEvent(new CustomEvent("ore:note-written", { detail: key })));
+  queueNote(key, () => oreWith(saving(text, base), "notes", ...key.split(" "), "--stdin")).then(() => noteWritten(key));
 
 type EditorProps = {
   notes: MyNotes;

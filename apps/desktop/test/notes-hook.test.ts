@@ -333,6 +333,13 @@ test("back from time away, the note shows what the file gained outside, unless h
   await act(async () => void window.dispatchEvent(new w.Event(LIBRARY_BACK) as unknown as Event));
   await act(async () => new Promise((r) => setTimeout(r, 0)));
   expect(notes.text).toBe("Mine.\n\nWritten by the phone.");
+  // Typed in the last moment, which the editor hasn't reported yet: those words stay too.
+  disk.o = "Changed outside.";
+  notes.pull.current = () => "Mine.\n\nWritten by the phone. And";
+  await act(async () => void window.dispatchEvent(new w.Event(LIBRARY_BACK) as unknown as Event));
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  expect(notes.text).toBe("Mine.\n\nWritten by the phone.");
+  notes.pull.current = null;
   // Typed and not yet saved: his draft stays (the save merges the file in).
   await act(async () => notes.edit("Mine.\n\nWritten by the phone. And me."));
   disk.o = "Changed again outside.";

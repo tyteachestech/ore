@@ -116,7 +116,7 @@ function keepDraft(c: CardFull, text: string, conf?: number, firstTry?: string) 
  *  rating is logged at once, so leaving with Esc loses nothing. `quick` is the quick quiz window (D76):
  *  today's ring instead of the session bar, and leaving closes it with no end screen unless the goal
  *  just closed or nothing is left. */
-function Session({ pick, source, short = false, skills, onOpenSource, onDig, onClose, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
+function Session({ pick, source, short = false, skills, onOpenSource, onDig, onClose, onLogged, onRolledBack, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
   /** Skills to review, or null for all. */
   pick: string[] | null;
   /** The mole's two minutes after days away (D365): the session ends itself once two minutes are in. */
@@ -136,6 +136,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   onClose: (again?: KeepGoing) => void;
   /** A rating taken back (⌘Z) or given again after Review closed: today's numbers changed. */
   onLogged?: () => void;
+  /** Ratings of this session were rolled back from the library's history: Review starts over from the log. */
+  onRolledBack?: () => void;
   notify: Notify;
   asks?: ReturnType<typeof useAskChats>;
   quick?: boolean;
@@ -162,6 +164,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** The key point under the pointer, and the one whose mark has focus: its evidence is marked in his answer (D141). */
   const [hoverPoint, setHoverPoint] = useState<number | null>(null);
   const [focusPoint, setFocusPoint] = useState<number | null>(null);
+  /** The check of his answer that is out, for a rating given before it lands (F2306). */
+  const checking = useRef<Promise<Grade> | null>(null);
   const [gradeError, setGradeError] = useState<string | null>(null);
   /** One per key point: got, missed, or not marked yet (an in-head answer starts unmarked, D68). */
   const [marks, setMarks] = useState<(boolean | undefined)[] | null>(null);
@@ -290,6 +294,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   useEffect(() => {
     const reconcile = (outside: boolean) =>
       s.availableExercises().then((due) => {
+        if (outside && s.rolledBack && !s.end && !s.busy) return onRolledBack?.();
         const on = now.current;
         const started = on.phase !== "answer" || !!on.answer.trim();
         s.stillDue(due, outside, started);
@@ -507,7 +512,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     setGradeError(null);
     setMarks(null);
     setRemark(false);
-    const result = await checks.explain(card.rubric.length, () => ore<Grade>("grade", card.id, opt("answer", answer), ...variantOpt(card)));
+    const result = await checks.explain(card.rubric.length, () => (checking.current = ore<Grade>("grade", card.id, opt("answer", answer), ...variantOpt(card))));
     if (!result) return;
     if (result.grade) {
       setGrade(result.grade);
@@ -637,7 +642,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: s.longestGap });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
-      card, rating, conf, answer, grade: grade ?? read, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
+      card, rating, conf, answer, grade: grade ?? read, late: card.kind === "prompt" && !marks ? checking.current : null, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
       noteSeen: !moment,
       gap: rating > 1 ? daysSince(card.history, Date.now()) : 0,
       saved: () => {
@@ -1326,7 +1331,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     <Timeline history={card.history} rating={(preview ?? suggested ?? 3) as Rating} />
                   </div>
                 )}
-                {!PHONE && <div className="review-tools">
+                {/* Its passage lands above this row and would move it from under a press (F2404): shown once that has settled. */}
+                {!PHONE && <div className="review-tools" style={{ visibility: passage || passageGone ? undefined : "hidden" }}>
                   {/* The quick quiz window is too small for the mole's panel: there the chat stays under the ratings. */}
                   {quick && <Hint text="Ask about this" keys="ask" side="top">
                     <button aria-label="Ask about this" aria-pressed={asking} onClick={() => setAsking((v) => !v)}>
@@ -2062,7 +2068,8 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
 
 
 export function Review(props: Parameters<typeof Session>[0]) {
-  const session = <Session {...props} />;
+  const [round, startOver] = useReducer((n: number) => n + 1, 0);
+  const session = <Session key={round} {...props} onRolledBack={startOver} />;
   // Quick quizzes, a single source and the two-minute return go straight to an exercise.
   if (props.quick || props.source || props.short) return session;
   return (

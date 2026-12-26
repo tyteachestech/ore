@@ -59,7 +59,7 @@ export function startTables(lib: Library, itemId: string): "started" | "skipped"
 }
 
 // The day's catch-up (D8, D10): `ore catch-up` detached, at most once in 20 hours. Started from Home,
-// a review session and the reminder agent, so it runs whether or not the app is open.
+// the app opening on any screen (`inbox --import`), a review session and the reminder agent, so it runs whether or not the app is open.
 export function startCatchUp(lib: Library): Launch {
   try {
     if (process.env.ORE_NO_ENRICH || !catchUpDue(lib)) return "skipped";

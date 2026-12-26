@@ -86,3 +86,19 @@ journey("a whole day rolled back from the history while Home is open: what was d
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Couldn’t undo" }).filter({ hasText: "that rating is no longer in the library" }).waitFor();
 });
+
+journey("a day rolled back from the history while Review is open: it starts over, the exercise he rated due again (F825)", async (page) => {
+  const good = await commit();
+  const app = oreCalls(page);
+  await startReview(page, null);
+  await reveal(page);
+  await page.getByRole("button", { name: "Good", exact: true }).click();
+  await until("the rating is logged", async () => app.rated.length === 1);
+  await page.getByText(/^Exercise 2\./).waitFor({ state: "attached" });
+  await loaded(page);
+  await git("checkout", good, "--", ".");
+  await awayAndBack(page);
+  await page.getByText(/^Exercise 1\./).waitFor({ state: "attached" });
+  await page.keyboard.press("Escape");
+  await page.locator(".review").waitFor({ state: "detached" });
+});

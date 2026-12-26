@@ -812,7 +812,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
           {railShown && (
             <aside className="skill-rail" ref={railRef} role={floating ? "dialog" : undefined} aria-label={`${skill.name} side panel`}>
               {/* One list, in the order it needs him (D440): his try, his open questions, what to read next. */}
-              <div className="skill-col side skill-rail-lists">
+              <div className="skill-col side skill-rail-lists" data-waiting={(!tries.ts && !tries.error) || undefined}>
                 {trying}
                 {questions}
                 {shelf && <ReadNext skill={skill} shelf={shelf} onOpenSource={onOpenSource} onAddSource={onAddSource} onMore={pick} />}

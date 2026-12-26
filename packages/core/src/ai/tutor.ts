@@ -187,7 +187,9 @@ export function readingOf(lib: Library, item: string, at?: string, near?: number
     .map((a) => ({ text: cut(plainText(a.exact), 300), ...(hasMark(a, "card") ? { key: true } : {}), ...(a.note?.trim() ? { note: cut(a.note.trim(), 200) } : {}) }));
   const whole = wordCount(it.body) <= wholeUpTo(it, wholeWords);
   // Headings only: a `# comment` inside a code block is not one.
-  const outline = whole ? undefined : [...it.body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "").matchAll(/^#{1,6}[ \t]+(.+)$/gm)].map((m) => m[1]!.replace(/\\/g, "").trim()).slice(0, 80);
+  const outline = whole ? undefined : [...it.body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "").matchAll(/^#{1,6}[ \t]+(.+)$/gm)].map((m) => m[1]!.replace(/\\/g, "").trim());
+  // A book of 31 chapters has 158 headings: at 80 its outline ended in the nineteenth.
+  if (outline && outline.length > 200) outline.push(`(${outline.splice(200).length} more headings, not listed)`);
   const read_to = readLine(it, at, near, readTo);
   return { title: it.meta.title, whole, ...(outline ? { outline } : {}), ...(at?.trim() ? { at: at.trim() } : {}), ...(read_to ? { read_to } : {}), ...(marked.length ? { marked } : {}) };
 }

@@ -824,7 +824,7 @@ export function oreCalls(page: Page) {
   const rated: { card: string; ts: string }[] = [];
   const argsOf = (r: { postData(): string | null }) => (JSON.parse(r.postData() ?? "{}") as { args: string[] }).args;
   const isRating = (r: { method(): string; url(): string; postData(): string | null }) =>
-    r.method() === "POST" && r.url().endsWith("/ore") && argsOf(r)[0] === "review" && !argsOf(r).some((a) => a.startsWith("--undo"));
+    r.method() === "POST" && r.url().endsWith("/ore") && argsOf(r)[0] === "review" && !argsOf(r).some((a) => /^--(undo|grade)=/.test(a));
   // Ratings sent whose answer isn't read yet. A rating is known here only then, so `undoAll` waits for them:
   // run in a journey's `finally` right after the press, it found none and left a real review in the library (F866).
   let out = 0;

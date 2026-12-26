@@ -56,6 +56,17 @@ describe("due queue ordering", () => {
     expect([pos("d1"), pos("d2"), pos("d3")].sort()).toEqual([0, 1, 2]);
   });
 
+  test("a topic with many concepts takes turns with the others, three adjacent at a time (month rehearsal, papers M40)", () => {
+    // One paper is one topic: a session after days away was one paper long.
+    const rag = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((retrievability, i) => e({ id: `r${i}`, content_type: "concept", topics: ["rag"], retrievability }));
+    const cot = [0.15, 0.25].map((retrievability, i) => e({ id: `c${i}`, content_type: "concept", topics: ["cot"], retrievability }));
+    const f = e({ id: "f", topics: ["react"], retrievability: 0.35 });
+    expect(ids(orderQueue([...rag, ...cot, f]))).toEqual(["r0", "r1", "r2", "c0", "c1", "f", "r3", "r4", "r5", "r6"]);
+    // The likeliest recall brings its own three, not the paper, whose earlier three then wait their turn.
+    const kept = [...rag.slice(0, 3), ...cot, ...rag.slice(3, 5).toReversed(), { ...rag[5]!, retrievability: 0.45 }];
+    expect(ids(winFirst(kept))).toEqual(["r4", "r3", "r5", "c0", "c1", "r0", "r1", "r2"]);
+  });
+
   test("relearn passes last in the ordered group; placeRetries brings them forward", () => {
     const due = e({ id: "due", retrievability: 0.5 });
     const draft = e({ id: "draft", state: "draft", due: null, retrievability: 0 });
