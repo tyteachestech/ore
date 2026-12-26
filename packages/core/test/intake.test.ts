@@ -504,9 +504,14 @@ describe("import coverage: web pages", () => {
       const item = await addSource(await tempLibrary(), url);
       expect(item.meta).toMatchObject({ type: "pdf", url });
     }
-    // No PDF either: what the page has.
+    // No PDF for now: refused, and a paper that is in the library stays whole when it is imported again.
+    const lib = await tempLibrary();
+    serve({ ...most, ...pdf });
+    const whole = await addSource(lib, "https://arxiv.org/abs/2401.00009");
     serve(most);
-    expect((await addSource(await tempLibrary(), "https://arxiv.org/abs/2401.00009")).meta.type).toBe("article");
+    await expect(addSource(await tempLibrary(), "https://arxiv.org/abs/2401.00009")).rejects.toThrow(/404/);
+    await expect(reimportSource(lib, whole.meta.id)).rejects.toThrow(/404/);
+    expect(findItem(lib, whole.meta.id).body).toBe(whole.body);
     serve(nothing);
     expect(addSource(await tempLibrary(), "https://arxiv.org/abs/2401.00009")).rejects.toThrow(/almost no text|article text/);
   });
@@ -1085,6 +1090,12 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).toContain("A sheet folded n times has layers");
     expect(d.markdown).toContain("is\n\n![ T(n)=2^nt, ](https://example.org/images/equations/PaperFolding/NumberedEquation1.svg) (1)\n\nwhich");
     expect(d.author).toBe("Ines Obuya et al.");
+    // In a table of data one stays in its cell, and one with no words for it stays a picture.
+    const pic = (kind: string, more = "") => `<img src="/eq/${kind}.svg" class="${kind}" width="8" height="20" ${more}>`;
+    const b = await kites(`<table><tr><th>Name</th><th>Formula</th></tr><tr><td>Lift</td><td>${pic("displayformula", 'alt="L=cv^2"')}</td></tr><tr><td>Drag</td><td>not known</td></tr></table><p>The line ${pic("inlineformula", 'alt=""')} is taut, and ${pic("inlineformula", 'alt="" data-tex="\\(v^2\\)"')} grows.</p>`);
+    expect(b).toContain("| Lift | ![L=cv^2](https://a.com/eq/displayformula.svg) |");
+    expect(b).toContain("| Drag | not known |");
+    expect(b).toContain("The line ![](https://a.com/eq/inlineformula.svg) is taut, and $$v^2$$ grows.");
   });
 
   test("a table's first rows are joined only when they are its header", async () => {
@@ -1119,6 +1130,30 @@ describe("import coverage: web pages", () => {
   // What the review of the month's web fixes found (2026-12-26).
   const HAND = `<p>${"The line pulls as hard as the wind lets it, and the hand feels each gust. ".repeat(6)}</p>`;
   const kites = async (inside: string) => (await htmlToDoc(`<title>Kites</title><article><h1>Kites</h1>${HAND}${inside}${HAND}</article>`, "https://a.com/kites")).markdown;
+
+  // A second AI's review of the month's web fixes (2026-12-26).
+  test("dollars and a long run of spaces are read at once, and a formula with spaces inside its dollars is one", async () => {
+    const page = (text: string) => `<title>Kites</title><script src="https://cdn.example.com/mathjax@3/es5/tex-chtml.js"></script><script>MathJax = { tex: { inlineMath: [['$', '$']], processEscapes: true } }</script><article><h1>Kites</h1>${HAND}<p>${text}</p>${HAND}</article>`;
+    const from = performance.now();
+    await htmlToDoc(page(`It costs $${" ".repeat(3000)}`), "https://a.com/kites");
+    expect(performance.now() - from).toBeLessThan(700);
+    expect((await htmlToDoc(page("The pull $ x^2 $is $ y $, for \\$5."), "https://a.com/kites")).markdown).toContain("The pull $$x^2$$ is $$y$$, for $5.");
+  });
+
+  test("a link to a heading lands by the name set before it, by its words, and where the page's menu has the same heading", async () => {
+    const b = await kites(`<p>See <a href="#res">the results</a>, <a href="#What-We-Saw">what we saw</a>, <a href="#setup">the setup</a> and <a href="#gone">the rest</a>.</p><h2>Setup</h2>${HAND}<a name="res"></a><h2>Results of the day</h2>${HAND}<h2>What we saw</h2>`);
+    expect(b).toContain("See [the results](#results-of-the-day), [what we saw](#what-we-saw), [the setup](#setup) and the rest.");
+    const menu = await htmlToDoc(`<title>Kites</title><div class="sidebar"><h3>Setup</h3><ul><li><a href="/a">A</a></li></ul></div><article><h1>Kites</h1><p>See <a href="#setup">the setup</a>.</p>${HAND}<h2 id="setup">Setup</h2>${HAND}</article>`, "https://a.com/kites");
+    expect(menu.markdown).toContain("See [the setup](#setup).");
+  });
+
+  test("the pieces of a tall brace a page sets in the Symbol font are its own, not the reader's marks", async () => {
+    expect(await kites("<p>The share is \uf8f11.5 for a \uf8f2 delta \uf8f3 here, or 2 for a sled.</p><h2>Then</h2>")).toContain("The share is \uf8f11.5 for a \uf8f2 delta \uf8f3 here, or 2 for a sled.");
+  });
+
+  test("a hidden part of a line stays hidden", async () => {
+    expect(await kites("<p>The kite<span hidden> (spoiler: it lands)</span> flies<span class=\"\"> on</span>.</p>")).toContain("The kite flies on.");
+  });
 
   test("a figure's picture that links to its larger copy is a picture, and a dollar sign in an address stays one", async () => {
     const at = (n: string) => `https://cdn.example.com/fetch/$s_!${n}!,f_auto/kite.png`;

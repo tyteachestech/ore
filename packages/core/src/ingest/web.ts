@@ -7,7 +7,7 @@ import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised, webAddress } from "./check.ts";
-import { frameLinks, headingPlaces, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
+import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
 import { drawnMath, joinMatrixTables, picturedMath, spacedMath } from "./mathml.ts";
@@ -706,7 +706,7 @@ function linkedPlaces(doc: Document): { places: Map<string, string>; heads: stri
   const links = Array.from(doc.querySelectorAll('a[href^="#"]'));
   if (!links.length) return { places, heads };
   const place = headingPlaces(doc);
-  const ids = new Map(Array.from(doc.querySelectorAll("[id]"), (e) => [e.id, e]));
+  const ids = new Map(Array.from(doc.querySelectorAll("a[name], [id]"), (e) => [e.id || e.getAttribute("name")!, e]));
   const marks = new Map<Element, string>();
   for (const a of links) {
     const id = a.getAttribute("href")!.slice(1);
@@ -1022,7 +1022,7 @@ function texMarks(doc: Document, html: string) {
   };
   if (!doc.body) return;
   // A leftover `<span class="">` inside a formula says nothing, and cuts it in two (betterexplained.com).
-  for (const span of doc.body.querySelectorAll("span")) if (!span.children.length && !Array.from(span.attributes).some((a) => a.value.trim())) span.replaceWith(...span.childNodes);
+  for (const span of doc.body.querySelectorAll("span")) if (!span.children.length && !Array.from(span.attributes).some((a) => a.value.trim() || a.name === "hidden")) span.replaceWith(...span.childNodes);
   // The parser ends a text at each `&lt;`, and a formula is full of them.
   doc.body.normalize();
   walk(doc.body);
@@ -1032,7 +1032,7 @@ function texMarks(doc: Document, html: string) {
       node.remove();
       continue;
     }
-    const text = pairs ? said.replace(/(?<![$\\])\$(?!\$)(\s*)((?:\\.|[^$\\])+?)(\s*)\$(?!\$)/g, "$1$$$2$$$3") : said;
+    const text = pairs ? said.replace(/(?<![$\\])\$(?!\$)((?:\\.|[^$\\])+)\$(?!\$)/g, (all, tex: string) => (tex.trim() ? tex.replace(tex.trim(), (own) => "$" + own + "$") : all)) : said;
     const found = [...text.matchAll(TEX)].filter((m) => !WORDS.test(m.slice(3).find((g) => g !== undefined) ?? "") && !priced(m.at(-1) ?? ""));
     const plain = (t: string) => doc.createTextNode(escapes ? t.replace(/\\\$/g, "$") : t);
     if (!found.length && plain(text).textContent === text) continue;
@@ -1066,7 +1066,8 @@ function holdMath(doc: Document): string[] {
   return held;
 }
 /** The mark's number ends as a sentence does: a short list of formulas alone read as a post's date and tags, and went. */
-const MATH_MARK = "\uf8f1";
+// This mark and those below are characters no page's text may hold: a font's own (Symbol's pieces of a tall brace) stand in some.
+const MATH_MARK = "\ufdd1";
 /** Two of the extractor's spacings, held off while it reads. It takes out every space before punctuation: one before a
  *  point that starts its word ("to .5 kg", "the .NET runtime") is marked. It puts a space between a link or italics and
  *  the quote mark, ending, hyphen or bracket that touches it ("*z* -score", `[Figure](…) s`, "*f* (x)"), but never at a dash: one stands there. */
@@ -1082,7 +1083,7 @@ function holdPoints(doc: Document) {
   };
   if (doc.body) walk(doc.body);
 }
-const POINT = "\uf8f3";
+const POINT = "\ufdd3";
 const UNSHOWN = POINT + POINT;
 const unheld = (md: string) => md.replace(new RegExp(`^${UNSHOWN}.*\\n*|${POINT}—|—${POINT}|${POINT}`, "gm"), "");
 /** A page's note box is a quote under its own name: the extractor writes "[!note] Note", which the reader shows as it stands. */
@@ -1144,7 +1145,7 @@ function markCards(doc: Document) {
     a.append(CARD);
   }
 }
-const CARD = "\uf8f2";
+const CARD = "\ufdd2";
 /** The marked links in the Markdown, each on its blocks' own words, in paragraphs of their own (or a list's item). */
 const cards = (md: string) =>
   !md.includes(CARD) ? md : md.replace(SPLIT_CARD, "").replace(HELD_CARD, (_, text: string, href: string) => `${CARD}${spreadLink(text, href)}${CARD}`)
@@ -1520,7 +1521,7 @@ function whole(html: string): string {
   return `<!doctype html>${root ?? "<html>"}<head>${head.replace(/<!doctype[^>]*>|<\/?(?:html|head)\b[^>]*>/gi, "")}</head><body>${html.slice(head.length)}`;
 }
 const ZWJ = "\u200d";
-const HELD_ZWJ = "\uf8f0";
+const HELD_ZWJ = "\ufdd0";
 
 /** A Claude Academy lesson's video card: its line of title and length and its Summary/Transcript
  *  switch belong to the player, which the reader draws itself; the video's summary is the lesson's text. */
@@ -1899,13 +1900,13 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     sectionHeaders(document as unknown as Document);
     foldOuts(document as unknown as Document);
     // MathWorld's formulas are pictures so small that the extractor took them for icons ("analytic everywhere except at,,,"):
-    // one in a line is the words the page gives for it, and one on its own stays a picture.
-    for (const img of document.querySelectorAll("img.inlineformula[alt]")) img.replaceWith(img.getAttribute("alt")!.trim());
-    for (const img of document.querySelectorAll("img.displayformula, img.numberedequation")) {
+    // one in a line is the words the page gives for it, and one on its own, or with no words, stays a picture.
+    for (const img of document.querySelectorAll("img.inlineformula:not([data-tex])")) if (img.getAttribute("alt")?.trim()) img.replaceWith(img.getAttribute("alt")!.trim());
+    for (const img of document.querySelectorAll("img.inlineformula, img.displayformula, img.numberedequation")) {
       for (const size of ["width", "height"]) img.removeAttribute(size);
       // A table that holds only it and its number.
       const table = img.closest("table");
-      if (table?.querySelectorAll("img").length !== 1) continue;
+      if (!table || table.querySelectorAll("img, tr").length !== 2 || !/^(?:\(\S+\))?$/.test(table.textContent!.trim())) continue;
       const p = document.createElement("p");
       p.append(img, ` ${table.textContent!.trim()}`);
       table.replaceWith(p);
@@ -1985,7 +1986,14 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const sent = data && plainLength(data) > plainLength(r.content) * 2 ? data : undefined;
     const title = siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named) || url;
     const text = titleOnce(sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math)))))), title);
-    const { body, ids } = lineLinks(placeLinks(drawnMath(boldHeads(text)), (id) => places.get(id)), (n) => heads[n]);
+    const whole = drawnMath(boldHeads(text));
+    const slugs = headingSlugs(whole);
+    const { body, ids } = lineLinks(placeLinks(whole, (id) => {
+      const place = places.get(id) ?? headingSlug(id);
+      // The page's menu had a heading of the same words, and this is the one left.
+      const only = place.replace(/-\d+$/, "");
+      return !slugs.includes(place) && slugs.filter((s) => s === only).length === 1 ? only : place;
+    }), (n) => heads[n]);
     const markdown = liveLinks(body, undefined, ids);
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
