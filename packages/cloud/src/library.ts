@@ -27,7 +27,21 @@ export const HISTORY = ROOM;
 /** Old versions one list answers with: the newest replaced. A library's whole history can run to tens of thousands. */
 export const LISTED = 5000;
 
+/** Files a library may hold (F1386): every file is a row in a first sync's `changes` answer, which the object builds
+ *  in its 128 MB. Deleting makes room, but a deleted file's row stays (a device learns the delete from it), so the
+ *  rows end at twice this. A library of 1,000 sources syncs a few thousand files; the stress library (1,900 sources,
+ *  8,000 exercises) about 20,000. */
+export const FILES = 100_000;
+/** Writes a library takes in an hour (F1386): each costs Cloudflare row writes, and nothing else bounds them. A
+ *  device sends one file at a time, so a first sync of a few thousand files stays far under; a bigger one goes on
+ *  in the next hour. */
+export const WRITES = 20_000;
+
 export const GONE = "This library was just deleted from Ore Sync.";
+export const OVER_FILES = `Your library holds Ore Sync's most files (${FILES.toLocaleString("en-US")}), so this new file waits on this device. Remove what you no longer need from the library's folder on your Mac to make room (archiving a source doesn't).`;
+/** The rows are full, which deleting can't change: no step to offer but the truth. */
+export const OVER_ROWS = `Ore Sync has followed ${(FILES * 2).toLocaleString("en-US")} files in this library over time, counting those since deleted, and can't follow more, so this new file waits on this device.`;
+export const OVER_WRITES = "Ore Sync has taken a great many changes from this library in the last hour, so the rest wait on this device and go in the next hour.";
 export const OVER_ROOM = "Your library is past Ore Sync's free 1 GB, so this change waits on this device. Remove a big file (a video or an audiobook) to make room.";
 
 export interface Library {
@@ -48,8 +62,9 @@ export interface Library {
 
 const name = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-export function library(db: Sql, blobs: Blobs, opts: { room?: number; history?: number; now?: () => number } = {}): Library {
+export function library(db: Sql, blobs: Blobs, opts: { room?: number; history?: number; files?: number; writes?: number; now?: () => number } = {}): Library {
   const room = opts.room ?? ROOM;
+  const files = opts.files ?? FILES, writes = opts.writes ?? WRITES;
   const history = opts.history ?? HISTORY;
   /** True while the library is being wiped: a write that comes in meanwhile is refused, and one already waiting on
    *  its bytes takes them back, so nothing is left behind the wipe. */
@@ -61,9 +76,13 @@ export function library(db: Sql, blobs: Blobs, opts: { room?: number; history?: 
   // `log` names this log; a new one when it is emptied, so a device knows to send everything again.
   db.run("CREATE TABLE IF NOT EXISTS sync_head (one INTEGER PRIMARY KEY CHECK (one = 1), seq INTEGER NOT NULL, log TEXT NOT NULL)");
   db.run("INSERT OR IGNORE INTO sync_head (one, seq, log) VALUES (1, 0, ?)", name());
+  // The hour of the last write and how many it has had (F1386): kept here, since the object forgets its memory whenever it sleeps.
+  db.run("CREATE TABLE IF NOT EXISTS sync_hour (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL, n INTEGER NOT NULL)");
+  const hour = () => Math.floor(now() / 3600);
+  const spent = () => db.get<{ n: number }>("SELECT n FROM sync_hour WHERE at = ?", hour())?.n ?? 0;
   const head = () => db.get<{ seq: number }>("SELECT seq FROM sync_head")!.seq;
   const current = (id: string) => db.get<Entry>("SELECT seq, id, version, blob, size FROM sync_files WHERE id = ?", id);
-  const used = () => db.get<{ n: number | null }>("SELECT SUM(size) AS n FROM sync_files")!.n ?? 0;
+  const held = () => db.get<{ size: number; files: number; rows: number }>("SELECT COALESCE(SUM(size), 0) AS size, COUNT(blob) AS files, COUNT(*) AS rows FROM sync_files")!;
   /** Old versions' rows go before their bytes, so a version is never listed without them. */
   const drop = async (gone: string[]) => {
     for (let i = 0; i < gone.length; i += 500) {
@@ -98,24 +117,34 @@ export function library(db: Sql, blobs: Blobs, opts: { room?: number; history?: 
       const size = sealed?.byteLength ?? 0;
       const check = (): Put | null => {
         if (wiping) return { ok: false, refused: GONE };
-        const now = current(id);
-        if ((now?.version ?? 0) !== base) return { ok: false, current: now ?? { seq: 0, id, version: 0, blob: null, size: 0 } };
-        if (sealed && used() - (now?.size ?? 0) + size > room) return { ok: false, refused: OVER_ROOM };
+        const was = current(id);
+        if ((was?.version ?? 0) !== base) return { ok: false, current: was ?? { seq: 0, id, version: 0, blob: null, size: 0 } };
+        if (!sealed) return null;
+        const all = held();
+        if (all.size - (was?.size ?? 0) + size > room) return { ok: false, refused: OVER_ROOM };
+        if (!was && all.rows >= files * 2) return { ok: false, refused: OVER_ROWS };
+        if (!was?.blob && all.files >= files) return { ok: false, refused: OVER_FILES };
         return null;
       };
+      const n = spent();
+      if (n >= writes) return { ok: false, refused: OVER_WRITES, wait: true };
       const early = check();
       if (early) return early;
       // A delete of what isn't there is already done.
       const was = current(id);
       if (!sealed && !was?.blob) return { ok: true, entry: was ?? { seq: 0, id, version: 0, blob: null, size: 0 } };
+      // Counted before the bytes go, so writes sent at once can't all pass.
+      db.run("INSERT OR REPLACE INTO sync_hour (one, at, n) VALUES (1, ?, ?)", hour(), n + 1);
       // The bytes go first; the log takes them only if nobody wrote this file meanwhile (a Durable Object lets
       // other requests in while it waits on R2), all in one step with no wait in it.
       const blob = sealed ? name() : null;
-      if (sealed && blob) await blobs.put(blob, sealed);
-      const late = check();
-      if (late) {
-        if (blob) await blobs.remove([blob]);
-        return late;
+      if (sealed && blob) {
+        await blobs.put(blob, sealed);
+        const late = check();
+        if (late) {
+          await blobs.remove([blob]);
+          return late;
+        }
       }
       const seq = head() + 1;
       db.run("UPDATE sync_head SET seq = ?", seq);
@@ -147,7 +176,7 @@ export function library(db: Sql, blobs: Blobs, opts: { room?: number; history?: 
         wiping = false;
       }
     },
-    used,
+    used: () => held().size,
   };
 }
 
@@ -159,7 +188,8 @@ const BLOB = /^[\w-]{22}$/;
 /** Ore Sync's routes for one signed-in person's library, under /sync:
  *  GET /sync/changes?since=N → `{ entries, seq }`; GET /sync/blobs/<name> → the sealed bytes;
  *  PUT /sync/files/<id>?base=N with the sealed bytes, or DELETE /sync/files/<id>?base=N → `{ entry }`,
- *  409 `{ current }` when another device wrote first, 507 `{ refused }` past the library's room. */
+ *  409 `{ current }` when another device wrote first, 507 `{ refused }` past the library's room or its files, and
+ *  429 past an hour's writes: a device goes on to its next file after a 507, and stops until its next sync after a 429. */
 export async function syncRoute(lib: Library, req: Request, url: URL): Promise<Response> {
   const path = url.pathname;
   if (path === "/sync/changes") {
@@ -197,5 +227,6 @@ export async function syncRoute(lib: Library, req: Request, url: URL): Promise<R
   }
   const res = await lib.put(id, base, sealed);
   if (res.ok) return json({ entry: res.entry });
-  return "current" in res ? json({ current: res.current }, 409) : json({ refused: res.refused }, 507);
+  if ("current" in res) return json({ current: res.current }, 409);
+  return res.wait ? json({ error: res.refused }, 429) : json({ refused: res.refused }, 507);
 }

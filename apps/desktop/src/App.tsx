@@ -29,6 +29,7 @@ import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
 import { Radio } from "./Radio";
 import { PickBar } from "./PickBar";
 import { useGlide } from "./glide";
+import { morph } from "./morph";
 import { FullText } from "./full-text";
 import { CHANNELS } from "./ambience-art";
 import { stop as stopAmbience, toggle as playAmbience, ambienceState } from "./ambience";
@@ -1126,9 +1127,20 @@ export function App() {
     listSkill.current = null;
     setQuery("");
     setFilters([{ field: "skill", values: [NO_SKILL] }]);
+    if (items) toLooseTab();
+    else pickLooseTab.current = true;
+  };
+  const toLooseTab = () => {
     const has = (t: Tab) => looseOnes.some((i) => inTab(i.status, t));
     if (looseOnes.length && !has(status)) setStatus(has("toread") ? "toread" : "done");
   };
+  /** Pressed as Ore opens, before the sources are read, the tab is picked once they are. */
+  const pickLooseTab = useRef(false);
+  useEffect(() => {
+    if (!items || !pickLooseTab.current) return;
+    pickLooseTab.current = false;
+    if (onlyNoSkill(filters)) toLooseTab();
+  }, [items]);
   /** All sources, whole: from the No skill list its tag goes too, or the click would change nothing. */
   const openAll = () => {
     if (onlyNoSkill(filters)) {
@@ -1510,9 +1522,13 @@ export function App() {
     skillPageShown.current = onSkillPage ? skill : null;
   }, [onSkillPage, skill, overlay]);
 
+  // The row he moved to stays in view, and a new search or filter starts at its first row. Never just because the library
+  // was read again: each read makes its rows anew, and one that came while he scrolled took him back up (F2402).
+  // Pinned, unpinned or moved among the pins, his row goes elsewhere in the list: it stays in view there too.
+  const movedTo = cursor && currentLine && `${lineKey(currentLine)} ${current?.pinned_at}`;
   useEffect(() => {
     if (currentLine) document.getElementById(`row-${lineKey(currentLine)}`)?.scrollIntoView({ block: "nearest" });
-  }, [currentLine]);
+  }, [movedTo, q, filters]);
 
   // Each list keeps where it was scrolled (Finder, Linear): back from a source, by Esc or ⌘[, or after
   // a relaunch, he is where he left it. On a skill page the sources column scrolls, not the list.
@@ -2306,7 +2322,7 @@ export function App() {
     </>
   );
 
-  const tutorButton = !tutorOpen && !overlay && <TutorBubble onOpen={() => openTutor()} said={unheard.said} failed={unheard.failed} thinking={unheard.thinking} onHush={unheard.hush} />;
+  const tutorButton = !tutorOpen && !overlay && <TutorBubble onOpen={() => morph(openTutor)} said={unheard.said} failed={unheard.failed} thinking={unheard.thinking} onHush={unheard.hush} />;
   return (
     <div className={`app${collapsed ? " collapsed" : ""}${tutorDocked ? " tutoring" : ""}${sideWidth.dragging ? " sizing" : ""}${sideWidth.folding ? " folding" : ""}`}>
       <div className="titlebar" data-tauri-drag-region />
@@ -2315,7 +2331,7 @@ export function App() {
         className="side-toggle"
         aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
         aria-expanded={!collapsed}
-        onClick={toggleSidebar}
+        onClick={() => morph(toggleSidebar)}
         onMouseEnter={collapsed ? peekIn : undefined}
         onMouseLeave={collapsed ? peekOut : undefined}
       >
@@ -2437,8 +2453,8 @@ export function App() {
             onShowSide={showSide}
             onPicked={choose}
             floatingTutor={tutorOpen && !tutorDocked}
-            onCloseSide={() => setSideOpen(false)}
-            onToggleSide={toggleSide}
+            onCloseSide={() => morph(() => setSideOpen(false))}
+            onToggleSide={() => morph(toggleSide)}
             jumpTo={jumpTo}
             onLearnAdd={(urls, to, question, now, from) => void learnAdd(urls, to, question, now, from)}
             back={

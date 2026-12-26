@@ -234,7 +234,8 @@
    widest. Older ones show only their top edge until the pointer fans them out in three hard frames. */
 .toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; display: grid; max-width: min(70vw, 420px); }
 .toasts .toast { position: relative; left: auto; bottom: auto; transform: none; grid-area: 1 / 1; width: auto; max-width: none; align-self: end; }
-.toasts.fan .toast { transition: transform 84ms steps(3, end); }
+.toasts .toast { transition: transform var(--t-3) var(--ease-out); animation: toast-in var(--t-3) var(--ease-out); }
+@keyframes toast-in { from { opacity: 0; translate: 0 12px; } }
 .toasts:not(.fan) .toast:not(:last-child) { background: var(--bg); }
 .toasts:not(.fan) .toast:not(:last-child) > * { visibility: hidden; }
 .toast-msg { min-width: 0; }
@@ -247,7 +248,7 @@
 .matrix .dim { opacity: 0.4; }
 .matrix .off { opacity: 0.12; }
 @media (prefers-reduced-motion: reduce) {
-  .toasts.fan .toast { transition: none; }
+  .toasts .toast { transition: none; animation: none; }
 }
 
 /* Big pixel numbers roll digit by digit in four hard frames when they change (D113, Roll.tsx). */
@@ -385,8 +386,8 @@
    draw it this way): the sidebar is the window itself, the panel a step lighter with round corners and a faint edge.
    The edge is the one line this look adds: it is drawn only where one surface is raised over another (the panel, a
    floating layer, a field, a key cap), never round a thing that lies flat on its surface. */
-/* Not the quick quiz: its window is see-through round one card (styles.css, `html:has(.quick)`). */
-:root:not(.phone):not(:has(.quick)), :root:not(.phone):not(:has(.quick)) body { background: var(--bg-side); }
+/* Not the quick quiz: its window is see-through round one card (styles.css, `html.quiz-window`). */
+:root:not(.phone):not(.quiz-window), :root:not(.phone):not(.quiz-window) body { background: var(--bg-side); }
 /* The iPhone and the quick quiz have no window behind the work: one ground, so nothing of theirs stands on a darker band. */
 :root.phone, .quick { --bg-side: var(--bg); }
 :root:not(.phone) .app > .main {

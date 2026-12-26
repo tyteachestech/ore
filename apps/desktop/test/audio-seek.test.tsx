@@ -304,6 +304,13 @@ test("a second skip while the first move is still under way counts from where th
     act(() => a.land());
     expect(a.currentTime).toBe(60);
     expect(player!.time()).toBe(60);
+    // The word that a move has landed can come after the next move began: it is not that one's (seen on a busy machine: J at the
+    // end of a minute went back to 0:15, not 0:45).
+    act(() => player!.skip(30));
+    act(() => void a.dispatchEvent(new Event("seeked")));
+    act(() => player!.skip(-15));
+    act(() => a.land());
+    expect(player!.time()).toBe(75);
     act(() => root.unmount());
   } finally {
     (globalThis as Record<string, unknown>).Audio = FakeAudio;

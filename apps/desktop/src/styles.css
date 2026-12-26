@@ -416,6 +416,13 @@ img.thumb { filter: brightness(0.86); }
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 20; display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; padding-bottom: 16px; }
 /* A panel never runs past the window (a small window, a zoomed page): one with a list or a growing field keeps
    its field and footer and scrolls that part; any other scrolls whole. */
+/* A box he opened with the pointer grows in as its dimming comes up, as a popup does; closing is at once. */
+:root:not(.phone) .overlay { transition: background-color var(--t-3) var(--ease-out); }
+:root:not(.phone) .overlay .panel { transform-origin: 50% 0; transition: opacity var(--t-3) var(--ease-out), transform var(--t-3) var(--ease-out); }
+@starting-style {
+  :root:not([data-keys], .phone) .overlay { background-color: transparent; }
+  :root:not([data-keys], .phone) .overlay .panel { opacity: 0; transform: scale(0.96); }
+}
 .panel {
   width: min(640px, 90vw);
   max-height: 100%;
@@ -503,11 +510,14 @@ img.thumb { filter: brightness(0.86); }
 }
 /* A popup or menu grows from what he pressed, or from the pointer on a right-click (D280; Radix gives
    the origin on the side it landed), and leaves quicker than it came. From the keyboard it appears and goes
-   at once (input-mode.ts sets data-keys). A submenu opens at hover speed, so it does not move. */
+   at once (input-mode.ts sets data-keys). A submenu opens at hover speed, so it does not move;
+   the iPhone's long-press menu has its own (menu-grow).
+   Every entrance gated on data-keys is a @starting-style, never an animation: a pointer press takes data-keys off,
+   and an animation it was holding back would play then, on a thing long open (F2412). */
 .popover[data-state] { transform-origin: var(--radix-popper-transform-origin); }
-:root:not([data-keys]) .popover[data-state="open"]:not(.menu-sub) { animation: pop-in var(--t-3) var(--ease-out); }
-@keyframes pop-in { from { opacity: 0; transform: scale(0.96); } }
-@media (prefers-reduced-motion: reduce) { .popover[data-state] { animation: none !important; } }
+.popover[data-state="open"] { transition: opacity var(--t-3) var(--ease-out), transform var(--t-3) var(--ease-out); }
+@starting-style { :root:not([data-keys]) .popover[data-state="open"]:not(.menu-sub, .phone .menu-list) { opacity: 0; transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .popover[data-state] { transition: none !important; } }
 .popover.menu { width: 260px; border-radius: 10px; }
 .popover.menu [cmdk-list] { max-height: 240px; padding: 4px; }
 .popover.menu [cmdk-item] { height: 30px; }
@@ -1779,7 +1789,7 @@ body:has(.hint) .full-text { display: none; }
   flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border-radius: 6px;
 }
 @media (hover: hover) { .pill-btn:hover:not(:disabled) { filter: brightness(1.08); } }
-.pill-btn:active:not(:disabled) { filter: brightness(0.9); transform: translateY(1px); }
+.pill-btn:active:not(:disabled) { filter: brightness(0.9); }
 .pill-btn:disabled { opacity: 0.45; }
 .pill-btn kbd { background: transparent; color: inherit; box-shadow: none; }
 .q-ask { padding: 4px 8px 8px; }
@@ -3200,6 +3210,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .quiz-ghost.small { height: 28px; padding: 0 10px; font-weight: 500; }
 .danger-btn { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--error); color: #0d1117; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .danger-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.danger-btn:focus-visible { outline-offset: 2px; }
 /* 0.8, not 0.6: at 11 px the key read 3.4:1 on either button (F1580). */
 .danger-btn kbd, .quiz-ghost.small kbd { background: transparent; color: inherit; box-shadow: none; opacity: 0.8; }
 .foot-danger { margin-left: -6px; padding: 2px 6px; border-radius: 6px; color: var(--muted); }
@@ -3321,7 +3332,8 @@ input.sync-code { min-width: 0; flex: 1; }
 .settings-clear:hover { background: var(--bg-hover); color: var(--text); }
 
 /* The quick quiz window (D76): transparent and borderless, so the panel draws its own rounded edge. */
-html:has(.quick), html:has(.quick) body { background: transparent; }
+html.quiz-window, html.quiz-window body { background: transparent; }
+html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; background: var(--bg); }
 .quick { position: fixed; inset: 0; border-radius: 14px; border: 1px solid var(--border); /* edge: pane */ background: var(--bg); overflow: hidden; }
 .quick .review { position: absolute; border-radius: inherit; }
 .quick .review-head { height: 40px; padding: 8px 12px 0 18px; }
@@ -5221,3 +5233,28 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .phone .ten-strip { margin-bottom: 12px; }
 .phone .recap-choice { min-height: 44px; justify-content: center; }
 .phone .part-missed-source { min-height: 44px; }
+
+/* Everyday motion (D461). A page he goes to with the pointer fades up (moving it would carry its pinned buttons along);
+   from the keyboard it is there at once. The window's colour crosses from one skill's to the next. */
+:root:not(.phone) :is(.review, .main > :is(.home, .skill-page, .list, .reader)) { transition: opacity var(--t-2) var(--ease-out); }
+@starting-style { :root:not([data-keys], .phone) :is(.review, .main > :is(.home, .skill-page, .list, .reader)) { opacity: 0.3; } }
+:root:not(.phone), :root:not(.phone) :is(body, .sidebar), :root:not(.phone) .sidebar::before { transition: background-color var(--t-4) var(--ease-out); }
+/* What a caret opens comes down from under its heading. */
+:is(.preq-body, .front-body) { transition: opacity var(--t-3) var(--ease-out), transform var(--t-3) var(--ease-out); }
+@starting-style { :root:not([data-keys]) :is(.preq-body, .front-body) { opacity: 0; transform: translateY(-6px); } }
+/* One press for every button that stands alone: it gives a little under the pointer. A full-width row only lights. */
+:is(.pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle, .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start) { transition: scale var(--t-2) var(--ease-out); }
+:is(.pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle, .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start):active:not(:disabled) { scale: 0.96; }
+/* A side pane opening or closing (morph.ts): the panes slide over the page's card, which a plain sheet draws meanwhile. */
+.morph-sheet { position: fixed; z-index: 0; pointer-events: none; }
+:root[data-morph] .app > .main { overflow: visible; }
+:root[data-morph] [data-morph] { background: none !important; box-shadow: none !important; }
+:root[data-morph] :is(.app > .sidebar:not(.peek), .app > .tutor:not(.float), .mynotes) { z-index: 2; }
+:root[data-morph] :is(.app > .sidebar:not(.peek), .app > .tutor:not(.float)) { background: var(--bg-side); }
+:root[data-morph] .app > .sidebar:not(.peek, [data-leaving]) { position: relative; }
+:root[data-morph] .app > .sidebar[data-leaving] { display: block; }
+:root[data-morph] .app [data-leaving] { position: fixed; z-index: 2; margin: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .overlay, .overlay .panel, .review, .main > *, .preq-body, .front-body { transition: none !important; }
+  :is(.pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle, .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start) { scale: none !important; }
+}
