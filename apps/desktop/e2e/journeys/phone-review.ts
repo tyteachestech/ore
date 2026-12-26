@@ -1202,7 +1202,7 @@ journey("phone: a double tap in Review acts once: the second tap never presses w
     const at = [b.x + b.width / 2, b.y + b.height / 2] as const;
     await page.evaluate(() => {
       let t = performance.now();
-      performance.now = () => (t += 0.01);
+      performance.now = () => (t += 1e-6);
     });
     await page.touchscreen.tap(...at);
     await until(`${name} gives way to the next buttons`, async () => (await button(name).count()) === 0 && (await full.locator(".review-foot button:visible, .review-rate button:visible").count()) > 0);
