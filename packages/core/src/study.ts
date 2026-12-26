@@ -8,7 +8,7 @@ import { itemDirs, type AiStamp } from "./items.ts";
 import { localDay, nowIso } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
+import { addNew, orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
 import { findVariant } from "./remix.ts";
 import { appendLateGrade, appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
 import { emptyState, loadParams, merged, nextState, replay, retrievability, zoneOf } from "./scheduler.ts";
@@ -314,7 +314,7 @@ export function orderedDue(selected: ReturnType<typeof selectDue>, reviews: Revi
     out.push(e);
     if (out.length % NEW_EVERY === NEW_EVERY - 1 && next < drafts.length) out.push(entry(drafts[next++]!));
   }
-  while (next < drafts.length) out.push(entry(drafts[next++]!));
+  addNew(out, drafts.slice(next).map((c) => entry(c)));
   return retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
 }
 

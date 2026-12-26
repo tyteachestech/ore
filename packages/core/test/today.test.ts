@@ -426,6 +426,12 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     expect(dueQueue(lib, later).map((e) => e.question).slice(0, 10)).toEqual(backlog.slice(0, 10).map((c) => c.question));
   });
 
+  test("new exercises come three of one topic in a row at most while another has some (F-new-iron-in-a-row)", async () => {
+    const { lib, item } = await library(6);
+    for (let i = 0; i < 2; i++) writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: ["fibre"], content_type: "fact", question: `F${i}?`, answer: "A", rubric: [] });
+    expect(dueQueue(lib, T()).map((e) => e.question)).toEqual(["Q0?", "Q1?", "Q2?", "F0?", "Q3?", "Q4?", "Q5?", "F1?"]);
+  });
+
   test("over a backlog the session opens on the likeliest recall of its first ten (D176)", async () => {
     const { lib, cards } = await library(6);
     const day1 = T();
