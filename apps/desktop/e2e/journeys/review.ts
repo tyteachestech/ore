@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import { ownClock, withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -440,7 +440,7 @@ journey("review: Esc keeps a half-typed answer and how sure he was, for when the
 
 journey("review: a half-typed answer survives quitting the app, for a day", async (page) => {
   // On the Mac it lived in memory only: quitting Ore lost it (daily-session.md: nothing is lost when a session is cut short).
-  await page.clock.install();
+  await ownClock(page);
   await page.reload();
   await page.locator(".side-item").first().waitFor();
   const field = page.getByRole("textbox", { name: "Your answer" });
@@ -474,7 +474,7 @@ journey("review: after two days an unfinished answer starts blank and can be res
   const field = page.getByRole("textbox", { name: "Your answer" });
   const words = "fluency feels like knowing, so they overrate it";
   const start = Date.now();
-  await page.clock.install({ time: start });
+  await ownClock(page, start);
   await page.reload();
   try {
     await startReview(page, /Teaching/);
@@ -519,7 +519,7 @@ journey("review: a resumed answer keeps its active time through Esc and quitting
   const app = oreCalls(page);
   const field = page.getByRole("textbox", { name: "Your answer" });
   const draft = "fluency feels like knowing, so they overrate it";
-  await page.clock.install();
+  await ownClock(page);
   await page.reload();
   try {
     await startReview(page, /Teaching/);
@@ -568,7 +568,7 @@ journey("review: Practise anyway reviews a source early and counts the time", as
     if (!setup.length || (await ore("due", `--source=${id}`) as unknown[]).length) throw new Error("the source needs exercises scheduled in the future");
     const before = await ore("today") as { active_ms: number };
 
-    await page.clock.install();
+    await ownClock(page);
     await openSource(page, TESTING);
     await page.getByRole("button", { name: "Source actions" }).click();
     await page.getByRole("menuitem", { name: "Review this source" }).click();

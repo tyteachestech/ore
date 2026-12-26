@@ -122,7 +122,7 @@ test("a YouTube channel's feed is tried again when YouTube's feed server stumble
   }) as typeof fetch;
   const f = await findFeed("https://www.youtube.com/@howiai");
   expect(f).toMatchObject({ title: "How I AI", posts: 1 });
-  expect(f.newest!.slice(0, 13)).toBe(iso(3).slice(0, 13));
+  expect(f.newest).toBe(YOUTUBE.match(/<published>(.*?)</)![1]!);
   expect(n).toBe(2);
 });
 

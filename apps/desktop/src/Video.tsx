@@ -367,8 +367,8 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         setError(null); // A late file or a seek back to a readable part replaces the failed one.
         if (play) void a.play().catch(() => setPlaying(false));
       },
-      // The move has landed: the player's own clock is right again, also for a move made some other way. An earlier
-      // move's word can come while a later one is still under way (F-new-late-landing).
+      // The move has landed: the player's own clock is right again, also for a move made some other way. While another
+      // is under way, this is the word of the one before it, come late.
       seeked: () => void (a.seeking || (aim = null)),
       play: () => (setPlaying(true), setStarted(true), setEnded(false)),
       // Not between a book's parts (a file that plays out says it paused, then that it ended): the next one is on

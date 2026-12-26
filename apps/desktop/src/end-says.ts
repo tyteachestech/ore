@@ -72,13 +72,13 @@ export function endSays(o: { session: SessionEnd; today: Today; closed: boolean;
 
 /** The mole's pose once he is up (D258), for the line he is about to say, sized to how rare it is: the hop is a
  *  new level's alone; a session of misses gets a steady look, never a sad one (D62). `napped`: off the cart he is
- *  already startled, so a long gap gets his nod. `still` (Reduce Motion): he holds one pose for as long as the
- *  screen is up, so it is a resting one, never a start, a question or a frown. */
+ *  already startled, so a long gap gets his nod, or his happy pose when the goal was met. `still` (Reduce Motion):
+ *  he holds one pose for as long as the screen is up, so it is a resting one, never a start, a question or a frown. */
 export function endMood(first: Said | undefined, o: { session: SessionEnd; closed: boolean; napped?: boolean; still?: boolean }): Mood {
   const hard = o.session.kept === 0 || (!!first?.verdict && hardDay(o.session));
   if (o.still) return hard ? "idle" : "happy";
   const rare = first?.rare?.kind;
-  if (rare) return rare === "level" ? "cheer" : rare === "then" ? "curious" : rare === "long" ? (o.napped ? "nod" : "surprised") : "proud";
+  if (rare) return rare === "level" ? "cheer" : rare === "then" ? "curious" : rare === "long" ? (!o.napped ? "surprised" : o.closed ? "happy" : "nod") : "proud";
   if (hard) return "nod";
   return o.session.cut?.length || o.closed ? "happy" : "nod";
 }

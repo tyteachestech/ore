@@ -1,5 +1,5 @@
 import { type Page } from "playwright";
-import { failNext, journey, ore, textFile, until } from "../harness";
+import { failNext, hold, isHeld, journey, loaded, ore, textFile, unhold, until } from "../harness";
 
 // The Mac's skill page with the note as the page (D437, D440): one list beside it, the one scroll, the side column.
 
@@ -155,6 +155,20 @@ journey("skill page: the header scrolls away and the bar over the note stays, al
     await until("a list is open again", async () => (await tabs(page).count()) > 0);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     if ((await barY(page)) !== y) throw new Error(`a list opened right after a scroll let the bar move from ${y} to ${await barY(page)}`);
+    // And the note comes back to that place, not to the one before it (F2186).
+    await page.getByRole("button", { name: "Note", exact: true }).click();
+    await until("the note is back where that last scroll left it", async () => Math.abs((await top(page)) - 900) <= 1);
+    // A list opened while the note is still being read keeps the place he left it at, not the top of a page not there yet.
+    await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
+    await until("another skill is open", async () => (await page.locator("h1.skill-name").innerText()).includes("Teaching"));
+    await hold(page, "notes", 9);
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await until("the note is still being read", () => isHeld(page, "notes"));
+    await page.locator(".read-next-row.more").click();
+    await unhold(page, "notes");
+    await loaded(page);
+    await page.getByRole("button", { name: "Note", exact: true }).click();
+    await until("the note is back where it was before it was read again", async () => Math.abs((await top(page)) - 900) <= 1);
   });
 });
 
