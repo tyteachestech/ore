@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { ownClock, showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit } from "../harness";
+import { atRest, ownClock, showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit } from "../harness";
 
 /** The library's review log as it is on disk, every device's file: what Later must leave as it was. */
 const reviewLog = () => {
@@ -270,6 +270,8 @@ journey("review: ⌘Z from the end screen after a Later doesn't count the time s
     await page.keyboard.press("Meta+z");
     await until("back on it", async () => !(await doneButton.isVisible()) && (await good.isVisible()));
     // The toast that says what ⌘Z took back stands above the ratings bar, not over it: a press on Good right away lands.
+    await page.locator(".toast").waitFor();
+    await atRest(page.locator(".toast")); // it slides up 12 px as it comes
     const gap = await page.evaluate(() => {
       const bar = document.querySelector(".review-bar")!.getBoundingClientRect();
       const toast = document.querySelector(".toast")?.getBoundingClientRect();
