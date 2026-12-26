@@ -2,8 +2,8 @@
 // runs inside the app. The screens call `ore(...args)` exactly as on the Mac (D30); only this
 // module differs. node:fs, node:path, node:os, node:util and bun:sqlite are swapped for the phone
 // versions in vite.config.ts.
-import { sha256 } from "@noble/hashes/sha2";
-import { bytesToHex } from "@noble/hashes/utils";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import { parseArgs } from "@pkgjs/parseargs";
 import * as YAML from "yaml";
 import { parseHeader } from "./headers";
