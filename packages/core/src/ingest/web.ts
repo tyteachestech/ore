@@ -269,7 +269,8 @@ function numberedReferences(document: Document) {
   for (const list of Array.from(document.querySelectorAll('ol[class*="ref"], ul[class*="ref"]'))) {
     const items = Array.from(list.children).filter((li) => li.tagName === "LI");
     // An entry printed with its number may follow a gap: a review on PubMed Central has no 817.
-    const labels = items.map((li) => li.firstElementChild?.textContent?.trim().match(/^(\d{1,4})\.$/)?.[1]);
+    const printed = items.map((li) => li.firstElementChild?.textContent?.trim().match(/^(\d{1,4})\.$/)?.[1]);
+    const labels = printed.every(Boolean) ? printed : [];
     const number = new Map<string, number>();
     items.forEach((li, i) => [li, ...li.querySelectorAll("a[id]")].forEach((e) => number.set(`#${e.id}`, Number(labels[i] ?? i + 1))));
     const marks = links.filter((a) => number.has(a.getAttribute("href")!));
@@ -706,7 +707,7 @@ function linkedPlaces(doc: Document): { places: Map<string, string>; heads: stri
   const links = Array.from(doc.querySelectorAll('a[href^="#"]'));
   if (!links.length) return { places, heads };
   const place = headingPlaces(doc);
-  const ids = new Map(Array.from(doc.querySelectorAll("a[name], [id]"), (e) => [e.id || e.getAttribute("name")!, e]));
+  const ids = new Map(Array.from(doc.querySelectorAll("a[name], [id]")).flatMap((e) => [e.getAttribute("name"), e.id].filter(Boolean).map((id): [string, Element] => [id!, e])));
   const marks = new Map<Element, string>();
   for (const a of links) {
     const id = a.getAttribute("href")!.slice(1);
@@ -1149,6 +1150,8 @@ const CARD = "\ufdd2";
 /** The marked links in the Markdown, each on its blocks' own words, in paragraphs of their own (or a list's item). */
 const cards = (md: string) =>
   !md.includes(CARD) ? md : md.replace(SPLIT_CARD, "").replace(HELD_CARD, (_, text: string, href: string) => `${CARD}${spreadLink(text, href)}${CARD}`)
+    // A piece that has words with its mark keeps its brackets round the words.
+    .replace(new RegExp(`\\[\\s*${CARD}`, "g"), `${CARD}[`).replace(new RegExp(`${CARD}\\s*\\]\\(`, "g"), "](")
     .replace(new RegExp(`^((?:\\s*(?:[-*+]|\\d+\\.|>)[^\\S\\n]+)+)${CARD}`, "gm"), "$1")
     .replace(new RegExp(`(?:\\s*${CARD})+(?:[^\\S\\n]*\\n)*`, "g"), "\n\n").trim();
 const TO = String.raw`\]\(((?:\\.|[^)\s\\])+)(?:\s+"[^"]*")?\)`;
@@ -1986,9 +1989,9 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const sent = data && plainLength(data) > plainLength(r.content) * 2 ? data : undefined;
     const title = siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named) || url;
     const text = titleOnce(sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math)))))), title);
-    const whole = drawnMath(boldHeads(text));
-    const slugs = headingSlugs(whole);
-    const { body, ids } = lineLinks(placeLinks(whole, (id) => {
+    const drawn = drawnMath(boldHeads(text));
+    const slugs = headingSlugs(drawn);
+    const { body, ids } = lineLinks(placeLinks(drawn, (id) => {
       const place = places.get(id) ?? headingSlug(id);
       // The page's menu had a heading of the same words, and this is the one left.
       const only = place.replace(/-\d+$/, "");

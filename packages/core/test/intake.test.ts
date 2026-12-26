@@ -1151,6 +1151,12 @@ describe("import coverage: web pages", () => {
     expect(await kites("<p>The share is \uf8f11.5 for a \uf8f2 delta \uf8f3 here, or 2 for a sled.</p><h2>Then</h2>")).toContain("The share is \uf8f11.5 for a \uf8f2 delta \uf8f3 here, or 2 for a sled.");
   });
 
+  test("a reference that opens on its year is not that year's in a row of empty ones", async () => {
+    const b = await kites('<p>As in <a href="#r1">1</a>.</p><ol class="references"><li id="r1">Ann. Book.</li><li id="r2"><b>1998.</b> Bob. Paper.</li></ol>');
+    expect(b).toContain("[^1]: Ann. Book.\n\n[^2]: **1998.** Bob. Paper.");
+    expect(b).not.toContain("Not in the page\u2019s list.");
+  });
+
   test("a hidden part of a line stays hidden", async () => {
     expect(await kites("<p>The kite<span hidden> (spoiler: it lands)</span> flies<span class=\"\"> on</span>.</p>")).toContain("The kite flies on.");
   });
@@ -1168,9 +1174,10 @@ describe("import coverage: web pages", () => {
   });
 
   test("a link around blocks that the reader cuts in pieces leaves no brackets behind", async () => {
-    const b = await kites(`<a href="https://b.com/x"><p>One <a href="https://b.com/y">two</a> three</p></a><p>See <a href="https://b.com/z"><div>Reels</div></a> and so on.</p>`);
+    const b = await kites(`<a href="https://b.com/x"><p>One <a href="https://b.com/y">two</a> three</p></a><p>See <a href="https://b.com/z"><div>Reels</div></a> and so on.</p><p>Then <a href="https://b.com/w">slow <div>lines</div></a> too.</p>`);
     expect(b).toContain("[One](https://b.com/x) [two](https://b.com/y) three");
     expect(b).toContain("[Reels](https://b.com/z)");
+    expect(b).toContain("[slow](https://b.com/w)");
     expect(b).not.toMatch(/^\s*\[+$|^\s*\]\(|\[\]\(|\)\]\(|\[\[/m);
   });
 
@@ -1189,9 +1196,10 @@ describe("import coverage: web pages", () => {
   });
 
   test("a text full of escaped brackets is read at once", async () => {
-    const { placeLinks } = await import("../src/ingest/markdown.ts");
+    const { lineLinks, placeLinks } = await import("../src/ingest/markdown.ts");
     const from = performance.now();
     placeLinks(`${"\\[a".repeat(30_000)} [b](#c)`, () => undefined);
+    lineLinks(`${"\\[a\\] ".repeat(16_000)} ORELINE0ORELINE\n\n[b](#ORELINE0ORELINE)`, () => undefined);
     expect(performance.now() - from).toBeLessThan(1000);
   });
 

@@ -30,7 +30,7 @@ const label = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const IMAGE = new RegExp(String.raw`!\[(?:\\.|[^\]\\\n])*\]${TAIL}`, "g");
 const LINK_TAIL = new RegExp(String.raw`\]${TAIL}`, "g");
 const DEFINITION = new RegExp(String.raw`^ {0,3}\[(${LABEL})\]:[ \t]*(?:<[^<>\n]*>|\S+)(?:[ \t]+${TITLE})?[ \t]*$`, "gm");
-const FULL_REF = new RegExp(String.raw`\[(${LABEL})\]\[(${LABEL})\]`, "g");
+const FULL_REF = new RegExp(String.raw`(?<!\\)\[(${LABEL})\]\[(${LABEL})\]`, "g");
 const FOOTNOTE_REF = /\[\^[^\]\s]+\]/g;
 const WORD = /[\p{L}\p{N}]/u;
 const SPACE = /\s/;
