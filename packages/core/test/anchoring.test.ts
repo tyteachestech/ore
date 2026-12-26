@@ -238,6 +238,9 @@ describe("anchoring", () => {
     for (const [was, now, quote, want] of [
       ["# Speed\n\nSpeed $$v$$ in meters per sec.\n", "# Speed\n\nSpeed $$\\vec{v}$$ in meters per sec.\n", "Speed $$v$$", "Speed $$\\vec{v}$$"],
       ["- Area $$A$$\n- Volume $$V$$\n- Mass $$m$$\n", "- Area $$A_0$$\n- Volume $$V_0$$\n- Mass $$m_0$$\n", "Volume $$V$$", "Volume $$V_0$$"],
+      // The third round: the same words wrapped at another place.
+      ["We use neural networks\nfor vision.\n", "We use neural\nnetworks for vision.\n", "neural networks", "neural\nnetworks"],
+      ["# Measuring speed\n\nSpeed $$v$$ in meters\nper sec.\n", "# Measuring speed\n\nSpeed $$\\vec{v}$$ in\nmeters per sec.\n", "Speed $$v$$", "Speed $$\\vec{v}$$"],
       [`${long}${first}`, `${long}The conclusion is easy to see.`, "The $$x$$", null],
       [`${long}${first}`, `${long}The $$y$$ says something else about the matter.`, "The $$x$$", null],
       [`${lasting}\n\n${first}`, `${lasting}\n\nThe conclusion is easy to see.`, "The $$x$$", null],

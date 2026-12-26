@@ -219,13 +219,13 @@ export function placeAt(scroll: HTMLElement, doc: HTMLElement): string | null {
   return `${slab?.dataset.slab ? `s${slab.dataset.slab}.${[...slab.querySelectorAll(BLOCKS)].indexOf(b.el)}` : b.index}:${at}${tailFrom(doc, b.el)}`;
 }
 
-/** A block with no words of its own: a picture "!", a formula "^", or neither ".". Null when it has some. */
+/** A block with no words of its own: a picture "!", a formula "^", or neither "~". Null when it has some. */
 function wordless(el: HTMLElement): string | null {
   const picture = el.tagName === "IMG";
   const own = ((picture && el.parentElement?.closest(BLOCKS)) || el).cloneNode(true) as HTMLElement;
   const formulas = own.querySelectorAll(".katex, .katex-error");
   formulas.forEach((f) => f.remove());
-  return own.textContent.trim() ? null : picture ? "!" : formulas.length ? "^" : ".";
+  return own.textContent.trim() ? null : picture ? "!" : formulas.length ? "^" : "~";
 }
 
 /** What a place says of the text from `el` on: its first letters (to the end of its slab or fold), formulas left out, as
@@ -253,7 +253,7 @@ function blockSaying(doc: HTMLElement, words: string): HTMLElement | null {
   return nodes[node[i]!]!.parentElement!.closest<HTMLElement>(BLOCKS);
 }
 
-const PLACE = /^(?:s(\d+)\.)?(\d+):([\d.]+)(?:(?:([!^.])(\d+))? (.+))?$/;
+const PLACE = /^(?:s(\d+)\.)?(\d+):(\d+(?:\.\d+)?)(?:(?:([!^~])(\d+))? (.+))?$/;
 /** The slab a saved place is in, when it says. */
 export const slabOfPlace = (place: string | null | undefined): number | null => {
   const m = place?.match(PLACE);

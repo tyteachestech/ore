@@ -396,10 +396,10 @@ function dropRunning(pages: Line[][], body: number, typical: number, again = fal
   const stamp = (l: Line, n: number) => pages.length >= 4 && candidates[n]!.has(l) && (onPages.get(same(l)) ?? 0) >= Math.max(4, pages.length * 0.6);
   // Under a running head stands another, the same on each page, or a name of some words with the page's number set apart
   // from it ("56  Psychology and the Real World"), or a printer's stamp ("Frm 00003"). Any other number that counts with
-  // the pages is the text's own: a heading ("Lesson 3"), an answer ("Answer: 10", "10 square meters").
+  // the pages is the text's own: a heading ("Lesson 3"), an answer ("Answer: 10", "10 square meters"), in columns too.
   const paged = (l: Line | undefined, n: number) => {
     if (!l) return [];
-    const d = same(l).match(/(?<=\bFrm )\d{1,5}\b/) ?? (l.spaced && / .* /.test(same(l)) ? same(l).match(/^\d{1,4}(?= \p{L})|(?<=\p{L} )\d{1,4}$/u) : null);
+    const d = same(l).match(/(?<=\bFrm )\d{1,5}\b/) ?? (l.spaced && / .* /.test(same(l)) ? same(l).match(/^\d{1,4}(?= (?!\p{Ll})\p{L})|(?<!\b(?:[Aa]nswers?|[Ss]olutions?)\b.*)(?<=\p{L} )\d{1,4}$/u) : null);
     return [same(l), ...(d ? [`${key(l)}#${Number(d) - n}`] : [])];
   };
   const own = count(again ? pages.flatMap((p, n) => [...paged(top(p), n), ...paged(bottom(p), n)]) : []);
@@ -767,8 +767,8 @@ const cited = (t: string) => {
  *  next one (a paragraph joined across the break), has that note, and the note becomes `[^2]: …`.
  *  A mark with no note found stays as it was printed ("study¹²"), and so does a note no mark points to. */
 function footnotes(paras: Para[][]): (text: string, page: number) => string {
-  // A note has words ("Id. at 7"): a figure's axis ("150 300 450 Badge amount") or a piece of a formula ("−pB 1 ∆") is none (F953).
-  const label = (p: Para) => (p.note ? plain(p.text).match(/^(\d{1,3})\s+(?![\d.]+\s+[\d.]+\s|(?!<)\p{Sm})[^\s).,;].*\p{L}{2}/su)?.[1] : undefined);
+  // A note has words, or a citation's or a result's letters ("Id.", "p. 12", "p < 0.05"): a figure's axis ("150 300 450 Badge amount") or a piece of a formula ("−pB 1 ∆") is none (F953).
+  const label = (p: Para) => (p.note ? plain(p.text).match(/^(\d{1,3})\s+(?![\d.]+\s+[\d.]+\s|(?!<)\p{Sm})(?=.*(?:\p{L}{2}|\p{L}\. ?[\p{L}\d]|§|\b[pP] ?[<>≤≥]))[^\s).,;]/su)?.[1] : undefined);
   const defs = paras.map((page) => new Set(page.map(label).filter(Boolean)));
   const refs = paras.map((page) => new Set(page.filter((p) => !p.note).flatMap((p) => [...p.text.matchAll(CITED)].flatMap((m) => cited(m[1]!)))));
   return (text, page) => {

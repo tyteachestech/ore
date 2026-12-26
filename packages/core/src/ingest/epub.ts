@@ -115,7 +115,13 @@ function linkedNote(a: Element, target: Element, from: string, at: string, find:
   // unless another paragraph in it is a note too: its mark links back to the text, not to another note ("see [B]").
   const BOX = 'div[class~="footnote"], aside[class~="footnote"]';
   const box = note.parentElement;
-  const another = (b: Element) => !note!.contains(b) && isMark(b, label(b)) && find(b.getAttribute("href")!, at)?.target.closest(BOX) === null;
+  // A numbered link to a chapter is none ("See chapter 1"): what a note's link goes back to links to the note.
+  const cited = (id: string | undefined) => Array.from(box!.querySelectorAll("[id]")).some((e) => e.id === id && !note!.contains(e));
+  const another = (b: Element) => {
+    const to = !note!.contains(b) && isMark(b, label(b)) ? find(b.getAttribute("href")!, at)?.target : undefined;
+    const holds = to?.closest(BOX) === null && (to.closest("p, li, td, dd, blockquote") ?? to.nextElementSibling);
+    return !!holds && links(holds).some((l) => cited(l.getAttribute("href")!.split("#")[1]));
+  };
   if (box?.matches(BOX) && box.firstElementChild === note && !links(box).some(another)) note = box;
   // A label set in a paragraph of its own, its words in the next: nothing to take.
   const words = (note.textContent ?? "").replace(backs.map((b) => b.textContent ?? "").join(""), "");

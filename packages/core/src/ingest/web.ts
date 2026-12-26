@@ -276,7 +276,9 @@ function numberedReferences(document: Document) {
     // The number an entry opens with is its own where it goes on from the one before, a short gap allowed (a review on
     // PubMed Central has no 817): a year is none. Where the text's numbers are not these, an entry's is its place.
     const labels = items.map((li) => Number(li.textContent!.trim().startsWith(li.firstElementChild?.textContent?.trim() || " ") && li.firstElementChild!.textContent!.trim().match(/^(\d{1,4})\.$/)?.[1]));
-    let last = 0;
+    // A list that goes on from another starts past 1: it says so, or its first entry and the mark that leads there do.
+    const first = Number(list.getAttribute("start")) || labels[0]!;
+    let last = marks.some((a) => entry.get(a.getAttribute("href")!) === 0 && said(a) === first) ? first - 1 : 0;
     let numbers = labels.map((n) => (last = n > last && n <= last + 10 ? n : last + 1));
     if (marks.some((a) => said(a) !== numbers[entry.get(a.getAttribute("href")!)!])) numbers = items.map((_, i) => i + 1);
     for (const a of marks) {
@@ -1984,7 +1986,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const only = place.replace(/-\d+$/, "");
       return !slugs.includes(place) && slugs.filter((s) => s === only).length === 1 ? only : place;
     }), (n) => heads[n]);
-    const markdown = liveLinks(body, ids);
+    // A list that starts past 1 (`numberedReferences`) has nothing to say of the numbers before it.
+    const markdown = liveLinks(body, ids).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));

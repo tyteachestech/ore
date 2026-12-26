@@ -1170,6 +1170,9 @@ describe("import coverage: web pages", () => {
     expect(await list("1>1 and 3>3", "<b>1.</b> Ann.", "<b>1998.</b> Bob.", "<b>3.</b> Carl.", "<b>2.</b> Dan.")).toEqual(["As in [^1] and [^3].", "[^1]: Ann.", "[^2]: **1998.** Bob.", "[^3]: Carl.", "[^4]: **2.** Dan."]);
     // The text's numbers are not the list's: each still leads to its entry, by its place.
     expect(await list("1>1 and 9>3", "Ann.", "Bob <b>2.</b> 14.", "Carl.")).toEqual(["As in [^1] and [^3].", "[^1]: Ann.", "[^2]: Bob **2.** 14.", "[^3]: Carl."]);
+    // A supplement's list goes on from the paper's.
+    const from = '<p>As in <a href="#s1">11</a> and <a href="#s3">13</a>.</p><ol class="references" start="11"><li id="s1">Ann.</li><li id="s2">Bob.</li><li id="s3">Carl.</li></ol>';
+    for (const html of [from, from.replace(' start="11"', "").replace(/(?<=<li id="s(\d)">)/g, "<b>1$1.</b> ")]) expect((await kites(html)).match(/As in .*|^\[\^.*/gm)).toEqual(["As in [^11] and [^13].", "[^11]: Ann.", "[^12]: Bob.", "[^13]: Carl."]);
   });
 
   test("a formula in a heading stays in its line, whatever class its MathML has", async () => {
@@ -1839,6 +1842,11 @@ describe("import coverage: files", () => {
     expect(body).toMatch(/The curve ax² ?bends once\./);
     expect(body).toMatch(/hands¹ ?and .*hands³ ?and .*hands\[\^4\] ?and/s);
     expect(body.match(/^\[\^\d+\]: .*$/gm)).toEqual(["[^4]: 42 U.S.C. at 7."]);
+    for (const note of ["Id.", "p. 12.", "pp. 10-12.", "p < 0.05.", "5 U.S. 137."]) {
+      const { body } = await pdfToDoc(drawn([[...dusk(4), ...cited("1"), ...dusk(4), [7, `1 ${note}`, { down: 40 }]]]));
+      expect(body).toMatch(/hands\[\^1\]/);
+      expect(body.replaceAll("\\", "")).toContain(`[^1]: ${note}`);
+    }
   });
 
   test("PDF: a term in bold that opens its line after a sentence's end opens a paragraph", async () => {
@@ -2004,6 +2012,12 @@ describe("import coverage: files", () => {
       const { body } = await pdfToDoc(drawn([1, 2, 3, 4].map(page)));
       expect(body).not.toMatch(/Knots for crews|Real World|^\d$/m);
       for (const n of [1, 2, 3, 4]) expect(body).toContain(own(n)[i]!);
+    }
+    // The same in columns: an answer's label and its number, a number and its unit.
+    for (const [left, right] of [["Correct answer", (n: number) => String(n + 9)], [(n: number) => String(n + 9), "square meters"], [(n: number) => String(n + 9), "miles per hour"]] as const) {
+      const said = (w: string | ((n: number) => string), n: number) => (typeof w === "string" ? w : w(n));
+      const { body } = await pdfToDoc(drawn([1, 2, 3].map((n): Drawn[] => [...dusk(9), [10, said(left, n), { down: 40 }], [10, said(right, n), { down: 0, x: 200 }], [8, String(n), { down: 40 }]])));
+      for (const n of [1, 2, 3]) expect(body).toMatch(new RegExp(`${said(left, n)}\\W+${said(right, n)}`));
     }
   });
 
@@ -3758,15 +3772,18 @@ describe("import coverage: EPUB", () => {
     const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
     const mark = (n: string) => `<a id="mark${n}" href="#note${n}">[${n}]</a>`;
     const back = (n: string) => `<a id="note${n}" href="#mark${n}">[${n}]</a>`;
-    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March${mark("A")} and edged in June.${mark("B")} Stones line them${mark("1")} on both sides.${mark("2")}</p>
+    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March${mark("A")} and edged in June.${mark("B")} Stones line them${mark("1")} on both sides.${mark("2")} They are flat.${mark("3")}</p>
       <div class="footnote"><p>${back("A")} Or in a dry February.</p><p>With a flat spade. ${back("B")}</p></div>
-      <div class="footnote"><p>${back("1")} From the quarry.</p><p><a href="#note2">[2]</a> says how many.</p></div><div class="footnote"><p>${back("2")} Forty to a side.</p></div><p>`));
+      <div class="footnote"><p>${back("1")} From the quarry.</p><p><a href="#note2">[2]</a> says how many.</p></div><div class="footnote"><p>${back("2")} Forty to a side.</p></div>
+      <div class="footnote"><p>${back("3")} Slate, mostly.</p><p>See chapter <a href="#slate">1</a> for more.</p></div><h2 id="slate">Slate</h2><p>`));
     const { body } = epubToDoc(zipSync(files));
     const [, a, b, one, two] = /Wider beds are trodden on\. Paths are cut in March\[\^(\d+)\] and edged in June\.\[\^(\d+)\] Stones line them\[\^(\d+)\] on both sides\.\[\^(\d+)\]/.exec(body) ?? [];
     expect(body).toContain(`[^${a}]: Or in a dry February.\n`);
     expect(body).toContain(`[^${b}]: With a flat spade.\n`);
     expect(body).toMatch(new RegExp(`\\[\\^${one}\\]: From the quarry\\. .*2.* says how many\\.\n`));
     expect(body).toContain(`[^${two}]: Forty to a side.\n`);
+    // A paragraph that names a chapter by its number is no other note.
+    expect(body).toMatch(/^\[\^\d+\]: Slate, mostly\. .*See chapter .*1.* for more\.$/m);
   });
 
   test("EPUB: a Project Gutenberg book's foreword, introduction or epilogue is a chapter of its own, never folded with the title page", async () => {

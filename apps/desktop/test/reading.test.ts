@@ -179,6 +179,15 @@ describe("reading page", () => {
     // One picture fewer: the one left. None: the words after them, never a picture further up.
     expect(goes(125, ["A new line.", "<>", ...was.slice(0, 1), ...was.slice(2)])).toBe(325);
     expect(goes(125, ["A new line.", "<>", "Before a <> picture.", ...was.slice(3)])).toBe(300);
+    // Empty blocks (a table's spacer row) are no part of how far down one he was.
+    const rows = ["A 10", "", "", "B 20", "After."];
+    for (const at of [125, 150, 225]) {
+      top = at;
+      const place = placeAt(scroll, draw(rows))!;
+      top = 0;
+      expect(toPlace(scroll, draw(rows), place)).toBe(true);
+      expect(top).toBe(at);
+    }
     was[3] = "Quoted after the picture.";
     expect([goes(125, ["A new line.", ...was]), goes(225, ["A new line.", ...was])]).toEqual([225, 325]);
   });

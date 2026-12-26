@@ -110,8 +110,18 @@ export const SURE_FUZZY_ERROR_RATE = 0.1;
 
 /** How many letters of the text around a passage tell its copies apart in `wordAnchor`. */
 const WORD_CONTEXT = 120;
-/** How many letters, of a passage or beside it in its own line, say by themselves that it is this passage: "So" says nothing. */
+/** How many letters, of a passage or beside it in its own paragraph, say by themselves that it is this passage: "So" says nothing. */
 const WORD_EVIDENCE = 24;
+
+/** Where the paragraph, list item or table row from `from` to `to` starts and ends: a line break inside a paragraph is only how it is wrapped. */
+function paragraphAt(text: string, from: number, to: number): [number, number] {
+  const breaks = (i: number) => /^\n[ \t]*(?:\n|[|#]|[*+-] |\d+[.)] )/.test(text.slice(i, i + 40));
+  let start = text.lastIndexOf("\n", from - 1);
+  while (start > 0 && !breaks(start)) start = text.lastIndexOf("\n", start - 1);
+  let end = text.indexOf("\n", to);
+  while (end >= 0 && !breaks(end)) end = text.indexOf("\n", end + 1);
+  return [start + 1, end < 0 ? text.length : end];
+}
 
 /** Finds a passage in `text` by its words alone, whatever its formulas and pictures became: a better reader
  *  turns a formula's picture into TeX, or its TeX into other TeX, and leaves every word as it was. `was` is the
@@ -162,12 +172,12 @@ export function wordAnchor(text: string, was: string): (sel: Selector) => Anchor
     const left = lead ? objects(now, now.map[best.i - 1] ?? 0, at).slice(-lead)[0] : undefined;
     const right = objects(now, stop, now.map[best.i + words.length] ?? text.length).slice(0, trail).at(-1);
     const span = { start: left?.start ?? at, end: right?.end ?? now.end(stop) };
-    // Nor is the heading or the text above it, unchanged, enough: his line has to read as it did on both sides of the
+    // Nor is the heading or the text above it, unchanged, enough: his paragraph (or list item, or table row) has to read as it did on both sides of the
     // passage, or on one that says much, with the passage's own formulas still in it ("The $$x$$ is" → "The end is").
-    const beside = (map: WordMap, body: string, a: number, b: number) => [
-      map.words.slice(sourceIndex(map.map, body.lastIndexOf("\n", a - 1) + 1), sourceIndex(map.map, a)).slice(-WORD_CONTEXT),
-      map.words.slice(sourceIndex(map.map, b), sourceIndex(map.map, `${body}\n`.indexOf("\n", b))).slice(0, WORD_CONTEXT),
-    ] as const;
+    const beside = (map: WordMap, body: string, a: number, b: number) => {
+      const [top, foot] = paragraphAt(body, a, b).map((at) => sourceIndex(map.map, at));
+      return [map.words.slice(top, sourceIndex(map.map, a)).slice(-WORD_CONTEXT), map.words.slice(sourceIndex(map.map, b), foot).slice(0, WORD_CONTEXT)] as const;
+    };
     const [b, a] = beside(old, source, start, end), [nb, na] = beside(now, text, span.start, span.end);
     const agrees = [b ? similarity(b, nb.slice(-b.length)) : +!nb, a ? similarity(a, na.slice(0, a.length)) : +!na].map((s) => s >= MIN_FUZZY_CONTEXT);
     const whole = objects(now, span.start, span.end).length === objects(old, start, end).length;
