@@ -1789,6 +1789,9 @@ journey("sidebar: No skill pressed as Ore opens, before the sources are read, li
     await unhold(page, "ls --all");
     await page.getByRole("tab", { name: "Done", selected: true }).waitFor();
     await page.locator(".row", { hasText: "An unfiled source" }).waitFor();
+    // The tab moved by itself, so it is no step of his: one Back leaves the list.
+    await page.keyboard.press("Meta+[");
+    await page.locator(".home").waitFor();
     // A tab he picks himself while the sources are still being read stays his.
     await page.reload();
     await noSkill.click();

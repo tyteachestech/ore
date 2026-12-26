@@ -716,8 +716,11 @@ export function App() {
       if (!document.querySelector('[aria-modal="true"]')) listRef.current?.focus({ preventScroll: true });
     });
   };
+  /** The tab No skill picked as Ore opened, until the sources are read (`openNoSkill`). */
+  const pickedTab = useRef<{ tab: Tab; fromSaved: boolean } | null>(null);
   /** `focusList`: off for a folder tab chosen by click or arrow, which keeps focus so the next arrow moves on (F44). */
   const go = useCallback((s: Tab, focusList = true) => {
+    pickedTab.current = null;
     setStatus(s);
     setPlace("sources");
     setOpenId(null);
@@ -1141,14 +1144,14 @@ export function App() {
   /** Pressed as Ore opens, before the sources are read, the tab is picked again when they are: from the last list saved,
    *  then once more from the sources as they are now (one finished on the iPhone since is in Done). Anything he does
    *  in between (another tab, a source opened, a row finished) ends it: the tab on screen is then his. */
-  const pickedTab = useRef<{ tab: Tab; fromSaved: boolean } | null>(null);
   useEffect(() => {
     const was = pickedTab.current;
     if (!items || !was) return;
     pickedTab.current = null;
-    const still = place === "sources" && !openId && !skill && onlyNoSkill(filters) && status === was.tab;
+    const still = place === "sources" && !openId && !skill && !query && onlyNoSkill(filters) && status === was.tab;
     if (!still || (was.fromSaved && !sourcesReady)) return;
     const tab = looseTab();
+    history.settle(tab);
     setStatus(tab);
     if (!sourcesReady) pickedTab.current = { tab, fromSaved: true };
   }, [items, sourcesReady]);
@@ -2794,10 +2797,16 @@ function useHistory(view: View, restore: (v: View, by: -1 | 1) => boolean) {
     rerender();
   }, []);
 
+  /** The tab of the view he is on, put right without a step of its own: Back then leaves the view. */
+  const settle = useCallback((status: Tab) => {
+    const { stack, at } = h.current;
+    if (stack[at]) stack[at] = { ...stack[at], status };
+  }, []);
+
   const back = useCallback(() => step(-1), [step]);
   const forward = useCallback(() => step(1), [step]);
   const { stack, at } = h.current;
-  return useMemo(() => ({ back, forward, canBack: at > 0, canForward: at < stack.length - 1 }), [back, forward, at, stack.length]);
+  return useMemo(() => ({ back, forward, settle, canBack: at > 0, canForward: at < stack.length - 1 }), [back, forward, settle, at, stack.length]);
 }
 
 type PinGap = { index: number; y: number; left: number; width: number };
