@@ -16,13 +16,17 @@ test("a modifier held for a click is not a key press", () => {
 });
 
 const css = readFileSync(join(import.meta.dir, "../src/styles.css"), "utf8");
-test("popups grow from their trigger, only for the pointer, and not under Reduce Motion", () => {
+test("what opens grows from its trigger, only for the pointer, and not under Reduce Motion", () => {
   expect(css).toMatch(/\.popover\[data-state\][^{]*\{[^}]*transform-origin: var\(--radix-popper-transform-origin\)/);
-  // The floating tutor moves in a view transition, which morph.ts never starts from a key; the iPhone has no keys to gate on.
-  const moving = [...css.matchAll(/([^{}]*)\{[^{}]*animation: (?:pop-in|dim-in|page-in|unfold) [^{}]*\}/g)].map((m) => m[1]!.trim()).filter((s) => !s.includes("::view-transition") && !s.startsWith(".phone"));
-  expect(moving.length).toBeGreaterThan(4);
-  for (const selector of moving) expect(selector.split("\n").at(-1)).toStartWith(":root:not([data-keys]");
-  expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.popover\[data-state\] \{ animation: none !important; \} \}/);
+  const starts = [...css.matchAll(/@starting-style \{((?:[^{}]*\{[^{}]*\})+)\s*\}/g)].flatMap((m) => [...m[1]!.matchAll(/([^{}]*)\{/g)].map((x) => x[1]!.trim()));
+  expect(starts.length).toBeGreaterThan(4);
+  for (const selector of starts) expect(selector).toStartWith(":root:not([data-keys]");
+  expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.popover\[data-state\] \{ transition: none !important; \} \}/);
+});
+
+test("no animation waits on data-keys: the first click after a key would play it on what is long open (F-new-entrance-replays)", () => {
+  const held = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]*:not\(\[data-keys\][^{}]*)\{[^{}]*animation:/g)].map((m) => m[1]!.trim());
+  expect(held).toEqual([]);
 });
 
 test("a closing popup has no exit animation to strand it open", () => {
