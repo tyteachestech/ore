@@ -316,7 +316,7 @@ journey("highlight: ⌘Z while its removal is being written brings it back with 
   const slow = (ms: number | null) => page.evaluate((ms) => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = ms ? { annotate: ms } : undefined), ms);
   await slow(1500);
   await highlightMenu(page, "essential passage", "Remove highlight");
-  // A menu's pick runs once the menu has closed: under way when it says so, its write still out (F-new-undo-before-pick-ran).
+  // A menu's pick runs once the menu has closed: under way when it says so, its write still out (F2456).
   await page.locator(".toast", { hasText: "Highlight removed" }).waitFor();
   await page.keyboard.press("Meta+z");
   await settled(page);

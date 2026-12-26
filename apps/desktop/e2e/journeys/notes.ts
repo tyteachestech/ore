@@ -819,7 +819,7 @@ journey("note block selection: Esc selects a block, ⇧↓ takes in the list, th
   const p = (await page.locator(".note-editor p", { hasText: "learning event" }).boundingBox())!;
   await page.mouse.move(p.x + 30, p.y + 8);
   const grip = page.locator(".block-grip");
-  // The ⋮⋮ is drawn beside the paragraph a moment after the pointer gets there; pressed where it was, by the list, it was missed (F-new-grip-read-early).
+  // The ⋮⋮ is drawn beside the paragraph a moment after the pointer gets there; pressed where it was, by the list, it was missed (F2454).
   await until("the ⋮⋮ is beside the paragraph", async () => Math.abs(((await grip.boundingBox())?.y ?? -999) - p.y) < p.height);
   const g = (await grip.boundingBox())!;
   const top = (await page.locator(".note-editor h2").boundingBox())!;

@@ -626,7 +626,7 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     // The Feed unmounts on Home. Return before the publication answers and try Enter again.
     await page.getByRole("button", { name: /^Home/ }).click();
     await page.locator(".home-goal").waitFor();
-    // Said once Home is up, 150 ms after it is drawn (F-new-follow-toast-after-home).
+    // Said once Home is up, 150 ms after it is drawn (F2453).
     await page.locator(".toast[data-kind=progress]", { hasText: "Following" }).waitFor();
     await page.keyboard.press("Meta+3");
     await box.getByText("Following…", { exact: true }).waitFor();

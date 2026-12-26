@@ -346,7 +346,7 @@ test("Unfollow takes the feed and its posts off the screen, and Undo puts both b
   expect(f.calls[1]!.slice(0, 2)).toEqual(["feed", "restore"]);
 });
 
-test("Unfollow leaves what he kept for Later on the screen, and Undo after a new read shows each post once (F-new-unfollow-hides-later)", async () => {
+test("Unfollow leaves what he kept for Later on the screen, and Undo after a new read shows each post once (F2455)", async () => {
   const f = feedScreen({ feeds: [info("f1")], posts: [post("a"), post("b", { later: true })], kept: 0 });
   await unfollowFeed(f.data().feeds[0]!, f.io);
   expect(f.data().posts.map((p) => p.url)).toEqual(["b"]);
