@@ -19,7 +19,7 @@ describe("tutor pedagogy eval", () => {
     }
   });
 
-  test("the library the cases run in can be set up, with what he brings to each doc (it named a skill a new library no longer has, F-new-tutor-eval-seed)", async () => {
+  test("the library the cases run in can be set up, with what he brings to each doc (it named a skill a new library no longer has, F2365)", async () => {
     await withVendor("claude", undefined, async (root) => { // the eval's own library: no skills
       const lib = { root };
       const id = await seeded(lib);
