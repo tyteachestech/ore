@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parse } from "yaml";
 
 // F1400: `cancel-in-progress: false` keeps a running run, but GitHub still keeps only one
@@ -30,61 +30,61 @@ test("a PR that closes cancels its run still going, with one that runs nothing",
   }
 });
 
-// 30 of 45 merges put on master the code their PR's checks had just passed on (to 2026-12-26), and each ran every
-// journey a second time, on half of the machines the open PRs were waiting for.
-test("the journeys are skipped on master only for code its PR passed on, and run whenever that is not certain", () => {
-  const script = join(import.meta.dir, "../../../.github/scripts/already-passed.sh");
-  const dir = mkdtempSync(join(tmpdir(), "ore-passed-"));
-  const git = (cwd: string, ...args: string[]) => {
-    const r = Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd });
-    if (r.exitCode) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+// Master ran every journey again on the code its PR had just passed on (30 of 45 merges to 2026-12-26). A part leaves a
+// mark named for its code, and master skips the part only on that mark, so the id must tell any two codes apart.
+test("a PR's code has the id of the commit its merge makes, and any other change to the code has another", () => {
+  const repo = mkdtempSync(join(tmpdir(), "ore-code-id-"));
+  const root = join(import.meta.dir, "../../..");
+  const sh = (...cmd: string[]) => {
+    const r = Bun.spawnSync(cmd, { cwd: repo });
+    if (r.exitCode) throw new Error(`${cmd.join(" ")}: ${r.stderr}`);
     return r.stdout.toString().trim();
   };
-  const pr = join(dir, "pr"), master = join(dir, "master"), bin = join(dir, "bin");
-  const commit = (at: string, files: Record<string, string>) => {
-    for (const [f, text] of Object.entries(files)) writeFileSync(join(at, f), text);
-    git(at, "add", "-A");
-    git(at, "commit", "-qm", "x");
-    return git(at, "rev-parse", "HEAD");
-  };
-  try {
-    for (const at of [pr, master]) {
-      mkdirSync(at);
-      git(at, "init", "-q");
+  const commit = (files: Record<string, string>) => {
+    for (const [f, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(repo, f)), { recursive: true });
+      writeFileSync(join(repo, f), text);
     }
-    mkdirSync(bin);
-    git(pr, "config", "uploadpack.allowAnySHA1InWant", "true");
-    git(master, "remote", "add", "origin", `file://${pr}`);
-    const named = ["F", "new-slow-list"].join("-"); // whole, `bun run ids` would take it for a row still to number
-    const code = { "a.ts": `// ${named}\nlist();\n`, "b.ts": "one(); // F12\n", "NOTES.md": `${named}\n` };
-    const passed = commit(pr, code), numbered = commit(pr, { "a.ts": "numbered" });
-    // `gh api <address> …`, answering as GitHub does after its --jq; "fail" is a question it does not answer.
-    const says = (files: Record<string, string>, { head = passed, ran = passed }: { head?: string; ran?: string } = {}) => {
-      const merged = commit(master, { ...code, ...files, "NOTES.md": `F2400 ${Bun.nanoseconds()}\n` });
-      writeFileSync(join(bin, "gh"), `#!/usr/bin/env bash
-case "$2" in
-  */commits/${merged}/pulls) ${head === "fail" ? "exit 1" : `echo "${head}"`} ;;
-  */commits/${numbered}) echo ${passed} ;;
-  */runs\\?head_sha=${ran}\\&event=pull_request) echo true ;;
-  */runs\\?*) ${ran === "fail" ? "exit 1" : "echo false"} ;;
-  *) exit 1 ;;
-esac
-`, { mode: 0o755 });
-      return Bun.spawnSync([script, "owner/repo"], { cwd: master, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }).stdout.toString().trim();
+    sh("git", "add", "-A");
+    sh("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x", "--allow-empty");
+  };
+  const id = (...args: string[]) => sh(join(root, ".github/scripts/code-id.sh"), ...args);
+  try {
+    sh("git", "init", "-q");
+    const row = ["F", "new-slow-list"].join("-"); // whole, `bun run ids` would take it for a row of ours still to number
+    commit({
+      "packages/core/scripts/ids.ts": readFileSync(join(root, "packages/core/scripts/ids.ts"), "utf8"),
+      "docs/reviews/findings.md": `| F12 | x |\n| ${row} | x |\n`, "docs/DECISIONS.md": "- D1. x\n",
+      "a.ts": `list(); // ${row}\n`, "b.ts": "one(); // F12\n",
+    });
+    const pr = id("numbered");
+    expect(sh("git", "status", "--porcelain")).toBe(""); // the journeys then run on the code as it was
+    expect(id()).not.toBe(pr);
+    sh("bun", "packages/core/scripts/ids.ts"); // as `ship` does
+    commit({ "docs/more.md": "docs may differ" });
+    expect(readFileSync(join(repo, "a.ts"), "utf8")).toBe("list(); // F13\n");
+    expect(id()).toBe(pr);
+    const other = (what: string, files: Record<string, string>) => {
+      commit(files);
+      expect(`${what}: ${id() !== pr}`).toBe(`${what}: true`);
+      sh("git", "reset", "-q", "--hard", "HEAD^");
     };
-    expect(says({})).toBe("yes"); // only docs differ
-    const numbers = { "a.ts": "// F2400\nlist();\n" };
-    expect(says(numbers, { head: numbered })).toBe("yes"); // the numbers, pushed as it merged: the run before them passed
-    expect(says({ ...numbers, "b.ts": "two(); // F12\n" })).toBe("no"); // master had moved
-    expect(says({ ...numbers, "b.ts": "one(); // F13\n" })).toBe("no"); // another number is a change
-    expect(says({ "a.ts": "// F2400\n", "b.ts": "one(); // F12\nlist();\n" })).toBe("no"); // a line gone to another file
-    expect(says({ "c.ts": "" })).toBe("no"); // a new file, though empty
-    git(master, "rm", "-q", "c.ts");
-    expect(says({}, { ran: "none" })).toBe("no"); // merged without its checks
-    expect(says({}, { head: "" })).toBe("no"); // pushed straight to master
-    expect(says({}, { head: "fail" })).toBe("no");
-    expect(says({}, { ran: "fail" })).toBe("no");
+    other("a line", { "b.ts": "two(); // F12\n" });
+    other("another number", { "b.ts": "one(); // F14\n" });
+    other("the last newline", { "b.ts": "one(); // F12" });
+    other("an empty new file", { "c.ts": "" });
+    other("a line gone to another file", { "a.ts": "", "b.ts": "one(); // F12\nlist(); // F13\n" });
+    expect(id()).toBe(pr);
   } finally {
-    rmSync(dir, { recursive: true });
+    rmSync(repo, { recursive: true });
   }
+});
+
+test("a journey part leaves its mark last, only on a PR and only if it ran; master skips a part on that part's mark alone", () => {
+  const { jobs } = parse(readFileSync(join(import.meta.dir, "../../../.github/workflows/test.yml"), "utf8"));
+  const steps = jobs.e2e.steps as { id?: string; if?: string; run?: string; with?: { name?: string } }[];
+  const mark = steps.at(-1)!;
+  expect(mark).toMatchObject({ if: "steps.code.outputs.id", with: { name: "journeys-${{ steps.code.outputs.id }}-${{ matrix.shard }}" } });
+  expect(steps.find((s) => s.id === "code")!.if).toBe("github.event_name == 'pull_request' && steps.scope.outputs.skip != 'true'");
+  expect(steps.find((s) => s.id === "scope")!.run).toContain('mark="journeys-$(.github/scripts/code-id.sh)-${{ matrix.shard }}"');
 });
