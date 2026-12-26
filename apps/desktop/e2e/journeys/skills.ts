@@ -258,12 +258,11 @@ journey("Edit skill: the colours are one Tab stop, and ← → move and pick, as
   const dialog = page.getByRole("dialog", { name: "Edit skill Creativity" });
   const picked = () => dialog.locator(".swatch[aria-checked=true]").getAttribute("aria-label");
   await dialog.getByRole("radio", { name: "No color" }).focus();
-  // Held as a finger holds it: Radix picks on the focus its roving focus moves a tick later, while the key is down.
-  await page.keyboard.press("ArrowRight", { delay: 50 });
+  await page.keyboard.press("ArrowRight");
   await until("→ picks the next colour", async () => (await picked()) !== "No color");
   const second = await picked();
   if (!(await page.evaluate(() => document.activeElement?.getAttribute("aria-checked") === "true"))) throw new Error("focus did not move with the pick");
-  await page.keyboard.press("ArrowLeft", { delay: 50 });
+  await page.keyboard.press("ArrowLeft");
   await until("← goes back to No color", async () => (await picked()) === "No color");
   await page.keyboard.press("Tab");
   if (await page.evaluate(() => document.activeElement?.classList.contains("swatch"))) throw new Error(`Tab went to another swatch, not past the row (${second})`);
