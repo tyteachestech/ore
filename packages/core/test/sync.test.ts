@@ -569,10 +569,10 @@ describe("devices in step", () => {
     });
   }
 
-  test("F-new-long-push-forgotten: what the server took is saved while the next upload stalls, so a run cut off there doubles no line and brings nothing back", async () => {
+  test.each(["upload", "download"])("F-new-long-push-forgotten: what the server took is saved while the next %s stalls, so a run cut off there doubles no line and brings nothing back", async (next) => {
     const { remote } = standIn();
     const note = "items/a/notes.md";
-    const [mac] = await devices(1, remote, [{ "a.md": "a", [note]: "Notes\n", "z.md": "z" }]);
+    const [mac, phone] = await devices(2, remote, [{ "a.md": "a", [note]: "Notes\n", "z.md": "z" }, { "b.md": "new" }]);
     await sync(mac!.d);
     let saved = structuredClone(mac!.d.state);
     for (const path of ["b.md", "z.md"]) mac!.map.set(path, enc.encode("new"));
@@ -582,7 +582,17 @@ describe("devices in step", () => {
       let sent = 0, stalled = () => {};
       const stall = new Promise<void>((ok) => (stalled = ok));
       const checkpoint = () => { saved = structuredClone(mac!.d.state); };
-      const slow: Remote = { ...remote, put: (...put) => (++sent === 3 ? (stalled(), new Promise(() => {})) : remote.put(...put)) };
+      const never = () => (stalled(), new Promise<never>(() => {}));
+      const slow: Remote = {
+        ...remote,
+        changes: (since) => (sent ? never() : remote.changes(since)),
+        put: async (...put) => {
+          if (++sent === 3 && next === "upload") return never();
+          // The phone sends the third file first, so the server refuses this one and sync reads its log again.
+          if (sent === 3) await sync(phone!.d);
+          return remote.put(...put);
+        },
+      };
       void sync({ ...mac!.d, remote: slow, checkpoint });
       await stall;
       jest.advanceTimersByTime(10_000);

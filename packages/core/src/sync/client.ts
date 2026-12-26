@@ -227,7 +227,7 @@ export interface Device {
 const held = new WeakMap<Result, { ids: Set<string>; problem?: string }>();
 const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set() }).get(result)!;
 
-/** What the server took is saved this long after, even while the next upload stalls: an app closed part way would
+/** What the server took is saved this long after, even while the next call stalls: an app closed part way would
  *  forget it, and the next sync would double a line he added or bring back a file he deleted. Not after every file,
  *  since a big library's state is megabytes. */
 const SAVE_AFTER = 10_000;
@@ -248,24 +248,29 @@ export async function sync(device: Device): Promise<Result> {
     const listed = new Set(await device.files.list());
     if ((known.some((f) => f.path === SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => listed.has(f.path)))) throw new Error(LIBRARY_GONE);
   }
-  for (let round = 0; round < ROUNDS; round++) {
-    await pull(device, result);
-    // The next upload can replace the server's only current pointer to the other note. Keep it locally
-    // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
-    if (result.conflicts.some(notePath)) await device.checkpoint?.();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const again = await push(device, result, () => {
-      timer ??= setTimeout(async () => {
-        timer = undefined;
-        try {
-          await device.checkpoint?.();
-        } catch {
-          // The save at the end of the sync says why.
-        }
-      }, SAVE_AFTER);
-    }).finally(() => clearTimeout(timer));
-    if (!again) break;
-    if (round === ROUNDS - 1) result.pending = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const saveSoon = () => {
+    timer ??= setTimeout(async () => {
+      timer = undefined;
+      try {
+        await device.checkpoint?.();
+      } catch {
+        // The save at the end of the sync says why.
+      }
+    }, SAVE_AFTER);
+  };
+  try {
+    for (let round = 0; round < ROUNDS; round++) {
+      await pull(device, result);
+      // The next upload can replace the server's only current pointer to the other note. Keep it locally
+      // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
+      if (result.conflicts.some(notePath)) await device.checkpoint?.();
+      const again = await push(device, result, saveSoon);
+      if (!again) break;
+      if (round === ROUNDS - 1) result.pending = true;
+    }
+  } finally {
+    clearTimeout(timer);
   }
   // Show one actionable path at a time, alongside any server refusal.
   const problem = held.get(result)?.problem;
