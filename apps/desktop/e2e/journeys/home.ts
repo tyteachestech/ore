@@ -70,11 +70,10 @@ journey("Home: focus starts at Start review, returns there from a palette-opened
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), due: 0 } });
   });
+  // A launch with no numbers saved: on saved ones Start review shows, and takes the focus, until these land.
+  await page.addInitScript('localStorage.removeItem("ore.today")');
   let fallback;
   try {
-    await page.reload();
-    // This launch opens on the last numbers it read, with Start review, until these land; the next one on these.
-    await start.waitFor({ state: "detached" });
     await page.reload();
     await home.getByRole("button", { name: /Plan when you review|^After .* I review\.$/ }).waitFor();
     fallback = await focused();
@@ -95,6 +94,8 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), due: 1, skills: [{ skill: "missing-skill", due: 1 }] } });
   });
+  // A launch with no numbers saved, as in the journey above (F-new-week-dots-read-early).
+  await page.addInitScript('localStorage.removeItem("ore.today")');
   try {
     await page.reload();
     const plan = page.locator(".home").getByRole("button", { name: /Plan when you review|^After .* I review\.$/ });
