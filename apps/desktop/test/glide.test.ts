@@ -29,7 +29,7 @@ test("the glide's speeds and curve come from the motion tokens, and search resul
   expect(app).toContain("useGlide(listRef, lines, `${listView}|${openId}|${q ? byText.length : \"\"}`)");
 });
 
-test("a motion token reads the same however the build writes it: 300ms and .3s (F-new-motion-a-thousandth)", () => {
+test("a motion token reads the same however the build writes it: 300ms and .3s (F2413)", () => {
   // The release build's CSS minifier writes 300ms as .3s; read as 0.3 ms, every move timed in code was over at once.
   expect(["300ms", " 300ms", ".3s", "0.3s", "16ms", ""].map(cssMs)).toEqual([300, 300, 300, 300, 16, NaN]);
 });

@@ -718,7 +718,7 @@ journey("undo that fails, quiet step: a rename's failed ⌘Z stays on the histor
   await until("⌘Z again takes it back", async () => (await title()) === AGENTS);
 });
 
-journey("a side pane sliding shut never holds up the next press or key, and leaves nothing behind (D-new-everyday-motion)", async (page) => {
+journey("a side pane sliding shut never holds up the next press or key, and leaves nothing behind (D461)", async (page) => {
   // Long enough that no machine is slow enough to outlast it: only the next press or key ends a slide here.
   await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
   const moving = () => page.locator("[data-leaving]:visible").count();

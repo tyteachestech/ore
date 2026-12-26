@@ -256,7 +256,7 @@ One system, two moods (D185, Tyler's pick B "Glide" of three, 2026-11-10). The t
 | `--ease-spring` | `cubic-bezier(0.34, 1.4, 0.64, 1)` | moments only |
 
 - **Everyday** moves are quick and calm: `--t-1` to `--t-4` with `--ease-out`, never a bounce. A menu, a tab, a toast, a switch and a panel all belong here.
-- **What opens with the pointer grows or fades in** (D-new-everyday-motion): a menu, a sheet and its dimming, a page he goes to, what a caret unfolds. Each is a `@starting-style` gated on `:root:not([data-keys])`, never an animation: a pointer press takes `data-keys` off, and an animation it held back would play then, over a thing long open. Closing is at once.
+- **What opens with the pointer grows or fades in** (D461): a menu, a sheet and its dimming, a page he goes to, what a caret unfolds. Each is a `@starting-style` gated on `:root:not([data-keys])`, never an animation: a pointer press takes `data-keys` off, and an animation it held back would play then, over a thing long open. Closing is at once.
 - **A token read in code** goes through `motionMs` or `cssMs` (`glide.ts`): the release build writes `300ms` as `.3s`.
 - **Side panes slide** (the sidebar, the Reader's panel, the tutor): `morph` (`morph.ts`) wraps the change. The change lands at once, so a click or a key while it moves does what it always does; the pane slides from or off its edge, the page's words slide and never stretch, and a closed pane leaves as an inert picture of itself.
 - **A press** makes a standing button give to 0.96; a full-width row only lights.

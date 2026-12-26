@@ -23,7 +23,7 @@ export function glidePlan(before: Map<string, number>, after: Map<string, number
  *  when the view changed (`view`: the tab, skill and filter). */
 /** A motion token in ms, and the curve every everyday move uses (DESIGN.md "Motion"). */
 export const motionMs = (name: string, fallback: number) => cssMs(getComputedStyle(document.documentElement).getPropertyValue(name)) || fallback;
-/** A CSS time in ms: the release build writes 300ms as .3s (F-new-motion-a-thousandth). */
+/** A CSS time in ms: the release build writes 300ms as .3s (F2413). */
 export const cssMs = (time: string) => parseFloat(time) * (/\ds\s*$/.test(time) ? 1000 : 1);
 const ease = () => getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "ease-out";
 

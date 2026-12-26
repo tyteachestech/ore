@@ -513,7 +513,7 @@ img.thumb { filter: brightness(0.86); }
    at once (input-mode.ts sets data-keys). A submenu opens at hover speed, so it does not move;
    the iPhone's long-press menu has its own (menu-grow).
    Every entrance gated on data-keys is a @starting-style, never an animation: a pointer press takes data-keys off,
-   and an animation it was holding back would play then, on a thing long open (F-new-entrance-replays). */
+   and an animation it was holding back would play then, on a thing long open (F2412). */
 .popover[data-state] { transform-origin: var(--radix-popper-transform-origin); }
 .popover[data-state="open"] { transition: opacity var(--t-3) var(--ease-out), transform var(--t-3) var(--ease-out); }
 @starting-style { :root:not([data-keys]) .popover[data-state="open"]:not(.menu-sub, .phone .menu-list) { opacity: 0; transform: scale(0.96); } }
@@ -5234,7 +5234,7 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .phone .recap-choice { min-height: 44px; justify-content: center; }
 .phone .part-missed-source { min-height: 44px; }
 
-/* Everyday motion (D-new-everyday-motion). A page he goes to with the pointer fades up (moving it would carry its pinned buttons along);
+/* Everyday motion (D461). A page he goes to with the pointer fades up (moving it would carry its pinned buttons along);
    from the keyboard it is there at once. The window's colour crosses from one skill's to the next. */
 :root:not(.phone) :is(.review, .main > :is(.home, .skill-page, .list, .reader)) { transition: opacity var(--t-2) var(--ease-out); }
 @starting-style { :root:not([data-keys], .phone) :is(.review, .main > :is(.home, .skill-page, .list, .reader)) { opacity: 0.3; } }

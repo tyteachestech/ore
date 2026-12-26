@@ -24,7 +24,7 @@ test("what opens grows from its trigger, only for the pointer, and not under Red
   expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.popover\[data-state\] \{ transition: none !important; \} \}/);
 });
 
-test("no animation waits on data-keys: the first click after a key would play it on what is long open (F-new-entrance-replays)", () => {
+test("no animation waits on data-keys: the first click after a key would play it on what is long open (F2412)", () => {
   const held = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]*:not\(\[data-keys\][^{}]*)\{[^{}]*animation:/g)].map((m) => m[1]!.trim());
   expect(held).toEqual([]);
 });
