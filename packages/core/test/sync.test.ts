@@ -1,5 +1,5 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import fc from "fast-check";
 import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
@@ -569,6 +569,29 @@ describe("devices in step", () => {
     });
   }
 
+  test("F-new-long-push-forgotten: a long upload cut off with no word is remembered, so a file deleted next stays deleted", async () => {
+    const { remote } = standIn();
+    const [mac] = await devices(1, remote, [{ "a.md": "a", "b.md": "b", "c.md": "c" }]);
+    let clock = Date.now(), sent = 0;
+    const time = spyOn(Date, "now").mockImplementation(() => clock);
+    let saved = emptyState();
+    const checkpoint = () => { saved = structuredClone(mac!.d.state); };
+    const slow: Remote = { ...remote, put: (...put) => {
+      clock += 11_000;
+      if (++sent === 3) throw new Error("the app was closed");
+      return remote.put(...put);
+    } };
+    try {
+      await expect(sync({ ...mac!.d, remote: slow, checkpoint })).rejects.toThrow("the app was closed");
+    } finally {
+      time.mockRestore();
+    }
+    mac!.d.state = saved;
+    mac!.map.delete("a.md");
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({ "b.md": "b", "c.md": "c" });
+  });
+
   test("a shutdown before replacement leaves the original base for the next merge", async () => {
     const { remote } = standIn();
     const path = "items/a/notes.md";
@@ -1051,6 +1074,19 @@ describe("a library that lost its files", () => {
       const lib = await tempLibrary();
       const progress = (done: number, of: number) => {
         if (done === of - 1) renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
+      };
+      await expect(sync({ keys: phone!.d.keys, remote: server.remote, files: folderFiles(lib), state: emptyState(), progress })).rejects.toThrow(LIBRARY_GONE);
+      expect(deletes(server)).toBe(0);
+    });
+
+    test("F-new-same-files-folder-lost: a folder that goes during a first pull that found the same files here is never sent as deletes", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [start]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      for (const [path, text] of Object.entries(start)) await Bun.write(join(lib.root, path), text);
+      const progress = (done: number, of: number) => {
+        if (done === of) renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
       };
       await expect(sync({ keys: phone!.d.keys, remote: server.remote, files: folderFiles(lib), state: emptyState(), progress })).rejects.toThrow(LIBRARY_GONE);
       expect(deletes(server)).toBe(0);

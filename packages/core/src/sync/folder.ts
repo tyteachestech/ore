@@ -137,7 +137,10 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     read: async (p) => {
       const full = at(p);
       if (onDisk(p, () => unavailable(p, true))) throw new Away(p);
-      return onDisk(p, () => now(full));
+      const bytes = onDisk(p, () => now(full));
+      // A first pull that finds the same file here takes it as synced without a write.
+      if (bytes) had.add(p.split("/")[0]!);
+      return bytes;
     },
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {

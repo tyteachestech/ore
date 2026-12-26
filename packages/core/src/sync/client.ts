@@ -216,7 +216,7 @@ export interface Device {
   remote: Remote;
   files: Files;
   state: State;
-  /** Save a merge fingerprint before a replacement lands, or its conflicting version before uploading. */
+  /** Save a merge fingerprint before a replacement lands, its conflicting version before uploading, or a long push so far. */
   checkpoint?: () => Promise<void> | void;
   /** After each file a pull took: how many of how many. The state then already holds it (save it there, and a sync
    *  cut off after resumes from that file on). */
@@ -226,6 +226,10 @@ export interface Device {
 /** Files held back in this pull must not be sent back as edits or deletes. */
 const held = new WeakMap<Result, { ids: Set<string>; problem?: string }>();
 const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set() }).get(result)!;
+
+/** A long push saves what the server took this often: an app closed part way would forget it, and a file he deletes
+ *  next would come back. Not after every file, since a big library's state is megabytes. */
+const SAVE_AFTER = 10_000;
 
 /** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
 const ROUNDS = 5;
@@ -419,7 +423,7 @@ async function push(d: Device, result: Result): Promise<boolean> {
   const here = new Map<string, string>();
   for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
   const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
-  let again = false;
+  let again = false, saved = Date.now();
   for (const id of [...gone, ...here.keys()]) {
     if (heldBack(result).ids.has(id)) continue;
     const path = here.get(id);
@@ -458,6 +462,10 @@ async function push(d: Device, result: Result): Promise<boolean> {
       // Its own write, next in the log: nothing lies between, so the next pull needn't fetch it back, and the live
       // line's news of it is no news here (live.ts).
       if (res.entry.seq === d.state.seq + 1) d.state.seq = res.entry.seq;
+      if (Date.now() - saved >= SAVE_AFTER) {
+        await d.checkpoint?.();
+        saved = Date.now();
+      }
     } else if ("current" in res) {
       await take(d, res.current, result);
       again = true;

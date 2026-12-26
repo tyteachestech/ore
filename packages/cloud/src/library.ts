@@ -126,14 +126,15 @@ export function library(db: Sql, blobs: Blobs, opts: { room?: number; history?: 
         if (!was?.blob && all.files >= files) return { ok: false, refused: OVER_FILES };
         return null;
       };
-      if (spent() >= writes) return { ok: false, refused: OVER_WRITES, wait: true };
+      const n = spent();
+      if (n >= writes) return { ok: false, refused: OVER_WRITES, wait: true };
       const early = check();
       if (early) return early;
       // A delete of what isn't there is already done.
       const was = current(id);
       if (!sealed && !was?.blob) return { ok: true, entry: was ?? { seq: 0, id, version: 0, blob: null, size: 0 } };
       // Counted before the bytes go, so writes sent at once can't all pass.
-      db.run("INSERT OR REPLACE INTO sync_hour (one, at, n) VALUES (1, ?, ?)", hour(), spent() + 1);
+      db.run("INSERT OR REPLACE INTO sync_hour (one, at, n) VALUES (1, ?, ?)", hour(), n + 1);
       // The bytes go first; the log takes them only if nobody wrote this file meanwhile (a Durable Object lets
       // other requests in while it waits on R2), all in one step with no wait in it.
       const blob = sealed ? name() : null;
