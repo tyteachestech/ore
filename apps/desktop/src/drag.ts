@@ -1,5 +1,6 @@
-import { PointerSensor, type CollisionDetection, type PointerSensorOptions } from "@dnd-kit/core";
+import { PointerSensor, type CollisionDetection, type PointerSensorOptions, type PointerSensorProps } from "@dnd-kit/core";
 import type { PointerEvent } from "react";
+import { flushSync } from "react-dom";
 
 /** A row that drags, except from what sits on it: a press on a `data-no-drag` control, or in a popover
  *  opened from the row (a portal, but its presses still bubble up the React tree to the row). The press must
@@ -16,6 +17,21 @@ export class RowSensor extends PointerSensor {
       },
     },
   ];
+
+  /** Where he lets go is where it lands: the last move is drawn before the drop is read. On a busy Mac, or let go
+   *  quickly, the drop was read from an earlier move, and the row went back. */
+  constructor(props: PointerSensorProps) {
+    let last: Parameters<typeof props.onMove>[0] | undefined;
+    super({
+      ...props,
+      onMove: (at) => props.onMove((last = at)),
+      onEnd: () => {
+        // Twice: dnd-kit finds the row under the pointer with the first, and reads it for the drop with the second.
+        if (last) for (let i = 0; i < 2; i++) flushSync(() => props.onMove(last!));
+        props.onEnd();
+      },
+    });
+  }
 }
 
 /** A sortable list's drop target, only while the pointer is over the list: let go anywhere else (the page beside
