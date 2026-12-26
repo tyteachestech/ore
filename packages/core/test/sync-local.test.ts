@@ -459,6 +459,10 @@ test("a Mac's restart, which gives its disk another number, never stops Ore Sync
   writeFileSync(join(local, ".ore/library-id"), "another library");
   expect(() => ore("status")).toThrow(/verified local library/);
   writeFileSync(join(local, ".ore/library-id"), JSON.parse(settled).id);
+  // An id lost from the folder comes back as the same one, so a receipt that can't be written still agrees.
+  rmSync(join(local, ".ore/library-id"));
+  expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
+  expect(readFileSync(join(local, ".ore/library-id"), "utf8")).toBe(JSON.parse(settled).id);
   // A crash just after the switch: the next sync finishes the move, id and all.
   rmSync(join(local, ".ore/library-id"));
   writeFileSync(receipt, JSON.stringify({ before: "1:2:3", pending: identityOf(root), local, directory: identityOf(local) }));

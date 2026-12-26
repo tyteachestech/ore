@@ -37,7 +37,9 @@ export function syncTeller(device: string, say: SyncSay) {
     if (r instanceof Error) {
       // Offline is ordinary and loses nothing: no toast, and Settings › Ore Cloud says it (D422).
       if (OFFLINE.test(r.message)) return;
-      if (!failed.has(r.message)) (failed.add(r.message), say(`Ore Sync couldn’t sync: ${r.message}`, "error"));
+      // One failure to write names another temporary file each time.
+      const kind = r.message.replace(/'[^']*'/g, "");
+      if (!failed.has(kind)) (failed.add(kind), say(`Ore Sync couldn’t sync: ${r.message}`, "error"));
       return;
     }
     failed.clear();

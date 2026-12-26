@@ -53,8 +53,9 @@ function adopt(root: string, receipt: string) {
     const saved = JSON.parse(readFileSync(receipt, "utf8"));
     // Never through an .ore that is a link: sync refuses that library, and the id would land outside it.
     if (saved.before || linkedFolder(root, receipt) !== "local" || !lstatSync(dirname(idFile(saved.local))).isDirectory()) return;
-    const id = idOf(saved.local) ?? crypto.randomUUID();
-    if (saved.id === id && same(saved.local, saved.directory)) return;
+    const own = idOf(saved.local);
+    if (own && own === saved.id && same(saved.local, saved.directory)) return;
+    const id = own ?? saved.id ?? crypto.randomUUID();
     writeAtomic(idFile(saved.local), id);
     writeAtomic(receipt, JSON.stringify({ local: saved.local, directory: identity(saved.local), id }));
   } catch { /* no receipt, or nothing to prove */ }
