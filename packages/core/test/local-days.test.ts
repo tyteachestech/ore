@@ -6,7 +6,7 @@ import { openIndex, syncIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { appendReview, appendUndo, lineId, readReviews, reviewLogFiles, type FsrsState, type Review } from "../src/reviews.ts";
 import { emptyState, nextState, replay, retrievability, zoneOf } from "../src/scheduler.ts";
-import { recordReview } from "../src/study.ts";
+import { dueQueue, recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // F1369 (D419): the days between two reviews are counted on his clock, as every other day in
@@ -168,4 +168,14 @@ test("an exercise missed last night has lost most of its chance of recall by the
   const morning = new Date("2026-12-11T15:00:00Z"); // 7:00 his time
   expect(retrievability(missed("2026-12-11T04:30:00Z"), morning, 0.9)).toBeLessThan(0.8); // 20:30 the evening before
   expect(retrievability(missed("2026-12-11T14:00:00Z"), morning, 0.9)).toBe(1); // the same morning
+});
+
+test("an exercise rated just after midnight on the 25-hour day the clocks go back is due the next day, not again that day", async () => {
+  const { lib, card } = await exercise();
+  const rated = at("America/Los_Angeles", "2026-11-01T00:15:00");
+  const { due_next } = await recordReview(lib, card, { rating: 2, confidence: 2, now: rated });
+  expect(new Date(due_next)).toEqual(new Date("2026-11-01T23:15:00"));
+  const due = (when: string) => dueQueue(lib, new Date(when)).map((e) => e.id);
+  expect(due("2026-11-01T00:16:00")).toEqual([]);
+  expect(due("2026-11-02T00:01:00")).toEqual([card]);
 });
