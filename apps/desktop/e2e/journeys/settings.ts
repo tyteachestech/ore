@@ -520,9 +520,13 @@ journey("Settings: a Model menu opened before the models have come keeps the key
     await page.keyboard.press("Meta+Comma");
     await settings.getByRole("tab", { name: "AI" }).click();
     const model = settings.getByRole("button", { name: "Model", exact: true });
-    await model.click();
+    // Pressed a moment long, as every press is on a busy machine: letting go where he pressed never picks the row that
+    // came up under the pointer, which shut the menu at once (F2378).
+    await model.click({ delay: 400 });
     const menu = page.getByRole("menu");
     await menu.waitFor();
+    await page.waitForTimeout(200);
+    if (!(await menu.count())) throw new Error("letting go of the press shut the menu");
     const before = await menu.getByRole("menuitemradio").count();
     await until("the saved pick has the keys", () => page.evaluate(() => document.activeElement?.getAttribute("role") === "menuitemradio"));
     await page.evaluate(() => void ((window as unknown as { __row?: Element | null }).__row = document.activeElement));

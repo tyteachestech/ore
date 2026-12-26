@@ -44,6 +44,26 @@ test("Bold Text turned on in the Settings app shows in Ore once it is back, not 
   expect({ timers: running.size, askedAfterStop: asked - before }).toEqual({ timers: 0, askedAfterStop: 0 });
 });
 
+test("on Auto the page follows a light/dark switch made with Ore open within two seconds (F410)", async () => {
+  const doc = Object.assign(new EventTarget(), { visibilityState: "visible", documentElement: { dataset: {}, style: { setProperty() {} } } });
+  const was = (globalThis as any).document;
+  (globalThis as any).document = doc;
+  try {
+    const { followAppearance } = await import("../src/phone/appearance");
+    jest.useFakeTimers();
+    let asked = 0;
+    const stop = followAppearance((async (cmd: string) => (cmd === "system_dark" && asked++, Promise.reject())) as never, true);
+    jest.advanceTimersByTime(2000); // Control Center, or sunset: Ore never leaves the screen
+    expect(asked).toBe(2);
+    doc.visibilityState = "hidden";
+    jest.advanceTimersByTime(20_000);
+    expect(asked).toBe(2); // nothing to follow while it is out of sight
+    stop();
+  } finally {
+    (globalThis as any).document = was;
+  }
+});
+
 test("every Geist weight has a heavier face to step up to, so a bold title gets bolder too", () => {
   const faces = [...readFileSync(new URL("../src/retro.css", import.meta.url), "utf8").matchAll(/@font-face \{ font-family: "Geist"; src: url\("([^"]+)"\)[^}]*font-weight: (\d+)(?: (\d+))?;/g)].map((m) => ({ file: m[1], lo: Number(m[2]), hi: Number(m[3] ?? m[2]) }));
   const face = (w: number) => faces.find((f) => w >= f.lo && w <= f.hi)?.file;

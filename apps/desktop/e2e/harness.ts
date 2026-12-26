@@ -990,6 +990,17 @@ export async function phoneReaderReady(page: Page) {
   await page.locator(".phone-reader .reader-scroll[data-whole]").waitFor();
 }
 
+/** One touch event at a point, and on the lift the click a browser may send there. */
+export const finger = (page: Page, type: string, x: number, y: number) =>
+  page.evaluate(([type, x, y]) => {
+    const el = document.elementFromPoint(x as number, y as number)!;
+    const t = { clientX: x, clientY: y, target: el, identifier: 1 };
+    const e = new Event(type as string, { bubbles: true, cancelable: true });
+    Object.assign(e, { touches: type === "touchend" ? [] : [t], changedTouches: [t] });
+    el.dispatchEvent(e);
+    if (type === "touchend") document.elementFromPoint(x as number, y as number)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x as number, clientY: y as number }));
+  }, [type, x, y] as const);
+
 /** A finger held still on the middle of the target for `ms`, then lifted, with the few points of drift a real
  *  finger makes (Playwright's touchscreen only taps). Touch events built in the page, then the click a browser may
  *  send on the lift, at that point: on whatever opened under the finger. */
@@ -1002,15 +1013,7 @@ export async function press(page: Page, target: Locator, ms = 650) {
     b = now;
   }
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-  const send = (type: string, dx: number) =>
-    page.evaluate(([type, x, y]) => {
-      const el = document.elementFromPoint(x as number, y as number)!;
-      const t = { clientX: x, clientY: y, target: el, identifier: 1 };
-      const e = new Event(type as string, { bubbles: true, cancelable: true });
-      Object.assign(e, { touches: type === "touchend" ? [] : [t], changedTouches: [t] });
-      el.dispatchEvent(e);
-      if (type === "touchend") document.elementFromPoint(x as number, y as number)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x as number, clientY: y as number }));
-    }, [type, x + dx, y] as const);
+  const send = (type: string, dx: number) => finger(page, type, x + dx, y);
   await send("touchstart", 0);
   for (let i = 0; i < ms / 100; i++) (await Bun.sleep(100), await send("touchmove", i % 2 ? 2 : 0));
   await send("touchend", 0);

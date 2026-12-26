@@ -1,6 +1,7 @@
-import { type Page, type Route } from "playwright";
+import { type Locator, type Page, type Route } from "playwright";
 import { join } from "node:path";
 import { ownClock, atRest, slid, AGENTS, fits44, journey, keyboardUp, PHONE_LIB, phoneSource, phoneWith, press, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
+import { MAX_TYPE } from "../../src/phone/dynamic-type";
 
 journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
   // A first launch: later ones open on the last numbers Today read. The goal is held until the check is made: 1.8 s
@@ -1398,4 +1399,27 @@ journey("phone: at the largest text a skill's Questions tabs hold their names on
   }));
   if (out.length) throw new Error(`a tab's name runs ${out.join(", ")} px out of its tab`);
   await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
+}, "phone");
+
+journey("phone: a skill's name being renamed keeps its size and place (F2375)", async (page) => {
+  // The phone's 16 px floor for fields (no zoom on focus) shrank the 34 px name to 16 as he renamed it.
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  const name = page.locator(".phone-full .skill-name button");
+  await name.waitFor();
+  await slid(page);
+  const size = (of: Locator) => of.evaluate((el) => getComputedStyle(el).fontSize);
+  const goalAt = () => page.locator(".phone-full .skill-goal").evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const field = page.locator(".phone-full .skill-name input");
+  for (const t of [1, MAX_TYPE]) {
+    await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
+    const [was, at] = [await size(name), await goalAt()];
+    await tap(page, name);
+    await field.waitFor();
+    if ((await size(field)) !== was) throw new Error(`the skill's name is ${was}; renamed, it is typed at ${await size(field)}`);
+    if ((await goalAt()) !== at) throw new Error(`at text ×${t.toFixed(2)} renaming moved the line under the name from ${at} to ${await goalAt()}`);
+    await fits44(page, ".phone-full .skill-name input", "the skill's name being renamed");
+    await page.keyboard.press("Escape");
+    await name.waitFor();
+  }
 }, "phone");
