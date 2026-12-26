@@ -48,7 +48,7 @@ function setUp(scrolls: "page" | "list") {
   };
 }
 
-test("a source archived while it is open: back on the list, no row slides (F-new-list-back-jumps)", () => {
+test("a source archived while it is open: back on the list, no row slides (F2481)", () => {
   const t = setUp("list");
   t.draw(["a", "b", "c", "d"]);
   t.scrollTo(120);
@@ -62,7 +62,7 @@ test("a source archived while it is open: back on the list, no row slides (F-new
   t.done();
 });
 
-test("a skill page, whose page scrolls and not the list: a source leaving near its end leaves the rows under it still (F-new-skill-page-end)", () => {
+test("a skill page, whose page scrolls and not the list: a source leaving near its end leaves the rows under it still (F2482)", () => {
   const t = setUp("page");
   t.draw(["a", "b", "c"]);
   t.scrollTo(72);
