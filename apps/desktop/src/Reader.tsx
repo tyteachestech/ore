@@ -3119,7 +3119,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return () => window.removeEventListener("keydown", onKey, true);
   }, [popup, p.blocked]);
 
-  useEffect(() => {
+  // With the change that shows, not after it is drawn: Esc on a fresh Explain still met the keys from before it, and left the source.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (p.blocked || closedBook) return;
       const t = e.target as HTMLElement;
