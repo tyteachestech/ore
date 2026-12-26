@@ -107,6 +107,19 @@ test("No idea after Sure is never told he was sure (F2431)", async () => {
   });
 });
 
+test("No idea in Finish shows the key points as missed at once and asks no AI (F2315)", async () => {
+  const doc = { id: "finish-no-idea", title: "Plants", body: "Water moves up.", skills: [], prequestions: [question("How does water climb?")] } as unknown as Doc;
+  const asked: string[] = [];
+  const ore = (args: string[]) => (asked.push(args[0]!), { ...question("How does water climb?"), after: "no idea" });
+  await finish(doc, ore, async ({ at, click }) => {
+    await click("Skip to questions");
+    await click("No idea");
+    expect(at.textContent).toContain("Not yet. Here’s where it is");
+    expect(at.querySelectorAll(".quiz-points .missed")).toHaveLength(1);
+    expect(asked).not.toContain("check");
+  });
+});
+
 test("a check that fails after he has gone on is not the next question's failure (F2432)", async () => {
   const qs = [question("How does water climb?"), question("What pulls it?")];
   const doc = { id: "finish-check-earlier", title: "Plants", body: "Water moves up.", skills: [], prequestions: qs } as unknown as Doc;
