@@ -458,7 +458,7 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
     await page.keyboard.press("k");
     await until("K in the post opens the one before", async () => (await open.innerText().catch(() => "")).includes(titles[0]!));
     await until("a post read meanwhile stays in the list", async () => (await page.locator(".feed-col .row.post").filter({ hasText: titles[1] }).count()) === 1);
-    // In a small window with the note open the list gives way: the post had 0 px at 720 (F2420).
+    // In a small window with the note open the list gives way: the post had 0 px at 720 (F-new-feed-post-room).
     const size = page.viewportSize()!;
     await page.setViewportSize({ width: 720, height: size.height });
     const text = () => page.locator(".feed-read .doc").evaluate((e) => e.getBoundingClientRect().width).catch(() => 0);
