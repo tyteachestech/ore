@@ -207,24 +207,24 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
     // else the box keeps only what didn't go in: the rest is already added, and a retry mustn't add it twice.
     const stands = what === list ? failed.length === what.length : !!value.trim();
     const rest = stands ? value : failed.map(entryText).join("\n");
-    /** Closed while it ran: what didn't go in is back in the box, at the next open or after what he left since. */
-    const late = (why: string) => {
-      if (rest.trim()) left[box].push({ value: rest, pasted: stands ? pasted : null, picked, files });
-      notify(why, "error");
+    /** Closed while it ran: what didn't go in, failed or cancelled, is back in the box, at the next open or after what
+     *  he left since. */
+    const late = () => {
+      if (failed.length && rest.trim()) left[box].push({ value: rest, pasted: stands ? pasted : null, picked, files });
+      if (failure) notify(failure, "error");
     };
-    if (!open.current) return failure ? late(failure) : undefined;
+    if (!open.current) return late();
     // ↵ before the preview knew the link is a feed itself, which can't be added as a source: follow it (D107).
     // Still busy while it looks, so nothing else starts meanwhile.
     const link = what.length === 1 && what[0]!.kind === "link" ? what[0]!.url : null;
-    if (failure && !cancelled && link && (await ore<FoundFeed>("feed", "find", link).catch(() => null))?.url === link) return open.current ? follow(link) : late(failure);
-    if (!open.current) return late(failure ?? "");
+    if (failure && !cancelled && link && (await ore<FoundFeed>("feed", "find", link).catch(() => null))?.url === link) return open.current ? follow(link) : late();
+    if (!open.current) return late();
     setBusy(false);
     ref.current?.focus(); // the button he pressed was disabled while it ran, and took the keys with it
-    // Cancelled from the toast: the box stays with what didn't go in, to fix or add again.
-    if (cancelled && !failure) return failed.length ? setValue(failed.map(entryText).join("\n")) : close();
-    if (!failure) return close();
+    if (!failure && !failed.length) return close();
+    // Cancelled from the toast too: the box stays with what didn't go in, to fix or add again.
     if (!stands) setValue(rest);
-    setError(failed.length < what.length ? `Added ${what.length - failed.length} of ${what.length}. ${failure}` : failure);
+    if (failure) setError(failed.length < what.length ? `Added ${what.length - failed.length} of ${what.length}. ${failure}` : failure);
   };
 
   /** ↵, or a click on the foot's Add: follows a feed's own link, else adds what is in the box (or the copied one). */

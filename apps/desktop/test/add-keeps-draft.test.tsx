@@ -93,6 +93,34 @@ test("an add that fails after he closed the box is back in it at the next open",
   }
 });
 
+test("a Browser tab he cancels leaves what he typed in the box", async () => {
+  const t = await addBox();
+  try {
+    await t.type("A note of mine");
+    await t.click(t.button("Browser tab"));
+    await t.end({ failed: [{ kind: "tab" }], cancelled: true });
+    expect(t.field()!.value).toBe("A note of mine");
+  } finally {
+    await t.close();
+  }
+});
+
+test("an add he cancels after closing the box is back in it at the next open", async () => {
+  const t = await addBox();
+  try {
+    await t.type("https://example.com/a");
+    await t.press("Enter");
+    await t.press("Escape");
+    await t.end({ failed: [{ kind: "link", url: "https://example.com/a" }], cancelled: true });
+    await t.reopen();
+    expect(t.field()!.value).toBe("https://example.com/a");
+    await t.type("");
+    await t.press("Escape");
+  } finally {
+    await t.close();
+  }
+});
+
 const refused = (url: string) => ({ failure: "Couldn't reach example.com.", failed: [{ kind: "link", url }] as Entry[] });
 
 test("adds that fail after he closed the box come back one at a time, after what he left there since", async () => {

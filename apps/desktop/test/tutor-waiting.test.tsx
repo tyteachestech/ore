@@ -173,6 +173,25 @@ test("a reply failing in a chat he left leaves the message waiting in this one",
   }
 });
 
+test("a message waiting in a chat he left stays kept when that chat can't be read as its reply lands", async () => {
+  const t = await tutor();
+  try {
+    await t.ask("A");
+    const id = t.chat.current!.id;
+    await t.queue("B");
+    await t.fresh();
+    t.lose("The library is locked");
+    await t.land("A");
+    t.lose(null);
+    expect(t.sent.map((s) => s.message)).toEqual(["A"]);
+    await t.restart();
+    await t.open(id);
+    expect(t.chat.turns.map((x) => x.message)).toEqual(["A", "B"]);
+  } finally {
+    await t.close();
+  }
+});
+
 test("two waiting messages that join keep the words each was asked about", async () => {
   const t = await tutor();
   try {

@@ -330,8 +330,6 @@ export function useTutorChat(notify: Notify) {
         setDraft(({ queued: _q, ...d }) => d);
         ask(q.turn, q.page, q.id);
       } else if (away && metaNow.current?.id !== chat) {
-        parked.delete(chat);
-        keepWaiting();
         sendAway(chat, away);
       }
     } catch (e) {
@@ -361,10 +359,14 @@ export function useTutorChat(notify: Notify) {
     await oreWith(JSON.stringify({ ...c, carry, turns: [...c.turns, t] }), "chat", "--set", "--merge");
     return { t, before: c.turns };
   };
-  /** Sends it there: its reply lands in the file too. */
+  /** Sends it there: its reply lands in the file too. It stays kept until it is in that file, and goes back with him
+   *  if he opens the chat first. */
   const sendAway = (chat: string, q: Queued) =>
     void write(async () => {
+      if (parked.get(chat) !== q) return;
       const added = await addAway(chat, q);
+      parked.delete(chat);
+      keepWaiting();
       if (added) void run(added.t, added.before, chat);
     });
   /** Adds his message to the thread and asks. `page` is the page's own context beyond the @s (the skill page
