@@ -27,8 +27,9 @@ export type Put =
   | { ok: true; entry: Entry }
   /** Another device wrote first: `current` is the server's newest version, to merge with. */
   | { ok: false; current: Entry }
-  /** The server won't keep it (the library is over its room): said in words to show. */
-  | { ok: false; refused: string };
+  /** The server won't keep it (the library is over its room): said in words to show. `wait`: nor anything else for
+   *  now (past an hour's writes), so the push stops until a later sync. */
+  | { ok: false; refused: string; wait?: true };
 
 export class SyncError extends Error {
   constructor(
@@ -215,7 +216,7 @@ export interface Device {
   remote: Remote;
   files: Files;
   state: State;
-  /** Save a merge fingerprint before a replacement lands, or its conflicting version before uploading. */
+  /** Save a merge fingerprint before a replacement lands, its conflicting version before uploading, or a long push so far. */
   checkpoint?: () => Promise<void> | void;
   /** After each file a pull took: how many of how many. The state then already holds it (save it there, and a sync
    *  cut off after resumes from that file on). */
@@ -225,6 +226,11 @@ export interface Device {
 /** Files held back in this pull must not be sent back as edits or deletes. */
 const held = new WeakMap<Result, { ids: Set<string>; problem?: string }>();
 const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set() }).get(result)!;
+
+/** What the server took is saved this long after, even while the next call stalls: an app closed part way would
+ *  forget it, and the next sync would double a line he added or bring back a file he deleted. Not after every file,
+ *  since a big library's state is megabytes. */
+const SAVE_AFTER = 10_000;
 
 /** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
 const ROUNDS = 5;
@@ -242,14 +248,31 @@ export async function sync(device: Device): Promise<Result> {
     const listed = new Set(await device.files.list());
     if ((known.some((f) => f.path === SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => listed.has(f.path)))) throw new Error(LIBRARY_GONE);
   }
-  for (let round = 0; round < ROUNDS; round++) {
-    await pull(device, result);
-    // The next upload can replace the server's only current pointer to the other note. Keep it locally
-    // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
-    if (result.conflicts.some(notePath)) await device.checkpoint?.();
-    const again = await push(device, result);
-    if (!again) break;
-    if (round === ROUNDS - 1) result.pending = true;
+  let timer: ReturnType<typeof setTimeout> | undefined, over = false;
+  const saveSoon = () => {
+    if (!over) timer ??= setTimeout(async () => {
+      timer = undefined;
+      try {
+        await device.checkpoint?.();
+      } catch {
+        // Tried again; the save at the end of the sync says why.
+        saveSoon();
+      }
+    }, SAVE_AFTER);
+  };
+  try {
+    for (let round = 0; round < ROUNDS; round++) {
+      await pull(device, result);
+      // The next upload can replace the server's only current pointer to the other note. Keep it locally
+      // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
+      if (result.conflicts.some(notePath)) await device.checkpoint?.();
+      const again = await push(device, result, saveSoon);
+      if (!again) break;
+      if (round === ROUNDS - 1) result.pending = true;
+    }
+  } finally {
+    over = true;
+    clearTimeout(timer);
   }
   // Show one actionable path at a time, alongside any server refusal.
   const problem = held.get(result)?.problem;
@@ -414,7 +437,7 @@ async function put(d: Device, path: string, bytes: Uint8Array | null, before: Ui
 /** Sends every file that changed here since it last synced, deletes first, so one the server refuses for room
  *  never holds back the rest. False when all went (or were refused); true when another device won a race and its
  *  version was merged here, to send again. */
-async function push(d: Device, result: Result): Promise<boolean> {
+async function push(d: Device, result: Result, saveSoon: () => void): Promise<boolean> {
   const here = new Map<string, string>();
   for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
   const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
@@ -457,10 +480,14 @@ async function push(d: Device, result: Result): Promise<boolean> {
       // Its own write, next in the log: nothing lies between, so the next pull needn't fetch it back, and the live
       // line's news of it is no news here (live.ts).
       if (res.entry.seq === d.state.seq + 1) d.state.seq = res.entry.seq;
+      saveSoon();
     } else if ("current" in res) {
       await take(d, res.current, result);
       again = true;
-    } else result.refused = res.refused;
+    } else {
+      result.refused = res.refused;
+      if (res.wait) return false;
+    }
   }
   return again;
 }

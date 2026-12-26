@@ -5,7 +5,7 @@ import { emptyState, sync, type Device, type Files } from "@ore/core/sync/client
 import { fileId, keysFrom, newLibraryKey, seal } from "@ore/core/sync/crypto";
 import { httpRemote } from "@ore/core/sync/http";
 import type { Sync } from "../src/handler.ts";
-import { GONE, KEEP_DAYS, library, MAX_FILE, OVER_ROOM, syncRoute, TOO_BIG, type Blobs, type Library } from "../src/library.ts";
+import { FILES, GONE, KEEP_DAYS, library, MAX_FILE, OVER_FILES, OVER_ROOM, OVER_ROWS, OVER_WRITES, syncRoute, TOO_BIG, WRITES, type Blobs, type Library } from "../src/library.ts";
 import { makeHandler } from "../src/server.ts";
 import { sqlite } from "../src/sqlite.ts";
 import { testAuth } from "./apple.ts";
@@ -20,7 +20,7 @@ function memBlobs() {
 }
 
 /** Each person's library on its own database, as each gets a Durable Object of its own on Cloudflare. */
-function memSync(opts: { room?: number; history?: number; now?: () => number } = {}) {
+function memSync(opts: Parameters<typeof library>[2] = {}) {
   const libs = new Map<string, { lib: Library; map: Map<string, Uint8Array> }>();
   const of = (person: string) => {
     if (!libs.has(person)) {
@@ -39,7 +39,7 @@ function memFiles(start: Record<string, string> = {}) {
   return { files, map };
 }
 
-async function setup(opts: { room?: number; history?: number; now?: () => number } = {}) {
+async function setup(opts: Parameters<typeof library>[2] = {}) {
   const { auth, as } = testAuth();
   const store = memSync(opts);
   const handle = makeHandler(auth, undefined, undefined, undefined, store.s);
@@ -113,6 +113,66 @@ describe("Ore Sync's routes", () => {
     const phone = t.device();
     await sync(phone.d);
     expect([...phone.map.keys()]).toEqual(["a.md"]);
+  });
+
+  // F1386: an account can't fill its library's database with files or spend writes without end. Tyler's library
+  // (about 1,000 sources) syncs a few thousand files, far under both.
+  test("F1386: past its count of files or an hour's writes a change is refused in words, waits on the device and goes later", async () => {
+    expect(FILES).toBeGreaterThanOrEqual(100_000);
+    expect(WRITES).toBeGreaterThanOrEqual(20_000);
+    let clock = 1_000_000;
+    const t = await setup({ files: 3, writes: 5, now: () => clock });
+    const mac = t.device({ "a.md": "a", "b.md": "b", "c.md": "c" });
+    expect((await sync(mac.d)).refused).toBeUndefined();
+    mac.map.set("d.md", enc.encode("d"));
+    expect((await sync(mac.d)).refused).toBe(OVER_FILES);
+    // An edit or a delete of a file it holds still goes.
+    mac.map.set("a.md", enc.encode("a2"));
+    mac.map.delete("b.md");
+    mac.map.delete("d.md");
+    expect((await sync(mac.d)).refused).toBeUndefined();
+    // Five writes in this hour: the push stops at the next, which waits for the next hour.
+    mac.map.set("c.md", enc.encode("c2"));
+    mac.map.set("a.md", enc.encode("a3"));
+    let asked = 0;
+    const put = mac.d.remote.put;
+    mac.d.remote.put = (...a) => (asked++, put(...a));
+    expect((await sync(mac.d)).refused).toBe(OVER_WRITES);
+    expect(asked).toBe(1);
+    clock += 3600;
+    // A delete made room: a new file fits again.
+    mac.map.set("e.md", enc.encode("e"));
+    expect((await sync(mac.d)).refused).toBeUndefined();
+    // One deleted and made again is a new file too.
+    mac.map.set("b.md", enc.encode("b2"));
+    expect((await sync(mac.d)).refused).toBe(OVER_FILES);
+    const phone = t.device();
+    await sync(phone.d);
+    expect([...phone.map.keys()].sort()).toEqual(["a.md", "c.md", "e.md"]);
+    expect(dec.decode(phone.map.get("c.md")!)).toBe("c2");
+  });
+
+  test("F1386: the hour's writes hold through a restart, and writes sent at once can't all pass", async () => {
+    const { map, blobs } = memBlobs();
+    const db = sqlite(":memory:");
+    const opts = { writes: 2, now: () => 1_000_000 };
+    const ids = ["a", "b", "c"].map((c) => c.repeat(43));
+    const sent = await Promise.all(ids.map((id) => library(db, blobs, opts).put(id, 0, new Uint8Array(40))));
+    expect(sent.map((r) => (r.ok ? "taken" : "refused" in r && r.refused))).toEqual(["taken", "taken", OVER_WRITES]);
+    expect(map.size).toBe(2);
+    expect(await library(db, blobs, opts).put(ids[0]!, 1, null)).toEqual({ ok: false, refused: OVER_WRITES, wait: true });
+  });
+
+  test("F1386: deleted files' rows end at twice the files a library may hold", async () => {
+    const lib = library(sqlite(":memory:"), memBlobs().blobs, { files: 1 });
+    const [a, b, c] = ["a", "b", "c"].map((x) => x.repeat(43)) as [string, string, string];
+    for (const id of [a, b]) {
+      expect((await lib.put(id, 0, new Uint8Array(40))).ok).toBe(true);
+      expect((await lib.put(id, 1, null)).ok).toBe(true);
+    }
+    expect(await lib.put(c, 0, new Uint8Array(40))).toEqual({ ok: false, refused: OVER_ROWS });
+    // A file it knew before can still come back.
+    expect((await lib.put(a, 2, new Uint8Array(40))).ok).toBe(true);
   });
 
   test("two writes of one file racing: the log takes one, the other is told to merge, and no orphan blob is left", async () => {
