@@ -281,23 +281,6 @@ export function useFocusWhileMounted(ref: RefObject<HTMLElement | null>, fallbac
   }, [ref, prev, on, take]);
 }
 
-/** Esc closes a sheet from any control in it, and from the body: Radix hands focus back a tick after a picker
- *  unmounts, so an Esc in that tick lands on the body. One from inside a popover (its portal sits outside the
- *  sheet) is Radix's, which closes the popover. */
-export function useEscCloses(ref: RefObject<HTMLElement | null>, onClose: () => void): void {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const panel = ref.current;
-      const t = e.target as Node | null;
-      if (e.key !== "Escape" || e.isComposing || e.keyCode === 229 || e.defaultPrevented || !panel || !(t === document.body || panel.contains(t))) return;
-      e.preventDefault();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [ref, onClose]);
-}
-
 /** Can take focus and be seen: on the page, laid out, not disabled, hidden or inert. */
 export const usable = (el: Element | null | undefined): el is HTMLElement =>
   el instanceof HTMLElement && el.isConnected && el.getClientRects().length > 0 && !el.matches(":disabled") && !el.closest("[hidden], [inert]");

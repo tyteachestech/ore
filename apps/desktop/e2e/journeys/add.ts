@@ -223,6 +223,14 @@ journey("add: a draft left with Esc comes back with the skills he picked for it 
     await field.fill("");
     await page.keyboard.press("Escape");
   }
+  // From a button too, and with its hint showing: one Esc closes both.
+  await page.keyboard.press("Meta+KeyN");
+  const file = box.getByRole("button", { name: "File", exact: true });
+  await file.focus();
+  await file.hover();
+  await page.locator(".hint", { hasText: "Choose a file" }).first().waitFor();
+  await page.keyboard.press("Escape");
+  await box.waitFor({ state: "detached" });
 });
 
 journey("add box: a feed's own link followed by ↵ at once follows it, without waiting for the preview", async (page) => {

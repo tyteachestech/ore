@@ -6,12 +6,12 @@ import { Hint } from "./Hint";
 import { keepKeysIn } from "./keys";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
 import { useLite } from "./Lite";
-import { onBackdrop, Trap } from "./Trap";
+import { onBackdrop, Trap, useEscCloses } from "./Trap";
 import { focusFilter, IconPicker, SkillIcon, Swatches } from "./IconPicker";
 import { change, valueChange } from "./change";
 import { settleOpenNotes } from "./open-notes";
 import { ore, opt, type Skill, type SkillColor } from "./ore";
-import { count, load, save, settleFocus, usable, useEscCloses, useFocusWhileMounted, type Notify } from "./util";
+import { count, load, save, settleFocus, usable, useFocusWhileMounted, type Notify } from "./util";
 
 /** How skill tags show in lists (Settings → General): icon and name, or the icon alone for a small
  *  screen or less to read; the name is then said on hover and to VoiceOver. */
