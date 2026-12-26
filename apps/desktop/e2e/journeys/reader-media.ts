@@ -706,6 +706,19 @@ journey("Open in source on an exercise from a recording puts the player at the p
     if (await player.getByRole("button", { name: "Pause" }).count()) throw new Error("it started playing by itself");
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor();
+    // Esc as the page jumps to the passage, before the next frame: the Reader is gone when that frame comes, and it
+    // must not look for its page then (a page error fails the run, F2490).
+    await page.evaluate(() => {
+      const { scrollTo } = Element.prototype;
+      Element.prototype.scrollTo = function (this: Element, ...to: unknown[]) {
+        scrollTo.apply(this, to as [number, number]);
+        if (!this.matches(".reader-scroll")) return;
+        Element.prototype.scrollTo = scrollTo;
+        queueMicrotask(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      };
+    });
+    await page.getByRole("button", { name: /Open in source/ }).click();
+    await page.locator(".review-q").waitFor();
     await page.keyboard.press("Escape");
     // A question's row on the skill page too: it opens the passage with the question on it, and the player goes there.
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
