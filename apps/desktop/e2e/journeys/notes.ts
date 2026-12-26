@@ -840,6 +840,29 @@ journey("note block selection: Esc selects a block, ⇧↓ takes in the list, th
   await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
 });
 
+journey("note: words selected just as it takes focus stay selected when Ore is busy (F2261)", async (page) => {
+  await openSource(page, TESTING);
+  const line = page.locator(".note-editor p", { hasText: "learning event" });
+  await line.waitFor();
+  await loaded(page);
+  await line.evaluate(async (el) => {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let n = w.nextNode() as Text;
+    while (!n.data.includes("learning event")) n = w.nextNode() as Text;
+    const i = n.data.indexOf("learning event");
+    const at = getSelection()!;
+    // Due with the editor's own timer after focus, and first: the page is busy until both are late.
+    setTimeout(() => at.setBaseAndExtent(n, i, n, i + 14), 20);
+    el.closest<HTMLElement>(".ProseMirror")!.focus();
+    at.collapse(n, i);
+    await new Promise((r) => setTimeout(r, 5));
+    for (const end = performance.now() + 40; performance.now() < end; );
+  });
+  await page.locator(".sel-bar").waitFor();
+  const got = await page.evaluate(() => String(getSelection()));
+  if (got !== "learning event") throw new Error(`selected ${JSON.stringify(got)}, not the words he picked`);
+});
+
 journey("note format bar: select words, highlight them blue from the bar, and it is still there after a reload", async (page) => {
   await openSource(page, TESTING);
   await page.locator(".note-editor p", { hasText: "learning event" }).waitFor();
