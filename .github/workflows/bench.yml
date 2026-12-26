@@ -3,6 +3,7 @@
 name: bench
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed] # the close cancels a run still going (test.yml)
     paths: [apps/desktop/**, packages/**, package.json, bun.lock, tsconfig.json, .github/workflows/bench.yml, .github/actions/**]
   push:
     branches: [master]
@@ -14,20 +15,18 @@ on:
     - cron: "17 9 * * *"
   workflow_dispatch:
 concurrency:
-  group: bench-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: bench-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # Read only: nothing here writes to the repo or uses a secret.
 permissions:
   contents: read
 jobs:
   bench:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          # Only the files checked out are fetched: history holds 1.4 GB of old review pictures (CLAUDE.md, "Review pictures stay out of git").
-          filter: blob:none
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -59,9 +58,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          # Only the files checked out are fetched: history holds 1.4 GB of old review pictures (CLAUDE.md, "Review pictures stay out of git").
-          filter: blob:none
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version

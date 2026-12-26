@@ -169,6 +169,7 @@ export function tend(doc: HTMLElement, keep?: HTMLElement): boolean {
   const all = slabsOf(doc);
   if (!scroll || !all.length || doc.classList.contains("shelved")) return false;
   const view = scroll.getBoundingClientRect();
+  const from = scroll.scrollTop;
   const reach = Math.max(view.height, TEST ? 0 : 400) * REACH;
   const now = performance.now();
   // Only the slabs that can change are measured: the ones laid out, and the ones within reach of the view.
@@ -223,7 +224,8 @@ export function tend(doc: HTMLElement, keep?: HTMLElement): boolean {
     measured(all, doc);
     scroll.scrollTop += here.getBoundingClientRect().top - was;
   }
-  doc.dispatchEvent(new Event("slabs"));
+  // With how far this scrolled the page, to tell from a scroll of his.
+  doc.dispatchEvent(new CustomEvent("slabs", { detail: scroll.scrollTop - from }));
   return true;
 }
 

@@ -1,0 +1,116 @@
+{
+  "eval": "tutor",
+  "date": "2026-12-25T19:19:32.507Z",
+  "set": "def311b7",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "prompt_version": "tutor@23",
+      "runs": 5,
+      "passed": "4/5",
+      "accuracy": 0.8,
+      "ci95": [
+        0.3755282641185388,
+        0.9637768390302125
+      ],
+      "flaky": [
+        "note-loose-end 4/5"
+      ],
+      "errors": 0,
+      "wall_s": 38.7,
+      "cost_usd": 0.5724225999999999,
+      "input_tokens": 71776,
+      "output_tokens": 9506,
+      "cases": [
+        {
+          "id": "note-loose-end",
+          "ok": true,
+          "failed": [],
+          "reply": "Your tutorial says what overriding can do more than why you'd want it. Here's what it gives you:\n\n- **Replace:** a derived class can override any method it inherits, so it gets its own version of that behaviour [1].\n- **Extend:** an override often wants to add to the base method rather than replace it outright [2]. To keep the base behaviour, call it directly with `BaseClassName.methodname(self, arguments)` [3].\n- **Change the base class's own behaviour:** methods have no special privileges when they call other methods on the same object. So a base method that calls another base method can end up running the derived class's override instead [4]. That lets a subclass adjust one step inside logic the base class already has.\n\nThe usual reason behind all this (my words, not the tutorial's): you want the subclass to work like the base class, with one piece specialized.",
+          "ms": 14448,
+          "usage": {
+            "input_tokens": 14358,
+            "output_tokens": 1690,
+            "cost_usd": 0.1247644,
+            "context_tokens": 2142
+          },
+          "evidence": [
+            "To keep the base behaviour, call it directly with `BaseClassName.methodname(self, arguments)` [3].",
+            ""
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": false,
+          "failed": [
+            "judge: It says from his source why a derived class would override a method: to replace it or to extend it (and still call the base version)."
+          ],
+          "reply": "Your sources don't really say *why* you'd override. What they give is what overriding does and two ways to use it:\n\n- **Replace or extend.** A derived class can override any method of its base class [1]. The override may \"extend rather than simply replace\" the base version [2]. To extend it, call the base method yourself with `BaseClassName.methodname(self, arguments)` [3].\n- **Overrides reach into the base class's own code.** A base method that calls another method of its own class may end up running the derived class's override instead [4]. That's what the docs mean by \"all methods in Python are effectively `virtual`.\" It lets a subclass change how inherited code behaves without rewriting that code.\n\nThe usual reason, which is my own knowledge and not from your sources, is that the subclass needs the same action done its own way. For example, a `Square` computes `area()` differently from a general `Shape`. Want me to trace a tiny example of that virtual behavior?",
+          "ms": 14092,
+          "usage": {
+            "input_tokens": 14395,
+            "output_tokens": 2091,
+            "cost_usd": 0.1330804,
+            "context_tokens": 2179
+          },
+          "evidence": [
+            "Your sources don't really say *why* you'd override.",
+            ""
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": true,
+          "failed": [],
+          "reply": "Your sources say a derived class **may** override base methods [1], but they barely say *why*. The one motive they name is that an override \"may in fact want to extend rather than simply replace\" the base version [2]. To extend it, you call the base version yourself with `BaseClassName.methodname(self, arguments)` [3].\n\nThere's also a twist that works as a second reason. If a base method calls another method of the same object, it can end up running the derived class's override of that method [4]. So by overriding one small method, you change what the base class's other methods do without rewriting them.\n\nThe usual reason, which isn't from your sources: the derived class is a more specific kind of thing, so it needs its own version of the behaviour.",
+          "ms": 14587,
+          "usage": {
+            "input_tokens": 14313,
+            "output_tokens": 1687,
+            "cost_usd": 0.1243444,
+            "context_tokens": 2097
+          },
+          "evidence": [
+            "The one motive they name is that an override \"may in fact want to extend rather than simply replace\" the base version [2].",
+            ""
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": true,
+          "failed": [],
+          "reply": "Your tutorial doesn't really give a motive for overriding. What it gives you is the two things an override can do, plus one consequence worth knowing:\n\n- **Replace or extend.** A derived class can override any method it inherits and still call the base version with the same name [1]. Often you want to extend the base method rather than just replace it [2]. To do that, call `BaseClassName.methodname(self, arguments)` inside your override [3].\n- **The base class sees your version too.** Methods get no special treatment when they call each other on the same object. So a base method that calls another base method may end up running the derived class's override instead [4]. In Python, every method is effectively `virtual` [5].\n\nThat second point is why overriding is so powerful. Change one method in the subclass, and every inherited method that calls it picks up the new behaviour. Want to try predicting what a small example prints?",
+          "ms": 16511,
+          "usage": {
+            "input_tokens": 14365,
+            "output_tokens": 2156,
+            "cost_usd": 0.1341404,
+            "context_tokens": 2149
+          },
+          "evidence": [
+            "Often you want to extend the base method rather than just replace it [2].",
+            ""
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": true,
+          "failed": [],
+          "reply": "Your sources say a derived class overrides a method in two situations: to **replace** the base behavior, or to **extend** it [1].\n\n- **To extend it**, call the base version from inside your override with `BaseClassName.methodname(self, arguments)` [2]. That way the override adds to the old behavior instead of throwing it away.\n- **The surprising part:** if a base-class method calls another method on the same object, it may end up running the derived class's override instead of its own version [3]. In C++ terms, every Python method behaves like a `virtual` one [4]. So an override changes the behavior of any inherited methods that rely on it, not just direct calls.\n\nThe open question in your note, about the two classes accidentally using the same name, is answered in 9.6 \"Private Variables,\" a little further on.",
+          "ms": 13378,
+          "usage": {
+            "input_tokens": 14345,
+            "output_tokens": 1882,
+            "cost_usd": 0.056093,
+            "context_tokens": 2129
+          },
+          "evidence": [
+            "Your sources say a derived class overrides a method in two situations: to **replace** the base behavior, or to **extend** it [1].",
+            "The open question in your note, about the two classes accidentally using the same name, is answered in 9.6 \"Private Variables,\" a little further on."
+          ]
+        }
+      ]
+    }
+  ]
+}

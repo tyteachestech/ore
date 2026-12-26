@@ -1,5 +1,5 @@
 import TurndownService from "turndown";
-import { flattenRuby } from "./check.ts";
+import { flattenRuby, outsideCode } from "./check.ts";
 import { mathmlToTex } from "./mathml.ts";
 
 // Plain HTML → Markdown (turndown, the converter Defuddle uses), without
@@ -102,11 +102,23 @@ export function htmlBlocksToMarkdown(md: string, before: (html: string) => strin
   let fence: string | null = null;
   let chunk: string[] = [];
   const flush = () => {
+    // A tool's comments above a block (a README's `<!-- prettier-ignore-start -->`) are not what it starts with.
+    while (/^\s*<!--.*-->\s*$/.test(chunk[0] ?? "")) out.push(chunk.shift()!);
     const text = flattenRuby(chunk.join("\n"));
     if (chunk.length) out.push(BLOCK.test(chunk[0]!) ? td.turndown(before(text)) : text);
     chunk = [];
   };
-  for (const line of md.split("\n")) {
+  // A block's end left alone by the blank lines inside it.
+  const CLOSED = /^ {0,3}(?:<\/(?:p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|center)>\s*)+$/i;
+  const lines = md.split("\n");
+  // Whether the table begun goes on past the blank line `at`: it ends further on, with no Markdown of its own before
+  // that, whose blocks (a list in a cell) would be run together.
+  const goesOn = (at: number) => {
+    if (!/^ {0,3}<table\b/im.test(chunk.slice(0, 5).join("\n")) || /<\/table>/i.test(chunk.join("\n"))) return false;
+    const end = lines.findIndex((l, i) => i > at && /<\/table>/i.test(l));
+    return end > 0 && !lines.slice(at, end).some((l) => /^\s*(?:[-*+] |\d+\. |#{1,6} |`{3}|~{3}|> |\|)|\*\*|\]\(/.test(l));
+  };
+  for (const [n, line] of lines.entries()) {
     const f = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1];
     if (fence) {
       out.push(line);
@@ -116,12 +128,44 @@ export function htmlBlocksToMarkdown(md: string, before: (html: string) => strin
       fence = f;
       out.push(line);
     } else if (!line.trim()) {
+      if (goesOn(n)) continue;
       flush();
       out.push(line);
-    } else chunk.push(line);
+    } else if (chunk.length || !CLOSED.test(line)) chunk.push(line);
   }
   flush();
   return out.join("\n");
+}
+
+const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i"))?.slice(1).find((v) => v !== undefined)?.replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim() ?? "";
+/** Another page set in this one (a simulation, a chart) as a link to it where it stood: the reader shows no raw HTML, so
+ *  "Try toggling the green checkbox" had nothing above it. `keep` holds the link back from what reads the text next. */
+export const frameLinks = (md: string, keep = (link: string) => link): string =>
+  !/<iframe\b/i.test(md) ? md : outsideCode(md, (s) =>
+    // One named in a sentence (`\<iframe>`) is a word; one written without its end stops at its own tag.
+    s.replace(/(?<!\\)<iframe\b[^>]*\bsrc\s*=[^>]*>(?:(?<!\/>)(?:(?!<iframe\b|\n\s*\n)[\s\S])*?<\/iframe>)?/gi, (tag) => {
+      const src = attr(tag, "src").replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
+      const page = URL.parse(src);
+      if (!page || !/^https?:$/.test(page.protocol)) return "";
+      return keep(`[${attr(tag, "title").replace(/[[\]\n]/g, " ").trim() || `Interactive on ${page.hostname.replace(/^www\./, "")}`}](${src})`);
+    }));
+
+/** The pictures a Markdown file writes as HTML (a README centring its diagrams: `<p align="center"><img src="…">`) as
+ *  Markdown's own, and its HTML blocks with them: the reader shows no raw HTML, so 24 of a guide's 34 diagrams were
+ *  missing without a word. Code is left as written. */
+export function htmlToMarkdown(md: string): string {
+  const pictures: string[] = [];
+  const hold = (md: string) => `ORE0PICTURE${pictures.push(md) - 1}ORE0`;
+  const held = outsideCode(md, (s) =>
+    s.replace(/<img\b[^>]*>/gi, (tag) => {
+      const src = attr(tag, "src").replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
+      return src ? hold(`![${attr(tag, "alt").replace(/[[\]\n]/g, " ")}](${src})`) : "";
+    }).replace(/<picture\b[^>]*>([\s\S]*?)<\/picture>/gi, (_, inside: string) => inside.replace(/<source\b[^>]*>/gi, "").trim()),
+  );
+  const blocks = htmlBlocksToMarkdown(frameLinks(held, hold));
+  // A linked picture outside any block.
+  const linked = outsideCode(blocks, (s) => s.replace(/<a\b[^>]*>\s*(ORE0PICTURE\d+ORE0)\s*<\/a>/gi, (tag, p: string) => (/^https?:/i.test(attr(tag, "href")) ? `[${p}](${attr(tag, "href")})` : p)));
+  return linked.replace(/ORE0PICTURE(\d+)ORE0/g, (_, n) => pictures[+n]!);
 }
 
 /** Rewrite rendered Markdown images, including references, without touching examples inside code. */

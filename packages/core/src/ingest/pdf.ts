@@ -552,6 +552,8 @@ const unshout = (t: string) => (/\p{Ll}/u.test(t) ? t : t.replace(/\p{L}{4,}/gu,
 /** Page 1's largest lines, when they read as a title (a file with no title in its metadata). A
  *  chapter label set largest is joined to the name under it: "Chapter 1: Introduction". */
 function titleFrom(first: Line[], body: number): string | undefined {
+  // A chapter's number set larger than its name is not the title ("4" over "The Abstraction: The Process").
+  if (first.length > 1) first = first.filter((l) => !/^\W*\d{1,3}\W*$/.test(plain(l.text)));
   const top = Math.max(0, ...first.map((l) => l.size));
   if (top < body * 1.15) return undefined;
   const at = first.findIndex((l) => l.size === top);
@@ -1126,5 +1128,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   }
   // A metadata title that is only a file or tool name ("1706", "Microsoft Word - draft.docx") loses to page 1's.
   const markdown = pages.map((p, i) => `<!-- page ${i + 1} -->\n\n${p}`).join("\n\n") + "\n";
-  return { title: cleanTitle(meta.title) ?? titleFrom(lines[0] ?? [], body), author: meta.author, body: markdown, assets, structure };
+  // A conference puts a cover sheet of its own before the paper (USENIX), whose page is then the second.
+  const cover = lines.length > 1 && (lines[0] ?? []).some((l) => /\bpaper is included in the Proceedings of\b/i.test(plain(l.text)));
+  return { title: cleanTitle(meta.title) ?? titleFrom(lines[cover ? 1 : 0] ?? [], body), author: meta.author, body: markdown, assets, structure };
 }
