@@ -49,6 +49,7 @@ import { useToast } from "../Toast";
 import { Working } from "../Working";
 import { change, type Change } from "../change";
 import { skillActions, sourceActions, type Lists } from "../list-actions";
+import { motionMs } from "../glide";
 import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeScreens, type Notify } from "../util";
 
 // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
@@ -60,7 +61,7 @@ const UNDER = -30;
 let touchSlide: KeyframeAnimationOptions | undefined;
 function slideOptions() {
   const style = getComputedStyle(document.documentElement);
-  return { duration: parseFloat(style.getPropertyValue("--t-4")) || 300, easing: style.getPropertyValue("--ease-out").trim() || "ease-out" };
+  return { duration: motionMs("--t-4", 300), easing: style.getPropertyValue("--ease-out").trim() || "ease-out" };
 }
 // Read the fixed tokens before a push changes the list to inert. A style read during the push
 // makes WebKit lay out the whole list before the Reader can ask for its text.

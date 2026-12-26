@@ -102,6 +102,21 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
 });
 
+test("the longest gap recalled counts the ratings that stand: one taken back takes its own with it, given again or not taken back after all it counts", async () => {
+  const t = await open();
+  const gap = (id: string, days: number) => t.s.rate({ card: card(id), rating: 3, answer: "", grade: null, inHead: false, noteSeen: true, gap: days });
+  await gap("a", 40);
+  await gap("b", 53);
+  expect(t.s.longestGap).toBe(53);
+  await t.steps[1]!.undo!();
+  expect(t.s.longestGap).toBe(40);
+  await t.steps[1]!.redo!();
+  expect(t.s.longestGap).toBe(53);
+  t.route(async () => { throw new Error("the library is locked"); });
+  await expect(t.steps[1]!.undo!() as Promise<unknown>).rejects.toThrow(/locked/);
+  expect(t.s.longestGap).toBe(53);
+});
+
 // F2075
 test("a session uses only the first exercise returned for this queue, once", async () => {
   for (const quick of [false, true]) {

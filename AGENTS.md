@@ -33,7 +33,7 @@ What someone learns from imports as fully as possible: web articles, video, podc
 - **Licenses (D120).** Ore is AGPL-3.0-or-later.
   - A dependency, and its model weights, is MIT, BSD, ISC, Apache-2.0, MPL-2.0, LGPL, GPL-3.0 or AGPL-3.0: never GPL-2.0-only, proprietary, non-commercial or license-key (tldraw).
   - The iPhone bundles only permissive code; GPL tools run on the Mac and reach it through sync. Big tools (Python, ML models) are optional Mac downloads, never needed to add or open a source.
-- **Keep `bun test` green and the repo buildable after every change.** Test anchoring, queue order, review replay and frontmatter round-trips. CI runs typecheck, tests, the build and the journeys (a docs-only PR skips the journeys). Never merge red.
+- **Keep `bun test` green and the repo buildable after every change.** Test anchoring, queue order, review replay and frontmatter round-trips. CI runs typecheck, tests, the build and the journeys (a docs-only PR skips the journeys, and so does master on the very code they passed on in its PR: Tyler, 2026-12-25). Never merge red.
   - A flaky test is a real race until shown otherwise. Give it a findings row and find the cause (`triage-report` step 3), never a rerun, a retry or a skip. (`ship` reruns once a check that died in setup.)
 - **A bug fix starts with a test that fails without it.** Watch it fail, then fix.
   - The test goes where its kind would be caught next time (core test, intake case, journey). If none can reach it (a macOS-only API, pixels), say why in the PR.

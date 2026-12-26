@@ -2,6 +2,7 @@ Skills in `.claude/skills/` copied from outside, unchanged, under the MIT licenc
 
 - From mattpocock/skills at 6f7f783 (`mattpocock-skills.LICENSE`): ask-matt, codebase-design, diagnosing-bugs, domain-modeling, grill-with-docs, grill-me, grilling, handoff, implement, implement-spec, improve-codebase-architecture, pr, prototype, research, tdd, to-spec, to-tickets, wayfinder, wizard.
 - From addyosmani/agent-skills at e997ac5 (`addyosmani-agent-skills.LICENSE`): security-and-hardening.
+- From emilkowalski/skills at 82d613b (its `LICENSE` sits in each folder): emil-design-eng, review-animations, break-ui, find-animation-opportunities, animate. Picked by Tyler 2026-12-26. They name sister skills Ore doesn't hold (`choreograph`, `improve-animations`, `pick-ui-library`, `animate-expo`): skip those lines. Where their times, curves or toast advice differ from `DESIGN.md` "Motion", Ore's win.
 
 Adapted, not copied unchanged:
 
