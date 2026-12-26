@@ -460,9 +460,19 @@ test("a Mac's restart, which gives its disk another number, never stops Ore Sync
   expect(() => ore("status")).toThrow(/verified local library/);
   writeFileSync(join(local, ".ore/library-id"), JSON.parse(settled).id);
   // An id lost from the folder comes back as the same one, so a receipt that can't be written still agrees.
-  rmSync(join(local, ".ore/library-id"));
-  expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
-  expect(readFileSync(join(local, ".ore/library-id"), "utf8")).toBe(JSON.parse(settled).id);
+  for (const lose of [() => rmSync(join(local, ".ore/library-id")), () => writeFileSync(join(local, ".ore/library-id"), "")]) {
+    lose();
+    expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
+    expect(readFileSync(join(local, ".ore/library-id"), "utf8")).toBe(JSON.parse(settled).id);
+  }
+  // One that is a link, or can't be read, is no proof and is never written over.
+  renameSync(join(local, ".ore/library-id"), join(home, "its-id"));
+  for (const put of [() => symlinkSync(join(home, "its-id"), join(local, ".ore/library-id")), () => mkdirSync(join(local, ".ore/library-id"))]) {
+    put();
+    expect(() => ore("status")).toThrow(/verified local library/);
+    rmSync(join(local, ".ore/library-id"), { recursive: true });
+  }
+  renameSync(join(home, "its-id"), join(local, ".ore/library-id"));
   // A crash just after the switch: the next sync finishes the move, id and all.
   rmSync(join(local, ".ore/library-id"));
   writeFileSync(receipt, JSON.stringify({ before: "1:2:3", pending: identityOf(root), local, directory: identityOf(local) }));

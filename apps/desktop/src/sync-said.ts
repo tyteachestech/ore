@@ -42,7 +42,7 @@ export function syncTeller(device: string, say: SyncSay) {
       if (!failed.has(kind)) (failed.add(kind), say(`Ore Sync couldn’t sync: ${r.message}`, "error"));
       return;
     }
-    failed.clear();
+    if (!r.pending && !r.refused) failed.clear();
     for (const p of r.conflicts) say(/^(?:items|skills)\/.+\/notes\.md$/.test(p)
       ? "Both devices edited this note. See Note history in Settings › Ore Cloud."
       : `Changed on both devices: kept ${device}’s, the other is a version. ${p.split("/").pop()}`, "info");

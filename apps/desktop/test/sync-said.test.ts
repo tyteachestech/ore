@@ -31,6 +31,10 @@ test("a failure that follows another is said too, so a library that can't be ver
   // The same failure names another temporary file each time.
   for (const m of ["open '/a/.1.tmp'", "open '/a/.2.tmp'"]) tell(new Error(m));
   expect(said).toHaveLength(3);
+  // A sync that is still waiting is no good sync yet.
+  tell({ changed: 0, conflicts: [], pending: true });
+  tell(new Error("busy"));
+  expect(said).toHaveLength(4);
 });
 
 test("pending sync is announced once and resets after a completed sync", () => {

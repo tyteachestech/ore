@@ -43,16 +43,19 @@ export function linkedFolder(root: string, receipt: string): "icloud" | "local" 
 }
 
 const idFile = (local: string) => join(local, ".ore", "library-id");
+/** The id a library holds: none when the file is missing or empty. One that can't be read, or is reached through a link,
+ *  proves nothing and is never written over, so this throws and the library is refused. */
 function idOf(local: string) {
-  try { return readFileSync(idFile(local), "utf8"); } catch { return undefined; }
+  const [dir, file] = [dirname(idFile(local)), idFile(local)].map((p) => lstatSync(p, { throwIfNoEntry: false }));
+  if ((dir && !dir.isDirectory()) || (file && !file.isFile())) throw new Error("The library's id isn't a plain file.");
+  return (file && readFileSync(idFile(local), "utf8")) || undefined;
 }
 /** Gives a completed move its id, in the library's own unsynced folder and in the receipt, while the proof it
  *  was made with still holds. A refused write changes nothing: the next move or sync tries again. */
 function adopt(root: string, receipt: string) {
   try {
     const saved = JSON.parse(readFileSync(receipt, "utf8"));
-    // Never through an .ore that is a link: sync refuses that library, and the id would land outside it.
-    if (saved.before || linkedFolder(root, receipt) !== "local" || !lstatSync(dirname(idFile(saved.local))).isDirectory()) return;
+    if (saved.before || linkedFolder(root, receipt) !== "local") return;
     const own = idOf(saved.local);
     if (own && own === saved.id && same(saved.local, saved.directory)) return;
     const id = own ?? saved.id ?? crypto.randomUUID();
