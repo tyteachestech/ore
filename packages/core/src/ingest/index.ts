@@ -8,7 +8,7 @@ import { basename, extname, join, resolve, sep } from "node:path";
 import { addHighlight, annotationRevs, readAnnotations, reanchorAnnotations, reviseAnnotation, type Annotation, type Intent } from "../annotations.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
-import { isUlid, nowIso, ulid } from "../ids.ts";
+import { isUlid, localDay, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
 import { allItems, clearLaterAfterKeep, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
 import { audiobookWords, type BookAudio } from "../audiobook.ts";
@@ -1404,8 +1404,7 @@ function day(d: string | undefined): string | undefined {
   if (!s) return undefined;
   const iso = s.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
   if (iso) return iso;
-  const t = new Date(Date.parse(s));
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  return localDay(s);
 }
 
 /** A file's pictures that sat beside it (a saved page's `figure.png`) are not beside its kept copy, so read

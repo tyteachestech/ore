@@ -57,7 +57,7 @@ export function alignBook(body: string, heard: Heard[]): { words: [number, strin
     const spare = heard.length - 1 - at;
     const more = spare <= TAIL ? Math.min(spare, book.length - 1 - prevMatched) : 0;
     for (let k = 1; k <= more; k++) times[prevMatched + k] = heard[at + k]!.t;
-    prevMatched += Math.max(0, more);
+    prevMatched += more;
   }
   // Past the last word read (notes, an index, the next volume) nothing is timed: the page stays where the voice stopped.
   const words: [number, string][] = [];
@@ -105,7 +105,7 @@ function uniquePairs(b: string[], h: string[], b0: number, b1: number, h0: numbe
   return pairs.sort((x, y) => x[0] - y[0]);
 }
 
-/** The longest run of pairs whose heard indexes rise as the book's do (patience sorting, n log n). */
+/** The longest run of pairs (one at least) whose heard indexes rise as the book's do (patience sorting, n log n). */
 function longestRun(pairs: [number, number][]): [number, number][] {
   const tails: number[] = [];
   const back = new Int32Array(pairs.length);
@@ -122,7 +122,7 @@ function longestRun(pairs: [number, number][]): [number, number][] {
     tails[lo] = k;
   }
   const run: [number, number][] = [];
-  for (let k = tails.length ? tails[tails.length - 1]! : -1; k >= 0; k = back[k]!) run.push(pairs[k]!);
+  for (let k = tails.at(-1)!; k >= 0; k = back[k]!) run.push(pairs[k]!);
   return run.reverse();
 }
 
