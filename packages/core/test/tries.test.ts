@@ -24,6 +24,7 @@ describe("tries: Apply highlights checked off with how it went (D127)", () => {
     addHighlight(it, { exact: "rewind to how we got there", intent: "keep" });
 
     expect(listTries(lib, { skill: "storytelling" }).map((t) => [t.id, t.status, t.item_title])).toEqual([[b.id, "open", "Openings"], [a.id, "open", "Openings"]]);
+    expect(listTries(lib).find((t) => t.id === a.id)?.passage_note).toBeUndefined(); // its note is the plan, shown as the plan
     const { tried, card } = await markTried(lib, a.id, { reflection: "  Hooked better; the rewind ran long.  " });
     expect(tried).toMatchObject({ status: "done", reflection: "Hooked better; the rewind ran long.", note: "My next video's cold open" });
     expect(card).toBe(true);

@@ -30,7 +30,55 @@ const loneDisplay = () => (tree: MdNode) => {
   walk(tree);
 };
 const replyRemark = [...remarkPlugins, loneDisplay] as NonNullable<Props["remarkPlugins"]>;
-export const rehypeMath = [rehypeKatex, { output: "htmlAndMathml", throwOnError: false }] as NonNullable<Props["rehypePlugins"]>[number];
+
+type Hast = { type: string; tagName?: string; value?: string; properties?: { className?: unknown }; children?: Hast[] };
+const has = (n: Hast, name: string) => Array.isArray(n.properties?.className) && n.properties.className.includes(name);
+const box = (className: string, children: Hast[]): Hast => ({ type: "element", tagName: "span", properties: { className: [className] }, children });
+const lettersOf = (n: Hast): number => n.value?.length ?? n.children?.reduce((sum, c) => sum + lettersOf(c), 0) ?? 0;
+
+/** A formula written as one group, `{u=1+x+…}`, without its braces: KaTeX breaks a line at a formula's own + and =,
+ *  never inside a group, so a book that writes every formula so pushed the page wider than the iPhone. */
+export function ungrouped(tex: string): string {
+  const t = tex.trim();
+  if (!t.startsWith("{")) return tex;
+  let depth = 0;
+  for (const m of t.matchAll(/\\[\s\S]|[{}]/g)) {
+    if (m[0] === "{") depth++;
+    else if (m[0] === "}" && !--depth) return m.index === t.length - 1 ? ungrouped(t.slice(1, -1)) : tex;
+  }
+  return tex;
+}
+/** The punctuation that touches a formula's end: it stays on the formula's line (`.math-end`). */
+export const TOUCHING = /^[\p{Pe}\p{Pf}\p{Po}]+/u;
+/** And what opens right before it, a bracket or a quote. */
+export const OPENING = /[\p{Ps}\p{Pi}"']+$/u;
+/** A piece shorter than this many characters is narrower than any column. */
+const LONG = 16;
+
+/** KaTeX's drawing, laid out to be read in a line of text. */
+const drawMath = rehypeKatex({ output: "htmlAndMathml" }) as unknown as (tree: Hast, file: unknown) => void;
+export const rehypeMath = () => (tree: Hast, file: unknown) => {
+  const each = (n: Hast, f: (n: Hast) => void) => (f(n), n.children?.forEach((c) => each(c, f)));
+  each(tree, (n) => { if (has(n, "math-inline") && n.children?.[0]?.value) n.children[0].value = ungrouped(n.children[0].value); });
+  drawMath(tree, file);
+  const settle = (n: Hast) => {
+    // A piece KaTeX can't break (a long fraction, a root) scrolls on its own when it is wider than the column.
+    if (has(n, "katex-html")) n.children = n.children!.map((c) => (has(c, "katex-base") && lettersOf(c) >= LONG ? box("math-fit", [c]) : c));
+    else n.children?.forEach((c) => !has(c, "katex-display") && settle(c));
+    for (let i = 0; i < (n.children?.length ?? 0); i++) {
+      const [before, math, after] = [n.children![i - 1], n.children![i]!, n.children![i + 1]];
+      if (!has(math, "katex")) continue;
+      const open = (before?.type === "text" && OPENING.exec(before.value!)?.[0]) || "";
+      const end = (after?.type === "text" && TOUCHING.exec(after.value!)?.[0]) || "";
+      if (!open && !end) continue;
+      if (open) before!.value = before!.value!.slice(0, -open.length);
+      if (end) after!.value = after!.value!.slice(end.length);
+      const text = (value: string): Hast[] => (value ? [{ type: "text", value }] : []);
+      n.children![i] = box("math-end", [...text(open), math, ...text(end)]);
+    }
+  };
+  settle(tree);
+};
 /** What a tutor or Ask reply is drawn with: its formulas too (F320). */
 export const reply = { remarkPlugins: replyRemark, rehypePlugins: [rehypeMath] as NonNullable<Props["rehypePlugins"]> };
 

@@ -60,10 +60,11 @@ function last(arr: ArrayLike<number>, x: number): number {
 /** The word being spoken at `t` seconds, or -1 before the first. */
 export const wordAtTime = (m: WordMap, t: number) => last(m.time, t);
 
-/** The word at or after a skeleton offset (a selection's start, an ⌥-click). */
+/** The word at or after a skeleton offset (a selection's start, an ⌥-click), or -1 past the last one: text after
+ *  the talk (a lesson's written part, D92) isn't spoken. */
 export function wordAtOffset(m: WordMap, at: number): number {
   const i = last(m.end, at - 1) + 1;
-  return Math.min(i, m.pos.length - 1);
+  return i < m.pos.length ? i : -1;
 }
 
 /** A DOM range over skeleton chars [from, to]. */

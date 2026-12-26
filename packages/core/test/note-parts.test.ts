@@ -43,3 +43,14 @@ test("a part's lines leave out the toggle and callout markup the editor writes, 
     "The forgetting curve",
   ]);
 });
+
+test("a dig kept in the note is no part to recall: its heading is a date, and it was a recall itself (month rehearsal)", () => {
+  const note = "# Memory\n\nFour things at once.\n\n## Dig, 2027-01-16\n\nDoolittle on working memory.\n\n### Dweck\n\nNot yet.\n\n## Goal try, 2026-11-02\n\nAn old one.\n\n## Digging in\n\nMine.";
+  expect(noteParts(note).map((p) => [p.heading, p.lines])).toEqual([
+    ["Memory", ["Four things at once.", "Mine."]],
+    ["Dig, 2027-01-16", []],
+    ["Dweck", []],
+    ["Goal try, 2026-11-02", []],
+    ["Digging in", ["Mine."]],
+  ]);
+});

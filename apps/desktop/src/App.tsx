@@ -1,7 +1,7 @@
 import { lastKey } from "./input-mode";
 import { useLate, Working } from "./Working";
-import { isDrafting } from "./drafting";
-import { addedAgain, importHistory } from "./import-actions";
+import { isDrafting, tellUndrafted } from "./drafting";
+import { addedAgain, courseAdded, importHistory } from "./import-actions";
 import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
 import { Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
@@ -22,7 +22,7 @@ import { flushSync } from "react-dom";
 import { inTextField, is, isNotes, label, useKeymap, type KeyId } from "./keys";
 import { AddBox, DropOverlay, type Dropping } from "./Add";
 import { copiedFiles, pastesFiles, watchCopies } from "./copied";
-import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
+import { cancelOre, courseThumb, inListOrder, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab } from "./ore";
 import { openOriginal, pathOf, revealInFinder } from "./original";
 import { Palette, snippet, type Action } from "./Palette";
 import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
@@ -62,7 +62,7 @@ import { skillActions, sourceActions, statusArgs, type Lists } from "./list-acti
 import { useMenu } from "./menubar";
 import { setQuizShortcut, setTray, trayOn } from "./quick";
 import { SkillPage } from "./SkillPage";
-import { askDig } from "./Dig";
+import { askDig, useDigResult } from "./Dig";
 import { Sidebar } from "./Sidebar";
 import { Thumb } from "./Thumb";
 import { FilterButton, FilterTags } from "./FilterBar";
@@ -186,10 +186,6 @@ function lastView(): { status: Tab; skill: string | null; sub: Sub } {
   }
 }
 
-
-/** A list of sources' order: pinned first, in the order he pinned them (Raycast), then last touched (added or opened) first, D110. */
-const listOrder = (a: Item, b: Item) => Number(!a.pinned_at) - Number(!b.pinned_at) || (a.pinned_at ?? "").localeCompare(b.pinned_at ?? "") || touched(b).localeCompare(touched(a));
-
 export function App() {
   useReminderAgent();
   const [items, setItems] = useState<Item[] | null>(null);
@@ -205,6 +201,7 @@ export function App() {
   /** Archived sources, for the Archived tab. */
   const [archived, setArchived] = useState<Item[]>([]);
   const [skill, setSkill] = useState<string | null>(() => lastView().skill);
+  useDigResult(skill);
   /** Where a skill's page is (its Forge, a try's page): kept with its skill, so another skill opens on its own page. */
   const [subOf, setSubOf] = useState<{ skill: string | null; sub: Sub }>(() => ({ skill: lastView().skill, sub: lastView().sub }));
   const sub = subOf.skill === skill ? subOf.sub : null;
@@ -529,21 +526,15 @@ export function App() {
         ).catch(() => () => {});
         try {
           const r = await oreJob<AddedSource | AddedCourse>(job, stdin, ...args, ...to.map((k) => opt("skill", k)), ...(forQuestion ? [opt("for", forQuestion)] : [])).finally(stop);
-          results.push(r);
+          if (!("lessons" in r) || r.first) results.push(r); // not a course whose every lesson failed
           if ("lessons" in r) {
-            // A course (D79): every lesson it could add, in order; a lesson that failed says why, and adding
-            // the link again adds only the lessons still missing.
+            // A course (D79): every lesson it could add, in order; adding the link again adds only the lessons still missing.
             last = r.lessons[0] ?? r.first ?? last;
-            // Lessons added before D92 as bare videos get their page's text when the link is added again.
-            const filled = r.filled?.length ? `added the page text to ${r.filled.length} lesson${r.filled.length > 1 ? "s" : ""}` : "";
-            added = r.lessons.length
-              ? `Added ${count(r.lessons.length, "lesson")} of “${r.course.title}”${filled ? `; ${filled}` : ""}`
-              : filled
-                ? `“${r.course.title}”: ${filled}`
-                : addedAgain(r.course.title, r.filed, r.restored.length > 0, skills, to, r.first?.status === "done", r.filings);
-            if (!r.lessons.length && !filled) here++;
-            if (r.failed.length) {
-              failure ??= `${added}. Lesson ${r.failed[0]!.part}${r.failed.length > 1 ? ` and ${r.failed.length - 1} more` : ""} failed: ${r.failed[0]!.error} Add the link again to retry just those.`;
+            const c = courseAdded(r, skills, to);
+            added = c.added;
+            if (c.here) here++;
+            if (c.failure) {
+              failure ??= c.failure;
               failed.push(e);
             }
           } else {
@@ -1046,6 +1037,11 @@ export function App() {
     setHomeTick((n) => n + 1);
   }, []);
 
+  // Finish asks closed-book, in the corner the tutor floats over: the tutor closes, its chat kept.
+  useEffect(() => {
+    if (finishing) setTutorOpen(false);
+  }, [finishing]);
+
   const setSideOpen = useCallback((open: boolean) => {
     save("ore.mynotes", open ? "open" : "closed");
     setNotesOpen(open);
@@ -1155,6 +1151,7 @@ export function App() {
     setStatus(tab);
     if (!sourcesReady) pickedTab.current = { tab, fromSaved: true };
   }, [items, sourcesReady]);
+  useEffect(() => void (sourcesReady && !PHONE && tellUndrafted(items ?? [], ore, notify)), [sourcesReady]); // eslint-disable-line react-hooks/exhaustive-deps
   /** All sources, whole: from the No skill list its tag goes too, or the click would change nothing. */
   const openAll = () => {
     if (onlyNoSkill(filters)) {
@@ -1291,16 +1288,12 @@ export function App() {
     () =>
       status === "archived"
         ? [...archivedInSkill].sort((a, b) => (b.archived_at ?? "").localeCompare(a.archived_at ?? ""))
-        : inSkill
-            .filter((i) => inTab(i.status, status))
-            .sort(listOrder),
+        : inListOrder(inSkill.filter((i) => inTab(i.status, status))),
     [inSkill, archivedInSkill, status],
   );
   /** A skill page's side column (D440): its sources to read, in the To read list's order, and how many are finished and archived. */
   const shelf = useMemo(() => {
-    const toread = inSkill
-      .filter((i) => inTab(i.status, "toread"))
-      .sort(listOrder);
+    const toread = inListOrder(inSkill.filter((i) => inTab(i.status, "toread")));
     return { toread, finished: inSkill.filter((i) => i.status === "done").length, archived: archivedInSkill.length };
   }, [inSkill, archivedInSkill]);
   const tabRows = useMemo(() => (filters.length ? tabAll.filter((i) => passes(i, filters)) : tabAll), [tabAll, filters]);

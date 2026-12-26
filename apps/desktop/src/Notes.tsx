@@ -9,6 +9,7 @@ import { NoteEditor, type LinkTarget, type NoteEditorHandle } from "./editor/Not
 import { Hint } from "./Hint";
 import { usePeek } from "./Peek";
 import { change } from "./change";
+import { onHisScroll } from "./follow";
 import { ore, opt, oreWith, type Backlink, type Notes } from "./ore";
 import { openNotes } from "./open-notes";
 import { errorText, kept as keptStore, LIBRARY_BACK, load, onLeave, save, useLibraryChanges, type Notify } from "./util";
@@ -214,13 +215,16 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     async (t: string, heading: string, at?: number) => {
       // An append returns the file's text; over a draft that isn't on disk it would replace his words.
       if (!(await flush())) return false;
+      const mine = saved.current;
       try {
         // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
         const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
         const add = async () => {
           const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), opt("heading", heading), ...(at === undefined ? [] : [opt("at", String(at + 1))])));
           if (r.kept_from_feed) kept.current?.();
-          if (owner.current === key) apply(r.text);
+          // Typed in while it was on its way (a Dig closed over the note): his words stay, and their save merges it in.
+          if (owner.current === key && (pull.current?.() ?? draft.current) === mine) apply(r.text);
+          else opened.current.set(key, r.text);
           return r.text;
         };
         // Only when the text it was added to is known is it a step: an undo from a guess would take more than it added.
@@ -553,11 +557,12 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    restoring.current = true;
     const keep = () => !restoring.current && save(key, String(Math.round(el.scrollTop)));
     el.addEventListener("scroll", keep);
     return () => el.removeEventListener("scroll", keep);
   }, [key, scroller]);
+  // Text from outside the editor (a saved recall, ⌘Z) draws it anew, empty for a few frames: his place is put back.
+  useLayoutEffect(() => void (restoring.current = true), [notes.version]);
   useEffect(() => {
     const el = scroller.current;
     if (!loaded || !el) return;
@@ -567,16 +572,24 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     let raf = 0;
     const stop = () => void (restoring.current = false);
     const put = () => {
+      // A chapter's prompts opened with the note: their place wins (NoteEditor's `scaffold`).
+      if (el.querySelector(".ghost")) return stop();
+      // So does the feedback he asked for on a recall, under the note: it was put out of sight as it came.
+      const asked = el.querySelector(".chapter-fb[data-asked]");
+      if (asked) {
+        asked.scrollIntoView({ block: "nearest" });
+        return void (raf = requestAnimationFrame(++n < 60 ? put : stop));
+      }
       el.scrollTop = want;
       if (Math.abs(el.scrollTop - want) > 1 && ++n < 60) raf = requestAnimationFrame(put);
       else raf = requestAnimationFrame(stop);
     };
     // He scrolls first: his place wins.
     const mine = () => (cancelAnimationFrame(raf), stop());
-    el.addEventListener("wheel", mine, { once: true });
+    const off = onHisScroll(el, mine);
     put();
-    return () => (cancelAnimationFrame(raf), el.removeEventListener("wheel", mine));
-  }, [loaded, key, scroller]);
+    return () => (cancelAnimationFrame(raf), off());
+  }, [loaded, key, scroller, notes.version]);
   return (
     <>
       <NoteBody notes={notes} editorRef={editorRef} targets={targets} onOpen={onOpen} place={`item:${id}`} label="Source note" placeholder="The big idea, and what it connects to… / for blocks, [[ to link." />

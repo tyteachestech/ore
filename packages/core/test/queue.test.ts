@@ -91,11 +91,13 @@ describe("a session opens on a likely recall (D176)", () => {
     expect(ids(winFirst(q))[0]).toBe("f2");
     expect(ids(winFirst(q))[10]).toBe("f10");
   });
-  test("a card served in a block stays in its block", () => {
+  test("a likeliest card served in a block brings its block with it, and leads it", () => {
+    // Staying put, it left a session to open on the one exercise he always misses (month rehearsal, papers M40).
     const k1 = e({ id: "k1", content_type: "concept", topics: ["memory"], retrievability: 0.2 });
     const k2 = e({ id: "k2", content_type: "concept", topics: ["memory"], retrievability: 0.95 });
     const f = e({ id: "f", topics: ["x"], retrievability: 0.6 });
-    expect(ids(winFirst([k1, k2, f]))).toEqual(["f", "k1", "k2"]);
+    expect(ids(winFirst([k1, k2, f]))).toEqual(["k2", "k1", "f"]);
+    expect(ids(winFirst([f, k1, k2]))).toEqual(["k2", "k1", "f"]);
   });
   test("already the likeliest, or nothing to choose from: unchanged", () => {
     const q = facts([0.9, 0.3]);

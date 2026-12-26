@@ -33,7 +33,9 @@ const PLAIN: [RegExp, string][] = [
 ];
 const plain = (text: string, action?: string) => {
   const said = PLAIN.find(([code]) => code.test(text))?.[1];
-  return !said ? text : action ? `Couldn’t ${action}: ${said[0]!.toLowerCase()}${said.slice(1)}` : said;
+  // The library's log line for an AI that failed (vendorFailure): its reason and next step stay, the program's words go.
+  if (!said) return text.replace(/\b(claude|codex) failed \(exit \w+\)( with no output)?/, (_, ai: string, silent?: string) => `${ai[0]!.toUpperCase()}${ai.slice(1)} didn’t answer${silent ? "." : ""}`);
+  return action ? `Couldn’t ${action}: ${said[0]!.toLowerCase()}${said.slice(1)}` : said;
 };
 
 /** What went wrong, in words he can act on. A JS fault (usually an empty or malformed AI reply) never

@@ -1,7 +1,7 @@
 import { Fragment, memo, useMemo } from "react";
 import katex from "katex";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { aiMath, rehypeMath, remarkPlugins, reply } from "./math-md";
+import { aiMath, rehypeMath, OPENING, remarkPlugins, reply, TOUCHING, ungrouped } from "./math-md";
 import { withImages } from "./md-images";
 import { FORMULA } from "./text";
 
@@ -45,6 +45,12 @@ export const ExerciseText = memo(function ExerciseText({ text, dir, inline }: { 
 
 /** A highlight's passage on one line (`passageText`, `drawn`) with its formulas drawn, not shown as their TeX. */
 export function Formulas({ text }: { text: string }) {
-  return text.split(FORMULA).map((part, i) =>
-    i % 2 ? <span key={i} dangerouslySetInnerHTML={{ __html: katex.renderToString(part, { output: "htmlAndMathml", throwOnError: false }) }} /> : part);
+  const parts = text.split(FORMULA);
+  const end = (i: number) => (i && TOUCHING.exec(parts[i]!)?.[0]) || "";
+  const open = (i: number) => (i + 1 < parts.length && OPENING.exec(parts[i]!.slice(end(i).length))?.[0]) || "";
+  return parts.map((part, i) => {
+    if (i % 2 === 0) return part.slice(end(i).length, part.length - open(i).length);
+    const drawn = <span key={i} dangerouslySetInnerHTML={{ __html: katex.renderToString(ungrouped(part), { output: "htmlAndMathml", throwOnError: false }) }} />;
+    return open(i - 1) || end(i + 1) ? <span key={i} className="math-end">{open(i - 1)}{drawn}{end(i + 1)}</span> : drawn;
+  });
 }

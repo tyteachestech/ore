@@ -342,6 +342,24 @@ describe("what the app sends", () => {
     expect(bare.err).toContain("--early needs --source or --skill");
   });
 
+  // An exercise drafted from a prequestion found in ⌘K opened its source where he last read, with nothing marked.
+  test("search says where an exercise no highlight made comes from: its passage, or the source's note", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Odds\n\nWe judge odds by what comes to mind.");
+    const base = { kind: "card" as const, item: item.meta.id, skills: [], topics: [], content_type: "fact" as const, answer: "Vividness", rubric: [] };
+    const quote = "what comes to mind";
+    const passage = anchorEvidence(item.body, [quote])[0]!;
+    writeNewCard(lib, { ...base, question: "Why might a fire feel zebra likely?", from: "prequestion", prequestion: 1, evidence: [passage] });
+    writeNewCard(lib, { ...base, question: "What did you call giraffe odds?", from: "notes" });
+    // Its file under another exercise's id: found as before, only without a place.
+    const copy = writeNewCard(lib, { ...base, question: "What is an okapi?", from: "notes" });
+    renameSync(copy.path, copy.path.replace(copy.meta.id, "01MBZZZZZZZZZZZZZZZZZZZZZZ"));
+    const origin = async (word: string) => (JSON.parse((await ore(lib.root, ["search", word, "--json"])).out) as { origin?: unknown }[])[0]!.origin;
+    expect(await origin("zebra")).toEqual({ exact: quote, start: passage.start, end: passage.end });
+    expect(await origin("giraffe")).toBe("note");
+    expect(await origin("okapi")).toBeUndefined();
+  });
+
   // ⌘K sent what he typed as a bare argument: words that start with a dash ("-ing", "- /", "--force") were read
   // as flags and the search failed with "unknown option", and "--" alone turned --json into the query, which the
   // palette showed as a SyntaxError. A new skill's name went the same way. The app now sends both as --query=

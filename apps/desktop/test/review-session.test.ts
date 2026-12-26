@@ -1178,7 +1178,7 @@ test("Review this source on a finished source with no exercises offers to draft 
   fail = false;
   t.offered.at(-1)!();
   for (let i = 0; i < 6; i++) await tick();
-  expect(t.said.at(-1)).toBe("Exercises for “DNS” drafted. They start tomorrow.");
+  expect(t.said.at(-1)).toBe("Exercises for “DNS” drafted.");
   stop();
   // Not finished yet: the advice, as before.
   const u = await open({ begin: false, queue: [], shown: { title: "DNS", status: "toread" } });

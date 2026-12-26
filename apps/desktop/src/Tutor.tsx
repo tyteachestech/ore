@@ -22,7 +22,7 @@ import { ExerciseText } from "./ExerciseText";
 import { Evidence } from "./Evidence";
 import { SkillIcon } from "./IconPicker";
 import { Grow } from "./Grow";
-import { escTaken, Hint, onlyTabbed } from "./Hint";
+import { escTaken, Hint, onlyMoved, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
 import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type SkillColor } from "./ore";
 import { is, type KeyId } from "./keys";
@@ -38,7 +38,7 @@ import { still } from "./SideCursor";
 const writing = () => glow("tutor", 900);
 import { firstWords, landedClosed } from "./mole-says";
 
-export type Citation = { n: number; item: string; title: string; heading: string; quote: string; text: string; start: number; end: number };
+export type Citation = { n: number; item: string; title: string; heading: string; quote: string; text: string; start: number; end: number; from?: "note" | "highlight" | "skill" };
 /** A web page the tutor's search found (D128, Tyler 2026-11-08): cited like a passage, opened in the browser. */
 type WebCitation = { n: number; url: string; title: string; site: string; quote: string; text: string };
 type AnyCitation = Citation | WebCitation;
@@ -1076,6 +1076,8 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                         )}
                       </div>
                     )}
+                    {/* Which question will come back: until it is added, the button's hint says it. */}
+                    {t.card && t.kept && <p className="tutor-added"><ExerciseText text={t.card.question} inline /></p>}
                   </>
                 )}
               </div>
@@ -1254,7 +1256,8 @@ function marked(text: string, mentions: Mention[]) {
   return text.split(re).map((part, i) => (names.includes(part) ? <span key={i} className="tutor-at">{part}</span> : part));
 }
 
-const citeName = (c: AnyCitation) => ("url" in c ? siteName(c.site) : c.title);
+/** One of his own notes is named as his, never as its source: these are not the author's words. */
+const citeName = (c: AnyCitation) => ("url" in c ? siteName(c.site) : c.from ? c.heading : c.title);
 
 // Focus on attachment. A queued frame could move the keys into a list already closing on Esc.
 // A stable ref also leaves the second passage alone when a reply re-renders.
@@ -1283,8 +1286,8 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
   };
   return (
     <Tooltip.Root delayDuration={150} open={hover || !!held} onOpenChange={setHover}>
-      <Tooltip.Trigger asChild onFocus={onlyTabbed}>
-        <button ref={pill} className="cite" aria-expanded={many ? !!held : undefined} aria-label={run.map((c) => `Source ${c.n}: ${"url" in c ? (c.title ? `${c.title} (${c.site})` : c.site) : c.title}`).join("; ")} onClick={(e) => press(e.detail === 0)}>
+      <Tooltip.Trigger asChild onFocus={onlyTabbed} onPointerMove={onlyMoved}>
+        <button ref={pill} className="cite" aria-expanded={many ? !!held : undefined} aria-label={run.map((c) => `Source ${c.n}: ${"url" in c ? (c.title ? `${c.title} (${c.site})` : c.site) : c.from ? `${citeName(c)}, ${c.title}` : c.title}`).join("; ")} onClick={(e) => press(e.detail === 0)}>
           <span className="cite-name">{citeName(run[0]!)}</span>
           {many && <span className="cite-more">+{run.length - 1}</span>}
         </button>
@@ -1308,7 +1311,7 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
         >
           {run.map((c, i) => (
             <button key={c.n} ref={i === 0 && held === "keys" ? focusPassage : undefined} tabIndex={held ? 0 : -1} onClick={() => (away(false), open(c))}>
-              <span className="cite-where">{"url" in c ? c.site : c.heading ? `Your source › ${c.heading}` : "Your source"}</span>
+              <span className="cite-where">{"url" in c ? c.site : c.from ? c.heading : c.heading ? `Your source › ${c.heading}` : "Your source"}</span>
               {c.title && <span className="cite-title">{c.title}</span>}
               <span className="cite-quote">{c.text}</span>
             </button>
@@ -1357,7 +1360,7 @@ function Answer({ text, citations, general, onOpen, onLink, worked }: { text: st
           )}
         </Steps>
       )}
-      {general && <p className="tutor-general">Not from your sources</p>}
+      {general && <p className="tutor-general">{citations.some((c) => !("url" in c)) ? "Not all from your sources" : "Not from your sources"}</p>}
       {!!citations.length && (
         <button className="tutor-sources" aria-expanded={listed} onClick={() => setListed(!listed)}>
           Sources

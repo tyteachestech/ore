@@ -23,6 +23,17 @@ const keptThroughScroll = () => {
 /** For a hover card's trigger: opens on focus only when Tab moved it there, never on focus set by code. */
 export const onlyTabbed = (e: { preventDefault: () => void }) => { if (!tabbed) e.preventDefault(); };
 
+let at = "";
+let still = false;
+if (typeof window !== "undefined") window.addEventListener("pointermove", (e) => {
+  const to = `${e.clientX},${e.clientY}`;
+  still = to === at;
+  at = to;
+}, true);
+/** For a hover card's trigger: opens when the pointer moves onto it, never when the page brings it under a pointer at
+ *  rest (the browser sends a move then too, from the same place). */
+export const onlyMoved = (e: { preventDefault: () => void }) => { if (still) e.preventDefault(); };
+
 /** Escapes that only closed a hint: Radix marks them handled, but a hint is not a layer he sees, so the
  *  sheet under it closes on that same Esc (one press, as on a Mac). */
 const hintEscapes = new WeakSet<Event>();

@@ -125,3 +125,12 @@ test("a phone index rebuild prepares each batch write once and releases it even 
     prepare.mockRestore();
   }
 });
+
+test("a hyphenated word is one word on the phone too, and a highlight's snippet is its own words, not Ore's label", () => {
+  const add = "insert into fts (kind, ref, item, title, body) values (?, ?, ?, ?, ?)";
+  index.db.run(add, ["annotation", "h1", "a", "card: Self-consistency", "Voting over samples is self-consistency at work."]);
+  index.db.run(add, ["item", "sr", "sr", "Agents", "Speech helps self-regulation. Consistency matters."]);
+  const hits = search("self-consistency");
+  expect(hits.map((h) => h.ref)).toEqual(["h1"]);
+  expect(hits[0]!.snippet.replace(/[[\]]/g, "")).toBe("Voting over samples is self-consistency at work.");
+});

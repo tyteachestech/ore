@@ -284,7 +284,7 @@ journey("review: a day after he last touched what he is trying, a session starts
     await startReview(page, null, false, "check-in");
     const ask = page.locator(".checkin");
     await ask.filter({ hasText: "Shoes by the door" }).waitFor();
-    await ask.getByText("when I lock up at night").waitFor();
+    await ask.getByText("I lock up at night").waitFor();
     // F2073. Now Escape means Not yet.
     const leave = page.getByRole("button", { name: "Leave review" });
     await leave.hover();

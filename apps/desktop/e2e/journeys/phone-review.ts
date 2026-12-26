@@ -26,6 +26,8 @@ journey("phone: a slow check-in does not block starting the exercises", async (p
 journey("phone: the check-in before a session asks about what he is trying, its buttons are 44 pt taps, and Not yet goes on to the first exercise (D324)", async (page) => {
   // The seed's library has something he is trying, last touched before today.
   await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
+  const { planTry, tryingNow } = await import("../../../../packages/core/src/tries");
+  for (const t of tryingNow({ root: PHONE_LIB })) await planTry({ root: PHONE_LIB }, t.id, { when: "When I finish explaining" });
   // A day on for Date only: an installed clock also fakes requestAnimationFrame and timers, so the window checks
   // (HYGIENE) ran two "frames" a moment apart while a screen still slid in, and saw it cut (F468).
   await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600e3));
@@ -46,6 +48,8 @@ journey("phone: the check-in before a session asks about what he is trying, its 
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const ask = page.locator(".checkin");
   await ask.waitFor();
+  const cue = await page.locator(".checkin-when").innerText();
+  if (cue !== "When I finish explaining") throw new Error(`the check-in's cue reads "${cue}"`); // month rehearsal, mind M12
   const small = await page.locator(".review").evaluate((root) => [...root.querySelectorAll<HTMLElement>("button")].map((b) => ({ r: b.getBoundingClientRect(), name: b.getAttribute("aria-label") ?? b.textContent })).filter(({ r }) => r.width < 44 || r.height < 44).map(({ r, name }) => `${name} ${Math.round(r.width)}×${Math.round(r.height)}`));
   if (small.length) throw new Error(`taps under 44 pt at the check-in: ${small.join(", ")}`);
   await tap(page, page.getByRole("button", { name: "Not yet" }));

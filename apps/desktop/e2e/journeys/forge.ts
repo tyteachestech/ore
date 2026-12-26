@@ -61,6 +61,9 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await now.waitFor();
   if (!(await now.innerText()).includes("I sit down to edit")) throw new Error("the line lost its cue");
   await now.getByRole("checkbox", { name: "I did it" }).click();
+  // Its buttons squeezed the box to 95 px in the page's narrow column (month rehearsal).
+  const room = await now.evaluate((el) => el.querySelector(".try-did .field")!.getBoundingClientRect().width / el.getBoundingClientRect().width);
+  if (room < 0.75) throw new Error(`the box to write in is ${Math.round(room * 100)}% of the column`);
   await page.getByLabel("How did it go?").fill("Faster this time");
   // Save, not "Again", Review's lowest rating: he looked for Save, clicked away and nothing was kept (F2312).
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -354,7 +357,7 @@ journey("try it: 4 on the reading focus makes a try that shows on a skill page o
 });
 
 journey("dig: a finished session offers one skill's dig; he explains the goal from memory, answers the mole's question, and its key points show as stones, with nothing graded (D325)", async (page) => {
-  const GOAL = "Explain how to study to a new teacher, from memory";
+  const GOAL = "Explain how to study to a new teacher in two minutes, from memory, with an example of my own";
   const calls = oreCalls(page);
   const src = ((await ore("ls", "--skill", "learning")) as { id: string; title: string }[]).find((i) => i.title.startsWith("The Testing Effect"))!;
   const note = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
@@ -373,6 +376,15 @@ journey("dig: a finished session offers one skill's dig; he explains the goal fr
     const line = page.locator(".review-dig");
     await line.waitFor();
     if (!(await line.innerText()).includes(GOAL)) throw new Error(`the end screen offers the wrong dig: ${await line.innerText()}`);
+    // In a window the end screen outgrows, the Done bar lay over it, and a long goal pushed out the word that says what it is (month rehearsal).
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: size.width, height: 480 });
+    const seen = await line.locator(".review-try-from").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.right - 4, r.top + r.height / 2)?.closest(".review-dig") != null;
+    });
+    if (!seen) throw new Error("the dig's line is out of sight in a short window");
+    await page.setViewportSize(size);
     await line.click();
     await page.locator(".review").waitFor({ state: "detached" });
     const dig = page.getByRole("dialog", { name: GOAL });
@@ -400,8 +412,18 @@ journey("dig: a finished session offers one skill's dig; he explains the goal fr
     if (/\d\s*(of|\/|%)/.test(await dig.innerText())) throw new Error(`the dig shows a score: ${await dig.innerText()}`);
     await stones.nth(2).hover();
     await page.getByRole("tooltip").filter({ hasText: "Didn’t come" }).waitFor();
-    await page.keyboard.press("Escape");
+    // Month rehearsal, 2026-12-25: Back from one missed idea's passage showed the skill page, the other stones gone.
+    await stones.nth(2).click();
     await dig.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await until("Back from a stone's passage shows the Dig's stones again", async () => (await stones.count()) === 3);
+    // Left for good, the page opens clear of it.
+    await stones.nth(2).click();
+    await dig.waitFor({ state: "detached" });
+    await page.locator(".sidebar").getByRole("button", { name: "Home", exact: true }).click();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.getByRole("button", { name: "Dig", exact: true }).waitFor();
+    if (await dig.count()) throw new Error("an old Dig covers the skill's page");
 
     // Kept: the dig with the skill's ideas as they stood, and his words in the skill note under today's date.
     const kept = (await ore("dig", "learning")) as { last: { text: string; ideas: { id: string }[] } | null; ready: boolean };
@@ -409,6 +431,7 @@ journey("dig: a finished session offers one skill's dig; he explains the goal fr
     if (marks.some((m) => !kept.last!.ideas.some((i) => i.id === m.id))) throw new Error("the dig was kept without the skill's key points");
     const now = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
     if (!/^## Dig, \d{4}-\d{2}-\d{2}$/m.test(now) || !now.includes("Quiz yourself instead of rereading.")) throw new Error("his words are not in the skill note");
+    if (now.split("The hard one, the effort is what builds it.").length !== 2 || !/^> .*Which quiz does more for you.*\n\nThe hard one/m.test(now)) throw new Error("his answer to the mole is not in the skill note once, under its question");
     // The button on the goal says when he last dug.
     await page.getByRole("button", { name: "Dig", exact: true }).hover();
     await page.getByRole("tooltip").filter({ hasText: "last dig" }).waitFor();
@@ -448,6 +471,10 @@ journey("dig: Esc during the mole's questions keeps the answer he sent and the o
     // The mock's mole answers from a file, so the library is not what to read here: the call that leaves is
     // (`digAnswer` keeping them is the core's test).
     await until("both answers go to the library as he leaves", async () => calls.calls.some((c) => c[0] === "dig" && c.some((a) => a.includes("The hard one, the effort is what builds it.")) && c.some((a) => a.includes("Spread it over the week."))));
+    await until("both answers are in the skill note", async () => {
+      const now = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
+      return now.includes("The hard one, the effort is what builds it.") && now.includes("Spread it over the week.");
+    });
   } finally {
     const last = ((await ore("dig", "learning")) as { last: { id: string } | null }).last;
     if (last) await ore("dig", "learning", "--drop", last.id);

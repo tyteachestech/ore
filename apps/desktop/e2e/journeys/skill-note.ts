@@ -480,7 +480,8 @@ journey("skill page at its worst (D440, D442): an empty skill opens on Start wit
   if (await page.locator(".skill-strength-line").count()) throw new Error("a strength line on a skill with no exercises");
 
   const long = "Retrieval" + "practice".repeat(30);
-  const made = (await ore("add", await textFile("worst-case.md", `# ${long}\n\nConfident mistakes get corrected hardest once you see the answer, the hypercorrection effect.\n`), "--no-enrich", `--skill=${empty.id}`)) as { id: string };
+  const file = await textFile("worst-case.md", `# ${long}\n\nConfident mistakes get corrected hardest once you see the answer, the hypercorrection effect.\n`);
+  const made = (await ore("add", file, "--no-enrich", `--skill=${empty.id}`)) as { id: string };
   await ore("notes", "--skill", empty.id, "--set", `## ${long}\n\n- Confident mistakes get corrected hardest once you see the answer.\n`);
   await page.reload();
   await page.locator(".sidebar .side-item", { hasText: "Worst Case Skill" }).first().click();
@@ -503,6 +504,35 @@ journey("skill page at its worst (D440, D442): an empty skill opens on Start wit
   await page.locator(".part-recall h2").waitFor();
   if ((await wide(".skill-main.recall-main")) > 1) throw new Error("a part name that never breaks runs out of the recall");
   await page.keyboard.press("Escape");
+  // The side column too short for its lists ends inside Read next, not after the last question with it out of sight
+  // and room to spare (month rehearsal, course M14).
+  const asked = (await ore("snippet", "--text", "Confident mistakes get corrected hardest.", "--intent=question", "--note", "Is it so or is it not so ".repeat(8), `--skill=${empty.id}`, "--no-enrich")) as { annotation: { id: string } };
+  await ore("add", file, "--no-enrich", `--for=${asked.annotation.id}`);
+  await page.reload();
+  // The dot of a source that may answer it stands beside its words, not on them (month rehearsal, mind M24).
+  await page.locator(".q-lead").waitFor();
+  const onWords = await page.locator(".question:has(.q-lead)").evaluate((q) => {
+    const dot = q.querySelector(".q-lead")!.getBoundingClientRect(), words = document.createRange();
+    words.selectNodeContents(q.querySelector(".note")!);
+    return [...words.getClientRects()].some((w) => w.right > dot.left && w.top < dot.bottom && w.bottom > dot.top);
+  });
+  if (onWords) throw new Error("the dot of a source that may answer it sits on the question's words");
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 560 });
+  try {
+    await page.locator(".skill-rail-lists[data-cut] .question").first().waitFor();
+    const [lists, next] = await Promise.all([page.locator(".skill-rail-lists"), page.locator(".fold", { hasText: "Read next" }).locator(".card-head")].map(async (l) => (await l.boundingBox())!));
+    if (lists!.y + lists!.height < next!.y + next!.height) throw new Error("the side column stops before Read next, with room under it");
+  } finally {
+    await page.setViewportSize(size);
+  }
+  // Everything read: the box held only the word "Finished" (month rehearsal, papers M27).
+  await ore("status", made.id, "done");
+  await page.reload();
+  const box = page.locator(".fold", { hasText: "Read next" });
+  await box.getByText("Nothing left to read").waitFor();
+  await box.getByRole("button", { name: "Finished sources" }).click();
+  await page.getByRole("tab", { name: "Done", selected: true }).waitFor();
   await ore("edit", made.id, "--skills", "");
 });
 

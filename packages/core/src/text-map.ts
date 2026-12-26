@@ -9,7 +9,8 @@
 
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
 
-const BLANK = new Set([..." \t\n\r\f\v   "]);
+// Every space JS counts as one, thin and em spaces too: arXiv writes "i.e.\u2009internal", and a quote of it has a plain space.
+const BLANK = new Set([..." \t\n\r\f\v\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"]);
 const IGNORED = new Set([...BLANK, ..."*_`[]|~"]);
 /** A formula's place in both skeletons: one character, never one of the text's. */
 export const MATH = "\uFFFC";
@@ -233,8 +234,29 @@ export function passageText(md: string, drawn = false): string {
   return readPassage(md, drawn);
 }
 
+/** A line that is one link and nothing else, in a list or not. */
+const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
+/** Whether a finish at `reached` stops partway (D100): more is left than the last few lines (credits, a sign-off).
+ *  Lines that are only a link ("Other posts in this series") hold nothing to read, so they don't count. */
+export function stopsPartway(body: string, reached: number): boolean {
+  const from = body.lastIndexOf("\n", reached - 1) + 1;
+  // Line by line, and no further than it takes: Finish asks at every draw, of a whole book.
+  for (let at = from, left = 0; at <= body.length; ) {
+    const nl = body.indexOf("\n", at);
+    const end = nl < 0 ? body.length : nl;
+    if (!LINK_LINE.test(body.slice(at, end))) left += end + 1 - Math.max(at, reached);
+    if (left > 400) return true;
+    at = end + 1;
+  }
+  return false;
+}
+
 /** A formula in a `drawn` passage: its TeX, between two characters no text holds. */
 export const FORMULA = /\u0002([^\u0003]*)\u0003/g;
+
+/** A table's rows on one line: its cells' words, a dot between them, since the bars say nothing there. */
+export const cellsOnLine = (rows: string): string =>
+  rows.replace(/(?:\s*(?<!\\)\|(?:\s*:?-+:?\s*(?=\|))?)+\s*/g, " · ").replace(/^ · |(?<=^…) · | · (?=…?$)/g, "");
 
 /** Read a source's passages with their original code spans, even when the backticks are
  *  outside the selection. Work out the code once per source and the text once per mark.
