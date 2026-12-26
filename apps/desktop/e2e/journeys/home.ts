@@ -4,7 +4,8 @@ import { type Page } from "playwright";
 import { AGENTS, inLibrary, journey, LIB, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
-  await page.addInitScript('window.__ORE_HOLD = { today: Array(8).fill("manual") }');
+  // A first launch: later ones open on the last numbers Home read, and the launch before this one may have read them.
+  await page.addInitScript('window.__ORE_HOLD = { today: Array(8).fill("manual") }; localStorage.removeItem("ore.today")');
   const home = page.locator(".home");
   const status = home.getByRole("status");
   try {
@@ -95,6 +96,8 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
     await route.fulfill({ response, json: { ...(await response.json()), due: 1, skills: [{ skill: "missing-skill", due: 1 }] } });
   });
   try {
+    // Without the numbers saved last time (#918), which open Home on Start review: when that goes, focus lands on the first row (F401).
+    await page.evaluate(() => localStorage.removeItem("ore.today"));
     await page.reload();
     const plan = page.locator(".home").getByRole("button", { name: /Plan when you review|^After .* I review\.$/ });
     await until("the review plan has focus", () => plan.evaluate((el) => el === document.activeElement));
@@ -149,9 +152,8 @@ journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible h
   await page.reload();
   const goal = page.locator(".home-goal");
   const heading = goal.locator("h1");
-  await heading.waitFor();
-  const text = (await heading.innerText()).replace(/\s+/g, " ").trim();
-  if (text !== "9 of 10 min") throw new Error(`Home says "${text}", expected "9 of 10 min"`);
+  // Home opens on its last saved numbers, and the ones above replace them a moment later (#918).
+  await until('Home says "9 of 10 min"', async () => (await heading.innerText()).replace(/\s+/g, " ").trim() === "9 of 10 min");
   if (await goal.getByRole("img", { name: /minutes today$/ }).count()) throw new Error("The ring repeats the goal as a second accessible item");
   const plan = goal.locator("button.home-plan");
   if (await plan.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) throw new Error("Home cuts off a long daily plan");

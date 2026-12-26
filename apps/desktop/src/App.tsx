@@ -110,14 +110,14 @@ const added = (iso: string) => {
 };
 
 /** Which sources the list shows, as folder tabs on the list's rule (D226): To read, Done, and Archived once
- *  there is any. The compact skill view keeps its row options in the open tab. */
-function ViewMenu({ status, archived, go, after }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void; after?: ReactNode }) {
+ *  there is any. */
+function ViewMenu({ status, archived, go }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void }) {
   const views: HeadTab<Tab>[] = [
     { id: "toread", label: "To read", icon: PixelBook, tone: "read", keys: "go-toread" },
     { id: "done", label: "Done", icon: Check, tone: "done", keys: "go-done" },
     ...(archived || status === "archived" ? [{ id: "archived" as Tab, label: "Archived", icon: Archive, tone: "archived" }] : []),
   ];
-  return <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} after={after} />;
+  return <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} />;
 }
 
 function RowDetails({ details, toggle, compact }: { details: Detail[]; toggle: (d: Detail) => void; compact: boolean }) {
@@ -593,8 +593,12 @@ export function App() {
     [notify, progress, refresh, skills, openSource, reloadSkills, reload],
   );
 
-  /** New sources go to the skill whose page is open, else no skill. */
-  const addTo = !openId && skill && skills.some((s) => s.id === skill) ? skill : null;
+  /** New sources go where he works: the skill whose page is open, or inside a source the skill it sits under in
+   *  the sidebar (`sideSkill` below; F2314), else no skill. Never an archived one he isn't on the page of: a source
+   *  filed there brings the skill back (D173). */
+  const filed = openId ? [...(items ?? []), ...archived].find((i) => i.id === openId)?.skills.filter((k) => skills.some((s) => s.id === k && !s.archived)) : undefined;
+  const here = !openId ? skill : skill && filed?.includes(skill) ? skill : filed?.[0];
+  const addTo = here && skills.some((s) => s.id === here) ? here : null;
 
   const files = (paths: string[]): Entry[] => paths.map((path) => ({ kind: "file", path }));
   /** The files he picks in the system's Open panel; none when he cancels. */
@@ -1940,7 +1944,6 @@ export function App() {
   /** The other skills a row is under, under its title (D114): its skill pills, as everywhere else. */
   const skillsOf = (ids: string[]) => <SkillChips ids={ids} skills={skills} />;
   const rowDetails = <RowDetails details={details} toggle={toggleDetail} compact={onSkillPage} />;
-  const view = <ViewMenu status={status} archived={archivedInSkill.length > 0} go={go} after={onSkillPage ? rowDetails : undefined} />;
   // What a row's handlers and menus call, read when they run: a row re-renders only when what it
   // shows changes (below), so ↑↓ through a long list repaints two rows, not all of them.
   const live = useRef({ openSource, openRow, pickRange, pickToggle, retitle, doneRenaming, refile, createSkill, manyActions, rowActions, many, picked, boxPick });
@@ -2085,7 +2088,7 @@ export function App() {
   const courseRow = (c: CourseLine) => {
     const key = `course:${c.id}`;
     const on = keyed && currentLine === c;
-    const others = [...new Set(c.lessons.flatMap((l) => l.skills))].filter((s) => !onSkillPage || s !== skill);
+    const others = courseSkills(c).filter((s) => !onSkillPage || s !== skill);
     const started = c.lessons.some((l) => l.status !== "inbox");
     const cover = courseThumb(c.lessons);
     return (
@@ -2267,7 +2270,7 @@ export function App() {
   const sources = (
     <>
       <div className="list-bar source-bar">
-        {view}
+        <ViewMenu status={status} archived={archivedInSkill.length > 0} go={go} />
         <div className={`filter${filters.length ? " filtered" : ""}`} onMouseDown={(e) => e.currentTarget.contains(e.target as Node) && !(e.target as Element).closest("button, input") && (e.preventDefault(), toSearch())}>
           <MagnifyingGlass size={13} aria-hidden="true" />
           <FilterTags items={tabAll} skills={skills} filters={filters} onChange={setFilters} back={toSearch} />
@@ -2482,7 +2485,6 @@ export function App() {
             key={skill}
             skill={skillOf(skill)}
             onReview={(item) => startReview(null, item)}
-            view={view}
             sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
             shelf={shelf}
             onReviewSkill={() => startReview([skill])}

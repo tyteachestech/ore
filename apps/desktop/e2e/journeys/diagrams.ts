@@ -2,7 +2,15 @@ import { join } from "node:path";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
-import { AGENTS, BRIDGE, journey, loaded, openSource, ore, TESTING, until } from "../harness";
+import { AGENTS, BRIDGE, hold, isHeld, journey, loaded, openSource, ore, TESTING, unhold, until } from "../harness";
+
+/** A note's previews are drawn as their reads land, and each pushes the ones under it down: clicked before they all have,
+ *  the press can land where a preview was, not where it is (F2257). */
+const previewsDrawn = (page: Page) =>
+  until("every preview in the note is drawn", () => page.evaluate(() => {
+    const all = [...document.querySelectorAll(".note-editor .note-diagram")];
+    return all.length > 0 && all.every((d) => d.querySelector(".note-diagram-view")!.textContent !== "…");
+  }), 8000);
 
 journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it the full window and back, a click outside closes it, and a new one stays linked when its note closes under it", async (page) => {
   await openSource(page, AGENTS);
@@ -39,6 +47,7 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
   await until("the drawing goes with its note", async () => (await page.locator(".diagram").count()) === 0);
   await page.getByRole("tab", { name: "Source note" }).click();
   await until("the link is still in the note", async () => (await page.locator(".note-editor .note-diagram-view > svg").count()) === 1);
+  const keys = () => until("the sheet takes the keys", () => page.evaluate(() => !!document.activeElement?.closest(".diagram")));
   // A press whose drawing is redrawn before the release (the save landing) still opens it (F2210).
   const at = (await page.locator(".note-editor .note-diagram").boundingBox())!;
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
@@ -51,6 +60,7 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
   await sheet.waitFor();
   // A press whose preview is pushed out from under the pointer before the release (the previews above it
   // drawn as their reads land, after the app opens again) still opens it (F2214).
+  await keys();
   await page.keyboard.press("Escape");
   await until("Esc closes it", async () => (await page.locator(".diagram").count()) === 0);
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
@@ -59,7 +69,23 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
   await page.mouse.up();
   await page.evaluate(() => void (document.querySelector<HTMLElement>(".note-editor .note-diagram")!.style.marginTop = ""));
   await sheet.waitFor({ timeout: 3000 });
-  await until("the sheet takes the keys", () => page.evaluate(() => !!document.activeElement?.closest(".diagram")));
+  // And one whose own file is still being read when he presses, as the previews above land (F2367).
+  await keys();
+  await page.keyboard.press("Escape");
+  await until("Esc closes it", async () => (await page.locator(".diagram").count()) === 0);
+  await page.getByRole("tab", { name: "Collected" }).dispatchEvent("mousedown");
+  await hold(page, "diagram");
+  await page.getByRole("tab", { name: "Source note" }).click();
+  await until("the preview waits for its file", () => isHeld(page, "diagram"));
+  const unread = (await page.locator(".note-editor .note-diagram").boundingBox())!;
+  await page.mouse.move(unread.x + unread.width / 2, unread.y + unread.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => void (document.querySelector<HTMLElement>(".note-editor .note-diagram")!.style.marginTop = `${innerHeight}px`));
+  await page.mouse.up();
+  await page.evaluate(() => void (document.querySelector<HTMLElement>(".note-editor .note-diagram")!.style.marginTop = ""));
+  await unhold(page, "diagram");
+  await sheet.waitFor({ timeout: 3000 });
+  await keys();
   await page.keyboard.press("Shift+Meta+Enter");
   const full = page.locator(".diagram-scrim.full .diagram");
   await full.waitFor();
@@ -983,12 +1009,7 @@ journey("diagram: boxes whose save failed are still in the drawing after the app
   if ((await boxes()) !== 2) throw new Error("the failed save should have written nothing");
   await page.reload(); // the fault goes with the page
   await openDone(page, "The Story Spine");
-  // The note's other previews are drawn as their reads land and push this one down: pressed before they all
-  // have, the press can land where it was, not where it is (F2257).
-  await until("every preview in the note is drawn", () => page.evaluate(() => {
-    const all = [...document.querySelectorAll(".note-editor .note-diagram")];
-    return all.length > 0 && all.every((d) => d.querySelector(".note-diagram-view > svg"));
-  }), 8000);
+  await previewsDrawn(page);
   await board.click();
   await sheet.waitFor();
   await until("the box is saved now", async () => (await boxes()) === 3, 8000);
@@ -1021,6 +1042,7 @@ journey("diagram: Done says Saving while a slow save lands, and a drawing opened
   const boxes = async () => ((await ore("diagram", item, name)) as { scene: { elements: { type: string }[] } }).scene.elements.filter((e) => e.type === "rectangle").length;
   if ((await boxes()) !== 2) throw new Error("both boxes should be saved");
   // He checks the source, changes his mind and opens it again: ⌘Z still takes the second box back.
+  await previewsDrawn(page);
   await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, Enter or click opens it"]`).click();
   await sheet.waitFor();
   await until("Undo is still offered", async () => await sheet.getByRole("button", { name: "Undo" }).isEnabled(), 3000);
@@ -1176,6 +1198,7 @@ journey("diagram: a saved drawing he emptied and closed still undoes the clearin
     await until("Done closes it", async () => (await sheet.count()) === 0, 6000);
   };
   const open = async () => {
+    await previewsDrawn(page);
     await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, Enter or click opens it"]`).click();
     await sheet.waitFor();
     await sheet.locator(".draw").focus();
@@ -1220,6 +1243,7 @@ journey("diagram: in a drawing just made, a box whose save failed is still there
   if ((await boxes()) !== 1) throw new Error("the failed save should have written nothing");
   await page.reload(); // the fault goes with the page
   await openDone(page, "The Story Spine");
+  await previewsDrawn(page);
   await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, Enter or click opens it"]`).click();
   await sheet.waitFor();
   await until("the second box is back and saved now", async () => (await boxes()) === 2, 8000);

@@ -999,6 +999,89 @@ test("one failed share retried separately on the Mac and iPhone converges on one
 });
 
 describe("a library that lost its files", () => {
+  const deletes = (server: ReturnType<typeof standIn>) => server.versions.filter((e) => e.blob === null).length;
+
+  // The Mac's real folder. A pull that wrote into a lost one made it again, and the rest of it then passed for deleted.
+  describe("on the Mac", async () => {
+    const { mkdirSync, renameSync, rmSync, writeFileSync } = await import("node:fs");
+    const start: Record<string, string> = { "skills.yaml": "skills: []\n", "reviews/2026.jsonl": "{}\n" };
+    for (const top of ["items", "cards"]) for (let i = 0; i < 3; i++) start[`${top}/s${i}/doc.md`] = `${top} ${i}\n`;
+    async function linkedFolder() {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [start]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      rmSync(join(lib.root, "skills.yaml"));
+      const state = emptyState();
+      const run = (remote = server.remote) => {
+        const known = Object.values(state.files).flatMap((f) => (f.hash === null ? [] : [f.path]));
+        return sync({ keys: phone!.d.keys, remote, files: folderFiles(lib, known), state });
+      };
+      await run();
+      await sync(phone!.d);
+      return { server, phone: phone!, lib, run };
+    }
+
+    test.each([["items", "items/s1/doc.md"], ["cards", "cards/s1/doc.md"], ["reviews", "reviews/2026.jsonl"], ["skills.yaml", "skills.yaml"]])("a pull never writes into a folder whose %s went, and brings it up to date once it is back", async (top, edited) => {
+      const { server, phone, lib, run } = await linkedFolder();
+      phone.map.set(edited, enc.encode("edited on the phone\n"));
+      phone.map.set("items/new/doc.md", enc.encode("new\n"));
+      await sync(phone.d);
+      const away = join(dirname(lib.root), `${basename(lib.root)}-moved`);
+      const waiting = { ...server.remote, changes: async (since: number) => {
+        if (existsSync(join(lib.root, top))) renameSync(join(lib.root, top), away);
+        return server.remote.changes(since);
+      } };
+      await expect(run(waiting)).rejects.toThrow(LIBRARY_GONE);
+      await expect(run()).rejects.toThrow(LIBRARY_GONE);
+      expect(existsSync(join(lib.root, top))).toBe(false);
+      renameSync(away, join(lib.root, top));
+      await run();
+      await sync(phone.d);
+      expect(deletes(server)).toBe(0);
+      expect(phone.text()[edited]).toBe("edited on the phone\n");
+      expect(await Bun.file(join(lib.root, edited)).text()).toBe("edited on the phone\n");
+      expect(await Bun.file(join(lib.root, "items/new/doc.md")).text()).toBe("new\n");
+    });
+
+    test("a folder that goes during the Mac's very first pull is never sent as deletes", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [start]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      const progress = (done: number, of: number) => {
+        if (done === of - 1) renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
+      };
+      await expect(sync({ keys: phone!.d.keys, remote: server.remote, files: folderFiles(lib), state: emptyState(), progress })).rejects.toThrow(LIBRARY_GONE);
+      expect(deletes(server)).toBe(0);
+    });
+
+    test("with one folder gone, a file of another can still be read and put back (ore sync restore)", async () => {
+      const { lib } = await linkedFolder();
+      const files = folderFiles(lib, Object.keys(start));
+      renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
+      rmSync(join(lib.root, "cards/s0/doc.md"));
+      await files.write("cards/s0/doc.md", enc.encode("back\n"), await files.read("cards/s0/doc.md"));
+      expect(await Bun.file(join(lib.root, "cards/s0/doc.md")).text()).toBe("back\n");
+      await expect(files.list()).rejects.toThrow(LIBRARY_GONE);
+    });
+
+    test("sources he deleted, every one, still go, from here and from the other device", async () => {
+      const { server, phone, lib, run } = await linkedFolder();
+      for (let i = 0; i < 3; i++) rmSync(join(lib.root, `items/s${i}`), { recursive: true });
+      for (let i = 0; i < 3; i++) phone.map.delete(`cards/s${i}/doc.md`);
+      await sync(phone.d);
+      await run();
+      await run();
+      expect(deletes(server)).toBe(6);
+      mkdirSync(join(lib.root, "items/s9"));
+      writeFileSync(join(lib.root, "items/s9/doc.md"), "later\n");
+      await run();
+      await sync(phone.d);
+      expect(phone.text()["items/s9/doc.md"]).toBe("later\n");
+    });
+  });
+
   test("an emptied library folder is never sent as deletes", async () => {
     const server = standIn();
     const start = { "skills.yaml": "skills: []\n", "cards/c1.md": "question: one\n", "items/2026/a/notes.md": "a note\n" };

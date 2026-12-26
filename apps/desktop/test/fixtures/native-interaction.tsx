@@ -235,7 +235,7 @@ async function localRetry(mode: string) {
     const { SkillPage } = await import("../../src/SkillPage");
     const { HintProvider } = await import("../../src/Hint");
     const noop = () => {};
-    await act(async () => root.render(<HintProvider><SkillPage skill={{ id, name: id, priority: "P1" }} view="To read"
+    await act(async () => root.render(<HintProvider><SkillPage skill={{ id, name: id, priority: "P1" }}
       search={{ value: "", set: noop, keys: noop }} targets={[]} blocked={false} phone={{ bar: null }}
       onOpen={noop} onQuestion={noop} onReview={noop} onOpenSource={noop} onAdded={noop} onAddSource={noop}
       onSkillChanged={noop} importance={[]} onBringBack={noop} notify={() => assert.fail()} onFound={noop} sub={null} onSub={noop}>

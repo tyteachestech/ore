@@ -4,7 +4,7 @@ import { basename, dirname, join, relative, sep } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
-import { Away, BlockedPath, Changed, synced, type Files } from "./client.ts";
+import { Away, BlockedPath, Changed, LIBRARY_GONE, synced, type Files } from "./client.ts";
 
 // The Mac's library folder as Ore Sync sees it. Each write takes the library's lock, as every core write does, and
 // lands only if the file is still what sync read: the app or an agent may have written it in between.
@@ -43,6 +43,10 @@ function onDisk<T>(path: string, operation: () => T): T {
   }
 }
 
+/** Settings, sources, exercises, reviews and skill notes. Ore never removes these, and its deletes leave the folders
+ *  standing, empty: one that is gone was moved or lost. */
+const OWN = ["skills.yaml", "items", "cards", "reviews", "skills"];
+
 export function folderFiles(lib: Library, known: string[] = []): Files {
   if (lstatSync(join(lib.root, ".ore"), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Check the .ore folder in your library. Ore Sync can’t use a link for its lock.");
   const offloaded = dataless(lib.root, "sync");
@@ -52,7 +56,14 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     for (let p = path; dirname(p) !== p; p = dirname(p)) if (offloaded.has(p)) return true;
     return false;
   };
+  // Asked of a file's own folder and the settings before every read and write, so a pull never makes a lost folder again
+  // and its files then pass for deleted, and of all of them before sync looks for deletes.
+  const had = new Set(known.map((p) => p.split("/")[0]!));
+  const whole = (tops = OWN) => {
+    for (const top of tops) if (OWN.includes(top) && had.has(top) && !existsSync(join(lib.root, top)) && !away(top) && !existsSync(standIn(join(lib.root, top)))) throw new Error(LIBRARY_GONE);
+  };
   const at = (p: string) => {
+    whole(["skills.yaml", p.split("/")[0]!]);
     const full = join(lib.root, p);
     // Judged as the disk will read it (`a/../.git` is `.git`), not as it was spelled.
     const rel = relative(lib.root, full).split(sep).join("/");
@@ -119,6 +130,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     async list() {
       const out: string[] = [];
       walk(lib.root, out);
+      whole();
       // An offloaded directory hides its children. They did not disappear from the other device.
       return offloaded.size ? [...new Set([...out, ...known.filter(away)])] : out;
     },
@@ -131,13 +143,14 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
         onDisk(p, () => writeAtomic(full, bytes));
+        had.add(p.split("/")[0]!);
       }),
     remove: (p, before) =>
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
         if (existsSync(full)) onDisk(p, () => unlinkSync(full));
         // Folders the delete left empty go too, as on the device it came from.
-        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
+        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && !OWN.includes(relative(lib.root, d)) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
       }),
   };
 }

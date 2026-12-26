@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
   # A PR that changes how the release is built builds one too, so a broken release shows before the tag.
   pull_request:
+    types: [opened, synchronize, reopened, closed] # the close cancels a run still going (test.yml)
     paths:
       - .github/workflows/release.yml
       - apps/desktop/src-tauri/**
@@ -17,11 +18,16 @@ on:
       - apps/desktop/scripts/build-mac.sh
       - apps/desktop/scripts/check-bundle.ts
       - apps/desktop/scripts/check-dmg.sh
+# A PR's stale build gives way to the next push: three of one PR's sat in line for a Mac at once (2026-12-25).
+concurrency:
+  group: release-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # Read only: a PR's build runs with a token that can't push. Only the release job below, on a tag, can write.
 permissions:
   contents: read
 jobs:
   mac:
+    if: github.event.action != 'closed'
     # Use the phone build’s ARM runner. Two Mac builds sat unassigned for the
     # entire queue window on macos-15. The app’s minimum version stays in Tauri.
     runs-on: macos-26

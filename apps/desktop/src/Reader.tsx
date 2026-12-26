@@ -60,6 +60,7 @@ import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
 import { headingFor } from "./heading-link";
+import { motionMs } from "./glide";
 import { keptPostHistory } from "./import-actions";
 import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type KeptPost, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
@@ -85,6 +86,11 @@ import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
 import { tick } from "./phone/haptics";
 import { Trap } from "./Trap";
 import { edgeTurn } from "./edge-turn";
+
+/** The room iOS's selection handle takes under the last line it ends on: its dot, and a finger's reach on it. */
+const HANDLE = 24;
+/** Whether two selections start or end at the same place, as before and after one handle moves. */
+const keepsEnd = (a: Range, b: Range) => a.compareBoundaryPoints(Range.START_TO_START, b) === 0 || a.compareBoundaryPoints(Range.END_TO_END, b) === 0;
 
 /** Enrichment runs he started with Try again, by source, so leaving and opening it again never starts a second. */
 const enriching = new Map<string, Promise<unknown>>();
@@ -679,8 +685,11 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     onPlaced?.(hold);
     const ro = new ResizeObserver(hold);
     const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
-    const stop = () => ((on = false), ro.disconnect(), scroll.removeEventListener("scroll", moved));
+    // The text above him laid out as it is drawn scrolls the page by itself (slabs.ts): not his move (F2264).
+    const laidOut = (e: Event) => void (at += (e as CustomEvent<number | undefined>).detail ?? 0);
+    const stop = () => ((on = false), ro.disconnect(), scroll.removeEventListener("scroll", moved), doc.removeEventListener("slabs", laidOut));
     ro.observe(doc);
+    doc.addEventListener("slabs", laidOut);
     scroll.addEventListener("scroll", moved, { passive: true });
     return stop;
   }, []);
@@ -2238,7 +2247,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
   }
 
-  const motionMs = (name: string, or: number) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || or;
 
   /** The vein (D240, Tyler's pick A + C, 2026-11-13): a new highlight's colour arrives as rows of dots that sweep
    *  along its lines, swell and join into the tint. An inert overlay over the lines; the real tint is held back
@@ -2312,7 +2320,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   /** Where the popup sits for a highlight, in the page's coordinates, kept inside the page. */
-  function placeFor(range: Range, room = 160) {
+  function placeFor(range: Range, room: number) {
     const page = pageRef.current;
     if (!page) return null;
     const rect = range.getClientRects()[0] ?? range.getBoundingClientRect();
@@ -2722,7 +2730,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return done;
   }
 
-  const annStep = hl.step;
 
   function moveBetween(id: string, from: Range, to: Range) {
     return (on: boolean) => {
@@ -2934,7 +2941,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     else if (popup) closePopup();
   }
 
-  const markLookedUp = hl.lookedUp;
 
   /** Explain (D97) on a word: a term he had to look up is one he didn't know, so it stays highlighted,
    *  marked looked up, and the plan weighs it at the finish (D318). With no highlight there
@@ -2944,7 +2950,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (from) {
       ann = from.id;
       closePopup();
-      if (!annOf(from.id)?.looked_up) void realId(from.id).then((id) => markLookedUp(id));
+      if (!annOf(from.id)?.looked_up) void realId(from.id).then((id) => hl.lookedUp(id));
     } else if (!holderOf(range)) {
       // Inside a passage he highlighted, no second highlight is stacked on it (the passage is his mark).
       ann = createHighlight(range, "keep", undefined, false, true) ?? null;
@@ -3016,7 +3022,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       ranges.current.set(ann.id, range);
       setAnns((l) => [...l.filter((a) => a.id !== ann.id), ann]);
       setLookup((cur) => cur && cur.range === range ? { ...cur, ann: ann.id } : cur);
-      const s = annStep(ann.id);
+      const s = hl.step(ann.id);
       p.notify("Question added", "quiet", s.remove, s.bring);
       return ann.id;
     } catch (e) {
@@ -3303,7 +3309,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const onScroll = () => {
     lastScroll.current = performance.now();
     if (tip) setTip(null);
-    if (PHONE && scrollRef.current && performance.now() - lastTouch.current < 2000) {
+    // The page moving a selection clear of the highlight bar is no scroll of his: the bars stay.
+    if (PHONE && scrollRef.current && performance.now() < clearing.current) lastTop.current = scrollRef.current.scrollTop;
+    else if (PHONE && scrollRef.current && performance.now() - lastTouch.current < 2000) {
       // The bars go as he scrolls down to read and come back at either end; a scroll back up to reread leaves
       // them away, and a single tap on the text brings them (Books, D156). Only his finger's scroll: coming
       // back to a saved place or a jump to a passage keeps them.
@@ -3581,7 +3589,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     const onScroll = () => {
       // Read aloud or played, the page follows the voice: that is no trip of his.
-      if (following.current && (words || speaker.current)) way.current.put(el.scrollTop, performance.now());
+      // So is the page moving a selection clear of the highlight bar.
+      if ((following.current && (words || speaker.current)) || performance.now() < clearing.current) way.current.put(el.scrollTop, performance.now());
       else way.current.scroll(el.scrollTop, performance.now());
       showWay();
       clearTimeout(t);
@@ -3663,7 +3672,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             const now = sel.rangeCount ? sel.getRangeAt(0) : null;
             const same = !!now && now.compareBoundaryPoints(Range.START_TO_START, range) === 0 && now.compareBoundaryPoints(Range.END_TO_END, range) === 0;
             // One that runs past the text is no drag in it (a triple click on the last paragraph, in WebKit): cleared too.
-            if (!now || same || !el.contains(now.startContainer) || !el.contains(now.endContainer)) sel.removeAllRanges();
+            // One wholly outside the text is his caret in a field, the popup's note already typed in: clearing it left
+            // the rest of his words going nowhere (F2266).
+            const past = !!now?.intersectsNode(el) && !(el.contains(now.startContainer) && el.contains(now.endContainer));
+            if (same || past) sel.removeAllRanges();
           }, 0);
         };
         if (e.detail === 2) {
@@ -3709,6 +3721,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     if (!PHONE) return;
     let timer = 0;
+    // The bar waits for his finger to lift: come up under a long press still held, the lift lands on the bar and
+    // iOS runs the selection from there back to the start of the text (F2374).
+    let down = false;
+    let waiting = false;
+    /** The selection at its last change, to tell a handle he moves from a new selection. */
+    let seen: Range | null = null;
     const selected = () => {
       const sel = window.getSelection();
       const el = docEl.current;
@@ -3718,25 +3736,82 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     const settle = () => {
       clearTimeout(timer);
-      if (!selected()) return setTouchSel(null);
+      const now = selected();
+      // A handle moved before the bar first came up: the page stays under it, as it does after (below).
+      if (now && seen && !down && keepsEnd(seen, now) && String(seen) !== String(now)) cleared.current = seen;
+      seen = now?.cloneRange() ?? null;
+      if (!now) return setTouchSel(null);
       // Clear the full-width bar as soon as the handle moves. Waiting for the colours left the
       // bottom line under a button, so dragging to it could no longer turn the page.
       setTouchSel("moving");
       timer = window.setTimeout(() => {
+        if ((waiting = down)) return;
         const r = selected();
         if (!r) return setTouchSel(null);
         touchRange.current = r.cloneRange();
         setTouchSel("ready");
       }, 300);
     };
+    // The page moving the selection clear of the bar (below) is no scroll of his: the bar stays.
+    const scrolled = () => performance.now() > clearing.current && settle();
+    const pressed = () => void (down = true);
+    const lifted = (e: globalThis.TouchEvent) => {
+      down = e.touches.length > 0;
+      if (!down && waiting) settle();
+    };
     document.addEventListener("selectionchange", settle);
-    document.addEventListener("scroll", settle, true);
+    document.addEventListener("scroll", scrolled, true);
+    document.addEventListener("touchstart", pressed, { passive: true });
+    document.addEventListener("touchend", lifted);
+    document.addEventListener("touchcancel", lifted);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("selectionchange", settle);
-      document.removeEventListener("scroll", settle, true);
+      document.removeEventListener("scroll", scrolled, true);
+      document.removeEventListener("touchstart", pressed);
+      document.removeEventListener("touchend", lifted);
+      document.removeEventListener("touchcancel", lifted);
     };
   }, []);
+  // The bar is drawn where a word low on the screen is: a long press there left the word and its handles under
+  // the bar, where they can't be seen or dragged, and the next press on the word made a highlight
+  // (F2374). The page moves up until the selection's end and its handle are above the bar.
+  const touchBar = useRef<HTMLDivElement>(null);
+  /** Until when a scroll is the page's own move, not his: it leaves the bar, the top bars and his way back alone. */
+  const clearing = useRef(0);
+  /** The selection the page last looked at: one end still where it was is a handle he moved, and the page stays. */
+  const cleared = useRef<Range | null>(null);
+  const barShown = touchSel === "ready" && !popup && !closedBook;
+  useLayoutEffect(() => {
+    const bar = touchBar.current;
+    const scroller = scrollRef.current;
+    const r = touchRange.current;
+    if (!touchSel) {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) cleared.current = null;
+      return;
+    }
+    if (!barShown || !bar || !scroller || !r) return;
+    const was = cleared.current;
+    cleared.current = r;
+    // A handle he drags keeps the other end: the page moving under his finger would run the selection on.
+    if (was && keepsEnd(was, r)) return;
+    const rects = [...r.getClientRects()].filter((b) => b.width > 0 && b.height > 0);
+    const first = rects[0];
+    const end = rects.at(-1);
+    // An end past the foot of the screen is a long passage: the page stays, as it does under the Copy bar.
+    if (!first || !end || end.bottom > window.innerHeight) return;
+    const by = Math.min(
+      end.bottom + HANDLE - bar.getBoundingClientRect().top,
+      scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
+      // A tall selection keeps its start on screen.
+      first.top - scroller.getBoundingClientRect().top - HANDLE,
+    );
+    if (by <= 0) return;
+    clearing.current = performance.now() + 1000;
+    scroller.addEventListener("scrollend", () => void (clearing.current = performance.now() + 50), { once: true });
+    scroller.scrollBy({ top: by, behavior: still() ? "instant" : "smooth" });
+  }, [touchSel, barShown]);
   // iPhone: a selection handle held at the bottom of the text a moment turns the page and the selection runs on
   // into the next screen, as in Books; its start held at the top turns back (edge-turn.ts). The handles fire no
   // touch events, so the edge that moved is read from each change of the selection.
@@ -3928,8 +4003,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     change: (c) => change(p.notify, { out: (w) => windowStore.writing(sourceKeys(c.sources ?? [p.id]), w), ...c, write: (on) => c.write(on).then(() => setFiled((n) => n + 1)) }),
     reloadSkills: p.onSkillsChanged,
   });
-  /** Saves a new title in place (Notion's page title). */
-  const retitle = sourceList.retitle;
 
   /** Sets the author by hand, in place where the byline sits (Readwise Reader's "Edit metadata"): one
    *  that ingest and its PDF metadata missed. Empty clears it. Optimistic, on the history. */
@@ -4396,8 +4469,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           }}
         />
       )}
-      {touchSel === "ready" && !popup && !closedBook && (
-        <div className="touch-highlight" role="group" aria-label="Highlight as">
+      {barShown && (
+        <div ref={touchBar} className="touch-highlight" role="group" aria-label="Highlight as">
           {INTENTS.map((i) => {
             const Glyph = ICON[i];
             return (
@@ -4426,7 +4499,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             {doc.thumbnail && (doc.type === "pdf" || doc.type === "epub" || (!doc.transcript && !!doc.owed?.length)) && <Thumb item={doc} className="doc-thumb" />}
             {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} />}
             {renaming ? (
-              <TitleField className="title-edit" value={doc.title} onSave={(t) => retitle(doc.id, doc.title, t)} onClose={() => setRenaming(false)} />
+              <TitleField className="title-edit" value={doc.title} onSave={(t) => sourceList.retitle(doc.id, doc.title, t)} onClose={() => setRenaming(false)} />
             ) : (
               <WithMenu actions={PHONE ? [] : shownActions}>
                 {/* One click renames it in place, as the skill page's name does (Notion's page title);
@@ -4557,7 +4630,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </div>
           )}
           <TableCtx.Provider value={tables}>
-            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} onDrawn={onDrawn} markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={cardMode ? videoCard : undefined} />
+            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} onDrawn={onDrawn} markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={videoCard} />
           </TableCtx.Provider>
           {!doc.body.trim() && (
             <p className="doc-empty">
@@ -5000,7 +5073,7 @@ function phoneSourceActions(actions: MenuAction[], url: boolean): MenuAction[] {
   const study: MenuAction[] = [], source: MenuAction[] = [], tools: MenuAction[] = [], archive: MenuAction[] = [];
   for (const action of actions) {
     const { id } = action;
-    if (["reveal", "path", "questions", "pin"].includes(id) || (id === "original" && !url)) continue;
+    if (["reveal", "path", "pin"].includes(id) || (id === "original" && !url)) continue;
     if (id === "archive") {
       archive.push(action);
       continue;

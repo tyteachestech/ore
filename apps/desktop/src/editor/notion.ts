@@ -49,14 +49,17 @@ const headingRule = $inputRule(
     }),
 );
 
-/** `"` then a space makes a quote (Notion), on a line of its own or a list item's. */
-const quoteRule = $inputRule(
+/** What `typed` turns a line of its own, or a list item's, into. */
+const lineRule = (typed: RegExp, kind: Kind) => $inputRule(
   () =>
-    new InputRule(/^"\s$/, (state, m, start, end) => {
+    new InputRule(typed, (state, m, start, end) => {
       const $s = state.doc.resolve(start);
-      return $s.parent.type.name === "paragraph" && ($s.depth === 1 || inItem($s)) ? turnTyped(state, start, end, m[0].slice(-1), "quote") : null;
+      return $s.parent.type.name === "paragraph" && ($s.depth === 1 || inItem($s)) ? turnTyped(state, start, end, m[0].slice(-1), kind) : null;
     }),
 );
+
+/** `"` then a space makes a quote (Notion), on a line of its own or a list item's. */
+const quoteRule = lineRule(/^"\s$/, "quote");
 
 /** `>` then a space makes a toggle, as in Notion (`"` makes a quote): the line becomes its title. Where
  *  Turn into can't reach (a line in a toggle, quote or callout), the toggle is made in place. */
@@ -94,13 +97,7 @@ const autolinkRule = $inputRule(
 
 /** `a.` and `i.` then a space make a numbered list, as Notion's `1.` does, on a line of its own or a list item's.
  *  Markdown has only numbers, so the list reads 1, 2, 3. */
-const letterRule = $inputRule(
-  () =>
-    new InputRule(/^[ai]\.\s$/, (state, m, start, end) => {
-      const $s = state.doc.resolve(start);
-      return $s.parent.type.name === "paragraph" && ($s.depth === 1 || inItem($s)) ? turnTyped(state, start, end, m[0].slice(-1), "number") : null;
-    }),
-);
+const letterRule = lineRule(/^[ai]\.\s$/, "number");
 
 export const notionRules = [
   headingRule,
@@ -180,7 +177,7 @@ const enterInQuote: Command = (state, dispatch) => {
 };
 
 /** The list item the caret is in, and where it starts. */
-function itemAt($p: ResolvedPos) {
+export function itemAt($p: ResolvedPos) {
   for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === "list_item") return { node: $p.node(d), pos: $p.before(d) };
   return null;
 }

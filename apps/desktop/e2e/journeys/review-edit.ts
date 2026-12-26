@@ -852,10 +852,9 @@ journey("Home: a day he reviewed but is under the goal has a half-filled dot, no
   });
   try {
     await page.reload();
-    const days = page.locator(".home-day");
-    await days.last().waitFor();
-    const partial = await days.evaluateAll((dots) => dots.flatMap((dot, i) => dot.classList.contains("short") ? [i] : []));
-    if (partial.join() !== "0,6") throw new Error(`expected partial progress on Monday and Sunday, got indices ${partial}`);
+    // Home opens on its last saved numbers, and the ones above replace them a moment later (#918).
+    await until("half-filled dots on Monday and Sunday, and no other day", async () =>
+      (await page.locator(".home-day").evaluateAll((dots) => dots.flatMap((dot, i) => dot.classList.contains("short") ? [i] : []))).join() === "0,6");
     if (await page.locator(".home-day.met").count()) throw new Error("a day under the goal reads as met");
   } finally {
     await page.unroute(/\/ore$/);
