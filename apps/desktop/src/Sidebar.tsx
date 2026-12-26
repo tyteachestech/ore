@@ -1,4 +1,5 @@
 import { CaretRight, FileText, House, MagnifyingGlass, Plus, Rss, Stack } from "./icons";
+import { glideFold } from "./glide";
 import { watchMore } from "./more";
 import { keepKeysIn, label, useKeymap } from "./keys";
 import {
@@ -138,6 +139,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
     setClosed(next);
     save(CLOSED, JSON.stringify(next));
   };
+  const glide = (change: () => void) => glideFold(nav.current, ".side-head, .side-section .side-item", change);
   const toggle = (name: string) => setClosedSaved(closed.includes(name) ? closed.filter((n) => n !== name) : [...closed, name]);
   // Beside collections, the skills in none have no header (Tyler, 2026-11-20): they sit at the top like
   // Notion's loose pages, so there is nothing to fold them with and they are always open.
@@ -363,7 +365,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
               renaming={renaming === g.collection && !!g.collection}
               draft={renaming === g.collection ? renameDraft : null}
               menu={g === freshGroup ? [] : groupMenu(g)}
-              onToggle={() => toggle(g.name)}
+              onToggle={() => glide(() => toggle(g.name))}
               onAdd={() => setAdding(g.collection)}
               taken={(name) => isOther(name) || groups.some((x) => x !== g && !!x.collection && x.collection.toLowerCase() === name.toLowerCase())}
               onRename={(name) => rename(g, name)}
@@ -396,7 +398,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
         {archived.length > 0 && (
           <div role="group" aria-label="Archived" className="side-section side-archived">
             <div className="side-head">
-              <button className="side-label" aria-expanded={archivedOpen} onClick={() => setArchivedOpen((o) => (save(ARCHIVED_OPEN, o ? "" : "1"), !o))}>
+              <button className="side-label" aria-expanded={archivedOpen} onClick={() => glide(() => setArchivedOpen((o) => (save(ARCHIVED_OPEN, o ? "" : "1"), !o)))}>
                 <span className="side-label-text">Archived</span>
                 <CaretRight className="caret" size={10} weight="bold" aria-hidden="true" />
               </button>

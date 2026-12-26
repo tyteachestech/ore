@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { closeFeedPost, emptyRecent, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
+import { closeFeedPost, dropFeedPost, emptyRecent, openFeedPost, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
 import { History } from "../src/history";
 import { createStore } from "../src/store";
 import { touches } from "../../../packages/cli/src/answers";
@@ -256,6 +256,30 @@ test("leaving a post he highlighted keeps it and says so; one he left untouched 
     expect(said).toEqual(result === "kept" ? ["info: Kept “A post” in your library"] : []);
     expect(kept).toBe(result === "kept" ? 1 : 0);
   }
+});
+
+test("a post opened again while its own close is out opens once that close has landed (F2429)", async () => {
+  const { notify } = steps();
+  const calls: string[] = [];
+  let land = () => {};
+  const run = (...args: string[]) => (calls.push(args.join(" ")), args[1] === "close" ? new Promise((ok) => (land = () => ok({ result: "dropped" }))) : Promise.resolve());
+  const closed = closeFeedPost(new Map([["01A", "A post"]]), "01A", { notify, settle: async () => true, kept: () => {}, run });
+  const open = (id: string) => openFeedPost(async () => (calls.push(`open ${id}`), { id }));
+  const opened = open("01A");
+  expect(await open("01B")).toEqual({ id: "01B" }); // another post waits for nothing
+  await Bun.sleep(1);
+  calls.length = 0;
+  land();
+  expect([await closed, await opened]).toEqual([true, { id: "01A" }]);
+  expect(calls).toEqual(["open 01A"]); // again, after the close
+});
+
+test("a post that loads late, after he has it open by a second ask, is left open (F2429)", async () => {
+  const calls: string[] = [];
+  const run = async (...args: string[]) => calls.push(args.join(" "));
+  dropFeedPost(new Map([["01A", "A post"]]), "01A", run);
+  dropFeedPost(new Map(), "01B", run);
+  expect(calls).toEqual(["feed close 01B"]);
 });
 
 test("leaving a post whose note has not saved keeps its preview for the next leave; a source that is no preview is left alone", async () => {

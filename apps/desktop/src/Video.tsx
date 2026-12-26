@@ -307,6 +307,8 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
    *  itself is paused while it loads. */
   const coming = useRef<{ to: number; play: boolean } | null>(null);
   const again = useRef<(() => boolean) | null>(null);
+  /** His last press was Pause. */
+  const stopped = useRef(false);
   useEffect(() => {
     if (!file) return;
     moved.current = false;
@@ -370,7 +372,9 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       // The move has landed: the player's own clock is right again, also for a move made some other way. While another
       // is under way, this is the word of the one before it, come late.
       seeked: () => void (a.seeking || (aim = null)),
-      play: () => (setPlaying(true), setStarted(true), setEnded(false)),
+      // A pause while the sound is still starting is undone by WebKit, which hears late that it plays: pause it again.
+      // Every play he asks for comes through `press`; one the system makes itself (after a call) follows no Pause of his.
+      play: () => (stopped.current ? a.pause() : (setPlaying(true), setStarted(true), setEnded(false))),
       // Not between a book's parts (a file that plays out says it paused, then that it ended): the next one is on
       // its way, and the player never says it stopped.
       pause: () => !coming.current && !(a.ended && !last()) && (setPlaying(false), persist()),
@@ -413,10 +417,13 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
   const time = useCallback(() => now.current?.() ?? start, [start]);
   const press = (on: (was: boolean) => boolean) => {
     const c = coming.current;
-    if (c) return void ((c.play = on(c.play)), setPlaying(c.play));
     const a = el.current;
-    if (a && on(!a.paused) && again.current?.()) return;
-    if (a) on(!a.paused) ? void a.play().catch(() => {}) : a.pause();
+    if (!a) return;
+    const play = on(c ? c.play : !a.paused);
+    stopped.current = !play;
+    if (c) return void ((c.play = play), setPlaying(play));
+    if (play && again.current?.()) return;
+    play ? void a.play().catch(() => {}) : a.pause();
   };
   const play = useCallback(() => press(() => true), []);
   const toggle = useCallback(() => press((was) => !was), []);

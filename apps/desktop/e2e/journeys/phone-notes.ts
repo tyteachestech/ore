@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
 import type { Locator, Page } from "playwright";
-import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab } from "../harness";
+import { AGENTS, editorAwake, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab } from "../harness";
 import { phoneSkillReady } from "../../scripts/bench-phone-ux";
 import { visibility } from "../../scripts/bench-ux";
 import { stepBody } from "../../scripts/nightly-walk";
@@ -1193,6 +1193,7 @@ journey("phone: over selected words the format bar's Turn into, link field and c
     // F1401: Shift+Home can leave a collapsed caret. Set the same native selection a long press leaves.
     await until("the tap put the caret in the line", () => line.evaluate((li) => document.activeElement?.closest("[contenteditable=true]") != null && li.contains(getSelection()?.anchorNode ?? null)));
     await page.evaluate(() => document.documentElement.style.setProperty("--keyboard", "300px"));
+    await editorAwake(page);
     await line.evaluate((li) => {
       const walk = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {

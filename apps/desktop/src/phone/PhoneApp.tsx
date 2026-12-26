@@ -12,7 +12,7 @@ import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
 import { AddLink, WaitingLinks, macOnly, retryMessage, type Followed, type Waiting } from "./AddLink";
 import { PhoneFeed } from "./Feed";
-import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
+import { closeFeedPost, dropFeedPost, feedProof, openFeedPost, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
 import { LongList, OnScreen } from "../Lite";
 import { lastToday } from "../ReviewPick";
@@ -49,6 +49,7 @@ import { useToast } from "../Toast";
 import { Working } from "../Working";
 import { change, type Change } from "../change";
 import { skillActions, sourceActions, type Lists } from "../list-actions";
+import { motionMs } from "../glide";
 import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeScreens, type Notify } from "../util";
 
 // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
@@ -60,7 +61,7 @@ const UNDER = -30;
 let touchSlide: KeyframeAnimationOptions | undefined;
 function slideOptions() {
   const style = getComputedStyle(document.documentElement);
-  return { duration: parseFloat(style.getPropertyValue("--t-4")) || 300, easing: style.getPropertyValue("--ease-out").trim() || "ease-out" };
+  return { duration: motionMs("--t-4", 300), easing: style.getPropertyValue("--ease-out").trim() || "ease-out" };
 }
 // Read the fixed tokens before a push changes the list to inert. A style read during the push
 // makes WebKit lay out the whole list before the Reader can ask for its text.
@@ -960,11 +961,11 @@ function LibraryApp() {
     const request = { url: post.url, at: destination.current };
     openingPost.current = request;
     try {
-      const r = await ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url);
+      const r = await openFeedPost(() => ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url));
       const mine = openingPost.current === request;
       if (mine) openingPost.current = null;
       if (!mine || request.at !== destination.current) {
-        if (r.preview && openingPost.current?.url !== post.url && !previews.current.has(r.id)) void ore("feed", "close", r.id).catch(() => {});
+        if (r.preview && openingPost.current?.url !== post.url) dropFeedPost(previews.current, r.id, ore);
         return;
       }
       if (r.preview) previews.current.set(r.id, r.title);
@@ -1201,7 +1202,7 @@ function LibraryApp() {
               open(item, at);
             }}
             // Keep going after the mole's two minutes is a full session, as on the Mac.
-            onClose={(again) => (again ? setReviewing({ ...reviewing, short: false, run: reviewing.run + 1 }) : endReview())}
+            onClose={(again) => (again ? setReviewing({ ...again, run: reviewing.run + 1 }) : endReview())}
             // A rating undone after Review closed: Today, mounted under it all along, reads its numbers again (F159).
             onLogged={() => setTick((t) => t + 1)}
             notify={notify}

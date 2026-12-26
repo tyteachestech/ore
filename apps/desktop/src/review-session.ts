@@ -18,9 +18,13 @@ const staleIfGone = (e: unknown): never => {
 /** One card adds at most this much active time (D60, as in core). */
 const ACTIVE_CAP_MS = 3 * 60_000;
 
+/** Keep going reviews every skill, since the button shows for any exercise due. After Review this source it stays on
+ *  that source while it has exercises left; staying on one just finished only said nothing was due. */
+export type KeepGoing = { pick: null; source?: string };
+
 /** The session receipt, and today before and after it (for the ring and level-ups). `dig`: a skill ready to be
  *  explained whole (D325), offered once on the end screen; null when none. */
-export type End = { session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
+export type End = { /** What Keep going opens. */ again: KeepGoing; session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
 
 /** A rating as he gave it: the exercise, his answer and how sure he was, and the AI's grade if it gave one (D21). */
 export type Answer = {
@@ -36,6 +40,8 @@ export type Answer = {
   retried?: boolean;
   /** No moment was over the goal's note as he rated, so he has seen it: this rating takes it down. */
   noteSeen: boolean;
+  /** The whole days he recalled it across; 0 or absent for a miss (`longestGap`). */
+  gap?: number;
   /** Once the rating is in the log, before anything else: its moment, its draft dropped. */
   saved?: () => void;
 };
@@ -60,7 +66,7 @@ export type Screen<S> = {
  *  `elapsed`: the exercise's clock so far. */
 type Put<S> = { id: string; after: ReviewEntry[] | null; off: Set<string>; won: boolean; shown: S; elapsed: number; forget?: Forget };
 /** A rating of this session, with the session as it was before it. */
-type Rated<S> = { card: string; ts: string; queue: ReviewEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number; answered?: { shown: S; elapsed: number } };
+type Rated<S> = { card: string; ts: string; queue: ReviewEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number; answered?: { shown: S; elapsed: number }; gap: number };
 type Again = { forget: Forget; setTs: (ts: string) => void };
 
 /** What `ore due` is asked for: the picked skills, or one source. */
@@ -126,6 +132,10 @@ export class ReviewSession<S> {
   }
   get canUndo() {
     return this.undos.length > 0;
+  }
+  /** The longest gap, in whole days, he has recalled an exercise across in this session, by the ratings that stand. */
+  get longestGap() {
+    return Math.max(0, ...this.undos.map((u) => u.gap));
   }
 
   /** This window's session, named by id in every call: the main window and the quick quiz can each have
@@ -563,7 +573,7 @@ export class ReviewSession<S> {
       rememberToday(today);
       // Left after midnight: the ring is the new day's, which this session added only what it rated since to.
       if (this.dayTurned()) this.newDay(today, Math.min(this.turnedMs, today.active_ms));
-      this.end = { session: receipt, today, before: this.before, dig: await dig, turned: this.turned };
+      this.end = { again: { pick: null, source: this.queue?.length && !this.practising ? source : undefined }, session: receipt, today, before: this.before, dig: await dig, turned: this.turned };
       this.changed();
     } catch (e) {
       // The end itself wasn't written: his ratings and minutes are, and Try again ends this same session, so it
@@ -604,7 +614,7 @@ export class ReviewSession<S> {
       const args = [
         card.id,
         opt("rating", String(rating)),
-        opt("confidence", String(a.conf ?? 2)),
+        ...(a.conf ? [opt("confidence", String(a.conf))] : []),
         ...(a.answer.trim() ? [opt("answer", a.answer)] : []),
         // The AI's rating goes with its stamp or not at all (D21; the CLI refuses one without the other).
         ...(a.grade?.ai ? [opt("ai-rating", String(a.grade.rating)), opt("ai-by", `${a.grade.ai.vendor} ${a.grade.ai.model} ${a.grade.ai.prompt_version}`)] : []),
@@ -615,7 +625,7 @@ export class ReviewSession<S> {
         ...(a.retried ? ["--retried"] : []),
         ...(this.session ? [opt("session", this.session.id)] : []),
       ];
-      await this.submit(args, rating, elapsed);
+      await this.submit(args, rating, elapsed, a.gap ?? 0);
       saved = true;
       // Its sound, once it is saved: a rating that failed to save is silent.
       rated(rating);
@@ -699,7 +709,7 @@ export class ReviewSession<S> {
 
   /** Writes a rating and moves on. The first time (`again` absent) it goes on the app history, so
    *  ⌘Z takes it back and ⇧⌘Z gives it again: the same rating, answer and time. Throws if the write fails. */
-  private async submit(args: string[], rating: number, elapsed: number, again?: Again) {
+  private async submit(args: string[], rating: number, elapsed: number, gap: number, again?: Again) {
     const { run } = this;
     const was = { queue: this.queue ?? [], done: this.done, activeMs: this.activeMs, off: new Set(this.off), won: this.wonLast, told: this.goalTold };
     // An Undo on the end screen whose reopen failed (F618): open the session again before the next rating. If
@@ -732,14 +742,14 @@ export class ReviewSession<S> {
         (): Promise<unknown> => (this.mounted && this.undoRated(ts)) || run("review", id, opt("undo", ts)).then(() => this.screen.onLogged?.(), staleIfGone),
         // Given again after Review closed: its session has ended, so the rating goes in with none.
         (): Promise<unknown> =>
-          (this.mounted && this.redoRated(id, args, rating, elapsed, { forget, setTs })) ||
+          (this.mounted && this.redoRated(id, args, rating, elapsed, gap, { forget, setTs })) ||
           run<{ ts: string }>("review", ...args.filter((a) => !a.startsWith("--session="))).then((x) => (setTs(x.ts), this.screen.onLogged?.())),
       );
     // What he typed and its check go with the step: ⌘Z to change a rating brings them back, never a blank field to
     // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
     const on = this.screen.shown();
     const answered = on?.id === id && on.answered ? { shown: on.shown, elapsed } : undefined;
-    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered }];
+    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered, gap }];
     // Every rating is a step, a miss too: a rating always moves "Exercise N of M" on, and a miss adds its retry
     // as one more step (D59).
     this.done++;
@@ -839,13 +849,13 @@ export class ReviewSession<S> {
     return this.busy ? Promise.reject(new Error("Still saving. Try again in a moment.")) : this.undoRating();
   };
   // ⇧⌘Z right after ⌘Z: that card is showing again, so the rating goes in again and Review moves on.
-  private redoRated(id: string, args: string[], rating: number, elapsed: number, again: Again) {
+  private redoRated(id: string, args: string[], rating: number, elapsed: number, gap: number, again: Again) {
     if (this.end || this.busy || this.queue?.[0]?.id !== id) return null;
     this.setBusy(true);
     // Busy until what follows the rating is under way too: an ending it brings (the goal in the quick quiz, two
     // minutes at their end) begins as the session comes to rest, never a moment after, where a held ⌘Z slipped in
     // ahead of it and was then refused mid-ending (F1220).
-    return this.submit(args, rating, elapsed, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).finally(() => this.setBusy(false));
+    return this.submit(args, rating, elapsed, gap, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).finally(() => this.setBusy(false));
   }
 
   /** A two-minute session (D365) ends itself at the rating, given or given again, that brings its time

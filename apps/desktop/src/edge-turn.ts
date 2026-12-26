@@ -1,3 +1,4 @@
+import { cssMs } from "./glide";
 import { still } from "./SideCursor";
 
 /** A highlight carried past the screen's edge (Books, Kindle): a selection or a highlight's edge held at the
@@ -98,7 +99,7 @@ export function edgeTurn(o: {
       return done();
     }
     const t0 = performance.now();
-    const ms = parseFloat(token("--t-4", "300")) || 300;
+    const ms = cssMs(token("--t-4", "300")) || 300;
     // --ease-in-out: the page is already on screen, moving.
     const ease = curve(token("--ease-in-out", "cubic-bezier(0.77, 0, 0.175, 1)"));
     const step = (now: number) => {

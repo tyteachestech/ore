@@ -32,7 +32,7 @@ Mood names are the ones in `Mole.tsx`. "Today" moods are on master; the rest com
 | A gem is cut | small mole, `happy`, beside the two gems | looks across at the gem as it cuts, then `proud`. Built: `proud` | "Cut · last seen 18 days ago" |
 | A gem is won back (gold rim) | `happy` | `laugh`: the biggest mid-session pose, since it is the hardest thing to do. Built | "Won back" |
 | A gem is polished (passed on a new case) | `happy` | `wink`. Built | "Polished" |
-| Recalled across a long gap | `happy` | `surprised`, settling into `nod`. Built: `surprised` | today's line (how long it had been) |
+| Recalled across his longest gap yet (D462) | `happy` | `surprised`, settling into `nod`. Built: `surprised` | today's line (how long it had been) |
 | A miss on a cut gem | `peek` (he only looks up) | `nod`: a gentle nod, no frown. Never `sad`, `shake` or `set` (Tyler: "he looks mad at me"). Built | "Came loose" |
 | Today's goal is met | 48px, `happy`, "Goal met. The rest is extra." | rises, one `wave`, then rests while the line is up. Built | same line |
 | Past the goal, still going | not on screen | not on screen: the bonus is in the end screen's numbers | none |
@@ -58,13 +58,15 @@ His reaction, by the line he says (built as `endMood`; where the table says two 
 |---|---|---|
 | A skill reached a new level | `cheer` (the hop) | "AI hit level 3." |
 | Memories pulled back in time | `proud` | "2 pulled back just before you'd have lost them." |
-| A long gap recalled across | `surprised`, then `nod` | "41 days gone and you still had it." |
+| A long gap recalled across | `surprised`, then `nod` | "41 days gone and you still had it.", with the exercise under it |
 | Gems cut, nothing rarer | `happy` | a pun: "Gneiss work." |
 | Goal met, nothing rarer | `happy`, one `nod` | "Goal met. Quarry on tomorrow." |
 | An ordinary day | `nod` | a pun: "You rock." |
 | Nothing left due, short of the goal | `happy` | "Seam's empty. Today counts." |
-| Every answer a miss | `nod`, no cheer | "Schist happens. Every miss comes back sooner." |
+| Every answer a miss, or more missed than kept | `nod`, no cheer | "Schist happens. Every miss comes back sooner." |
 | Then and now is showing (once in four weeks) | `curious`, looking down at the two answers | "6 weeks back that one beat you. Read it now." |
+
+On a day the goal was met, the two lines about recall lead too, since the title already says "Goal met" (D462); with both true he picks one of them.
 
 Before D258 every day with something kept ended on the same `cheer`. Scaling it was the last piece of "three sizes of ending": the row's colour already makes a big day look bigger, and his pose would make it feel bigger.
 

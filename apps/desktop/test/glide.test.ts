@@ -1,11 +1,18 @@
 import { expect, test } from "bun:test";
-import { glidePlan } from "../src/glide";
+import { Glob } from "bun";
+import { cssMs, glidePlan } from "../src/glide";
 
 // D284: a source that leaves closes its gap; one that comes back opens one. Nothing else slides.
 const m = (o: Record<string, number>) => new Map(Object.entries(o));
 
 test("a row that leaves: the rows below move up by its height", () => {
   expect(glidePlan(m({ a: 0, b: 72, c: 144 }), m({ a: 0, c: 72 }))).toEqual({ moved: [["c", 72]], added: [], removed: 1 });
+});
+
+test("a row that leaves a list scrolled to its end: the shorter list is pulled down, so the rows above come down and the ones below stand still (F2441)", () => {
+  expect(glidePlan(m({ a: 0, b: 72, c: 144 }), m({ a: 0, c: 72 }), 72)).toEqual({ moved: [["a", -72]], added: [], removed: 1 });
+  // Near the end, only part of it is pulled.
+  expect(glidePlan(m({ a: 0, b: 72, c: 144 }), m({ a: 0, c: 72 }), 30)!.moved).toEqual([["a", -30], ["c", 42]]);
 });
 
 test("a row that comes back with Undo arrives, the rows below move down", () => {
@@ -26,4 +33,16 @@ test("the glide's speeds and curve come from the motion tokens, and search resul
   expect(glide).not.toMatch(/cubic-bezier\(/);
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   expect(app).toContain("useGlide(listRef, lines, `${listView}|${openId}|${q ? byText.length : \"\"}`)");
+});
+
+test("a motion token reads the same however the build writes it: 300ms and .3s (F2413)", () => {
+  // The release build's CSS minifier writes 300ms as .3s; read as 0.3 ms, every move timed in code was over at once.
+  expect(["300ms", " 300ms", ".3s", "0.3s", "16ms", ""].map(cssMs)).toEqual([300, 300, 300, 300, 16, NaN]);
+});
+
+test("a motion token's time is only read through motionMs or cssMs", async () => {
+  const src = `${import.meta.dir}/../src`;
+  const own: string[] = [];
+  for await (const f of new Glob("**/*.{ts,tsx}").scan(src)) if (/parse(?:Float|Int)\((?:css|token|\w+\.getPropertyValue|getComputedStyle\([^)]*\)\.getPropertyValue)\(/.test(await Bun.file(`${src}/${f}`).text())) own.push(f);
+  expect(own).toEqual([]);
 });

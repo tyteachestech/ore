@@ -1194,3 +1194,57 @@ journey("phone: Ore Sync's recovery code field sits under its name, a 44 pt fiel
     });
   }
 }, "phone");
+
+journey("phone: a double tap in Review acts once: the second tap never presses what the next exercise or the answer puts there", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
+  const full = page.locator(".phone-full");
+  const button = (name: string) => full.locator("button:visible").filter({ hasText: new RegExp(`^${name}`) });
+  // The second tap comes once the next buttons are up, on a held clock: a quick double tap on any machine.
+  const twice = async (name: string) => {
+    await page.waitForTimeout(500);
+    const b = (await button(name).boundingBox())!;
+    const at = [b.x + b.width / 2, b.y + b.height / 2] as const;
+    await page.evaluate(() => {
+      let t = performance.now();
+      performance.now = () => (t += 1e-6);
+    });
+    await page.touchscreen.tap(...at);
+    await until(`${name} gives way to the next buttons`, async () => (await button(name).count()) === 0 && (await full.locator(".review-foot button:visible, .review-rate button:visible").count()) > 0);
+    await page.touchscreen.tap(...at);
+    await page.evaluate(() => void delete (performance as { now?: unknown }).now);
+  };
+  const card = () => full.locator(".review-card").getAttribute("data-id");
+  // One tap the moment an exercise shows, with none before it, counts.
+  await page.evaluate(() => new Promise<void>((done) => {
+    const look = () => {
+      const b = [...document.querySelectorAll<HTMLButtonElement>(".phone-full button")].find((x) => x.textContent?.startsWith("No idea") && !x.disabled);
+      return b ? (b.click(), done()) : requestAnimationFrame(look);
+    };
+    look();
+  }));
+  await button("Good").waitFor();
+  // No idea sits where Good comes: the answer shows, unrated.
+  await twice("Good");
+  await button("No idea").waitFor();
+  const first = await card();
+  await twice("No idea");
+  await page.waitForTimeout(400);
+  if ((await card()) !== first || !(await button("Good").count())) throw new Error("a double tap on No idea rated the exercise");
+  // Good sits where No idea comes on the next Fact: its answer stays hidden.
+  await twice("Good");
+  await until("the next exercise", async () => (await card()) !== first);
+  await page.waitForTimeout(400);
+  if (!(await button("No idea").count())) throw new Error("a double tap on Good showed the next exercise's answer");
+  // The last rating's second tap lands on Done, which comes where Hard was: the end screen stays.
+  const end = full.locator(".review-end");
+  for (let i = 0; !(await end.count()); i++) {
+    if (i > 20) throw new Error("the review never ended");
+    const on = await full.locator(".review-card").getAttribute("data-id");
+    await twice("No idea");
+    await twice("Hard");
+    await until("the next exercise or the end screen", async () => (await full.locator(`.review-card[data-id="${on}"]`).count()) === 0 && (await end.or(full.locator(".review-card")).count()) > 0);
+  }
+  await page.waitForTimeout(400);
+  if (!(await end.count())) throw new Error("a double tap on the last rating closed the end screen");
+}, "phone");

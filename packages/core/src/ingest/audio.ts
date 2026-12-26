@@ -205,9 +205,10 @@ export function pageAudio(html: string, url: string, player = false): string | u
   // A player's own og:audio is its episode, whatever its address looks like (as before D215).
   if (player && og) return og;
   // WordPress's podcast plugin draws its player on an episode's own page, at any address (Lex Fridman's). One beside
-  // an article is the show's latest.
+  // an article, on the show's About page or in a list is the show's latest: WordPress names those on its body.
   const drawn = () => /\bpowerpress_player\b/.test(html) && [...parseHTML(html).document.querySelectorAll(".powerpress_player")].some((p) => !p.closest("aside, nav, footer, .sidebar, #sidebar, .widget-area, .widget"));
-  if (!player && !(new URL(url).pathname !== "/" && drawn())) {
+  const other = /<body\b[^>]*\bclass="(?:[^"]*\s)?(?:page|archive|blog|home|search)[\s"]/i.test(html);
+  if (!player && !(new URL(url).pathname !== "/" && !other && drawn())) {
     const { hostname, pathname } = new URL(url);
     if (!EPISODE_PATH.test(pathname) && !(PODCAST_HOST.test(hostname) && pathname !== "/")) {
       if (!COMPOUND_EPISODE_PATH.test(pathname)) return undefined;

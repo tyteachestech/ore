@@ -1,4 +1,5 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
+import { morph } from "./morph";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { ArrowClockwise, CaretLeft, CaretRight, ArrowDown, ArrowUp, BookOpen, CaretDown, Check, Circle, Copy, FilePdf, FileText, Image, Paperclip, PencilSimple, Plus, Quotes, SidebarRight, Square, Stack, Stop, TextAlignLeft, Trash, X, type Icon } from "./icons";
@@ -926,7 +927,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
           </button>
         </Hint>
         <Hint text="Close" keys="tutor">
-          <button className="icon-btn" aria-label="Close the tutor" onClick={onClose}>
+          <button className="icon-btn" aria-label="Close the tutor" onClick={() => morph(onClose)}>
             <X size={14} aria-hidden="true" />
           </button>
         </Hint>

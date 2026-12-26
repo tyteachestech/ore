@@ -720,9 +720,11 @@ export function minLabelWidth(els: Els, c: El): number {
   return word + PAD * 4;
 }
 
-/** Resizes one element by dragging a handle to `p` (scene). `keep` holds the aspect ratio, `fromCentre`
- *  grows both ways, `minW` stops the width short of it (a label's longest word). */
-export function resize(e: El, start: El, h: Handle, p: Pt, keep: boolean, fromCentre: boolean, minW = 0): El {
+/** Resizes one element by dragging a handle to `p` (scene). `shift` holds a shape's aspect ratio and lets go of an
+ *  image's, and text always keeps its own. `fromCentre` grows both ways, `minW` stops the width short of it (a label's
+ *  longest word). */
+export function resize(e: El, start: El, h: Handle, p: Pt, shift: boolean, fromCentre: boolean, minW = 0): El {
+  const keep = start.type === "image" ? !shift : shift || start.type === "text";
   const f = frame(start);
   const c: Pt = [f.x + f.w / 2, f.y + f.h / 2];
   const [lx, ly] = rot(p, c, -start.angle);

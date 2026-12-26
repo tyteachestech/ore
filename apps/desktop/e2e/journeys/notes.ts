@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, FIXTURES, journey, loaded, noteSaved, openSource, ore, hold, isHeld, unhold, select, TESTING, until } from "../harness";
+import { AGENTS, editorAwake, FIXTURES, journey, loaded, noteSaved, openSource, ore, hold, isHeld, unhold, select, TESTING, until } from "../harness";
 
 journey("notebook: a cell's output is folded until he opens it, a click or Enter shows it, and a highlight on the text around it still lands (D199)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "numpy.ipynb"), "--no-enrich")) as { id: string };
@@ -875,6 +875,7 @@ journey("note format bar: select words, highlight them blue from the bar, and it
   // on CI in WebKit three times (a drag to "learning " and to "learning ev", fourteen ⇧→ to "learning even", F2233):
   // the editor dropped the last step of it. That is its own open row; this journey is about the bar.
   await page.mouse.click(box!.x1, box!.y1);
+  await editorAwake(page);
   await page.evaluate(() => {
     const el = [...document.querySelectorAll(".note-editor p")].find((e) => e.textContent!.includes("learning event"))!;
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
