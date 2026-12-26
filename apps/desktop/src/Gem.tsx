@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { levelProgress, type Strength } from "./ore";
+import { cssMs } from "./glide";
 import { DotRing } from "./Ring";
 
 // Gems (D90): shape tells the state (D236). A memory is a rock of loose halftone dots in the skill's colour
@@ -92,7 +93,7 @@ export function Cutting({ go, still, size = 36, seam, polished }: { go: boolean;
   const [at, setAt] = useState(still ? Infinity : 0);
   useEffect(() => {
     if (!go || still) return;
-    const css = getComputedStyle(box.current!), ms = (name: string, or: number) => parseFloat(css.getPropertyValue(name)) || or;
+    const css = getComputedStyle(box.current!), ms = (name: string, or: number) => cssMs(css.getPropertyValue(name)) || or;
     const d = (times.current = { land: ms("--t-2", 150), swell: ms("--t-4", 300), fuse: ms("--t-moment", 600) });
     const t0 = performance.now();
     let frame = requestAnimationFrame(function tick(now) {

@@ -22,7 +22,7 @@ import { xlsxToDoc } from "../src/ingest/sheets.ts";
 import { episode, pageAudio, transcribe, transcribeFile } from "../src/ingest/audio.ts";
 import { attachAudiobook } from "../src/audiobook.ts";
 import { absolutize, rewrite } from "../src/ingest/links.ts";
-import { abstractOf, cellBreaks, episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
+import { abstractOf, cellBreaks, episodeHeading, htmlToDoc, inlineMath, proseOf, shownDate } from "../src/ingest/web.ts";
 import { hasText } from "../src/ingest/page.ts";
 import { languageTag, scriptLanguage, textLanguage } from "../src/ingest/language.ts";
 import { officeChart } from "../src/ingest/office-charts.ts";
@@ -5595,6 +5595,88 @@ describe("shapes the live check found", () => {
     expect(pageAudio(page("#94 - A guest", player(1)), "https://show.example/a-guest/")).toBe("https://media.show.example/1.mp3?_=1");
     // The show's front page lists several.
     expect(pageAudio(page("The show", player(1) + player(2)), "https://show.example/")).toBeUndefined();
+  });
+
+  test("a WordPress show's About page or list of episodes is not the episode it plays", () => {
+    const player = `<div class="powerpress_player"><audio><source src="https://media.show.example/9.mp3" /></audio></div>`;
+    const on = (kind: string) => pageAudio(page("The show", player).replace("<body>", `<body class="${kind} wp-theme-nine">`), "https://show.example/about/");
+    expect(on("wp-singular post-template-default single single-post")).toBe("https://media.show.example/9.mp3");
+    for (const kind of ["wp-singular page-template-default page page-id-2", "archive category category-guests", "blog"]) expect(on(kind)).toBeUndefined();
+  });
+
+  test("cards of other posts, longer together than the article, stay out of it", async () => {
+    const cards = Array.from({ length: 14 }, (_, i) => `<div class="card"><h3><a href="/p${i}">Other post ${i}</a></h3><p>${"Unrelated words that go on about something else entirely. ".repeat(4)}</p></div>`).join("");
+    const doc = await htmlToDoc(page("Rivers", `<article><h1>Rivers</h1>${prose("rivers", 8)}</article><section class="latest">${cards}</section>`), "https://notes.example/rivers");
+    expect(doc.markdown).toContain("Paragraph 8 about rivers");
+    expect(doc.markdown).not.toContain("Unrelated");
+    // A card may open with its picture, linked too, and carry a class of its own.
+    const posted = cards.replace(/^/, '<svg class="mark"></svg>').replace(/<div class="card"><h3><a href="(\/p\d+)">/g, (_, to) => `<div class="card post-${to.slice(2)}"><a href="${to}"><img src="${to}.png"></a><h3><a href="${to}">`);
+    expect((await htmlToDoc(page("Rivers", `<article><h1>Rivers</h1>${prose("rivers", 8)}</article><section class="latest">${posted}</section>`), "https://notes.example/rivers")).markdown).not.toContain("Unrelated");
+    // A thread's replies open with who wrote them, and a long page's sections with their own address: both are the page.
+    const posts = (open: string) => parseHTML(page("A thread", Array.from({ length: 9 }, () => `<div class="post">${open}<p>${"A reply that says something worth keeping. ".repeat(9)}</p></div>`).join(""))).document as unknown as Document;
+    expect(proseOf(posts('<a href="/user/ann">Ann</a>'))!.length).toBeGreaterThan(3000);
+    expect(proseOf(parseHTML(page("A thread", `<ul>${`<li><a href="/user/ann"><img src="/ann.png"></a> <a href="/user/ann">Ann</a><p>${"A reply that says something worth keeping. ".repeat(9)}</p></li>`.repeat(9)}</ul>`)).document as unknown as Document)!.length).toBeGreaterThan(3000);
+    expect(proseOf(posts('<svg class="mark"></svg><h2><a href="https://notes.example/a-thread#two">Two</a></h2>'))!.length).toBeGreaterThan(3000);
+  });
+
+  test("a title in three or more parts is the page's own, whichever part comes first", async () => {
+    const title = async (t: string, body: string) => (await htmlToDoc(page(t, `<main>${body}${prose("the subject")}</main>`), "https://notes.example/page")).title;
+    expect(await title("Notes | Closures | Script | Guide", "<h1>Closures</h1>")).toBe("Closures");
+    expect(await title("Lecture 1: Lines | Linear Things | Mathematics", "<h1>Linear Things</h1><h2>Lecture 1: Lines</h2>")).toBe("Lecture 1: Lines");
+    expect(await title("Acme | Closures | Script", '<h1><a href="/">Acme</a></h1><h1>Closures</h1>')).toBe("Closures");
+    // A blog's own name, set as its heading, is not the post's.
+    expect(await title("How to bake bread | Maya's Kitchen | Recipes", '<h1><a href="/">Maya\'s Kitchen</a></h1>')).toBe("How to bake bread");
+  });
+
+  test("a language Ore can't tell from its neighbour is not heard as the neighbour", () => {
+    expect(textLanguage("In een klein dorp aan de kust woonde een man die elke dag naar de zee ging om te vissen. Hij had een oude boot die van zijn vader was geweest en hij kende de zee als geen ander.")).toBe("nl");
+    expect(textLanguage("En un petit poble de la costa vivia un home que cada dia anava a la mar a pescar. Tenia una barca vella que havia estat del seu pare i coneixia la mar com ningú, amb els seus colors.")).toBe("ca");
+    expect(textLanguage("Nunha pequena vila da costa vivía un home que todos os días ía ao mar a pescar. Tiña unha barca vella que fora do seu pai e coñecía o mar como ninguén.")).not.toMatch(/^(?:pt|es)$/);
+    expect(textLanguage("I took a deep breath. I knew what I had to do. I could feel my heart beating as I reached for the door. I opened it slowly.")).not.toMatch(/^(?!en$)/);
+    expect(textLanguage("Jeg kom fra byen og han kom fra landet")).not.toBe("nb");
+    expect(textLanguage("Fotosyntese er en prosess der planter lager sukker og oksygen fra vann og luft. Det skjer i bladene, der det finnes et grønt stoff som tar opp lyset fra solen.")).toBe("nb");
+    // A link's address is letters no language has.
+    expect(textLanguage("Thanks: https://pictures.example/o/a/da/e8/a-o-e.png https://pictures.example/do/e/os-9.png")).toBeUndefined();
+    expect(textLanguage("Fomos ao mercado e depois ao cinema com o seu amigo")).not.toBe("gl");
+    expect(textLanguage("I ragazzi e i loro amici tornano a casa, e i genitori sono contenti di vedere i bambini della scuola.")).toBe("it");
+    expect(textLanguage("I en liten by ved kysten bodde det en mann som hver dag dro ut på havet for å fiske. Han hadde en gammel båt etter faren sin, og han kjente havet bedre enn noen. En dag ble det storm, og han kom ikke hjem fra fjorden.")).toBe("nb");
+    expect(textLanguage("I en lille by ved kysten boede der en mand, som hver dag tog ud på havet for at fiske. Han havde en gammel båd efter sin far, og han kendte havet bedre end nogen. En dag blev det storm, og han kom ikke hjem af sig selv.")).toBe("da");
+    expect(textLanguage("Într-un sat mic de pe coastă trăia un om care mergea în fiecare zi la mare să pescuiască. Avea o barcă veche care fusese a tatălui său și cunoștea marea ca nimeni altul.")).not.toBe("es");
+    expect(textLanguage("En un pequeño pueblo de la costa vivía un hombre que cada día iba al mar a pescar. Tenía una barca vieja que había sido de su padre y conocía el mar como nadie.")).toBe("es");
+    expect(textLanguage("Numa pequena vila da costa vivia um homem que todos os dias ia ao mar pescar. Tinha um barco velho que fora do seu pai e conhecia o mar como ninguém, e não falava com as pessoas.")).toBe("pt");
+  });
+
+  test("an Office chart keeps every value where the app draws it, or says a chart was here", async () => {
+    const cache = (kind: string, values: string[]) => `<c:${kind}Cache>${values.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join("")}</c:${kind}Cache>`;
+    const series = (name: string, xs: string[], ys: string[], [x, y] = ["cat", "val"]) => `<c:ser><c:tx><c:v>${name}</c:v></c:tx><c:${x}>${cache("str", xs)}</c:${x}><c:${y}>${cache("num", ys)}</c:${y}></c:ser>`;
+    const draw = async (plot: string) => { const r = await officeChart(`<c:chartSpace><c:plotArea>${plot}</c:plotArea></c:chartSpace>`); return r.asset ? new TextDecoder().decode(r.asset.data) : r.markdown; };
+    const axis = (id: number, title: string) => `<c:valAx><c:axId val="${id}"/><c:title><a:t>${title}</a:t></c:title></c:valAx>`;
+    // Words for x: Excel counts the points instead.
+    const scatter = await draw(`<c:scatterChart>${series("A", ["a", "b"], ["1", "2"], ["xVal", "yVal"])}</c:scatterChart>`);
+    expect(scatter).not.toContain("NaN");
+    expect(scatter).toContain("x: 2; y: 2");
+    // Two years of months: four bars, not two over two.
+    const months = await draw(`<c:barChart>${series("A", ["Jan", "Feb", "Jan", "Feb"], ["5", "3", "2", "9"])}</c:barChart>`);
+    expect(months).toContain("discrete scale with 4 values");
+    // A blank cell isn't saved: the second Jan stays the second.
+    const blank = await draw(`<c:barChart>${series("A", ["Jan", "Feb", "Jan"], ["5", "3", "2"])}${series("B", ["Jan", "Feb", "Jan"], ["", "4", "7"]).replace('<c:pt idx="0"><c:v></c:v></c:pt>', "")}</c:barChart>`);
+    expect(blank).toContain("x: Jan\u200b; y: 7");
+    // Sales in thousands beside a rate, each on its own axis.
+    const two = await draw(`<c:barChart>${series("Sales", ["a", "b"], ["5000", "6000"])}<c:axId val="1"/><c:axId val="2"/></c:barChart><c:lineChart>${series("Rate", ["a", "b"], ["0.1", "0.2"])}<c:axId val="3"/><c:axId val="4"/></c:lineChart>${axis(2, "Dollars")}${axis(4, "Share")}`);
+    expect(two).toMatch(/Dollars[^"]*values from 0 to 6,000/);
+    expect(two).toMatch(/Share[^"]*values from 0(?:\.\d+)? to 0\.2/);
+    // Two kinds on one of the axes share its scale.
+    const three = await draw(`<c:barChart>${series("Sales", ["a", "b"], ["5000", "6000"])}<c:axId val="1"/><c:axId val="2"/></c:barChart><c:areaChart>${series("Costs", ["a", "b"], ["100", "200"])}<c:axId val="1"/><c:axId val="2"/></c:areaChart><c:lineChart>${series("Rate", ["a", "b"], ["0.1", "0.2"])}<c:axId val="3"/><c:axId val="4"/></c:lineChart>${axis(2, "Dollars")}${axis(4, "Share")}`);
+    expect(three.match(/Y-axis/g)).toHaveLength(2);
+    // The first series has no value for the first month, which still comes first.
+    const late = await draw(`<c:barChart>${series("A", ["Jan", "Feb", "Mar"], ["", "3", "2"]).replace('<c:pt idx="0"><c:v></c:v></c:pt></c:numCache>', "</c:numCache>")}${series("B", ["Jan", "Feb", "Mar"], ["5", "4", "7"])}</c:barChart>`);
+    expect(late.indexOf(">Jan<")).toBeLessThan(late.indexOf(">Feb<"));
+    // A month without its name keeps its place.
+    const unnamed = await draw(`<c:barChart>${series("A", ["Jan", "", "Mar"], ["5", "3", "2"]).replace('<c:pt idx="1"><c:v></c:v></c:pt>', "")}</c:barChart>`);
+    expect(unnamed.indexOf(">2<")).toBeLessThan(unnamed.indexOf(">Mar<"));
+    // Rings inside rings.
+    expect(await draw(`<c:doughnutChart>${series("X", ["A", "B"], ["1", "2"])}${series("X", ["A", "B"], ["3", "4"])}</c:doughnutChart>`)).toContain("A chart was here");
+    expect(await draw(`<c:doughnutChart>${series("X", ["A", "B"], ["1", "2"])}${series("Y", ["A", "B"], ["3", "4"])}</c:doughnutChart>`)).toContain("A chart was here");
   });
 
   test("a book of stories titled in capitals has an outline", () => {

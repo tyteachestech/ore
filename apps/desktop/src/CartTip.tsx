@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Mole } from "./Mole";
 import { Gem } from "./Gem";
+import { cssMs } from "./glide";
 import { lit } from "./Ring";
 
 /* The end of a session (D190, Tyler's pick B of three): the ore cart that rode Review's rail rolls in over the
@@ -94,7 +95,7 @@ export function CartTip({ host, lit, rich = 0, stones, mole = false, onFell, onS
     const el = layer.current, ring = host?.querySelector<SVGSVGElement>(".ring .dot-ring"), body = host?.closest<HTMLElement>(".review-body");
     if (!el || !host || !ring || !body) { calls.current.onPoured(); calls.current.onLeave(); calls.current.onFell?.(); calls.current.onDone(); return; }
     // Speeds and curves are the motion tokens (D185); only the falls keep their own time, which is gravity's.
-    const css = getComputedStyle(el), token = (name: string, or: string) => css.getPropertyValue(name).trim() || or, ms = (name: string, or: number) => parseFloat(token(name, "")) || or;
+    const css = getComputedStyle(el), token = (name: string, or: string) => css.getPropertyValue(name).trim() || or, ms = (name: string, or: number) => cssMs(token(name, "")) || or;
     const OUT = token("--ease-out", "ease-out"), IN_OUT = token("--ease-in-out", "ease-in-out"), SPRING = token("--ease-spring", "ease-out");
     const T2 = ms("--t-2", 150), T4 = ms("--t-4", 300), MOMENT = ms("--t-moment", 600);
     // The layer spans the window's width, so the cart comes from one edge and leaves by the other.

@@ -1172,9 +1172,8 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       const sp = off ? { p, guides: [] } : snapP(p, selSet, false);
       setGuides(sp.guides);
       const single = cur.starts.length === 1 ? cur.starts[0]! : null;
-      const keep = e.shiftKey || (single?.type === "text") || (single?.type === "image" && !e.shiftKey ? true : e.shiftKey);
       let next: El[];
-      if (single) next = [resize(single, single, cur.handle, sp.p, keep && !(single.type === "image" && e.shiftKey) ? true : keep, e.altKey, isShape(single) ? minLabelWidth(cur.before, single) : 0)];
+      if (single) next = [resize(single, single, cur.handle, sp.p, e.shiftKey, e.altKey, isShape(single) ? minLabelWidth(cur.before, single) : 0)];
       else {
         const pseudo = { ...cur.starts[0]!, type: "rectangle", x: cur.box.x, y: cur.box.y, width: cur.box.w, height: cur.box.h, angle: 0, points: undefined } as El;
         const r = resize(pseudo, pseudo, cur.handle, sp.p, e.shiftKey, e.altKey);

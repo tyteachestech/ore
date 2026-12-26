@@ -4,7 +4,7 @@ import { Hint } from "./Hint";
 import { Shuffle } from "./icons";
 import { SKILL_COLORS, type SkillColor } from "./ore";
 import { SKILL_ICON_SET, findSkillIcons } from "./skill-icon-set";
-import { load, save } from "./util";
+import { load, pickWithArrows, save } from "./util";
 
 // A skill icon is "mc:<name>", one of the set in skill-icon-set.ts (D157): a MingCute fill glyph redrawn on the
 // UI icons' 16-pixel grid (vite.config.ts, pixelSkillIcons), tinted with the skill colour (D36). The SVGs ship
@@ -48,10 +48,8 @@ export const focusFilter = (e: Event) => {
 /** The skill colours as one radio group, as a macOS colour row: one Tab stop, ← → move and pick. */
 export function Swatches({ className, small, value, onPick }: { className: string; small?: boolean; value: SkillColor | ""; onPick: (color: SkillColor | "") => void }) {
   return (
-    <RadioGroup.Root className={className} orientation="horizontal" loop aria-label="Color" value={value || "none"} onValueChange={(v) => onPick(v === "none" ? "" : (v as SkillColor))}>
+    <RadioGroup.Root className={className} orientation="horizontal" onKeyDownCapture={pickWithArrows} aria-label="Color" value={value || "none"} onValueChange={(v) => onPick(v === "none" ? "" : (v as SkillColor))}>
       {(["", ...SKILL_COLORS] as const).map((c) => (
-        // The hint sits on a wrapper: on the radio itself, its focus handler (which keeps a hint from
-        // showing on focus moved by code) would stop the pick that Radix makes as an arrow moves focus.
         <Hint key={c || "none"} text={c ? c[0]!.toUpperCase() + c.slice(1) : "No color"}>
           <span className="swatch-hint">
             <RadioGroup.Item className={`swatch${small ? " small" : ""}`} value={c || "none"} data-color={c || undefined} aria-label={c || "No color"} />
