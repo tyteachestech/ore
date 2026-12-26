@@ -1,4 +1,5 @@
 import { parseHTML } from "linkedom";
+import { localDay } from "../ids.ts";
 import { outsideCode } from "./check.ts";
 import { td } from "./markdown.ts";
 
@@ -146,13 +147,6 @@ function leftOut(widget: El): string | null {
   }
   return null;
 }
-/** The day of a moment where he is: a chat begun in the evening is that day's, not the next one's in UTC. */
-function localDay(iso: string | null | undefined): string | undefined {
-  const d = iso ? new Date(iso) : null;
-  if (!d || Number.isNaN(d.getTime())) return undefined;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 /** A shared Claude chat as Markdown with its title and first day, or null when the HTML isn't one. */
 export function chatMarkdown(html: string): { title?: string; published?: string; markdown: string } | null {
   if (!html.includes('data-testid="transcript-list"')) return null;
@@ -185,5 +179,7 @@ export function chatMarkdown(html: string): { title?: string; published?: string
   }
   if (out.length < 2) return null;
   const title = oneLine(list.previousElementSibling?.textContent ?? "") || undefined;
-  return { title, published: localDay(document.querySelector("time[datetime]")?.getAttribute("datetime")), markdown: `${out.join("\n\n")}\n` };
+  // The day where he is: a chat begun in the evening is that day's, not the next one's in UTC.
+  const at = document.querySelector("time[datetime]")?.getAttribute("datetime") ?? "";
+  return { title, published: Number.isNaN(Date.parse(at)) ? undefined : localDay(at), markdown: `${out.join("\n\n")}\n` };
 }

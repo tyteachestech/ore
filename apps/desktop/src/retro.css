@@ -136,7 +136,6 @@
 .head-tabs { display: flex; align-items: flex-end; gap: 2px; }
 .head-tabs-list { display: contents; }
 .head-tab { display: flex; align-items: center; height: 34px; margin-bottom: -1px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; }
-/* The open tab's ▾ is its right end: the tab's outline carries on around it. */
 .head-tab.on { border-color: var(--border); /* edge: tab */ background: var(--bg); padding-right: 4px; }
 .head-tabs, .head-tab.on { flex: none; } /* the search gives way in a narrow window, never the open tab's name */
 .head-tab-btn { display: flex; align-items: center; height: 100%; padding: 0 7px; border-radius: 8px 8px 0 0; color: var(--faint); }
