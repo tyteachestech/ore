@@ -18,7 +18,7 @@ serde_json = "1"
 # ureq's default rustls brings webpki-roots, whose CDLA-Permissive-2.0 licence D120 doesn't name.
 ureq = { version = "2", default-features = false, features = ["json", "native-tls"] }
 native-tls = "0.2"
-sha2 = "0.10"
+sha2 = "0.11"
 # The nightly pass's test build only (docs/guides/nightly.md): a WebDriver server inside the app. MIT.
 tauri-plugin-wdio-webdriver = { version = "1", optional = true }
 
