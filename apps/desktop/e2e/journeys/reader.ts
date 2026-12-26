@@ -205,7 +205,7 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
     // Open, and scrolled to where he is: that comes before the first frame that shows it.
     await page.locator(".outline.open").waitFor();
     await page.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(shown))));
-    // Pressed as long as a hand presses: a far section, scrolled to in the list, lost its click in that time (F-new-outline-press).
+    // Pressed as long as a hand presses: a far section, scrolled to in the list, lost its click in that time (F2492).
     await page.locator(".outline-panel button").filter({ hasText: new RegExp(`Part ${n}$`) }).click({ delay: 80 });
     await page.mouse.move(420, 300); // over the text, clear of the outline
     await page.waitForTimeout(400);
@@ -1181,7 +1181,7 @@ journey("reader: bigger and smaller text keep the passage he is on where it is, 
 /** Three pictures come before passage `pictures` of `count`, he is on passage `at` (by way of the passages `by`), and
  *  they get their height. A scroll event comes with it, before the page has been measured again, as WebKit's own did:
  *  the place taken then was the one the pictures had already pushed down. `near`: he is under two screens down, so
- *  he made no trip, and the way-back chip stays down (in steps with pauses, a slow machine heard two as one, F-new-chip-journey). */
+ *  he made no trip, and the way-back chip stays down (in steps with pauses, a slow machine heard two as one, F2491). */
 async function picturesComeLate(page: Page, title: string, count: number, pictures: number, at: number, by: number[] = [], near = false) {
   await page.route("https://pictures.test/**", (r) =>
     r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` }));
