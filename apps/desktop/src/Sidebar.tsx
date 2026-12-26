@@ -8,7 +8,7 @@ import {
 import { RowSensor, dropWithin } from "./drag";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Hint } from "./Hint";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
@@ -354,8 +354,8 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
       <DndContext sensors={sensors} collisionDetection={collide} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
         <SortableContext items={shown.map((g) => groupId(g.collection))} strategy={verticalListSortingStrategy}>
           {shown.map((g) => (
-            <Fragment key={g.collection}>
             <Section
+              key={g.collection}
               group={g}
               bare={bare(g)}
               open={isOpen(g)}
@@ -390,7 +390,6 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
                 />
               )}
             </Section>
-            </Fragment>
           ))}
           {naming && namingField}
         </SortableContext>
@@ -501,9 +500,9 @@ function Section({ group, bare, open, target, renaming, draft, menu, onToggle, o
   );
 }
 
-/** A collection's name, edited in place like a Finder folder: Enter or clicking away saves, Esc keeps the old one. */
-/** A collection's name field. A name another collection has is refused in place, as Finder refuses
- *  a folder name that is taken: the field stays open and says so (Tyler, 2026-11-07). */
+/** A collection's name, edited in place like a Finder folder: Enter or clicking away saves, Esc keeps the old one.
+ *  A name another collection has is refused in place, as Finder refuses a folder name that is taken: the field
+ *  stays open and says so (Tyler, 2026-11-07). */
 function RenameField({ value, initial, label = "Collection name", placeholder, taken, blurSaves = true, onSave, onCancel }: { value: string; /** What it opens with, when not the name (a refused rename's words). */ initial?: string; label?: string; placeholder?: string; taken?: (v: string) => boolean; blurSaves?: boolean; onSave: (v: string) => void; onCancel: () => void }) {
   const [v, setV] = useState(initial ?? value);
   const [refused, setRefused] = useState<string | null>(null);

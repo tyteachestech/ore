@@ -1,3 +1,4 @@
+import { motionMs } from "./glide";
 import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, ChatCircleDots, Check, Circle, Clock, PencilSimple, ThumbsDown, Trash, X } from "./icons";
 import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
@@ -1506,7 +1507,7 @@ function CountUp({ value, go }: { value: string; go: boolean }) {
   const [k, setK] = useState(still() ? 1 : 0);
   useEffect(() => {
     if (!go || still()) return;
-    const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--t-moment")) || 600, t0 = performance.now();
+    const ms = motionMs("--t-moment", 600), t0 = performance.now();
     let frame = requestAnimationFrame(function step(now) {
       const x = Math.min(1, (now - t0) / ms);
       setK(1 - (1 - x) ** 3);

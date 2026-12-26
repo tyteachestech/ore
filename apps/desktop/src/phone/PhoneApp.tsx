@@ -405,11 +405,11 @@ function SourceList({ title, items, onOpen, row, place, head, tools, flat, filte
       ) : !items.length ? (
         <p className="phone-empty">{empty}</p>
       ) : flat ? (
-        <Rows lines={(items ?? []).map((item) => ({ kind: "item", item }))} row={row} onOpen={onOpen} place={place} />
+         <Rows lines={items.map((item) => ({ kind: "item", item }))} row={row} onOpen={onOpen} place={place} />
       ) : (
         ([
           ["To read", linesOf(sorted, "toread", filters)],
-          ["Done", linesOf(items ?? [], "done", filters)],
+          ["Done", linesOf(items, "done", filters)],
         ] as const).map(([label, lines]) =>
           lines.length ? (
             <section key={label}>
@@ -608,7 +608,6 @@ function LibraryApp() {
   const [editingSkill, setEditingSkill] = useState<string | null>(null);
   /** The course whose lessons are open, pushed over the list it was tapped in. */
   const [course, setCourse] = useState<string | null>(start.course ?? null);
-  /** The skill page's sources: To read or Done (D226's tabs), and what its search narrows them to (D203). */
   /** Where the skill's page is: itself, its Forge, or one try's page. Back goes up one. */
   const [skillSub, setSkillSub] = useState<Sub>(start.skill ? (start.skillSub ?? null) : null);
   // Another skill starts on its own page; the one the app reopened on keeps the Forge or try he was in.
@@ -1074,7 +1073,6 @@ function LibraryApp() {
   };
   const restore = (item: Item) => void sources.restore(item);
   const { moveTo, fileUnder, setImportance, pin } = sources;
-  const retitle = (item: Item, before: string, t: string) => sources.retitle(item.id, before, t);
   /** The pinned sources of Sources' To read, in their order (toReadOrder: oldest pin first). */
   const pinned = () => (items ?? []).filter((i) => i.pinned_at && !i.archived_at && i.status !== "done").sort((a, b) => a.pinned_at!.localeCompare(b.pinned_at!));
   // Move up and Move down only where the list is ordered by pin and holds every pinned source: Sources' To read (a
@@ -1161,7 +1159,7 @@ function LibraryApp() {
     archive: (item) => (item.archived_at ? restore(item) : void archive(item)),
     toggle: (item) => void moveTo(item, item.status === "done" ? "reading" : "done"),
     // Long-press: the Mac row menu, less what needs a Finder or a keyboard.
-    retitle: (item, t) => retitle(item, item.title, t),
+    retitle: (item, t) => sources.retitle(item.id, item.title, t),
     menu: (item) => item.archived_at ? [
       { id: "open", label: "Open", run: () => open(item.id) },
       { id: "restore", label: "Restore", run: () => restore(item) },
@@ -1550,7 +1548,6 @@ function LibraryApp() {
               key={skill}
               skill={skillOf}
               onReview={(item) => setReviewing({ pick: null, source: item, run: 0 })}
-              view={null}
               search={{ value: skillQuery, set: setSkillQuery, keys: () => {} }}
               targets={targets}
               blocked={false}
@@ -1624,7 +1621,7 @@ function LibraryApp() {
       {settings && (
         <Screen className="phone-full" locked={switching} onBack={() => setSettings(false)}>
           <Back label={TAB_NAMES[tab]} title="Settings" disabled={switching} onClick={() => setSettings(false)} />
-          <PhoneSettings switching={switching} reload={tick} onPulled={pulled} notify={notify} />
+          <PhoneSettings switching={switching} reload={tick} notify={notify} />
         </Screen>
       )}
       {over}
