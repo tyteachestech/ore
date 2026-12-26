@@ -152,6 +152,7 @@ export const LINKS: Record<string, string[]> = {
     "https://elifesciences.org/articles/47994 5000",
     "https://aclanthology.org/2020.acl-main.703/ 100",
     "https://www.biorxiv.org/content/10.1101/2021.10.04.463034v2.full 4000",
+    "https://www.biorxiv.org/content/10.1101/2019.12.13.875419v1 7000",
   ],
   PDF: [
     "https://arxiv.org/pdf/1706.03762 5000",
