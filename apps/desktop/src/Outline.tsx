@@ -16,7 +16,14 @@ const READ_LINE = 96;
 type Heading = { el: HTMLElement; level: number; title: string; ghost?: number };
 
 const HEADS = "h1, h2, h3";
-const fromDom = (root: HTMLElement): Heading[] => [...root.querySelectorAll<HTMLElement>(HEADS)].map((el) => ({ el, level: Number(el.tagName[1]), title: el.textContent?.trim() ?? "" }));
+/** A heading's words as they show: a formula is on the page twice more, as the MathML and TeX for VoiceOver. */
+function titleOf(el: HTMLElement) {
+  if (!el.querySelector(".katex-mathml")) return el.textContent?.trim() ?? "";
+  const copy = el.cloneNode(true) as HTMLElement;
+  for (const hidden of copy.querySelectorAll(".katex-mathml")) hidden.remove();
+  return copy.textContent!.trim();
+}
+const fromDom = (root: HTMLElement): Heading[] => [...root.querySelectorAll<HTMLElement>(HEADS)].map((el) => ({ el, level: Number(el.tagName[1]), title: titleOf(el) }));
 const slabHeads = new WeakMap<HTMLElement, { key: string; heads: Heading[] }>();
 /** The heading of a drawn slab that a ghost stood for: the one at its count when the words agree, else the first with its words. */
 const realHead = (slab: HTMLElement, h: Heading): HTMLElement => {
@@ -73,12 +80,13 @@ let near = 0;
 export const readingNear = () => near;
 
 /** `early`: a long text still being drawn (`ready` not yet): the page so far, its Markdown, and a count that
- *  goes up as more is drawn, so the outline is whole from the start. */
-type Place = { scroll: RefObject<HTMLDivElement | null>; doc: HTMLElement | null; ready: boolean; onJump?: () => void; early?: { doc: HTMLElement | null; text: string; tick: number } };
+ *  goes up as more is drawn, so the outline is whole from the start. `was`: how far down he left it, 0 to 1, for the
+ *  seconds before any of it is there to measure (month rehearsal: a half-read book said "0% read"). */
+type Place = { was?: number; scroll: RefObject<HTMLDivElement | null>; doc: HTMLElement | null; ready: boolean; onJump?: () => void; early?: { doc: HTMLElement | null; text: string; tick: number } };
 
 /** How far down the source he is and which heading he is in, kept up as he scrolls. */
-function useReadingPlace({ scroll, doc, ready, early }: Place) {
-  const [progress, setProgress] = useState(0);
+function useReadingPlace({ scroll, doc, ready, early, was = 0 }: Place) {
+  const [progress, setProgress] = useState(was);
   const [current, setCurrent] = useState(-1);
   const live = ready || !!early?.tick;
   const headings = useMemo(() => (ready && doc ? outlineHeadings(doc) : !ready && early?.tick && early.doc ? outlineHeadings(early.doc, early.text) : []), [ready, doc, early?.tick]);

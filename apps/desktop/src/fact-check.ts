@@ -22,8 +22,42 @@ function matches(typed: string, answer: string): boolean {
   const brackets = [...answer.matchAll(new RegExp(gloss.source, "g"))].map((m) => m[1]!);
   const forms = [answer, answer.replace(new RegExp(gloss.source, "g"), " "), ...brackets].filter((f) => norm(f));
   // A flipped minus or a unit's other case is another answer in prose too: "5" for "-5", "5 Ms" for "5 ms" (real-use round 10).
+  if (/\$[^$]+\$|\\[a-z]{2,}|[\p{L}\d)]\^/iu.test(answer) && !/`/.test(answer) && forms.some((f) => sameFormula(typed, f))) return true;
   return forms.some((f) => said === norm(f) && (strict ? signs(typed) === signs(f) : ops(typed) === ops(f)) && sameMinuses(typed, f) && units(typed) === units(f) && charges(typed) === charges(f) && sameCase(typed, f));
 }
+
+/** A formula typed as plain text is its LaTeX: "n x^(n-1)", "n*x^(n-1)" and "nxⁿ⁻¹" are "$nx^{n-1}$", "dy/dx" is
+ *  "\frac{dy}{dx}". Only the writing is read alike: another order, sign or grouping is still another formula. */
+const sameFormula = (typed: string, answer: string) => {
+  const a = plainFormula(answer);
+  // The capital a phone opens a line with is not a name of its own; two capitals are ("MW" is not "mW").
+  return [typed, typed.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase())].some((t) => plainFormula(t) === a);
+};
+const TERM = String.raw`(?:[^()+\-=/]|\([^()]*\))+`;
+const plainFormula = (s: string) => {
+  let f = s
+    .replace(/[⁰¹²³⁴-⁹⁺⁻⁼⁽⁾ⁿⁱ]+/g, (m) => `^(${m.normalize("NFKC")})`)
+    .normalize("NFKC")
+    .replace(/\$|\\(?:left|right)(?![a-z])|\\[,;:! ]/gi, "")
+    .replace(/[−–]/g, "-")
+    .replace(/\\(?:cdot|times)(?![a-z])|[×·⋅]/gi, "*")
+    .replace(/\\div(?![a-z])|÷/gi, "/");
+  // Braces from the inside out.
+  for (let was = ""; was !== f; )
+    [was, f] = [f, f.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "(($1)/($2))").replace(/([\^_]|\\(?![dt]?frac)[a-z]+)\s*\{([^{}]*)\}/gi, "$1($2)")];
+  return f
+    .replace(/(?<!\d)\s+|\s+(?!\d)/g, "")
+    .replace(/\\(?=[a-z])/gi, "")
+    .replace(/\.$/, "")
+    // A power's end is marked, so "x^2 * 3" is never "x^23".
+    .replace(/([\^_])(-?(?:\d+(?:\.\d+)?|\p{L}))/gu, "$1($2)")
+    // A times sign says nothing before a name or a bracket, but after a slash it ends what is divided by.
+    .replace(/(?<!\/[\p{L}\d.^()]*)\*(?=[\p{L}(])/gu, "")
+    // Brackets round one term of a fraction, and round a fraction that stands alone.
+    .replace(new RegExp(String.raw`(?<![\p{L}\d)^_/])\((${TERM})\)(?=\/)`, "gu"), "$1")
+    .replace(/\/\(((?:\d+(?:\.\d+)?|d?\p{L})(?:\^\([^()]*\))?)\)(?![\p{L}\d(])/gu, "/$1")
+    .replace(new RegExp(String.raw`(?<=^|[=+\-(,])\((${TERM}\/${TERM})\)(?=$|[=+\-),*])`, "gu"), "$1");
+};
 
 /** Digits grouped in threes by commas or single spaces, joined: "1,234,567" and "12 500". A decimal comma ("1,5"),
  *  a list ("1, 2") and a year after a number ("in 12 2024" has no group of three before it) stay as written. */

@@ -14,3 +14,7 @@ export function headingFor(texts: string[], id: string): number {
   let n = Number(m[2]);
   return slugs.findIndex((s) => s === m[1] && n-- === 0);
 }
+
+/** A heading a link goes to only to look something up (the references, the notes), not to read from there as a
+ *  contents page's links do. */
+export const lookedUp = (heading: string) => /^(?:\d+-)?(?:(?:foot|end)?notes?|references|bibliography|works-cited|literature-cited|sources|glossary|abbreviations|index)(?:-and-(?:notes|references|bibliography|sources))?$/.test(slug(heading));

@@ -3,12 +3,14 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gradeAnswer } from "../src/ai/grade.ts";
+import { addHighlight } from "../src/annotations.ts";
 import { findCard, writeCardContent, writeNewCard, type NewCard } from "../src/cards.ts";
 import { appendJsonl } from "../src/fsutil.ts";
 import { addSnippet } from "../src/ingest/index.ts";
+import { createItem } from "../src/items.ts";
 import { paths, type Library } from "../src/library.ts";
 import {
-  cardsToRemix, inHeadOk, pickVariant, readVariants, rejectVariant, remixable, remixCard, remixStats, remixTypes, reviewVersion, writeVariantContent, sharedRun, variantProblem, type Variant,
+  cardsToRemix, inHeadOk, pickVariant, readVariants, rejectVariant, remixable, remixCard, remixPending, remixStats, remixTypes, reviewVersion, writeVariantContent, sharedRun, variantProblem, type Variant,
 } from "../src/remix.ts";
 import { readReviews } from "../src/reviews.ts";
 import { setReviewSettings } from "../src/skills.ts";
@@ -165,6 +167,15 @@ describe("card remixing (D66)", () => {
     const c = await concept(lib);
     expect(sharedRun("So: they direct attention to what they ask about here?", c)).toBe("they direct attention to what");
     expect(sharedRun("Two broad questions open the video. What sticks?", c)).toBeNull();
+    // The source's name carries over (rule 3), so it is never the shared wording: "according to elizabeth loftus's
+    // research" and "jason wei et al call" each had a good version refused.
+    const loftus = { question: "According to Elizabeth Loftus's research, how would you settle it?", answer: "Look for records." };
+    expect(sharedRun("A producer trusts the calmest voice. According to Elizabeth Loftus's research, what is wrong here?", loftus)).toBeNull();
+    expect(sharedRun("Your routes grow. What would Jason Wei et al. call this?", { question: "What do Jason Wei et al. call this kind of generalization?", answer: "Length" })).toBeNull();
+    expect(sharedRun("According to Elizabeth Loftus, how would you settle it?", loftus)).toBe("how would you settle it");
+    // Other capitals are the question's own words: a copy of it is still one.
+    const war = { question: "In World War Two the allies won by what?", answer: "" };
+    expect(sharedRun(war.question, war)).toBe("in world war two the");
     const ok = goodWriter("planning a YouTube explainer");
     expect(variantProblem(c, ok, [])).toBeNull();
     expect(variantProblem(c, { ...ok, points: [{ text: "x", tests: 0 }, { text: "y", tests: 7 }] }, [])).toContain("index");
@@ -194,7 +205,7 @@ describe("card remixing (D66)", () => {
     const vs = readVariants(lib, c.meta.id);
     expect(vs.map((v) => v.status)).toEqual(["ready", "rejected", "ready"]);
     expect(vs[1]!.reason).toContain("idea the card doesn't have");
-    expect(vs[0]).toMatchObject({ maps: [0, 1], ai: { prompt_version: "variant@3" }, check_ai: { prompt_version: "variant-check@2" } });
+    expect(vs[0]).toMatchObject({ maps: [0, 1], ai: { prompt_version: "variant@4" }, check_ai: { prompt_version: "variant-check@2" } });
     // The writer saw the rejected one and why; the checker saw each point beside the original point it tests.
     const calls = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
     expect(calls[5]![1]).toContain("idea the card doesn't have");
@@ -249,6 +260,47 @@ describe("card remixing (D66)", () => {
     await remixCard(lib, c.meta.id);
     const ready = readVariants(lib, c.meta.id).filter((v) => v.status === "ready");
     expect(ready.map((v) => v.setting)).toEqual(["a YouTube explainer", "a creator newsletter"]);
+  });
+
+  test("one run at a time writes the versions due, and takes in what came due meanwhile (month rehearsal, book M57)", async () => {
+    const lib = await tempLibrary();
+    const c = await concept(lib);
+    const later = await concept(lib);
+    for (const [id, times] of [[c.meta.id, 2], [later.meta.id, 1]] as const) for (let i = 0; i < times; i++) await review(lib, id, 3);
+    const two = [goodWriter("a YouTube explainer"), pass, goodWriter("a creator newsletter", "predict"), pass];
+    fakeClaude([...two, ...two]);
+    // While its first request waits, he rates the other exercise Good again and another run starts.
+    writeFileSync(join(binDir, "while.js"), ore(lib, "review", later.meta.id, "--rating", "3", "--confidence", "3") + "\n" + ore(lib, "remix", "--pending"));
+    const out = await remixPending(lib);
+    expect(out!.map((r) => [r.card, r.written.length])).toEqual([[c.meta.id, 2], [later.meta.id, 2]]);
+    expect(Number(readFileSync(join(binDir, "count"), "utf8"))).toBe(8); // no request asked twice
+    expect(await remixPending(lib)).toEqual([]);
+  });
+
+  // Month rehearsal, 2026-12-26: a highlight cut through italics went to the writer as "*training the pupil…".
+  test("the writer is given the highlighted passage as it reads", async () => {
+    const lib = await tempLibrary();
+    const item = await createItem(lib, { type: "article", title: "Talks", body: "Your task is *training the pupil to behavior*; nothing less." });
+    const mark = addHighlight(item, { exact: "*training the pupil to behavior", intent: "card" });
+    const c = await concept(lib, { item: item.meta.id, annotation: mark.id });
+    await review(lib, c.meta.id, 3);
+    await review(lib, c.meta.id, 3);
+    fakeClaude([goodWriter("a YouTube explainer"), pass, goodWriter("a creator newsletter", "predict"), pass]);
+    await remixCard(lib, c.meta.id);
+    const input = JSON.parse(readFileSync(join(binDir, "args.jsonl"), "utf8").split("\n")[0]!)[1] as string;
+    expect(input).toContain('"training the pupil to behavior"');
+  });
+
+  test("a rating's run writes its own exercise and what comes due meanwhile, and leaves the backlog to the session's run", async () => {
+    // A version the checker refuses leaves its exercise due, so every rating asked again for all of them.
+    const lib = await tempLibrary();
+    const [backlog, rated, later] = [await concept(lib), await concept(lib), await concept(lib)].map((c) => c.meta.id) as [string, string, string];
+    for (const [id, times] of [[backlog, 2], [rated, 2], [later, 1]] as const) for (let i = 0; i < times; i++) await review(lib, id, 3);
+    const two = [goodWriter("a YouTube explainer"), pass, goodWriter("a creator newsletter", "predict"), pass];
+    fakeClaude([...two, ...two, ...two]);
+    writeFileSync(join(binDir, "while.js"), ore(lib, "review", later, "--rating", "3", "--confidence", "3"));
+    expect((await remixPending(lib, [rated]))!.map((r) => r.card)).toEqual([rated, later]);
+    expect((await remixPending(lib))!.map((r) => r.card)).toEqual([backlog]);
   });
 
   test("grading a variant uses its key points; stats compare variant and original pass rates", async () => {

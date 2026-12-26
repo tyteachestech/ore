@@ -29,7 +29,7 @@ import { ExerciseText } from "./ExerciseText";
 import { PickBar } from "./PickBar";
 import "./home.css";
 import { change } from "./change";
-import { tryLabel, type Sub } from "./Forge";
+import { TryLine, type Sub } from "./Forge";
 import { store } from "./store";
 import { useLate, Working } from "./Working";
 
@@ -43,15 +43,23 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
  *  its course (D79): the lesson to read next, once, even when the one he opened is done.
  *  What he added in the last week and hasn't opened joins it by when it was added (Tyler, 2026-11-13:
  *  "favor recently added in home", one list, newest on top), each above the first row older than it; the
- *  older unread stays in To read, so Home never fills with the backlog. On iPhone the same two lists
+ *  older unread stays in To read, so Home never fills with the backlog. A course just added joins as its first
+ *  lesson, until he opens one of them. On iPhone the same two lists
  *  stay separate, with the unfinished sources first. */
 const NEW_MS = 7 * 86_400_000;
-const isNew = (i: Item, now: number) => i.status === "inbox" && !i.opened_at && !i.course && !i.archived_at && now - Date.parse(i.captured_at) < NEW_MS;
+const unopened = (i: Item) => i.status === "inbox" && !i.opened_at;
+const isNew = (i: Item, items: Item[], now: number) => {
+  if (!unopened(i) || i.archived_at || now - Date.parse(i.captured_at) >= NEW_MS) return false;
+  if (!i.course) return true;
+  const lessons = lessonsOf(items, i.course.id);
+  return lessons[0]!.id === i.id && lessons.every(unopened);
+};
 export function continueReading(items: Item[], recent: string[], now = Date.now(), order: "recent" | "unfinished-first" = "recent"): Item[] {
   const newest = (a: Item, b: Item) => (touched(b) > touched(a) ? 1 : touched(b) < touched(a) ? -1 : 0);
-  const byTouch = items.filter((i) => i.status === "reading").sort(newest);
+  // A lesson he has finished still stands for its course, whose next one it brings.
+  const byTouch = items.filter((i) => i.status === "reading" || (i.course && i.opened_at)).sort(newest);
   const list = reading(items, recent, byTouch);
-  const fresh = items.filter((x) => isNew(x, now)).sort(newest);
+  const fresh = items.filter((x) => isNew(x, items, now) && !list.includes(x)).sort(newest);
   if (order === "unfinished-first") return [...list, ...fresh];
   let from = 0;
   for (const i of fresh) {
@@ -277,7 +285,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
   // An archived skill's sources wait off Home too (D173).
   const now = Date.now();
   const reading = continueReading(items, recent, now, PHONE ? "unfinished-first" : "recent").filter((i) => !archivedOnly(i.skills, skills)).slice(0, 5);
-  const firstNew = PHONE ? reading.findIndex((i) => isNew(i, now)) : -1;
+  const firstNew = PHONE ? reading.findIndex((i) => isNew(i, items, now)) : -1;
 
   // Continue reading rows pick as a source list's do (F9, Finder): ⌘-click adds or drops one, ⇧-click
   // picks the run from the last one clicked, Esc clears; a plain click opens and clears.
@@ -588,8 +596,10 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
           <div className="home-reading">
             {reading.map((i, index) => {
               const at = Number(load(`ore.pos.${i.id}`) ?? 0) || 0;
-              const fresh = isNew(i, now);
-              const left = timeLeft(i, at, fresh);
+              const fresh = isNew(i, items, now);
+              // A course's next lesson is not opened yet either, though its row is no New one: its whole length, and no line.
+              const unread = unopened(i);
+              const left = timeLeft(i, at, unread);
               const thumb = <Thumb item={i} iconSize={16} format={PHONE ? kindOf(i) : undefined} />;
               return (
                 <Fragment key={i.id}>
@@ -601,7 +611,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
                   {/* One wide box for every picture, so the pictures and the titles line up (D341); a cover
                       shown whole in it stands on a blurred copy of itself. How far he is, as a line on the
                       picture's foot (D327); the hint says it in words. */}
-                  {fresh ? (
+                  {unread ? (
                     <span className="thumb-at" style={backdrop(i)}>{thumb}</span>
                   ) : (
                     <Hint text={`${Math.round(at * 100)}% read`}>
@@ -692,7 +702,7 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
         <span className={`mark${hasIcon(s.icon) && s.color ? " tile" : ""}`} data-color={s.color} aria-hidden="true">
           <SkillIcon icon={s.icon} color={s.color} dot />
         </span>
-        <button className="home-skill-name home-open" onClick={onOpen}>{s.name}</button>
+        <button className="home-skill-name home-open" onClick={onOpen}><span>{s.name}</span></button>
         {more}
       </span>
       <Hint text={k ? gemHint(k, p.line) : p.line}>
@@ -796,7 +806,7 @@ function HomeTry({ skills, reload, open, notify, restore }: {
       {hidden ? <p>{READ_NEW}</p> : (
         <button ref={restore} className="home-try-open" onClick={openPlan}>
           <span>All caught up. Trying now · {skill.name} · Forge</span>
-          <span>{tryLabel(plan)}</span>
+          <span><TryLine t={plan} /></span>
         </button>
       )}
       <button className="home-try-toggle" onClick={toggle}>{hidden ? "Show plan" : "Hide"}</button>

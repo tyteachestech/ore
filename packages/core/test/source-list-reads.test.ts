@@ -803,7 +803,7 @@ test("the saved list waits out another process's brief lock on the index instead
     db.exec("pragma locking_mode = exclusive");
     db.exec("begin exclusive"); db.exec("commit");
     console.log("locked");
-    await Bun.sleep(150);
+    await Bun.sleep(900); // a slow disk, a day's writes to put away
     db.close();
   `], { stdout: "pipe" });
   await child.stdout.getReader().read();

@@ -837,20 +837,48 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
   const para = (c: number, i: number) => `Paragraph ${i} of part ${c} says that spacing practice over days beats cramming it into one night, and that recall beats rereading. `.repeat(3);
   writeFileSync(file, `# A book in two chapters\n\n${[1, 2].map((c) => `<!-- chapter ${c} -->\n\n## Part ${c}\n\n${Array.from({ length: 14 }, (_, i) => para(c, i)).join("\n\n")}`).join("\n\n")}\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  // A note of earlier chapters' recalls, longer than the panel: the feedback was out of sight under it (month rehearsal, book M34).
+  await ore("notes", made.id, `--set=${Array.from({ length: 30 }, (_, i) => `Earlier line ${i + 1}.`).join("\n\n")}`);
   const recalls = async () => ((await ore("show", made.id)) as { chapter_recalls?: { n: number }[] }).chapter_recalls ?? [];
   try {
     await page.reload();
     await openSource(page, "A book in two chapters");
     const sign = page.getByRole("button", { name: /Recall this chapter/ }).first();
     await sign.scrollIntoViewIfNeeded();
+    // It ends the chapter above and stands clear of the next one's title: it sat against it (month rehearsal).
+    const clear = async () => {
+      const s = (await sign.boundingBox())!;
+      const next = (await page.locator(".doc h2").filter({ hasText: "Part 2" }).boundingBox())!;
+      return Math.round(next.y - (s.y + s.height));
+    };
+    await until("the sign stands clear of the next chapter's title", async () => (await clear()) >= 16);
     // Back to the source: the source comes back, nothing is recorded.
     await sign.click();
+    // Its prompts stand in view at the note's top, with Done under them, though the note is longer than the panel: they
+    // opened under its last line, and nothing seemed to happen (month rehearsal, book M38). The same with the note put away.
+    const prompts = async (when: string) => {
+      const at = () => page.evaluate(() => {
+        const pane = document.querySelector(".mynotes-text")!.getBoundingClientRect();
+        const done = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith("Done"))?.getBoundingClientRect();
+        return { pane: [pane.top, pane.bottom], ghosts: [...document.querySelectorAll(".note-editor .ghost")].map((g) => Math.round(g.getBoundingClientRect().bottom)), done: done && [done.top, done.bottom], high: innerHeight };
+      });
+      const ok = (x: Awaited<ReturnType<typeof at>>) => x.ghosts.length === 3 && x.ghosts.every((y) => y > x.pane[0]! && y < x.pane[1]!) && x.ghosts[0]! < x.pane[0]! + 160 && !!x.done && x.done[1]! <= x.high;
+      await until(`the prompts are in view ${when}`, async () => ok(await at())).catch(async (e: Error) => { throw new Error(`${e.message}: ${JSON.stringify(await at())}`); });
+      await page.waitForTimeout(700); // and stay there: the note's own scroll is put back as it opens
+      if (!ok(await at())) throw new Error(`the prompts left the view ${when}: ${JSON.stringify(await at())}`);
+    };
+    await prompts("with the note open");
     const back = page.getByRole("button", { name: "Back to the source" });
     await back.click();
+    await sign.waitFor();
+    if (await page.locator(".mynotes-text").isVisible()) await page.keyboard.press("n");
+    await page.locator(".mynotes-text").waitFor({ state: "hidden" });
     await sign.waitFor();
     if ((await recalls()).length) throw new Error("Back to the source recorded the recall");
     // Done: recorded, then ⌘Z offers the chapter again.
     await sign.click();
+    await prompts("with the note put away");
+    if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: `${process.env.ORE_E2E_SHOT}.png` });
     await page.keyboard.type("Spacing beats cramming; recall beats rereading.");
     // ↵ moves to the next prompt; his answers stacked under the first (month rehearsal).
     await page.keyboard.press("Enter");
@@ -859,11 +887,39 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     if (answers.map((a) => a.trim()).join("|") !== "Spacing beats cramming; recall beats rereading.|A night of cramming.|") throw new Error(`↵ did not go to the next prompt: ${JSON.stringify(answers)}`);
     await page.getByRole("button", { name: "Done", exact: true }).click();
     await until("Done recorded the chapter's recall", async () => (await recalls()).some((r) => r.n === 1));
+    await page.getByText("You left out that recall beats rereading.").waitFor();
+    await page.waitForTimeout(500); // the note is drawn again with the recall in it
+    if (!(await page.locator(".chapter-fb").evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight && el.getBoundingClientRect().top >= 0))) throw new Error("the feedback on the recall is out of sight");
     await page.locator(".doc").click({ position: { x: 5, y: 5 } }).catch(() => {});
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Meta+z");
     await until("⌘Z took the recall back", async () => !(await recalls()).some((r) => r.n === 1));
     await sign.waitFor();
+    // Taken back while its feedback is on the way, then recalled again: the new recall gets feedback of its own. It was
+    // handed the first one's, which is refused once the recall changed.
+    await page.evaluate(() => void ((window as unknown as { __ORE_HOLD: Record<string, unknown[]> }).__ORE_HOLD = { recall: [1, "manual"] })); // the save, then its feedback
+    await sign.click();
+    await page.keyboard.type("Spacing.");
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await until("the first feedback is on its way", () => isHeld(page, "recall"));
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Meta+z");
+    await until("⌘Z took the second recall back", async () => !(await recalls()).some((r) => r.n === 1));
+    await sign.click();
+    await page.keyboard.type("Spacing beats cramming.");
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await page.getByText("You left out that recall beats rereading.").waitFor();
+    await release(page, "recall");
+    // Written on the phone, or Ore closed before the feedback came: the Mac asks for it as he opens the source, and
+    // leaves his note where he left it (month rehearsal, book M33 and M47).
+    await page.evaluate(() => { for (let e = document.querySelector<HTMLElement>(".note-editor"); e; e = e.parentElement) e.scrollTop = 0; });
+    await page.waitForTimeout(500);
+    await ore("recall", made.id, "--chapter=1", "--heading=Part 1", "--text=Spacing beats cramming.");
+    await page.reload();
+    await openSource(page, "A book in two chapters");
+    await page.getByText("You left out that recall beats rereading.").waitFor();
+    await page.waitForTimeout(300);
+    if (!(await page.locator(".chapter-fb").evaluate((el) => el.getBoundingClientRect().top >= innerHeight))) throw new Error("the feedback he did not ask for moved his note");
   } finally {
     await ore("archive", made.id).catch(() => {});
   }
@@ -1075,8 +1131,8 @@ journey("reader: a section picked from the outline stays under the top while the
   });
   const dir = mkdtempSync(join(tmpdir(), "ore-land-"));
   const file = join(dir, "pictures.md");
-  const passages = (from: string) => Array.from({ length: 80 }, (_, i) => `${from} ${i + 1} goes on about recall and spacing, long enough to wrap across a couple of lines of the reading column.`).join("\n\n");
-  writeFileSync(file, `# Pictures above a section\n\n## The first part\n\n${passages("Passage")}\n\nThe glyphs: ${Array.from({ length: 6 }, (_, n) => `![Glyph ${n}](https://pictures.test/glyph-${n}.svg)`).join(" and ")}\n\n## The second part\n\n${passages("Later")}\n`);
+  const passages = (from: string, many = 80) => Array.from({ length: many }, (_, i) => `${from} ${i + 1} goes on about recall and spacing, long enough to wrap across a couple of lines of the reading column.`).join("\n\n");
+  writeFileSync(file, `# Pictures above a section\n\n## The first part\n\n${passages("Passage")}\n\nThe glyphs: ${Array.from({ length: 6 }, (_, n) => `![Glyph ${n}](https://pictures.test/glyph-${n}.svg)`).join(" and ")}\n\n## The second part\n\n${passages("Later", 800)}\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
   try {
     await page.reload();
@@ -1089,6 +1145,24 @@ journey("reader: a section picked from the outline stays under the top while the
     await page.waitForTimeout(300);
     const down = await page.locator(".doc h2", { hasText: "The second part" }).evaluate((h) => Math.round(h.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
     if (down < 0 || down > 120) throw new Error(`the section he picked stands ${down}px down the page`);
+    // A highlight found by ⌘K opened from cold, the pictures loading while the rest of the text is still being drawn.
+    await ore("highlight", made.id, "--exact", "Later 9 goes on about recall and spacing", "--intent", "keep");
+    await page.reload();
+    await page.locator(".side-item").first().waitFor();
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
+    await page.keyboard.press("Meta+k");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.locator("input").fill("Later 9 goes on about recall");
+    await palette.getByRole("option", { name: /Pictures above a section/ }).last().click(); // the highlight, under the match in the text
+    await until("the pictures above the result load", async () => (await loaded()) === 6);
+    await page.waitForTimeout(300);
+    if (await page.locator(".reader-scroll[data-whole]").count()) throw new Error("the text was whole before the pictures loaded: this checks nothing");
+    const at = () => page.locator(".doc p", { hasText: /^Later 9 / }).evaluate((x) => Math.round(x.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
+    if ((await at()) < 0 || (await at()) > 500) throw new Error(`the words he searched for stand ${await at()}px down the page`);
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.waitForTimeout(300);
+    if ((await at()) < 0 || (await at()) > 500) throw new Error(`once the text was whole, the words he searched for stand ${await at()}px down the page`);
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
@@ -1511,4 +1585,133 @@ journey("Reader: a source that became available while away opens when the librar
   await release(page, "show");
   await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor({ timeout: 3500 });
   if (await page.locator(".reader [role=alert]").count()) throw new Error("the old error still covers the article");
+});
+
+// Month rehearsal, 2026-12-25: a formula wider than the column stopped at its edge and read as a whole, wrong one.
+journey("reader: a passage looked up, by a link in the text or in search, leaves his reading place where he read, until he reads on there", async (page) => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-look-"));
+  const file = join(dir, "look.md");
+  const part = (n: number) => `## ${n === 39 ? "39. References" : `Part ${n}`}${n === 30 ? " $$x \\to y$$" : ""}\n\n${n === 1 ? "[Begin reading](#part-2)\n\n" : ""}${n < 8 ? "The proof is in [the references](#39-references).\n\n" : ""}` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
+  writeFileSync(file, `# A long source to look things up in\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  await ore("highlight", made.id, "--exact", "Part 30 says one thing at length", "--intent", "keep");
+  const title = "A long source to look things up in";
+  /** The part at the top of the page. */
+  const at = () => page.evaluate(() => {
+    const view = document.querySelector(".reader-scroll")!.getBoundingClientRect().top;
+    const h = [...document.querySelectorAll<HTMLElement>(".doc h2")].filter((x) => { const r = x.getBoundingClientRect(); return r.height > 0 && r.top < view + 120; }).at(-1); // parked text has no height
+    return Number(h?.textContent?.match(/\d+/)?.[0] ?? 0);
+  });
+  const again = async () => {
+    await page.waitForTimeout(700); // a place is saved a moment after the scroll ends
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await openSource(page, title);
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.waitForTimeout(300);
+    return at();
+  };
+  const lookUp = async (what: "highlight" | "text") => {
+    await page.keyboard.press("Meta+k");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.locator("input").fill("Part 30 says one thing at length");
+    const found = palette.getByRole("option", { name: new RegExp(title) });
+    await (what === "text" ? found.first() : found.last()).click(); // the highlight comes under the match in the text
+    await until(`the ${what} he looked up is in view`, async () => (await at()) >= 29);
+    await page.keyboard.press("Escape");
+  };
+  try {
+    await page.reload();
+    await openSource(page, title);
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    // A link from a contents page is where he goes to read, not a look-up.
+    await page.locator(".doc a", { hasText: "Begin reading" }).click();
+    await until("Begin reading goes to its part", async () => (await at()) === 2);
+    if ((await again()) !== 2) throw new Error(`he began reading at part 2 by a link, and it opened again at part ${await at()}`);
+    await page.mouse.move(420, 300);
+    while ((await at()) < 3) {
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(900);
+    }
+    const read = await at();
+    await page.waitForTimeout(700);
+    await page.locator(".doc a", { hasText: "the references" }).nth(read - 1).click();
+    await until("the link goes to its part", async () => (await at()) >= 38);
+    // Back and forward to it again: still a look-up.
+    await page.keyboard.press("Meta+[");
+    await until("⌘[ goes back", async () => (await at()) === read);
+    await page.keyboard.press("Meta+]");
+    await until("⌘] goes to the link's part again", async () => (await at()) >= 38);
+    if ((await again()) !== read) throw new Error(`he read to part ${read}, followed a link, and it opened again at part ${await at()}`);
+    for (const what of ["highlight", "text"] as const) {
+      await lookUp(what);
+      if ((await again()) !== read) throw new Error(`he read to part ${read}, looked up a ${what === "text" ? "passage" : what}, and it opened again at part ${await at()}`);
+    }
+    // Collected sets a formula in the heading over his marks: it stood there as raw TeX, "Critique \\to Revision" (papers M42).
+    await page.getByRole("tab", { name: "Collected" }).click();
+    await page.locator(".cp-section h3", { hasText: "Part 30" }).locator(".katex").waitFor();
+    // And the outline says it once: it read "x→yx \\to yx→y".
+    const line = await page.locator(".outline-panel button", { hasText: "Part 30" }).textContent();
+    if (line !== "Part 30 x→y") throw new Error(`the outline's line for a heading with a formula reads: ${line}`);
+    await lookUp("highlight");
+    await page.mouse.move(420, 300);
+    for (let i = 0; i < 9; i++) {
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(900);
+    }
+    if ((await again()) < 30) throw new Error(`he read on from what he looked up, and it opened again at part ${await at()}`);
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+journey("Reader: a formula wider than the column fades at the edge that hides more, and a short one doesn't", async (page) => {
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\na + b \\tag{3}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\nThat is all.`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("That is all.").waitFor();
+  const formula = page.locator(".doc .katex-display");
+  // How far the fade reaches in from each side, as painted.
+  const fades = (at: number) => formula.nth(at).evaluate((el) => {
+    const s = getComputedStyle(el);
+    return s.maskImage === "none" ? "none" : `${parseFloat(s.getPropertyValue("--more-l"))} ${parseFloat(s.getPropertyValue("--more-r"))}`;
+  });
+  await until("the long formula fades on the right", async () => (await fades(0)) === "0 32");
+  if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });
+  if ((await fades(1)) !== "none") throw new Error(`a formula that fits is faded: ${await fades(1)}`);
+  await formula.first().evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+  await until("at its end it fades on the left alone", async () => (await fades(0)) === "32 0");
+  // A long line of code read as a whole, wrong one too (course M21), and its language's name lay over it (M26).
+  const code = await page.locator(".doc pre.code-block").evaluate((el) => {
+    const [line, name] = [getComputedStyle(el.querySelector("code")!), getComputedStyle(el, "::after")];
+    return { mask: line.maskImage, right: line.getPropertyValue("--more-r"), nameEnds: parseFloat(name.top) + parseFloat(name.height) };
+  });
+  if (code.mask === "none" || code.right !== "32px") throw new Error(`a line of code wider than its box isn't faded: ${JSON.stringify(code)}`);
+  if (code.nameEnds > 0) throw new Error(`the language's name lies ${code.nameEnds}px into the code's box`);
+  // A highlight's tint is as wide as its formula, and its number stays at the edge: the number was drawn over the formula.
+  const clear = await formula.nth(1).evaluate((el) => {
+    el.querySelector(".katex")!.setAttribute("data-tint", "hl-keep");
+    const right = Math.max(...[...el.querySelectorAll(".base, .katex-base")].filter((b) => !b.closest(".tag, .katex-tag")).map((b) => b.getBoundingClientRect().right));
+    return el.querySelector(".tag, .katex-tag")!.getBoundingClientRect().left - right;
+  });
+  if (!(clear > 20)) throw new Error(`the number of a highlighted formula stands ${clear}px after it`);
+});
+
+// Month rehearsal, 2026-12-25: a paper's table wider than the column was cut at its edge, its last column unseen.
+journey("Reader: a table wider than the column fades at its right edge until its last column shows, and a narrow one doesn't", async (page) => {
+  const row = (cell: (i: number) => string) => `|${Array.from({ length: 14 }, (_, i) => ` ${cell(i)} |`).join("")}`;
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# Wide tables\n\nThe first is wide.\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThe second is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nThat is every table.`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("That is every table.").waitFor();
+  const table = page.locator(".doc table");
+  const fade = (at: number) => table.nth(at).evaluate((el) => {
+    const s = getComputedStyle(el);
+    return s.maskImage === "none" ? "none" : parseFloat(s.getPropertyValue("--more-r"));
+  });
+  await until("the wide table fades on the right", async () => (await fade(0)) === 32);
+  if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });
+  if ((await fade(1)) !== "none") throw new Error("a table that fits is faded");
+  await table.first().evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+  await until("at its last column it doesn't", async () => (await fade(0)) === 0);
 });

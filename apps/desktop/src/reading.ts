@@ -118,6 +118,11 @@ export function keepPlace(capture: () => () => void): () => void {
 }
 
 const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr, img";
+const CARD = ".video-card";
+/** The text's blocks, down the page. A lesson's video card (D92) is one: its transcript scrolls in a box of its own,
+ *  so its lines are where they are whatever the page does. */
+const blocksIn = (doc: Element): NodeListOf<HTMLElement> =>
+  doc.querySelectorAll(doc.firstElementChild?.matches(CARD) ? `${CARD}, :is(${BLOCKS}):not(${CARD} *)` : BLOCKS);
 
 /** Where a block starts on the page. One folded away (a chapter's notes, a book's last pages) is in the text with
  *  no place of its own, and measures as the page's top: it counts as at the foot of the row that opens it, so the
@@ -144,7 +149,7 @@ function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; ind
   // empty at the top, so there is no place to read; the one taken before it went stays.
   if (doc.classList.contains("shelved")) return null;
   const top = scroll.getBoundingClientRect().top;
-  const blocks = doc.querySelectorAll<HTMLElement>(BLOCKS);
+  const blocks = blocksIn(doc);
   // Blocks run down the page in document order: the last one starting at or above the view's top.
   let lo = 0;
   let hi = blocks.length - 1;
@@ -218,7 +223,7 @@ export const slabOfPlace = (place: string | null | undefined): number | null => 
 export function toPlace(scroll: HTMLElement, doc: HTMLElement, place: string): boolean {
   const m = place.match(PLACE);
   const within = m?.[1] ? doc.querySelector(`:scope > [data-slab="${m[1]}"]`) : doc;
-  const el = m && within?.querySelectorAll<HTMLElement>(BLOCKS)[+m[2]!];
+  const el = m && within && blocksIn(within)[+m[2]!];
   return !!m && !!el && toBlock(scroll, el, +m[3]!);
 }
 

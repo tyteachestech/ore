@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "./icons";
 import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
-import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
+import { askMole, Did, Stone, TryLine, writeUse, usesOf } from "./Forge";
 import type { Try } from "./ore";
 import { askable, checkedIn, checkIn, markAsked, plansFor } from "./try-asked";
 import { Trap } from "./Trap";
@@ -97,9 +97,9 @@ function Question({ t, notify, pass }: { t: Try; notify: Notify; pass: () => voi
       <p className="checkin-ask">Did you try it?</p>
       <h1 className="checkin-plan">
         <Stone uses={usesOf(t)} size={18} />
-        <span>{tryLabel(t)}</span>
+        <span><TryLine t={t} /></span>
       </h1>
-      {t.when && <p className="checkin-when">when {t.when}</p>}
+      {t.when && <p className="checkin-when">{t.when}</p>}
       <Did t={t} skip="Not yet" onSave={save} onClose={pass} />
     </div>
   );

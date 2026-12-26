@@ -37,3 +37,9 @@ test("a full disk, an unreachable site and a timeout are said in plain words, ne
   // Words that already say what to do are left alone.
   expect(errorText("Claude is signed out.")).toBe("Claude is signed out.");
 });
+
+test("an AI that failed is said in plain words, never as a program that exited", () => {
+  // Month rehearsal, 2026-12-25: Finish said "claude failed (exit 1): …" under "Couldn’t check this one".
+  expect(errorText("claude failed (exit 1): API Error: Connection error. Check your connection, then try again.")).toBe("Claude didn’t answer: API Error: Connection error. Check your connection, then try again.");
+  expect(errorText(new Error("codex failed (exit 1) with no output"))).toBe("Codex didn’t answer.");
+});

@@ -96,9 +96,16 @@ export const isFeedList = (e: Entry): e is Extract<Entry, { kind: "file" }> => e
 /** The entry as he typed it, to put back in the add box. */
 export const entryText = (e: Entry) => (e.kind === "link" ? e.url : e.kind === "file" ? e.path : e.kind === "text" ? e.text : "");
 
-/** A short name for the entry, for progress and errors. */
+/** The PDF or book a link goes straight to ("Rosenshine.pdf"), else null: a file to bring in, not a site with a feed. */
+export function linkedFile(url: string): string | null {
+  const name = URL.canParse(url) ? new URL(url).pathname.split("/").pop()! : "";
+  if (!["pdf", "book"].includes(fileKind(name) ?? "")) return null;
+  try { return decodeURIComponent(name); } catch { return name; }
+}
+
+/** A short name for the entry, for the add box, progress and errors. */
 export const entryName = (e: Entry) =>
-  e.kind === "link" ? (URL.canParse(e.url) ? new URL(e.url).hostname.replace(/^www\./, "") : e.url) : e.kind === "file" ? e.path.split("/").pop() || e.path : e.kind === "tab" ? "browser tab" : "text";
+  e.kind === "link" ? linkedFile(e.url) ?? (URL.canParse(e.url) ? new URL(e.url).hostname.replace(/^www\./, "") : e.url) : e.kind === "file" ? e.path.split("/").pop() || e.path : e.kind === "tab" ? "browser tab" : "text";
 
 /** The toast for a list added in one go, `here` of them in the library already (the same file
  *  dropped twice, a link added before), so it never claims more than went in. */

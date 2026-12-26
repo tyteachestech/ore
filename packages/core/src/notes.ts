@@ -14,15 +14,15 @@ import { loadSkills } from "./skills.ts";
 
 // Source note (D31): items/<yyyy>/<slug>-<id>/notes.md, plain Markdown, Tyler's
 // writing only. Outside doc.md, so it never changes text_sha256.
-export const notesPath = (item: Item) => join(item.dir, "notes.md");
+export const notesPath = (item: Pick<Item, "dir">) => join(item.dir, "notes.md");
 
-export function readNotes(item: Item): string {
+export function readNotes(item: Pick<Item, "dir">): string {
   const p = notesPath(item);
   return existsSync(p) ? readFileSync(p, "utf8") : "";
 }
 
 // Notes text that enrich has not drafted from yet, or null.
-export function pendingNotes(item: Item): string | null {
+export function pendingNotes(item: Pick<Item, "meta" | "dir">): string | null {
   const text = readNotes(item);
   return text.trim() && sha256(text) !== item.meta.notes_drafted ? text : null;
 }

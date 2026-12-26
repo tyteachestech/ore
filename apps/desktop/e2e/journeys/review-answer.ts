@@ -246,6 +246,9 @@ journey("review: the four ratings sit in the bottom bar and do not move when the
       const r = document.querySelector(".review-rate")!.getBoundingClientRect();
       const body = document.querySelector(".review-body")!.getBoundingClientRect();
       const card = document.querySelector(".review-card")!.getBoundingClientRect();
+      // More below, the key points say, under a long answer: the text fades into the bar (month rehearsal, course M8).
+      const fade = getComputedStyle(document.querySelector(".review-bar")!, "::before");
+      if (!fade.backgroundImage.includes("gradient") || parseFloat(fade.height) < 24) throw new Error("the text is cut clean at the bar");
       return { below: r.top >= body.bottom, left: Math.round(r.left - card.left), right: Math.round(r.right - card.right) };
     });
     if (!at.below || at.left || at.right) throw new Error(`the ratings are not in the bar under the exercise's column: ${JSON.stringify(at)}`);

@@ -4,6 +4,7 @@ import { sourceLists } from "../source-rows";
 // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
 // Everything inside the screens is the Mac app's own code.
 import { settleOpenNotes } from "../open-notes";
+import { useDigResult } from "../Dig";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, XSmall } from "../icons";
 import { flushSync } from "react-dom";
@@ -32,7 +33,7 @@ import { settleNote, type SideTab } from "../Notes";
 import type { LinkTarget } from "../editor/NoteEditor";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { PickBar } from "../PickBar";
-import { courseGroups } from "../lines";
+import { linesOf, type Line } from "../lines";
 import { FIELDS, kindLabel, options, passes, summary, toggle, type Filter } from "../filters";
 import { Palette } from "../Palette";
 import { SkillEditor, sidebarGroups, skillMade } from "../Skills";
@@ -40,7 +41,7 @@ import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
-import { courseThumb, fillOwed, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, touched, whileOut } from "../ore";
+import { courseThumb, fillOwed, inListOrder, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
 import { Thumb } from "../Thumb";
@@ -212,7 +213,7 @@ function focusDestination() {
 }
 
 /** Where he was, so a relaunch comes back to it, as Apple's apps do. */
-type Place = { tab: TabId; skill: string | null; /** The skill's Forge, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean } | null };
+type Place = { tab: TabId; skill: string | null; /** The skill's Forge, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean } | null };
 export const PLACE = "ore-phone-place";
 function loadPlace(): Place {
   try {
@@ -300,17 +301,6 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
   );
 }
 
-/** A list's lines: a source, or a course as one row standing for its lessons (D79), placed where its first lesson sorts. */
-type Line = { kind: "item"; item: Item } | { kind: "course"; id: string; title: string; url?: string; lessons: Item[]; next: Item | null };
-const toReadOrder = (a: Item, b: Item) => Number(!a.pinned_at) - Number(!b.pinned_at) || (a.pinned_at ?? "").localeCompare(b.pinned_at ?? "") || touched(b).localeCompare(touched(a));
-
-/** The tab's rows of `list` as lines, each course once where its first lesson in the tab sorts, in To read while
- *  any lesson is left and in Done once all are (App.tsx `groups`). */
-function linesOf(list: Item[], status: "toread" | "done", filters: Filter[] = []): Line[] {
-  const rows = list.filter((item) => (item.status === "done") === (status === "done"));
-  return courseGroups(list, rows, status, filters).flat();
-}
-
 /** A course as one row (Podcasts' show): its picture, its title and the lesson a tap goes on with; the tap opens its lessons. */
 function CourseRow({ id, line, onCourse, menu }: { id: string; line: Extract<Line, { kind: "course" }>; onCourse: (id: string) => void; menu: (line: Extract<Line, { kind: "course" }>) => MenuAction[] }) {
   const cover = courseThumb(line.lessons);
@@ -392,8 +382,6 @@ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen:
 
 /** Sources by To read and Done, as one list; `flat`: as given, no sections or courses (Archive, a course's lessons). */
 function SourceList({ title, items, onOpen, row, place, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +.", onAdd }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; /** Where its scroll is kept (LibraryPage). */ place?: string; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode; /** An empty library's list opens on the mole and its button, as the Mac's All sources does (D449). */ onAdd?: () => void }) {
-  // Pinned first, in the order they were pinned, as on the Mac's lists; then the latest touched.
-  const sorted = [...(items ?? [])].sort(toReadOrder);
   return (
     <div className="phone-sources">
       <div className="phone-list-head">
@@ -409,7 +397,7 @@ function SourceList({ title, items, onOpen, row, place, head, tools, flat, filte
          <Rows lines={items.map((item) => ({ kind: "item", item }))} row={row} onOpen={onOpen} place={place} />
       ) : (
         ([
-          ["To read", linesOf(sorted, "toread", filters)],
+          ["To read", linesOf(items, "toread", filters)],
           ["Done", linesOf(items, "done", filters)],
         ] as const).map(([label, lines]) =>
           lines.length ? (
@@ -569,6 +557,7 @@ function LibraryApp() {
   const editSkills = (change: (all: Skill[]) => Skill[]) => setSkills(all => change(all ?? []));
   const [skillsKnown, setSkillsKnown] = useState(false);
   const [skill, setSkill] = useState<string | null>(start.skill);
+  useDigResult(skill);
   const skillNow = useRef(skill);
   skillNow.current = skill;
   const [skillBar, setSkillBar] = useState<HTMLSpanElement | null>(null);
@@ -683,7 +672,7 @@ function LibraryApp() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, noting, side, finishing: finishing && !recorded, review: reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
+      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
     } catch {}
   }, [tab, skill, skillSub, course, settings, openId, noting, side, finishing, recorded, reviewing]);
   /** The Mac's changes have come in: every screen reads again, and the reminders follow a goal met there. */
@@ -745,7 +734,17 @@ function LibraryApp() {
   useEffect(() => {
     const id = start.openId;
     if (!confirmed || !id) return;
-    if (items!.some((i) => i.id === id)) return setStartKnown(true);
+    const saved = items!.find((i) => i.id === id);
+    // Finished since, here or on the Mac: a new visit starts on Today, not deep in a source he is done with.
+    if (saved?.status === "done" && !start.done && !startKnown) {
+      setNoting(false);
+      setFinishing(false);
+      setOpenId(null);
+      setSkill(null);
+      setCourse(null);
+      setTab("today");
+    }
+    if (saved) return setStartKnown(true);
     // A Feed post he was reading is in no list: it is still there unless it was cleared meanwhile (a day on).
     void (start.preview ? ore("show", id).then(() => [{ id }], () => []) : Promise.resolve(archived ?? []))
       .then((archived) => {
@@ -1074,7 +1073,7 @@ function LibraryApp() {
   };
   const restore = (item: Item) => void sources.restore(item);
   const { moveTo, fileUnder, setImportance, pin } = sources;
-  /** The pinned sources of Sources' To read, in their order (toReadOrder: oldest pin first). */
+  /** The pinned sources of Sources' To read, in their order (inListOrder: oldest pin first). */
   const pinned = () => (items ?? []).filter((i) => i.pinned_at && !i.archived_at && i.status !== "done").sort((a, b) => a.pinned_at!.localeCompare(b.pinned_at!));
   // Move up and Move down only where the list is ordered by pin and holds every pinned source: Sources' To read (a
   // skill's list shows some of them, and Done lists by when each was finished).
@@ -1558,7 +1557,7 @@ function LibraryApp() {
               onOpenAt={(id, at) => open(id, at)}
               onReviewSkill={() => setReviewing({ pick: [skill], run: 0 })}
               // What a recap offers to read next: the first of Up next, as the Sources sheet orders it.
-              shelf={{ toread: (items ?? []).filter((i) => i.skills.includes(skill) && i.status !== "done").sort(toReadOrder), finished: 0, archived: 0 }}
+              shelf={{ toread: inListOrder((items ?? []).filter((i) => i.skills.includes(skill) && i.status !== "done")), finished: 0, archived: 0 }}
               onAdded={() => void refresh()}
               onAddSource={() => setAdding({ skill })}
               onSkillChanged={() => void refresh()}
@@ -1575,7 +1574,7 @@ function LibraryApp() {
                 const q = skillQuery.trim();
                 // Searched, the sources that match, best first, lessons on their own (the Mac's filter, D203).
                 const found: Line[] = q ? ranked(mine, q, searchFieldsOf(mine, skills)).map((item) => ({ kind: "item", item })) : [];
-                const next = linesOf([...mine].sort(toReadOrder), "toread");
+                const next = linesOf(mine, "toread");
                 const done = linesOf(mine, "done");
                 const coming = q ? [] : waiting.filter((l) => l.skills.includes(skill));
                 return (

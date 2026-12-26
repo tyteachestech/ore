@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
   checkAiModel, prequestionEvidence,
-  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
-  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type Variant,
+  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixPending, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
+  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type SearchHit, type Variant,
 } from "@ore/core";
 import { retryResult, startCatchUp, startRemix, studyResult } from "./background.ts";
 import type { Command } from "./types.ts";
@@ -48,6 +48,18 @@ const passages = (lib: Library, c: Card) => {
     return evidence.length ? { evidence } : {};
   } catch {
     return {}; // its source is gone
+  }
+};
+/** An exercise that no highlight made, as a search finds it: with its first passage in the source, or "note" when it
+ *  came from the source's note, for ⌘K to land on. */
+const withOrigin = (lib: Library, h: SearchHit): SearchHit => {
+  if (h.kind !== "card" || h.annotation) return h;
+  try {
+    const c = findCard(lib, h.ref);
+    const passage = (c.meta.evidence ?? passages(lib, c).evidence)?.[0];
+    return passage ? { ...h, origin: { exact: passage.exact, start: passage.start, end: passage.end } } : c.meta.from === "notes" ? { ...h, origin: "note" } : h;
+  } catch {
+    return h; // its file is named by another id: one such exercise never fails the search
   }
 };
 /** source_dir: the source's folder, where the images its question and answer name are, as the reader finds them. */
@@ -400,11 +412,10 @@ export const studyCommands: Record<string, Command> = {
         if (!refs.length && f.pending) return retryResult(startRemix(lib, "enabled"));
         throw new Error("Give one exercise id or --pending with --background.");
       }
-      const ids = refs.length ? refs : f.pending ? cardsToRemix(lib, listCards(lib)) : [];
-      if (!ids.length && f.pending) return { data: [], text: "No pending remixes" };
-      if (!ids.length) throw new Error("give card ids or --pending");
-      const out = [];
-      for (const id of ids) out.push(await remixCard(lib, id));
+      if (!refs.length && !f.pending) throw new Error("give card ids or --pending");
+      const out = await remixPending(lib, refs.length ? refs : undefined);
+      if (!out) return { data: [], text: "Another run is writing them" };
+      if (!out.length) return { data: [], text: "No pending remixes" };
       const text = out.map((r) => `${r.card}: ${r.written.length} written, ${r.rejected} rejected${r.dropped.length ? `, dropped (${r.dropped.join("; ")})` : ""}`).join("\n");
       return { data: out, text };
     },
@@ -437,7 +448,7 @@ export const studyCommands: Record<string, Command> = {
       const within = f.within ? (await readStdin()).split("\n").map((l) => l.trim()).filter(Boolean) : undefined;
       const index = openIndex(lib);
       try {
-        const hits = index.search(query, limit, !!f.sources, within, str(f.without)?.split(","));
+        const hits = index.search(query, limit, !!f.sources, within, str(f.without)?.split(",")).map((h) => withOrigin(lib, h));
         const text = hits.length ? hits.map((h) => `${h.kind.padEnd(10)} ${h.ref}  ${oneLine(h.title, 60)}\n    ${oneLine(h.snippet, 110)}`).join("\n") : "No matches.";
         return { data: hits, text };
       } finally {

@@ -1229,6 +1229,7 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
       <div id="sw-page" tabindex="-1" style="position:absolute;inset:0;z-index:-1"></div>
       </div>`;
     host.querySelector<HTMLElement>("#sw-zoom")!.style.setProperty("font-size", "12px", "important");
+    document.documentElement.dataset.keys = ""; // a ring is drawn only once a key was pressed
     host.querySelector<HTMLElement>("#sw-page")!.focus();
   });
   await Bun.sleep(300);
@@ -1244,6 +1245,7 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
     const found = (await w.__controlsCheck()).filter((f) => /“(x|zoom|hidden|dead|lift)”|button in page|div in page/.test(f));
     document.querySelector<HTMLElement>(".phone-app button")?.focus(); // focus goes back to the app before its holder leaves
     document.querySelector("#sw-host")!.remove();
+    delete document.documentElement.dataset.keys;
     for (const k of [...w.__controls.keys()]) if (found.some((f) => f.startsWith(k))) w.__controls.delete(k);
     return found;
   });

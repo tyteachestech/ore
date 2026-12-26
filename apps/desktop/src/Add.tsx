@@ -9,7 +9,7 @@ import { hasIcon, SkillIcon } from "./IconPicker";
 import { ore, type Peek, type Skill } from "./ore";
 import { peekLine, usePeek } from "./link-peek";
 import { copiedFiles, pastesFiles, takeCopied } from "./copied";
-import { copiedWhat, entries, entryName, entryText, fileKind, isCourseLink, pastedHtml, withHtml, words, type Entry, type FileKind, type Pasted } from "./paste";
+import { copiedWhat, entries, entryName, entryText, fileKind, isCourseLink, linkedFile, pastedHtml, withHtml, words, type Entry, type FileKind, type Pasted } from "./paste";
 import { SkillChip, SkillPicker } from "./Skills";
 import { count, useFocusWhileMounted, type Notify } from "./util";
 import { Working } from "./Working";
@@ -171,7 +171,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   leaving.current = value.trim() && !busy && !went.current ? { value, pasted, picked, files } : undefined;
   const list = withHtml(entries(value, files), pasted);
   const one = list.length === 1 && list[0]!.kind === "link" && (following || !isCourseLink(list[0]!.url)) ? list[0]!.url : null;
-  const feed = useFeedOf(busy ? null : one);
+  const feed = useFeedOf(busy || (one && linkedFile(one)) ? null : one);
   const peek = usePeek(busy || following ? null : one);
   /** The link is the feed itself: adding it would be refused, so ↵ follows it. */
   const isFeed = !!feed && feed.url === one;

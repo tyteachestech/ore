@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { AGENTS, inLibrary, journey, LIB, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import { AGENTS, inLibrary, journey, LIB, openSource, ore, oreCalls, reveal, startReview, TESTING, textFile, until } from "../harness";
 
 journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
   // A first launch: later ones open on the last numbers Home read, and the launch before this one may have read them.
@@ -648,6 +648,21 @@ journey("Home: skills in several collections fill both columns, none left empty 
   if (Math.max(...tops) - Math.min(...tops) > 1) throw new Error(`Home's two columns start at different heights: ${JSON.stringify(tops)}`);
 });
 
+// Month rehearsal, 2026-12-25: WebKit paints an element whose transform moves as if the columns weren't there, so
+// the swelling gem of a skill in the right column stood loose under the left one, its own place empty.
+journey("Home: a gem due today swells in its own tile, in the right column too", async (page) => {
+  await moreLifeSkills(page);
+  const gem = page.locator(".home-skill", { hasText: "Sleep" }).locator(".gem-ring .gem");
+  await gem.scrollIntoViewIfNeeded();
+  const lefts = (await skillTiles(page)).map((t) => t.left);
+  const clip = (await gem.boundingBox())!;
+  if (clip.x < Math.max(...lefts)) throw new Error("the skill is not in the right column");
+  await gem.evaluate((g) => g.setAttribute("data-breathe", "true"));
+  const shown = await page.screenshot({ clip });
+  await gem.evaluate((g) => { g.style.visibility = "hidden"; });
+  if (shown.equals(await page.screenshot({ clip }))) throw new Error("the swelling gem is not drawn where it stands");
+});
+
 // ↑↓ go to the nearest tile in the row above or below. In two columns whose collections end at different heights,
 // ↓ on a collection's last tile in the left column went to the right column's tile beside the gap, skipping the
 // left column's next collection, and ↑ from there did not come back.
@@ -669,4 +684,26 @@ journey("Home: ↓ and ↑ stay in a skill tile's own column (D445)", async (pag
     }
   }
   if (wrong.length) throw new Error(wrong.join("; "));
+});
+
+// Month rehearsal, 2026-12-26, course M11: it said "8 min left" over an empty progress line, as if he had stopped partway.
+journey("Home: a course's next lesson, not opened yet, says its whole length, with no reading line", async (page) => {
+  const { updateItemMeta } = (await import(join(import.meta.dir, "../../../../packages/core/src/items.ts"))) as { updateItemMeta: (lib: { root: string }, id: string, patch: (m: object) => object) => Promise<unknown> };
+  const made: string[] = [];
+  try {
+    for (const n of [1, 2]) {
+      const file = await textFile(`next-lesson-${n}.md`, `# Next lesson ${n}\n\n${"A lesson of some length, to be read through. ".repeat(100)}`);
+      const { id } = (await ore("add", file, "--no-enrich")) as { id: string };
+      made.push(id);
+      await updateItemMeta({ root: LIB }, id, (m) => ({ ...m, course: { id: "next-course", title: "Next course", part: n }, ...(n === 1 && { status: "done", opened_at: new Date().toISOString() }) }));
+    }
+    await page.reload();
+    const row = page.locator(".home-read").filter({ hasText: "Next lesson 2" });
+    await row.waitFor();
+    const left = await row.locator(".home-left").innerText();
+    if (!/^\d+ min$/.test(left)) throw new Error(`a lesson never opened says "${left}"`);
+    if (await row.locator(".thumb-line").count()) throw new Error("a lesson never opened has a reading line");
+  } finally {
+    for (const id of made) await ore("archive", id).catch(() => {});
+  }
 });

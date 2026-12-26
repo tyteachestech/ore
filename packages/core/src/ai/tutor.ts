@@ -21,7 +21,7 @@ import { loadSkills } from "../skills.ts";
 import type { Library } from "../library.ts";
 import { addUsage, aiStampFor, chooseVendor, isWebUrl, partialReply, runAgent, samePage, type WebSeen } from "./adapter.ts";
 export { partialReply };
-import { nearestSentence, PASSAGES, passageCitation, passageText, plainText, retrieve, samePassage, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
+import { given, nearestSentence, PASSAGES, passageCitation, passageText, plainText, retrieve, samePassage, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
 import { quoteIn } from "./grade.ts";
 import { anchorEvidence } from "./check.ts";
 
@@ -463,7 +463,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     if (chat) rmSync(stateFile(lib, chat), { force: true });
     // The words he selected in the open source go with this message alone (D380): "this" means them.
     const selected = focus.item && focus.selected?.trim() ? cut(focus.selected.trim().replace(/\s+/g, " "), 2000) : "";
-    const input = { message: m, ...(selected ? { selected } : {}), ...(attached.length ? { attached } : {}), ...(before.length ? { before } : {}), ...(st ? {} : { earlier: recent }), ...(open ? { exercise: { heading: open.heading, card: open.card } } : {}), ...(reading !== undefined ? { reading } : {}), ...(missedBefore ? { missed: missedBefore } : {}), ...(learner ? { learner } : {}), ...(pointed.length ? { about: pointed } : {}), passages: passages.map(({ id, title, heading, text }) => ({ id, source: title, heading, text })) };
+    const input = { message: m, ...(selected ? { selected } : {}), ...(attached.length ? { attached } : {}), ...(before.length ? { before } : {}), ...(st ? {} : { earlier: recent }), ...(open ? { exercise: { heading: open.heading, card: open.card } } : {}), ...(reading !== undefined ? { reading } : {}), ...(missedBefore ? { missed: missedBefore } : {}), ...(learner ? { learner } : {}), ...(pointed.length ? { about: pointed } : {}), passages: passages.map(given) };
     // What it stopped to read this turn (D381): numbered on from the passages it has, so a quote from one is
     // checked and cited as any passage is.
     const opened: Passage[] = [];
@@ -601,9 +601,9 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
       const sections = found.opened.filter((o) => o.passages.length).map((o) => o.heading);
       looked.push(...sections, ...(found.searched.length ? ["your library"] : []));
       if (sections.length || found.searched.length) onProgress?.({ looking: { sections, library: found.searched.length > 0 } });
-      const more = fresh.map(({ id, title, heading, text }) => ({ id, source: title, heading, text }));
+      const more = fresh.map(given);
       // In a session only what is new goes; with none, the message goes again with what it asked for beside it.
-      r = await ask(chat && r.session ? { looked: report, passages: more } : { ...input, looked: report, passages: [...input.passages, ...opened.map(({ id, title, heading, text }) => ({ id, source: title, heading, text }))] }, r.session, looks);
+      r = await ask(chat && r.session ? { looked: report, passages: more } : { ...input, looked: report, passages: [...input.passages, ...opened.map(given)] }, r.session, looks);
       usage = addUsage(usage, r.usage);
       runs += r.runs;
       const seen: WebSeen | undefined = web;

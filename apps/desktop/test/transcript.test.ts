@@ -27,6 +27,7 @@ describe("transcript alignment", () => {
     expect(wordAtTime(m, 100)).toBe(7);
     expect(wordAtOffset(m, m.pos[5]! + 2)).toBe(5);
     expect(wordAtOffset(m, m.end[3]! + 1)).toBe(4); // between words → the next one
+    expect(wordAtOffset(m, m.end[7]! + 1)).toBe(-1); // a lesson's own text under the talk is not said in it
   });
 
   test("a word missing from the text is skipped without losing the rest", () => {

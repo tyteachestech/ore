@@ -1,14 +1,16 @@
 import { visibleWords } from "./marks.ts";
+import { join } from "node:path";
 import { z } from "zod";
 import { findAnnotation } from "./annotations.ts";
-import { findCard, hasBlank, rubricProblem, type Card, type CardEdit } from "./cards.ts";
+import { findCard, hasBlank, listCards, rubricProblem, type Card, type CardEdit } from "./cards.ts";
 import { appendJsonl, latestRevs, readJsonl, sha256 } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
 import { AiStamp } from "./items.ts";
 import { paths, type Library } from "./library.ts";
-import { withLock } from "./lock.ts";
+import { Locked, withLock } from "./lock.ts";
 import { readReviews, type Review } from "./reviews.ts";
 import { loadSkills, reviewSettings } from "./skills.ts";
+import { passagesIn } from "./text-map.ts";
 import { runAgent } from "./ai/adapter.ts";
 
 // Card remixing (D66): once he knows a card, it comes back as a variant that asks him to use the
@@ -134,13 +136,16 @@ export function cardsToRemix(lib: Library, cards: Card[]): string[] {
 }
 
 const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
-const runs = (s: string, n: number) => {
-  const w = words(s);
-  return new Set(w.slice(0, Math.max(0, w.length - n + 1)).map((_, i) => w.slice(i, i + n).join(" ")));
-};
+/** The source's name, where the words beside it say it is one: "According to Daniel Kahneman", "Jason Wei et al.". */
+const NAMED = /[Aa]ccording to(?: \p{Lu}[\p{L}'’.-]*)+(?: et al\.?)?|\p{Lu}[\p{L}'’-]*(?: \p{Lu}[\p{L}'’.-]*)* et al\.?/u;
+const runs = (s: string, n: number) => new Set(s.split(NAMED).flatMap((part) => {
+  const w = words(part);
+  return w.slice(0, Math.max(0, w.length - n + 1)).map((_, i) => w.slice(i, i + n).join(" "));
+}));
 
 /** A run of 5 or more words the variant's question shares with the original question or answer,
- *  or null. Catches the commonest failure: the original sentence with a new first line. */
+ *  or null. Catches the commonest failure: the original sentence with a new first line. The source's name doesn't
+ *  count, since the version keeps it. */
 export function sharedRun(question: string, original: { question: string; answer: string }, n = 5): string | null {
   const theirs = new Set([...runs(original.question, n), ...runs(original.answer, n)]);
   for (const r of runs(question, n)) if (theirs.has(r)) return r;
@@ -191,8 +196,8 @@ export async function remixCard(lib: Library, ref: string): Promise<{ card: stri
   let passage: { text: string; note?: string } | undefined;
   if (card.meta.annotation) {
     try {
-      const { annotation } = findAnnotation(lib, card.meta.annotation);
-      if (annotation.status !== "deleted") passage = { text: annotation.exact, note: visibleWords(annotation).trim() || undefined };
+      const { item, annotation } = findAnnotation(lib, card.meta.annotation);
+      if (annotation.status !== "deleted") passage = { text: passagesIn(item.body)(annotation.exact, annotation.start), note: visibleWords(annotation).trim() || undefined };
     } catch {
       // the highlight is gone; the card alone bounds the variant
     }
@@ -273,6 +278,28 @@ export async function remixCard(lib: Library, ref: string): Promise<{ card: stri
     else out.rejected++;
   }
   return out;
+}
+
+/** Every version due now, by one run at a time for a library: null when another run is at it. A run starts with each
+ *  session and with an exercise he has just learned, and nine of them once waited on a slow AI, five asking for the
+ *  same version (book M57). The one at work looks again before it ends, so what came due meanwhile is written too.
+ *  `only`: a rating's run leaves the older backlog to the session's, since an exercise whose versions keep being
+ *  refused stays due, and every rating would ask for it again. */
+export async function remixPending(lib: Library, only?: string[]): Promise<Awaited<ReturnType<typeof remixCard>>[] | null> {
+  const path = join(lib.root, ".ore", "remix.lock");
+  const due = () => cardsToRemix(lib, listCards(lib));
+  const mine = only?.map((ref) => findCard(lib, ref).meta.id);
+  try {
+    return await withLock(path, async () => {
+      const done = new Set(mine && due().filter((id) => !mine.includes(id)));
+      const out: Awaited<ReturnType<typeof remixCard>>[] = [];
+      for (let id: string | undefined; (id = due().find((x) => !done.has(x))); done.add(id)) out.push(await remixCard(lib, id));
+      return out;
+    }, 0);
+  } catch (e) {
+    if (e instanceof Locked && e.path === path) return null;
+    throw e;
+  }
 }
 
 export function findVariant(lib: Library, cardRef: string, variantRef: string): Variant {

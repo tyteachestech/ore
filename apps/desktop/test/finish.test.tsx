@@ -1,11 +1,11 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
 import type { Reveal } from "../src/Finish";
 import type { Doc } from "../src/ore";
 
 /** Finish on screen over a source with these questions; `ore` answers its commands. */
-async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at: HTMLElement; reveals: Reveal[]; button: (text: string) => HTMLButtonElement; click: (text: string) => Promise<void> }) => Promise<void>) {
+async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at: HTMLElement; reveals: Reveal[]; button: (text: string) => HTMLButtonElement; click: (text: string) => Promise<void> }) => Promise<void>, reached?: number) {
   const w = new Window();
   w.document.write("<!doctype html><html><body></body></html>");
   const globals = [
@@ -25,7 +25,7 @@ async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at:
   const [{ createRoot }, { Finish }, { HintProvider }] = await Promise.all([
     import("react-dom/client"), import("../src/Finish"), import("../src/Hint"),
   ]);
-  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_cmd: string, { args }: { args: string[] }) => ore(args) } });
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (cmd: string, { args, job }: { args?: string[]; job?: string }) => ore(args ?? [cmd, job!]) } });
   const at = document.createElement("div");
   document.body.append(at);
   const root = createRoot(at);
@@ -34,7 +34,7 @@ async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at:
   const click = (text: string) => act(async () => { button(text).click(); });
   try {
     await act(async () => root.render(<HintProvider><Finish
-      doc={doc} blocked={false} setReveal={(r) => reveals.push(r)}
+      doc={doc} reached={reached} blocked={false} setReveal={(r) => reveals.push(r)}
       onCancel={() => {}} onDone={() => {}} flushNotes={async () => true} onNotes={() => {}}
       notify={(message) => { throw new Error(message); }}
     /></HintProvider>));
@@ -135,5 +135,50 @@ test("a check that fails after he has gone on is not the next question's failure
     expect(at.textContent).toContain("Checking your answer");
     await act(async () => fail[1]!(new Error("Claude is signed out.")));
     expect(at.textContent).toContain("Couldn’t check this one");
+  });
+});
+
+// Month rehearsal (book M56): Continue stood greyed at "Finding the key points…" for the whole 14 minutes of the timeout.
+test("Finish partway with an AI that doesn't answer says it is slow and lets him go on with every question", async () => {
+  const { OVER_MS } = await import("../src/Working");
+  const body = `Read this far.\n\n${"And there is much more of it to read. ".repeat(30)}`;
+  const doc = { id: "finish-stuck", title: "A long one", body, skills: [], prequestions: [{ q: "Why test yourself?" }, { q: "How often?" }] } as unknown as Doc;
+  const calls: string[][] = [];
+  const ore = (args: string[]) => (calls.push(args), args[0] === "ore_cancel" ? null : args[0] === "scope" ? { prequestions: doc.prequestions } : new Promise(() => {}));
+  await finish(doc, ore, async ({ at, button, click }) => {
+    jest.useFakeTimers();
+    try {
+      await click("Skip to questions");
+      expect(at.textContent).toContain("Finding the key points…");
+      expect(button("Go on")).toBeUndefined();
+      await act(async () => void jest.advanceTimersByTime(OVER_MS));
+      expect(at.textContent).toContain("This is taking longer than usual. You can go on with every question.");
+      await click("Go on");
+      expect(at.textContent).toContain("Question 1 of 2");
+      // Where he stopped is kept, with no AI, or the drafting takes the half he never read (D100).
+      expect(calls.filter((c) => c[0] === "scope")).toEqual([["scope", "finish-stuck", "--reached=14", "--no-ai"]]);
+    } finally {
+      jest.useRealTimers();
+    }
+  }, 14);
+});
+
+test("Go on stops the run that says which questions to leave out, so it can't leave out one he answers", async () => {
+  const { OVER_MS } = await import("../src/Working");
+  const doc = { id: "finish-scope-stop", title: "Plants", body: "Water moves up.", skills: [], leave_out: { text: "roots" }, prequestions: [question("How does water climb?")] } as unknown as Doc;
+  const calls: string[][] = [];
+  const ore = (args: string[]) => (calls.push(args), args[0] === "ore_cancel" ? null : args.includes("--no-ai") ? { prequestions: doc.prequestions } : new Promise(() => {}));
+  await finish(doc, ore, async ({ at, click }) => {
+    jest.useFakeTimers();
+    try {
+      await click("Skip to questions");
+      expect(calls.map((c) => c[0])).toContain("scope");
+      await act(async () => void jest.advanceTimersByTime(OVER_MS));
+      await click("Go on");
+      expect(at.textContent).toContain("How does water climb?");
+      expect(calls.slice(-2)).toEqual([["ore_cancel", "scope-finish-scope-stop"], ["scope", "finish-scope-stop", "--leave-out=roots", "--no-ai"]]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

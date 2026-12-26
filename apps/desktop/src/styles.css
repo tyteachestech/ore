@@ -73,6 +73,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 input, textarea { font: inherit; color: var(--text); caret-color: var(--accent); }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 6px; }
+/* On the iPhone a screen that goes hands its focus on for VoiceOver, and WebKit rings it with no key pressed. */
+:root.phone:not([data-keys]) :focus-visible { outline: none; }
 /* Text fields show focus with their border (or, in panels, the caret) instead of a ring. */
 .field:focus-visible, .panel-input:focus-visible { outline: none; }
 kbd {
@@ -757,6 +759,7 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 /* A long course name ends in "…" with its caret still showing (the text sits in a span: a flex box's own text never ellipsizes). */
 .course-line .course-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .course-line .course-name svg { flex-shrink: 0; }
+.course-line .course-at { flex: none; white-space: nowrap; }
 .course-line .course-step { margin-left: auto; display: flex; gap: 2px; }
 .course-line .course-step button { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
 .course-line .course-step button:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
@@ -807,7 +810,8 @@ img.doc-thumb { cursor: zoom-in; }
 .preq-q:hover { background: var(--bg-hover); }
 .preq-q:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
 .preq-icon { align-self: start; margin-top: 2px; color: var(--question-solid); }
-.preq-row.done .preq-icon { color: var(--c-green); }
+/* Saved, not checked: never the green of a key point he got. */
+.preq-row.done .preq-icon { color: var(--muted); }
 .preq-said { grid-column: 2; margin-top: 2px; color: var(--muted); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 /* Just answered: the check settles in and his guess fades up under the question (ease-out, under 200 ms). */
 .preq-row.just .preq-icon { animation: preq-check var(--t-3) var(--ease-out); }
@@ -891,6 +895,8 @@ img.doc-thumb { cursor: zoom-in; }
 .code-copy { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); background: var(--bg-raised); opacity: 0; transition: opacity var(--t-1) ease-out; }
 .code-block[data-lang]::after { content: attr(data-lang); position: absolute; top: 6px; right: 38px; height: 26px; padding: 0 4px; display: flex; align-items: center; font: 11px var(--mono); color: var(--faint); background: var(--bg-raised); opacity: 0; transition: opacity var(--t-1) ease-out; pointer-events: none; }
 .code-block:hover .code-copy, .code-copy:focus-visible, .code-block:hover::after, .code-block:focus-within::after { opacity: 1; }
+/* In a source the name stands in the gap over the block: inside, it lay on the end of the first line. */
+.doc .code-block[data-lang]::after { top: -18px; right: 6px; height: 18px; background: none; }
 .code-copy:hover { color: var(--text); background: var(--bg-hover); }
 ::highlight(code-comment) { color: var(--faint); }
 ::highlight(code-keyword) { color: var(--c-pink); }
@@ -954,6 +960,37 @@ img.doc-thumb { cursor: zoom-in; }
 .doc .col-cover:hover { color: var(--text); background: var(--bg-hover); }
 @media (hover: none) { .doc .col-cover { opacity: 1; } }
 :is(.doc, .ask-text) .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+/* A formula in a line of text: WebKit lets a line end after it whatever follows, so the punctuation that touches it is
+   held to it; its own breaks, at + and =, stay. */
+.math-end { white-space: nowrap; }
+.math-end .katex-html { white-space: normal; }
+/* A long piece of one (a fraction, a root) that is wider than the column scrolls on its own, or the whole page slid
+   sideways on the iPhone. inline-flex, since a scrolling inline-block sits off the line's baseline. */
+.math-fit { display: inline-flex; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 2px 0.1em; margin: -2px -0.1em; }
+/* A formula or a line of code wider than the column fades at the edge that hides more of it: cut clean there, it read as
+   a whole, wrong one. Run by its own sideways scroll, so one that fits has no fade; before Safari 26 none has (without the @supports the
+   animation runs once by the clock there and leaves every formula faded). */
+@property --more-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --more-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll(self inline)) {
+  :is(.doc, .ask-text, .review-q, .review-answer) .katex-display, .math-fit, .code-block > code { animation: more-sides linear both; animation-timeline: scroll(self inline); }
+}
+@keyframes more-sides {
+  from, to { mask-image: linear-gradient(to right, transparent, #000 var(--more-l), #000 calc(100% - var(--more-r)), transparent); }
+  0% { --more-l: 0px; --more-r: 32px; }
+  10% { --more-l: 32px; }
+  90% { --more-r: 32px; }
+  100% { --more-l: 32px; --more-r: 0px; }
+}
+/* So does a wide table's right edge, whose cut last column was missed; not its left, where the first column stays in view. */
+@supports (animation-timeline: scroll(self inline)) {
+  .doc table { animation: more-right linear both; animation-timeline: scroll(self inline); }
+}
+@keyframes more-right {
+  from, to { mask-image: linear-gradient(to right, #000 calc(100% - var(--more-r)), transparent); }
+  0%, 90% { --more-r: 32px; }
+  100% { --more-r: 0px; }
+}
 
 /* Highlighted text is always full contrast: the intent layers sit above the video's spoken/unspoken dimming
    (priority 1, Reader.tsx), so they set their own colour. */
@@ -967,6 +1004,18 @@ img.doc-thumb { cursor: zoom-in; }
 ::highlight(hl-question) { background-color: var(--question); color: var(--text); }
 ::highlight(hl-apply) { background-color: var(--apply); color: var(--text); }
 ::highlight(hl-active), ::highlight(hl-lookup) { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 4px; }
+
+/* A formula under a highlight is one band (paint.ts, `tintFormulas`), the !important over the light page's own tints.
+   Drawn over the page's own colour, so where the two overlap the tint is not laid twice. */
+.doc [data-tint="hl-keep"] { --tint: var(--keep); }
+.doc [data-tint="hl-card"] { --tint: var(--card); }
+.doc [data-tint="hl-question"] { --tint: var(--question); }
+.doc [data-tint="hl-apply"] { --tint: var(--apply); }
+.doc .katex[data-tint], .doc .katex[data-tint] .katex-base { background: linear-gradient(var(--tint), var(--tint)), var(--bg); }
+/* A numbered one keeps its width: its number stands at the column's edge. */
+.doc .katex-display > .katex[data-tint]:not(:has(.katex-tag)) { width: max-content; margin-inline: auto; }
+.katex[data-tint] *::highlight(hl-keep), .katex[data-tint] *::highlight(hl-card), .katex[data-tint] *::highlight(hl-question), .katex[data-tint] *::highlight(hl-apply) { background-color: transparent !important; }
+.katex[data-tint] *::highlight(hl-active) { text-decoration: none; }
 
 /* Light reading page (D26, reading.ts): Apple Books' White theme for the source pane only; the sidebar
    and side panel stay dark. Tints are deeper than on dark so a pale wash still reads on white (≥3:1 for
@@ -1058,7 +1107,7 @@ img.doc-thumb { cursor: zoom-in; }
 .highlight-fields label { display: flex; align-items: baseline; }
 .highlight-fields label > span { flex: 0 0 66px; padding-left: 8px; color: var(--muted); font: 500 12px var(--font); }
 .highlight-fields label:focus-within > span { color: var(--text); }
-.popup .field { grid-column: 1; min-width: 0; align-self: start; font-variant-numeric: tabular-nums; min-height: 30px; max-height: 160px; line-height: 1.4; }
+.popup .field { grid-column: 1; min-width: 0; align-self: baseline; font-variant-numeric: tabular-nums; min-height: 30px; max-height: 160px; line-height: 1.4; }
 /* Copy, Remove text and Remove stack in one column; Play and Explain, when they show, in a second beside it.
    Pinned to the top (retro.css too), so a note growing under him never moves them from where his pointer met them. */
 .popup-tools {
@@ -1189,6 +1238,16 @@ body.resizing iframe { pointer-events: none; }
 .video-card.closed .player { display: none; }
 .vc-transcript { max-height: 38vh; overflow-y: auto; padding: 4px 16px 4px 80px; border-top: 1px solid var(--border); /* edge: divider */ overscroll-behavior: contain; }
 .vc-transcript > h2:first-child { display: none; }
+/* Its foot fades while there is more: cut between two lines, it read as the end of the talk. Run by its own scroll, as a wide formula's fade is. */
+@property --more-b { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll(self)) {
+  .vc-transcript { animation: more-below linear both; animation-timeline: scroll(self); }
+}
+@keyframes more-below {
+  from, to { mask-image: linear-gradient(#000 calc(100% - var(--more-b)), transparent); }
+  0%, 90% { --more-b: 32px; }
+  100% { --more-b: 0px; }
+}
 .vc-foot { position: relative; height: 0; display: flex; justify-content: center; }
 .vc-foot .back-current { position: absolute; bottom: 12px; }
 /* Only the transcript dims while the video plays: the page's text is his to read. */
@@ -1304,7 +1363,10 @@ body.resizing iframe { pointer-events: none; }
   display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-left: -8px; border-radius: 6px;
   font-family: var(--label); font-size: 12px; color: var(--faint);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color var(--t-1) ease-out;
+  transform: translateY(-50%);
 }
+/* The room it stands in: in a title's own margin it touched the next chapter's title. */
+.doc .slab > [data-closes] { margin-bottom: 84px; }
 .chap-sign:hover, .chap-sign:focus-visible { color: var(--muted); background: var(--bg-hover); }
 .chap-sign:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .chap-sign svg { flex: none; }
@@ -1314,7 +1376,7 @@ body.resizing iframe { pointer-events: none; }
 /* Notion's hint on the empty block the caret is on: what / does, or the block's kind. Never saved. */
 .note-editor .ProseMirror-focused .empty-hint:not(.ghost):has(> br:only-child)::before { content: attr(data-hint); color: var(--faint); pointer-events: none; float: left; height: 0; }
 /* A chapter's recall ends here too, not only with ⌘↵ and Esc (Codex UX sweep 7). */
-.block-end { display: flex; align-items: center; gap: 12px; margin: 18px 0 8px; }
+.block-end { display: flex; align-items: center; gap: 12px; margin: 18px 0 max(8px, calc(100vh - 300px)); } /* room for the block to stand at the top */
 .phone .block-end button { min-height: 44px; }
 /* Recall this chapter is a 44 pt tap on the phone. */
 .phone .chap-sign { min-height: 44px; }
@@ -1322,6 +1384,8 @@ body.resizing iframe { pointer-events: none; }
 .chapter-fb { margin: 18px 0 8px; padding-top: 12px; font-size: 13px; line-height: 1.55; color: var(--text-read); }
 .chapter-fb .quiz-kicker { margin: 0 0 6px; display: flex; align-items: center; }
 .chapter-fb .quiz-kicker button { margin-left: auto; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 4px; color: var(--faint); }
+.phone .chapter-fb .quiz-kicker button { position: relative; }
+.phone .chapter-fb .quiz-kicker button::after { content: ""; position: absolute; inset: -12px; }
 .chapter-fb .quiz-kicker button:hover { color: var(--text); background: var(--bg-hover); }
 .chapter-fb p { margin: 0 0 6px; }
 .chapter-fb ul { margin: 0; padding-left: 18px; color: var(--muted); }
@@ -1829,7 +1893,9 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .gem { flex: none; display: block; }
 .gem[data-kind="empty"] { opacity: 0.35; }
 /* Nearly cut and due today (D236): the swollen dots swell and settle slowly; prefers-reduced-motion stops it globally. No glow. */
-.gem[data-breathe] { animation: gem-swell 2.4s ease-in-out infinite; transform-origin: center; }
+/* On the drawing inside the svg, not the svg: WebKit gives a moving box its own layer, and in Home's two columns
+   paints that layer where it would stand without them. */
+.gem[data-breathe] > g { animation: gem-swell 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes gem-swell { 50% { transform: scale(1.1); } }
 .gem[data-kind="rough"] { opacity: 0.8; }
 .gem-ring { position: relative; flex: none; display: inline-grid; place-items: center; }
@@ -1930,6 +1996,8 @@ button.try-stone:hover .stone { opacity: 1; }
 .try-stones { display: flex; justify-content: flex-end; flex-wrap: wrap; padding: 2px 0; }
 .try-did { grid-column: 2 / -1; display: flex; align-items: flex-start; gap: 8px; margin: 2px 8px 6px; }
 .try-did .field { flex: 1; height: auto; min-height: 34px; padding: 7px 10px; line-height: 1.45; }
+.try-now .try-did { flex-direction: column; align-items: stretch; } /* its column is too narrow for the buttons beside the words */
+.try-now .try-did .field { min-height: 60px; } /* two lines: its placeholder's */
 .try-did-actions { display: flex; gap: 6px; padding-top: 4px; }
 .forge-door { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; font: 12px var(--label); color: var(--muted); }
 .forge-door:hover { background: var(--bg-hover); color: var(--text); }
@@ -2018,6 +2086,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .try-go { margin-top: 20px; }
 .try-page > .try-cols .try-did { margin: 16px 0 0; }
 .try-passage { display: grid; gap: 4px; width: 100%; text-align: left; line-height: 1.45; color: var(--text-read); }
+.try-note { font-size: 13px; color: var(--muted); white-space: pre-wrap; }
 .try-passage:hover { background: var(--bg-hover); color: var(--text); }
 @media (max-width: 760px) {
   .forge { padding: 16px 20px var(--mole-room); }
@@ -2182,7 +2251,11 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-sure button[aria-disabled="true"] { opacity: 0.5; }
 .quiz-sure button:focus-visible { outline: none; box-shadow: 0 3px 0 var(--border), 0 0 0 2px var(--focus); }
 .quiz-grow { flex: 1; min-height: 16px; }
-.quiz-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.quiz-grow + .quiz-sub { margin-bottom: 12px; }
+/* Done and its like stay in sight at the panel's foot, over what is longer than it. */
+.quiz-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; position: sticky; bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; background: var(--bg-raised); }
+/* With the keyboard up the room is the field's. */
+.phone .quiz:has(:is(input, textarea):focus) .quiz-foot { position: static; }
 .quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
 .quiz .pill-btn.quiz-go.wide { flex: 1; justify-content: center; }
 /* The hint before No idea: the answer's shape in mono, letters spaced so each blank reads as one letter. */
@@ -2728,7 +2801,10 @@ button.home-plan:hover { color: var(--text); }
    row): it stays in view under a long answer and nothing loading above it can move it (F865). The bar keeps the
    page's side padding so the four sit under the exercise's column. In a window too narrow for the card to clear
    the radio (D254), the card and the bar start to the radio's right, so the radio never sits on Again. */
-.review-bar { flex: none; display: flex; flex-direction: column-reverse; gap: 8px; padding: 10px 24px 13px; background: var(--bg); }
+.review-bar { position: relative; flex: none; display: flex; flex-direction: column-reverse; gap: 8px; padding: 10px 24px 13px; background: var(--bg); }
+/* What is under the bar fades into it: the key points and the check's result lie there under a long answer, and a clean
+   cut read as the end of the page. */
+.review-bar:not(.answer-bar)::before { content: ""; position: absolute; inset: auto 0 100%; height: 32px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
 .review-bar .review-rate { width: 100%; max-width: 640px; margin: 0 auto; }
 /* The warning over an unexpected rating (D237) is the bar's top line: the bar grows up, the four stay where they are. */
 .review-bar .review-guard { width: 100%; max-width: 640px; margin: 0 auto; }
@@ -2975,13 +3051,16 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
    foot holds to the window's foot and the rows scroll under it. The phone lays its own foot out below. */
 :where(:root:not(.phone)) .review-end .review-foot { position: sticky; bottom: -16px; z-index: 1; align-self: stretch; margin-top: 6px; padding: 12px 0 16px; background: var(--bg); }
 .review-try { display: flex; align-items: baseline; gap: 8px; max-width: 100%; margin: 18px 0 0; padding: 6px 12px 6px 10px; border-radius: 8px; color: var(--apply-solid); font-size: 14px; line-height: 1.4; text-align: left; }
+/* The dig's line stays in sight too, over the foot. */
+:where(:root:not(.phone)) .review-end .review-dig { position: sticky; bottom: 54px; z-index: 1; align-self: stretch; justify-content: center; background: var(--bg); }
 .review-try:hover { background: var(--bg-hover); }
 .review-try:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .review-try svg { flex: none; align-self: center; }
 /* The dig's goal on one line, however long it is. */
 .review-try-plan { min-width: 0; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.review-dig > span { min-width: 0; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.review-dig .review-try-plan::after { content: " · "; color: var(--faint); }
+.review-dig > span { display: flex; align-items: baseline; min-width: 0; }
+.review-dig .review-try-from { flex: none; white-space: pre; }
+.review-dig .review-try-from::before { content: " · "; }
 .review-try-from { color: var(--faint); font-size: 12px; }
 .review-cut { display: flex; align-items: flex-start; justify-content: center; gap: 10px; margin: 16px 0 2px; }
 .review-cut > span { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; animation: gem-in var(--t-4) var(--ease-spring) both; }
@@ -3423,7 +3502,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone :is([cmdk-item] .palette-title, .palette-hit > .title) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; }
 .phone .palette-hit > .sub { -webkit-line-clamp: 2; }
 /* What matched in a name is marked, as in the lists' search (.row .snip mark): he sees why it came up (Obsidian's search). */
-:is(.palette-title, .palette-hit > .title, [cmdk-item]) > mark, .palette-title mark, .phone .palette-hit .sub mark { background: var(--keep); color: inherit; font-weight: inherit; border-radius: 2px; }
+:is(.palette-title, .palette-hit > .title, [cmdk-item]) > mark, .palette-title mark, .preview-text mark, .phone .palette-hit .sub mark { background: var(--keep); color: inherit; font-weight: inherit; border-radius: 2px; }
 /* Matched words on a gold background use full text contrast (F1576). */
 .phone :is(.palette-result, .palette-hit) mark { background: none; color: color-mix(in srgb, var(--keep-solid) 42%, var(--text)); }
 .phone :is(.palette-passage, .palette-hit .sub) mark { color: var(--text); background: color-mix(in srgb, var(--keep) 55%, transparent); border-radius: 2px; }
@@ -3536,7 +3615,8 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .home-skills { display: flex; flex-direction: column; gap: 0; }
 .phone .home-skill { flex-direction: row; align-items: center; gap: 12px; border: 0; margin: 0; padding: 0; min-height: 52px; }
 .phone .home-skill-top { flex: 1; gap: 12px; }
-.phone .home-skill-name { font-size: 17px; font-weight: 500; }
+.phone .home-skill-name { font-size: 17px; font-weight: 500; line-height: 1.25; white-space: normal; }
+.phone .home-skill-name > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 /* A tap shows on the row it lands on, as in Apple's lists. */
 .phone :is(.home-skill, .home-read, .phone-sources li button, .pick-row):active { background: var(--bg-hover); }
 /* What to review, on the phone: a sheet across the bottom, as iOS shows a short list of options. */
@@ -3808,7 +3888,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 /* The ratings bar on the iPhone (F887): it ends at the clear space over the home indicator, which the page then
    no longer keeps for itself, and a toast stands above it as on the Mac. */
 .phone .review-bar { padding: 10px 24px var(--foot); }
-.phone .review:has(.review-bar) .review-body { padding-bottom: 16px; }
+.phone .review:has(.review-bar) .review-body { padding-bottom: 32px; }
 :root.phone body:has(.review:not([hidden]) .review-bar) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 62px); }
 /* Before the answer the foot is the exercise's own (How sure, Hint, No idea, Check): a toast stands above all of it.
    On them, a tap on No idea hit the toast's Undo and took the last rating back (real-use round 13). */
@@ -4500,6 +4580,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-acts button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 999px; color: var(--muted); font-size: 12px; }
 .tutor-acts button:hover:not(:disabled), .tutor-acts button:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
 .tutor-acts button.done { border-color: transparent; color: var(--faint); }
+.tutor .ask-text .tutor-added { margin: 2px 0 0 34px; color: var(--muted); font-size: 12px; }
 /* Quiz me (D128): his due cards in Review, for the skills in view. The panel's one text control. */
 .tutor-quiz { height: 26px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .tutor-quiz:hover, .tutor-quiz:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
@@ -4567,7 +4648,9 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .quick .quick-ring { order: -1; }
 .phone .review-moment .moment-mole { display: none; }
 :is(.quick, .phone) .review-moment[data-days] .moment-why { display: none; }
-.review-goal { position: absolute; z-index: 5; left: 50%; bottom: 56px; display: flex; align-items: flex-end; gap: 12px; translate: -50% 0; animation: moment-rise var(--t-4) var(--ease-out) both; }
+/* At the top, over the centred exercise: the answer's controls and the ratings are the foot (D414), and there it lay
+   over the last key point as he compared. */
+.review-goal { position: absolute; z-index: 5; left: 50%; top: 56px; display: flex; align-items: flex-end; gap: 12px; translate: -50% 0; animation: moment-rise var(--t-4) var(--ease-out) both; }
 .review-goal .says { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; white-space: nowrap; }
 .phone .moment-done { position: relative; }
 .phone .moment-done::after { content: ""; position: absolute; inset: -10px 0; }
@@ -4575,15 +4658,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .moment-done { flex: none; height: 24px; padding: 0 10px; border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .moment-done:hover, .moment-done:focus-visible { background: var(--bg-hover); color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .review-goal { animation: none; } }
-/* On the iPhone the answer buttons stand at the foot, where the Mac's note would cover them (F411):
-   there it stands at the top, in the page's own margin over the question. */
-/* F427: the keyboard can leave only a few lines. Keep the celebration in the
+/* F427: on the iPhone the keyboard can leave only a few lines. Keep the celebration in the
    scroll area, above the next question, so it can never cover the question. */
 .phone .review-goal { position: static; translate: none; justify-content: center; margin-bottom: 16px; }
 .phone .review-goal .says { white-space: normal; flex-wrap: wrap; justify-content: center; }
 .phone .review-goal .mole { display: none; }
-/* On the Mac the answer's controls are the foot too (D414): the note stands at the top, over the centred exercise. */
-.review:has(.answer-bar) .review-goal { bottom: auto; top: 56px; }
 .moment-mole { flex: none; align-self: flex-end; display: inline-grid; margin: 0 0 -14px 2px; }
 .moment-gem { flex: none; display: inline-grid; }
 .moment-gem > .gem { grid-area: 1 / 1; }
@@ -4949,6 +5028,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-tabs > span:first-child button { margin-right: 6px; }
 .skill-rail-toggle[aria-expanded="true"] { color: var(--text); }
 .mac .skill-col.side.skill-rail-lists .question-quote { padding-left: 9px; padding-right: 12px; }
+.mac .skill-col.side.skill-rail-lists .question:has(.q-lead) .question-quote { padding-right: 32px; }
 .mac .skill-goal > span { display: inline; white-space: normal; text-wrap: pretty; }
 .skill-page.mac.solo { --cols: minmax(78px, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
 .mac .skill-hero > .skill-head-main { grid-column: 3 / -1; min-width: 0; display: flex; align-items: flex-start; gap: 24px; }

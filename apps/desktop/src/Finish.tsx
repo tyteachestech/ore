@@ -1,16 +1,16 @@
 import { hasMark } from "../../../packages/core/src/marks";
+import { passageText, stopsPartway } from "../../../packages/core/src/text-map";
 import { CaretDown, CaretUp, Check, Circle, CircleHalf, MagnifyingGlass, X } from "./icons";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Grow } from "./Grow";
 import { PixelGem } from "./PixelIcon";
-import { drafting } from "./drafting";
+import { draftExercises, drafting } from "./drafting";
 import { ExerciseText } from "./ExerciseText";
 import { spoken } from "./math-md";
 import { Hint } from "./Hint";
 import { is } from "./keys";
-import { ore, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Notes, type Prequestion, type Skill } from "./ore";
-import { passageText } from "./text";
+import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Notes, type Prequestion, type Skill } from "./ore";
 import { stampBefore } from "./transcript";
 import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
 import { Matrix, OVER_MS, useLate, Working } from "./Working";
@@ -67,29 +67,6 @@ function keptDraft(doc: Doc): Draft | undefined {
 }
 const dropDraft = (id: string) => (drafts.delete(id), keptDrafts.delete(id));
 
-/** Sources whose cards failed to draft, each with its retry: one toast says them all (the latest reason),
- *  and its Try again drafts them all, so a second failure never hides the first one's way back. */
-/** How a drafting run ended: with exercises (or rightly skipped), with nothing to draft from, or failed. */
-type Drafted = "drafted" | "none" | false;
-const undrafted = new Map<string, { title: string; run: () => Promise<Drafted> }>();
-function sayUndrafted(notify: Notify, why: string) {
-  const left = [...undrafted.values()];
-  if (!left.length) return;
-  const what = left.length === 1 ? `Exercises for “${left[0]!.title}”` : `Exercises for ${left.length} sources`;
-  // He asked for this one, so it shows while it runs and says when it's done (rehearsal 2026-11-15); a
-  // failure takes the same slot with its own Try again.
-  const again = () => {
-    const runs = [...undrafted.values()];
-    undrafted.clear();
-    notify(`Drafting ${what.replace(/^E/, "e")}…`, "progress", undefined, undefined, undefined, false, "drafting");
-    void Promise.all(runs.map((r) => r.run())).then((ok) => {
-      // Only what was drafted is called drafted: a run that had nothing to draft from says so itself, in this slot.
-      if (ok.every(Boolean) && ok.includes("drafted")) notify(`${what} drafted.`, "info", undefined, undefined, undefined, false, "drafting");
-    });
-  };
-  notify(`${what} weren’t drafted: ${why}`, "error", undefined, undefined, again, true, "drafting");
-}
-
 /** The finish step as a quiz panel beside the blurred source (D52 to D56): free recall first, then
  *  each prequestion is answered, rated for confidence and checked against its key points, with the
  *  source shown only after the attempt. */
@@ -101,7 +78,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   /** "Skip a part of this source?" (D100): his words, sent to the AI with the recall. */
   const [leave, setLeave] = useState(draft?.leave ?? doc.leave_out?.text ?? "");
   // Stopped before the last few lines: the finish covers what he reached, shown as where he stopped.
-  const partway = reached !== undefined && doc.body.length - reached > 400;
+  const partway = reached !== undefined && stopsPartway(doc.body, reached);
   const upTo = partway ? (stampBefore(doc.body, reached) ?? headingBefore(doc.body, reached, doc.title)) : undefined;
   const [step, setStep] = useState(draft?.step ?? 0); // 0 recall, 1..n questions, n + 1 done
   const [recall, setRecall] = useState(draft?.recall ?? doc.recall?.text ?? "");
@@ -228,27 +205,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     // Drafts review items from Card highlights and the prequestions (D19), after the recall
     // feedback so the prompts' rubrics include what he missed.
     // Run in the app, not detached, so a failure says why at once, wherever he has gone, with a retry.
-    // Its Try again is the only way back to the cards, so the failure stays until he acts on it.
-    const run = (): Promise<Drafted> =>
-      drafting(doc.id, ore<{ item?: unknown; cards?: unknown[]; skipped?: string } | null>("enrich", doc.id).then((r) => {
-        // An answer that is no drafting result (real-use round 8) is a failure, with its Try again, never "drafted".
-        // (No answer at all is the mock with its AI off; the CLI always prints one.)
-        if (r && !r.skipped && (typeof r.item !== "string" || !Array.isArray(r.cards))) throw new TypeError("ore enrich gave no drafting result");
-        return r;
-      })).then(
-        (r) => {
-          undrafted.delete(doc.id);
-          // A run with something to draft from that drafted nothing: say so, and what gives it something.
-          const none = !!r && !r.skipped && !r.cards?.length;
-          if (none) void back.then(() => notify(`No exercises came from “${doc.title}”: mark a Key point to draft some.`, "info", undefined, undefined, undefined, false, "drafting"));
-          return none ? "none" : "drafted";
-        },
-        (e) => {
-          undrafted.set(doc.id, { title: doc.title, run });
-          void back.then(() => sayUndrafted(notify, errorText(e)));
-          return false;
-        },
-      );
+    const run = () => draftExercises(doc.id, doc.title, ore, notify, back);
     if (PHONE) return; // Cards are drafted on the Mac (D78.3); said once in the panel, not as a failure.
     // Being drafted from here on, the wait for the recall's feedback included: Review this source says so (F734).
     if (feedbackRun.current) void drafting(doc.id, feedbackRun.current.then(run, run));
@@ -268,21 +225,32 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
 
   /** Some questions are to be left out before the quiz (D100). */
   const scoped = !!qs.length && (partway || !!leave.trim() || !!doc.leave_out || qs.some((p) => p.skipped));
+  /** Continue has waited well past the usual for the AI that says which: he is told, and offered the questions as they are. */
+  const goOn = useRef(() => {});
+  const stuck = useLate(busy && step === 0 && scoped, OVER_MS);
   /** D100: before the questions, leave out the ones past where he stopped or that his note rules out
    *  (that needs the key points, being found meanwhile). Returns how many questions are left. */
   async function applyScope(): Promise<number | null> {
     if (!scoped) return n;
-    await pointsRun.current?.catch(() => {});
+    const args = [doc.id, ...(partway ? [opt("reached", String(reached))] : []), ...(leave.trim() ? [opt("leave-out", leave.trim())] : [])];
+    const job = `scope-${doc.id}`;
+    // He need not wait for an AI that doesn't answer: past the usual time he may go on, with every question. That stops
+    // the run (landing later, it would leave out questions he has answered by then), and saves where he stopped and his
+    // words without it: the drafting keeps to them (D100).
+    let on = false;
+    const goingOn = new Promise<null>((go) => (goOn.current = () => ((on = true), go(null))));
     let r: { prequestions: Prequestion[] };
     try {
-      r = await ore<{ prequestions: Prequestion[] }>("scope", doc.id, ...(partway ? [opt("reached", String(reached))] : []), ...(leave.trim() ? [opt("leave-out", leave.trim())] : []));
+      r = await Promise.race([goingOn, (pointsRun.current ?? Promise.resolve()).then(() => (on ? null : oreJob<typeof r>(job, null, "scope", ...args)))])
+        ?? (await cancelOre(job), await ore<typeof r>("scope", ...args, "--no-ai"));
     } catch (e) {
       // His recall and note stay; Continue tries again.
       notify(`Couldn’t leave that out: ${errorText(e)} Try again, or clear “Skip a part of this source?”.`, "error");
       return null;
     }
-    setQs((cur) => cur.map((p, i) => ({ ...p, points: p.points ?? r.prequestions[i]?.points, skipped: r.prequestions[i]?.skipped })));
-    return r.prequestions.filter((p) => !p.skipped).length;
+    const { prequestions } = r;
+    setQs((cur) => cur.map((p, i) => ({ ...p, points: p.points ?? prequestions[i]?.points, skipped: prequestions[i]?.skipped })));
+    return prequestions.filter((p) => !p.skipped).length;
   }
 
   async function submitRecall() {
@@ -524,8 +492,11 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
             />
           )}
           <div className="quiz-grow" />
+          {stuck && <p className="quiz-sub" role="status">This is taking longer than usual. You can go on with every question.</p>}
           <div className="quiz-foot">
-            {(!recall.trim() || recallFailed) && (
+            {stuck ? (
+              <button className="quiz-ghost" onClick={() => goOn.current()}>Go on</button>
+            ) : (!recall.trim() || recallFailed) && (
               <button className="quiz-ghost" onClick={() => void skipQuiz()} disabled={busy}>
                 {recall.trim() ? "Mark done without saving" : "Just mark done"}
               </button>
@@ -609,7 +580,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                           "Checking answers runs on your Mac for now. Compare your answer with the source when you’re back in it."
                         : failed
                         ? // Why (Codex missing, Claude signed out), so he knows whether a retry can work, as Review says it.
-                          `${why}${/[.!?]$/.test(why) ? "" : "."} The source is open; compare your answer with it, or `
+                          `${why}${/[.!?]$/.test(why) ? "" : "."} ${passages.length ? "The source is open; compare your answer with it" : "The source is open where you stopped; find the answer there and compare"}, or `
                         : over
                           ? "This is taking longer than usual. The source is open; have a look meanwhile."
                         : late
@@ -832,7 +803,7 @@ function Missed({ items }: { items?: string[] }) {
 
 /** Where a text he stopped partway through got to: the last heading before that point (not the title). */
 function headingBefore(body: string, at: number, title: string): string | undefined {
-  const all = [...body.slice(0, at).matchAll(/^#{1,4}[ \t]+(.+)$/gm)].map((m) => m[1]!.trim()).filter((h) => h !== title.trim());
+  const all = [...body.slice(0, at).matchAll(/^#{1,4}[ \t]+.+$/gm)].map((m) => passageText(m[0])).filter((h) => h !== title.trim());
   const h = all[all.length - 1];
   return h ? `“${h}”` : undefined;
 }

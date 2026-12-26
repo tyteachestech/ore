@@ -15,6 +15,15 @@ describe("courses in lists (D79)", () => {
     expect(nextLesson([lesson("a", 1, "done")])).toBeNull();
   });
 
+  test("a lesson he is in the middle of comes before an earlier one he only looked at (month rehearsal, course M39)", () => {
+    const at = (l: Item, opened_at: string) => ({ ...l, opened_at });
+    const looked = at(lesson("c", 3, "reading"), "2026-11-20T19:00:00Z");
+    const course = [lesson("a", 1, "done"), at(lesson("b", 2, "done"), "2026-11-22T19:00:00Z"), looked, at(lesson("d", 4, "reading"), "2026-11-20T19:05:00Z"), lesson("e", 5, "inbox")];
+    expect(nextLesson(course)?.id).toBe("d");
+    // Once that one is done, the one he left is next, before the ones never opened.
+    expect(nextLesson(course.map((l) => (l.id === "d" ? { ...l, status: "done" } : l)))?.id).toBe("c");
+  });
+
   test("filtering the list by a course's title finds its lessons (⌘F), as ⌘K does", () => {
     const finds = (i: Item, q: string) => rankScore(searchFields(i), q) > 0;
     expect(finds(lesson("Lesson 3: Prompts", 3, "inbox"), "ai fluency")).toBe(true);

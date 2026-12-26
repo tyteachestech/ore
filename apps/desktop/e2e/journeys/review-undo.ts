@@ -242,7 +242,11 @@ journey("review: when the day's goal closes the mole says so and the session goe
     await until("the next exercise again", async () => (await q.innerText()) !== first);
     // The note leaves with the next rating, and the session is still going.
     const second = await q.innerText();
+    const stands = async () => (await note.boundingBox())!.y;
+    const top = await stands();
     await reveal(page);
+    // It keeps to the top as he compares: with the answer shown it moved to the foot, over the last key point.
+    if (Math.abs((await stands()) - top) > 10) throw new Error(`the goal's note moved from ${top} to ${await stands()} as the answer came`);
     await good.click();
     await until("the exercise after", async () => (await q.innerText()) !== second);
     if (await note.count()) throw new Error("the goal's note outlived the next rating");

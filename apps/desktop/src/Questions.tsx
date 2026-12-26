@@ -11,6 +11,7 @@ import { Working } from "./Working";
 import { ore, opt, removeEntry, rereadLocal, PHONE, whileOut, type Annotation, type CardFull, type Question, type QuestionList } from "./ore";
 import { rankScore } from "./match";
 import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
+import { spokenPassage } from "./math-md";
 import { passageText } from "./text";
 import { Formulas } from "./ExerciseText";
 
@@ -220,7 +221,7 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
       <Grow
         ref={field}
         className="field"
-        aria-label={`Your answer to ${questionText(q)}`}
+        aria-label={`Your answer to ${questionText(q, spokenPassage(q.exact))}`}
         placeholder={hasAnswer ? "Add to your answer…" : "Your answer, in your own words…"}
         value={text}
         readOnly={busy}

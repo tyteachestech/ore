@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 
 const w = new Window();
 for (const k of ["document", "NodeFilter", "HTMLElement", "Node", "Range"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
-const { snapText, snapRange, sentenceRange, paragraphRange } = await import("../src/snap");
+const { snapText, snapRange, sentenceRange, paragraphRange, pastStamp } = await import("../src/snap");
 
 const T = "Start with the simplest solution, then grow it.";
 const end = (t: string, o: number) => t.slice(0, snapText(t, o, "end"));
@@ -129,5 +129,26 @@ describe("a selection on the page snaps across inline marks", () => {
     r.setStart(p, 2);
     r.setEnd(textAt(el, "word")[0], 4);
     expect(sentenceRange(r).toString()).toBe("See thisword here.");
+  });
+  // Month rehearsal, 2026-12-25: a double tap on a talk's paragraph saved "05:13] Just the words…".
+  test("a highlight never takes the time a transcript's paragraph opens with", () => {
+    for (const stamp of ["[05:13] ", "[1:05:13] ", "<span class='ts'>05:13</span>"]) {
+      const el = html(`<p>Before it.</p><p>${stamp}Just the words, <em>not yet</em>.</p>`);
+      const p = el.lastChild!, before = textAt(el, "Before it.")[0];
+      const range = (a: Node, ao: number, z: Node, zo: number) => {
+        const r = document.createRange();
+        r.setStart(a, ao);
+        r.setEnd(z, zo);
+        return pastStamp(r).toString();
+      };
+      const time = textAt(el, "05:13")[0], [dot] = textAt(el, "not yet");
+      expect(range(p, 0, dot, 7)).toBe("Just the words, not yet");
+      expect(range(time, 2, dot, 7)).toBe("Just the words, not yet");
+      expect(range(before, 0, time, 3)).toBe("Before it.");
+      expect(range(time, 1, time, 4)).toBe("");
+      // A range that has no part in the time stays as it was, also across one.
+      expect(range(dot, 0, dot, 3)).toBe("not");
+      expect(range(before, 7, dot, 3)).toContain("05:13");
+    }
   });
 });

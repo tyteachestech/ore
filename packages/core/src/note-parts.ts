@@ -36,12 +36,17 @@ function words(l: string): string {
   return l.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
 }
 
-/** The parts of a skill note, in order (D440: each has Recall). Code blocks are neither headings nor lines. */
+/** A dig kept in the note (D325; "Goal try" before it). A recall itself, under a date, which is no cue for another. */
+export const DIG = /^(?:Goal try|Dig), (\d{4}-\d{2}-\d{2})$/;
+
+/** The parts of a skill note, in order (D440: each has Recall). Code blocks are neither headings nor lines, nor are a dig's words. */
 export function noteParts(text: string): NotePart[] {
   const prose = proseLines(text);
   const heads = partHeads(prose);
+  const endOf = (k: number) => heads.slice(k + 1).find((n) => n.depth <= heads[k]!.depth)?.i ?? prose.length;
+  heads.forEach((h, k) => void (DIG.test(h.heading) && prose.fill("", h.i + 1, endOf(k))));
   return heads.map((h, k) => {
-    const end = heads.slice(k + 1).find((n) => n.depth <= h.depth)?.i ?? prose.length;
+    const end = endOf(k);
     const lines = prose
       .slice(h.i + 1, end)
       .map((l) => (/^#{1,6} /.test(l) ? "" : words(l.replace(/^\s*(?:[-*+]|\d+[.)]|>)\s+(?:\[[ xX]\]\s+)?/, "").trim())))

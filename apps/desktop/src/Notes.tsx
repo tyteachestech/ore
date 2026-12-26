@@ -553,11 +553,12 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    restoring.current = true;
     const keep = () => !restoring.current && save(key, String(Math.round(el.scrollTop)));
     el.addEventListener("scroll", keep);
     return () => el.removeEventListener("scroll", keep);
   }, [key, scroller]);
+  // Text from outside the editor (a saved recall, ⌘Z) draws it anew, empty for a few frames: his place is put back.
+  useLayoutEffect(() => void (restoring.current = true), [notes.version]);
   useEffect(() => {
     const el = scroller.current;
     if (!loaded || !el) return;
@@ -567,6 +568,8 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     let raf = 0;
     const stop = () => void (restoring.current = false);
     const put = () => {
+      // A chapter's prompts opened with the note: their place wins (NoteEditor's `scaffold`).
+      if (el.querySelector(".ghost")) return stop();
       el.scrollTop = want;
       if (Math.abs(el.scrollTop - want) > 1 && ++n < 60) raf = requestAnimationFrame(put);
       else raf = requestAnimationFrame(stop);
@@ -576,7 +579,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     el.addEventListener("wheel", mine, { once: true });
     put();
     return () => (cancelAnimationFrame(raf), el.removeEventListener("wheel", mine));
-  }, [loaded, key, scroller]);
+  }, [loaded, key, scroller, notes.version]);
   return (
     <>
       <NoteBody notes={notes} editorRef={editorRef} targets={targets} onOpen={onOpen} place={`item:${id}`} label="Source note" placeholder="The big idea, and what it connects to… / for blocks, [[ to link." />

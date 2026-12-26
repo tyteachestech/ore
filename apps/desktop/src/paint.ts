@@ -24,6 +24,7 @@ export type Layer = typeof UNDER | typeof MARKS | typeof OVER;
 /** Sets highlight `name` to `ranges` (none deletes it) in `layer`, repainting where a range left. */
 export function paint(name: string, ranges: Range[], layer: Layer) {
   const before = CSS.highlights.get(name);
+  tintFormulas(name, ranges);
   if (ranges.length) {
     const h = new Highlight(...ranges);
     h.priority = layer;
@@ -38,6 +39,22 @@ export function paint(name: string, ranges: Range[], layer: Layer) {
   const now = new Set<AbstractRange>(ranges);
   repaint([...before].filter((r) => !now.has(r)));
 }
+
+/** A formula is many small boxes of its own (each letter, a prime, a fraction's bar), and a highlight tints each apart, with
+ *  gaps between them (month rehearsal). So a formula under one of his highlights is tinted as one piece, by its element
+ *  (styles.css, `data-tint`), and its letters are not. */
+function tintFormulas(name: string, ranges: Range[]) {
+  if (!/^hl-(keep|card|question|apply)$/.test(name)) return;
+  for (const el of tinted.get(name) ?? []) if (el.getAttribute("data-tint") === name) el.removeAttribute("data-tint");
+  const now: Element[] = [];
+  for (const r of ranges) {
+    const n = r.commonAncestorContainer;
+    for (const el of (n instanceof Element ? n : n.parentElement!).querySelectorAll(".katex")) if (r.intersectsNode(el)) now.push(el);
+  }
+  for (const el of now) el.setAttribute("data-tint", name);
+  tinted.set(name, now);
+}
+const tinted = new Map<string, Element[]>();
 
 /** Removes highlight `name` and repaints what it covered. */
 export const unpaint = (name: string) => paint(name, [], UNDER);

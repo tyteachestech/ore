@@ -17,7 +17,8 @@ for (const k of globals) {
   Object.defineProperty(g, k, { configurable: true, writable: true, value: typeof v === "function" && /^[a-z]/.test(k) ? v.bind(w) : v });
 }
 g.IS_REACT_ACT_ENVIRONMENT = true;
-Object.assign(w, { __TAURI_INTERNALS__: { invoke: async () => null } });
+const site = { title: "American Federation of Teachers", url: "https://www.aft.org/feed", entries: 0 };
+Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, a?: { args?: string[] }) => (a?.args?.[0] === "feed" ? site : null) } });
 afterAll(async () => {
   await w.happyDOM.close();
   globals.forEach((k, i) => (prior[i] ? Object.defineProperty(g, k, prior[i]!) : delete g[k]));
@@ -155,6 +156,22 @@ test("while an add runs, its skills can't be changed", async () => {
     expect(document.querySelector<HTMLButtonElement>('button[aria-label^="Skills for"]')!.disabled).toBe(true);
     await t.end({ failure: "Couldn't reach example.com.", failed: [{ kind: "link", url: "https://example.com/a" }] });
     expect(document.querySelector<HTMLButtonElement>('button[aria-label^="Skills for"]')!.disabled).toBe(false);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a link to a PDF is named in the box, and its site's feed is not offered in its place (month rehearsal, mind M21)", async () => {
+  const t = await addBox();
+  const foot = () => document.querySelector(".add-box .panel-foot")!.textContent!;
+  try {
+    await t.type("https://www.aft.org/news");
+    await act(() => Bun.sleep(600));
+    expect(foot()).toContain("American Federation of Teachers");
+    await t.type("https://www.aft.org/sites/default/files/Rosenshine%20Principles.pdf?v=2");
+    await act(() => Bun.sleep(600));
+    expect(foot()).toContain("Link · Rosenshine Principles.pdf");
+    expect(foot()).not.toMatch(/Follow|American Federation/);
   } finally {
     await t.close();
   }

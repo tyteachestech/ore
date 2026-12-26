@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { asksQuestion, textHits, snippet, linkOf, linkRows } from "../src/Palette";
+import { asksQuestion, textHits, snippet, exerciseLine, linkOf, linkRows } from "../src/Palette";
 import { nameRank as titleScore } from "../src/match";
 
 test("a title matches only when every query word is in it", () => {
@@ -96,6 +96,45 @@ test("a search snippet shows a link as its words, whole or cut by the snippet's 
   expect(words("a d\\*mn [test]")).toBe("<p>a d*mn <mark>test</mark></p>");
 });
 
+// A paper's lines read "strategization [^31] [^20] [^10] and maintaining" and "prompts. *NAACL Findings*. Joshua" in ⌘K.
+test("a search snippet leaves out footnote marks and italics' stars, whole or cut by its edge", () => {
+  const words = (text: string) => renderToStaticMarkup(createElement("p", null, snippet(text, "test")));
+  expect(words("…the [test] of strategization [^31] [^20], and maintaining[^note]. More [^4…")).toBe("<p>…the <mark>test</mark> of strategization, and maintaining. More…</p>");
+  expect(words("…31] [^20] and [tests] of")).toBe("<p>… and <mark>tests</mark> of</p>");
+  expect(words("prompts. *NAACL [Test] Findings*. Joshua (*[tests]*)")).toBe("<p>prompts. NAACL <mark>Test</mark> Findings. Joshua (<mark>tests</mark>)</p>");
+  expect(words("…Findings*, then a [test] of *A")).toBe("<p>…Findings, then a <mark>test</mark> of A</p>");
+  // A star between words or numbers is his.
+  expect(words("x*y and 2 * 3 [test]")).toBe("<p>x*y and 2 * 3 <mark>test</mark></p>");
+});
+
+// A math book's results read "constant $${C}$$, because" and "Constants | 25 | | VI. Sums" in ⌘K; a paper's "\[Perez et al., 2022 1\]".
+test("a search snippet draws a formula, reads a table's cells and leaves out Markdown's backslashes (month rehearsal, book M51, papers M21)", () => {
+  // Each match in brackets, each formula handed to `Formulas` in ⟨⟩.
+  const seen = (text: string, q = "test") => (snippet(text, q) as (string | { type: unknown; props: { text: string; children: string } })[])
+    .map((n) => (typeof n === "string" ? n : n.type === "mark" ? `[${n.props.children}]` : n.props.text)).join("").replace(/\u0002(.*?)\u0003/g, "⟨$1⟩");
+  expect(seen("…of an [test] [constant] $${C}$$, because we have not…", "test constant")).toBe("…of an [test] [constant] ⟨{C}⟩, because we have not…");
+  // A matched word inside a formula, and formulas the edges cut.
+  expect(seen("the [test] of $$[x]$$ here", "test x")).toBe("the [test] of ⟨x⟩ here");
+  expect(seen("…frac{x}{2}$$ is a [test] of…")).toBe("… is a [test] of…");
+  expect(seen("…a [test] of $$\\frac{x}{…")).toBe("…a [test] of …");
+  // Cut inside a formula at both ends, his words stand between the two; the $$ of a shell line hides none of them either.
+  expect(seen("…frac{dy}{dx}$$ where the [constant] is added to $$\\int x^{2…", "constant")).toBe("… where the [constant] is added to …");
+  expect(seen("…x$$ and the [constant] is $${C}$$ here…", "constant")).toBe("… and the [constant] is ⟨{C}⟩ here…");
+  expect(seen("…kill -9 $$ then run the [test] again in bash…")).toBe("… then run the [test] again in bash…");
+  // A formula made of plain words is a formula, and what holds the match stays, whichever side of the cut it is on.
+  expect(seen("How does [recall] differ from $$precision = TP / (TP + FP)$$ here?", "recall")).toBe("How does [recall] differ from ⟨precision = TP / (TP + FP)⟩ here?");
+  expect(seen("…precision = TP / (TP + FP)$$, and the [recall] of the model is $$TP / (TP…", "recall")).toBe("…, and the [recall] of the model is …");
+  expect(seen("…how [recall] differs from $$precision = TP / (TP + F…", "recall")).toBe("…how [recall] differs from precision = TP / (TP + F…");
+  expect(seen("…the area is $$[pi] r^{2} + \\frac{1…", "pi")).toBe("…the area is [pi] r^{2} + \\frac{1…");
+  expect(seen("…What to do with [Tests] | 25 | | VI. Sums, Differences,…")).toBe("…What to do with [Tests] · 25 · VI. Sums, Differences,…");
+  expect(seen("| Chapter | Page |\n| --- | :-: |\n| [Tests] | 3 |")).toBe("Chapter · Page · [Tests] · 3");
+  // Bars that are the words' own are no table's.
+  for (const words of ["either a | b, a [test]", "…type Id = string | number | null for the [test] here…", "…cat log | grep [test] | wc -l counts…", "…P(A | B) and P(B | A) in the [test]…"]) expect(seen(words)).toBe(words);
+  expect(seen("if (a ||\n  b) run the [test]")).toBe("if (a || b) run the [test]");
+  expect(seen("automated red [testing] \\[Perez et al., 2022 1\\] in…")).toBe("automated red [testing] [Perez et al., 2022 1] in…");
+  expect(seen("cost \\$5 for a [test]")).toBe("cost $5 for a [test]");
+});
+
 // F1050 (Tyler, 2026-11-30): a blog's link pasted into ⌘K offered only "Ask your library: <link>".
 describe("a link in ⌘K", () => {
   const feed = { url: "https://felixrieseberg.com/rss/", title: "Felix Rieseberg", posts: 15, newest: "2026-10-27T00:00:00Z" };
@@ -129,4 +168,14 @@ describe("a link in ⌘K", () => {
     expect(kinds("https://www.youtube.com/watch?v=abc", undefined)).toEqual(["add"]);
     expect(linkRows("https://felixrieseberg.com/claude-code/", feed, [{ id: "a1", url: "https://felixrieseberg.com/claude-code/" }])).toEqual([{ kind: "open", id: "a1" }, { kind: "follow", feed }]);
   });
+});
+
+test("an exercise found by its answer says its question first (month rehearsal, course M18)", () => {
+  const q = "What limits how much an AI can take into account at once?";
+  expect(exerciseLine(q, "The [context window].")).toBe(`${q} The [context window].`);
+  expect(exerciseLine(q, "…its [context window] Your messages…")).toBe(`${q} …its [context window] Your messages…`);
+  // Found in the question, it is already the question.
+  expect(exerciseLine(q, "What [limits] how much an AI can take…")).toBe("What [limits] how much an AI can take…");
+  // Also when the question has brackets, or a line break, of its own.
+  expect(exerciseLine("What does a[0]\nread in [1, 2]…?", "What does a[0] [read] in [1, 2]…?")).toBe("What does a[0] [read] in [1, 2]…?");
 });

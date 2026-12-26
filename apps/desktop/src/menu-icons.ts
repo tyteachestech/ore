@@ -59,6 +59,7 @@ const BY_ID: Record<string, Icon> = {
   "cut-text": Scissors,
   // A highlight's right-click menu in the reader.
   page: PixelPage,
+  "original-page": PixelPage,
   "play-here": Play,
   "look-up": BookOpenText,
   "remove-highlight": Eraser,

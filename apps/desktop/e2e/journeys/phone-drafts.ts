@@ -138,7 +138,7 @@ journey("phone: a relaunch once Finish has marked the source Done never opens Fi
   await tap(page, page.getByRole("button", { name: "Just mark done" }));
   await page.locator(".quiz-foot button").filter({ hasText: /^Done/ }).waitFor();
   await page.reload();
-  await phoneReaderReady(page);
+  await page.getByRole("button", { name: "Start review" }).waitFor(); // he is done with it: Today
   await Bun.sleep(500);
   if (await page.getByPlaceholder("In your own words…").count()) throw new Error("the relaunch opened Finish's Recall for a source already Done");
 }, "phone");
