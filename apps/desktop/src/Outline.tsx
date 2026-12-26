@@ -183,7 +183,8 @@ export function Position(place: Place) {
   const { progress, current, headings } = useReadingPlace(place);
   const top = Math.min(...headings.map((h) => h.level));
 
-  /** A long outline opens scrolled to where he is, as Notion's does. Not scrollIntoView: that would move the reader too. */
+  /** A long outline opens scrolled to where he is, as Notion's does: on hover, or on Tab. A press in the open list takes
+   *  focus too, and scrolled then the list left his pointer. Not scrollIntoView: that would move the reader too. */
   const panel = useRef<HTMLDivElement>(null);
   const reveal = () =>
     requestAnimationFrame(() => {
@@ -250,7 +251,7 @@ export function Position(place: Place) {
         </div>
       )}
       {headings.length > 1 && (
-        <nav className={hovered ? "outline open" : "outline"} aria-label="Outline" onMouseEnter={enter} onMouseLeave={leave} onFocus={(e) => !e.currentTarget.contains(e.relatedTarget) && reveal()}>
+        <nav className={hovered ? "outline open" : "outline"} aria-label="Outline" onMouseEnter={enter} onMouseLeave={leave} onFocus={(e) => !hovered && !e.currentTarget.contains(e.relatedTarget) && reveal()}>
           <div className="outline-lines" ref={lines} aria-hidden="true" style={{ "--n": headings.length } as CSSProperties}>
             {headings.map((h, i) => (
               <span key={i} className={i === current ? "on" : i < current ? "past" : undefined} style={{ width: 16 - (h.level - top) * 4 }} />
