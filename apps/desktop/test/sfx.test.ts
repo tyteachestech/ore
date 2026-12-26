@@ -93,6 +93,8 @@ describe("review sounds", () => {
     expect(voice({ text: "", verdict: true }, { session: s({ cut: ["x"] }) })).toBeNull();
     expect(voice({ text: "", verdict: true }, { session: s({ kept: 0 }), closed: true })).toBeNull();
     expect(voice({ text: "", rare: { kind: "long" } }, { napped: true })).toBeNull();
+    // Unless the session met the goal: the long gap takes the verdict's place, not its cheer.
+    expect(voice({ text: "", rare: { kind: "long" } }, { napped: true, closed: true })).toBe("happy");
     // One place in Review plays it, as he takes his pose; no other screen has his voice.
     const review = readFileSync(join(import.meta.dir, "../src/Review.tsx"), "utf8");
     expect(review.match(/\bendVoice\(/g)?.length).toBe(1);
