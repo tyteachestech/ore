@@ -304,6 +304,14 @@ test("a second skip while the first move is still under way counts from where th
     act(() => a.land());
     expect(a.currentTime).toBe(60);
     expect(player!.time()).toBe(60);
+    // The word that an earlier move landed comes while a later one is under way (F-new-late-landing): the next
+    // press still counts from where the later one is going, not from the time the player is leaving.
+    act(() => player!.skip(-15));
+    act(() => player!.skip(-15));
+    act(() => void a.dispatchEvent(new Event("seeked")));
+    act(() => player!.skip(30));
+    act(() => a.land());
+    expect(player!.time()).toBe(60);
     act(() => root.unmount());
   } finally {
     (globalThis as Record<string, unknown>).Audio = FakeAudio;
