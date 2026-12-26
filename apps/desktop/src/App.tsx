@@ -9,8 +9,8 @@ import { ThumbLine } from "./Ring";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { HeadTabs, type HeadTab } from "./HeadTabs";
 import { PixelBook } from "./PixelIcon";
-import { DndContext, useDraggable, useSensor, useSensors, type DragMoveEvent } from "@dnd-kit/core";
-import { RowSensor } from "./drag";
+import { DndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
+import { pointer, RowSensor, skillUnder } from "./drag";
 import { blankStart, dragRows, type RowPick } from "./marquee";
 import { TitleField } from "./TitleField";
 import { listen } from "@tauri-apps/api/event";
@@ -352,7 +352,7 @@ export function App() {
    *  pinned (Raycast's pinned reorder). */
   type RowDrag = { item: Item; course?: Extract<Line, { kind: "course" }>; many?: Item[]; skill: string | null; gap?: PinGap | null; at: { x: number; y: number } };
   const [rowDrag, setRowDrag] = useState<RowDrag | null>(null);
-  const pinGapUnder = (d: RowDrag, e: DragMoveEvent) => (!d.many && !d.course && d.item.pinned_at && !skillUnder(e) ? pinGap(pointerOf(e), listRef.current) : null);
+  const pinGapUnder = (d: RowDrag) => (!d.many && !d.course && d.item.pinned_at && !skillUnder() ? pinGap(pointer!, listRef.current) : null);
   /** The sidebar skill under a Continue reading row dragged from Home (F10), lit as the lists light theirs. */
   const [homeDrop, setHomeDrop] = useState<string | null>(null);
   const rowSensors = useSensors(useSensor(RowSensor, ROW_DRAG));
@@ -2239,13 +2239,13 @@ export function App() {
           const carry = l?.kind === "item" && many.length > 1 && picked.includes(l.item.id) ? many : undefined;
           if (l) setRowDrag({ item: l.kind === "course" ? lessonFirst(l) : l.item, course: l.kind === "course" ? l : undefined, many: carry, skill: null, at: { x: p.clientX, y: p.clientY } });
         }}
-        onDragMove={(e) => {
-          setRowDrag((d) => d && { ...d, skill: skillUnder(e), gap: pinGapUnder(d, e), at: pointerOf(e) });
+        onDragMove={() => {
+          setRowDrag((d) => d && { ...d, skill: skillUnder(), gap: pinGapUnder(d), at: pointer! });
         }}
-        onDragEnd={(e) => {
-          const skill = skillUnder(e);
+        onDragEnd={() => {
+          const skill = skillUnder();
           // Read where he lets go: dnd-kit tells of a move only once it is drawn, and a quick drop is before that.
-          const gap = rowDrag && pinGapUnder(rowDrag, e);
+          const gap = rowDrag && pinGapUnder(rowDrag);
           if (gap) {
             // The gap counts the pinned rows with the dragged one still in place.
             const pinned = tabRows.filter((i) => i.pinned_at);
@@ -2822,22 +2822,6 @@ function pinGap(at: { x: number; y: number }, list: HTMLElement | null): PinGap 
   if (index < 0) index = rows.length;
   const y = index === 0 ? first.top : index === rows.length ? last.bottom : (rows[index - 1]!.bottom + rows[index]!.top) / 2;
   return { index, y, left: first.left, width: first.width };
-}
-
-/** Where the pointer is, kept as it moves. A drag's own count of how far it moved also takes in how far the
- *  list scrolled under it (a long list scrolls as the pointer nears its edge), so where it began plus that
- *  count is not the pointer once the list has scrolled: the drop missed the skill under it and the carried
- *  title sat above the hand (real-use round 5). */
-let pointer: { x: number; y: number } | undefined;
-if (typeof window !== "undefined") window.addEventListener("pointermove", (e) => void (pointer = { x: e.clientX, y: e.clientY }), true);
-/** The pointer while a source row is dragged; before it has moved, where the drag began plus how far it moved. */
-function pointerOf(e: DragMoveEvent): { x: number; y: number } {
-  const start = e.activatorEvent as PointerEvent;
-  return pointer ?? { x: start.clientX + e.delta.x, y: start.clientY + e.delta.y };
-}
-function skillUnder(e: DragMoveEvent): string | null {
-  const { x, y } = pointerOf(e);
-  return document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop-skill]")?.dataset.dropSkill || null;
 }
 
 /** A source row that drags onto a sidebar skill to file it there (Raindrop: drag a bookmark onto a

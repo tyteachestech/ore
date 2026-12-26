@@ -928,6 +928,12 @@ export const tapKey = (page: Page, key: string) => Promise.all([page.keyboard.do
  *  caret back over a selection the page set meanwhile. Timers run in the order they are due, so this one comes after it. */
 export const editorAwake = (page: Page) => page.evaluate(() => new Promise<void>((done) => setTimeout(done, 60)));
 
+/** The iPhone's picture view is open and counts taps: for 350 ms after it opens it takes none (F2470). */
+export async function pictureOpen(page: Page) {
+  await page.locator(".figure-view.open").waitFor();
+  await page.waitForTimeout(350);
+}
+
 /** A real touch on the middle of what the locator finds, once it has stopped moving (a page or sheet sliding in). */
 export async function tap(page: Page, target: Locator) {
   const el = target.first();
