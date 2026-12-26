@@ -110,6 +110,17 @@ journey("author: a save that fails keeps the name he typed, in the field", async
   await page.keyboard.press("Escape");
 });
 
+journey("author: a paper's long list of authors fills its line before it is cut", async (page) => {
+  await openSource(page, AGENTS);
+  await page.locator(".doc-head button.by").click();
+  await page.getByLabel("Author").fill("Yusuke Murata, Masaki Nishida, Atsushi Ichinose, Shutaro Suyama, Sumi Youn, Kohei Shioda, Henry Roediger, Jeffrey Karpicke");
+  await page.keyboard.press("Enter");
+  const by = page.locator(".doc-head button.by").filter({ hasText: "Kohei Shioda" });
+  await by.waitFor();
+  const [names, line] = await by.evaluate((el) => [el.getBoundingClientRect().width, el.closest(".chips")!.getBoundingClientRect().width]);
+  if (names! < line! - 8) throw new Error(`the authors are cut at ${Math.round(names!)} of their line's ${Math.round(line!)} px`);
+});
+
 journey("reader toolbar at a narrow window: it never covers the sidebar toggle or Back, and what it holds stays on screen", async (page) => {
   await openSource(page, TESTING);
   await page.locator(".reader-tools .collected").waitFor();

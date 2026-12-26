@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { snapEdge, type Side } from "./snap";
 import { edgeTurn, type Band, type EdgeTurn } from "./edge-turn";
+import { inTalk, talkBox } from "./Marks";
 import { PHONE, type Intent } from "./ore";
 
 // The open highlight's two edges, to drag (Kindle, Apple Books on iPhone): a stem the height of the line
@@ -8,7 +9,7 @@ import { PHONE, type Intent } from "./ore";
 // Esc while dragging puts it back. Outside <article className="doc">, like the margin marks: highlights are
 // painted over that DOM and its text index must stay untouched.
 
-type Spot = { left: number; top: number; height: number };
+type Spot = { left: number; top: number; height: number; visibility?: "hidden" };
 
 /** The text node and offset under the pointer, inside `root` and its indexed text. */
 function pointAt(root: HTMLElement, x: number, y: number): { node: Text; offset: number } | null {
@@ -24,10 +25,8 @@ function spotsOf(range: Range, box: DOMRect): Record<Side, Spot> | null {
   const a = rects[0];
   const b = rects.at(-1);
   if (!a || !b) return null;
-  return {
-    start: { left: a.left - box.left, top: a.top - box.top, height: a.height },
-    end: { left: b.right - box.left, top: b.top - box.top, height: b.height },
-  };
+  const at = (r: DOMRect, x: number): Spot => ({ left: x - box.left, top: r.top - box.top, height: r.height, visibility: inTalk(r, range) ? undefined : "hidden" });
+  return { start: at(a, a.left), end: at(b, b.right) };
 }
 
 export function Grab(p: {
@@ -54,7 +53,9 @@ export function Grab(p: {
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(box);
-    return () => ro.disconnect();
+    const talk = talkBox(p.range);
+    talk?.addEventListener("scroll", measure, { passive: true });
+    return () => (ro.disconnect(), talk?.removeEventListener("scroll", measure));
   }, [p.range]);
 
   useEffect(() => () => drag.current?.turn?.stop(), []);
@@ -133,7 +134,7 @@ export function Grab(p: {
             role="slider"
             aria-label={side === "start" ? "Drag to change where the highlight starts" : "Drag to change where the highlight ends"}
             aria-valuetext={p.range.toString().slice(0, 80)}
-            style={{ left: spots[side].left, top: spots[side].top, height: spots[side].height }}
+            style={spots[side]}
             onPointerDown={down(side)}
             onPointerMove={move}
             onPointerUp={up}

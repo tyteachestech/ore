@@ -105,7 +105,7 @@ export function tryWithLock<T>(path: string, fn: () => T): T | undefined {
 }
 
 // Advisory lock. Live local owners never expire; dead owners can be reclaimed.
-export async function withLock<T>(path: string, fn: () => T | Promise<T>, timeoutMs = 15_000): Promise<T> {
+export async function withLock<T>(path: string, fn: () => T | Promise<T>, timeoutMs = 15_000, everyMs = 50): Promise<T> {
   mkdirSync(dirname(path), { recursive: true });
   const deadline = Date.now() + timeoutMs;
   let owner: string | undefined;
@@ -114,7 +114,7 @@ export async function withLock<T>(path: string, fn: () => T | Promise<T>, timeou
     if (owner) break;
     if (lockStale(path) && takeOver(path)) continue;
     if (Date.now() > deadline) throw new Locked(path);
-    await Bun.sleep(50);
+    await Bun.sleep(everyMs);
   }
   try { return await fn(); }
   finally { release(path, owner); }

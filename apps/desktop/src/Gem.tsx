@@ -146,7 +146,7 @@ export function gemCount(k: Pick<Strength, "solid" | "ready">): { kind: "cut" | 
 
 /** The skill page's level line: "Level 2 · 6 gems to level 3", or before a gem is cut "5 nearly cut · 5 gems to level 1". */
 export function levelWords(k: Pick<Strength, "solid" | "ready" | "level" | "next_level_at">): string {
-  const line = levelProgress(k).line.replace(/^(\d+) to/, (_, n) => `${n} ${n === "1" ? "gem" : "gems"} to`);
+  const line = levelProgress(k).line.replace(/^(\d+)/, (n) => `${n} ${n === "1" ? "gem" : "gems"}`);
   const c = gemCount(k);
   return `${c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `Level ${k.level}`} · ${line}`;
 }

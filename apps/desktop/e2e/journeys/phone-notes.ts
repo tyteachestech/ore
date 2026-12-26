@@ -208,7 +208,7 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
   // D438: the note is the page; Sources and Questions open as sheets from its toolbar.
   const lesson = (part: number) => `topics: []\ncourse:\n  id: memory-101\n  title: Memory 101 for people who teach\n  part: ${part}\n`;
   await macChanges((lib) => itemFile(lib, "lecture-4-the-testing-effect", "doc.md"), "topics: []\n", lesson(10), () =>
-    macChanges((lib) => itemFile(lib, "the-testing-effect", "doc.md"), "topics: []\n", lesson(11), async () => {
+    macChanges((lib) => itemFile(lib, "the-testing-effect", "doc.md"), "topics: []\n", lesson(11), () => macChanges((lib) => itemFile(lib, "lecture-4-the-testing-effect", "doc.md"), "status: inbox", "status: done", async () => {
       await page.reload();
       await phoneTab(page, "Skills");
       await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
@@ -239,6 +239,8 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
       const lessons = page.locator(".phone-sources").filter({ has: page.locator("h1", { hasText: "Memory 101" }) });
       await lessons.waitFor();
       const titles = await lessons.locator("li .phone-lined > span").allInnerTexts();
+      // One he has finished has the Mac's tick (month rehearsal, course M36).
+      if ((await lessons.locator("li").evaluateAll((l) => l.map((x) => !!x.querySelector('[aria-label="Done"]')).join())) !== "true,false") throw new Error("the finished lesson alone should have a tick");
       if (!titles[0]?.startsWith("Lecture 4") || !titles[1]?.startsWith("The Testing Effect")) throw new Error(`the lessons aren't in course order: ${titles.join(" | ")}`);
       // A relaunch comes back to the course's lessons, as to any screen he was on.
       await page.reload();
@@ -252,7 +254,7 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
         return `${el.textContent} on ${new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size}`;
       });
       if (place !== "Lesson 11 of 11 on 1") throw new Error(`the lesson's place in its course reads: ${place} line(s)`);
-    }),
+    })),
   );
 }, "phone");
 

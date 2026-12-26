@@ -22,7 +22,7 @@ import { blocksOf, FocusBox, startBlock, textRange } from "./Focus";
 import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./SideCursor";
-import { Marks, type Mark } from "./Marks";
+import { inTalk, Marks, type Mark } from "./Marks";
 import { Finish, type Reveal } from "./Finish";
 import { Grow } from "./Grow";
 import { breakList, bulletOnSpace, fromBullets, showBullets } from "./list-keys";
@@ -59,6 +59,7 @@ import { sourceActions } from "./list-actions";
 import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
+import { readTo } from "../../../packages/core/src/text-map";
 import { headingFor, lookedUp } from "./heading-link";
 import { motionMs } from "./glide";
 import { keptPostHistory } from "./import-actions";
@@ -642,7 +643,7 @@ function heldUntilMoved(scroll: HTMLElement, doc: HTMLElement, put: () => void) 
 /** A page with its video (D92): the player and its following transcript in one card where the video
  *  sits on the page. `head` is the card's bar and player, outside the text index; `box` holds the
  *  transcript, folded away when `transcript` is off; `open` off folds the whole card to its bar. */
-type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElement | null>; open: boolean; transcript: boolean };
+type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElement | null>; onScroll: () => void; open: boolean; transcript: boolean };
 
 /** The document body, rendered in slices so a 100k-word book stays responsive while it mounts. With a
  *  video card, the transcript before VIDEO_END goes in the card and the page's text follows it. */
@@ -727,7 +728,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
       {card && split > 0 && (
         <section className={`video-card${card.open ? "" : " closed"}`}>
           {card.head}
-          <div className="vc-transcript" ref={card.box} hidden={!card.open || !card.transcript}>
+          <div className="vc-transcript" ref={card.box} onScroll={card.onScroll} hidden={!card.open || !card.transcript}>
             {top.map((md, i) => has(i) && <Chunk key={i} md={md} video={video} dir={dir} cells={cells} />)}
           </div>
           {card.foot}
@@ -1045,7 +1046,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The eye (⌥H): the source hidden while he writes, remembered. A chapter block turns it on and puts it back after. */
   const [hideSource, setHideSource] = useState(() => load("ore.hidesource") === "1");
   const hideBefore = useRef<boolean | null>(null);
-  const [chapterFb, setChapterFb] = useState<{ n: number; title: string; /** The recall it is for, by its time, once that is saved. */ at?: string; /** Asked for by itself as the source opened: his note stays where it is. */ quiet?: boolean; feedback?: ChapterFeedback; error?: string } | null>(null);
+  const [chapterFb, setChapterFb] = useState<{ n: number; title: string; /** The recall it is for, by its time, once that is saved. */ at?: string; /** Asked for by itself as the source opened: his note stays where it is. */ quiet?: boolean; feedback?: Pick<ChapterFeedback, "feedback" | "missed">; error?: string } | null>(null);
   const margin = useRef<MarginHandle | null>(null);
   const notesField = useRef<NoteEditorHandle>(null);
   const sideBody = useRef<HTMLDivElement>(null);
@@ -1318,7 +1319,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const sentence = useRef<Range | null>(null);
   const currentRect = () => (words ? wordRect(Math.max(0, currentWord.current)) : (sentence.current ? rectOf(sentence.current) : null));
   const updateAway = () => {
-    if (scrollRef.current) setAway(awayOf(currentRect(), following.current, followBand)); // asked a frame later, he may have left
+    if (scrollRef.current) setAway(words && !player.time() ? null : awayOf(currentRect(), following.current, followBand)); // asked a frame later, he may have left
   };
   /** Paints the spoken text and, while following, keeps the current line a third of the way down. */
   const sync = (force = false) => {
@@ -2154,14 +2155,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
   // A recall written on the phone, or whose feedback had not come when Ore closed, never got any and nothing said so
   // (month rehearsal). The Mac asks when he opens the source: the latest one without, so it is about what he read last.
+  // The latest reply he has not dismissed stands there when he comes back (mind M38), on the iPhone too.
   const askedAgain = useRef(false);
+  const dismissedKey = `ore.recall-dismissed.${p.id}`;
   useEffect(() => {
-    if (PHONE || !spots || askedAgain.current) return;
+    if (!spots || askedAgain.current) return;
     askedAgain.current = true;
-    const last = doc?.chapter_recalls?.filter((c) => !c.feedback).sort((a, b) => b.at.localeCompare(a.at))[0];
+    const all = [...(doc?.chapter_recalls ?? [])].sort((a, b) => b.at.localeCompare(a.at));
+    const last = (!PHONE && all.find((c) => !c.feedback)) || all[0];
     const end = last && spots.find((c) => c.n === last.n);
-    if (end) void feedbackFor(end.n, end.title ?? `Chapter ${end.n}`, last.at, true);
+    if (!end) return;
+    const title = end.title ?? `Chapter ${end.n}`;
+    if (last.feedback) last.at > (load(dismissedKey) ?? "") && setChapterFb({ n: end.n, title, quiet: true, feedback: last.feedback });
+    else if (!PHONE) void feedbackFor(end.n, title, last.at, true);
   }, [spots]);
+  const dismissFb = () => {
+    // Only a reply he has seen: the wait put away, it still shows once it has come. An older chapter's reply put away
+    // later leaves the newest one put away.
+    if (chapterFb?.feedback) save(dismissedKey, [load(dismissedKey) ?? "", doc?.chapter_recalls?.find((c) => c.n === chapterFb.n)?.at ?? ""].sort()[1]!);
+    setChapterFb(null);
+  };
   // It sits under the whole note: the wait comes into view as he presses Done, and the feedback with it, unless he
   // has scrolled up from the wait since.
   const fbBox = useRef<HTMLDivElement>(null);
@@ -2480,7 +2493,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // The text moved under the pointer: keep the side, centre on the passage again. A passage taller than the view
       // keeps it by the pointer: this runs as it opens too, and put it at the passage's end, off the phone's screen.
       const { up, y } = aimRef.current;
-      const at = range && popupAt(range, { up, y: y === undefined ? y : y + page.getBoundingClientRect().top });
+      // Scrolled out of sight in the transcript's box, it leaves the popup by the edge it went under.
+      if (!range || !inTalk(range.getBoundingClientRect(), range)) return;
+      const at = popupAt(range, { up, y: y === undefined ? y : y + page.getBoundingClientRect().top });
       if (at) setPopup((cur) => (cur && sameId(cur.id, popup.id) ? { ...cur, ...at } : cur));
     };
     const obs = new ResizeObserver(reposition);
@@ -2492,8 +2507,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (side?.lastElementChild) obs.observe(side.lastElementChild);
     if (inMargin) scroll?.addEventListener("scroll", reposition);
     side?.addEventListener("scroll", reposition);
+    const talk = boxRef.current;
+    talk?.addEventListener("scroll", reposition);
     return () => {
       obs.disconnect();
+      talk?.removeEventListener("scroll", reposition);
       scroll?.removeEventListener("scroll", reposition);
       side?.removeEventListener("scroll", reposition);
     };
@@ -3407,8 +3425,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       save(scrollKey, String(Math.round(el.scrollTop)));
       if (place) save(placeKey, place);
       if (!ready) return;
-      // How far down he is, for Continue reading on Home (D58).
-      save(`ore.pos.${p.id}`, (el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight)).toFixed(3));
+      // How far down he is, for Continue reading on Home (D58). A transcript in its own box counts at its whole length:
+      // as far as he has scrolled it, or all of it once it is above him.
+      const box = followBox();
+      const more = box ? box.scrollHeight - box.clientHeight : 0;
+      const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
+      save(`ore.pos.${p.id}`, ((el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more)).toFixed(3));
       noteReached();
     };
     scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
@@ -4414,6 +4436,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const videoCard: VideoCard | undefined = cardMode
     ? {
         box: boxRef,
+        onScroll,
         open: vc.open,
         transcript: vc.transcript,
         head: (
@@ -5006,7 +5029,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                     <div className="quiz-kicker">
                       {chapterFb.title}
                       <Hint text="Dismiss">
-                        <button aria-label="Dismiss the feedback" onClick={() => setChapterFb(null)}>
+                        <button aria-label="Dismiss the feedback" onClick={dismissFb}>
                           <X size={12} aria-hidden="true" />
                         </button>
                       </Hint>
@@ -5085,8 +5108,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         <Finish
           doc={doc}
           skills={p.skills}
-          // A chat he had elsewhere he was in to its end, however far he has scrolled it here.
-          reached={doc.chat ? undefined : Number(load(`ore.reached.${p.id}`)) || undefined}
+          // A chat he had elsewhere he was in to its end, however far he has scrolled it here; what he highlighted he read.
+          reached={doc.chat ? undefined : readTo(doc.body, Number(load(`ore.reached.${p.id}`)) || Infinity, anns.filter(visible))}
           blocked={p.blocked}
           setReveal={setReveal}
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}

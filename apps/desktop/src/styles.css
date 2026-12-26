@@ -736,14 +736,14 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
   margin-right: 0;
 }
 .doc-opening h1, .doc-head h1 { font-size: 30px; line-height: 1.25; font-weight: 700; text-wrap: balance; margin: 8px 0 6px; letter-spacing: -0.01em; user-select: text; -webkit-user-select: text; }
-.doc-head .by, .doc-opening .by { color: var(--text); font-size: 13px; margin-right: 4px; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-head .by, .doc-opening .by { color: var(--text); font-size: 13px; margin-right: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-head button.by { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; cursor: text; }
 .doc-head button.by:hover { color: var(--text); }
 .doc-head .by-add { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; margin-right: 8px; color: var(--faint); cursor: text; }
 /* In no skill, a faint "Skill" where its skills go: the same blank field as Author beside it, and it opens the picker. */
 .doc-head .chips-blank { font-size: 13px; margin-right: 4px; color: var(--faint); }
 .doc-head :is(.by-add, .chips-blank):hover, .doc-head .chips-blank[aria-expanded="true"] { color: var(--muted); }
-.doc-head .author-edit { font: inherit; font-size: 13px; color: var(--text); margin-right: 3px; min-width: 6ch; max-width: 40ch; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--accent); outline: none; }
+.doc-head .author-edit { font: inherit; font-size: 13px; color: var(--text); margin-right: 3px; min-width: 6ch; max-width: 100%; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--accent); outline: none; }
 .doc-thumb { display: block; height: 128px; max-width: 100%; width: auto; object-fit: cover; object-position: top; border-radius: 0; margin: 8px 0 14px; outline: 1px solid rgba(255, 255, 255, 0.08); /* edge: picture */ outline-offset: -1px; }
 .doc-thumb.none { display: none; }
 /* The byline is its own line group, then the original link 18px on (or flush left when it wraps); 28px clears it from the text. */
@@ -969,27 +969,23 @@ img.doc-thumb { cursor: zoom-in; }
 .math-fit { display: inline-flex; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 2px 0.1em; margin: -2px -0.1em; }
 /* A formula or a line of code wider than the column fades at the edge that hides more of it: cut clean there, it read as
    a whole, wrong one. Run by its own sideways scroll, so one that fits has no fade; before Safari 26 none has (without the @supports the
-   animation runs once by the clock there and leaves every formula faded). */
-@property --more-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --more-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+   animation runs once by the clock there and leaves every formula faded). The mask moves and is never redrawn: WebKit
+   jumps from one gradient to another half way, where the fade was lost (F2594). */
 @supports (animation-timeline: scroll(self inline)) {
   :is(.doc, .ask-text, .review-q, .review-answer) .katex-display, .math-fit, .code-block > code { animation: more-sides linear both; animation-timeline: scroll(self inline); }
-}
-@keyframes more-sides {
-  from, to { mask-image: linear-gradient(to right, transparent, #000 var(--more-l), #000 calc(100% - var(--more-r)), transparent); }
-  0% { --more-l: 0px; --more-r: 32px; }
-  10% { --more-l: 32px; }
-  90% { --more-r: 32px; }
-  100% { --more-l: 32px; --more-r: 0px; }
-}
-/* So does a wide table's right edge, whose cut last column was missed; not its left, where the first column stays in view. */
-@supports (animation-timeline: scroll(self inline)) {
+  /* So does a wide table's right edge, whose cut last column was missed; not its left, where the first column stays in view. */
   .doc table { animation: more-on linear both; animation-timeline: scroll(self inline); }
 }
+@keyframes more-sides {
+  from, to { mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+  0% { mask-size: calc(100% + 32px) 100%; mask-position: -32px 0; }
+  10%, 90% { mask-size: calc(100% + 0px) 100%; mask-position: 0 0; }
+  100% { mask-size: calc(100% + 32px) 100%; mask-position: 0 0; }
+}
 @keyframes more-on {
-  from, to { mask-image: linear-gradient(var(--more-to, to right), #000 calc(100% - var(--more-r)), transparent); }
-  0%, 90% { --more-r: 32px; }
-  100% { --more-r: 0px; }
+  from, to { mask-image: linear-gradient(var(--more-to, to right), #000 calc(100% - 32px), transparent); mask-size: calc(100% + 32px) calc(100% + 32px); }
+  0%, 90% { mask-position: -32px -32px; }
+  100% { mask-position: 0 0; }
 }
 
 /* Highlighted text is always full contrast: the intent layers sit above the video's spoken/unspoken dimming
@@ -1260,7 +1256,7 @@ body.resizing iframe { pointer-events: none; }
   background: var(--bg-raised); color: var(--text-read); font-size: 12px; box-shadow: var(--float);
 }
 .back-current:hover { background: var(--bg-hover); color: var(--text); }
-.back-current.up { position: absolute; top: calc(100% + 8px); left: calc(50% + 44px); transform: translateX(-50%); z-index: 1; }
+.back-current.up:not(.vc-foot *) { position: absolute; top: calc(100% + 8px); left: calc(50% + 44px); transform: translateX(-50%); z-index: 1; }
 .follow-down { position: sticky; bottom: 22px; height: 0; max-width: var(--measure); display: flex; justify-content: center; z-index: 5; }
 .follow-down .back-current { transform: translateY(-100%); }
 /* Listen (D85): the spoken sentence underlined in the accent, the controls with the reader tools. */
@@ -2043,6 +2039,7 @@ button.try-stone:hover .stone { opacity: 1; }
 .checkin-when { margin: 6px 0 0; font: 12px var(--label); color: var(--faint); }
 .checkin .try-did { margin: 22px 0 0; flex-direction: column; align-items: stretch; }
 .checkin .try-did .field { min-height: 72px; }
+:is(.checkin, .try-now, .phone) .try-did .field { flex: none; } /* over its buttons it is as tall as its words */
 /* The mole's line under a use (D324): him, small, and one or two sentences. */
 .try-mole { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 0 8px 0 22px; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .try-mole svg { flex: none; margin-top: -3px; }
@@ -3250,6 +3247,10 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 [cmdk-item]:has(.palette-hit) { height: auto; min-height: 36px; padding: 6px 10px; }
 .palette-hit { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .palette-hit > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long title is cut before what the match is (exercise, key point): that word tells one source's matches apart. */
+:root:not(.phone) .palette-hit > .title { display: flex; }
+:root:not(.phone) .palette-hit > .title > span { overflow: hidden; text-overflow: ellipsis; }
+:root:not(.phone) .palette-hit > .title > .what { flex: none; white-space: pre; }
 .palette-hit .sub { font-size: 12px; }
 .palette-hit mark { background: none; color: var(--muted); font-weight: 600; }
 
@@ -3496,7 +3497,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone :is([cmdk-item] .palette-title, .palette-hit > .title) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; }
 .phone .palette-hit > .sub { -webkit-line-clamp: 2; }
 /* What matched in a name is marked, as in the lists' search (.row .snip mark): he sees why it came up (Obsidian's search). */
-:is(.palette-title, .palette-hit > .title, [cmdk-item]) > mark, .palette-title mark, .preview-text mark, .phone .palette-hit .sub mark { background: var(--keep); color: inherit; font-weight: inherit; border-radius: 2px; }
+:is(.palette-title, .palette-hit > .title > span, [cmdk-item]) > mark, .palette-title mark, .preview-text mark, .phone .palette-hit .sub mark { background: var(--keep); color: inherit; font-weight: inherit; border-radius: 2px; }
 /* Matched words on a gold background use full text contrast (F1576). */
 .phone :is(.palette-result, .palette-hit) mark { background: none; color: color-mix(in srgb, var(--keep-solid) 42%, var(--text)); }
 .phone :is(.palette-passage, .palette-hit .sub) mark { color: var(--text); background: color-mix(in srgb, var(--keep) 55%, transparent); border-radius: 2px; }
@@ -3554,6 +3555,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-lined > small { font-size: 14px; line-height: 1.35; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-sources :is(.phone-lined, .phone-two) > span:first-child { font-weight: 500; overflow-wrap: anywhere; }
 .phone-sources .phone-lined > small { color: var(--muted); }
+.phone-sources .done-mark { flex: none; color: var(--muted); }
 .phone-row-skills { display: flex; flex: none; align-items: center; gap: 6px; }
 .phone-thumb.none svg { width: 16px; height: 16px; }
 .phone-empty, .phone-error { color: var(--muted); padding: 16px; }
@@ -5235,7 +5237,8 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .skill-strength-line:hover { background: var(--bg-hover); color: var(--text); }
 .skill-strength-line .gems { display: inline-flex; gap: 4px; flex: none; }
 .skill-strength-line .lv { min-width: 0; }
-.skill-strength-pop { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: calc(100vh - 80px); }
+.mac:not(.solo) .skill-strength-line { margin-right: 28px; } /* clear of the mole */
+.skill-strength-pop { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: var(--radix-popper-available-height); }
 .skill-strength-pop h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .skill-strength-pop .what { margin: 0; color: var(--text-read); font-size: 13px; line-height: 19px; }
 .skill-strength-pop .states { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }

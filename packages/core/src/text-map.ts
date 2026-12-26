@@ -8,6 +8,7 @@
 // match), and a stored annotation's `exact` is matched in the rendered skeleton to paint it.
 
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
+import { proseLines } from "./note-parts";
 
 // Every space JS counts as one, thin and em spaces too: arXiv writes "i.e.\u2009internal", and a quote of it has a plain space.
 const BLANK = new Set([..." \t\n\r\f\v\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"]);
@@ -236,20 +237,30 @@ export function passageText(md: string, drawn = false): string {
 
 /** A line that is one link and nothing else, in a list or not. */
 const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
+/** What starts a new part: a heading, or a book's next chapter. */
+const HEADING = /^(?:#{1,6}\s|\*\*[^*]+\*\*\s*$|<!-- chapter \d+ -->)/;
+/** What heads the end of a paper or a wiki page: kept for the record, not read. */
+const RECORD = /^[#*\s\d.]*(?:references|bibliography|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?)[:.]?[*\s]*$/i;
 /** Whether a finish at `reached` stops partway (D100): more is left than the last few lines (credits, a sign-off).
- *  Lines that are only a link ("Other posts in this series") hold nothing to read, so they don't count. */
+ *  Lines that are only a link ("Other posts in this series"), references, footnotes and thanks hold nothing to read,
+ *  so they don't count. */
 export function stopsPartway(body: string, reached: number): boolean {
-  const from = body.lastIndexOf("\n", reached - 1) + 1;
-  // Line by line, and no further than it takes: Finish asks at every draw, of a whole book.
-  for (let at = from, left = 0; at <= body.length; ) {
-    const nl = body.indexOf("\n", at);
-    const end = nl < 0 ? body.length : nl;
-    if (!LINK_LINE.test(body.slice(at, end))) left += end + 1 - Math.max(at, reached);
+  const prose = proseLines(body);
+  let at = 0, left = 0, record = false;
+  for (const [i, line] of body.split("\n").entries()) {
+    const end = at + line.length;
+    if (HEADING.test(prose[i]!)) record = RECORD.test(line);
+    if (end >= reached && !record && !LINK_LINE.test(line) && !/^\[\^[^\]\s]+\]:/.test(line)) left += end + 1 - Math.max(at, reached);
     if (left > 400) return true;
     at = end + 1;
   }
   return false;
 }
+
+/** How far he has read, from one device's place: he has read what he highlighted past it, on any of them (as D382). A
+ *  highlight whose words aren't where it says (a reimport lost them) holds a place in the text as it was, and doesn't count. */
+export const readTo = (body: string, reached: number, marks: { exact: string; start: number; end: number }[]) =>
+  Math.max(reached, ...marks.filter((a) => a.exact && body.startsWith(a.exact, a.start)).map((a) => a.end));
 
 /** A formula in a `drawn` passage: its TeX, between two characters no text holds. */
 export const FORMULA = /\u0002([^\u0003]*)\u0003/g;

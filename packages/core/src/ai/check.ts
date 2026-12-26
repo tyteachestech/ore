@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { locate, quoteSelector } from "../anchoring.ts";
-import { sentenceAt } from "../annotations.ts";
-import { passageText, stopsPartway } from "../text-map.ts";
-import { findItem, updateItemMeta, updatePrequestion, type AiStamp, type Evidence, type Item, type KeyPoint } from "../items.ts";
+import { readAnnotations, sentenceAt } from "../annotations.ts";
+import { passageText, readTo, stopsPartway } from "../text-map.ts";
+import { findItem, updateItemMeta, updatePrequestion, type AiStamp, type Evidence, type Item, type KeyPoint, type Prequestion } from "../items.ts";
 import type { Library } from "../library.ts";
 import { runAgent } from "./adapter.ts";
 
@@ -114,7 +114,7 @@ const LeaveOutOutput = z.strictObject({ drop: z.array(z.number().int().positive(
 export async function scopeFinish(lib: Library, ref: string, opts: { reached?: number; leaveOut?: string; ai?: boolean }) {
   const item = findItem(lib, ref);
   const qs = item.meta.prequestions ?? [];
-  const reached = opts.reached !== undefined && stopsPartway(item.body, opts.reached) ? opts.reached : undefined;
+  const reached = stoppedAt(item, opts.reached);
   const past = (p: (typeof qs)[number]) => {
     const ev = (p.points ?? []).flatMap((k) => k.evidence);
     return reached !== undefined && ev.length > 0 && ev.every((e) => e.start >= reached);
@@ -148,10 +148,26 @@ export async function scopeFinish(lib: Library, ref: string, opts: { reached?: n
   return { item: meta.id, reached: meta.reached ?? null, leave_out: meta.leave_out ?? null, prequestions: meta.prequestions ?? [] };
 }
 
-/** What the AI is told about a partway finish (D100), or null when it covers the whole source. */
+/** Where he stopped, or undefined when he read it all. */
+function stoppedAt(item: Item, reached: number | undefined): number | undefined {
+  if (reached === undefined) return undefined;
+  const at = readTo(item.body, reached, readAnnotations(item));
+  return stopsPartway(item.body, at) ? at : undefined;
+}
+
+/** Whether a partway finish's drafting may go without question `p`: he asked to leave something out, or no passage of
+ *  its key points is known to lie before where he stopped. */
+export function mayLeaveOut(item: Item, p: Prequestion): boolean {
+  const reached = stoppedAt(item, item.meta.reached);
+  return !!item.meta.leave_out || (reached !== undefined && !p.points?.some((k) => k.evidence.some((e) => e.start < reached)));
+}
+
+/** What the AI is told about a partway finish (D100), or null when it covers the whole source. Where he stopped is
+ *  the sentence, with the one before when it had only begun or is a scrap ("1f)." after "FIG. "). */
 export function finishScope(item: Item): { stopped_after: string | null; leave_out: string | null } | null {
-  const { reached, leave_out } = item.meta;
-  if (reached === undefined && !leave_out) return null;
-  const s = reached === undefined ? null : sentenceAt(item.body, Math.max(0, reached - 1));
-  return { stopped_after: s ? passageText(item.body.slice(s.start, s.end)) : null, leave_out: leave_out?.text ?? null };
+  const reached = stoppedAt(item, item.meta.reached);
+  const leave_out = item.meta.leave_out?.text ?? null;
+  if (reached === undefined) return leave_out ? { stopped_after: null, leave_out } : null;
+  const sentence = (back: number) => sentenceAt(item.body, Math.max(0, reached - back));
+  return { stopped_after: passageText(item.body.slice(sentence(20).start, sentence(1).end)), leave_out };
 }

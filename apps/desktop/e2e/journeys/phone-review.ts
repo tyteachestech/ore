@@ -52,6 +52,12 @@ journey("phone: the check-in before a session asks about what he is trying, its 
   if (cue !== "When I finish explaining") throw new Error(`the check-in's cue reads "${cue}"`); // month rehearsal, mind M12
   const small = await page.locator(".review").evaluate((root) => [...root.querySelectorAll<HTMLElement>("button")].map((b) => ({ r: b.getBoundingClientRect(), name: b.getAttribute("aria-label") ?? b.textContent })).filter(({ r }) => r.width < 44 || r.height < 44).map(({ r, name }) => `${name} ${Math.round(r.width)}×${Math.round(r.height)}`));
   if (small.length) throw new Error(`taps under 44 pt at the check-in: ${small.join(", ")}`);
+  // Its box grows with what he writes (month rehearsal, course M43).
+  const how = ask.getByLabel("How did it go?");
+  await how.fill("One line.\nTwo.\nThree.\nFour.\nFive.");
+  const cut = await how.evaluate((e) => e.scrollHeight - e.clientHeight);
+  if (cut > 0) throw new Error(`the box cuts ${cut} px off what he wrote`);
+  await how.fill("");
   await tap(page, page.getByRole("button", { name: "Not yet" }));
   await ask.waitFor({ state: "detached" });
   await page.getByRole("radio", { name: "Think so" }).or(page.locator(".review-q")).first().waitFor();
