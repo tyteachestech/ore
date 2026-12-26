@@ -50,9 +50,12 @@ export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, vi
     if (!el) return;
     const { rows, at } = measure();
     const prev = last.current;
+    const top = scroller()!.scrollTop;
+    const pulled = Math.max(0, scrolled.current - top);
+    scrolled.current = top; // Another list's place never counts here: a page opened at its top tells of no scroll.
     last.current = { view, at };
     if (!prev || prev.view !== view || document.documentElement.hasAttribute("data-keys") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const plan = glidePlan(prev.at, at, Math.max(0, scrolled.current - scroller()!.scrollTop));
+    const plan = glidePlan(prev.at, at, pulled);
     if (!plan || !rows.length) return;
     // One measure: every row shares an offset parent, so a row's place on screen is its offsetTop plus this.
     const shift = rows[0]!.getBoundingClientRect().top - rows[0]!.offsetTop;
