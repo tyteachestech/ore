@@ -341,8 +341,22 @@ journey("pinned sources: one let go quickly lands where he let go, and the line 
     }, { x, y: to.y + 4 });
     await until("it lands where he let go", async () => (await pinned()) === [TESTING, AGENTS].join("|"));
     await until("the line has gone", async () => (await page.locator(".row-drop").count()) === 0);
+    await settled(page);
+    await page.mouse.up(); // The real button, which the release above didn't lift.
+    // A flick, over before the page has drawn that it began, and let go lower than its only move.
+    const low = (await row(AGENTS).boundingBox())!;
+    await page.mouse.move(x, to.y + to.height / 2);
+    await page.mouse.down();
+    await page.evaluate(({ x, moved, up }) => {
+      const at = (y: number) => ({ clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerId: 1 });
+      document.elementFromPoint(x, moved)!.dispatchEvent(new PointerEvent("pointermove", { ...at(moved), buttons: 1 }));
+      document.elementFromPoint(x, up)!.dispatchEvent(new PointerEvent("pointerup", at(up)));
+    }, { x, moved: to.y + to.height / 2 + 8, up: low.y + low.height - 4 });
+    await until("a flick lands where he let go", async () => (await pinned()) === [AGENTS, TESTING].join("|"));
+    await until("nothing is carried any more", async () => (await page.locator(".row-drop, .row-ghost").count()) === 0);
   } finally {
     await page.mouse.up().catch(() => {});
+    await settled(page).catch(() => {}); // A move still being written would pin it again after this.
     for (const i of ids) await ore("pin", i.id, "--undo").catch(() => {});
   }
 });
