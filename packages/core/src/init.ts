@@ -1,18 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { libraryRoot, paths, type Library } from "./library.ts";
-import { writeAtomic } from "./fsutil.ts";
+import { sha256, writeAtomic } from "./fsutil.ts";
 import { tryWithLock, withLock } from "./lock.ts";
 import { defaultSkillsYaml, type Skill } from "./skills.ts";
 import template from "./templates/library-agents.md" with { type: "text" };
 
 const DIRS = ["topics", "items", "cards", "reviews", "sessions", "inbox", ".ore", ".index"];
-
-export async function agentsTemplate(): Promise<string> {
-  return template;
-}
-
-const sha = (s: string) => new Bun.CryptoHasher("sha256").update(s).digest("hex");
 
 /** Brings a library's AGENTS.md up to the rules this Ore ships (F814: `init` writes it only when missing, so a
  *  library made in October kept October's rules). The file Ore last wrote is remembered by its hash in `.ore/`:
@@ -27,13 +21,13 @@ export function refreshAgents(lib: Library, rules: string = template): boolean {
     const his = readFileSync(file, "utf8");
     const last = existsSync(wrote) ? readFileSync(wrote, "utf8").trim() : "";
     // His edits to today's rules stay. A file that is today's rules is noted as Ore's, so a line he adds next is known as his.
-    if (last === sha(rules)) return false;
-    if (his === rules) return writeAtomic(wrote, sha(rules)), false;
+    if (last === sha256(rules)) return false;
+    if (his === rules) return writeAtomic(wrote, sha256(rules)), false;
     return (
       tryWithLock(paths.lock(lib), () => {
-        if (sha(his) !== last) writeAtomic(join(lib.root, ".ore", `AGENTS-before-${new Date().toISOString().slice(0, 10)}-${sha(his).slice(0, 8)}.md`), his);
+        if (sha256(his) !== last) writeAtomic(join(lib.root, ".ore", `AGENTS-before-${new Date().toISOString().slice(0, 10)}-${sha256(his).slice(0, 8)}.md`), his);
         writeAtomic(file, rules);
-        writeAtomic(wrote, sha(rules));
+        writeAtomic(wrote, sha256(rules));
         return true;
       }) ?? false
     );
@@ -47,11 +41,10 @@ export function refreshAgents(lib: Library, rules: string = template): boolean {
 // A new library starts with no skills (D455); `skills` seeds a test library with some.
 export async function initLibrary(path?: string, skills: Skill[] = []): Promise<{ root: string; created: string[] }> {
   const lib: Library = { root: libraryRoot(path) };
-  const template = await agentsTemplate();
-  return withLock(paths.lock(lib), () => create(lib, template, skills));
+  return withLock(paths.lock(lib), () => create(lib, skills));
 }
 
-function create(lib: Library, agents: string, skills: Skill[]): { root: string; created: string[] } {
+function create(lib: Library, skills: Skill[]): { root: string; created: string[] } {
   const created: string[] = [];
   const write = (p: string, content: string) => {
     if (existsSync(p)) return;
@@ -66,7 +59,7 @@ function create(lib: Library, agents: string, skills: Skill[]): { root: string; 
     }
   }
   write(paths.skills(lib), defaultSkillsYaml(skills));
-  write(paths.agents(lib), agents);
+  write(paths.agents(lib), template);
   write(join(lib.root, ".gitignore"), ".index/\n.ore/\n.DS_Store\n");
   const claude = join(lib.root, "CLAUDE.md");
   if (!existsSync(claude)) {
