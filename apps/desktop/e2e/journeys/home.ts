@@ -150,9 +150,8 @@ journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible h
   await page.reload();
   const goal = page.locator(".home-goal");
   const heading = goal.locator("h1");
-  await heading.waitFor();
-  const text = (await heading.innerText()).replace(/\s+/g, " ").trim();
-  if (text !== "9 of 10 min") throw new Error(`Home says "${text}", expected "9 of 10 min"`);
+  // Home opens on its last saved numbers, and the ones above replace them a moment later (F-new-week-dots-read-early).
+  await until('Home says "9 of 10 min"', async () => (await heading.innerText()).replace(/\s+/g, " ").trim() === "9 of 10 min");
   if (await goal.getByRole("img", { name: /minutes today$/ }).count()) throw new Error("The ring repeats the goal as a second accessible item");
   const plan = goal.locator("button.home-plan");
   if (await plan.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) throw new Error("Home cuts off a long daily plan");
