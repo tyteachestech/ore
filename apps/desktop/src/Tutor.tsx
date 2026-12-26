@@ -107,9 +107,8 @@ const turnId = () => `${Date.now().toString(36)}-${++turnSeq}`;
 
 type Queued = NonNullable<TutorDraft["queued"]>;
 /** A waiting message's words, with the ones it was asked about as a quote: for where they can't ride along as its
- *  own (joined to another message, or back in the field), so "this" in it still points at them. A long passage is cut
- *  to a line or two. */
-const quoted = (t: Queued["turn"]) => (t.selected ? `“${t.selected.length > 300 ? `${t.selected.slice(0, 300).trimEnd()}…` : t.selected}”\n${t.message}` : t.message);
+ *  own (joined to another message, or back in the field), so "this" in it still points at them. */
+const quoted = (t: Queued["turn"]) => (t.selected ? `“${t.selected}”\n${t.message}` : t.message);
 /** Two waiting messages as one: one message waits, never a stack. */
 const joined = (a: Queued, b: Queued): Queued => ({ ...a, turn: { ...a.turn, message: `${a.turn.message}\n\n${b.turn.selected === a.turn.selected ? b.turn.message : quoted(b.turn)}`, mentions: [...(a.turn.mentions ?? []), ...(b.turn.mentions ?? [])], files: [...(a.turn.files ?? []), ...(b.turn.files ?? [])] } });
 /** A waiting message put back in the field, ahead of anything typed since. */

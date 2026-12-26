@@ -197,12 +197,12 @@ test("two waiting messages that join keep the words each was asked about", async
   try {
     await t.ask("A");
     await t.queue("B", "first passage");
-    await t.queue("C", "second passage");
+    const second = `${"The second passage. ".repeat(80)}Its last step.`; // whole: his "this" may be its last line
+    await t.queue("C", second);
     await t.land("A");
     expect(t.sent).toHaveLength(2);
     expect(t.sent[1]!.selected).toBe("first passage");
-    expect(t.sent[1]!.message).toContain("second passage");
-    expect(t.sent[1]!.message).toMatch(/B[\s\S]*second passage[\s\S]*C/);
+    expect(t.sent[1]!.message).toBe(`B\n\n“${second}”\nC`);
   } finally {
     await t.close();
   }
