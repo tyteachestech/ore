@@ -41,6 +41,14 @@ const COMMON: Record<string, Set<string>> = Object.fromEntries(
     de: "der die das und ist nicht ein eine mit den dem auf zu sich von war",
     it: "il lo gli di che e non una un per con del della sono era si",
     pt: "o os as do da de que e não uma um para com em no na mais",
+    // Neighbours of those, or a Dutch book was heard in Spanish ("de", "en", "la", "un" are common to many).
+    nl: "de het een en van in is dat die op te niet met zijn er hij aan voor was",
+    ca: "el la els les de que i en un una per amb no és del dels més va seu al",
+    gl: "o os as do da de que e non unha un para con en no na máis ao seu",
+    ro: "și în de la cu un o nu pe care din că mai să se este pentru lui",
+    sv: "och att det som en på är av för med inte den till ett han var jag",
+    da: "og at det som en på er af for med ikke den til et han var jeg blev der efter ud nogen mod",
+    nb: "og at det som en på er av for med ikke den til et han var jeg ble etter fra ut noen mot",
   }).map(([k, v]) => [k, new Set(v.split(" "))]),
 );
 
@@ -49,8 +57,14 @@ export function textLanguage(text: string): string | undefined {
   const words = text.slice(0, 50_000).toLowerCase().match(/\p{L}+/gu) ?? [];
   const own = words.filter((w) => scriptLanguage(w)).length;
   if (own > words.length / 2) return scriptLanguage(text.slice(0, 50_000));
-  const [first, second] = Object.entries(COMMON).map(([lang, set]) => [lang, words.filter((w) => set.has(w)).length] as const).sort((a, b) => b[1] - a[1]);
-  return first![1] >= words.length * 0.1 && first![1] > second![1] * 1.2 ? first![0] : undefined;
+  // A word several of them share ("de", "la") says less than one that is a language's own.
+  const sets = Object.values(COMMON);
+  const weight = (w: string) => 1 / sets.filter((s) => s.has(w)).length;
+  const [first, second] = Object.entries(COMMON).map(([lang, set]) => {
+    const its = words.filter((w) => set.has(w));
+    return { lang, count: its.length, score: its.reduce((n, w) => n + weight(w), 0) };
+  }).sort((a, b) => b.score - a.score);
+  return first!.count >= words.length * 0.1 && first!.score > second!.score * 1.2 ? first!.lang : undefined;
 }
 
 /** The language to hear a recording of `text` in; none when it is the Mac's own, which it knows better ("en-GB"). */
