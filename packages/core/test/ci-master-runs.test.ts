@@ -48,7 +48,7 @@ test("a PR's code has the id of the commit its merge makes, and any other change
     sh("git", "add", "-A");
     sh("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x", "--allow-empty");
   };
-  const id = (...args: string[]) => sh(join(root, ".github/scripts/code-id.sh"), ...args);
+  const id = () => sh(join(root, ".github/scripts/code-id.sh"));
   try {
     sh("git", "init", "-q");
     const row = ["F", "new-slow-list"].join("-"); // whole, `bun run ids` would take it for a row of ours still to number
@@ -57,10 +57,12 @@ test("a PR's code has the id of the commit its merge makes, and any other change
       "docs/reviews/findings.md": `| F12 | x |\n| ${row} | x |\n`, "docs/DECISIONS.md": "- D1. x\n",
       "a.ts": `list(); // ${row}\n`, "b.ts": "one(); // F12\n",
     });
-    const pr = id("numbered");
-    expect(sh("git", "status", "--porcelain")).toBe(""); // the journeys then run on the code as it was
-    expect(id()).not.toBe(pr);
-    sh("bun", "packages/core/scripts/ids.ts"); // as `ship` does
+    const before = id();
+    // As the PR's run does, and `ship` after it.
+    sh("bun", "packages/core/scripts/ids.ts");
+    sh("git", "add", "-u");
+    const pr = id();
+    expect(pr).not.toBe(before);
     commit({ "docs/more.md": "docs may differ" });
     expect(readFileSync(join(repo, "a.ts"), "utf8")).toBe("list(); // F13\n");
     expect(id()).toBe(pr);
@@ -86,5 +88,5 @@ test("a journey part leaves its mark last, only on a PR and only if it ran; mast
   const mark = steps.at(-1)!;
   expect(mark).toMatchObject({ if: "steps.code.outputs.id", with: { name: "journeys-${{ steps.code.outputs.id }}-${{ matrix.shard }}" } });
   expect(steps.find((s) => s.id === "code")!.if).toBe("github.event_name == 'pull_request' && steps.scope.outputs.skip != 'true'");
-  expect(steps.find((s) => s.id === "scope")!.run).toContain('mark="journeys-$(.github/scripts/code-id.sh)-${{ matrix.shard }}"');
+  expect(steps.find((s) => s.id === "scope")!.run).toContain("name=journeys-$id-${{ matrix.shard }}");
 });

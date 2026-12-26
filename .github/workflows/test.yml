@@ -94,8 +94,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ github.event_name }}" != pull_request ]; then
-            mark="journeys-$(.github/scripts/code-id.sh)-${{ matrix.shard }}"
-            passed=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=$mark" --jq 'any(.artifacts[]; (.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)') || passed=
+            passed=$(id=$(.github/scripts/code-id.sh) && gh api "repos/${{ github.repository }}/actions/artifacts?name=journeys-$id-${{ matrix.shard }}" \
+              --jq 'any(.artifacts[]; (.expired | not) and .workflow_run.head_repository_id == ${{ github.repository_id }})') || passed=
             if [ "$passed" = true ]; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
               echo "::notice::this part passed on this code in its pull request: the journeys are skipped"
@@ -112,12 +112,17 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+      # A PR's new rows get the numbers `bun run ship` will give them, so the journeys run on the very code that lands, and
+      # the mark is named for it. Where they can't, the journeys run on the code as it is and leave no mark.
       - id: code
         if: github.event_name == 'pull_request' && steps.scope.outputs.skip != 'true'
         run: |
-          id=$(.github/scripts/code-id.sh numbered) || id=
-          echo "$id" | tee /tmp/journeys-passed
-          echo "id=$id" >> "$GITHUB_OUTPUT"
+          if bun packages/core/scripts/ids.ts && git add -u && id=$(.github/scripts/code-id.sh); then
+            echo "$id" | tee /tmp/journeys-passed
+            echo "id=$id" >> "$GITHUB_OUTPUT"
+          else
+            git reset -q --hard
+          fi
       - if: steps.scope.outputs.skip != 'true'
         run: bun install --frozen-lockfile
       # WebKit runs the Mac journeys (the Mac app's engine, WKWebView) and the iPhone's; Chromium the few that need it.
@@ -142,8 +147,9 @@ jobs:
       # last, which also runs the style check (harness.ts); the two add about 20 s.
       - if: matrix.shard == 10 && steps.scope.outputs.skip != 'true'
         run: bun run --cwd apps/desktop build && bun run release:check
-      # The mark, once everything above has passed.
+      # The mark, once everything above has passed. Without it master only runs the part again.
       - if: steps.code.outputs.id
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: journeys-${{ steps.code.outputs.id }}-${{ matrix.shard }}

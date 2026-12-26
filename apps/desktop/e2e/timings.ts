@@ -18,13 +18,16 @@ const seen: Record<string, number[]> = {};
 let used = 0;
 for (const run of runs) {
   if (used === RUNS) break;
-  const jobs = JSON.parse(await gh(`repos/tyteachestech/ore/actions/runs/${run.id}/jobs?per_page=100`)).jobs as { id: number; name: string }[];
-  const logs = await Promise.all(jobs.filter((j) => j.name.startsWith("e2e")).map((j) => gh(`repos/tyteachestech/ore/actions/jobs/${j.id}/logs`)));
+  const jobs = JSON.parse(await gh(`repos/tyteachestech/ore/actions/runs/${run.id}/jobs?per_page=100`)).jobs as { id: number; name: string; steps: { name: string; conclusion: string }[] }[];
+  // Not one that skipped a part: docs only, or code its PR passed on.
+  const parts = jobs.filter((j) => j.name.startsWith("e2e"));
+  if (!parts.every((j) => j.steps.some((s) => s.name === "Run bun run e2e" && s.conclusion === "success"))) continue;
+  const logs = await Promise.all(parts.map((j) => gh(`repos/tyteachestech/ore/actions/jobs/${j.id}/logs`)));
   // One line from each of a job's lanes.
   const times = logs.flatMap((log) => log.split("\n")).filter((l) => l.includes("timings: {"))
     .flatMap((line) => Object.entries(JSON.parse(line.slice(line.indexOf("{"))) as Record<string, number>));
   // Only runs that timed exactly today's files: one from before a split has the whole file's time under the name that now
-  // holds a part of it, and one that skipped parts (docs only, or code its PR passed on) lacks some.
+  // holds a part of it.
   if (times.map(([f]) => f).sort().join() !== files.join()) continue;
   used++;
   for (const [file, s] of times) (seen[file] ??= []).push(s);
