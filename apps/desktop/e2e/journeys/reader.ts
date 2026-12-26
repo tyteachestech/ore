@@ -898,11 +898,14 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.keyboard.type("A night of cramming.");
     const answers = await page.locator(".note-editor .ghost").allInnerTexts();
     if (answers.map((a) => a.trim()).join("|") !== "Spacing beats cramming; recall beats rereading.|A night of cramming.|") throw new Error(`↵ did not go to the next prompt: ${JSON.stringify(answers)}`);
+    // A busy page tells of a scroll late: the note then went back to its place from before, the feedback out of sight.
+    await page.evaluate(() => addEventListener("scroll", ((window as unknown as { __late: (e: Event) => void }).__late = (e) => e.stopImmediatePropagation()), true));
     await page.getByRole("button", { name: "Done", exact: true }).click();
     await until("Done recorded the chapter's recall", async () => (await recalls()).some((r) => r.n === 1));
     await page.getByText("You left out that recall beats rereading.").waitFor();
     await page.waitForTimeout(500); // the note is drawn again with the recall in it
     if (!(await page.locator(".chapter-fb").evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight && el.getBoundingClientRect().top >= 0))) throw new Error("the feedback on the recall is out of sight");
+    await page.evaluate(() => removeEventListener("scroll", (window as unknown as { __late: (e: Event) => void }).__late, true));
     await page.locator(".doc").click({ position: { x: 5, y: 5 } }).catch(() => {});
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Meta+z");

@@ -9,6 +9,7 @@ import { NoteEditor, type LinkTarget, type NoteEditorHandle } from "./editor/Not
 import { Hint } from "./Hint";
 import { usePeek } from "./Peek";
 import { change } from "./change";
+import { onHisScroll } from "./follow";
 import { ore, opt, oreWith, type Backlink, type Notes } from "./ore";
 import { openNotes } from "./open-notes";
 import { errorText, kept as keptStore, LIBRARY_BACK, load, onLeave, save, useLibraryChanges, type Notify } from "./util";
@@ -573,15 +574,21 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     const put = () => {
       // A chapter's prompts opened with the note: their place wins (NoteEditor's `scaffold`).
       if (el.querySelector(".ghost")) return stop();
+      // So does the feedback he asked for on a recall, under the note: it was put out of sight as it came.
+      const asked = el.querySelector(".chapter-fb[data-asked]");
+      if (asked) {
+        asked.scrollIntoView({ block: "nearest" });
+        return void (raf = requestAnimationFrame(++n < 60 ? put : stop));
+      }
       el.scrollTop = want;
       if (Math.abs(el.scrollTop - want) > 1 && ++n < 60) raf = requestAnimationFrame(put);
       else raf = requestAnimationFrame(stop);
     };
     // He scrolls first: his place wins.
     const mine = () => (cancelAnimationFrame(raf), stop());
-    el.addEventListener("wheel", mine, { once: true });
+    const off = onHisScroll(el, mine);
     put();
-    return () => (cancelAnimationFrame(raf), el.removeEventListener("wheel", mine));
+    return () => (cancelAnimationFrame(raf), off());
   }, [loaded, key, scroller, notes.version]);
   return (
     <>

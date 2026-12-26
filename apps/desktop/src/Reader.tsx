@@ -5001,7 +5001,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                   </div>
                 )}
                 {chapterFb && (
-                  <div ref={fbBox} className="chapter-fb" role="status">
+                  <div ref={fbBox} className="chapter-fb" data-asked={!chapterFb.quiet || undefined} role="status">
                     <div className="quiz-kicker">
                       {chapterFb.title}
                       <Hint text="Dismiss">
