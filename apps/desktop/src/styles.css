@@ -973,16 +973,14 @@ img.doc-thumb { cursor: zoom-in; }
    jumps from one gradient to another half way, where the fade was lost (F-new-fade-gone-half-way). */
 @supports (animation-timeline: scroll(self inline)) {
   :is(.doc, .ask-text, .review-q, .review-answer) .katex-display, .math-fit, .code-block > code { animation: more-sides linear both; animation-timeline: scroll(self inline); }
+  /* So does a wide table's right edge, whose cut last column was missed; not its left, where the first column stays in view. */
+  .doc table { animation: more-on linear both; animation-timeline: scroll(self inline); }
 }
 @keyframes more-sides {
   from, to { mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
   0% { mask-size: calc(100% + 32px) 100%; mask-position: -32px 0; }
   10%, 90% { mask-size: calc(100% + 0px) 100%; mask-position: 0 0; }
   100% { mask-size: calc(100% + 32px) 100%; mask-position: 0 0; }
-}
-/* So does a wide table's right edge, whose cut last column was missed; not its left, where the first column stays in view. */
-@supports (animation-timeline: scroll(self inline)) {
-  .doc table { animation: more-on linear both; animation-timeline: scroll(self inline); }
 }
 @keyframes more-on {
   from, to { mask-image: linear-gradient(var(--more-to, to right), #000 calc(100% - 32px), transparent); mask-size: calc(100% + 32px) calc(100% + 32px); }

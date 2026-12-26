@@ -1,6 +1,12 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
+import type { Page } from "playwright";
 import { itemFile, journey, macChanges, pasteInto, phoneReaderReady, phoneSource, settled, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
+
+const openFinish = async (page: Page) => {
+  await tap(page, page.getByRole("button", { name: "Source actions" }));
+  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Finish" }));
+};
 
 const RICH_TEXT = "Spacing in practice\nSpread reviews out\nMix the kinds\nconst gap = days(3);";
 
@@ -70,8 +76,7 @@ journey("phone: a half-typed Explain answer and a Finish recall survive a relaun
   await page.locator(".phone-full").waitFor({ state: "detached" });
 
   await phoneSource(page, TESTING);
-  await tap(page, page.getByRole("button", { name: "Source actions" }));
-  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Finish" }));
+  await openFinish(page);
   const recall = page.getByPlaceholder("In your own words…");
   await tap(page, recall);
   await page.keyboard.type("Testing beats rereading after a delay");
@@ -85,8 +90,7 @@ journey("phone: a kept draft goes when the Mac changes what it answered, and not
   // Kept drafts outlived their questions: Finish kept one (with a copy of the questions) the moment it opened, and
   // after the Mac changed the questions the phone showed and sent answers against the old ones.
   await phoneSource(page, TESTING);
-  await tap(page, page.getByRole("button", { name: "Source actions" }));
-  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Finish" }));
+  await openFinish(page);
   const recall = page.getByPlaceholder("In your own words…");
   await recall.waitFor();
   await Bun.sleep(800);
@@ -133,8 +137,7 @@ journey("phone: a kept draft goes when the Mac changes what it answered, and not
 journey("phone: a relaunch once Finish has marked the source Done never opens Finish again", async (page) => {
   // The phone kept "Finish open" through the closing moment: a relaunch then opened Recall for a source already Done.
   await phoneSource(page, TESTING);
-  await tap(page, page.getByRole("button", { name: "Source actions" }));
-  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Finish" }));
+  await openFinish(page);
   await tap(page, page.getByRole("button", { name: "Just mark done" }));
   await page.locator(".quiz-foot button").filter({ hasText: /^Done/ }).waitFor();
   await settled(page); // Done is in the page's store: sooner, the reload drops it and the source is still To read
@@ -144,8 +147,7 @@ journey("phone: a relaunch once Finish has marked the source Done never opens Fi
   if (await page.getByPlaceholder("In your own words…").count()) throw new Error("the relaunch opened Finish's Recall for a source already Done");
   // The list hears of Done before Finish has saved its line, and he leaves in the second of "Source finished": still Today.
   await phoneSource(page, "A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build");
-  await tap(page, page.getByRole("button", { name: "Source actions" }));
-  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Finish" }));
+  await openFinish(page);
   await tap(page, page.getByRole("button", { name: "Skip", exact: true }));
   await tap(page, page.locator("#quiz-use"));
   await page.keyboard.type("Plan next week with it");
@@ -158,8 +160,7 @@ journey("phone: a relaunch once Finish has marked the source Done never opens Fi
 
 journey("phone: Finish's closing card keeps its unsaved line through a failed save and a relaunch; Done recorded drops the recall", async (page) => {
   await phoneSource(page, TESTING);
-  await tap(page, page.getByRole("button", { name: "Source actions" }));
-  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Finish" }));
+  await openFinish(page);
   // A recall whose save fails, and he marks the source done without it.
   await tap(page, page.getByPlaceholder("In your own words…"));
   await page.keyboard.type("A recall he chose not to save");

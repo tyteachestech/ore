@@ -221,7 +221,6 @@ journey("finish: a source that gave no exercises says so and what to mark, not t
 
 journey("finish: Just mark done never waits for the AI, and its own button shows the saving (month rehearsal, course M28)", async (page) => {
   const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === AGENTS)!;
-  type Rigged = { __ORE_SLOW?: Record<string, number> };
   await openSource(page, AGENTS);
   await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { "key-points": 15000, status: 2000 }));
   try {

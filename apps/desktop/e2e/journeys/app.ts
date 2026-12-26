@@ -402,15 +402,9 @@ journey("⌘K: under a long title each match still says what it is (month rehear
   try {
     await page.keyboard.press("Meta+k");
     await page.locator("[cmdk-input]").fill("pendulum swimmers");
-    const title = page.locator("[cmdk-item] .title", { hasText: long });
-    await title.waitFor();
-    const past = await title.evaluate((t) => {
-      const last = document.createRange(), text = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
-      while (text.nextNode()) last.selectNodeContents(text.currentNode);
-      if (!last.toString().includes("source note")) return last.toString();
-      return last.getBoundingClientRect().right - t.getBoundingClientRect().right;
-    });
-    if (past !== 0 && !(Number(past) < 1)) throw new Error(`“source note” runs ${past} px past the row`);
+    const what = page.locator("[cmdk-item] .title", { hasText: long }).locator(".what", { hasText: "source note" });
+    const past = await what.evaluate((w) => w.getBoundingClientRect().right - w.parentElement!.getBoundingClientRect().right);
+    if (past >= 1) throw new Error(`“source note” runs ${past} px past the row`);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
   } finally {
