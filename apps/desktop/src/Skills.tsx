@@ -6,7 +6,7 @@ import { Hint } from "./Hint";
 import { keepKeysIn } from "./keys";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
 import { useLite } from "./Lite";
-import { onBackdrop, Trap } from "./Trap";
+import { onBackdrop, Trap, useEscCloses } from "./Trap";
 import { focusFilter, IconPicker, SkillIcon, Swatches } from "./IconPicker";
 import { change, valueChange } from "./change";
 import { settleOpenNotes } from "./open-notes";
@@ -377,21 +377,8 @@ export function SkillEditor({ skill, rename, collections, onSaved, onClose, onDe
     }));
   };
 
-  // Esc closes the editor from inside the panel, and from the body: Radix hands focus back to the
-  // icon button a tick after the picker unmounts, so an Esc in that tick lands on the body. One from
-  // inside a popover (its portal sits outside the panel) is Radix's, which closes the popover.
   const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const panel = panelRef.current;
-      const t = e.target as Node | null;
-      if (e.key !== "Escape" || e.defaultPrevented || !panel || !(t === document.body || panel.contains(t))) return;
-      e.preventDefault();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscCloses(panelRef, onClose);
 
   return (
     <div className="overlay" onMouseDown={onBackdrop(onClose, () => commitName.current?.() ?? true)}>

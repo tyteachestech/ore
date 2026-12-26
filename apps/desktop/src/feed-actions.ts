@@ -334,10 +334,11 @@ export function unfollowFeed(f: FeedInfo, io: FeedsIo): Promise<boolean> {
     message: `Unfollowed ${f.title}`,
     show: (on) =>
       io.set((d) => {
-        if (on) return { ...d, feeds: d.feeds.filter((x) => x.url !== f.url), posts: d.posts.filter((p) => p.feed !== f.url) };
+        // What he kept for Later stays, as the library keeps it (D385).
+        if (on) return { ...d, feeds: d.feeds.filter((x) => x.url !== f.url), posts: d.posts.filter((p) => p.feed !== f.url || p.later) };
         if (d.feeds.some((x) => x.url === f.url)) return d;
         const at = before.feeds.findIndex((x) => x.url === f.url);
-        const posts = before.posts.flatMap((p) => (p.feed === f.url ? [p] : d.posts.filter((x) => x.url === p.url)));
+        const posts = before.posts.flatMap((p) => d.posts.find((x) => x.url === p.url) ?? (p.feed === f.url ? [p] : []));
         return { ...d, feeds: [...d.feeds.slice(0, at), f, ...d.feeds.slice(at)], posts: [...posts, ...d.posts.filter((p) => !posts.includes(p))] };
       }),
     write: async (on) => (on ? (was = (await io.run("feed", "unfollow", f.url)) as { feed: FeedInfo; at: number }) : was && io.run("feed", "restore", JSON.stringify(was.feed), "--at", String(was.at))),

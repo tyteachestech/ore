@@ -50,7 +50,8 @@ journey("ambience radio: the mole's twin at the bottom left; its pads play a cha
   await until("5 plays Focus", async () => (await pop.getByRole("button", { name: "Focus", exact: true }).getAttribute("aria-pressed")) === "true");
   await page.keyboard.press("Escape");
   await pop.waitFor({ state: "detached" });
-  if (!(await orb.evaluate((el) => el === document.activeElement))) throw new Error("Esc did not give focus back to the radio");
+  // Radix hands focus back a tick after the panel goes (F2452).
+  await until("Esc gives focus back to the radio", () => orb.evaluate((el) => el === document.activeElement));
   await page.keyboard.press("Meta+Alt+KeyA");
   await pop.waitFor();
   // A channel whose file is not on this Mac stays off and says so.

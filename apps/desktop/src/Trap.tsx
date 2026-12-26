@@ -1,5 +1,6 @@
 import { FocusScope } from "@radix-ui/react-focus-scope";
-import { useEffect, useRef, type MouseEvent, type ReactElement } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactElement, type RefObject } from "react";
+import { escTaken } from "./Hint";
 import { usable } from "./util";
 
 /** Keeps Tab and ⇧Tab inside a modal panel, looping at its ends (a Mac sheet, Radix Dialog). Focus on
@@ -19,6 +20,23 @@ export function Trap({ children, off = false }: { children: ReactElement; off?: 
       {children}
     </FocusScope>
   );
+}
+
+/** Esc closes a sheet from any control in it, and from the body: Radix hands focus back a tick after a picker
+ *  unmounts, so an Esc in that tick lands on the body. One from inside a popover (its portal sits outside the
+ *  sheet) is Radix's, which closes the popover. One that only closed a hint still closes the sheet. */
+export function useEscCloses(ref: RefObject<HTMLElement | null>, onClose: () => void): void {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const panel = ref.current;
+      const t = e.target as Node | null;
+      if (e.key !== "Escape" || e.isComposing || e.keyCode === 229 || escTaken(e) || !panel || !(t === document.body || panel.contains(t))) return;
+      e.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ref, onClose]);
 }
 
 /** A sheet's backdrop: a press on it closes the sheet, but first the field he was typing in saves, as a click

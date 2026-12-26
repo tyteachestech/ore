@@ -1,6 +1,6 @@
 import { History } from "../src/history";
 import { expect, setSystemTime, test } from "bun:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { CardFull, ReviewEntry, SessionEnd, Today } from "../src/ore";
 import type { Forget } from "../src/util";
 
