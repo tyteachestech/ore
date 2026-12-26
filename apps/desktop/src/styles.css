@@ -416,6 +416,10 @@ img.thumb { filter: brightness(0.86); }
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 20; display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; padding-bottom: 16px; }
 /* A panel never runs past the window (a small window, a zoomed page): one with a list or a growing field keeps
    its field and footer and scrolls that part; any other scrolls whole. */
+/* A box he opened with the pointer grows in as its dimming comes up, as a popup does; closing is at once. */
+:root:not([data-keys], .phone) .overlay { animation: dim-in var(--t-3) var(--ease-out); }
+:root:not([data-keys], .phone) .overlay .panel { transform-origin: 50% 0; animation: pop-in var(--t-3) var(--ease-out); }
+@keyframes dim-in { from { background-color: transparent; } }
 .panel {
   width: min(640px, 90vw);
   max-height: 100%;
@@ -1779,7 +1783,7 @@ body:has(.hint) .full-text { display: none; }
   flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border-radius: 6px;
 }
 @media (hover: hover) { .pill-btn:hover:not(:disabled) { filter: brightness(1.08); } }
-.pill-btn:active:not(:disabled) { filter: brightness(0.9); transform: translateY(1px); }
+.pill-btn:active:not(:disabled) { filter: brightness(0.9); }
 .pill-btn:disabled { opacity: 0.45; }
 .pill-btn kbd { background: transparent; color: inherit; box-shadow: none; }
 .q-ask { padding: 4px 8px 8px; }
@@ -2576,6 +2580,7 @@ button.home-plan:hover { color: var(--text); }
 .review[hidden] { display: none; }
 .review { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; background: var(--bg); --skill: var(--c-green); }
 .review:focus-visible { outline: none; }
+:root:not([data-keys], .phone) .review { animation: page-in var(--t-2) var(--ease-out); }
 .review-head { display: flex; align-items: center; gap: 14px; height: 52px; flex: none; padding: 8px 16px 0 90px; }
 .review-head-gap { flex: 1; }
 .review-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; padding: 6vh 24px 32px; }
@@ -5221,3 +5226,54 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .phone .ten-strip { margin-bottom: 12px; }
 .phone .recap-choice { min-height: 44px; justify-content: center; }
 .phone .part-missed-source { min-height: 44px; }
+
+/* Everyday motion (D-new-everyday-motion). A page he goes to with the pointer comes up a few pixels as it appears;
+   from the keyboard it is there at once. The window's colour crosses from one skill's to the next. */
+:root:not([data-keys], .phone) .main > :is(.home, .skill-page, .list, .reader) { animation: page-in var(--t-2) var(--ease-out); }
+@keyframes page-in { from { opacity: 0.3; transform: translateY(4px); } }
+:root:not(.phone), :root:not(.phone) :is(body, .sidebar, .sidebar::before) { transition: background-color var(--t-4) var(--ease-out); }
+/* What a caret opens comes down from under its heading. */
+:root:not([data-keys]) :is(.preq-body, .front-body) { animation: unfold var(--t-3) var(--ease-out); }
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
+/* One press for every button that stands alone: it gives a little under the pointer. A full-width row only lights. */
+:is(.pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle, .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start) { transition: scale var(--t-2) var(--ease-out); }
+:is(.pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle, .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start):active:not(:disabled) { scale: 0.96; }
+/* A side pane opening or closing (morph.ts): it slides from its edge, and the page's card glides to its new width.
+   The page is the picture of where it lands, so its words never stretch. */
+:root[data-morph] .app > .sidebar { view-transition-name: side; }
+:root[data-morph] .app > .tutor { view-transition-name: tutor; }
+:root[data-morph] .app > .tutor.float { view-transition-name: tutor-float; }
+:root[data-morph] .main:not(:has(> .reader > .reader-pane)), :root[data-morph] .reader-pane { view-transition-name: page; }
+:root[data-morph] .mynotes { view-transition-name: panel; }
+/* The buttons along the top and in the corners stay in front of what moves, each in its own place. */
+:root[data-morph] .side-toggle { view-transition-name: bar-side; }
+:root[data-morph] .nav-arrows { view-transition-name: bar-nav; }
+:root[data-morph] :is(.reader-tools, .main-tools) { view-transition-name: bar-tools; }
+:root[data-morph] .panel-toggle { view-transition-name: bar-panel; }
+:root[data-morph] .app > .main .radio-orb { view-transition-name: radio; }
+:root[data-morph] .app > .main .tutor-bubble { view-transition-name: mole; }
+::view-transition { pointer-events: none; }
+/* Only what is there after is drawn: a cross-fade of two pictures shows every word twice. */
+::view-transition-old(*) { display: none; }
+::view-transition-new(*) { animation: none; }
+::view-transition-group(*) { animation-duration: var(--t-4); animation-timing-function: var(--ease-out); }
+::view-transition-group(bar-side), ::view-transition-group(bar-nav), ::view-transition-group(radio) { z-index: 1; }
+::view-transition-image-pair(page) { background: var(--bg); border-radius: 10px; overflow: clip; }
+::view-transition-new(page) { height: 100%; object-fit: none; object-position: 50% 0; }
+/* What closes leaves by the edge it came from, a little quicker than it came. The floating tutor grows from the mole. */
+::view-transition-old(side):only-child { display: block; animation: off-left var(--t-3) var(--ease-out) both; }
+::view-transition-new(side):only-child { animation: from-left var(--t-4) var(--ease-out); }
+::view-transition-old(panel):only-child { display: block; animation: off-right var(--t-3) var(--ease-out) both; }
+::view-transition-old(tutor):only-child { display: block; animation: off-right var(--t-3) var(--ease-out) both; }
+::view-transition-new(panel):only-child, ::view-transition-new(tutor):only-child { animation: from-right var(--t-4) var(--ease-out); }
+::view-transition-old(tutor-float):only-child { display: block; transform-origin: 100% 100%; animation: pop-out var(--t-2) var(--ease-out) both; }
+::view-transition-new(tutor-float):only-child { transform-origin: 100% 100%; animation: pop-in var(--t-3) var(--ease-out); }
+@keyframes off-left { to { transform: translateX(-100%); } }
+@keyframes from-left { from { transform: translateX(-100%); } }
+@keyframes off-right { to { transform: translateX(calc(100% + 8px)); } }
+@keyframes from-right { from { transform: translateX(calc(100% + 8px)); } }
+@keyframes pop-out { to { opacity: 0; transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) {
+  .overlay, .overlay .panel, .review, .main > *, .preq-body, .front-body { animation: none !important; }
+  :is(.pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle, .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start) { scale: none !important; }
+}

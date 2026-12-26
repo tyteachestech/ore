@@ -29,6 +29,7 @@ import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
 import { Radio } from "./Radio";
 import { PickBar } from "./PickBar";
 import { useGlide } from "./glide";
+import { morph } from "./morph";
 import { FullText } from "./full-text";
 import { CHANNELS } from "./ambience-art";
 import { stop as stopAmbience, toggle as playAmbience, ambienceState } from "./ambience";
@@ -2306,7 +2307,7 @@ export function App() {
     </>
   );
 
-  const tutorButton = !tutorOpen && !overlay && <TutorBubble onOpen={() => openTutor()} said={unheard.said} failed={unheard.failed} thinking={unheard.thinking} onHush={unheard.hush} />;
+  const tutorButton = !tutorOpen && !overlay && <TutorBubble onOpen={() => morph(openTutor)} said={unheard.said} failed={unheard.failed} thinking={unheard.thinking} onHush={unheard.hush} />;
   return (
     <div className={`app${collapsed ? " collapsed" : ""}${tutorDocked ? " tutoring" : ""}${sideWidth.dragging ? " sizing" : ""}${sideWidth.folding ? " folding" : ""}`}>
       <div className="titlebar" data-tauri-drag-region />
@@ -2315,7 +2316,7 @@ export function App() {
         className="side-toggle"
         aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
         aria-expanded={!collapsed}
-        onClick={toggleSidebar}
+        onClick={() => morph(toggleSidebar)}
         onMouseEnter={collapsed ? peekIn : undefined}
         onMouseLeave={collapsed ? peekOut : undefined}
       >
@@ -2437,8 +2438,8 @@ export function App() {
             onShowSide={showSide}
             onPicked={choose}
             floatingTutor={tutorOpen && !tutorDocked}
-            onCloseSide={() => setSideOpen(false)}
-            onToggleSide={toggleSide}
+            onCloseSide={() => morph(() => setSideOpen(false))}
+            onToggleSide={() => morph(toggleSide)}
             jumpTo={jumpTo}
             onLearnAdd={(urls, to, question, now, from) => void learnAdd(urls, to, question, now, from)}
             back={

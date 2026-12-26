@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
 /** What changed between two layouts of a list's rows (row id → its top): the rows that moved and by how much,
  *  the rows that arrived, and how many left. A glide only when a few rows left or a few arrived, not both:
@@ -71,4 +72,20 @@ export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, vi
   return () => {
     if (last.current) last.current.at = measure().at;
   };
+}
+
+/** A section folds or opens (the sidebar's): the rows under it glide to their new places and what it opens comes
+ *  down from under its heading, instead of the whole list jumping. Moves as `useGlide` does, and as rarely. */
+export function glideFold(list: HTMLElement | null, rows: string, change: () => void) {
+  if (!list || document.documentElement.hasAttribute("data-keys") || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+  const top = (el: Element) => el.getBoundingClientRect().top;
+  const was = new Map([...list.querySelectorAll(rows)].map((el) => [el, top(el)]));
+  flushSync(change);
+  const move = { duration: motionMs("--t-3", 200), easing: ease() };
+  // Measured before anything moves: a row's place would count its own section's glide.
+  for (const [el, now] of [...list.querySelectorAll(rows)].map((el) => [el, top(el)] as const)) {
+    const before = was.get(el);
+    if (before === undefined) el.animate([{ opacity: 0, translate: "0 -6px" }, { opacity: 1, translate: "0 0" }], move);
+    else if (before !== now) el.animate([{ translate: `0 ${before - now}px` }, { translate: "0 0" }], move);
+  }
 }
