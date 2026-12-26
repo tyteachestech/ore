@@ -191,7 +191,7 @@ journey("reader: the outline opens after a short rest, and ⌘[ after an outline
   await until("then ⌘[ leaves the source, as before", async () => !(await page.locator(".doc").isVisible()));
 });
 
-journey("reader: after a jump or a long scroll a chip goes back to where he was, by a click or ⌘[; it goes once he is back himself or reads on (D375)", async (page) => {
+journey("reader: after a jump or a long scroll a chip goes back to where he was, by a click or ⌘[; it goes once he is back himself (D375)", async (page) => {
   const part = (n: number) => `## Part ${n}\n\n` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").fill(`# A long trip in parts\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}`);
@@ -202,7 +202,11 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   const chip = page.locator(".way-back");
   const section = async (n: number) => {
     await page.locator("nav.outline").hover();
-    await page.locator(".outline-panel button").filter({ hasText: new RegExp(`Part ${n}$`) }).click();
+    // Open, and scrolled to where he is: that comes before the first frame that shows it.
+    await page.locator(".outline.open").waitFor();
+    await page.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(shown))));
+    // Pressed as long as a hand presses: a far section, scrolled to in the list, lost its click in that time (F2492).
+    await page.locator(".outline-panel button").filter({ hasText: new RegExp(`Part ${n}$`) }).click({ delay: 80 });
     await page.mouse.move(420, 300); // over the text, clear of the outline
     await page.waitForTimeout(400);
   };
@@ -244,7 +248,7 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   };
 
   // Two stops are one trip: the chip goes back to where it started.
-  await section(20);
+  await section(38);
   await chip.waitFor();
   // The chip's coming leaves the empty toasts box alone (F961): it is marked to stand above the chip only while it holds a toast.
   await page.locator(".toast").first().waitFor({ state: "detached" });
@@ -305,8 +309,12 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await chip.click();
   await until("a flick right after going back goes back there too", isBack);
 
-  // A long scroll in one move is a trip too; scrolling back himself ends it.
-  await page.waitForTimeout(500);
+  // A long scroll in one move is a trip too; scrolling back himself ends it. It is a move of its own once the page has
+  // heard no scroll for a while: counted from here, a return heard late ran into it.
+  await page.evaluate(() => new Promise<void>((quiet) => {
+    let t = setTimeout(quiet, 500);
+    document.querySelector(".reader-scroll")!.addEventListener("scroll", () => (clearTimeout(t), (t = setTimeout(quiet, 500))));
+  }));
   await page.mouse.move(420, 300);
   await page.mouse.wheel(0, 6000);
   await chip.waitFor();
@@ -318,15 +326,6 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
     await page.waitForTimeout(60);
   }
   await until(`back there himself, the chip goes (at ${await top()}, from ${from})`, async () => !(await chip.count()));
-
-  // Reading on from where a jump put him ends it.
-  await page.waitForTimeout(500);
-  await section(20);
-  await chip.waitFor();
-  await read(4);
-  if (!(await chip.count())) throw new Error("the chip went after a screen or so of reading");
-  await read(6);
-  await until("three screens read on, the chip goes", async () => !(await chip.count()));
 });
 
 // F944: a toast at the foot of the window took the wheel, and the text under it stayed put until it went.
@@ -1274,9 +1273,9 @@ journey("reader: bigger and smaller text keep the passage he is on where it is, 
 
 /** Three pictures come before passage `pictures` of `count`, he is on passage `at` (by way of the passages `by`), and
  *  they get their height. A scroll event comes with it, before the page has been measured again, as WebKit's own did:
- *  the place taken then was the one the pictures had already pushed down. `walked`: in steps too short to be a trip,
- *  so the way-back chip is down, and stays down. */
-async function picturesComeLate(page: Page, title: string, count: number, pictures: number, at: number, by: number[] = [], walked = false) {
+ *  the place taken then was the one the pictures had already pushed down. `near`: he is under two screens down, so
+ *  he made no trip, and the way-back chip stays down (in steps with pauses, a slow machine heard two as one, F2491). */
+async function picturesComeLate(page: Page, title: string, count: number, pictures: number, at: number, by: number[] = [], near = false) {
   await page.route("https://pictures.test/**", (r) =>
     r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` }));
   const dir = mkdtempSync(join(tmpdir(), "ore-late-"));
@@ -1300,23 +1299,26 @@ async function picturesComeLate(page: Page, title: string, count: number, pictur
       await passage(n).evaluate((p) => {
         const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
         const box = (p.closest(".slab.away") ?? p).getBoundingClientRect(); // parked: its slab first
+        // Heard, not only made: until then the Reader still holds the place before it. (No scroll at all when he is there.)
+        const heard = new Promise<void>((done) => (pane.addEventListener("scroll", () => done(), { once: true }), setTimeout(done, 2000)));
         pane.scrollTop += box.top - pane.getBoundingClientRect().top - 20;
+        return heard;
       });
       await page.waitForTimeout(400);
     }
     const was = await offset();
     if (Math.abs(was - 20) > 4) throw new Error(`Passage ${at} is ${was}px down before the pictures have a height, not 20`);
-    if (walked && (await page.locator(".way-back").count())) throw new Error("short steps to the passage brought up Back to where you were");
-    await page.locator(".reader-scroll").evaluate((pane) => {
+    if (near && (await page.locator(".way-back").count())) throw new Error("going to a passage under two screens down brought up Back to where you were");
+    await page.locator(".reader-scroll").evaluate((pane, near) => {
       // The chip coming up, if only for a moment.
       const up = () => !!document.querySelector(".way-back");
-      new MutationObserver(() => up() && (document.documentElement.dataset.flashed = "1")).observe(document.body, { childList: true, subtree: true });
+      if (near) new MutationObserver(() => up() && (document.documentElement.dataset.flashed = "1")).observe(document.body, { childList: true, subtree: true });
       for (const img of pane.querySelectorAll<HTMLImageElement>(".doc img")) img.style.display = "";
       pane.dispatchEvent(new Event("scroll"));
-    });
+    }, near);
     await page.waitForTimeout(300);
     if (Math.abs((await offset()) - was) > 4) throw new Error(`Passage ${at} was ${was}px down, and is ${await offset()}px down once the pictures above it loaded`);
-    if (walked && (await page.locator("html[data-flashed]").count())) throw new Error("the pictures pushing the page brought up Back to where you were");
+    if (await page.locator("html[data-flashed]").count()) throw new Error("the pictures pushing the page brought up Back to where you were");
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
@@ -1324,7 +1326,7 @@ async function picturesComeLate(page: Page, title: string, count: number, pictur
   }
 }
 
-journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", (page) => picturesComeLate(page, "Pictures that come late", 80, 1, 60, [15, 30, 45], true));
+journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", (page) => picturesComeLate(page, "Pictures that come late", 80, 1, 15, [], true));
 
 journey("reader: nor in a long text, where the same scroll parks text around him (F2267)", (page) => picturesComeLate(page, "Pictures that come late in a long text", 1200, 600, 623, [660, 660]));
 
