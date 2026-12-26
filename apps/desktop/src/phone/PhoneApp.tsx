@@ -1302,7 +1302,7 @@ function LibraryApp() {
   const tryAgain = async () => {
     setChecking(true);
     try {
-      await rereadLocal();
+      await rereadLocal({ lists: false });
       await refresh(undefined, { retry: true });
     } catch (e) {
       setSourceError(errorText(e));

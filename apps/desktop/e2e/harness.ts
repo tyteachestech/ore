@@ -1,5 +1,6 @@
 // What every file of journeys in e2e/journeys/ shares: the mock the app runs on, how a page is opened, the rules
 // every journey is held to, the helpers more than one file uses, and the run itself. How to run: e2e/journeys.ts.
+import { build, serveBuilt } from "./built";
 import { newMutedPage } from "./test-page";
 import { controlsScript, KNOWN } from "./controls";
 import { middayZone } from "./midday";
@@ -67,23 +68,25 @@ function watchVite(vite: { stdout: ReadableStream<Uint8Array>; stderr: ReadableS
     })();
 }
 
-/** The app itself (vite), started once for the whole run: it holds no library, the bridge does. */
+/** The app itself, built and served once for the whole run: it holds no library, the bridge does. Coverage
+ *  (ORE_E2E_COVERAGE) reads the app module by module, so it runs on vite's dev server. */
 async function app(): Promise<() => void> {
   if (process.env.E2E_URL) return (url = process.env.E2E_URL), () => {};
-  // The ambience radio plays plain tones of its own (e2e/sounds), never the sounds on the Mac (D254).
+  const done = await build(!COVERAGE);
+  url = `http://localhost:${PORT}/`;
+  if (!COVERAGE) {
+    const server = serveBuilt(join(process.env.ORE_E2E_BUILT!, "mac"), PORT);
+    return () => (server.stop(true), done());
+  }
   const vite = Bun.spawn(["bunx", "vite", "--port", String(PORT), "--strictPort", "--bypass-lock"], { cwd: join(import.meta.dir, ".."), env: { ...process.env, ORE_SOUNDS: join(import.meta.dir, "sounds") }, stdout: "pipe", stderr: "pipe" });
   watchVite(vite);
-  url = `http://localhost:${PORT}/`;
-  // A cold vite bundles its dependencies before it answers (pdf.js among them, D202), which took over 20 s on a
-  // slow runner: the journeys then started against nothing and the first six failed on a refused connection.
-  // So wait as long as it takes within reason, and say so when it never comes up.
   let up = false;
   for (const end = Date.now() + 120_000; !up && Date.now() < end; up || (await Bun.sleep(200))) up = await fetch(url).then((r) => r.ok, () => false);
   if (!up) {
     vite.kill();
     throw new Error(`vite did not answer at ${url} within 2 minutes`);
   }
-  return () => vite.kill();
+  return () => (vite.kill(), done());
 }
 
 /** A fresh seeded library and the bridge that answers `ore` for it, for one file of journeys: what a journey leaves
@@ -106,7 +109,7 @@ async function library(file: string): Promise<() => Promise<void>> {
   writeFileSync(paddle, `#!/bin/sh\nsleep 1\nif cmp -s "$2" "${FIXTURES}/tables.pdf"; then cp "${FIXTURES}/tables.paddle.json" "$3"; else echo "[]" > "$3"; fi\n`);
   chmodSync(paddle, 0o755);
   // Ports of their own, so a mock left running for screenshots (1420, 1421) never answers instead.
-  const bridge = Bun.spawn(["bun", join(MOCK, "bridge.ts")], { env: { ...process.env, ORE_LIBRARY: lib, ORE_PADDLE: paddle, PORT: String(BRIDGE), ORE_MOCK_AI: join(import.meta.dir, "ai"), ORE_MOCK_DELAY: "50", ORE_MOCK_ENRICH: "1" }, stdout: "ignore", stderr: "inherit" });
+  const bridge = Bun.spawn(["bun", join(MOCK, "bridge.ts")], { env: { ...process.env, ORE_BRIDGE_BIN: join(process.env.ORE_E2E_BUILT!, "ore"), ORE_LIBRARY: lib, ORE_PADDLE: paddle, PORT: String(BRIDGE), ORE_MOCK_AI: join(import.meta.dir, "ai"), ORE_MOCK_DELAY: "50", ORE_MOCK_ENRICH: "1" }, stdout: "ignore", stderr: "inherit" });
   // The last file's bridge has gone by now (its end waits for that), so an answer on the port is this one's.
   let up = false;
   for (const end = Date.now() + 30_000; !up && Date.now() < end; up || (await Bun.sleep(50))) up = await fetch(`http://localhost:${BRIDGE}/`, { method: "OPTIONS" }).then((r) => r.ok, () => false);
@@ -1178,6 +1181,8 @@ const TIMINGS: Record<string, number> = JSON.parse(readFileSync(join(import.meta
 export async function run() {
   const stop = await app();
   let failed = 0;
+  /** Journeys in a row whose page never opened. */
+  let shut = 0;
   const picked = journeys.filter(([name, , , file]) => (!only || name.includes(only)) && (!onlyFile || onlyFile.includes(file)) && (!onlyNames || onlyNames.has(name)));
   const weight = (f: string) => TIMINGS[f] ?? 6 * picked.filter((j) => j[3] === f).length;
   const files = [...new Set(picked.map((j) => j[3]))].sort();
@@ -1200,6 +1205,7 @@ export async function run() {
       const t0 = Date.now();
       try {
         page = await open(url, engine);
+        shut = 0;
         if (MIDDAY_OFFSET !== null && !zoned.has(engine)) {
           // The zone is only worth having if everything took it: each browser's first page, and this process, say so.
           const at = [await page.evaluate(() => new Date().getTimezoneOffset()), new Date().getTimezoneOffset()];
@@ -1242,7 +1248,13 @@ export async function run() {
         const lines = (e as Error).message.split("\n").filter((l) => l.trim());
         const log = lines.findIndex((l) => /^\s*Call log/.test(l));
         const why = [...(log < 0 ? lines : lines.slice(0, log)).slice(0, 2), ...(log < 0 ? [] : lines.slice(log + 1).slice(-4))].join("\n      ");
+        // The app's server or the browser is stuck, not a journey: timing out each of the rest took a part 27 min (F2239).
+        if (!page) shut++;
         console.log(`FAIL  ${name}\n      ${why}${calls ? `\n      ${calls}` : ""}${page ? `\n      screenshot: ${shot}` : ""}`);
+        if (shut === 3) {
+          console.log(`::error::stopped: the app did not open three times in a row at ${url} (${engine})`);
+          break;
+        }
       }
       // A call the app makes as a journey ends (Settings closing, the window taking focus back) was cut off by the
       // close, which WebKit reports as a page error "due to access control checks" (F749): the page closes once no
@@ -1251,6 +1263,7 @@ export async function run() {
       await page?.close();
     }
     await done();
+    if (shut === 3) break;
   }
   await browser.close();
   await safari?.close();
@@ -1258,10 +1271,11 @@ export async function run() {
   shell?.stop(true);
   if (PHONE_LIB && !process.env.ORE_PHONE_LIBRARY) rmSync(PHONE_LIB, { recursive: true, force: true });
   // The style rules a regex can't see (nested frames, off-ramp font sizes), on a fresh library of its own.
-  if (!only && !onlyFile && !onlyNames && shard === shards) {
+  if (!only && !onlyFile && !onlyNames && shard === shards && shut < 3) {
     const done = await library("");
-    const style = Bun.spawnSync(["bun", join(MOCK, "style-check.ts"), url], { env: { ...process.env, ORE_BRIDGE: String(BRIDGE) }, stdout: "inherit", stderr: "inherit" });
-    if (style.exitCode !== 0) { failed++; console.log("FAIL  style-check"); } else console.log("ok    style-check");
+    // Not spawnSync: this process serves the app the check opens.
+    const style = Bun.spawn(["bun", join(MOCK, "style-check.ts"), url], { env: { ...process.env, ORE_BRIDGE: String(BRIDGE) }, stdout: "inherit", stderr: "inherit" });
+    if ((await style.exited) !== 0) { failed++; console.log("FAIL  style-check"); } else console.log("ok    style-check");
     await done();
   }
   // This part's files in seconds, for e2e/timings.json.

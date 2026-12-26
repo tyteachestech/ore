@@ -4,7 +4,8 @@ import { type Page } from "playwright";
 import { AGENTS, inLibrary, journey, LIB, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
-  await page.addInitScript('window.__ORE_HOLD = { today: Array(8).fill("manual") }');
+  // A first launch: later ones open on the last numbers Home read, and the launch before this one may have read them.
+  await page.addInitScript('window.__ORE_HOLD = { today: Array(8).fill("manual") }; localStorage.removeItem("ore.today")');
   const home = page.locator(".home");
   const status = home.getByRole("status");
   try {
