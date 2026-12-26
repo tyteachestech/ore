@@ -331,11 +331,9 @@ export function libraryStats(lib: Library, open?: LibraryIndex): { skills: Skill
   return { skills: s.skills, total: s.total! };
 }
 
-/** One skill's row, or none for an id that isn't a skill (`ore stats --skill`, which a skill page reads each time it
- *  opens): only its own exercises, reviews and sources' highlight logs are read, not every skill's and the total. */
-export const skillStats = (lib: Library, skill: string, open?: LibraryIndex): SkillStats | undefined => stats(lib, open, skill).skills[0];
-
-/** All three parts of a skill page come from the same read, including ratings made just before it opened. */
+/** One skill's row with its strength and growth, or none for an id that isn't a skill (`ore stats --skill`, which a
+ *  skill page reads each time it opens): all from one read, ratings made just before it opened included, and only its
+ *  own exercises, reviews and sources' highlight logs, not every skill's and the total. */
 export function skillReport(lib: Library, skill: string, now = new Date(), open?: LibraryIndex) {
   const { skills: [row], cards, reviews, w, peak } = stats(lib, open, skill);
   if (!row) return;

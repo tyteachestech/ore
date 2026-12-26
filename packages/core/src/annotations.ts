@@ -321,11 +321,6 @@ export function highlightMove(item: Item, current: Annotation, exact: string, st
   return quoteSelector(item.body, span.start, span.end);
 }
 
-export function moveHighlight(item: Item, current: Annotation, exact: string, start?: number): Annotation {
-  const patch = highlightMove(item, current, exact, start);
-  return patch ? reviseAnnotation(item, current, patch) : current;
-}
-
 export interface AnchoredAnnotation extends Annotation {
   anchor: Anchor | null;
 }

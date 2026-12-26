@@ -11,7 +11,7 @@ import { findCard, listCards, writeCardMeta, writeNewCard } from "../src/cards.t
 import { addHighlight } from "../src/annotations.ts";
 import { recordReview } from "../src/study.ts";
 import { createItem, findItem, renameItem, setItemArchived, updateItemMeta } from "../src/items.ts";
-import { addSkill, setItemSkills, setSkillLook } from "../src/skills.ts";
+import { addSkill, fileItemSkills, setSkillLook } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // A fake `claude` that replays canned outputs in order and keeps what it was sent.
@@ -468,7 +468,7 @@ describe("tutor: replies", () => {
 
   test("it is told why he is learning this, what he set out to find and what he already holds (D379)", async () => {
     const { lib, a, c } = await library();
-    await setItemSkills(lib, a.meta.id, ["learning"]);
+    await fileItemSkills(lib, a.meta.id, ["learning"]);
     await setSkillLook(lib, "learning", { goal: "Design a review schedule for a course I teach" });
     await updateItemMeta(lib, a.meta.id, (m) => ({ ...m, prequestions: [{ q: "Why do missed cards go back to the start?" }, { q: "How many boxes are there?", skipped: "left_out" as const }] }));
     const card = (item: string, question: string) => writeNewCard(lib, { kind: "card", item, skills: [], topics: [], content_type: "fact", question, answer: "x", rubric: [] });
