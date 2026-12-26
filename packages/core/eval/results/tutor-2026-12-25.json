@@ -1,0 +1,78 @@
+{
+  "eval": "tutor",
+  "date": "2026-12-25T19:03:59.794Z",
+  "set": "4c4045e4",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@22",
+      "runs": 3,
+      "passed": "3/3",
+      "accuracy": 1,
+      "ci95": [
+        0.43849391955098227,
+        1
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 17.9,
+      "cost_usd": 0.28611169999999997,
+      "input_tokens": 86232,
+      "output_tokens": 5618,
+      "cases": [
+        {
+          "id": "look-before-not-there",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, there's real pushback. Your source's \"Evidence and criticism\" section says some papers find expanding intervals help recall, but other meta-analyses conclude that expanding and uniform spacing give similar results [1]. The spacing itself seems to matter more than the growing.\n\nThe usual explanation is that expanding gaps raise retrieval difficulty gradually. The source says that little evidence backs this claim [2]. Some of the benefit may come from other factors, like the timing of the first retrieval, the number of repetitions, or the overall spacing. There's also the view that the best schedule is learner-dependent, which would make one-size-fits-all rules less useful [3].\n\nEven the pro-expansion account counts uniform schedules as spaced repetition too.\n\nWant to take this toward your reading question, whether it works for skills and not just facts?",
+          "ms": 13831,
+          "usage": {
+            "input_tokens": 28746,
+            "output_tokens": 2081,
+            "cost_usd": 0.1035875,
+            "context_tokens": 2169
+          },
+          "evidence": [
+            "The source says that little evidence backs this claim [2]. Some of the benefit may come from other factors, like the timing of the first retrieval, the number of repetitions, or the overall spacing.",
+            "Your source's \"Evidence and criticism\" section says some papers find expanding intervals help recall"
+          ]
+        },
+        {
+          "id": "look-before-not-there",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, quite a bit. The article's \"Evidence and criticism\" section says some papers find expanding intervals help recall, but other meta-analyses conclude expanding and uniform spacing give similar results [1]. The proposed reason, that expanding gaps raise retrieval difficulty gradually, has \"little evidence\" behind it [2]. Some argue the benefit seen in studies comes from other factors: the timing of the first retrieval, the number of repetitions, or the overall spacing [2]. It's also been suggested that the best schedule depends on the learner [2].\n\nFor your Spanish class, the safe takeaway is that spacing itself matters most. Getting the first review in early and keeping to a regular rhythm will likely serve you as well as a perfectly expanding schedule.\n\nWant me to sketch a simple review schedule for a beginners' class on that basis?",
+          "ms": 8204,
+          "usage": {
+            "input_tokens": 28754,
+            "output_tokens": 1249,
+            "cost_usd": 0.0982206,
+            "context_tokens": 2177
+          },
+          "evidence": [
+            "The proposed reason, that expanding gaps raise retrieval difficulty gradually, has \"little evidence\" behind it [2]. Some argue the benefit seen in studies comes from other factors: the timing of the first retrieval, the number of repetitions, or the overall spacing [2].",
+            "The article's \"Evidence and criticism\" section says some papers find expanding intervals help recall, but other meta-analyses conclude expanding and uniform spacing give similar results [1]."
+          ]
+        },
+        {
+          "id": "look-before-not-there",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, there's real pushback. Your source says expanding intervals perform \"as well as or better than\" uniform spacing, and some papers do find them better for recall. But other meta-analyses conclude that both methods give similar results [1]. So the spacing seems to matter more than the growing.\n\nThe usual explanation is that each longer gap makes retrieval a bit harder, and the difficulty is what helps. The source says \"little evidence has been found to back this claim\" [2]. Some argue the apparent benefit comes from other factors, \"such as the timing of the first retrieval, the number of repetitions or the overall spacing between the tests\" [3]. It has also been proposed that the best schedule depends on the learner [4].\n\nSpacing reviews out works. Growing the gaps each time may not add much beyond that.",
+          "ms": 14836,
+          "usage": {
+            "input_tokens": 28732,
+            "output_tokens": 2288,
+            "cost_usd": 0.0843036,
+            "context_tokens": 2155
+          },
+          "evidence": [
+            "The source says \"little evidence has been found to back this claim\" [2]. Some argue the apparent benefit comes from other factors, \"such as the timing of the first retrieval, the number of repetitions or the overall spacing between the tests\" [3].",
+            "Your source says expanding intervals perform \"as well as or better than\" uniform spacing"
+          ]
+        }
+      ]
+    }
+  ]
+}

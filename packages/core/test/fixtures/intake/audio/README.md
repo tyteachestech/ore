@@ -11,3 +11,5 @@
 `same-title-feed.xml`, `single-quote-feed.xml` and `repeated-speech.vtt` were written for Ore (AGPL-3.0-or-later). The first is a daily show's feed that names two episodes alike, a day apart; the second quotes its enclosure's address with single quotes and an escaped `&amp;`; the third is a sentence said once and again a minute later, as speech, not a rolling caption's carried line.
 
 `harbour-book.md` and `harbour-audiobook.vtt` were written for Ore (AGPL-3.0-or-later): a short book and what a speech engine hears in its audiobook (docs/design/audiobook-sync.md). The recording has a spoken intro and credits the book lacks, skips the book's table of contents and its notes, pauses between chapters, and is heard in American spelling ("harbor") with one word wrong ("quay" as "key"). Its sound is `sundial.wav`'s silence: the tests replace the speech helper with the saved transcript.
+
+`spanish-lecture.mp4` was made for Ore with ffmpeg: a second of black picture and a quiet tone, whose sound track says it is in Spanish (`language=spa`). Nothing is spoken in it; the test checks which language the speech helper is asked for.

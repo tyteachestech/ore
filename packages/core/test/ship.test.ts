@@ -192,6 +192,20 @@ test("one real failure beside a check that died setting up is a failure: nothing
   expect(f.calls.some((c) => c.includes("rerun-failed-jobs"))).toBe(false);
 });
 
+test("GitHub's no to a merge counts only while master holds something the branch lacks: just after a push it can be out of date", async () => {
+  let asked = 0, numbered = false;
+  const says = (yes: boolean) => fake((c) => {
+    if (c === "bun run ids") return (numbered = true), {};
+    if (c === "git status --porcelain" && numbered) return { out: " M docs/reviews/findings.md" };
+    if (c.endsWith("/pulls/431 -q .mergeable")) return { out: yes && asked++ ? "true" : "false" };
+  });
+  expect(await go(says(true).sh)).toBe(431);
+  numbered = false;
+  const clash = says(false);
+  clash.setBehind([false, true]); // master took the numbers in between
+  await expect(go(clash.sh)).rejects.toThrow("conflicts with master");
+});
+
 test("after pushing the numbers it waits for GitHub to say the PR can merge again, rather than failing on not mergeable (#562)", async () => {
   let numbered = false;
   let asked = 0;
