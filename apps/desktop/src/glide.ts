@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
 /** What changed between two layouts of a list's rows (row id → its top): the rows that moved and by how much,
  *  the rows that arrived, and how many left. A glide only when a few rows left or a few arrived, not both:
- *  a refilter, a sort or a new tab re-lays the list and must not slide. */
-export function glidePlan(before: Map<string, number>, after: Map<string, number>) {
+ *  a refilter, a sort or a new tab re-lays the list and must not slide. `pulled`: how far down the page the shorter
+ *  list was brought, scrolled to its end: there the rows above come down and the ones below stand still. */
+export function glidePlan(before: Map<string, number>, after: Map<string, number>, pulled = 0) {
   let removed = 0;
   for (const id of before.keys()) if (!after.has(id)) removed++;
   const added = [...after.keys()].filter((id) => !before.has(id));
@@ -12,7 +13,8 @@ export function glidePlan(before: Map<string, number>, after: Map<string, number
   const moved: [string, number][] = [];
   for (const [id, top] of after) {
     const was = before.get(id);
-    if (was !== undefined && was !== top) moved.push([id, was - top]);
+    const dy = was === undefined ? 0 : was - top - (removed ? pulled : 0);
+    if (dy) moved.push([id, dy]);
   }
   return { moved, added, removed };
 }
@@ -35,14 +37,25 @@ export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, vi
     for (const r of rows) at.set(r.id, r.offsetTop);
     return { rows, at };
   };
+  // How far what holds the list was scrolled before this change (the list itself, or a skill page's column).
+  const scroller = () => list.current?.closest(".skill-col") ?? list.current;
+  const scrolled = useRef(0);
+  useEffect(() => {
+    const on = (e: Event) => void (e.target === scroller() && (scrolled.current = (e.target as Element).scrollTop));
+    addEventListener("scroll", on, { capture: true, passive: true });
+    return () => removeEventListener("scroll", on, { capture: true });
+  }, []);
   useLayoutEffect(() => {
     const el = list.current;
     if (!el) return;
     const { rows, at } = measure();
     const prev = last.current;
+    const top = scroller()!.scrollTop;
+    const pulled = Math.max(0, scrolled.current - top);
+    scrolled.current = top; // Another list's place never counts here: a page opened at its top tells of no scroll.
     last.current = { view, at };
     if (!prev || prev.view !== view || document.documentElement.hasAttribute("data-keys") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const plan = glidePlan(prev.at, at);
+    const plan = glidePlan(prev.at, at, pulled);
     if (!plan || !rows.length) return;
     // One measure: every row shares an offset parent, so a row's place on screen is its offsetTop plus this.
     const shift = rows[0]!.getBoundingClientRect().top - rows[0]!.offsetTop;

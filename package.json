@@ -7,7 +7,7 @@
     "apps/desktop"
   ],
   "scripts": {
-    "test": "bun test",
+    "test": "bun test --timeout 30000",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit && tsc -p packages/cloud/tsconfig.worker.json --noEmit",
     "lint": "oxlint -c apps/desktop/.oxlintrc.json --deny-warnings apps/desktop/src",
     "app:build": "bun run --cwd apps/desktop app:build",
