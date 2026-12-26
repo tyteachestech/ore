@@ -168,8 +168,12 @@ journey("reader toolbar: Collected goes back to a chip per type when a type goes
       await page.waitForTimeout(80);
       if (await one()) break;
     }
-    await page.setViewportSize({ width, height: 700 });
-    await until("three chips at that width", async () => !(await one()));
+    // A busy machine draws the one chip a step or two late, at a width where three never fit: so out again until they do.
+    for (let back = false; !back && width <= 1280; width += back ? 0 : 8) {
+      await page.setViewportSize({ width, height: 700 });
+      back = await until("three chips at that width", async () => !(await one()), 1000).then(() => true, () => false);
+    }
+    if (await one()) throw new Error("three chips never came back as the window widened");
     await ore("highlight", made.id, "--exact", lines[3]!, "--intent", "apply");
     await page.reload();
     await page.getByRole("button", { name: /^All sources/ }).click();
