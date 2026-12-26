@@ -494,7 +494,11 @@ journey("Settings: with the AI forced by ORE_AI, Model lists that AI's models, n
     await until("the provider shown is the one that runs", async () => (await settings.getByRole("radio", { name: "ChatGPT" }).getAttribute("aria-checked")) === "true", 3000);
     await model.click();
     const menu = page.getByRole("menu");
-    await menu.waitFor();
+    // A bare timeout here said nothing (F-new-model-menu-shut): say whether the press reached Model, and what has the keys.
+    await menu.waitFor().catch(async (e) => {
+      const seen = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName);
+      throw new Error(`${(e as Error).message} (Model ${await model.getAttribute("data-state")}, says "${await model.innerText()}", keys on ${seen})`);
+    });
     const names = await menu.getByRole("menuitemradio").allInnerTexts();
     const claudes = names.filter((n) => /Sonnet|Opus|Haiku|Fable/.test(n));
     if (claudes.length) throw new Error(`Model offers ${claudes.join(", ")} while Codex runs: picking one breaks the next AI reply`);
