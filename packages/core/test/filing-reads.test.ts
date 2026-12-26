@@ -3,7 +3,7 @@ import { copyFileSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { findCard, writeNewCard } from "../src/cards.ts";
 import { createItem } from "../src/items.ts";
-import { setItemSkills } from "../src/skills.ts";
+import { fileItemSkills } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 import { readProbe } from "./helpers/read-probe.ts";
 
@@ -34,7 +34,7 @@ for (const renamed of [false, true]) test(`filing collects exercises once for Un
   // One collection read, then writeCardMeta rereads the raw body to preserve its exact formatting.
   expect(probe.reads.filter((p) => p === targetPath)).toHaveLength(2);
   expect(readFileSync(unrelated.path, "utf8")).toBe(untouched);
-  await setItemSkills(lib, item.meta.id, [], probe.result.cards_before);
+  await fileItemSkills(lib, item.meta.id, [], probe.result.cards_before);
   // Use the actual path for a renamed file, as the old listing has always done.
   if (renamed) expect(readFileSync(targetPath, "utf8")).toContain("- teaching");
   else expect(findCard(lib, target.meta.id).meta.skills).toEqual(["teaching"]);

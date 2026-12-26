@@ -37,7 +37,7 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
 
 ## Promote, roll back, publish
 - **Promote the Mac build.** From a clean `~/Developer/ore` on master, on an idle Mac with the display unlocked, run `bun run app:promote "$(git rev-parse HEAD)"`. Quit Ore and keep the Nightly window visible and uncovered while it measures. `--check` verifies without installing.
-  - It needs that commit's full `test.yml` and `bench.yml` runs green on master.
+  - It takes any commit of master whose full `test.yml` and `bench.yml` runs there are green, unless the installed build is newer. Merges can go on meanwhile.
   - It builds from a fresh clone and runs the bundle, release and speed checks.
   - It swaps the app atomically, keeping the old one for `bun run app:rollback <sha>`.
 

@@ -2,14 +2,9 @@ import { closeSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { cardsToRemix, catchUpDue, claimTeach, errorLine, findCard, listCards, markCatchUp, markTablesReading, paths, reviewSettings, tryWithLock, type Library } from "@ore/core";
 
-// Run `ore enrich <id>` detached so `ore add` returns immediately.
-// Output goes to .ore/logs/enrich-<id>.log.
-export function startEnrich(lib: Library, itemId: string): "started" | "skipped" {
-  return startBackground(lib, ["enrich", itemId], `enrich-${itemId}`);
-}
-
-// Several sources (a course's lessons) enriched one after another in one detached run, each with its own error file.
-export function startEnrichMany(lib: Library, itemIds: string[]): "started" | "skipped" {
+// Runs `ore enrich` detached so `ore add` returns at once: several sources (a course's lessons) one after another in
+// one run, each with its own error file. Output goes to .ore/logs/enrich-<first id>.log.
+export function startEnrich(lib: Library, itemIds: string[]): "started" | "skipped" {
   if (!itemIds.length) return "skipped";
   return startBackground(lib, ["enrich", ...itemIds], `enrich-${itemIds[0]}`);
 }
