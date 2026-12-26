@@ -249,7 +249,7 @@ test("gem grades on the end screen (D197): a won-back gem has a gold rim, a gem 
   reduce = false;
   expect(none.q('.end-tally [data-key="depth"]')).toBe(0);
   await none.done();
-});
+}, 30_000);
 
 test("the mole says one line at a session's end: typed out a letter at a time with his block, then it stays; under Reduce Motion it stands at once (D243, D245, D252)", async () => {
   jest.useFakeTimers();

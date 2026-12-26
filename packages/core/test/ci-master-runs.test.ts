@@ -30,7 +30,7 @@ test("a PR that closes cancels its run still going, with one that runs nothing",
   }
 });
 
-// Master ran every journey again on the code its PR had just passed on (30 of 45 merges to 2026-12-26). A part leaves a
+// Master ran every journey again on the code its PR had just passed on (7 of 22 merges to 2026-12-26). A part leaves a
 // mark named for its code, and master skips the part only on that mark, so the id must tell any two codes apart.
 test("a PR's code has the id of the commit its merge makes, and any other change to the code has another", () => {
   const repo = mkdtempSync(join(tmpdir(), "ore-code-id-"));

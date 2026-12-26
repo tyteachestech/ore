@@ -9,6 +9,12 @@ test("a row that leaves: the rows below move up by its height", () => {
   expect(glidePlan(m({ a: 0, b: 72, c: 144 }), m({ a: 0, c: 72 }))).toEqual({ moved: [["c", 72]], added: [], removed: 1 });
 });
 
+test("a row that leaves a list scrolled to its end: the shorter list is pulled down, so the rows above come down and the ones below stand still (F-new-glide-at-the-end)", () => {
+  expect(glidePlan(m({ a: 0, b: 72, c: 144 }), m({ a: 0, c: 72 }), 72)).toEqual({ moved: [["a", -72]], added: [], removed: 1 });
+  // Near the end, only part of it is pulled.
+  expect(glidePlan(m({ a: 0, b: 72, c: 144 }), m({ a: 0, c: 72 }), 30)!.moved).toEqual([["a", -30], ["c", 42]]);
+});
+
 test("a row that comes back with Undo arrives, the rows below move down", () => {
   expect(glidePlan(m({ a: 0, c: 72 }), m({ a: 0, b: 72, c: 144 }))).toEqual({ moved: [["c", -72]], added: ["b"], removed: 0 });
 });

@@ -80,7 +80,7 @@ docs/            decisions, spec, research, guides
 
 ## Commands
 ```bash
-bun install && bun test     # workspace deps; every test (--parallel=4: 2 min, not 6)
+bun install && bun run test # workspace deps; every test (--parallel=4: 2 min, not 6)
 bun run typecheck           # tsc strict, whole workspace
 bun run lint                # oxlint, React's rules of hooks (CI runs it)
 bun run golden:update       # rewrite test/golden/*.md after an import change you mean; read the diff
