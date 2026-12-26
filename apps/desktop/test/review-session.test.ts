@@ -102,7 +102,7 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
 });
 
-// F-new-review-keep-going: the button counts every exercise due, so it never opens a source with none left.
+// F2428: the button counts every exercise due, so it never opens a source with none left.
 test("Keep going stays on the source he reviewed while it has exercises left, then opens all that is due", async () => {
   for (const left of [["b"], []]) {
     const t = await open({ queue: [due("a"), ...left.map((id) => due(id))] });
@@ -114,7 +114,7 @@ test("Keep going stays on the source he reviewed while it has exercises left, th
   }
 });
 
-test("Keep going after leaving a source's early practice opens what is due, not that source again (F-new-review-keep-going)", async () => {
+test("Keep going after leaving a source's early practice opens what is due, not that source again (F2428)", async () => {
   const t = await open({ queue: [] });
   t.s.source = "01S";
   t.s.queue = [due("a"), due("b")];
@@ -124,7 +124,7 @@ test("Keep going after leaving a source's early practice opens what is due, not 
   expect(t.s.end?.again).toEqual({ pick: null, source: undefined });
 });
 
-// F-new-review-sure-optional: how sure is his to say; one he never picked is never written as Think so.
+// F2424: how sure is his to say; one he never picked is never written as Think so.
 test("a rating with no confidence picked writes none, and one picked is written", async () => {
   const t = await open();
   await t.rate("a");

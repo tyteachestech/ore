@@ -258,7 +258,7 @@ test("leaving a post he highlighted keeps it and says so; one he left untouched 
   }
 });
 
-test("a post opened again while its own close is out opens once that close has landed (F-new-feed-close-reopen)", async () => {
+test("a post opened again while its own close is out opens once that close has landed (F2429)", async () => {
   const { notify } = steps();
   const calls: string[] = [];
   let land = () => {};
@@ -274,7 +274,7 @@ test("a post opened again while its own close is out opens once that close has l
   expect(calls).toEqual(["open 01A"]); // again, after the close
 });
 
-test("a post that loads late, after he has it open by a second ask, is left open (F-new-feed-close-reopen)", async () => {
+test("a post that loads late, after he has it open by a second ask, is left open (F2429)", async () => {
   const calls: string[] = [];
   const run = async (...args: string[]) => calls.push(args.join(" "));
   dropFeedPost(new Map([["01A", "A post"]]), "01A", run);
