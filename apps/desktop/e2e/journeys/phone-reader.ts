@@ -657,7 +657,6 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
   };
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await page.locator(".action-sheet").waitFor();
-  await Bun.sleep(300);
   await check("Source actions");
   await tap(page, page.locator(".action-sheet button").filter({ hasText: "Skills" }));
   await tap(page, page.locator('.action-sheet button[aria-checked="false"]'));
@@ -669,14 +668,12 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
   // Again while that toast still shows (six seconds): the sheet is over it.
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await page.locator(".action-sheet").waitFor();
-  await Bun.sleep(300);
   if (!(await page.locator(".toasts").filter({ hasText: "Undone" }).count())) throw new Error("the toast went before the sheet opened");
   await check("Source actions, with a toast showing");
   await page.touchscreen.tap(195, 40);
   await page.locator(".action-sheet").waitFor({ state: "detached" });
   await tap(page, page.locator(".read-sections"));
   await page.locator(".sections-sheet").waitFor();
-  await Bun.sleep(300);
   await check("Sections");
   await page.touchscreen.tap(195, 40);
   await page.locator(".sections-sheet").waitFor({ state: "detached" });
@@ -684,7 +681,6 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
   await phoneTab(page, "Today");
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await page.locator(".review-pick").waitFor();
-  await Bun.sleep(300);
   await check("What to review");
 }, "phone");
 

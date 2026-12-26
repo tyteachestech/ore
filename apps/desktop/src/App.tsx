@@ -1122,16 +1122,20 @@ export function App() {
     listSkill.current = null;
     setQuery("");
     setFilters([{ field: "skill", values: [NO_SKILL] }]);
-    pickLooseTab.current = true;
+    if (items) toLooseTab();
+    else pickLooseTab.current = true;
+  };
+  const toLooseTab = () => {
+    const has = (t: Tab) => looseOnes.some((i) => inTab(i.status, t));
+    if (looseOnes.length && !has(status)) setStatus(has("toread") ? "toread" : "done");
   };
   /** Pressed as Ore opens, before the sources are read, the tab is picked once they are. */
   const pickLooseTab = useRef(false);
   useEffect(() => {
     if (!items || !pickLooseTab.current) return;
     pickLooseTab.current = false;
-    const has = (t: Tab) => looseOnes.some((i) => inTab(i.status, t));
-    if (looseOnes.length && onlyNoSkill(filters) && !has(status)) setStatus(has("toread") ? "toread" : "done");
-  }, [items, filters]);
+    if (onlyNoSkill(filters)) toLooseTab();
+  }, [items]);
   /** All sources, whole: from the No skill list its tag goes too, or the click would change nothing. */
   const openAll = () => {
     if (onlyNoSkill(filters)) {
@@ -1515,7 +1519,8 @@ export function App() {
 
   // The row he moved to stays in view, and a new search or filter starts at its first row. Never just because the library
   // was read again: each read makes its rows anew, and one that came while he scrolled took him back up (F-new-list-jumps-back).
-  const movedTo = cursor && currentLine && lineKey(currentLine);
+  // Pinned, unpinned or moved among the pins, his row goes elsewhere in the list: it stays in view there too.
+  const movedTo = cursor && currentLine && `${lineKey(currentLine)} ${current?.pinned_at}`;
   useEffect(() => {
     if (currentLine) document.getElementById(`row-${lineKey(currentLine)}`)?.scrollIntoView({ block: "nearest" });
   }, [movedTo, q, filters]);

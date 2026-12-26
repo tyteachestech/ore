@@ -10,7 +10,7 @@
 //   ORE_RELEASE_PORT=1632 ORE_RELEASE_MOCK_PORT=1633   the page's and the bridge's ports (free ones by default)
 import { serveBuilt } from "./built";
 import { newMutedPage } from "./test-page";
-import { chromium, webkit, type Browser } from "playwright";
+import { chromium, webkit, type Browser, type Request } from "playwright";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,7 +45,8 @@ let bridge: ReturnType<typeof Bun.spawn> | undefined;
 let server: ReturnType<typeof Bun.serve> | undefined;
 let browser: Browser | undefined;
 let at = "the start";
-/** The page is being sent away: what it was reading is cut. */
+/** What the page asked for as it was being sent away, which is cut with it; nothing while it stays. */
+const cut = new Set<Request>();
 let leaving = false;
 let shown: (() => Promise<string>) | undefined; // the screen the walk is on, so a timeout says where
 try {
@@ -84,9 +85,11 @@ try {
     if (m.type() === "error" && /Content Security Policy|Refused to/i.test(m.text())) problems.push(m.text().slice(0, 240));
   });
   page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
+  page.on("request", (r) => leaving && cut.add(r));
+  page.on("framenavigated", () => void (leaving = false));
   page.on("requestfailed", (r) => {
     // With the step and, for an `ore` call, its words (F2270): a cut-off call names what cut it.
-    if (!ours(r.url()) || (leaving && /cancel/.test(r.failure()?.errorText ?? ""))) return;
+    if (!ours(r.url()) || (cut.has(r) && /cancel/.test(r.failure()?.errorText ?? ""))) return;
     let call = "";
     try {
       if (r.url().endsWith("/ore")) call = ` (ore ${(JSON.parse(r.postData() ?? "{}").args ?? []).slice(0, 2).join(" ")})`;
@@ -139,7 +142,6 @@ try {
   await page.waitForFunction(() => !(window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING);
   leaving = true;
   await page.goto(`${origin}/`);
-  leaving = false;
   await page.locator(".side-item").first().waitFor();
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.locator(".row", { hasText: added.title.slice(0, 30) }).first().click();

@@ -1,5 +1,5 @@
 import { type Page } from "playwright";
-import { failNext, journey, loaded, ore, type Rigged, textFile, until } from "../harness";
+import { failNext, hold, isHeld, journey, loaded, ore, textFile, unhold, until } from "../harness";
 
 // The Mac's skill page with the note as the page (D437, D440): one list beside it, the one scroll, the side column.
 
@@ -161,11 +161,11 @@ journey("skill page: the header scrolls away and the bar over the note stays, al
     // A list opened while the note is still being read keeps the place he left it at, not the top of a page not there yet.
     await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
     await until("another skill is open", async () => (await page.locator("h1.skill-name").innerText()).includes("Teaching"));
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { notes: 1500 }));
+    await hold(page, "notes", 9);
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await until("the note is still being read", () => isHeld(page, "notes"));
     await page.locator(".read-next-row.more").click();
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
-    if (await page.locator(".note-page .ProseMirror h2").count()) throw new Error("the note was there before the list opened: this step needs it still on its way");
+    await unhold(page, "notes");
     await loaded(page);
     await page.getByRole("button", { name: "Note", exact: true }).click();
     await until("the note is back where it was before it was read again", async () => Math.abs((await top(page)) - 900) <= 1);

@@ -3322,6 +3322,7 @@ input.sync-code { min-width: 0; flex: 1; }
 
 /* The quick quiz window (D76): transparent and borderless, so the panel draws its own rounded edge. */
 html.quiz-window, html.quiz-window body { background: transparent; }
+html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; background: var(--bg); }
 .quick { position: fixed; inset: 0; border-radius: 14px; border: 1px solid var(--border); /* edge: pane */ background: var(--bg); overflow: hidden; }
 .quick .review { position: absolute; border-radius: inherit; }
 .quick .review-head { height: 40px; padding: 8px 12px 0 18px; }

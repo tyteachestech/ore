@@ -1677,6 +1677,18 @@ journey("All sources: scrolled down, he stays where he is when the library is re
     await page.locator(".row", { hasText: "Renamed elsewhere" }).waitFor({ state: "attached" });
     await settled(page);
     if ((await top()) !== 400) throw new Error(`reading the library again took him from 400 px down to ${await top()}`);
+    // The row he chose stays in view when he sends it elsewhere himself: pinned it goes to the top, unpinned back down.
+    await page.mouse.move(5, 5); // off the list: a move over it lets go of the chosen row
+    for (let n = 0; n < 14; n++) await page.keyboard.press("ArrowDown");
+    const chosen = () => page.locator(".row.on").evaluate((r) => {
+      const at = r.getBoundingClientRect(), list = r.closest(".list")!.getBoundingClientRect();
+      return `${r.classList.contains("pinned") ? "pinned" : "not pinned"}, ${at.top >= list.top - 1 && at.bottom <= list.bottom + 1 ? "in view" : "out of view"}`;
+    });
+    await until("a row far down is chosen", async () => (await top()) > 200 && (await chosen()) === "not pinned, in view");
+    await page.keyboard.press("Alt+Meta+KeyP");
+    await until("the row he pinned is in view", async () => (await chosen()) === "pinned, in view");
+    await page.keyboard.press("Alt+Meta+KeyP");
+    await until("the row he unpinned is in view", async () => (await chosen()) === "not pinned, in view");
   } finally {
     for (const id of made) await ore("archive", id).catch(() => {});
     await page.setViewportSize({ width: 1280, height: 800 });

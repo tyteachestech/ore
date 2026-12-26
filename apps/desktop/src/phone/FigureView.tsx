@@ -92,6 +92,7 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
           }
           return setDrag(0);
         }
+        lastTap.current = null; // a drag or pinch: the tap before it was no first half of a double one
         if (!s || drag < 6) return setDrag(0);
         if (drag > 100 || drag / Math.max(1, e.timeStamp - s.t) > 0.5) back();
         else setDrag(0);
