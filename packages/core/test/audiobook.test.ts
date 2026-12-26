@@ -182,6 +182,47 @@ describe("attachAudiobook", () => {
     expect(readdirSync(findItem(lib, id).dir).filter((f) => f.startsWith("audiobook."))).toEqual([]);
   });
 
+  // F2336: every book was heard in the Mac's own language, so another's matched nothing after an hour.
+  test("a book in Spanish is heard in Spanish and matched; one in Japanese is refused before it is heard", async () => {
+    const lib = await tempLibrary();
+    const from = mkdtempSync(join(tmpdir(), "ore-md-"));
+    const add = async (name: string, text: string) => {
+      writeFileSync(join(from, name), text);
+      return (await addSource(lib, join(from, name))).meta.id;
+    };
+    const lines = ["El puerto.", "Los barcos llegan al amanecer y las gaviotas los siguen hasta la casa.", "El viejo Magnus remienda sus redes junto a la rampa mientras canta la tetera.", "Al anochecer el puerto está en calma y las lámparas brillan a lo largo del muelle."];
+    process.env.ORE_TRANSCRIBE = stand("WEBVTT\n\n" + lines.map((l, i) => cue(i, l)).join(""), `echo "$2" > '${join(from, "language")}'`);
+    const id = await add("puerto.md", `# El puerto\n\n${lines.slice(1).join(" ")}`);
+    expect((await attachAudiobook(lib, id, recording())).heard).toBeGreaterThan(0.8);
+    expect(readFileSync(join(from, "language"), "utf8").trim()).toBe("es");
+    expect(audioOf(findItem(lib, id), lib)!.words.find((w) => w[1] === "lámparas")![0]).toBeGreaterThanOrEqual(15);
+    writeFileSync(join(from, "language"), "not heard");
+    const ja = await add("minato.md", "# 港\n\n夜明けに船が帰ってきて、かもめがそのあとを追う。老いたマグヌスは網をつくろい、やかんが歌う。");
+    await expect(attachAudiobook(lib, ja, recording())).rejects.toThrow(/can’t yet match a recording to 港.*Add the recording as its own source instead/);
+    expect(readFileSync(join(from, "language"), "utf8")).toBe("not heard");
+  });
+
+  test("the same recording heard for a book in another language is heard again, in that language", async () => {
+    const lib = await tempLibrary();
+    const from = mkdtempSync(join(tmpdir(), "ore-md-"));
+    const add = async (name: string, text: string) => {
+      writeFileSync(join(from, name), text);
+      return (await addSource(lib, join(from, name))).meta.id;
+    };
+    const parts = join(from, "parts");
+    mkdirSync(parts);
+    for (const n of ["1.mp3", "2.mp3"]) writeFileSync(join(parts, n), new Uint8Array(4096).fill(7));
+    const lines = ["Los barcos llegan al amanecer y las gaviotas los siguen hasta la casa.", "El viejo Magnus remienda sus redes junto a la rampa mientras canta la tetera."];
+    process.env.ORE_TRANSCRIBE = stand("WEBVTT\n\n" + lines.map((l, i) => cue(i, l)).join(""), `echo "$2" >> '${join(from, "languages")}'`);
+    // Heard for an English book first: it doesn't match, and what was heard is kept for the next try.
+    const english = await add("harbour.md", "# The harbour\n\nThe boats come home at dawn and the gulls follow them all the way to the house where old Magnus mends his nets.");
+    await expect(attachAudiobook(lib, english, parts)).rejects.toThrow(/doesn’t read this text/);
+    await attachAudiobook(lib, await add("puerto.md", `# El puerto\n\n${lines.join(" ")}`), parts);
+    const heard = readFileSync(join(from, "languages"), "utf8").split("\n").slice(0, -1);
+    expect(heard).toHaveLength(4);
+    expect(heard.slice(2)).toEqual(["es", "es"]);
+  });
+
   test("a file that isn't a recording, and a source with sound of its own, are refused", async () => {
     const { lib, id } = await book();
     const pdf = join(mkdtempSync(join(tmpdir(), "ore-x-")), "book.pdf");
