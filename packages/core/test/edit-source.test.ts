@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { parseFrontmatter } from "../src/frontmatter.ts";
 import { findCard, writeNewCard } from "../src/cards.ts";
 import { createItem, findItem, renameItem, setItemAuthor } from "../src/items.ts";
-import { addSkill, itemCardSkills, setItemSkills } from "../src/skills.ts";
+import { addSkill, itemCardSkills, fileItemSkills } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 describe("editing a source", () => {
@@ -40,10 +40,10 @@ describe("editing a source", () => {
     await addSkill(lib, "Writing"); // "learning" is a starter skill
     const { meta } = await createItem(lib, { type: "markdown", title: "S", body: "Text.\n", skills: ["learning"] });
     const card = writeNewCard(lib, { kind: "card", item: meta.id, skills: ["learning", "other"], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
-    expect((await setItemSkills(lib, meta.id, ["writing"])).skills).toEqual(["writing"]);
+    expect((await fileItemSkills(lib, meta.id, ["writing"])).meta.skills).toEqual(["writing"]);
     expect(findCard(lib, card.meta.id).meta.skills).toEqual(["other", "writing"]);
-    expect(setItemSkills(lib, meta.id, ["nope"])).rejects.toThrow('unknown skill "nope"');
-    expect((await setItemSkills(lib, meta.id, [])).skills).toEqual([]);
+    expect(fileItemSkills(lib, meta.id, ["nope"])).rejects.toThrow('unknown skill "nope"');
+    expect((await fileItemSkills(lib, meta.id, [])).meta.skills).toEqual([]);
     expect(findCard(lib, card.meta.id).meta.skills).toEqual(["other"]);
   });
 
@@ -53,10 +53,10 @@ describe("editing a source", () => {
     const fact = writeNewCard(lib, { kind: "card", item: meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
     const both = writeNewCard(lib, { kind: "card", item: meta.id, skills: ["learning", "teaching"], topics: [], content_type: "fact", question: "Q2?", answer: "A", rubric: [] });
     const before = itemCardSkills(lib, meta.id);
-    await setItemSkills(lib, meta.id, ["learning"]);
-    await setItemSkills(lib, meta.id, ["learning", "teaching"], before);
+    await fileItemSkills(lib, meta.id, ["learning"]);
+    await fileItemSkills(lib, meta.id, ["learning", "teaching"], before);
     expect(findCard(lib, fact.meta.id).meta.skills).toEqual(["learning"]);
     expect(findCard(lib, both.meta.id).meta.skills).toEqual(["learning", "teaching"]);
-    expect(setItemSkills(lib, meta.id, ["learning"], { [fact.meta.id]: ["nope"] })).rejects.toThrow('unknown skill "nope"');
+    expect(fileItemSkills(lib, meta.id, ["learning"], { [fact.meta.id]: ["nope"] })).rejects.toThrow('unknown skill "nope"');
   });
 });

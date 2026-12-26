@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft } from "./icons";
 import { Grow } from "./Grow";
 import { escTaken, Hint } from "./Hint";
 import { is, label, useKeymap } from "./keys";
-import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type Skill } from "./ore";
-import { errorText, kept, useFocusWhileMounted } from "./util";
+import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type ReviewEntry, type Skill } from "./ore";
+import { store } from "./store";
+import { errorText, kept, useFocusWhileMounted, useLibraryChanges } from "./util";
 import { passageText } from "./text";
 import { Formulas } from "./ExerciseText";
 import { Working } from "./Working";
@@ -256,9 +257,10 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
                 </li>
               ))}
             </ul>
+            {/* Under the lines it means, in the note's pane, not under what he wrote (F2302). */}
+            <p className="quiet part-verdict">{r.left_out.length ? `${r.ai ? "The AI" : "You"} marked ${r.left_out.length === 1 ? "this line" : "these lines"} as left out.` : r.ai ? "Nothing central left out." : "Nothing left out."}</p>
           </div>
         </div>
-        <p className="quiet part-verdict">{r.left_out.length ? `${r.ai ? "The AI" : "You"} marked ${r.left_out.length === 1 ? "this line" : "these lines"} as left out.` : r.ai ? "Nothing central left out." : "Nothing left out."}</p>
         <div className="part-acts">
           {addButton}
           {r.left_out.length ? (
@@ -359,6 +361,21 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
 }) {
   const first = useRef<HTMLButtonElement>(null);
   useFocusWhileMounted(first);
+  // Review is offered once something is known to be due: with nothing due it opened "All caught up" (F2300). Counted as
+  // a review of this skill alone counts it, with no daily limit on new exercises.
+  const [due, setDue] = useState(0);
+  const reads = useRef(store.reader()).current;
+  const changes = useLibraryChanges(); // a review done from here
+  useEffect(() => {
+    const read = reads.begin(["today"]);
+    ore<ReviewEntry[]>("due", "--review", opt("skill", skill.id)).then((q) => read.lands() && setDue(q.length), () => {});
+    return () => void reads.begin([]);
+  }, [skill.id, changes]);
+  // Review comes or goes above Back: the first choice takes the keys that Back had as the only one, or Review as it went.
+  useLayoutEffect(() => {
+    const at = document.activeElement, top = first.current;
+    if (at === document.body || (due && at && at === top?.nextElementSibling && !at.nextElementSibling)) top?.focus();
+  }, [due > 0]);
   const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   const did = [
     ...(run.recalled.length ? [`Recalled ${list([...new Set(run.recalled)])} from memory, then compared with your note`] : ten ? [] : ["Nothing recalled this time. Your note is as you left it."]),
@@ -371,7 +388,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
   const choices = [
     onDig && skill.goal && { label: "Dig: write the whole skill from memory", why: "Against your goal. The AI marks which ideas came and asks about the rest. Never a grade.", go: onDig },
     readNext && { label: `Read next: ${readNext.title}`, why: [readNext.status === "reading" ? "Reading" : "Not started", readNext.author].filter(Boolean).join(" · "), go: () => onOpenSource(readNext.id) },
-    onReview && { label: `Review only ${skill.name}’s exercises`, why: run.missed.length ? "What you left out comes back best tested, not reread." : "Its exercises that are due.", go: onReview },
+    onReview && due > 0 && { label: `Review only ${skill.name}’s exercises`, why: `${run.missed.length ? "What you left out comes back best tested, not reread. · " : ""}${due} due now`, go: onReview },
     { label: "Back to the note", why: "", go: onClose },
   ].filter((c): c is { label: string; why: string; go: () => void } => !!c);
   useEffect(() => {

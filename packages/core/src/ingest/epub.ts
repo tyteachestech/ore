@@ -79,7 +79,7 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
   let note = target.textContent?.trim() && !/^(?:A|SPAN|SUP)$/.test(target.tagName) ? target : target.closest("p, li, div, aside, blockquote, dd");
   // A heading is a chapter's title, linked back from its contents page, never a note.
   if (!note || note.tagName === "BODY" || note.closest("h1, h2, h3, h4, h5, h6") || note.querySelector("h1, h2, h3, h4, h5, h6")) return undefined;
-  const into = (b: Element, file: string | undefined): boolean => {
+  const into = (file: string | undefined): boolean => {
     try {
       return (file ? posix.normalize(posix.join(posix.dirname(at), decodeURIComponent(file))) : at) === from;
     } catch {
@@ -88,7 +88,7 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
   };
   const back = (b: Element) => {
     const [file, id] = (b.getAttribute("href") ?? "").split("#");
-    if (!id || !into(b, file)) return false;
+    if (!id || !into(file)) return false;
     try {
       return ids.has(decodeURIComponent(id));
     } catch {
@@ -107,7 +107,7 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
   }
   // One note per block: a block with the labels of several notes (links back into the text) is a run of notes.
   // Numbered labels only: a lettered link in a note is as often a pointer to another note ("as note [A]").
-  const labels = Array.from(note.querySelectorAll("a[href*='#']")).filter((b) => into(b, (b.getAttribute("href") ?? "").split("#")[0]) && MARK.test(b.textContent?.trim().replace(/[.)]$/, "") ?? ""));
+  const labels = Array.from(note.querySelectorAll("a[href*='#']")).filter((b) => into((b.getAttribute("href") ?? "").split("#")[0]) && MARK.test(b.textContent?.trim().replace(/[.)]$/, "") ?? ""));
   if (labels.length > 1) return undefined;
   // A label set in a paragraph of its own, its words in the next: nothing to take.
   const words = (note.textContent ?? "").replace(backs.map((b) => b.textContent ?? "").join(""), "");

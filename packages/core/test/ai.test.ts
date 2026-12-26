@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, chmodSync, mkdtempSync, readFileSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -30,14 +30,17 @@ import { setItemArchived } from "../src/items.ts";
 import { createItem, findItem, keepPreviewVersion, markOpened, setItemStatus, setPrequestionAttempt, updateItemMeta, updatePrequestion } from "../src/items.ts";
 import { restoreFeed, unkeepPost } from "../src/feeds.ts";
 import { appendNote, setChapterRecall, setNotes, setRecall } from "../src/notes.ts";
-import { acceptSuggestedSkill, addSkill, archiveSkill, dismissSuggestedSkill, loadSkills, setItemSkills, undoSuggestedSkill } from "../src/skills.ts";
+import { acceptSuggestedSkill, addSkill, archiveSkill, dismissSuggestedSkill, loadSkills, fileItemSkills, undoSuggestedSkill } from "../src/skills.ts";
 import { readTopic } from "../src/topics.ts";
 import { tempLibrary } from "./helpers.ts";
 import { usageSummary } from "../src/usage.ts";
 import { paths } from "../src/library.ts";
 
-// A fake `claude` on PATH that replays canned structured outputs in order.
+// A fake `claude` on PATH that replays canned structured outputs in order. The second look at enrich's drafts is
+// answered apart, from `secondLook`: nothing to fix unless a test says so.
 let binDir = "";
+const lookedAt = () => (existsSync(join(binDir, "looks.jsonl")) ? readFileSync(join(binDir, "looks.jsonl"), "utf8") : "");
+const secondLook = (output: unknown) => writeFileSync(join(binDir, "look.json"), JSON.stringify(output));
 const savedPath = process.env.PATH;
 function fakeClaude(outputs: unknown[], denied: string[] = []) {
   const queue = join(binDir, "queue.json");
@@ -46,6 +49,11 @@ function fakeClaude(outputs: unknown[], denied: string[] = []) {
   const script = `#!/usr/bin/env bun
 const fs = require("fs");
 const dir = ${JSON.stringify(binDir)};
+if (process.argv.some((a) => a.includes("exercises another writer drafted"))) {
+  fs.appendFileSync(dir + "/looks.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
+  process.stdout.write(JSON.stringify({ type: "result", is_error: false, structured_output: fs.existsSync(dir + "/look.json") ? JSON.parse(fs.readFileSync(dir + "/look.json", "utf8")) : { drafts: (process.argv.join().match(/"n":/g) ?? []).map((_, i) => ({ n: i + 1, problem: "", fix: null })) }, modelUsage: { "claude-look-1": { outputTokens: 5 } } }));
+  process.exit(0);
+}
 const n = Number(fs.readFileSync(dir + "/count", "utf8"));
 fs.writeFileSync(dir + "/count", String(n + 1));
 fs.appendFileSync(dir + "/args.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
@@ -460,6 +468,39 @@ describe("AI adapter", () => {
     expect(calls()).toBe(1);
   });
 
+  // The writer is told to ask for every key point it lists and still slips (F2310): the second look puts it right.
+  test("a second look fixes a draft that fails, and leaves the rest, a fix it can't keep, and every draft when it fails, as written", async () => {
+    const draft = (n: number, annotation: string) => ({ annotation, from_notes: false, prequestion: null, kind: "prompt", content_type: "concept", question: `Why does ${n} differ?`, answer: `Because ${n}.`, rubric: ["First reason", "An unasked example"], topics: ["agents"] });
+    const fix = (question: string, rubric: string[]) => ({ question, answer: "A better answer.", rubric });
+    const drafted = async (look: unknown) => {
+      const lib = await tempLibrary();
+      const { item } = await addSnippet(lib, { text: "Agents direct their own tool use. Workflows follow fixed paths. Keep it simple." });
+      const it = findItem(lib, item.meta.id);
+      const ids = ["Agents direct their own tool use.", "Workflows follow fixed paths.", "Keep it simple."].map((exact) => addHighlight(it, { exact, intent: "card" }).id);
+      fakeClaude([{ prequestions: ["What do agents direct?", "What do workflows follow?"], skills: ["ai"], suggested_skill: null, topics: [{ slug: "agents", name: "Agents", summary: "s" }], drafts: ids.map((id, i) => draft(i + 1, id)) }]);
+      secondLook(look);
+      await enrichItem(lib, item.meta.id);
+      return ids.map((id) => listCards(lib).find((c) => c.meta.annotation === id)!);
+    };
+    const [a, b, c] = await drafted({ drafts: [
+      { n: 1, problem: "asks for an example", fix: fix("Why, and by what two steps, does 1 differ?", ["Step one", "Step two"]) },
+      { n: 2, problem: "", fix: null },
+      { n: 3, problem: "asks for an example", fix: fix("Why does it differ?", ["Only one point"]) }, // a prompt needs 2 to 4
+    ] });
+    expect(a!.question).toBe("Why, and by what two steps, does 1 differ?");
+    expect(a!.rubric).toEqual(["Step one", "Step two"]);
+    expect(a!.meta.ai).toEqual({ vendor: "claude", model: "claude-look-1", prompt_version: "enrich-check@2" }); // who wrote what he reads
+    expect(b!.question).toBe("Why does 2 differ?");
+    expect(b!.meta.ai).toMatchObject({ prompt_version: "enrich@17" });
+    expect(c!.rubric).toEqual(["First reason", "An unasked example"]);
+    expect(lookedAt()).toContain("An unasked example"); // it was shown the drafts, and what each must keep covering
+    expect(lookedAt()).toContain("key_point");
+    for (const card of await drafted({ nonsense: true })) expect(card.meta.ai).toMatchObject({ prompt_version: "enrich@17" });
+    // Numbered from 0, a fix would land on the wrong exercise: the whole look is dropped.
+    const [first] = await drafted({ drafts: [0, 1, 2].map((n) => ({ n, problem: "p", fix: fix(`Fixed ${n}?`, ["One", "Two"]) })) });
+    expect(first!.question).toBe("Why does 1 differ?");
+  });
+
   // Real-use round 19: a table exercise made while "Writing prequestions…" still showed kept `skills: []` for good,
   // so it was reviewed under no skill and missing from the skill's Exercises.
   test("an exercise made before the source was classified joins the skills the first enrich gives its source", async () => {
@@ -486,6 +527,7 @@ describe("AI adapter", () => {
     expect(r.cards.map((c) => [c.kind, c.annotation])).toEqual([["prompt", t.id]]);
     expect(readFileSync(join(binDir, "args.jsonl"), "utf8")).toContain("Hooked people; the rewind ran long.");
     expect(pendingHighlights(findItem(lib, item.meta.id), listCards(lib))).toEqual([]);
+    expect(lookedAt()).toBe(""); // his own words: the second look has only the source to judge them by
   });
 
   test("the mole's line on a use, written while its exercise is drafted, doesn't throw the exercise away", async () => {
@@ -690,6 +732,7 @@ describe("AI adapter", () => {
     expect(c!.meta.annotation).toBe(p.id);
     expect(c!.meta.evidence!.map((e) => e.exact)).toEqual(["The first reason is security.", "The second reason is modularity."]);
     expect(text.slice(c!.meta.evidence![1]!.start, c!.meta.evidence![1]!.end)).toBe("The second reason is modularity.");
+    expect(lookedAt()).toBe(""); // his own words: the second look has only the source to judge them by
   });
 
   test("one combined passage sends the requested answer, without turning a plan into an answer or adding a second exercise", async () => {
@@ -899,7 +942,7 @@ describe("AI adapter", () => {
     // Filed elsewhere since the accept: the skill stays for that; only what the accept filed comes off.
     const again = await acceptSuggestedSkill(lib, item.meta.id);
     const other = (await addSnippet(lib, { text: "Budgets plan spending." })).item;
-    await setItemSkills(lib, other.meta.id, ["personal-finance"]);
+    await fileItemSkills(lib, other.meta.id, ["personal-finance"]);
     await undoSuggestedSkill(lib, item.meta.id, again.undo);
     expect(findItem(lib, item.meta.id).meta.skills).toEqual([]);
     expect(loadSkills(lib).skills.some((k) => k.id === "personal-finance")).toBe(true);
@@ -951,6 +994,8 @@ describe("AI adapter", () => {
     expect(findItem(lib, id).meta.notes_drafted).toBe(sha256(changed.text));
     expect(pendingItems(lib)).toEqual([]);
     expect(calls()).toBe(2);
+    expect(lookedAt()).toContain("Apply it");
+    expect(lookedAt()).not.toContain("with a metaphor"); // his own words: the second look has only the source to judge them by
   });
 
   test("enrich rejects from_notes drafts when no notes were sent, and a third draft per highlight", async () => {
