@@ -46,10 +46,11 @@ import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
 import { comingBackHome, EmptyStart, Home } from "./Home";
 import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
-import { closeFeedPost } from "./feed-actions";
+import { closeFeedPost, dropFeedPost, openFeedPost } from "./feed-actions";
 import { Exercises } from "./Exercises";
 import { asksWhat, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { Review } from "./Review";
+import type { KeepGoing } from "./review-session";
 import { useAskChats } from "./Ask";
 import { useToast } from "./Toast";
 import { courseGroups, lineAfter, lineKey, type Line } from "./lines";
@@ -837,12 +838,12 @@ export function App() {
     if (opening.current?.url === post.url && opening.current.from === from) return;
     const ask = (opening.current = { url: post.url, from });
     try {
-      const r = await ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url);
+      const r = await openFeedPost(() => ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url));
       // He went elsewhere, or opened another post, while it loaded: it never opens over that, and its preview goes.
       const mine = opening.current === ask;
       if (mine) opening.current = null;
       // (Unless he has asked for this same post again: that ask opens this preview.)
-      if (viewRef.current !== from || !mine) return void (r.preview && opening.current?.url !== post.url && ore("feed", "close", r.id).catch(() => {}));
+      if (viewRef.current !== from || !mine) return void (r.preview && opening.current?.url !== post.url && dropFeedPost(previews.current, r.id, ore));
       if (r.preview) previews.current.set(r.id, r.title);
       // The post beside the list gives way to this one: if it holds the keys, the list takes them until this one
       // shows, as when J is pressed in the post itself (`onStep`). A post that showed after J was pressed in the
@@ -917,9 +918,8 @@ export function App() {
   }, [skills, skillsLoading, startReview]);
 
   const endReview = useCallback(
-    (again?: boolean) => {
-      // Keep going after Review this source stays on that source.
-      setReviewing((r) => (again ? { pick: null, source: r?.source, run: (r?.run ?? 0) + 1 } : null));
+    (again?: KeepGoing) => {
+      setReviewing((r) => (again ? { ...again, run: (r?.run ?? 0) + 1 } : null));
       if (!again && beforeReview.current) setOpenId(beforeReview.current);
       // Given back: a Feed post it held aside closes as usual from here on.
       if (!again) beforeReview.current = null;
@@ -1012,6 +1012,8 @@ export function App() {
   const sideShown = notesOpen && !tutorDocked;
   // A post read beside the Feed folds the sidebar away, so the list and the post share the window (D289).
   const feedSplit = !PHONE && !!openId && place === "feed" && feedPost?.id === openId;
+  // With the note open too, in a narrow window the list gives way as the sidebar does: the post had no width left.
+  const feedAway = narrow && (sideShown || tutorDocked);
   const autoHide = feedSplit || (!!openId && (sideShown || tutorDocked) && narrow);
   const [showAnyway, setShowAnyway] = useState(false);
   const [newSkill, setNewSkill] = useState(0);
@@ -2413,7 +2415,7 @@ export function App() {
             the posts read meanwhile stay (D289). */}
         <Box on={onFeed || feedSplit} className={feedSplit ? "feed-split" : "contents"}>
         {(onFeed || feedSplit) && (
-          <div className={feedSplit ? "feed-col" : "contents"}>
+          <div className={feedSplit ? `feed-col${feedAway ? " away" : ""}` : "contents"}>
             <Boundary onBack={goHome}>
               <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost.url : null} stepOut={feedStep} checkOut={feedCheck} />
             </Boundary>

@@ -458,6 +458,18 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
     await page.keyboard.press("k");
     await until("K in the post opens the one before", async () => (await open.innerText().catch(() => "")).includes(titles[0]!));
     await until("a post read meanwhile stays in the list", async () => (await page.locator(".feed-col .row.post").filter({ hasText: titles[1] }).count()) === 1);
+    // In a small window with the note open the list gives way: the post had 0 px at 720 (F2430).
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 720, height: size.height });
+    const text = () => page.locator(".feed-read .doc").evaluate((e) => e.getBoundingClientRect().width).catch(() => 0);
+    await until("the post keeps a readable width beside its note", async () => (await page.locator(".mynotes").count()) === 1 && (await text()) > 240);
+    const reading = (t: string) => until(`${t} has the keys`, () => page.evaluate((t) => document.activeElement?.getAttribute("aria-label") === t, t));
+    await reading(titles[0]!);
+    await page.keyboard.press("j");
+    await reading(titles[1]!);
+    await page.keyboard.press("k");
+    await reading(titles[0]!);
+    await page.setViewportSize(size);
     await page.keyboard.press("Escape");
     await until("Esc gives the whole list back", async () => (await page.locator(".feed-split").count()) === 0 && (await page.locator(".feed-list").count()) === 1);
   } finally {

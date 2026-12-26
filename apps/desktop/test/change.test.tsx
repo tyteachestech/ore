@@ -292,7 +292,8 @@ test("a long step's toast: a quieter line under its words and the bar under both
 test("a toast given new words while it sinks away stays up with them", async () => {
   // The fade's end is held here, so the new words land inside it.
   const fades: { end: () => void }[] = [];
-  const proto = w.HTMLElement.prototype as unknown as { animate?: unknown };
+  // On Element, where it lives: put back on HTMLElement, it stayed there and hid the end screen tests' own.
+  const proto = w.Element.prototype as unknown as { animate?: unknown };
   const was = proto.animate;
   proto.animate = () => {
     const fade = { onfinish: null as null | (() => void), cancel() { fade.onfinish = null; }, end: () => fade.onfinish?.() };

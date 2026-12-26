@@ -18,9 +18,13 @@ const staleIfGone = (e: unknown): never => {
 /** One card adds at most this much active time (D60, as in core). */
 const ACTIVE_CAP_MS = 3 * 60_000;
 
+/** Keep going reviews every skill, since the button shows for any exercise due. After Review this source it stays on
+ *  that source while it has exercises left; staying on one just finished only said nothing was due. */
+export type KeepGoing = { pick: null; source?: string };
+
 /** The session receipt, and today before and after it (for the ring and level-ups). `dig`: a skill ready to be
  *  explained whole (D325), offered once on the end screen; null when none. */
-export type End = { session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
+export type End = { /** What Keep going opens. */ again: KeepGoing; session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
 
 /** A rating as he gave it: the exercise, his answer and how sure he was, and the AI's grade if it gave one (D21). */
 export type Answer = {
@@ -569,7 +573,7 @@ export class ReviewSession<S> {
       rememberToday(today);
       // Left after midnight: the ring is the new day's, which this session added only what it rated since to.
       if (this.dayTurned()) this.newDay(today, Math.min(this.turnedMs, today.active_ms));
-      this.end = { session: receipt, today, before: this.before, dig: await dig, turned: this.turned };
+      this.end = { again: { pick: null, source: this.queue?.length && !this.practising ? source : undefined }, session: receipt, today, before: this.before, dig: await dig, turned: this.turned };
       this.changed();
     } catch (e) {
       // The end itself wasn't written: his ratings and minutes are, and Try again ends this same session, so it
@@ -610,7 +614,7 @@ export class ReviewSession<S> {
       const args = [
         card.id,
         opt("rating", String(rating)),
-        opt("confidence", String(a.conf ?? 2)),
+        ...(a.conf ? [opt("confidence", String(a.conf))] : []),
         ...(a.answer.trim() ? [opt("answer", a.answer)] : []),
         // The AI's rating goes with its stamp or not at all (D21; the CLI refuses one without the other).
         ...(a.grade?.ai ? [opt("ai-rating", String(a.grade.rating)), opt("ai-by", `${a.grade.ai.vendor} ${a.grade.ai.model} ${a.grade.ai.prompt_version}`)] : []),

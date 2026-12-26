@@ -112,7 +112,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   const [busy, setBusy] = useState(false);
   const [pointsError, setPointsError] = useState<string | null>(null);
   const [checking, setChecking] = useState<Set<number>>(new Set());
-  const [checkError, setCheckError] = useState<string | null>(null);
+  /** Why a question's check failed, by question: one that fails after he has moved on is not the next one's. */
+  const [checkErrors, setCheckErrors] = useState<Record<number, string>>({});
   const [feedback, setFeedback] = useState<Feedback | string | null>(null); // a string is an error
   const feedbackRun = useRef<Promise<unknown> | null>(null);
   /** His recall is saved and wants feedback, which starts on the closing card: it reads the quiz's answers too, and
@@ -162,11 +163,11 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
 
   // Once a question is checked and its key points exist, the AI marks what the answer covered.
   const runCheck = (i: number) => {
-    setCheckError(null);
+    setCheckErrors(({ [i]: _, ...others }) => others);
     setChecking((s) => new Set(s).add(i));
     ore<Prequestion>("check", doc.id, String(i + 1)).then(
       (p) => setQs((cur) => cur.map((x, j) => (j === i ? { ...x, check: p.check } : x))),
-      (e) => setCheckError(errorText(e)),
+      (e) => setCheckErrors((all) => ({ ...all, [i]: errorText(e) })),
     ).finally(() => setChecking((s) => (s.delete(i), new Set(s))));
   };
   useEffect(() => {
@@ -310,7 +311,10 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
       if (conf[qi] && !noIdea) args.push(opt("confidence", String(conf[qi])));
       const p = await ore<Prequestion>(...args);
       setQs((cur) => cur.map((x, j) => (j === qi ? { ...x, after: p.after, confidence: p.confidence, check: p.check } : x)));
-      if (noIdea) setAnswers((v) => v.map((x, j) => (j === qi ? "no idea" : x)));
+      if (noIdea) {
+        setAnswers((v) => v.map((x, j) => (j === qi ? "no idea" : x)));
+        setConf((v) => v.map((x, j) => (j === qi ? undefined : x))); // saved with none: he wasn't sure of an answer he didn't give
+      }
       setChecked((v) => v.map((x, j) => (j === qi ? true : x)));
     } catch (e) {
       notify(errorText(e), "error");
@@ -320,10 +324,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     }
   }
 
-  function next() {
-    setCheckError(null);
-    setStep(step + 1);
-  }
+  const next = () => setStep(step + 1);
 
   // Its step goes on the history only after the write and the moment (App's onDone): ⌘Z meanwhile waits for it
   // (F481), so it takes back the finish, not the step before it.
@@ -489,7 +490,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   const got = cov?.filter(Boolean).length ?? 0;
   const verdict = !cov ? null : got === cov.length ? "yes" : got > 0 ? "part" : "no";
   // The AI step failed (its error shows below): stop saying it is still working.
-  const why = q?.points ? checkError : pointsError;
+  const why = q?.points ? checkErrors[qi] : pointsError;
   const failed = !verdict && !!why;
   // Still waiting on the AI: the badge spins, and past 5 s it says how long this takes.
   const waiting = isChecked && !verdict && !failed;

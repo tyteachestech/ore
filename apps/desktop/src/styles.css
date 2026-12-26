@@ -2603,8 +2603,6 @@ button.home-plan:hover { color: var(--text); }
 .phone .review-body > .err .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 .review-q { font-family: var(--round); margin: 0; font-size: 24px; line-height: 1.35; font-weight: 650; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .review-card .quiz-answer { min-height: 160px; }
-.quiz-label.ask { color: var(--c-orange); animation: nudge var(--t-4) ease-out; }
-@keyframes nudge { 0%, 100% { transform: none; } 30% { transform: translateX(-3px); } 70% { transform: translateX(3px); } }
 .review-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 18px; }
 .review-foot.center { justify-content: center; }
 .review .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
@@ -4005,6 +4003,8 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .feed-col .row.post .kind { grid-area: kind; max-width: none; font-size: 12px; }
 .feed-col .row.post .when { grid-area: when; width: auto; }
 .feed-col .row.post .more { grid-area: more; }
+.feed-split { position: relative; }
+.feed-col.away { position: absolute; inset-block: 0; visibility: hidden; } /* laid out still, so it keeps its place in view */
 @media (max-width: 1000px) { .feed-col { width: 260px; } }
 .row.post.open { background: var(--bg-active); }
 .row.post.open .title { color: var(--text); }
