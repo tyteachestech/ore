@@ -293,7 +293,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       ...told,
       plain_cap: cap,
     },
-    check: (d) => {
+    check: (d, _web, attempt) => {
       if (d.prequestions.some(placeholder)) return "Read the source and return real prequestions, without placeholders.";
       if (notes === null && d.drafts.some((x) => x.from_notes)) return "from_notes drafts are only allowed when `notes` is given";
       if (d.drafts.some((x) => x.from_notes && x.annotation !== null)) return "from_notes drafts must have annotation null";
@@ -328,7 +328,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       if (strayQ.length) return `question_matches reference ids not in open_questions: ${strayQ.map((m) => m.question).join(", ")}`;
       const unknown = d.skills.filter((s) => !skills.some((k) => k.id === s));
       if (unknown.length) return `unknown skill ids: ${unknown.join(", ")}`;
-      if (!d.skills.length && !d.suggested_skill && !item.meta.skills.length) return "no skills and no suggested_skill: suggest the skill this document belongs to";
+      // Asked for once: a source no skill fits (a two-line note) keeps its questions and waits under No skill.
+      if (attempt === 1 && !d.skills.length && !d.suggested_skill && !item.meta.skills.length) return "no skills and no suggested_skill: suggest the skill this document belongs to";
       return null;
     },
   });

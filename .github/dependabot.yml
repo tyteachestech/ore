@@ -8,11 +8,21 @@ updates:
     schedule: { interval: weekly }
     groups:
       minor-and-patch: { update-types: [minor, patch] }
+    # Held, so a red weekly PR means something new. When one is freed, drop its line here in the same PR.
+    ignore:
+      - { dependency-name: ts-fsrs } # one FSRS, pinned; its new major changes intervals (19 checks fail)
+      - { dependency-name: "@open-spaced-repetition/binding" } # moves with ts-fsrs
+      - { dependency-name: "@milkdown/kit" } # 7.25 and 7.26 write `* a` for a note's `- a`
+      - { dependency-name: "@types/bun" } # the Bun on Tyler's Mac, .bun-version and the cloud image move together
+      - { dependency-name: "@tauri-apps/*" } # moves with the Rust crates, checked on the Mac
+      - { dependency-name: react-zoom-pan-pinch, update-types: ["version-update:semver-major"] } # 4 breaks figure and page zoom
   - package-ecosystem: cargo
     directories: [/apps/desktop/src-tauri, /apps/phone/src-tauri]
     schedule: { interval: weekly }
     groups:
       minor-and-patch: { update-types: [minor, patch] }
+    ignore:
+      - { dependency-name: ureq, update-types: ["version-update:semver-major"] } # 3 is a new API; the phone's build fails
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
@@ -21,6 +31,8 @@ updates:
   - package-ecosystem: docker
     directory: /packages/cloud/deploy
     schedule: { interval: weekly }
+    ignore:
+      - { dependency-name: oven/bun } # with .bun-version and his Mac
   - package-ecosystem: docker-compose
     directory: /packages/cloud/deploy
     schedule: { interval: weekly }

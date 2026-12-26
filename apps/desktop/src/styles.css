@@ -2209,7 +2209,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-points li { display: flex; align-items: flex-start; gap: 4px; border-radius: 8px; }
 .quiz-points li.on { background: color-mix(in srgb, var(--c-orange) 12%, transparent); }
 .quiz-mark { width: 28px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
-.quiz-mark:hover, .quiz-mark:focus-visible { background: var(--bg-hover); }
+button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-hover); }
 .quiz-points .got .quiz-mark { color: var(--c-green); }
 .quiz-points .missed .quiz-mark { color: var(--c-orange); }
 .quiz-mark.wait::after { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--bg-active); }
@@ -3824,7 +3824,10 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .preq-head, .phone .front-head { min-height: 44px; }
 /* A key point ticks from anywhere on its row, as a Reminders row does, not only from its 28pt circle. */
 .phone .quiz-points li { position: relative; min-height: 44px; align-items: center; }
-.phone .quiz-points .quiz-mark::before { content: ""; position: absolute; inset: 0; }
+.phone .quiz-points button.quiz-mark::before { content: ""; position: absolute; inset: 0; }
+.phone .quiz-points span.quiz-mark + button.quiz-point { min-height: 44px; }
+.phone .quiz-stepper button { width: 44px; height: 44px; }
+.quiz-passage { margin: 12px 0 0; line-height: 1.5; }
 /* A long title stops at four lines, as Books does; a tap on it shows the rest (the Sources row cuts it too). */
 .phone :is(.doc-head, .doc-opening) h1 { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 26px; }
 .phone .doc-head h1.whole { -webkit-line-clamp: unset; }

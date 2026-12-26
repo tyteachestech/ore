@@ -14,6 +14,7 @@ import { alonePlugin } from "./alone";
 import { blockSelPlugin } from "./blocksel";
 import { tickedPlugin } from "./ticked";
 import { dragSelPlugin } from "./dragsel";
+import { focusSelectionPlugin } from "./focus-selection";
 import { htmlBreakSchema, remarkBreaks, tablePlugin, tableView } from "./tables";
 import { mathBlockSchema, mathInlineSchema, mathRule, remarkNoteMath } from "./math";
 import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, plainPasteKey, tickAsTyped, trapTab } from "./notion";
@@ -48,6 +49,7 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     // Before the keymaps, so selected blocks get their keys first.
     .use(blockSelPlugin)
     .use(dragSelPlugin)
+    .use(focusSelectionPlugin)
     .use(tickedPlugin)
     .use(tablePlugin)
     .use(foldPlugin)

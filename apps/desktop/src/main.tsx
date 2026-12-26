@@ -3,6 +3,7 @@ import "./phone/env";
 import { useDismissableLayerSurface } from "@radix-ui/react-dismissable-layer";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { StrictMode, useEffect } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { PHONE } from "./ore";
@@ -44,7 +45,9 @@ const startOver = () => {
 const quiz = !PHONE && getCurrentWindow().label === "quiz";
 document.documentElement.classList.toggle("quiz-window", quiz);
 
-createRoot(document.getElementById("root")!).render(
+// Drawn with its effects run: left for later, the keys were listened for up to 0.4 s after the window showed, and the
+// first one he pressed was lost (F2443).
+flushSync(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <PopoverSurface />
     <HintProvider>
@@ -53,4 +56,4 @@ createRoot(document.getElementById("root")!).render(
       </Boundary>
     </HintProvider>
   </StrictMode>,
-);
+));

@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { syncIndex, withIndex } from "../src/db";
 import { cachedCatalog, sourceCatalog } from "../src/catalog";
 import { readProbe } from "./helpers/read-probe";
 import { paths } from "../src/library";
+import { retrieve } from "../src/ai/ask";
 import { dueQueue } from "../src/study";
 import { addHighlight } from "../src/annotations";
 import { createItem, setItemArchived } from "../src/items";
@@ -159,4 +160,22 @@ test("F2222: a folder deleted by another process during a list walk is not kept 
     const result = done;
   `);
   expect(cachedCatalog(lib)?.map((r) => r.meta.title)).toEqual(["Stays"]);
+});
+
+test("F2377: a source whose folder was copied beside itself is found once, and read once by Ask your library", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Quagga", body: "A zebra with fewer stripes." });
+  writeFileSync(join(a.dir, "notes.md"), "Quagga stripes fade toward the tail.");
+  const copy = join(dirname(a.dir), `copy-${basename(a.dir)}`);
+  cpSync(a.dir, copy, { recursive: true });
+  expect(search(lib, "zebra").map((h) => h.ref)).toEqual([a.meta.id]);
+  expect(retrieve(lib, "zebra stripes").map((p) => [p.item, p.from])).toEqual([[a.meta.id, undefined], [a.meta.id, "note"]]);
+  // A copy that reads differently has words of its own to find: both are listed.
+  const lib2 = await tempLibrary();
+  const b = await createItem(lib2, { type: "markdown", title: "Quagga", body: "A zebra with fewer stripes." });
+  const other = join(dirname(b.dir), `copy-${basename(b.dir)}`);
+  cpSync(b.dir, other, { recursive: true });
+  writeFileSync(join(other, "doc.md"), readFileSync(join(other, "doc.md"), "utf8").replace("A zebra with fewer stripes.", "Written in C++, this zebra."));
+  expect(search(lib2, "zebra")).toHaveLength(2);
+  expect(search(lib2, "c++").map((h) => h.snippet)).toEqual([expect.stringContaining("Written in")]);
 });

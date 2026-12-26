@@ -840,6 +840,41 @@ journey("note block selection: Esc selects a block, ⇧↓ takes in the list, th
   await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
 });
 
+journey("note: words selected, or a caret clicked, just as it takes focus stay when Ore is busy (F2261)", async (page) => {
+  await openSource(page, TESTING);
+  const line = page.locator(".note-editor p", { hasText: "learning event" });
+  await line.waitFor();
+  await loaded(page);
+  // `to`: how far past the words' start he selects, or 0 for a click after the first word.
+  const late = (to: number) => line.evaluate(async (el, to) => {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let n = w.nextNode() as Text;
+    while (!n.data.includes("learning event")) n = w.nextNode() as Text;
+    const i = n.data.indexOf("learning event");
+    const at = getSelection()!;
+    const note = el.closest<HTMLElement>(".ProseMirror")!;
+    note.blur();
+    await new Promise((r) => setTimeout(r, 100));
+    // Due with the editor's own timer after focus, and first: the page is busy until both are late.
+    setTimeout(() => {
+      if (to) return at.setBaseAndExtent(n, i, n, i + to);
+      el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      at.collapse(n, i + 8);
+      el.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    }, 20);
+    note.focus();
+    at.collapse(n, i);
+    await new Promise((r) => setTimeout(r, 5));
+    for (const end = performance.now() + 40; performance.now() < end; );
+    await new Promise((r) => setTimeout(r, 100));
+    return [String(at), at.focusOffset - i] as const;
+  }, to);
+  const [words] = await late(14);
+  if (words !== "learning event") throw new Error(`selected ${JSON.stringify(words)}, not the words he picked`);
+  const [, caret] = await late(0);
+  if (caret !== 8) throw new Error(`the caret he clicked after "learning" is ${caret} letters in`);
+});
+
 journey("note format bar: select words, highlight them blue from the bar, and it is still there after a reload", async (page) => {
   await openSource(page, TESTING);
   await page.locator(".note-editor p", { hasText: "learning event" }).waitFor();

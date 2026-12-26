@@ -4,6 +4,7 @@ import { z } from "zod";
 import { locate } from "../anchoring.ts";
 import { readAnnotations } from "../annotations.ts";
 import { withIndex, type LibraryIndex } from "../db.ts";
+import { bookText } from "../ingest/front-matter.ts";
 import { findItem } from "../items.ts";
 import type { Library } from "../library.ts";
 import { readNotes, skillNotesPath } from "../notes.ts";
@@ -95,7 +96,11 @@ function notePassages(lib: Library, terms: string[], only: string[] | undefined,
       }
       const item = findItem(lib, r.item!);
       const base = { item: item.meta.id, title: item.meta.title, archived: !!item.meta.archived_at };
-      if (r.kind === "notes") cut(readNotes(item), { ...base, from: "note" });
+      // Once each: a copied folder's note is in the index twice.
+      if (r.kind === "notes") {
+        if (!seen.has(item.meta.id)) cut(readNotes(item), { ...base, from: "note" });
+        seen.add(item.meta.id);
+      }
       // One highlight the index named, or every highlight of a source in `only`.
       else for (const h of readAnnotations(item)) {
         if ((r.ref && h.id !== r.ref) || seen.has(h.id)) continue;
@@ -182,7 +187,8 @@ function sourceCandidates(index: LibraryIndex, question: string, terms: string[]
 export function retrieve(lib: Library, question: string, max = PASSAGES, only?: string | string[], index?: LibraryIndex): Passage[] {
   const terms = queryTerms(question);
   if (!terms.length) return [];
-  const ids = only === undefined ? withIndex(lib, index, (idx) => sourceCandidates(idx, question, terms)) : [only].flat();
+  // Once each: a copied folder's source is in the index twice.
+  const ids = new Set(only === undefined ? withIndex(lib, index, (idx) => sourceCandidates(idx, question, terms)) : [only].flat());
   // Link targets and footnote marks aren't words he reads; a word in the title or heading counts as half a match.
   const tokens = (s: string) => wordsOf(s.replace(/\]\([^)]*\)|\[\^\d+\]/g, " "));
   const words = (s: string) => new Set(tokens(s));
@@ -190,10 +196,12 @@ export function retrieve(lib: Library, question: string, max = PASSAGES, only?: 
   for (const id of ids) {
     let item;
     try { item = findItem(lib, id); } catch { continue; } // gone since the index was built
-    for (const p of splitPassages(item.body)) {
+    // The publisher's pages speak about the book, not for it: a praise blurb was cited as what it says (F2364).
+    const [from, to] = item.meta.type === "epub" ? bookText(item.body) : [0, undefined];
+    for (const p of splitPassages(item.body.slice(from, to))) {
       const ts = tokens(p.text);
       const tf = new Map(terms.map((t) => [t, ts.filter((w) => w.startsWith(t)).length]));
-      cands.push({ ...p, id: "", item: item.meta.id, title: item.meta.title, tf, len: ts.length, around: words(`${item.meta.title} ${p.heading}`), note: p.text.startsWith("[^"), archived: !!item.meta.archived_at });
+      cands.push({ ...p, start: p.start + from, end: p.end + from, id: "", item: item.meta.id, title: item.meta.title, tf, len: ts.length, around: words(`${item.meta.title} ${p.heading}`), note: p.text.startsWith("[^"), archived: !!item.meta.archived_at });
     }
   }
   // What he wrote himself counts as his sources' text does (F1009): the title around it counts, "Your note" doesn't.
