@@ -510,12 +510,13 @@ img.thumb { filter: brightness(0.86); }
 }
 /* A popup or menu grows from what he pressed, or from the pointer on a right-click (D280; Radix gives
    the origin on the side it landed), and leaves quicker than it came. From the keyboard it appears and goes
-   at once (input-mode.ts sets data-keys). A submenu opens at hover speed, so it does not move.
+   at once (input-mode.ts sets data-keys). A submenu opens at hover speed, so it does not move;
+   the iPhone's long-press menu has its own (menu-grow).
    Every entrance gated on data-keys is a @starting-style, never an animation: a pointer press takes data-keys off,
    and an animation it was holding back would play then, on a thing long open (F-new-entrance-replays). */
 .popover[data-state] { transform-origin: var(--radix-popper-transform-origin); }
 .popover[data-state="open"] { transition: opacity var(--t-3) var(--ease-out), transform var(--t-3) var(--ease-out); }
-@starting-style { :root:not([data-keys]) .popover[data-state="open"]:not(.menu-sub) { opacity: 0; transform: scale(0.96); } }
+@starting-style { :root:not([data-keys]) .popover[data-state="open"]:not(.menu-sub, .phone .menu-list) { opacity: 0; transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { .popover[data-state] { transition: none !important; } }
 .popover.menu { width: 260px; border-radius: 10px; }
 .popover.menu [cmdk-list] { max-height: 240px; padding: 4px; }
