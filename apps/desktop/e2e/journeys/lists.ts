@@ -354,6 +354,16 @@ journey("pinned sources: one let go quickly lands where he let go, and the line 
     }, { x, moved: to.y + to.height / 2 + 8, up: low.y + low.height - 4 });
     await until("a flick lands where he let go", async () => (await pinned()) === [AGENTS, TESTING].join("|"));
     await until("nothing is carried any more", async () => (await page.locator(".row-drop, .row-ghost").count()) === 0);
+    // Given up just as fast: Esc before the drag's start is drawn.
+    await page.mouse.up();
+    await page.mouse.move(x, to.y + to.height / 2);
+    await page.mouse.down();
+    await page.evaluate(({ x, y }) => {
+      document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y, buttons: 1, bubbles: true, isPrimary: true, pointerId: 1 }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+    }, { x, y: to.y + to.height / 2 + 8 });
+    await page.waitForTimeout(100); // Long enough to be drawn, if it were carried.
+    if (await page.locator(".row-ghost").count()) throw new Error("Esc left the title carried");
   } finally {
     await page.mouse.up().catch(() => {});
     await settled(page).catch(() => {}); // A move still being written would pin it again after this.
