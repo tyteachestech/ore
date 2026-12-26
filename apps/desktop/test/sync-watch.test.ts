@@ -160,7 +160,7 @@ test("a late sign-in failure from the last account cannot undo a new sign-in (F1
   expect(JSON.parse(out)).toEqual({said: [], problem: ""});
 });
 
-test("a sync that is refused before it starts is said once, never taken for Ore Sync being off (F-new-stopped-sync-says-nothing)", async () => {
+test("a sync that is refused before it starts is said once, never taken for Ore Sync being off (F2479)", async () => {
   const script = `
     import { mock } from "bun:test";
     const said = [];

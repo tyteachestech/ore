@@ -440,8 +440,8 @@ test("a library restored to the same place (Time Machine, a new Mac) is still th
   rmSync(join(local, ".ore/library-id"));
   expect(() => ore("status")).toThrow(/verified local library/);
 });
-// F-new-sync-stops-after-restart. His Mac, 2026-12-18: moved out of iCloud before the move wrote an id (F2166), restarted, never synced again.
-test("a Mac's restart, which gives its disk another number, never stops Ore Sync on a library moved before it had an id (F-new-sync-stops-after-restart)", async () => {
+// F2478. His Mac, 2026-12-18: moved out of iCloud before the move wrote an id (F2166), restarted, never synced again.
+test("a Mac's restart, which gives its disk another number, never stops Ore Sync on a library moved before it had an id (F2478)", async () => {
   const { home, root, ore } = await mac();
   const { local } = ore("local", "--confirm");
   const receipt = join(home, "sync-local.json");

@@ -23,7 +23,7 @@ test("a refusal or failure is said once while it lasts, and again once it comes 
   ]);
 });
 
-test("a failure that follows another is said too, so a library that can't be verified is never hidden behind an earlier wait (F-new-stopped-sync-says-nothing)", () => {
+test("a failure that follows another is said too, so a library that can't be verified is never hidden behind an earlier wait (F2479)", () => {
   const said: string[] = [];
   const tell = syncTeller("this Mac", (t) => said.push(t));
   for (const m of ["busy", "no library", "busy", "no library"]) tell(new Error(m));
