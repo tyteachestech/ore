@@ -243,6 +243,8 @@ export interface SearchHit {
   snippet: string;
   /** A card's: the highlight it was made from, where ⌘K lands. */
   annotation?: string;
+  /** With `fold`: how many places of its source match, this one with them. */
+  matches?: number;
 }
 
 export class LibraryIndex {
@@ -308,13 +310,14 @@ export class LibraryIndex {
    *  the library leave out sources a tab or filter would show, organize sweep 6); past the first SNIPPETS
    *  their snippet is empty. `within`: only these sources, in this order (the list's rows, as it shows
    *  them), so the ones it shows first are the ones with a snippet. `without`: none of these sources, taken out
-   *  before `limit` cuts, so theirs never crowd out the rest (⌘K, which lists them by title already). `each`: at
-   *  most this many matches of one source, so a book's own highlights don't either (F1294). */
-  search(query: string, limit = 20, bySource = false, within?: string[], without?: string[], each?: number): SearchHit[] {
-    return this.readSearch(() => this.hits(query, limit, bySource, within, without, each));
+   *  before `limit` cuts, so theirs never crowd out the rest (⌘K, which lists them by title already).
+   *  `fold`: a source's best match stands for all of them, with how many (`matches`), so a book with many never
+   *  crowds out the rest; `only`: the matches of that one source, which is how the others are read. */
+  search(query: string, limit = 20, bySource = false, within?: string[], without?: string[], one: { fold?: boolean; only?: string } = {}): SearchHit[] {
+    return this.readSearch(() => this.hits(query, limit, bySource, within, without, one));
   }
 
-  private hits(query: string, limit: number, bySource: boolean, within?: string[], without?: string[], each = bySource || within ? 1 : Infinity): SearchHit[] {
+  private hits(query: string, limit: number, bySource: boolean, within: string[] | undefined, without: string[] | undefined, { fold, only }: { fold?: boolean; only?: string }): SearchHit[] {
     // FTS5 drops "+" and "#" from words, so "c++" would find every word starting with c. A term that ends
     // in them ("c++", "c#", "f#") asks the index for the bare word and keeps only rows that spell it out.
     const terms = query.normalize("NFC").match(/[\p{L}\p{M}\p{N}_]+[+#]*/gu) ?? [];
@@ -332,7 +335,7 @@ export class LibraryIndex {
     // costs about a millisecond on a long source, so only the matches kept get one, and by source only the
     // best SNIPPETS: a list's search of a common word ("a", every source) took a second for 877 of them.
     const needBody = spelled.length > 0 || unspaced.length > 0;
-    const capped = !spelled.length && each === Infinity && !without?.length;
+    const capped = !spelled.length && !bySource && !within && !without?.length && !fold && !only;
     // A hit in the title counts five times one in the body (bm25 weights by column). Archived sources,
     // unsaved Feed previews and everything in them stay out.
     const rows = this.db
@@ -340,14 +343,23 @@ export class LibraryIndex {
         `select rowid as id, kind, ref, item, title${needBody ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ? and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
       )
       .all(match, query.trim().normalize("NFC"), capped ? limit : -1);
-    const seen = new Map<string, number>();
-    const taken = (item: string) => (seen.set(item, (seen.get(item) ?? 0) + 1), seen.get(item)!);
+    const seen = new Set<string>();
+    // Each source's places, by kind and id: a copied folder has every one of them twice.
+    const places = new Map<string, Set<string>>();
     const order = within && new Map(within.map((id, i) => [id, i]));
     const kept = rows
       .filter((r) => !order || order.has(r.item!))
       .filter((r) => !r.item || !without?.includes(r.item))
       .filter((r) => spelled.every((re) => re.test(r.title) || re.test(r.body!)))
-      .filter((r) => (r.item === null ? !(bySource || within) : taken(r.item) <= each))
+      .filter((r) => !(bySource || within) || (r.item !== null && !seen.has(r.item) && !!seen.add(r.item)))
+      .filter((r) => !only || r.item === only)
+      .filter((r) => {
+        if (!fold || !r.item) return true;
+        const of = places.get(r.item);
+        if (of) of.add(`${r.kind} ${r.ref}`);
+        else places.set(r.item, new Set([`${r.kind} ${r.ref}`]));
+        return !of;
+      })
       .sort(order ? (a, b) => order.get(a.item!)! - order.get(b.item!)! : () => 0)
       .slice(0, limit);
     if (!kept.length) return [];
@@ -371,7 +383,8 @@ export class LibraryIndex {
     const listed = new Set<string>();
     return kept.map(({ id, body, annotation, ...hit }) => {
       const snippet = (unspaced.length ? around(body!, unspaced[0]!) : undefined) ?? snips.get(id) ?? "";
-      return annotation ? { ...hit, snippet, annotation } : { ...hit, snippet };
+      const matches = hit.item ? places.get(hit.item)?.size : undefined;
+      return { ...hit, snippet, ...(annotation && { annotation }), ...(matches && { matches }) };
     }).filter((h) => {
       const row = JSON.stringify([h.kind, h.ref, h.title, h.snippet]);
       return !listed.has(row) && !!listed.add(row);

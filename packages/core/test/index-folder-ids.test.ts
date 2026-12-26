@@ -181,13 +181,17 @@ test("F2377: a source whose folder was copied beside itself is found once, and r
 });
 
 // F1294: a book's own highlights took every place ⌘K asks for.
-test("a search can take only the best few matches of each source, so one source never takes every place", async () => {
+test("a folded search gives a source one place, its best match and how many it has, so one with many never hides the others", async () => {
   const lib = await tempLibrary();
-  const book = await createItem(lib, { type: "article", title: "A long book", body: Array.from({ length: 12 }, (_, i) => `Quernstone ${i}.`).join(" ") });
-  for (let i = 0; i < 12; i++) addHighlight(book, { intent: "card", exact: `Quernstone ${i}.` });
+  const book = await createItem(lib, { type: "article", title: "A long book", body: Array.from({ length: 30 }, (_, i) => `Quernstone ${i}.`).join(" ") });
+  for (let i = 0; i < 30; i++) addHighlight(book, { intent: "card", exact: `Quernstone ${i}.` });
   const essay = await createItem(lib, { type: "article", title: "Essay", body: "A long day at the mill, and then one quernstone among many other things that were lying about there." });
-  const from = (each?: number) => withIndex(lib, undefined, (i) => i.search("quernstone", 10, false, undefined, undefined, each)).map((h) => h.item);
-  expect(from()).not.toContain(essay.meta.id);
-  expect(from(5).filter((id) => id === book.meta.id)).toHaveLength(5);
-  expect(from(5)).toContain(essay.meta.id);
+  // Copied in Finder: the same places a second time, which are not more of them.
+  cpSync(book.dir, `${book.dir} copy`, { recursive: true });
+  const search = (limit: number, one?: { fold?: boolean; only?: string }) => withIndex(lib, undefined, (i) => i.search("quernstone", limit, false, undefined, undefined, one));
+  expect(search(20).map((h) => h.item)).not.toContain(essay.meta.id);
+  expect(search(20, { fold: true }).map((h) => [h.item, h.matches])).toEqual([[book.meta.id, 31], [essay.meta.id, 1]]);
+  const own = search(500, { only: book.meta.id });
+  expect(own).toHaveLength(31);
+  expect(new Set(own.map((h) => h.item))).toEqual(new Set([book.meta.id]));
 });

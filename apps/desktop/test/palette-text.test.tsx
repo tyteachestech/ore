@@ -31,7 +31,7 @@ test("⌘K lists a source that matches only in its text, however many matches th
       invoke: async (_: string, { args }: { args: string[] }) => {
         if (args[0] !== "search") return [];
         const out = args.find((a) => a.startsWith("--without="))?.slice(10).split(",") ?? [];
-        return found.filter((h) => !out.includes(h.item!)).slice(0, Number(args[args.indexOf("--limit") + 1]));
+        return found.filter((h) => !out.includes(h.item!)).slice(0, 20);
       },
     },
   });
@@ -75,9 +75,10 @@ test("⌘K lists a source once for its matches in the text, so one with many nev
       convertFileSrc: (p: string) => p,
       invoke: async (_: string, { args }: { args: string[] }) => {
         if (args[0] !== "search") return [];
-        const seen = new Map<string, number>();
-        const each = Number(args[args.indexOf("--each") + 1]);
-        return found.filter((h) => (seen.set(h.item!, (seen.get(h.item!) ?? 0) + 1), seen.get(h.item!)! <= each)).slice(0, Number(args[args.indexOf("--limit") + 1]));
+        const only = args.find((a) => a.startsWith("--only="))?.slice(7);
+        if (only) return found.filter((h) => h.item === only);
+        // As the library answers `--fold`: each source's best match, with how many it has.
+        return [...new Map(found.map((h) => [h.item, { ...found.find((f) => f.item === h.item)!, matches: found.filter((f) => f.item === h.item).length }])).values()].slice(0, 20);
       },
     },
   });
@@ -100,24 +101,24 @@ test("⌘K lists a source once for its matches in the text, so one with many nev
     expect(rows()).toHaveLength(20);
     expect(rows().filter((r) => r.textContent!.includes("A long book"))).toHaveLength(1);
     expect(rows()[1]!.textContent).toContain("Turing essay 0");
-    expect(rows()[0]!.querySelector("button")!.getAttribute("aria-label")).toBe("5 or more matches, show all");
+    expect(rows()[0]!.querySelector("button")!.getAttribute("aria-label")).toBe("25 matches, show all");
     expect(selected()).toContain("A long book");
-    expect(rows()[0]!.querySelector("button")!.textContent).toBe("5+");
+    expect(rows()[0]!.querySelector("button")!.textContent).toBe("25");
     // The caret still moves through his words: → is the list's only past the last of them.
     input.setSelectionRange(3, 3);
     await press("ArrowRight");
     expect(rows()).toHaveLength(20);
     input.setSelectionRange(12, 12);
     await press("ArrowRight");
-    expect(rows()).toHaveLength(24);
-    // ← stays the caret's, to go back into the word. → again folds them, from any of them, back to the source's row.
+    expect(rows()).toHaveLength(44);
+    // ← stays the caret's, to go back into the word. → again folds them.
     await press("ArrowLeft");
-    expect(rows()).toHaveLength(24);
-    await press("ArrowDown");
-    expect(selected()).toContain("h1");
+    expect(rows()).toHaveLength(44);
     await press("ArrowRight");
     expect(rows()).toHaveLength(20);
-    expect(selected()).toContain("A long book");
+    // A key the input method is still using is not the list's.
+    await act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", isComposing: true, bubbles: true, cancelable: true })));
+    expect(rows()).toHaveLength(20);
     await press("ArrowRight");
     await press("ArrowDown");
     await press("Enter");
