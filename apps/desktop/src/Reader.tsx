@@ -3562,8 +3562,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || !origin.current) return;
     if (popup) closePopup();
     places.current = { back: [], fwd: [stop(el)] };
-    way.current.take(el.scrollTop, performance.now());
     origin.current.put();
+    way.current.take(el.scrollTop, performance.now());
     origin.current = null;
     setBackTo(null);
     publishPlaces();

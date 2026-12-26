@@ -87,7 +87,8 @@ export function wayBack(screen: () => number) {
     settle(top: number) {
       if (from !== null && Math.abs(top - from) < NEAR * screen()) drop();
     },
-    /** He pressed the chip at `top`: the trip is over, and the scroll back starts no new one. */
+    /** He pressed the chip and the page is back at `top`: the trip is over, and word of that scroll starts no new one,
+     *  however late a busy page tells it. */
     take(top: number, now: number) {
       drop();
       last = top;

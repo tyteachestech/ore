@@ -259,6 +259,8 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await page.evaluate(() => document.querySelector(".toasts > div.toast:last-child")!.remove());
   if (!lifted[0] || lifted[1] === "none") throw new Error(`a toast with the chip up does not stand above it (${lifted})`);
   await section(30);
+  // The page is busy just after the press, so it hears late that it scrolled back (a loaded Mac, CI): still no trip of his (F2486).
+  await page.evaluate(() => addEventListener("click", () => { for (const end = performance.now() + 400; performance.now() < end; ); }, { once: true }));
   await chip.click();
   // Says where it ended up when it does not: the timeout alone could not tell a page that never moved from one
   // put back a few lines off (F2172).
