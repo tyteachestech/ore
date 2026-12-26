@@ -57,28 +57,59 @@ export async function officeChart(part: string, epoch = 25569): Promise<{ markdo
   const names = new Set<string>();
   // A series whose numbers the file didn't save would be missing from the drawing without a word.
   let whole = all === kinds.length;
+  /** The bottom axis's places, in the file's order: a series may have no value for the first. */
+  const order = new Map<number, string>();
   const layers = kinds.map((k) => {
     const body = between(plot, k);
     const rows: Row[] = [];
+    let drawn = 0;
     for (const [n, m] of [...body.matchAll(/<ser>([\s\S]*?)<\/ser>/g)].entries()) {
       const s = words(between(m[1]!, "tx")) || `Series ${n + 1}`;
       const xs = points(between(m[1]!, "cat") || between(m[1]!, "xVal"), epoch);
       const values = between(m[1]!, "val") || between(m[1]!, "yVal");
       if (!/<num(?:Cache|Lit)\b/.test(values)) whole = false;
+      // Words where a scatter counts: Excel counts its points instead.
+      const counted = KINDS[k]!.numbers && [...xs.values()].some((x) => !DAY.test(x) && Number.isNaN(Number(x)));
+      // A name that comes back (Jan, a year later) is a place of its own: told apart by letters with no width.
+      const seen = new Map<string, number>();
+      const places = new Map([...xs].map(([i, x]) => {
+        seen.set(x, (seen.get(x) ?? -1) + 1);
+        return [i, KINDS[k]!.numbers ? x : x + "\u200b".repeat(seen.get(x)!)];
+      }));
+      for (const [i, x] of places) if (!order.has(i)) order.set(i, x);
+      const before = rows.length;
       for (const [i, v] of points(values, epoch)) {
-        const x = xs.get(i) ?? String(i + 1);
+        const x = (counted ? undefined : places.get(i)) ?? String(i + 1);
+        if (!order.has(i)) order.set(i, x);
         if (v === "" || Number.isNaN(Number(v))) continue;
         rows.push({ x: KINDS[k]!.numbers && !DAY.test(x) ? Number(x) : x, y: Number(v), s, i });
         names.add(s);
       }
+      if (rows.length > before) drawn++;
     }
-    return { kind: k, rows, sideways: /<barDir\b[^>]*val="bar"/.test(body), stacked: /<grouping\b[^>]*val="stacked"/.test(body), share: /<grouping\b[^>]*val="percentStacked"/.test(body) };
+    // Rings inside rings: drawn as one, every share would be wrong.
+    if (/pie|doughnut/i.test(k) && drawn > 1) whole = false;
+    return { kind: k, rows, up: [...body.matchAll(/<axId\b[^>]*val="([^"]*)"/g)][1]?.[1], sideways: /<barDir\b[^>]*val="bar"/.test(body), stacked: /<grouping\b[^>]*val="stacked"/.test(body), share: /<grouping\b[^>]*val="percentStacked"/.test(body) };
   });
   const title = words(between(plot ? xml.slice(0, xml.indexOf("<plotArea")) : xml, "title")) || (names.size === 1 ? [...names][0]! : "");
   const alt = (title || "Chart").replace(/[[\]]/g, " ");
   const axis = (tag: string) => words(between(between(plot, tag), "title")) || null;
   const [xTitle, yTitle] = kinds.includes("scatterChart") ? [...plot.matchAll(/<valAx>([\s\S]*?)<\/valAx>/g)].map((m) => words(between(m[1]!, "title")) || null) : [axis("catAx") ?? axis("dateAx"), axis("valAx")];
+  // Two kinds may each have their own scale (sales in thousands, a rate under 1).
+  const scales = new Map([...plot.matchAll(/<valAx>([\s\S]*?)<\/valAx>/g)].map((m) => [m[1]!.match(/<axId\b[^>]*val="([^"]*)"/)?.[1], words(between(m[1]!, "title"))]));
+  const apart = new Set(layers.map((l) => l.up)).size > 1 && layers.every((l) => scales.has(l.up));
   const color = names.size > 1 ? { color: { field: "s", type: "nominal", title: null, sort: null } } : {};
+  const bottom = order.size ? [...order].sort(([a], [b]) => a - b).map(([, x]) => x) : null;
+  const draw = ({ kind, rows, up, sideways, stacked, share }: (typeof layers)[number]) => {
+    const { mark, numbers } = KINDS[kind]!;
+    const data = { values: rows };
+    if (/pie|doughnut/i.test(kind)) return { data, mark, encoding: { theta: { field: "y", type: "quantitative", stack: true }, color: { field: "x", type: "nominal", title: null, sort: null }, order: { field: "i", type: "quantitative" } } };
+    const bar = kind.startsWith("bar");
+    const x = { field: "x", type: !numbers ? "ordinal" : rows.some((r) => typeof r.x === "string") ? "temporal" : "quantitative", sort: numbers ? null : bottom, title: xTitle ?? null };
+    const y = { field: "y", type: "quantitative", title: (apart ? scales.get(up) : yTitle) || null, ...(share ? { stack: "normalize", axis: { format: "%" } } : stacked ? {} : { stack: null }) };
+    const beside = bar && !stacked && !share && names.size > 1 ? { [sideways ? "yOffset" : "xOffset"]: { field: "s", sort: null } } : {};
+    return { data, mark, encoding: { ...(sideways ? { y: x, x: y } : { x, y }), ...beside, ...color } };
+  };
   // Every kind and series in it can be drawn, or the picture would leave some of the chart out.
   const asset =
     whole && layers.some((l) => l.rows.length)
@@ -87,16 +118,8 @@ export async function officeChart(part: string, epoch = 25569): Promise<{ markdo
           width: 480,
           height: 300,
           ...(title ? { title } : {}),
-          layer: layers.map(({ kind, rows, sideways, stacked, share }) => {
-            const { mark, numbers } = KINDS[kind]!;
-            const data = { values: rows };
-            if (/pie|doughnut/i.test(kind)) return { data, mark, encoding: { theta: { field: "y", type: "quantitative", stack: true }, color: { field: "x", type: "nominal", title: null, sort: null }, order: { field: "i", type: "quantitative" } } };
-            const bar = kind.startsWith("bar");
-            const x = { field: "x", type: !numbers ? "ordinal" : rows.some((r) => typeof r.x === "string") ? "temporal" : "quantitative", sort: null, title: xTitle ?? null };
-            const y = { field: "y", type: "quantitative", title: yTitle ?? null, ...(share ? { stack: "normalize", axis: { format: "%" } } : stacked ? {} : { stack: null }) };
-            const beside = bar && !stacked && !share && names.size > 1 ? { [sideways ? "yOffset" : "xOffset"]: { field: "s", sort: null } } : {};
-            return { data, mark, encoding: { ...(sideways ? { y: x, x: y } : { x, y }), ...beside, ...color } };
-          }),
+          // Those on one axis share its scale.
+          ...(apart ? { resolve: { scale: { y: "independent" } }, layer: [...scales.keys()].map((id) => ({ layer: layers.filter((l) => l.up === id).map(draw) })).filter((l) => l.layer.length) } : { layer: layers.map(draw) }),
         })
       : null;
   return asset ? { markdown: `![${alt}](assets/${asset.name})`, asset } : { markdown: `*A chart was here${title ? `: ${escapeMarkdown(title)}` : ""}. Open the original to see it.*` };

@@ -516,9 +516,14 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
     const retryBox = (await retry.boundingBox())!;
     if (!(await player.locator(".scrub").isVisible())) throw new Error("he can't seek back to a working part");
     // F2158: a second failure must not take away his way back to a working part.
-    const missing = page.waitForEvent("requestfailed", (r) => part.test(r.url()));
+    // It fails only once the first message has gone: the old Try again was read as the new one (F2419).
+    let fail!: () => void;
+    const gone = new Promise<void>((r) => (fail = r));
+    await page.unroute(part);
+    await page.route(part, (route) => gone.then(() => route.abort()));
     await retry.click();
-    await missing;
+    await retry.waitFor({ state: "detached" });
+    fail();
     await retry.waitFor();
     if (!(await player.locator(".scrub:not([data-disabled])").isVisible())) throw new Error("a failed retry took away the book's timeline");
     await page.unroute(part);

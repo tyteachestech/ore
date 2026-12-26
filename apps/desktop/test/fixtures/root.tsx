@@ -7,7 +7,7 @@ import { lastToday, rememberToday } from "../../src/ReviewPick";
 export async function withRoot(check: (w: Window, slot: HTMLDivElement, root: ReturnType<typeof createRoot>) => Promise<void>) {
   const w = new Window();
   const globals = [
-    "window", "document", "Event", "CustomEvent", "HTMLElement", "Element", "Node", "navigator", "localStorage", "CSS", "ResizeObserver", "MutationObserver",
+    "window", "document", "Event", "CustomEvent", "HTMLElement", "HTMLFormElement", "Element", "Node", "navigator", "localStorage", "CSS", "ResizeObserver", "MutationObserver",
     "getComputedStyle", "addEventListener", "removeEventListener", "requestAnimationFrame", "cancelAnimationFrame",
     "matchMedia", "IS_REACT_ACT_ENVIRONMENT",
   ] as const;

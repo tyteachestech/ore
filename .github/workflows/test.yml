@@ -17,6 +17,7 @@ concurrency:
 # Read only: nothing here writes to the repo or uses a secret.
 permissions:
   contents: read
+  actions: read
 jobs:
   test:
     if: github.event.action != 'closed'
@@ -82,31 +83,55 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
-      # A PR that changes only docs (docs/, a top-level .md, .claude/) changes nothing the journeys see, so they are
-      # skipped there; the test job still runs every unit test, the findings and decisions tables' too. Master always
-      # runs them. Each part still reports, so the checks a merge waits on are the same.
+      # The journeys are skipped where they can find nothing new. Each part still reports, so the checks a merge waits on are
+      # the same, and the test job always runs.
+      # - A PR that changes only docs (docs/, a top-level .md, .claude/).
+      # - Master, for a part that already passed on this very code in a PR's run: it left a mark named for the code (below).
+      #   30 of 45 merges to 2026-12-26 were such code. No mark, or no answer from GitHub: the part runs. A fork's marks
+      #   don't count.
       - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          [ "${{ github.event_name }}" = pull_request ] || exit 0
+          if [ "${{ github.event_name }}" != pull_request ]; then
+            passed=$(id=$(.github/scripts/code-id.sh) && gh api "repos/${{ github.repository }}/actions/artifacts?name=journeys-$id-${{ matrix.shard }}" \
+              --jq 'any(.artifacts[]; (.expired | not) and .workflow_run.head_repository_id == ${{ github.repository_id }})') || passed=
+            if [ "$passed" = true ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::this part passed on this code in its pull request: the journeys are skipped"
+            fi
+            exit 0
+          fi
           # Fails closed: a diff that can't be read stops the job rather than passing the journeys unrun.
-          files=$(git diff --name-only HEAD^1 HEAD)
+          files=$(git diff --no-renames --name-only HEAD^1 HEAD)
           if [ -n "$files" ] && ! grep -qvE '^(docs/|\.claude/|[^/]+\.md$)' <<< "$files"; then
-            echo "docs=true" >> "$GITHUB_OUTPUT"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "::notice::only docs changed: the journeys are skipped"
           fi
-      - if: steps.scope.outputs.docs != 'true'
+      - if: steps.scope.outputs.skip != 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - if: steps.scope.outputs.docs != 'true'
+      # A PR's new rows get the numbers `bun run ship` will give them, so the journeys run on the very code that lands, and
+      # the mark is named for it. Where they can't, the journeys run on the code as it is and leave no mark.
+      - id: code
+        if: github.event_name == 'pull_request' && steps.scope.outputs.skip != 'true'
+        run: |
+          if bun packages/core/scripts/ids.ts && git add -u && id=$(.github/scripts/code-id.sh); then
+            echo "$id" | tee /tmp/journeys-passed
+            echo "id=$id" >> "$GITHUB_OUTPUT"
+          else
+            git reset -q --hard
+          fi
+      - if: steps.scope.outputs.skip != 'true'
         run: bun install --frozen-lockfile
       # WebKit runs the Mac journeys (the Mac app's engine, WKWebView) and the iPhone's; Chromium the few that need it.
       # From the cache when it has them, so a run doesn't wait on Ubuntu's mirrors (.github/actions/playwright).
-      - if: steps.scope.outputs.docs != 'true'
+      - if: steps.scope.outputs.skip != 'true'
         uses: ./.github/actions/playwright
         with:
           browsers: chromium webkit
-      - if: steps.scope.outputs.docs != 'true'
+      - if: steps.scope.outputs.skip != 'true'
         run: bun run e2e
         env:
           ORE_E2E_SHARD: ${{ matrix.shard }}/10
@@ -120,5 +145,14 @@ jobs:
       # The release build under the release CSP, in WebKit (apps/desktop/e2e/release-check.ts): what only the installed
       # app breaks, which the journeys' build never sees. On one shard, where WebKit is already installed: the
       # last, which also runs the style check (harness.ts); the two add about 20 s.
-      - if: matrix.shard == 10 && steps.scope.outputs.docs != 'true'
+      - if: matrix.shard == 10 && steps.scope.outputs.skip != 'true'
         run: bun run --cwd apps/desktop build && bun run release:check
+      # The mark, once everything above has passed. Without it master only runs the part again.
+      - if: steps.code.outputs.id
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: journeys-${{ steps.code.outputs.id }}-${{ matrix.shard }}
+          path: /tmp/journeys-passed
+          retention-days: 7
+          overwrite: true
