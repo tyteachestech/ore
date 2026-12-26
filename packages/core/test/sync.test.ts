@@ -569,7 +569,7 @@ describe("devices in step", () => {
     });
   }
 
-  test.each(["upload", "download"])("F-new-long-push-forgotten: what the server took is saved while the next %s stalls, so a run cut off there doubles no line and brings nothing back", async (next) => {
+  test.each(["upload", "download"])("F2410: what the server took is saved while the next %s stalls, so a run cut off there doubles no line and brings nothing back", async (next) => {
     const { remote } = standIn();
     const note = "items/a/notes.md";
     const [mac, phone] = await devices(2, remote, [{ "a.md": "a", [note]: "Notes\n", "z.md": "z" }, { "b.md": "new" }]);
@@ -1094,7 +1094,7 @@ describe("a library that lost its files", () => {
       expect(deletes(server)).toBe(0);
     });
 
-    test("F-new-same-files-folder-lost: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {
+    test("F2409: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [start]);
       await sync(phone!.d);

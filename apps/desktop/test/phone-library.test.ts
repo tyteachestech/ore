@@ -979,7 +979,7 @@ for (const queued of [true, false]) test(`a note written during a failed phone s
   });
 });
 
-test("F-new-long-push-forgotten: on the iPhone, a file that comes in during the ten-second save doesn't stop it", async () => {
+test("F2410: on the iPhone, a file that comes in during the ten-second save doesn't stop it", async () => {
   const out = await phone(`
     const keys = await keysFrom(raw);
     const note = "skills/one/notes.md", head = new Map(), blobs = new Map();
@@ -1040,7 +1040,7 @@ test("F-new-long-push-forgotten: on the iPhone, a file that comes in during the 
   expect(out).toBe("Notes\nOne\nTwo\n");
 });
 
-test("F-new-phone-new-code-cut-off: the first sync with a new code, cut off part way, remembers what the server took, so a file deleted next stays deleted", async () => {
+test("F2407: the first sync with a new code, cut off part way, remembers what the server took, so a file deleted next stays deleted", async () => {
   const out = await phone(`
     const { rmSync } = await import("./src/phone/fs.ts");
     store.set("ore.sync-state", JSON.stringify({ seq: 5, log: "Z", files: {}, owner: "the code before" }));
