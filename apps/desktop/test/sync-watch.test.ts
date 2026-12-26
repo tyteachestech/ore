@@ -159,3 +159,31 @@ test("a late sign-in failure from the last account cannot undo a new sign-in (F1
   expect({err, code}).toEqual({err: "", code: 0});
   expect(JSON.parse(out)).toEqual({said: [], problem: ""});
 });
+
+test("a sync that is refused before it starts is said once, never taken for Ore Sync being off (F-new-stopped-sync-says-nothing)", async () => {
+  const script = `
+    import { mock } from "bun:test";
+    const said = [];
+    mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+    mock.module("./src/ore.ts", () => ({
+      ore: async (...a) => { if (a[1] === "status") throw new Error("Ore can’t find the verified local library."); return { changed: 0, conflicts: [] }; },
+      oreJob: () => new Promise(() => {}),
+      cancelOre: async () => {},
+    }));
+    const { keepInSync } = await import("./src/sync.ts");
+    const { syncProblem } = await import("./src/sync-said.ts");
+    const stop = keepInSync(() => {}, (text, kind) => said.push([kind, text]));
+    for (let i = 0; i < 3; i++) { dispatchEvent(new Event("focus")); await new Promise((r) => setTimeout(r, 5)); }
+    stop();
+    console.log(JSON.stringify({ said, problem: syncProblem() }));
+    process.exit(0);
+  `;
+  const p = Bun.spawn([process.execPath, "-e", script], { cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe" });
+  const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+  expect(err).toBe("");
+  expect(code).toBe(0);
+  expect(JSON.parse(out)).toEqual({
+    said: [["error", "Ore Sync couldn’t sync: Ore can’t find the verified local library."]],
+    problem: "Ore can’t find the verified local library.",
+  });
+});

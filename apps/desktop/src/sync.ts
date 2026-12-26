@@ -55,9 +55,9 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
     const tell = syncAttempt(report);
     again = false;
     try {
-      // No answer about whether it's on (an older `ore`, the browser's stand-in library) is off.
-      const status = await ore<SyncStatus>("sync", "status").catch(() => null);
-      if (!status?.on || !status.signedIn) {
+      // A refusal here is said like one from the sync itself: taken for "off", it hid eight days without a sync.
+      const status = await ore<SyncStatus>("sync", "status");
+      if (!status.on || !status.signedIn) {
         unwatch();
         if (manual) tell(new Error("Check that Ore Sync is on and you’re signed in."));
         return;

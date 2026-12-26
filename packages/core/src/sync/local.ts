@@ -15,6 +15,9 @@ function identity(path: string) {
   const s = lstatSync(path, { bigint: true });
   return [s.dev, s.ino, s.birthtimeNs].join(":");
 }
+/** Whether this is the folder or link a receipt recorded. The disk's number is left out: macOS hands it out as disks
+ *  mount, so a restart can change it, and the receipt then refused the library it had named for good. */
+const same = (path: string, saved: string) => identity(path).split(":").slice(1).join() === saved.split(":").slice(1).join();
 
 // The receipt sits with this Mac's sync state, outside both libraries. A name alone never proves a directory
 // is the verified copy. If the process died just before rename, only the original link may retry the move.
@@ -24,11 +27,11 @@ export function linkedFolder(root: string, receipt: string): "icloud" | "local" 
   if (existsSync(receipt)) {
     try {
       const saved = JSON.parse(readFileSync(receipt, "utf8"));
-      if (target === original() && identity(root) === saved.before) return "icloud";
+      if (target === original() && same(root, saved.before)) return "icloud";
       // A restore (Time Machine, a new Mac) gives the same folder a new inode (F2166): once the move is complete,
       // the id written inside it then, at the receipt's own path, proves it as well. Never while a move is pending.
       if (target && dirname(target) === copies() && target === saved.local && realpathSync(root) === target
-        && (identity(target) === saved.directory ? !saved.before || identity(root) === saved.pending : !saved.before && !!saved.id && idOf(target) === saved.id)) return "local";
+        && (same(target, saved.directory) ? !saved.before || same(root, saved.pending) : !saved.before && !!saved.id && idOf(target) === saved.id)) return "local";
     } catch { /* A bad receipt never authorizes a different folder. */ }
     throw new Error("Ore can’t find the verified local library. Restore the ~/Ore link to its original local folder before syncing.");
   }
@@ -47,7 +50,7 @@ export function adopt(root: string, receipt: string) {
     const saved = JSON.parse(readFileSync(receipt, "utf8"));
     if (saved.before || linkedFolder(root, receipt) !== "local") return;
     const id = idOf(saved.local) ?? crypto.randomUUID();
-    if (saved.id === id && identity(saved.local) === saved.directory) return;
+    if (saved.id === id && same(saved.local, saved.directory)) return;
     writeAtomic(idFile(saved.local), id);
     writeAtomic(receipt, JSON.stringify({ local: saved.local, directory: identity(saved.local), id }));
   } catch { /* no receipt, or nothing to prove */ }

@@ -440,6 +440,22 @@ test("a library restored to the same place (Time Machine, a new Mac) is still th
   rmSync(join(local, ".ore/library-id"));
   expect(() => ore("status")).toThrow(/verified local library/);
 });
+// F-new-sync-stops-after-restart. His Mac, 2026-12-18: moved out of iCloud before the move wrote an id (F2166), restarted, never synced again.
+test("a Mac's restart, which gives its disk another number, never stops Ore Sync on a library moved before it had an id (F-new-sync-stops-after-restart)", async () => {
+  const { home, ore } = await mac();
+  const { local } = ore("local", "--confirm");
+  const receipt = join(home, "sync-local.json");
+  const [dev, ino, born] = identityOf(local).split(":");
+  const moved = (directory: string) => writeFileSync(receipt, JSON.stringify({ local, directory }));
+  rmSync(join(local, ".ore/library-id"));
+  moved([BigInt(dev!) + 4n, ino, born].join(":"));
+  expect(ore("status").folder).toBe("local");
+  // Another folder at the same place is still refused, whatever its disk.
+  moved([dev, BigInt(ino!) + 1n, born].join(":"));
+  expect(() => ore("status")).toThrow(/verified local library/);
+  moved([dev, ino, BigInt(born!) + 1n].join(":"));
+  expect(() => ore("status")).toThrow(/verified local library/);
+});
 function identityOf(path: string) {
   const s = lstatSync(path, { bigint: true });
   return [s.dev, s.ino, s.birthtimeNs].join(":");
