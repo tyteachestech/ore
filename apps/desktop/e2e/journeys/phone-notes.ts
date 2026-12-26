@@ -352,6 +352,14 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
     await sheet.getByRole("heading", { name: "Spacing" }).waitFor();
     await sheet.locator("textarea").fill("Space it out.");
     // Its close is the way back to the note, by the part he recalled; what he wrote waits for him.
+    // The page can stay out of reach for a moment after the sheet goes, and a focus asked for then is dropped (F2366).
+    await page.evaluate(() => {
+      const root = document.getElementById("root")!, inert = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "inert")!;
+      Object.defineProperty(root, "inert", { configurable: true, get: () => inert.get!.call(root), set: (v) => {
+        delete (root as { inert?: boolean }).inert;
+        setTimeout(() => inert.set!.call(root, v), 150);
+      } });
+    });
     await tap(page, sheet.getByRole("button", { name: "Close" }));
     await sheet.waitFor({ state: "detached" });
     await until("Recall beside Spacing has the focus", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Recall Spacing from memory"));
