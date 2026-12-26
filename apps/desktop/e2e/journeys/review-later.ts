@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit } from "../harness";
+import { ownClock, showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit } from "../harness";
 
 /** The library's review log as it is on disk, every device's file: what Later must leave as it was. */
 const reviewLog = () => {
@@ -253,7 +253,7 @@ journey("review: ⌘Z from the end screen after a Later doesn't count the time s
   const q = page.locator(".review-q");
   const good = page.getByRole("button", { name: "Good", exact: true });
   const doneButton = page.locator(".review-foot").getByRole("button", { name: "Done" });
-  await page.clock.install();
+  await ownClock(page);
   try {
     await startReview(page, /Learning/);
     const total = Number(await page.locator(".review").getAttribute("data-steps"));
@@ -381,8 +381,12 @@ journey("review: the quick quiz during a review keeps its own session; the card 
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-journey("review: in the quick quiz Later puts the exercise off with nothing logged, ⌘Z brings it back, and putting off every one closes it (D192)", async () => {
+journey("review: in the quick quiz Later puts the exercise off with nothing logged, ⌘Z brings it back, and putting off every one closes it (D192)", async (page) => {
   const quiz = await openQuiz();
+  // Its window is see-through round the panel's corners; the app's own is not.
+  const ground = (p: typeof page) => p.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"));
+  if (String(await ground(quiz)) !== "true,true") throw new Error("the quick quiz window has a ground behind its panel");
+  if (String(await ground(page)) !== "false,false") throw new Error("the app's window is see-through");
   const calls = oreCalls(quiz);
   const log = reviewLog();
   // The quick quiz asks everything due (no skill picked here).

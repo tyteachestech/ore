@@ -268,19 +268,19 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
   }],
   // Real ratings: the scale-4 seed has ~50 cards due; reseed (delete $TMPDIR/ore-bench) once they run out.
   ["review: rate 5 cards", async (page) => {
-    const q = page.locator(".review-q");
+    // Waited for, never sampled: looked for as the next exercise was still being drawn, it was not there, and the step
+    // took another way through that left it stuck (F515, F881).
+    const noIdea = page.getByRole("button", { name: "No idea" });
     return measure(page, async () => {
-      for (let i = 0; i < 5 && (await q.isVisible()); i++) {
-        // An Explain card shows its answer on No idea, a Fact card on how sure he is.
-        const noIdea = page.getByRole("button", { name: "No idea" });
-        const none = await noIdea.isVisible();
-        await (none ? noIdea : page.getByRole("radio", { name: "Think so" }).first()).click();
-        // Good over No idea waits for a second press (D237), so the ratings stayed up and the step timed out whenever
-        // an Explain card was among the five (F67). Hard is one step over a miss: one press rates it.
-        await page.getByRole("button", { name: none ? "Hard" : "Good", exact: true }).click();
-        // The next card (it opens on its answer, so the ratings go), or the end of the session. Not the question's
-        // text: the scaled seed repeats questions, so two cards in a row can read the same and the wait never ends.
-        await page.getByRole("button", { name: "Good", exact: true }).waitFor({ state: "detached" });
+      for (let i = 0; i < 5; i++) {
+        await noIdea.or(page.locator(".review-end")).first().waitFor();
+        if (!(await noIdea.isVisible())) break;
+        await noIdea.click();
+        // Good over No idea waits for a second press (D237, F67). Hard is one step over a miss: one press rates it.
+        await page.getByRole("button", { name: "Hard", exact: true }).click();
+        // The next exercise (it opens on its answer box, so the ratings go), or the end of the session. Not the question's
+        // text: the scaled seed repeats questions, so two in a row can read the same and the wait never ends.
+        await page.getByRole("button", { name: "Hard", exact: true }).waitFor({ state: "detached" });
       }
     });
   }],
