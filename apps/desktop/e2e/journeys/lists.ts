@@ -71,8 +71,8 @@ journey("All sources: a row dragged onto a sidebar skill is filed there, and ⌘
   await page.evaluate(() => delete (window as { __ORE_SLOW?: unknown }).__ORE_SLOW);
   const on = async () => ((await ore("show", under.id)) as { skills: string[] }).skills.includes(ids[k]!);
   await page.getByText(`Undone: Filed “${TESTING}” under ${name}`).first().waitFor();
-  await until("⌘Z takes the drop back", async () => !(await on()));
-  await page.waitForTimeout(800);
+  // Once both writes have answered: the undo's waits for the drop's, 824 ms on a slow runner (F-new-undo-looked-early).
+  await loaded(page);
   if (await on()) throw new Error("the drop's write landed after its undo");
 });
 journey("All sources: a change to several picked sources that fails keeps them picked, so the same press tries again (real-use round 10)", async (page) => {
@@ -179,14 +179,26 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
     // The list first shows the library as it was last read, then the fresh read replaces it, and a row only the old
     // read had goes: measured before that, the last row had no box (F2247), or the press landed under the last one.
     await loaded(page);
+    // An answer is drawn a moment after it comes, longer on a busy machine: the rows that left then went while the last
+    // one was being measured, and the list glides (F-new-measured-mid-glide).
+    const live = new Set(((await ore("ls")) as { title: string }[]).map((i) => i.title));
+    const shown = () => page.locator(".row:not(.course, .lesson) .title").allInnerTexts();
+    await until("the list is the library as it is now", async () => {
+      const now = (await shown()).map((x) => x.trim());
+      return now.every((x) => live.has(x)) && now.filter((x) => x.startsWith("Long list source")).length === made.length;
+    });
+    await atRest(page.locator(".list"));
     const row = page.locator(".row:not(.lesson)").last();
     // Scrolled with the wheel, as he does: a scroll from script is not his, so the list's own putting back of
     // where it was left (a place kept by a journey above, the list still loading) takes it back in WebKit.
     await page.locator(".list").hover();
     await until("the list is scrolled to its last row", async () => {
+      const was = await row.boundingBox();
       await page.mouse.wheel(0, 2000);
+      await page.waitForTimeout(100);
       const r = await row.boundingBox();
-      return !!r && r.y + r.height <= (page.viewportSize()?.height ?? 0);
+      // And stands there: WebKit takes a wheel's turn over 200 ms.
+      return !!r && r.y === was?.y && r.y + r.height <= (page.viewportSize()?.height ?? 0);
     });
     const title = (await row.locator(".title").first().innerText()).trim();
     const under = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === title)!;
