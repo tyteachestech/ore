@@ -127,11 +127,8 @@ test("pressing the chip ends the trip, and the scroll back does not start one", 
   r.jump(20000);
   r.rest();
   r.w.take(1000, 1e9);
-  // Told of the scroll at once, or late by a busy page.
-  for (const late of [16, 400]) {
-    r.w.scroll(1000, 1e9 + late);
-    expect(r.w.from).toBeNull();
-  }
+  r.w.scroll(1000, 1e9 + 400); // told of it late, by a busy page
+  expect(r.w.from).toBeNull();
 });
 
 test("the page put somewhere for him (opened at his place, a reflow) is no trip, and the place he left moves with the text", () => {

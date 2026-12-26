@@ -1794,7 +1794,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const onScroll = () => {
       if (Math.abs(scroll.scrollTop - topAt) < 1) {
         if (!held || unfolded.current || Math.abs(held.top() - topAt) < 1) return;
-        held.back();
+        held.back(), wayPut();
       }
       take();
     };
@@ -3564,6 +3564,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     places.current = { back: [], fwd: [stop(el)] };
     origin.current.put();
     way.current.take(el.scrollTop, performance.now());
+    rested.current = origin.current; // off again before the page has come to rest: from here
     origin.current = null;
     setBackTo(null);
     publishPlaces();
