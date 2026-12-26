@@ -9,10 +9,13 @@ on:
   push:
     branches: [master]
 concurrency:
-  group: test-${{ github.event.pull_request.number || github.sha }}
-  # A PR's stale run is cancelled by the next push; a master run always completes, so a red master never hides behind "cancelled" (docs/WORKFLOW.md).
-  # Each master run is alone in its group (its commit): GitHub keeps only one waiting run per group, so one group for all of
-  # master let the next push cancel the run waiting behind a running one (8 of 11 on 2026-12-14).
+  # Master's runs share one group: one goes at a time and always finishes, and of those waiting behind it GitHub keeps
+  # only the newest, which holds the others' code too. 213 of master's 580 journey parts had begun with a newer merge
+  # already waiting, while a PR's checks spent 17 of their 25 min in line for a machine (medians, 2026-12-26). What it costs:
+  # docs/WORKFLOW.md, Red master. A run started again by hand is alone, so an old one
+  # can't take the newest's place in line, and so is a PR's that comes without its number, so it never cancels master's.
+  group: test-${{ github.event.pull_request.number || ((github.event_name == 'pull_request' || github.run_attempt > 1) && github.run_id) || 'master' }}
+  # A PR's stale run is cancelled by the next push.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # Read only: nothing here writes to the repo or uses a secret.
 permissions:
