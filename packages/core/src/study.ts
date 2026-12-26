@@ -412,7 +412,7 @@ function longestRecalled(lib: Library): number {
 
 /** A card's reviews, where each rating would put the next one (D149), and its gem: as it is now and as each
  *  rating would leave it, with the days of memory (FSRS stability) that rating adds. `longest_days`: the longest gap he
- *  has recalled any exercise across, so review can tell his longest yet (D-new-true-endings). */
+ *  has recalled any exercise across, so review can tell his longest yet (D462). */
 export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; longest_days: number; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
   const card = typeof cardRef === "string" ? findCard(lib, cardRef) : cardRef;
   const { retention, w, prior, before, at } = stateBefore(lib, card, now);

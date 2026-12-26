@@ -21,7 +21,7 @@ export interface SessionReceipt {
   kept?: number;
   rescued?: number;
   /** Cards whose first answer this session was a miss, when any. The end screen's list (`sessionMissed`) leaves
-   *  out what it can't show, so its length is no count (D-new-true-endings). */
+   *  out what it can't show, so its length is no count (D462). */
   missed_count?: number;
   /** Cards that became solid memories this session (stability reached 21 days, D90), as each card's
    *  first skill, so the end screen can show one cut gem in that skill's colour. */
@@ -46,7 +46,7 @@ export interface SessionReceipt {
   /** The longest gap, in whole days, between a card he passed this session and when he last saw it (D177):
    *  the end screen names it, so spacing's delayed gain is something he sees. */
   longest_days?: number;
-  /** That exercise's question, in the words he was asked, so the mole can name it (D-new-true-endings). Absent for a
+  /** That exercise's question, in the words he was asked, so the mole can name it (D462). Absent for a
    *  figure exercise, whose question means nothing without its picture. */
   longest_question?: string;
   /** Nothing was left to review when the session ended (D60). A later Undo can revoke daily goal credit. */

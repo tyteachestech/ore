@@ -345,7 +345,7 @@ test("the end screen is one emblem over one row of results (D242, D252): the gem
   const back = end([]) as unknown as { session: Record<string, unknown> };
   Object.assign(back.session, { rescued: 2 });
   const b = await mount(back as never);
-  // Memories pulled back in time need a sentence, so they are never a number in the row: the mole says it, on the day the goal is met too (D-new-true-endings).
+  // Memories pulled back in time need a sentence, so they are never a number in the row: the mole says it, on the day the goal is met too (D462).
   expect(b.q('.end-tally [data-rare="rescued"]')).toBe(0);
   expect(b.body.querySelector(".end-says")!.textContent).toMatch(/2 pulled back|Dug 2 out/);
   expect(b.q(".says-about")).toBe(0);
@@ -666,7 +666,7 @@ test("on the full end screen the mole never says a number the row under the ring
   expect(endTiles(gap).map((t) => t.key)).toEqual(["kept", "depth"]);
   expect(endSays(gap)[0]!.text).toBe("18 days gone and you still had it.");
   expect(endSays({ ...base, session: session({ rescued: 2 }) })[0]!.text).toBe("2 pulled back just before you’d have lost them.");
-  // On the day the goal is met too (D-new-true-endings): "Goal met" stands beside the ring, so he says what it can't.
+  // On the day the goal is met too (D462): "Goal met" stands beside the ring, so he says what it can't.
   expect(endSays({ ...gap, closed: true })[0]!.text).toBe("18 days gone and you still had it.");
   expect(endSays({ ...base, closed: true, session: session({ rescued: 2 }) })[0]!.text).toBe("2 pulled back just before you’d have lost them.");
   // With both true the roll picks which, and how it is said, so a grown library doesn't end every day on one sentence.

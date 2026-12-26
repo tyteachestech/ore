@@ -87,7 +87,7 @@ describe("card history (D149)", async () => {
     for (const t of d) expect(t).toBeGreaterThan(T0);
   });
 
-  test("the longest gap he has recalled anything across comes with the history, whatever exercise it was on; a miss is no recall (D-new-true-endings)", async () => {
+  test("the longest gap he has recalled anything across comes with the history, whatever exercise it was on; a miss is no recall (D462)", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Spacing strengthens memory." });
     const make = () => writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "q", answer: "a", rubric: [] });

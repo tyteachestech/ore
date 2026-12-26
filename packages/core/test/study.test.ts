@@ -268,7 +268,7 @@ describe("review loop", () => {
     await recordReview(lib, b.meta.id, { rating: 1, confidence: 2, now: day(30) }); // a miss is no recall
     const end = await endSession(lib, day(30));
     expect(end.longest_days).toBe(30);
-    // The mole names it (D-new-true-endings), in the words he was asked.
+    // The mole names it (D462), in the words he was asked.
     expect(end.longest_question).toBe(a.question);
     // A session of first answers only has no gap to name.
     const { lib: lib2, a: c } = await setup();

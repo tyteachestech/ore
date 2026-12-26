@@ -6,7 +6,7 @@ import { depthParts, depthText, longGapText, rescuedWorthSaying, type ReviewProg
 export type Tile = { key: "kept" | "depth"; value: string; label: string; hint?: string };
 
 /** A line of the mole's. `rare`: a thing most sessions don't have, which leads and wears its own mark (D247).
- *  `question`: the exercise a long gap is about, shown under his words (D-new-true-endings). */
+ *  `question`: the exercise a long gap is about, shown under his words (D462). */
 export type Said = { text: string; hint?: string; question?: string; verdict?: true; rare?: { kind: "level"; skill: string } | { kind: "then" } | { kind: "long" } | { kind: "rescued" } };
 
 /** The skills that reached a new level in this session. Only skills it moved: a level synced in from another
@@ -53,7 +53,7 @@ export function endSays(o: { session: SessionEnd; today: Today; closed: boolean;
   // `row` (the full end screen, F138): its numbers stand in the row under the ring, so he never says one of them
   // again. He keeps a rare thing the row had no room for, and then and now, which is never a number there.
   if (o.row) {
-    // On the day the goal is met too: "Goal met" stands beside the ring, so he says what it can't (D-new-true-endings).
+    // On the day the goal is met too: "Goal met" stands beside the ring, so he says what it can't (D462).
     // A new level and then and now lead; after them a hard day says so and why it was worth it. Else a long gap or
     // memories pulled back, and with both true the roll picks which: a grown library has both nearly every day.
     const lead = rare.filter((l) => l.rare!.kind === "level" || l.rare!.kind === "then");

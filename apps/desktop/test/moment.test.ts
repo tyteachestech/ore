@@ -39,7 +39,7 @@ test("the moment after a rating (D237): only a gem that is cut, comes loose, is 
   expect(momentFor(h({ kind: "cut", polished: true }, { 3: { kind: "cut", polished: true, days: 4 } }), 3, { now: NOW, remix: true })).toBeNull();
   // A hard recall on a gem already cut: three weeks or more of memory is the biggest reward there is.
   expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 61 } }), 3, { now: NOW })).toMatchObject({ tone: "deep", kind: "deep", days: 61, line: "Longest gap yet · 38 days" });
-  // Only past the longest gap he has recalled anything across (D-new-true-endings): in a grown library an on-time review
+  // Only past the longest gap he has recalled anything across (D462): in a grown library an on-time review
   // of any old gem adds three weeks, so without this the rarest moment came every few answers.
   expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 61 } }, 38, 38), 3, { now: NOW })).toBeNull();
   // The next exercise was fetched before the last rating was in the log, so this session's own longest counts too.
