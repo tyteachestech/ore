@@ -214,13 +214,16 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     async (t: string, heading: string, at?: number) => {
       // An append returns the file's text; over a draft that isn't on disk it would replace his words.
       if (!(await flush())) return false;
+      const mine = saved.current;
       try {
         // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
         const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
         const add = async () => {
           const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), opt("heading", heading), ...(at === undefined ? [] : [opt("at", String(at + 1))])));
           if (r.kept_from_feed) kept.current?.();
-          if (owner.current === key) apply(r.text);
+          // Typed in while it was on its way (a Dig closed over the note): his words stay, and their save merges it in.
+          if (owner.current === key && (pull.current?.() ?? draft.current) === mine) apply(r.text);
+          else opened.current.set(key, r.text);
           return r.text;
         };
         // Only when the text it was added to is known is it a step: an undo from a guess would take more than it added.
