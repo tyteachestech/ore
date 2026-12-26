@@ -554,9 +554,19 @@ journey("explain: a term he looked up stays a plain highlight marked looked up, 
   const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
   const looked = async (exact: string) => ((await ore(["show", id])) as { annotations: { exact: string; intent: string; looked_up?: boolean }[] }).annotations.find((a) => a.exact === exact);
   await openSource(page, AGENTS);
-  await explain(page, "aggregates");
-  await page.keyboard.press("Escape");
+  // Esc the moment Explain is there, before the page has drawn it: it closes Explain, not the source (F2593).
+  await page.evaluate(() => new MutationObserver((_, seen) => {
+    if (!document.querySelector('[role=dialog][aria-label^="Explain "]')) return;
+    seen.disconnect();
+    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    document.documentElement.dataset.escaped = "1";
+  }).observe(document.body, { childList: true, subtree: true }));
+  await select(page, "aggregates");
+  await page.getByRole("dialog", { name: "Highlight" }).waitFor();
+  await highlightMenu(page, "aggregates", "Explain");
+  await page.locator("html[data-escaped]").waitFor({ state: "attached" });
   await page.getByRole("dialog", { name: "Explain aggregates" }).waitFor({ state: "detached" });
+  if (!(await page.locator(".doc").count())) throw new Error("Esc on Explain left the source");
   await until("the popup's fresh highlight stays, marked looked up", async () => (await looked("aggregates"))?.looked_up === true);
   if ((await looked("aggregates"))?.intent !== "keep") throw new Error("a looked-up term is a plain highlight");
   // ⌃⌘D on a word under the pointer, with no highlight there: it becomes one.
