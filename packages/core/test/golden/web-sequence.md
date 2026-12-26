@@ -5,7 +5,7 @@ title: Reading a measuring cup
 url: https://example.com/courseware/cup
 video: https://www.youtube.com/watch?v=oreGolden03
 captured_at: <time>
-text_sha256: 68e191df60ce74e98254c9ae0b335f485df89572bd5af8abd381f18e20a7cfdc
+text_sha256: 9074fd1e3a92b60af021dd503b504e343673d1e26dc366a92ed353203988ee59
 status: inbox
 skills: []
 topics: []
@@ -33,3 +33,23 @@ Now ask a classmate to read the level independently. Make sure they cannot see y
 ## Share your learning
 
 [Share your results](https://example.org/discuss)
+
+## Work it out
+
+A cup is a cylinder, so its volume is $$V = \pi r_1^2 h_1$$, where $$r_1$$ is the radius:
+
+$$
+V = \pi r_1^2 h_1
+$$
+
+![The curve of the water at the first mark](assets/7f82852cfe75e6db.png)
+
+| Mark | Water |
+| --- | --- |
+| 1 | 50 ml |
+| 2 | 100 ml |
+
+```
+def volume(r, h):
+    return 3.14 * r ** 2 * h
+```

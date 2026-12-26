@@ -6,6 +6,7 @@ import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { cleanTitle, fileAuthor } from "./check.ts";
 import { td } from "./markdown.ts";
+import { officeChart } from "./office-charts.ts";
 import { markEquations } from "./omml.ts";
 
 const EQUATION = "This Word file contains an equation Ore cannot read yet. Open it in Word or Pages and export it as a PDF, then add that copy.";
@@ -57,10 +58,17 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   // in a conversion copy only; the original document kept by intake stays byte-for-byte intact.
   const files = unzip(data);
   const maths: { tex: string; display: boolean }[] = [];
+  const charts: string[] = [];
   for (const path of ["word/document.xml", "word/footnotes.xml", "word/endnotes.xml"]) {
     if (!files[path]) continue;
     const xml = strFromU8(files[path]!);
-    const headings = xml.replace(/<w:pPr\b[^>]*(?<!\/)>[\s\S]*?<\/w:pPr>/g, (props) => {
+    // Its charts, which mammoth drops too: each becomes a marker, and its drawing below.
+    const parts = targetsOf(files[`word/_rels/${posix.basename(path)}.rels`]);
+    const charted = xml.replace(/<w:drawing\b[^>]*>(?:(?!<\/w:drawing>)[\s\S])*?<c:chart\b[^>]*\br:id="([^"]+)"[\s\S]*?<\/w:drawing>/g, (all, id: string) => {
+      const target = parts.get(id);
+      return target ? `<w:t>ORE0CHART${charts.push(packageTarget("word", target)) - 1}ORE0</w:t>` : all;
+    });
+    const headings = charted.replace(/<w:pPr\b[^>]*(?<!\/)>[\s\S]*?<\/w:pPr>/g, (props) => {
       // What a tracked change records after <w:pPrChange> is the paragraph as it was, not as it is.
       const level = props.replace(/<w:pPrChange\b[\s\S]*$/, "").match(/<w:outlineLvl\b[^>]*w:val="([0-8])"/)?.[1];
       if (level === undefined) return props;
@@ -100,10 +108,13 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   // A code block reads as one fenced block: its line breaks as lines, inside <code> as turndown fences it.
   for (const pre of document.querySelectorAll("pre")) pre.innerHTML = `<code>${pre.innerHTML.replace(/<br\s*\/?>/g, "\n")}</code>`;
   const math = (i: string) => maths[Number(i)]?.tex ?? "";
+  const drawn = await Promise.all(charts.map((path) => officeChart(files[path] ? strFromU8(files[path]) : "")));
+  for (const { asset } of drawn) if (asset) assets.set(asset.name, asset);
   const body = td
     .turndown(document.body as unknown as HTMLElement)
     .replace(/^ORE0MATH(\d+)ORE0$/gm, (all, i: string) => (maths[Number(i)]?.display ? ["$$", math(i), "$$"].join("\n") : all))
     .replace(/ORE0MATH(\d+)ORE0/g, (_, i: string) => "$$" + math(i) + "$$")
+    .replace(/ORE0CHART(\d+)ORE0/g, (all, i: string) => drawn[Number(i)]?.markdown ?? all)
     .trim();
   if (!body) throw new Error("This Word file has no text to read.");
   const meta = coreProps(files);
@@ -121,11 +132,12 @@ function paragraphs(xml: string): { text: string; level: number }[] {
   return out;
 }
 
-export function pptxToDoc(data: Uint8Array): OfficeDoc {
+export async function pptxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   const files = unzip(data);
   const read = (p: string) => (files[p] ? strFromU8(files[p]) : "");
   // Slide order is the presentation's list of slide ids, through its relationships.
-  const rels = new Map([...read("ppt/_rels/presentation.xml.rels").matchAll(/<Relationship\b[^>]*>/g)].map((r) => [r[0].match(/Id="([^"]+)"/)?.[1], r[0].match(/Target="([^"]+)"/)?.[1]]));
+  const rels = targetsOf(files["ppt/_rels/presentation.xml.rels"]);
+  const relsOf = (path: string) => targetsOf(files[posix.join(posix.dirname(path), "_rels", posix.basename(path) + ".rels")]);
   const order = [...read("ppt/presentation.xml").matchAll(/<p:sldId\b[^>]*r:id="([^"]+)"/g)].map((m) => {
     const target = rels.get(m[1]!);
     if (!target) throw new Error("This PowerPoint file is missing a listed slide relationship. Download it again or save a fresh copy in PowerPoint.");
@@ -142,7 +154,7 @@ export function pptxToDoc(data: Uint8Array): OfficeDoc {
   // twentieth of the slide, where logos sit (the sample's is under a hundredth); one of no known size stays.
   const [, slideW, slideH] = read("ppt/presentation.xml").match(/<p:sldSz\b[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"/) ?? [];
   const small = (area: number | undefined) => area !== undefined && !!slideW && area < (Number(slideW) * Number(slideH)) / 20;
-  const pictures = paths.map((path) => slidePictures(read(path), read(posix.join(posix.dirname(path), "_rels", posix.basename(path) + ".rels")), posix.dirname(path)));
+  const pictures = paths.map((path) => slidePictures(read(path), relsOf(path), posix.dirname(path)));
   const uses = new Map<string, number>();
   for (const media of pictures.map((ps) => new Set(ps.map((p) => p.media)))) for (const m of media) uses.set(m, (uses.get(m) ?? 0) + 1);
   const assets = new Map<string, Asset>();
@@ -151,9 +163,18 @@ export function pptxToDoc(data: Uint8Array): OfficeDoc {
     const shapes = [...xml.matchAll(/<p:sp>([\s\S]*?)<\/p:sp>/g)].map((s) => s[1]!);
     const isTitle = (s: string) => /<p:ph\b[^>]*type="(?:title|ctrTitle)"/.test(s);
     const title = shapes.filter(isTitle).flatMap(paragraphs).map((p) => p.text).join(" ");
-    // Text shapes and native tables share the slide's document order.
+    const charts = new Map<string, string>();
+    for (const [, id] of xml.matchAll(/<c:chart\b[^>]*\br:id="([^"]+)"/g)) {
+      const target = relsOf(path).get(id!);
+      const chart = await officeChart(target ? read(packageTarget(posix.dirname(path), target)) : "");
+      if (chart.asset) assets.set(chart.asset.name, chart.asset);
+      charts.set(id!, chart.markdown);
+    }
+    // Text shapes, native tables and charts share the slide's document order.
     const content = [...xml.matchAll(/<p:(sp|graphicFrame)\b[^>]*>([\s\S]*?)<\/p:\1>/g)].flatMap((m) => {
       if (m[1] === "sp") return isTitle(m[2]!) ? [] : paragraphs(m[2]!).map((p) => `${"  ".repeat(p.level)}- ${p.text}`);
+      const chart = charts.get(m[2]!.match(/<c:chart\b[^>]*\br:id="([^"]+)"/)?.[1] ?? "");
+      if (chart) return [chart];
       return [...m[2]!.matchAll(/<a:tbl\b[^>]*>([\s\S]*?)<\/a:tbl>/g)].map((t) => {
         const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const rows = [...t[1]!.matchAll(/<a:tr\b[^>]*>([\s\S]*?)<\/a:tr>/g)].map((r) => {
@@ -194,19 +215,23 @@ export function pptxToDoc(data: Uint8Array): OfficeDoc {
 }
 
 /** Picture types a browser shows; a Windows metafile (emf, wmf) or a TIFF isn't one, so it is skipped. */
-const IMAGE_EXT: Record<string, string> = { png: "png", jpg: "jpg", jpeg: "jpg", gif: "gif", svg: "svg", webp: "webp" };
+export const IMAGE_EXT: Record<string, string> = { png: "png", jpg: "jpg", jpeg: "jpg", gif: "gif", svg: "svg", webp: "webp" };
 
 /** A slide's pictures (`<p:pic>`) in order: the media file each embeds, and its alt text unless that
  *  is only a file name ("image.png", which PowerPoint writes by default). */
-function slidePictures(xml: string, rels: string, dir: string): { media: string; alt: string; area?: number }[] {
-  const targets = new Map([...rels.matchAll(/<Relationship\b[^>]*>/g)].map((r) => [r[0].match(/Id="([^"]+)"/)?.[1], r[0].match(/Target="([^"]+)"/)?.[1]]));
+function slidePictures(xml: string, targets: Map<string, string>, dir: string): { media: string; alt: string; area?: number }[] {
   return [...xml.matchAll(/<p:pic>([\s\S]*?)<\/p:pic>/g)].flatMap((m) => {
-    const target = targets.get(m[1]!.match(/<a:blip\b[^>]*r:embed="([^"]+)"/)?.[1]);
+    const target = targets.get(m[1]!.match(/<a:blip\b[^>]*r:embed="([^"]+)"/)?.[1] ?? "");
     if (!target || /^https?:/.test(target)) return [];
     const descr = xmlText(m[1]!.match(/<p:cNvPr\b[^>]*descr="([^"]*)"/)?.[1] ?? "").replace(/[\[\]\n]/g, " ").trim();
     const [, w, h] = m[1]!.match(/<a:ext\b[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"/) ?? [];
     return [{ media: packageTarget(dir, target), alt: /^[\w -]+\.(png|jpe?g|gif|svg|emf|wmf|tiff?)$/i.test(descr) ? "" : descr, ...(w ? { area: Number(w) * Number(h) } : {}) }];
   });
+}
+
+/** A part's relationships (its `.rels` file): each id's target. */
+function targetsOf(rels: Uint8Array | undefined): Map<string, string> {
+  return new Map([...(rels ? strFromU8(rels) : "").matchAll(/<Relationship\b[^>]*>/g)].map((r) => [r[0].match(/\bId="([^"]+)"/)?.[1] ?? "", xmlText(r[0].match(/\bTarget="([^"]+)"/)?.[1] ?? "")]));
 }
 
 /** OOXML targets starting with / address the package root, not the referring part's folder. */
