@@ -159,10 +159,10 @@ function draw(group: Placed[]) {
     const row1 = Math.ceil(pic.width / 8);
     for (let y = 0; y < bh && top + y < H; y++) {
       for (let x = 0; x < bw && left + x < W; x++) {
-        const across = side ? (b > 0 ? bh - 1 - y : y) / bh : (a < 0 ? bw - 1 - x : x) / bw;
-        const down = side ? (c > 0 ? bw - 1 - x : x) / bw : (d < 0 ? bh - 1 - y : y) / bh;
-        const sx = Math.min(pic.width - 1, Math.floor(across * pic.width));
-        const sy = Math.min(pic.height - 1, Math.floor(down * pic.height));
+        const across = side ? (b > 0 ? bh - 1 - y : y) : a < 0 ? bw - 1 - x : x;
+        const down = side ? (c > 0 ? bw - 1 - x : x) : d < 0 ? bh - 1 - y : y;
+        const sx = Math.min(pic.width - 1, Math.floor((across * pic.width) / (side ? bh : bw)));
+        const sy = Math.min(pic.height - 1, Math.floor((down * pic.height) / (side ? bw : bh)));
         const o = ((top + y) * W + left + x) * 4;
         if (pic.kind === 1) {
           const v = (pic.data[sy * row1 + (sx >> 3)]! >> (7 - (sx & 7))) & 1 ? 255 : 0;
