@@ -1162,7 +1162,7 @@ journey("phone: Finish holds the questions it has no key points for: the recall 
   await page.locator(".mynotes").filter({ hasText: "Testing yourself beats rereading" }).waitFor({ timeout: 5000 });
 }, "phone");
 
-journey("phone: after No idea in Finish, a tap on a missed key point opens its passage (F-new-phone-point-tap)", async (page) => {
+journey("phone: after No idea in Finish, a tap on a missed key point opens its passage (F2449)", async (page) => {
   const { createItem, updateItemMeta } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as typeof import("../../../../packages/core/src/index.ts");
   const body = "Roots pull water in.\n\nLeaves let [0:12] water out, which draws more up.";
   const at = (exact: string) => ({ exact, prefix: "", suffix: "", start: body.indexOf(exact), end: body.indexOf(exact) + exact.length });
