@@ -285,10 +285,10 @@ test("a second skip while the first move is still under way counts from where th
       super(src);
       Object.defineProperty(this, "currentTime", { get: () => this.at, set: (t: number) => ((this.to = t), (this.seeking = true)) });
     }
-    land(at = this.to) {
+    land(at = this.to, told = true) {
       this.at = at;
       this.seeking = false;
-      this.dispatchEvent(new Event("seeked"));
+      if (told) this.dispatchEvent(new Event("seeked"));
     }
   }
   (globalThis as Record<string, unknown>).Audio = SlowAudio;
@@ -319,10 +319,23 @@ test("a second skip while the first move is still under way counts from where th
     expect([a.seeking, player!.time()]).toEqual([true, 45]);
     act(() => a.land());
     expect(a.currentTime).toBe(45);
+    // Once: a second wrong landing stands.
+    act(() => player!.skip(-60));
     act(() => player!.skip(30));
     act(() => a.land(15));
     act(() => a.land(15));
     expect([a.seeking, player!.time()]).toEqual([false, 15]);
+    // A press between the wrong landing and the word of it counts from where he asked to be, as every press does.
+    act(() => player!.skip(-60));
+    act(() => player!.skip(30));
+    a.land(0, false);
+    act(() => player!.skip(30));
+    act(() => a.land());
+    expect(player!.time()).toBe(60);
+    // A lone move that lands short (the end of what has arrived) stands: only overlapping ones lose the last.
+    act(() => player!.seek(590));
+    act(() => a.land(560));
+    expect([a.seeking, player!.time()]).toEqual([false, 560]);
     act(() => root.unmount());
   } finally {
     (globalThis as Record<string, unknown>).Audio = FakeAudio;

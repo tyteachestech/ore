@@ -329,12 +329,12 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     const last = () => !line.current || n >= line.current.files.length - 1;
     // Only once the file is read: before then currentTime is 0, not where he stopped.
     let loaded = false;
-    // Where a move still under way is going (F2263): a second L before the first has landed counts from there, not
-    // from a clock the player has not moved yet.
+    // Where a move is going, until the player's word that it landed (F2263): a second L before then counts from there,
+    // not from a clock the player has not moved yet, or has moved to the wrong place.
     let aim: number | null = null;
-    // When he asked for it; null once it has been asked for again.
+    // When he asked for a move while another was under way; null for one alone, and once it has been asked for again.
     let asked: number | null = null;
-    now.current = () => (coming.current ? coming.current.to : aim !== null && a.seeking ? aim : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
+    now.current = () => (coming.current ? coming.current.to : aim !== null ? aim : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
     const persist = () => loaded && save(posKey, String(resumeAt(now.current!(), total(), a.ended && last())));
     // A file that never comes (a stalled disk or address, a part not yet synced) says so after a video's wait,
     // with Try again (Codex sweep 5).
@@ -356,7 +356,11 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       const to = Math.max(0, all ? Math.min(t, all.length) : Math.min(t, a.duration || t));
       setElapsed(Math.floor(to));
       if (all && (coming.current || partAt(all, to) !== n)) part(partAt(all, to), to, coming.current ? coming.current.play : !a.paused);
-      else (a.currentTime = to - off()), (aim = to), (asked = performance.now());
+      else {
+        asked = aim !== null ? performance.now() : null;
+        a.currentTime = to - off();
+        aim = a.seeking ? to : null; // Before the file is read nothing moves yet, and no word comes.
+      }
       if (!look && (all || a.duration)) save(posKey, String(resumeAt(to, total(), false)));
     };
     const on: Record<string, () => void> = {
