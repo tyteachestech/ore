@@ -31,8 +31,9 @@ const mul = (m: M, n: M): M => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * 
 const spot = (font: string, y: number) => `${font}|${Math.round(y)}`;
 export const unseenText = (unseen: Set<string>, font: string, y: number) => [-0.5, 0, 0.5].some((d) => unseen.has(spot(font, y + d)));
 
-/** The page's figures as RGBA, whether an image covers most of the page, and the text a placed figure's box hides (its
- *  own PDF's page around it, a draft's). */
+/** The page's figures as RGBA, whether an image covers most of the page, the text a placed figure's box hides (its
+ *  own PDF's page around it, a draft's), and the character each font's own table can't name ("\ufffd" for a full stop)
+ *  where its place in a plain font says which it is. */
 export async function pageFigures(page: PDFPageProxy) {
   const ops = await page.getOperatorList();
   const [left = 0, bottom = 0, right = 0, top = 0] = page.view;
@@ -46,6 +47,7 @@ export async function pageFigures(page: PDFPageProxy) {
   let maskDepth = 0;
   let font = "";
   const unseen = new Set<string>(), seen = new Set<string>();
+  const unnamed = new Map<string, string>();
   /** The start of the line being drawn, and the boxes of the forms it is drawn in. */
   let line: M = [1, 0, 0, 1, 0, 0];
   let leading = 0;
@@ -66,6 +68,11 @@ export async function pageFigures(page: PDFPageProxy) {
     else if (fn === OPS.showText) {
       const y = mul(ctm, line)[5];
       (forms.some((f) => y < Math.min(...f) - 1 || y > Math.max(...f) + 1) ? unseen : seen).add(spot(font, y));
+      for (const g of args[0]) if (g?.unicode === "\ufffd" && page.commonObjs.has(font)) {
+        const f = page.commonObjs.get(font), code: number = g.originalCharCode;
+        const c = !f.composite && !f.isSymbolicFont && !f.differences?.[code] && code > 32 && code < 127 ? String.fromCharCode(code) : "\ufffd";
+        unnamed.set(font, (unnamed.get(font) ?? c) === c ? c : "\ufffd");
+      }
     }
     if (maskDepth > 0) continue;
     if (fn === OPS.save) stack.push(ctm);
@@ -98,7 +105,7 @@ export async function pageFigures(page: PDFPageProxy) {
   }
   // `unseenText` looks half a point up and down, so what is drawn on the next point over is seen too.
   for (const s of seen) for (const d of [-1, 0, 1]) unseen.delete(s.replace(/-?\d+$/, (y) => String(Number(y) + d)));
-  return { figures: groups(placed).map(draw), pageImage: pageImage || covered > scanArea, unseen };
+  return { figures: groups(placed).map(draw), pageImage: pageImage || covered > scanArea, unseen, unnamed };
 }
 
 function resolve(page: PDFPageProxy, name: unknown): Promise<Picture | null> {

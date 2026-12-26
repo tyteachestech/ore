@@ -1371,7 +1371,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     const tc = await page.getTextContent();
     // A figure that won't decode never costs the text. Reading the figures loads the page's fonts,
     // whose names say which text is bold or italic.
-    const read = await pageFigures(page).catch(() => ({ figures: [], pageImage: false, unseen: new Set<string>() }));
+    const read = await pageFigures(page).catch(() => ({ figures: [], pageImage: false, unseen: new Set<string>(), unnamed: new Map<string, string>() }));
     const figs = read.figures.map((f) => png(f.width, f.height, f.rgba)).map((d) => ({ name: assetName(d, "png"), data: d }));
     pageImages.push(read.pageImage);
     const font = (id: string) => {
@@ -1382,7 +1382,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
       }
     };
     const { place } = upright(page);
-    items.push(tc.items.filter((i): i is TextItem => "str" in i && !unseenText(read.unseen, i.fontName, i.transform[5])).map((i) => toItem(i, font, place)));
+    items.push(tc.items.filter((i): i is TextItem => "str" in i && !unseenText(read.unseen, i.fontName, i.transform[5])).map((i) => toItem({ ...i, str: i.str.replaceAll("\ufffd", read.unnamed.get(i.fontName) ?? "\ufffd") }, font, place)));
     fields.push(await formValues(page).catch(() => []));
     for (const name of new Set(figs.map((f) => f.name))) seen.set(name, (seen.get(name) ?? 0) + 1);
     figures.push(figs);

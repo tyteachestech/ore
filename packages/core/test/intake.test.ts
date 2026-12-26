@@ -1944,6 +1944,15 @@ describe("import coverage: files", () => {
   });
 
   // Real-use month: a PLOS paper's doc.md held NUL characters for its minus signs, and its author invisible marks.
+  test("PDF: a full stop the file's own table can't name is read by its place in the font", async () => {
+    // The Dietary Guidelines for Americans: every bold "." of its headings came in as "\ufffd" ("U\ufffdS\ufffd-Style").
+    const table = "/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <20> <7E> <0020> endbfrange 1 beginbfchar <2E> <FFFD> endbfchar endcmap end";
+    const file = strFromU8(drawn([[...dusk(3), [10, "Follow the U.S.-Style board at every tide.", { font: "Times-Roman", down: 40 }], ...dusk(3, { down: 40 })]]))
+      .replace("/BaseFont /Times-Roman /Encoding", "/BaseFont /Times-Roman /ToUnicode 90 0 R /Encoding")
+      .replace("trailer", `90 0 obj\n<< /Length ${table.length} >>\nstream\n${table}\nendstream\nendobj\ntrailer`);
+    expect((await pdfToDoc(strToU8(file))).body).toContain("Follow the U.S.-Style board at every tide.");
+  });
+
   test("PDF: a formula's minus sign is one, and no control or invisible character reaches the text, title or author", async () => {
     const bytes = drawn([[[12, "Memory fades by the power exp"], [12, "\0", { down: 0, x: 240, font: "CMSY10" }], [12, "\x19", { down: 0, x: 250, font: "CMSY10" }], [12, "0\x0e\x1f", { down: 0, x: 275, font: "CMMI10" }], [12, "SeqDur over a day,\x07 as the plain curve shows here."], [12, "\x7f", { font: "CMSY10" }], [12, "a1111111111"], [12, "a1111111111"]]], { Title: "Sleep and\u200b \ufeffmemory", Author: "\ufeffAna H.\ufeff \ufeffLind\ufeff" });
     const d = await pdfToDoc(bytes);
