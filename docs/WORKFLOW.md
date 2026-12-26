@@ -29,6 +29,7 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
   - `.gitattributes` (`merge=union`) keeps both sides' rows in a merge. If a union merge duplicates rows, rebuild the file from master's copy plus your rows.
   - Master's run fails on any placeholder left there.
 - **Git housekeeping is the thread's job**, never Tyler's: resets, rebases and branch cleanup. Never rewrite master's history.
+- When your PR has merged and you are done, `git worktree remove` each worktree you made, review and tester ones too; first save any report or evidence worth keeping to the project's shared files. Why: by 2026-12-26 about 80 had piled up and held over 30 GB, mostly old checkouts and test output.
 - **File names** are NFC Unicode (macOS shows NFD names as untracked).
 
 ## Development and Nightly
