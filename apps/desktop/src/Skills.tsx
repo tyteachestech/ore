@@ -65,7 +65,7 @@ export function SkillChips({ ids, skills }: { ids: string[]; skills: Skill[] }) 
  *  name no skill has creates one. With no skills, a quiet + on hover stands where the pills would be
  *  in a list's row; the reader's byline shows a faint "Skill" instead (`blank`), as its blank Author does.
  *  The caller writes `next` and offers Undo back to `before`. */
-export function SkillPicker({ skills, value, title, onChange, onCreate, returnFocus, inRow, blank, children }: {
+export function SkillPicker({ skills, value, title, onChange, onCreate, returnFocus, inRow, blank, disabled, children }: {
   skills: Skill[];
   value: string[];
   /** The source's title, for the button's label. */
@@ -83,6 +83,8 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
   blank?: string;
   /** The pills (or their names); none (on a skill page, the page's own is left out) shows `blank` or the +. */
   children?: ReactNode;
+  /** While what they are for is being written (the add box's add): a pick then would not go with it. */
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const lite = useLite();
@@ -137,6 +139,7 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
       {...(bare && { type: "button", "aria-haspopup": "dialog", "aria-expanded": false })}
       className={children ? "chips-button" : blank ? "chips-blank" : "chips-add"}
       aria-label={`Skills for ${title}`}
+      disabled={disabled}
       tabIndex={inRow ? -1 : undefined}
       data-no-drag
       onClick={stop}
