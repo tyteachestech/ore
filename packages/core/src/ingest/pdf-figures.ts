@@ -15,16 +15,18 @@ interface Picture {
   kind: number;
   data: Uint8Array | Uint8ClampedArray;
 }
+type M = [number, number, number, number, number, number];
 interface Placed {
   box: [number, number, number, number]; // x0, y0, x1, y1 in page points, y up
   pic: Picture;
+  /** How it is set on the page: turned a quarter, or mirrored. */
+  at: M;
 }
 
 const MIN_SIDE = 40;
 /** Pixels across a figure at most: the reader's column at 2×. */
 const MAX_WIDTH = 1400;
 
-type M = [number, number, number, number, number, number];
 const mul = (m: M, n: M): M => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 
 /** Where a page draws text no one sees: `font|baseline` of what falls outside the box of the figure placed there. */
@@ -100,7 +102,7 @@ export async function pageFigures(page: PDFPageProxy) {
         if (w * h > scanArea) pageImage = true;
         continue; // the page's scan is not a figure
       }
-      placed.push({ box, pic });
+      placed.push({ box, pic, at: ctm });
     }
   }
   // `unseenText` looks half a point up and down, so what is drawn on the next point over is seen too.
@@ -130,31 +132,37 @@ function groups(placed: Placed[]): Placed[][] {
     for (const g of hit) out.splice(out.indexOf(g), 1);
     out.push(merged);
   }
-  // Top of the page first (PDF y grows upward).
-  return out.sort((a, b) => Math.max(...b.map((p) => p.box[3])) - Math.max(...a.map((p) => p.box[3])));
+  // Each picture over those the page drew before it. Top of the page first (PDF y grows upward).
+  return out.map((g) => placed.filter((p) => g.includes(p))).sort((a, b) => Math.max(...b.map((p) => p.box[3])) - Math.max(...a.map((p) => p.box[3])));
 }
 
-/** One figure's pictures drawn into one RGBA image at their places, nearest pixel. */
+const turned = (p: Placed) => Math.abs(p.at[1]) > Math.abs(p.at[0]);
+
+/** One figure's pictures drawn into one RGBA image at their places, as they are turned there, nearest pixel. */
 function draw(group: Placed[]) {
   const x0 = Math.min(...group.map((p) => p.box[0]));
   const y1 = Math.max(...group.map((p) => p.box[3]));
   const w = Math.max(...group.map((p) => p.box[2])) - x0;
   const h = y1 - Math.min(...group.map((p) => p.box[1]));
   // As sharp as its sharpest picture, within MAX_WIDTH.
-  const scale = Math.min(Math.max(...group.map((p) => p.pic.width / (p.box[2] - p.box[0]))), MAX_WIDTH / w);
+  const scale = Math.min(Math.max(...group.map((p) => (turned(p) ? p.pic.height : p.pic.width) / (p.box[2] - p.box[0]))), MAX_WIDTH / w);
   const W = Math.max(1, Math.round(w * scale));
   const H = Math.max(1, Math.round(h * scale));
   const rgba = new Uint8Array(W * H * 4).fill(255);
-  for (const { box, pic } of group) {
+  for (const p of group) {
+    const { box, pic, at: [a, b, c, d] } = p;
+    const side = turned(p);
     const left = Math.round((box[0] - x0) * scale);
     const top = Math.round((y1 - box[3]) * scale);
     const bw = Math.max(1, Math.round((box[2] - box[0]) * scale));
     const bh = Math.max(1, Math.round((box[3] - box[1]) * scale));
     const row1 = Math.ceil(pic.width / 8);
     for (let y = 0; y < bh && top + y < H; y++) {
-      const sy = Math.min(pic.height - 1, Math.floor((y * pic.height) / bh));
       for (let x = 0; x < bw && left + x < W; x++) {
-        const sx = Math.min(pic.width - 1, Math.floor((x * pic.width) / bw));
+        const across = side ? (b > 0 ? bh - 1 - y : y) / bh : (a < 0 ? bw - 1 - x : x) / bw;
+        const down = side ? (c > 0 ? bw - 1 - x : x) / bw : (d < 0 ? bh - 1 - y : y) / bh;
+        const sx = Math.min(pic.width - 1, Math.floor(across * pic.width));
+        const sy = Math.min(pic.height - 1, Math.floor(down * pic.height));
         const o = ((top + y) * W + left + x) * 4;
         if (pic.kind === 1) {
           const v = (pic.data[sy * row1 + (sx >> 3)]! >> (7 - (sx & 7))) & 1 ? 255 : 0;
@@ -162,9 +170,9 @@ function draw(group: Placed[]) {
         } else {
           const n = pic.kind === 2 ? 3 : 4;
           const s = (sy * pic.width + sx) * n;
-          const a = n === 4 ? pic.data[s + 3]! / 255 : 1;
-          // Transparent parts sit on white, as on the page.
-          for (let c = 0; c < 3; c++) rgba[o + c] = Math.round(pic.data[s + c]! * a + 255 * (1 - a));
+          const alpha = n === 4 ? pic.data[s + 3]! / 255 : 1;
+          // Transparent parts show what is under them, white at the last, as on the page.
+          for (let k = 0; k < 3; k++) rgba[o + k] = Math.round(pic.data[s + k]! * alpha + rgba[o + k]! * (1 - alpha));
         }
       }
     }

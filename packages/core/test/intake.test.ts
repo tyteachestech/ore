@@ -2085,6 +2085,19 @@ describe("import coverage: files", () => {
     expect([700.4, 500].map((y) => unseenText(unseen, "F1", y))).toEqual([false, true]);
   });
 
+  test("PDF: a picture laid over another, turned a quarter, keeps its place and its turn", async () => {
+    // MIT 6.0002, lecture 5: a man on a grid. The grid was drawn last, over him, and he lay on his side.
+    const px = (width: number, ...rgb: number[][]) => ({ width, height: rgb.length / width, kind: 2, data: Uint8Array.from(rgb.flat()) });
+    const red = [255, 0, 0], green = [0, 255, 0], black = [0, 0, 0], grey = [128, 128, 128], blue = [0, 0, 255];
+    const put = (at: number[], pic: object) => [[OPS.save, []], [OPS.transform, at], [OPS.paintInlineImageXObject, [pic]], [OPS.restore, []]] as const;
+    const ops = [...put([100, 0, 0, 100, 0, 0], px(1, blue)), ...put([0, 50, -50, 0, 75, 25], px(2, red, green, black, grey))];
+    const { figures } = await pageFigures({ view: [0, 0, 612, 792], getOperatorList: async () => ({ fnArray: ops.map(([f]) => f), argsArray: ops.map(([, a]) => a) }) } as never);
+    expect(figures).toHaveLength(1);
+    const { width, height, rgba } = figures[0]!;
+    const at = (x: number, y: number) => [...rgba.subarray((Math.floor(y * height) * width + Math.floor(x * width)) * 4).subarray(0, 3)];
+    expect([at(0.05, 0.05), at(0.35, 0.35), at(0.65, 0.35), at(0.35, 0.65), at(0.65, 0.65)]).toEqual([blue, green, grey, red, black]);
+  });
+
   test("PDF: names over the places they work, set a little larger than the text, are no headings", async () => {
     // An IES practice guide's panel: 19 of its names and universities were headings.
     const panel = ["Ada Bell", "Harbour School, Lisbon", "Tomas Reyes", "Institute of Tides, Lagos"].map((w, i): Drawn => [11, w, i % 2 ? {} : { font: "Helvetica-Bold" }]);
