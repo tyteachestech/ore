@@ -481,6 +481,7 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   const head = full.endsWith(t) ? full.slice(0, -t.length).match(new RegExp(`^(.+)\\s${DASH}\\s$`))?.[1] : undefined;
   if (head && !isSite(head) && (h1.some((h) => same(h, head)) || isSite(t))) t = full;
   for (const h of h1) {
+    if (mast.some((m) => same(m, h)) && !same(t, h)) continue;
     const rest = same(t.slice(0, h.length), h) ? t.slice(h.length) : "";
     // The heading is the whole title: a dash in it is the title's own ("PEP 8 – Style Guide for Python Code").
     if (!rest && same(t, h)) return t;
@@ -1308,14 +1309,20 @@ export function proseOf(doc: Document): { length: number; main: Element } | unde
   const APART = 'nav, aside, footer, header, form, [hidden], [aria-hidden="true"], [role="navigation"], ' + ["comment", "repl", "related", "recommend", "more", "post-list", "promo", "teaser"].map((w) => `[class*="${w}" i], [id*="${w}" i]`).join(", ");
   // A list of other pages, each entry opening with its link, is not the page's prose. Its entries may be cards of any
   // tag, each headed by that link: a thread's replies open with who wrote them, a section's heading links to itself.
+  const kind = (el: Element) => `${el.tagName} ${el.className.replace(/\d+/g, "")}`;
+  const isCard = (el: Element) => !!el.className && !!el.querySelector("h1, h2, h3, h4, h5, h6")?.querySelector('a[href]:not([href*="#"])') && Array.from(el.parentElement!.children).filter((c) => kind(c) === kind(el)).length > 4;
+  const cards = new Map<Element, boolean>();
   const card = (el: Element) => {
-    for (let up = el.parentElement; up?.parentElement; up = up.parentElement)
-      if (up.className && up.querySelector("h1, h2, h3, h4, h5, h6")?.querySelector('a[href]:not([href*="#"])') && Array.from(up.parentElement.children).filter((c) => c.tagName === up!.tagName && c.className === up!.className).length > 4) return up;
+    for (let up = el.parentElement; up?.parentElement; up = up.parentElement) {
+      if (!cards.has(up)) cards.set(up, isCard(up));
+      if (cards.get(up)) return up;
+    }
   };
   const listed = (el: Element) => {
     const entry = el.closest("li, article") ?? card(el);
-    const link = entry?.querySelector("a[href]");
-    return !!link && !link.getAttribute("href")!.startsWith("#") && (link.textContent ?? "").trim() !== "" && (entry!.textContent ?? "").trim().startsWith(link.textContent!.trim()) && entry!.parentElement!.children.length > 4;
+    // Past a picture that links there too.
+    const link = Array.from(entry?.querySelectorAll("a[href]") ?? []).find((a) => (a.textContent ?? "").trim());
+    return !!link && !link.getAttribute("href")!.startsWith("#") && (entry!.textContent ?? "").trim().startsWith(link.textContent!.trim()) && entry!.parentElement!.children.length > 4;
   };
   const held = new Map<Element, number>();
   let length = 0;
