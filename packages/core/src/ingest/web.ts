@@ -146,9 +146,6 @@ function plainNotes(document: Document) {
   }
   if (notes.length < 1) return;
   const list = document.createElement("ol");
-  const box = document.createElement("div");
-  box.className = "footnotes";
-  box.appendChild(list);
   const home = notes[0]!.a.parentElement!;
   // A "[" just before a mark and a "]" just after it, in the text or its font tag.
   const unbracket = (el: Element) => {
@@ -205,7 +202,8 @@ function plainNotes(document: Document) {
     list.appendChild(li);
   }
   // At the end of the text the notes were in: a block inside its run of breaks would end that run's paragraphs.
-  home.appendChild(box);
+  home.appendChild(list);
+  notesBox(list);
 }
 
 /** Distill's first template marks a note `<dt-fn><sup><span id="fn-1">1</span></sup></dt-fn>` and lists the notes in
@@ -230,13 +228,11 @@ function distillNotes(document: Document) {
     if (prev?.nodeType === 3) prev.textContent = prev.textContent!.replace(/\s+$/, "");
     notes[i]!.id = `dt-fn-${i + 1}`;
   });
-  const box = document.createElement("div");
-  box.className = "footnotes";
   const home = list!.parentElement!;
   const title = home.previousElementSibling;
   if (title && /^H[2-6]$/.test(title.tagName) && /^footnotes$/i.test(title.textContent?.trim() ?? "")) title.remove();
-  home.replaceWith(box);
-  box.appendChild(list!);
+  home.replaceWith(list!);
+  notesBox(list!);
 }
 
 /** Puts a list in the box the extractor reads as notes. */
@@ -752,10 +748,8 @@ function paperMath(doc: Document) {
     (math.querySelector('annotation[encoding="application/x-tex"]')?.textContent ?? (math.closest(".ltx_Math, .ltx_eqn_table") && math.getAttribute("alttext")) ?? "").replace(/(?<!\\)%[^\S\n]*\n\s*/g, "").replace(/\s+/g, " ").trim().replace(/^\\displaystyle(?![A-Za-z])\s*/, "");
   // A display formula is on lines of its own (`putMath`).
   const held = (tex: string, display: boolean) => {
-    const span = doc.createElement("span");
-    span.className = "math math-inline";
-    span.setAttribute("data-latex", display ? `\n${tex}\n` : tex);
-    span.textContent = tex;
+    const span = mathSpan(doc, tex, false);
+    if (display) span.setAttribute("data-latex", `\n${tex}\n`);
     return span;
   };
   const paragraphOf = (...inside: Node[]) => {
