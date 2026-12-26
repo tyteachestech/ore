@@ -65,6 +65,12 @@ export function elsewhere(asked: string, landed: string): string | null {
   return `That link now leads to ${at.host}${at.pathname === "/" ? "’s home page" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
 }
 
+/** `to`, as `page` writes it, when it is a web address: a page never sends Ore to a file. */
+export const webAddress = (to: string | null | undefined, page: string) => {
+  const at = to ? URL.parse(to, page) : null;
+  return at && /^https?:$/.test(at.protocol) ? at.href : undefined;
+};
+
 /** Where a page that is only a forwarding note sends the reader (`<meta http-equiv="refresh" content="0; url=…">`); none
  *  when it holds text of its own (a live blog that reloads itself) or names no other web address. */
 export function forwardsTo(html: string, url: string): string | undefined {
@@ -72,20 +78,8 @@ export function forwardsTo(html: string, url: string): string | undefined {
   const tag = (html.slice(0, 20_000).replace(/<noscript\b[\s\S]*?<\/noscript>|<!--[\s\S]*?-->/gi, "").match(/<meta\b[^>]*>/gi) ?? []).find((m) => /http-equiv\s*=\s*["']?refresh\b/i.test(m));
   const to = tag?.match(/\bcontent\s*=\s*(["'])\s*[0-5](?:\.\d+)?\s*[;,]\s*url\s*=\s*['"]?(.*?)['"]?\s*\1/i)?.[2]?.replace(/&amp;/g, "&");
   if (!to || html.replace(/<(script|style|noscript|title)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " ").trim().length > 500) return undefined;
-  const at = URL.parse(to, url);
-  return at && /^https?:$/.test(at.protocol) && at.href.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at.href : undefined;
-}
-
-/** Where the whole paper is, on a HighWire journal's page of its abstract (the page a DOI opens; bioRxiv, medRxiv): its
- *  page and its PDF. None on any other page. */
-export function abstractOf(html: string, url: string): { full?: string; pdf?: string } | undefined {
-  if (!/class="article abstract-view\b/.test(html)) return undefined;
-  const at = (name: string) => {
-    const named = html.match(new RegExp(`<meta name="citation_${name}_url" content="([^"]+)"`))?.[1];
-    return named && URL.parse(named, url)?.href;
-  };
-  const [full, pdf] = [at("full_html"), at("pdf")];
-  return full || pdf ? { full, pdf } : undefined;
+  const at = webAddress(to, url);
+  return at?.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at : undefined;
 }
 
 /** Who wrote a paper, as it is cited: "A", "A and B", or "A et al." past two. */

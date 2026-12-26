@@ -22,7 +22,7 @@ import { xlsxToDoc } from "../src/ingest/sheets.ts";
 import { episode, pageAudio, transcribe, transcribeFile } from "../src/ingest/audio.ts";
 import { attachAudiobook } from "../src/audiobook.ts";
 import { absolutize, rewrite } from "../src/ingest/links.ts";
-import { cellBreaks, episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
+import { abstractOf, cellBreaks, episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
 import { hasText } from "../src/ingest/page.ts";
 import { languageTag, scriptLanguage, textLanguage } from "../src/ingest/language.ts";
 import { officeChart } from "../src/ingest/office-charts.ts";
@@ -5367,6 +5367,11 @@ describe("shapes the live check found", () => {
     expect(doc.title).toBe("How folds form");
     expect(doc.author).toBe("Maya Reed and Tom Ode");
     expect(doc.published).toBe("2022-01-01");
+    // Another journal names them in the head under another name, or only on the page.
+    const by = async (name: string) => (await htmlToDoc(paper("").replaceAll('name="DC.Contributor"', `name="${name}"`), "https://www.biorxiv.org/content/10.1101/7v2.full")).author;
+    expect(await by("dc.contributor")).toBe("Maya Reed and Tom Ode");
+    expect(await by("citation_author")).toBe("Maya Reed and Tom Ode");
+    expect(await by("x")).toBe("Maya Reed and Tom Ode");
     expect(doc.markdown).toStartWith("## Abstract");
     // Each reference once, in its own words, and each mark in the text jumps to one.
     for (const i of [1, 2, 3]) expect(doc.markdown).toMatch(new RegExp(`^\\[\\^${i}\\]: Reed M \\(2020\\) Finding number ${i} about folds\\. J Fold ${i}:12\\.$`, "m"));
@@ -5403,6 +5408,22 @@ describe("shapes the live check found", () => {
     const mark = (n: number, text: string) => `<a class="xref-bibr" href="#ref-${n}">${text}</a>`;
     const raised = await htmlToDoc(paper(`<p>Seen twice<sup>${mark(1, "1")},${mark(3, "3")}</sup> then ${mark(1, "1–3")} and ${mark(2, "Reed et al. (2)")} again.</p>`), "https://www.biorxiv.org/content/10.1101/7v2.full");
     expect(raised.markdown).toContain("Seen twice[^1],[^3] then 1–3 and Reed et al. (2) again.");
+    const mixed = await htmlToDoc(paper(`<p>Seen twice<sup>${mark(1, "1")},${mark(2, "2–3")}</sup> again.</p>`), "https://www.biorxiv.org/content/10.1101/7v2.full");
+    expect(mixed.markdown).toContain("Seen twice[^1],2–3 again.");
+    // A reference with no way back may hold its address itself, or nowhere: its mark is then the sentence's own words.
+    const noBack = paper("").replace(/<li>(<span class="ref-label">\[2\]\.<\/span>)<a class="rev-xref-ref"[^>]*>↵<\/a>/, '<li id="ref-2">$1');
+    expect((await htmlToDoc(noBack, "https://www.biorxiv.org/content/10.1101/7v2.full")).markdown).toMatch(/seen before \(\[\^1\], ?\[\^2\]\)/);
+    expect((await htmlToDoc(noBack.replace('<li id="ref-2">', "<li>"), "https://www.biorxiv.org/content/10.1101/7v2.full")).markdown).toMatch(/seen before \(\[\^1\], ?2\)/);
+    // A page's own footnote keeps its label, and the references theirs.
+    const noted = await htmlToDoc(paper('<p>Folds are old<a class="xref-fn" id="xref-fn-1-1" href="#fn-1"><sup>*</sup></a> things.</p>').replace("References</h2>", 'References</h2>').replace('<div class="section ref-list"', '<div class="section fn-group"><h2>Footnotes</h2><ul><li class="fn" id="fn-1"><p><a class="rev-xref" href="#xref-fn-1-1">↵</a>* Older than the sea.</p></li></ul></div><div class="section ref-list"'), "https://www.biorxiv.org/content/10.1101/7v2.full");
+    for (const i of [1, 2, 3]) expect(noted.markdown).toMatch(new RegExp(`^\\[\\^${i}\\]: .*Finding number ${i} about folds`, "m"));
+    expect(noted.markdown).toContain("Older than the sea");
+    // A book's editors stand twice, first as a list the site hides.
+    const editors = await htmlToDoc(paper("").replace('<div class="cit-metadata">', '<div class="cit-metadata"><ol class="duplicate"><li><span class="cit-ed">P. De Wulf</span> and </li><li><span class="cit-ed">W. C. Earnshaw</span></li></ol>'), "https://www.biorxiv.org/content/10.1101/7v2.full");
+    expect(editors.markdown).not.toContain("De Wulf");
+    // A figure that links to a viewer keeps the picture it shows.
+    const viewer = await htmlToDoc(paper('<div class="fig"><div class="fig-inline-img"><a href="https://j.example/viewer?fig=F1"><img src="https://j.example/image?file=F1.jpg" alt="A fold"></a></div><div class="fig-caption">Fig. 1.</div></div>'), "https://www.biorxiv.org/content/10.1101/7v2.full");
+    expect(viewer.markdown).toContain("(https://j.example/image?file=F1.jpg)");
   });
 
   test("a link to a paper's abstract page brings in the whole paper, from the browser too, or says where the paper is", async () => {
@@ -5425,8 +5446,40 @@ describe("shapes the live check found", () => {
     serve({ [link]: { body: abstract, type: HTML }, "https://www.biorxiv.org/content/7.full.pdf": { body: readFileSync(file("paper.pdf")), type: "application/pdf" } });
     const early = await addSource(await tempLibrary(), link);
     expect(early.meta).toMatchObject({ type: "pdf", url: link });
+    // However its head is written; but a page that holds the paper too is the paper, and only a web address is followed.
+    const other = abstract.replace('class="article abstract-view "', "class='abstract-view article'").replace(/<meta name="(citation_full_html_url)" content="([^"]+)"/, "<meta content='$2' name='$1'");
+    expect(other).not.toBe(abstract);
+    serve({ [link]: { body: other, type: HTML }, [`${link}.full`]: { body: paper(""), type: HTML } });
+    expect((await addSource(await tempLibrary(), link)).body).toContain("## Results");
+    expect(abstractOf(paper("").replace("</body>", '<div class="article abstract-view"></div></body>').replace("<meta ", `<meta name="citation_full_html_url" content="${link}.full" /><meta `), link)).toBeUndefined();
+    expect(abstractOf(abstract.replace(`${link}.full`, "file:///etc/hosts"), link)).toEqual({ full: undefined, pdf: "https://www.biorxiv.org/content/7.full.pdf" });
+    serve({ [link]: { body: abstract, type: HTML } });
     // The Add box names the paper without fetching it.
     expect(await peekLink(link)).toEqual({ title: "How folds form", author: "Maya Reed and Tom Ode", type: "article" });
+  });
+
+  test("a site that asks for a moment between pictures gets it once, and every picture is saved", async () => {
+    const PNG = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(200, 1)]);
+    const pictures = Array.from({ length: 13 }, (_, i) => `<figure><img src="https://site.example/${i}.png" alt="Picture ${i}"></figure>`).join("");
+    const answer = (after: string | undefined, calls: string[]) => {
+      globalThis.fetch = (async (input: string | URL | Request) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (!url.endsWith(".png")) return new Response(page("Many pictures", `<h1>Many pictures</h1>${prose("pictures", 6)}${pictures}`), { headers: { "content-type": HTML } });
+        calls.push(url);
+        if (calls.length <= 6 || calls.length > 12) return new Response(Buffer.concat([PNG, Buffer.from(url)]), { headers: { "content-type": "image/png" } });
+        return new Response("Too Many Requests", { status: 429, headers: { "content-type": "text/plain", ...(after ? { "retry-after": after } : {}) } });
+      }) as typeof fetch;
+    };
+    const calls: string[] = [];
+    answer("0", calls);
+    const item = await addSource(await tempLibrary(), "https://site.example/many");
+    expect(images(item.body)).toHaveLength(13);
+    // Asked no more once it says so: six came, the next six were refused, and the last waits with them.
+    expect(calls).toHaveLength(6 + 6 + 7);
+    // One that asks for longer than he would wait keeps its links.
+    calls.length = 0;
+    answer("3600", calls);
+    expect((await addSource(await tempLibrary(), "https://site.example/many")).body).toContain("](https://site.example/12.png)");
   });
 
   test("a long page of numbered sections comes in whole, its cross-references with their words", async () => {

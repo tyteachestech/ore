@@ -20,7 +20,7 @@ import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { abstractOf, BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
+import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -548,15 +548,16 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   const kind = opts.type ? ({ article: "html", youtube: "html", snippet: "markdown" } as Record<string, string>)[opts.type] ?? opts.type : (kindOf(urlName, ctype) ?? "html");
   // Audio is titled by the link he added: a redirect lands on a CDN's opaque file name.
   const name = AUDIO_TYPES.includes(kind) ? decodeURIComponent(new URL(url).pathname.split("/").pop() || urlName) : urlName;
-  const next = kind === "html" && hops < 3 ? forwarded(decodeText(bytes), res.url || url, url) : undefined;
+  const html = kind === "html" ? decodeText(bytes) : undefined;
+  const next = html !== undefined && hops < 3 ? forwarded(html, res.url || url, url) : undefined;
   if (next) {
     const page = await fromUrl(next, opts, hops + 1);
     // Kept under the link he added, as a redirect's page is, so that link added again finds it. A video plays by its own.
     return page.source && "data" in page.source && page.source.ext === "vtt" ? page : { ...page, url };
   }
-  const paper = kind === "html" ? abstractOf(decodeText(bytes), res.url || url) : undefined;
+  const paper = html !== undefined ? (await import("./web.ts")).abstractOf(html, res.url || url) : undefined;
   if (paper) return { ...(await wholePaper(paper, opts, hops)), url };
-  const article = kind === "html" ? (await import("./links.ts")).spaceArticle(decodeText(bytes), res.url || url) : undefined;
+  const article = html !== undefined ? (await import("./links.ts")).spaceArticle(html, res.url || url) : undefined;
   if (article) {
     const inner = await get(article, new URL(article).host);
     const page = await readCapped(inner);
@@ -880,7 +881,7 @@ export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   const w = await (await import("./web.ts")).htmlToDoc(html, at).catch(said);
   if ("refused" in w) return w;
   // The paper behind its abstract's page is longer than the page.
-  if (abstractOf(html, at)) return { title: w.title, author: w.author, type: "article" };
+  if ((await import("./web.ts")).abstractOf(html, at)) return { title: w.title, author: w.author, type: "article" };
   const why = refusal(w.title, w.markdown, host);
   // An episode's page reads as an article here: only its title and author are shown, as for an episode link.
   return why ? { refused: why } : { title: w.title, author: w.author, words: wordCount(w.markdown), type: "article" };
@@ -979,7 +980,7 @@ export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}
 async function tabDraft(tab: Tab, host: string): Promise<NewItem> {
   const { tabText } = await import("./tab.ts");
   let why = "";
-  const paper = tab.html && abstractOf(tab.html, tab.url);
+  const paper = tab.html && (await import("./web.ts")).abstractOf(tab.html, tab.url);
   if (paper) return { ...(await wholePaper(paper, {})), url: tab.url };
   if (tab.html) {
     try {

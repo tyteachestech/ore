@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom";
 import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
-import { byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised } from "./check.ts";
+import { byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised, webAddress } from "./check.ts";
 import { frameLinks, htmlToMarkdown, td, unlinkFileNames } from "./markdown.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
@@ -874,6 +874,17 @@ function pubMedCentral(doc: Document) {
 
 const JOURNAL_TEXT = ".highwire-markup .fulltext-view, .highwire-markup .abstract-view";
 
+/** Where the whole paper is, on a HighWire journal's page of its abstract (the page a DOI opens; bioRxiv, medRxiv): its
+ *  page and its PDF. None on any other page. */
+export function abstractOf(html: string, url: string): { full?: string; pdf?: string } | undefined {
+  if (!/\babstract-view\b/.test(html)) return undefined;
+  const { document } = parseHTML(html);
+  if (!document.querySelector(".article.abstract-view") || document.querySelector(".article.fulltext-view")) return undefined;
+  const at = (name: string) => webAddress(document.querySelector(`meta[name="citation_${name}_url"]`)?.getAttribute("content"), url);
+  const [full, pdf] = [at("full_html"), at("pdf")];
+  return full || pdf ? { full, pdf } : undefined;
+}
+
 /** A paper on HighWire (bioRxiv, medRxiv and many journals), whose text is one block among the site's panels.
  *  Each reference is its citation, without the site's search buttons, and a list the marks in the text jump to. A table
  *  is only a link there ("View this table"); the site keeps each one's picture beside the figures'. */
@@ -885,27 +896,44 @@ function highWire(doc: Document, url: string): { author?: string } | undefined {
     line.appendChild(doc.createElement("img")).setAttribute("src", src);
     return line;
   };
-  for (const x of text.querySelectorAll(".cit-extra, .ref-label, .highwire-figure-links")) x.remove();
+  for (const x of text.querySelectorAll(".cit-extra, .ref-label, .highwire-figure-links, .cit-metadata > ol.duplicate")) x.remove();
   // A mark that is one number is a footnote's. Any other ("Reed et al., 2020", "1–3") is the sentence's own words, and
   // where most are, or on the abstract's page, which has no list, they all are, and the list stays a list.
   const marks = [...text.querySelectorAll("a.xref-bibr")];
   const words = marks.filter((m) => !/^\[?\d{1,3}\]?$/.test(m.textContent?.trim() ?? ""));
   const named = !text.querySelector("ol.cit-list") || words.length * 2 > marks.length;
-  for (const m of named ? marks : words) m.replaceWith(...m.childNodes);
   // The reader takes a raised number for one mark, and kept the first of several.
-  for (const sup of text.querySelectorAll("sup")) if (sup.querySelectorAll("a.xref-bibr").length > 1) sup.replaceWith(...sup.childNodes);
+  for (const sup of named ? [] : text.querySelectorAll("sup")) {
+    const its = [...sup.querySelectorAll("a.xref-bibr")];
+    if (its.length > 1 && !its.every((m) => words.includes(m))) sup.replaceWith(...sup.childNodes);
+  }
   for (const [i, item] of [...text.querySelectorAll("ol.cit-list > li")].entries()) {
     const back = item.querySelector(".rev-xref-ref");
     // One the text names only inside a range ("9–11") has no way back, and still holds its number.
-    if (!named) item.id = back?.id || `ref-in-range-${i + 1}`;
+    if (!named) item.id = back?.id || item.id || `ref-in-range-${i + 1}`;
     if (named) back?.remove();
     else back?.removeAttribute("id");
   }
+  const listed = new Set([...text.querySelectorAll("ol.cit-list > li")].map((li) => `#${li.id}`));
+  for (const m of marks) {
+    if (named || words.includes(m) || !listed.has((m.getAttribute("href") ?? "").replace(/^[^#]*/, ""))) m.replaceWith(...m.childNodes);
+    else m.classList.add("footnote-anchor");
+  }
   // The reader takes blocks classed "ref-list" and "cit-metadata" for the page's own: the notes came in empty.
+  const lists = named ? [] : [...text.querySelectorAll("ol.cit-list")];
   for (const x of text.querySelectorAll(".ref-list, .ref-list [class]")) x.removeAttribute("class");
+  // Notes whatever share of them the text names one by one (`footnoteLists` asks for half): the rest were dropped, and
+  // the numbers after them moved.
+  for (const list of lists) {
+    const box = doc.createElement("div");
+    box.className = "footnotes";
+    list.replaceWith(box);
+    box.appendChild(list);
+  }
   // A figure shows a small copy, linked to the full one, with its whole caption as the copy's description and the link's.
   for (const link of text.querySelectorAll(".fig-inline-img > a[href]")) {
-    link.replaceWith(picture(link.getAttribute("href")!.replace(/\?.*$/, "")));
+    const full = link.getAttribute("href")!.replace(/\?.*$/, "");
+    if (/\.(?:jpe?g|png|gif)$/i.test(full)) link.replaceWith(picture(full));
   }
   // A picture that waits for the page's script (an equation's), with a second copy for a reader with none.
   for (const wait of text.querySelectorAll("img.lazyload[data-src]")) {
@@ -929,7 +957,10 @@ function highWire(doc: Document, url: string): { author?: string } | undefined {
     x.parentElement!.after(line, rest);
     line.append(x);
   }
-  return { author: byline([...doc.querySelectorAll('meta[name="DC.Contributor"]')].map((m) => m.getAttribute("content")?.trim() ?? "").filter(Boolean)) };
+  // Named in the page's head, or else only under its title.
+  const head = (name: string) => [...doc.querySelectorAll("meta[name]")].filter((m) => m.getAttribute("name")!.toLowerCase() === name).map((m) => m.getAttribute("content") ?? "");
+  const shown = [...doc.querySelectorAll(".highwire-cite-authors .highwire-citation-author")].map((a) => [...a.querySelectorAll(".nlm-given-names, .nlm-surname")].map((n) => n.textContent?.trim()).join(" "));
+  return { author: byline([head("dc.contributor"), head("citation_author"), shown].map((names) => names.map((n) => n.trim()).filter(Boolean)).find((names) => names.length) ?? []) };
 }
 
 /** Raised and lowered text the reader can show: it shows no raw HTML, so `10<sup>−4</sup>` read "10−4" and
