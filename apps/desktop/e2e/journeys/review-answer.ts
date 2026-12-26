@@ -59,7 +59,9 @@ journey("review: an Explain rated before its check lands moves on, and the grade
     }
     if (await isFact(page)) throw new Error("no Explain exercise came up");
     const id = (await page.locator(".review-card").getAttribute("data-id"))!;
-    await page.evaluate(() => void ((window as unknown as MockReplyWindow).__ORE_REPLY = { grade: { rating: 2, gaps: [], feedback: "", covered: [], evidence: [], ai: { vendor: "claude", model: "m", prompt_version: "grade@5" } } }));
+    // A mark for each key point he was shown: a grade of other points is let go.
+    const covered = ((await ore("card", "show", id)) as { rubric: string[] }).rubric.map(() => true);
+    await page.evaluate((covered) => void ((window as unknown as MockReplyWindow).__ORE_REPLY = { grade: { rating: 2, gaps: [], feedback: "", covered, evidence: covered.map(() => ""), ai: { vendor: "claude", model: "m", prompt_version: "grade@5" } } }), covered);
     await hold(page, "grade");
     await page.getByRole("textbox", { name: "Your answer" }).fill("What I remember of it");
     await page.getByRole("button", { name: "Check", exact: true }).click();
