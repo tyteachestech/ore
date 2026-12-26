@@ -9,6 +9,7 @@ import { attachToChat } from "../src/chats.ts";
 import { sceneOutline, setDiagram } from "../src/diagrams.ts";
 import { findCard, listCards, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { addHighlight } from "../src/annotations.ts";
+import { BACK_START, FRONT_END } from "../src/ingest/front-matter.ts";
 import { recordReview } from "../src/study.ts";
 import { createItem, findItem, renameItem, setItemArchived, updateItemMeta } from "../src/items.ts";
 import { addSkill, fileItemSkills, setSkillLook } from "../src/skills.ts";
@@ -184,6 +185,20 @@ describe("tutor: replies", () => {
     expect(sent()[0]!.reading).toEqual({ title: "Thirty parts", whole: true });
     expect(summary).toMatchObject({ general: false, citations: [{ item: a.meta.id, heading: "Part 30" }] });
     expect(readFileSync(join(binDir, "msgs.jsonl"), "utf8")).toContain("citations are missing");
+  });
+
+  test("passages from across a long book never include its front or back matter, praise and also by (F-new-tutor-praise-pages)", async () => {
+    const lib = await tempLibrary();
+    const chapters = Array.from({ length: 60 }, (_, i) => `## Chapter ${i + 1}\n\n${`Chapter ${i + 1} sentence about topic${i + 1}. `.repeat(60)}`).join("\n\n");
+    const body = `# Praise for the book\n\n"A triumph," says a reviewer.\n\n${FRONT_END}\n\n${chapters}\n\n${BACK_START}\n\n## Also by the author\n\nThe workbook.\n`;
+    const a = await createItem(lib, { type: "epub", title: "A long book", body });
+    const ps = tutorPassages(lib, "summarize this", { item: a.meta.id });
+    expect(ps[0]!.heading).toBe("Chapter 1");
+    const saved = findItem(lib, a.meta.id).body;
+    for (const p of ps) {
+      expect(p.heading).toStartWith("Chapter ");
+      expect(saved.slice(p.start, p.end)).toBe(p.text);
+    }
   });
 
   test("a source too long to send whole says so: its headings as an outline, and passages from across it when his words match none", async () => {

@@ -185,13 +185,14 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
 
   // No idea covers nothing, so there is nothing to ask the AI (F2315).
   const noIdea = q?.after === "no idea";
-  const cov = useMemo(() => q?.check?.covered ?? (noIdea ? q?.points?.map(() => false) : undefined), [q?.points, q?.check?.covered, noIdea]);
+  const cov = q?.check?.covered ?? (noIdea ? q?.points?.map(() => false) : undefined);
   // Passages for the checked question: missed points first once the marks are in (D54, D55).
   const order = useMemo(() => {
     if (!q?.points) return [];
     const idx = q.points.map((_, i) => i);
-    return cov ? [...idx.filter((i) => !cov[i]), ...idx.filter((i) => cov[i])] : idx;
-  }, [q?.points, cov]);
+    const covered = q.check?.covered;
+    return covered ? [...idx.filter((i) => !covered[i]), ...idx.filter((i) => covered[i])] : idx;
+  }, [q?.points, q?.check?.covered]);
   const passages = useMemo(() => {
     const byStart = new Map<number, { e: Evidence; points: Set<number> }>();
     for (const i of order) for (const e of q!.points![i]!.evidence) {
