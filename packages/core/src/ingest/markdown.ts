@@ -17,21 +17,14 @@ td.addRule("saved-image", {
     return src.startsWith("assets/") ? `![${((n as HTMLElement).getAttribute("alt") ?? "").replace(/[\[\]\n]/g, " ")}](${src})` : "";
   },
 });
-// MathML as TeX the reader draws, on its own lines when the book shows it as a block (deep import pass).
-td.addRule("mathml", {
-  filter: (n) => /^(?:\w+:)?math$/i.test(n.nodeName),
+// A formula, MathML or its TeX (`mathSpan`), as TeX the reader draws, on its own lines when it is shown as a block.
+td.addRule("math", {
+  filter: (n) => isTex(n),
   replacement: (_c, n) => {
-    const tex = mathmlToTex(n as unknown as Element);
-    if (!tex) return (n as HTMLElement).textContent ?? "";
-    return (n as HTMLElement).getAttribute("display") === "block" ? `\n\n$$\n${tex}\n$$\n\n` : `$$${tex}$$`;
-  },
-});
-// A formula kept as its TeX (`picturedMath`), also in a table the web reader left as HTML.
-td.addRule("tex", {
-  filter: (n) => n.nodeName === "SPAN" && isTex(n),
-  replacement: (_c, n) => {
-    const tex = (n as HTMLElement).getAttribute("data-latex")!;
-    return (n as HTMLElement).classList.contains("math-display") ? `\n\n$$\n${tex}\n$$\n\n` : `$$${tex}$$`;
+    const el = n as HTMLElement;
+    const tex = el.nodeName === "SPAN" ? el.getAttribute("data-latex") : mathmlToTex(el);
+    if (!tex) return el.textContent ?? "";
+    return el.classList.contains("math-display") || el.getAttribute("display") === "block" ? `\n\n$$\n${tex}\n$$\n\n` : `$$${tex}$$`;
   },
 });
 /** A code block whose fence is longer than any run of backticks inside it. */

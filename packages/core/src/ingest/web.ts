@@ -10,7 +10,7 @@ import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
-import { drawnMath, joinMatrixTables, picturedMath, spacedMath } from "./mathml.ts";
+import { drawnMath, joinMatrixTables, mathSpan, picturedMath, spacedMath } from "./mathml.ts";
 import { chatMarkdown, notionMarkdown } from "./rendered.ts";
 import { courseSequence } from "./sequence.ts";
 import { embeddedVideo } from "./page.ts";
@@ -239,6 +239,14 @@ function distillNotes(document: Document) {
   box.appendChild(list!);
 }
 
+/** Puts a list in the box the extractor reads as notes. */
+function notesBox(list: Element) {
+  const box = list.ownerDocument.createElement("div");
+  box.className = "footnotes";
+  list.replaceWith(box);
+  box.appendChild(list);
+}
+
 function footnoteLists(document: Document) {
   const inPage = new Map<string, Element[]>();
   for (const a of Array.from(document.querySelectorAll('a[href^="#"]'))) {
@@ -252,10 +260,7 @@ function footnoteLists(document: Document) {
     const backs = items.filter((li) => Array.from(li.querySelectorAll('a[href^="#"]')).some((a) => refs.some((r) => r.id && a.getAttribute("href") === `#${r.id}`)));
     if (!refs.length || backs.length * 2 < items.length) continue;
     for (const r of refs) r.classList.add("footnote-anchor");
-    const box = document.createElement("div");
-    box.className = "footnotes";
-    list.replaceWith(box);
-    box.appendChild(list);
+    notesBox(list);
   }
 }
 
@@ -291,10 +296,8 @@ function numberedReferences(document: Document) {
       li.id = ids.get(notes.children.length + 1) ?? `reference-${notes.children.length + 1}`;
       notes.appendChild(li);
     });
-    const box = document.createElement("div");
-    box.className = "footnotes";
-    box.appendChild(notes);
-    list.replaceWith(box);
+    list.replaceWith(notes);
+    notesBox(notes);
   }
 }
 
@@ -962,16 +965,11 @@ function wikiMath(doc: Document) {
     // Only when that last brace closes the wrapper: `{\displaystyle a}{b}` is two groups.
     const tex = (wrapped !== undefined && balanced(wrapped) ? wrapped : raw).trim();
     if (!tex) continue;
-    const math = doc.createElement("span");
     const block =
       el.classList.contains("mwe-math-element-block") ||
       el.getAttribute("display") === "block" ||
       !!el.querySelector('math[display="block"], img.mwe-math-fallback-image-display');
-    math.className = block ? "math math-display" : "math math-inline";
-    math.setAttribute("data-latex", tex);
-    // With text in it, a formula that is the only thing in its line (Wikipedia indents display ones) stays.
-    math.textContent = tex;
-    el.replaceWith(math);
+    el.replaceWith(mathSpan(doc, tex, block));
   }
 }
 
@@ -985,11 +983,7 @@ function pandocMath(doc: Document) {
     const raw = ((drawn ? el.querySelector('annotation[encoding="application/x-tex"]')?.textContent : el.textContent) ?? "").trim();
     const tex = (raw.match(/^\\\(([\s\S]*)\\\)$/)?.[1] ?? raw.match(/^\\\[([\s\S]*)\\\]$/)?.[1] ?? raw).trim();
     if (!tex) continue;
-    const math = doc.createElement("span");
-    math.className = el.classList.contains("display") ? "math math-display" : "math math-inline";
-    math.setAttribute("data-latex", tex);
-    math.textContent = tex;
-    el.replaceWith(math);
+    el.replaceWith(mathSpan(doc, tex, el.classList.contains("display")));
   }
 }
 
@@ -1041,11 +1035,7 @@ function texMarks(doc: Document, html: string) {
     for (const m of found) {
       const own = m[1] ?? m[3] ?? m[4] ?? m[5];
       const tex = own?.trim() ?? oneLine(m.slice(6).find((g) => g !== undefined)!);
-      const math = doc.createElement("span");
-      math.className = own !== undefined ? "math math-display" : "math math-inline";
-      math.setAttribute("data-latex", tex);
-      math.textContent = tex;
-      node.before(plain(text.slice(at, m.index)), math);
+      node.before(plain(text.slice(at, m.index)), mathSpan(doc, tex, own !== undefined));
       at = m.index + m[0].length;
     }
     node.replaceWith(plain(text.slice(at)));
@@ -1412,12 +1402,7 @@ function highWire(doc: Document, url: string): { author?: string } | undefined {
   for (const x of text.querySelectorAll(".ref-list, .ref-list [class]")) x.removeAttribute("class");
   // Notes whatever share of them the text names one by one (`footnoteLists` asks for half): the rest were dropped, and
   // the numbers after them moved.
-  for (const list of lists) {
-    const box = doc.createElement("div");
-    box.className = "footnotes";
-    list.replaceWith(box);
-    box.appendChild(list);
-  }
+  for (const list of lists) notesBox(list);
   // A figure shows a small copy, linked to the full one, with its whole caption as the copy's description and the link's.
   for (const link of text.querySelectorAll(".fig-inline-img > a[href]")) {
     const full = link.getAttribute("href")!.replace(/\?.*$/, "");
