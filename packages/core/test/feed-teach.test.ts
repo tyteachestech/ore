@@ -116,6 +116,7 @@ describe("one line per post on what it would teach him (D384)", () => {
     await expect(writeTeachLines(lib)).rejects.toThrow();
     expect(lines(lib)).toEqual({ "Pricing a newsletter": undefined, "Open rates lie": undefined, "Office hours": undefined });
     expect(teachRunning(lib)).toBe(false);
+    expect(teachPending(lib)).toHaveLength(3);
     // The cache is disposable: thrown away, the Feed still reads.
     rmSync(join(lib.root, ".index", "feed-teach.json"), { force: true });
     expect(existsSync(join(lib.root, ".index", "feed-teach.json"))).toBe(false);
@@ -134,6 +135,7 @@ describe("one line per post on what it would teach him (D384)", () => {
     fakeClaude([{ lines: [{ n: 9, line: "No such post" }] }, { lines: [{ n: 9, line: "No such post" }] }]);
     await expect(writeTeachLines(other)).rejects.toThrow(/invalid teach-line output twice/);
     expect(teachRunning(other)).toBe(false); // the failed run cleared its own mark
+    expect(teachPending(other)).toHaveLength(3); // and its posts are asked about again
   });
 
   test("one run at a time: a claim is the check and the mark in one step, a second claim or a run by hand waits, and a run clears only its own mark", async () => {

@@ -41,10 +41,10 @@ export function refreshAgents(lib: Library, rules: string = template): boolean {
 // A new library starts with no skills (D455); `skills` seeds a test library with some.
 export async function initLibrary(path?: string, skills: Skill[] = []): Promise<{ root: string; created: string[] }> {
   const lib: Library = { root: libraryRoot(path) };
-  return withLock(paths.lock(lib), () => create(lib, template, skills));
+  return withLock(paths.lock(lib), () => create(lib, skills));
 }
 
-function create(lib: Library, agents: string, skills: Skill[]): { root: string; created: string[] } {
+function create(lib: Library, skills: Skill[]): { root: string; created: string[] } {
   const created: string[] = [];
   const write = (p: string, content: string) => {
     if (existsSync(p)) return;
@@ -59,7 +59,7 @@ function create(lib: Library, agents: string, skills: Skill[]): { root: string; 
     }
   }
   write(paths.skills(lib), defaultSkillsYaml(skills));
-  write(paths.agents(lib), agents);
+  write(paths.agents(lib), template);
   write(join(lib.root, ".gitignore"), ".index/\n.ore/\n.DS_Store\n");
   const claude = join(lib.root, "CLAUDE.md");
   if (!existsSync(claude)) {
