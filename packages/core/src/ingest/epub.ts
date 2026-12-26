@@ -55,7 +55,7 @@ const isMark = (a: Element, words = a.textContent?.trim() ?? "") => MARK.test(wo
  *  anchor just before it. The mark sits in running text, so a contents page or a heading's number isn't one, and an
  *  index's page numbers link one way. In 216 of Tyler's books it found 12,160 notes in 89; 70 of 70 checked were
  *  notes (stress test 2026-11-30). The note is the block that holds the link back, never a heading. */
-function linkedNote(a: Element, target: Element, from: string, at: string): Element | undefined {
+function linkedNote(a: Element, target: Element, from: string, at: string, find: (href: string, from: string) => { target: Element } | undefined): Element | undefined {
   if (!isMark(a)) return undefined;
   const mark = a.parentElement && /^(?:SUP|SPAN|SMALL)$/.test(a.parentElement.tagName) && a.parentElement.textContent?.trim() === a.textContent?.trim() ? a.parentElement : a;
   // Words before the mark in its block: it is inside a sentence.
@@ -108,13 +108,15 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
   }
   // One note per block: a block with the labels of several notes (links back into the text) is a run of notes.
   // Numbered labels only: a lettered link in a note is as often a pointer to another note ("as note [A]").
-  const labels = (e: Element) => Array.from(e.querySelectorAll("a[href*='#']")).filter((b) => into((b.getAttribute("href") ?? "").split("#")[0]) && MARK.test(b.textContent?.trim().replace(/[.)]$/, "") ?? "")).length;
-  if (labels(note) > 1) return undefined;
+  const label = (b: Element) => b.textContent!.trim().replace(/[.)]$/, "");
+  const links = (e: Element) => Array.from(e.querySelectorAll("a[href*='#']"));
+  if (links(note).filter((b) => into(b.getAttribute("href")!.split("#")[0]) && MARK.test(label(b))).length > 1) return undefined;
   // A note of several paragraphs in a box of its own (Project Gutenberg's <div class="footnote">) is the whole box,
-  // unless another paragraph in it opens with a label of its own ("[B]").
+  // unless another paragraph in it is a note too: its mark links back to the text, not to another note ("see [B]").
+  const BOX = 'div[class~="footnote"], aside[class~="footnote"]';
   const box = note.parentElement;
-  const opens = (e: Element) => Array.from(e.querySelectorAll("a[href*='#']")).some((b) => into((b.getAttribute("href") ?? "").split("#")[0]) && isMark(b) && e.textContent!.trim().startsWith(b.textContent!.trim()));
-  if (box?.matches('div[class~="footnote"], aside[class~="footnote"]') && box.firstElementChild === note && labels(box) < 2 && !Array.from(box.children).some((e) => e !== note && opens(e))) note = box;
+  const another = (b: Element) => !note!.contains(b) && isMark(b, label(b)) && find(b.getAttribute("href")!, at)?.target.closest(BOX) === null;
+  if (box?.matches(BOX) && box.firstElementChild === note && !links(box).some(another)) note = box;
   // A label set in a paragraph of its own, its words in the next: nothing to take.
   const words = (note.textContent ?? "").replace(backs.map((b) => b.textContent ?? "").join(""), "");
   if (!/[\p{L}\p{N}]/u.test(words.replace(/^[\s.):\][]+/, ""))) return undefined;
@@ -682,22 +684,22 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     };
     const used = new Map<string, Asset>();
     const seen = new Set<string>(); // the pictures this page names, held or missing
-    const note = (a: Element) => {
-      const href = a.getAttribute("href")!;
+    /** The place a link in the file `from` goes to, and the file it is in. */
+    const find = (href: string, from: string) => {
       const [file, id] = href.split("#");
       if (!id || /^[a-z]+:/i.test(href)) return undefined;
-      let at: string;
-      let target: Element | null | undefined;
       try {
-        at = file ? posix.normalize(posix.join(posix.dirname(path), decodeURIComponent(file))) : path;
+        const at = file ? posix.normalize(posix.join(posix.dirname(from), decodeURIComponent(file))) : from;
         const to = decodeURIComponent(id);
-        target = docs.get(at)?.getElementById(to) ?? pages.find((p) => p.path === at && p.page.getElementById(to))?.page.getElementById(to);
+        const target = docs.get(at)?.getElementById(to) ?? pages.find((p) => p.path === at && p.page.getElementById(to))?.page.getElementById(to);
+        return target ? { at, target } : undefined;
       } catch {
         return undefined;
       }
-      if (!target) return undefined;
-      if (NOTE.test(kind(target))) return target;
-      return linkedNote(a, target, path, at);
+    };
+    const note = (a: Element) => {
+      const to = find(a.getAttribute("href")!, path);
+      return to && (NOTE.test(kind(to.target)) ? to.target : linkedNote(a, to.target, path, to.at, find));
     };
     // The page's own kind, from its body and the blocks that hold it: a heading marked "title" names the heading, not the page.
     const types = Array.from(page.querySelectorAll(":is(body, section, article, div, nav, aside)[epub\\:type], :is(body, section, article, div, nav, aside)[role]")).flatMap((e) => kind(e).replace(/\bdoc-/g, "").split(/\s+/).filter(Boolean));

@@ -3716,6 +3716,23 @@ describe("import coverage: EPUB", () => {
     expect(body).toMatch(new RegExp(`\\[\\^${c}\\]: From the quarry\\. See note .*A.* for the month\\.`));
   });
 
+  // A second review of #963: with [B]'s link back at its end, the paragraph of the text became a footnote.
+  test("EPUB: a note in a shared box is told by its link back to the text, wherever in it that stands, and a paragraph that opens with a link to another note stays in its own", () => {
+    const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
+    const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
+    const mark = (n: string) => `<a id="mark${n}" href="#note${n}">[${n}]</a>`;
+    const back = (n: string) => `<a id="note${n}" href="#mark${n}">[${n}]</a>`;
+    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March${mark("A")} and edged in June.${mark("B")} Stones line them${mark("1")} on both sides.${mark("2")}</p>
+      <div class="footnote"><p>${back("A")} Or in a dry February.</p><p>With a flat spade. ${back("B")}</p></div>
+      <div class="footnote"><p>${back("1")} From the quarry.</p><p><a href="#note2">[2]</a> says how many.</p></div><div class="footnote"><p>${back("2")} Forty to a side.</p></div><p>`));
+    const { body } = epubToDoc(zipSync(files));
+    const [, a, b, one, two] = /Wider beds are trodden on\. Paths are cut in March\[\^(\d+)\] and edged in June\.\[\^(\d+)\] Stones line them\[\^(\d+)\] on both sides\.\[\^(\d+)\]/.exec(body) ?? [];
+    expect(body).toContain(`[^${a}]: Or in a dry February.\n`);
+    expect(body).toContain(`[^${b}]: With a flat spade.\n`);
+    expect(body).toMatch(new RegExp(`\\[\\^${one}\\]: From the quarry\\. .*2.* says how many\\.\n`));
+    expect(body).toContain(`[^${two}]: Forty to a side.\n`);
+  });
+
   test("EPUB: a Project Gutenberg book's foreword, introduction or epilogue is a chapter of its own, never folded with the title page", async () => {
     // The same book with its preface named otherwise: only "preface" was known as the author's text.
     for (const name of ["PREFACE", "A FOREWORD", "INTRODUCTION", "EPILOGUE"]) {
