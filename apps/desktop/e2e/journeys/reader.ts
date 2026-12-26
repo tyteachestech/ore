@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, awayAndBack, BRIDGE, hold, isHeld, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, longPassages, textFile } from "../harness";
+import { atRest, AGENTS, awayAndBack, BRIDGE, hold, isHeld, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, longPassages, textFile } from "../harness";
 import { type Page } from "playwright";
 
 journey("reader width: a recording's transcript keeps about the column an article gets in a narrow pane (D207)", async (page) => {
@@ -446,7 +446,7 @@ journey("figure cards: a drag over a zoomed figure draws a box, what's under it 
   const big = page.locator(".figure-zoom.open img");
   await big.waitFor();
   // Grown in: measured while it still grows, the drag lands off the figure's own points (F882).
-  await until("the figure has grown in", () => big.evaluate((el) => !el.getAnimations().length && !el.parentElement!.getAnimations().length));
+  await atRest(big);
   const b = (await big.boundingBox())!;
   // A plain click still puts it back; a drag draws a box instead.
   await page.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.3);
