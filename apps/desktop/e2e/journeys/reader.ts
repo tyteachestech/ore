@@ -293,6 +293,18 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await until("⌘[ goes back to where he was", isBack);
   if (!(await page.locator(".doc").isVisible())) throw new Error("⌘[ left the source");
   await until("and the chip is gone", async () => !(await chip.count()));
+  // Off again before the page, busy, has come to rest where the chip put it: that is where he goes back to.
+  await page.keyboard.press("Meta+BracketRight");
+  await chip.waitFor();
+  await page.waitForTimeout(400);
+  await chip.evaluate((el: HTMLElement) => {
+    el.click();
+    for (const end = performance.now() + 400; performance.now() < end; );
+    document.querySelector(".reader-scroll")!.scrollTop += 6000;
+  });
+  await page.waitForTimeout(500);
+  await chip.click();
+  await until("a flick right after going back goes back there too", isBack);
 
   // A long scroll in one move is a trip too; scrolling back himself ends it.
   await page.waitForTimeout(500);
@@ -1202,11 +1214,15 @@ async function picturesComeLate(page: Page, title: string, count: number, pictur
     const was = await offset();
     if (Math.abs(was - 20) > 4) throw new Error(`Passage ${at} is ${was}px down before the pictures have a height, not 20`);
     await page.locator(".reader-scroll").evaluate((pane) => {
+      // The chip coming up, if only for a moment (it is up already after the long way to a passage in the long text).
+      const up = () => !!document.querySelector(".way-back");
+      if (!up()) new MutationObserver(() => up() && (document.documentElement.dataset.flashed = "1")).observe(document.body, { childList: true, subtree: true });
       for (const img of pane.querySelectorAll<HTMLImageElement>(".doc img")) img.style.display = "";
       pane.dispatchEvent(new Event("scroll"));
     });
     await page.waitForTimeout(300);
     if (Math.abs((await offset()) - was) > 4) throw new Error(`Passage ${at} was ${was}px down, and is ${await offset()}px down once the pictures above it loaded`);
+    if (await page.locator("html[data-flashed]").count()) throw new Error("the pictures pushing the page brought up Back to where you were");
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
@@ -1214,7 +1230,7 @@ async function picturesComeLate(page: Page, title: string, count: number, pictur
   }
 }
 
-journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", (page) => picturesComeLate(page, "Pictures that come late", 80, 1, 60));
+journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", (page) => picturesComeLate(page, "Pictures that come late", 80, 1, 60, [15, 30, 45]));
 
 journey("reader: nor in a long text, where the same scroll parks text around him (F2267)", (page) => picturesComeLate(page, "Pictures that come late in a long text", 1200, 600, 623, [660, 660]));
 

@@ -43,11 +43,12 @@ export function wayBack(screen: () => number) {
     },
     /** Which way that place is from `top`. */
     dir: (top: number): "up" | "down" => ((from ?? 0) < top ? "up" : "down"),
-    /** Before the page jumps from `top`, at time `now` (ms). */
-    jump(top: number, now: number) {
+    /** Before the page jumps from `top`. */
+    jump(top: number) {
       if (from === null) from = top;
       last = landing = top;
-      lastAt = now;
+      // The next scroll told of is the jump's own, however late a busy page tells it.
+      lastAt = Infinity;
       move = { start: top, far: true };
     },
     /** The page was put at `top` by something other than him (it opened at his place, the text reflowed, the
