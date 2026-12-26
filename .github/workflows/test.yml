@@ -87,8 +87,8 @@ jobs:
       # the same, and the test job always runs.
       # - A PR that changes only docs (docs/, a top-level .md, .claude/).
       # - Master, for a part that already passed on this very code in a PR's run: it left a mark named for the code (below).
-      #   30 of 45 merges to 2026-12-26 were such code. No mark, or no answer from GitHub: the part runs. A fork's marks
-      #   don't count.
+      #   7 of 22 merges to 2026-12-26 were such code: before the rest, master moved after the PR's checks. No mark, or no
+      #   answer from GitHub: the part runs. A fork's marks don't count.
       - id: scope
         env:
           GH_TOKEN: ${{ github.token }}

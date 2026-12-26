@@ -316,3 +316,29 @@ test("a second skip while the first move is still under way counts from where th
     (globalThis as Record<string, unknown>).Audio = FakeAudio;
   }
 });
+
+// Space just after a stamp's click: the recording was still starting, and the player's late word that it plays started it
+// again after the pause, so it went on talking (WebKit, 3 of 40 tries; F1022's journey on CI, 2026-12-26).
+test("a recording he pauses while it is still starting stays paused, and plays again when he asks (F2440)", () => {
+  let player: ReturnType<typeof useAudio> | undefined;
+  const App = () => ((player = useAudio("data:audio/mpeg;base64,", "undone")), null);
+  const root = createRoot(document.createElement("div"));
+  act(() => root.render(<App />));
+  const a = FakeAudio.last;
+  const says = (what: string, paused: boolean) => act(() => ((a.paused = paused), void a.dispatchEvent(new Event(what))));
+  act(() => a.loaded(600));
+  act(() => player!.play());
+  says("play", false);
+  act(() => player!.toggle());
+  says("pause", true);
+  says("play", false); // The engine's own, nobody's press.
+  expect([a.paused, player!.playing]).toEqual([true, false]);
+  act(() => player!.toggle());
+  says("play", false);
+  expect([a.paused, player!.playing]).toEqual([false, true]);
+  // The iPhone stops it for a call and starts it again after: he never paused it, so it plays on.
+  says("pause", true);
+  says("play", false);
+  expect([a.paused, player!.playing]).toEqual([false, true]);
+  act(() => root.unmount());
+});

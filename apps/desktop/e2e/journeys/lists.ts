@@ -240,6 +240,40 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
   }
 });
 
+journey("All sources, scrolled to its end: a source archived there leaves the rows under it where they are, never down and back up (F2441)", async (page) => {
+  const size = page.viewportSize()!;
+  try {
+    await page.setViewportSize({ width: size.width, height: 300 });
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await loaded(page);
+    const rows = page.locator(".list .row");
+    await page.locator(".list").hover();
+    await until("the list is scrolled to its end", async () => {
+      await page.mouse.wheel(0, 2000);
+      await page.waitForTimeout(100);
+      return page.locator(".list").evaluate((l) => l.scrollTop > 0 && l.scrollTop + l.clientHeight >= l.scrollHeight - 1);
+    });
+    await atRest(page.locator(".list"));
+    await rows.nth(-2).click({ button: "right" });
+    // The last row's lowest place in each frame from here on.
+    const low = await rows.last().evaluateHandle((el) => {
+      const seen = { id: el.id, from: el.getBoundingClientRect().top, low: 0 };
+      const look = () => ((seen.low = Math.max(seen.low, document.getElementById(seen.id)?.getBoundingClientRect().top ?? 0)), requestAnimationFrame(look));
+      look();
+      return seen;
+    });
+    await page.getByRole("menuitem", { name: "Archive" }).click();
+    await page.locator(".toast").filter({ hasText: /^Archived/ }).waitFor();
+    await page.waitForTimeout(400); // The glide's own time, and a little.
+    const { from, low: lowest } = await low.jsonValue();
+    if (lowest > from + 1) throw new Error(`the last row went from ${from} down to ${lowest}`);
+    await page.keyboard.press("Meta+KeyZ");
+    await page.getByText(/^Undone: Archived/).first().waitFor();
+  } finally {
+    await page.setViewportSize(size);
+  }
+});
+
 journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a move back", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = (t: string) => page.locator(".row").filter({ hasText: t }).first();
@@ -280,6 +314,36 @@ journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a 
     // Unpinned for the journeys after this one, whatever happened above: left pinned, they failed two more (CI, F943).
     await page.mouse.up().catch(() => {});
     for (const i of (await ore("ls")) as { id: string; title: string; pinned_at?: string }[]) if (i.pinned_at && (i.title === AGENTS || i.title === TESTING)) await ore("pin", i.id, "--undo");
+  }
+});
+
+journey("pinned sources: one let go quickly lands where he let go, and the line that showed the place goes (F2436)", async (page) => {
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  const row = (t: string) => page.locator(".row").filter({ hasText: t }).first();
+  const pinned = async () => (await page.locator(".row.pinned .title").allInnerTexts()).join("|");
+  const ids = ((await ore("ls")) as { id: string; title: string }[]).filter((i) => i.title === AGENTS || i.title === TESTING);
+  try {
+    for (const t of [AGENTS, TESTING]) await ore("pin", ids.find((i) => i.title === t)!.id);
+    await awayAndBack(page);
+    await until("both are pinned", async () => (await pinned()) === [AGENTS, TESTING].join("|"));
+    await settled(page);
+    const from = (await row(TESTING).boundingBox())!, to = (await row(AGENTS).boundingBox())!;
+    const x = from.x + 26, y = from.y + from.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 10, { steps: 4 });
+    await page.locator(".row-drop").waitFor();
+    // The last move and the release, before the page has drawn the move: a quick hand, or a busy machine (CI).
+    await page.evaluate(({ x, y }) => {
+      const at = { clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerId: 1 };
+      document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent("pointermove", { ...at, buttons: 1 }));
+      document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent("pointerup", at));
+    }, { x, y: to.y + 4 });
+    await until("it lands where he let go", async () => (await pinned()) === [TESTING, AGENTS].join("|"));
+    await until("the line has gone", async () => (await page.locator(".row-drop").count()) === 0);
+  } finally {
+    await page.mouse.up().catch(() => {});
+    for (const i of ids) await ore("pin", i.id, "--undo").catch(() => {});
   }
 });
 

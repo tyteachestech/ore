@@ -920,6 +920,10 @@ const resting = (target: Locator) => target.evaluateAll(async (els) => {
 /** Waits until what the locator finds stands still: measure, touch or drag it only after this. */
 export const atRest = (target: Locator) => until(`${target} has stopped moving`, () => resting(target));
 
+/** Waits until a note's editor is done taking the focus: up to 20 ms after a click it looks once more, and puts its own
+ *  caret back over a selection the page set meanwhile. Timers run in the order they are due, so this one comes after it. */
+export const editorAwake = (page: Page) => page.evaluate(() => new Promise<void>((done) => setTimeout(done, 60)));
+
 /** A real touch on the middle of what the locator finds, once it has stopped moving (a page or sheet sliding in). */
 export async function tap(page: Page, target: Locator) {
   const el = target.first();
@@ -1252,6 +1256,7 @@ export async function run() {
     console.log(`\n${f}`);
     for (const [name, journey, engine] of picked.filter((j) => j[3] === f).flatMap((j) => Array(Number(process.env.ORE_E2E_REPEAT ?? 1)).fill(j) as typeof journeys)) {
       let page: Page | undefined;
+      let dead = false;
       running = name;
       const t0 = Date.now();
       try {
@@ -1290,15 +1295,18 @@ export async function run() {
         await page?.screenshot({ path: shot }).catch(() => {});
         // The `ore` calls still out and the last ones answered: a step that timed out behind a slow or failed call
         // says so, where a screenshot alone left the cause open (F142, F651).
-        const calls = await page?.evaluate(() => {
+        // A page that has died says that, and is not waited for: its click only read "Timeout" (F2437).
+        const calls = page && await Promise.race([Bun.sleep(5000).then(() => "the page stopped answering"), page.evaluate(() => {
           const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_LOG?: string[]; __TAPS?: string[]; __PRESSES?: string[] };
           // A double tap's touches and the scrolls around them, in ms of the page's clock (`doubleTap`, F856).
           return `ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}; last presses: ${JSON.stringify(w.__PRESSES ?? [])}${w.__TAPS ? `; last double tap: ${w.__TAPS.join(" ")}` : ""}`;
-        }).catch(() => "");
-        // The error's first two lines, then the end of Playwright's call log: what was in the way of a click that timed out.
+        }).catch((e: Error) => `the page is gone: ${e.message.split("\n")[0]}`)]);
+        dead = !!calls?.startsWith("the page ");
+        // The error's first two lines, then from Playwright's call log what it waited for and the end: what was
+        // in the way of a click that timed out.
         const lines = (e as Error).message.split("\n").filter((l) => l.trim());
         const log = lines.findIndex((l) => /^\s*Call log/.test(l));
-        const why = [...(log < 0 ? lines : lines.slice(0, log)).slice(0, 2), ...(log < 0 ? [] : lines.slice(log + 1).slice(-4))].join("\n      ");
+        const why = [...(log < 0 ? lines : lines.slice(0, log)).slice(0, 2), ...(log < 0 ? [] : lines.slice(log + 1).filter((_, i, all) => !i || i >= all.length - 4))].join("\n      ");
         // The app's server or the browser is stuck, not a journey: timing out each of the rest took a part 27 min (F2239).
         if (!page) shut++;
         console.log(`FAIL  ${name}\n      ${why}${calls ? `\n      ${calls}` : ""}${page ? `\n      screenshot: ${shot}` : ""}`);
@@ -1310,7 +1318,7 @@ export async function run() {
       // A call the app makes as a journey ends (Settings closing, the window taking focus back) was cut off by the
       // close, which WebKit reports as a page error "due to access control checks" (F749): the page closes once no
       // ore call has been in flight for 300 ms, or after three seconds whatever is left.
-      if (page) await calm(page);
+      if (page && !dead) await calm(page);
       await page?.close();
     }
     await done();

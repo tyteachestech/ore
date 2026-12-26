@@ -348,10 +348,11 @@ export function App() {
   const keys = useKeymap();
   /** Files dragged over the window: their kinds, and the skill they would go to (null: no skill). */
   const [dropping, setDropping] = useState<{ kinds: (FileKind | null)[]; skill: string | null } | null>(null);
-  /** A source row dragged toward the sidebar: the row, and the skill under the pointer. */
-  const [rowDrag, setRowDrag] = useState<{ item: Item; course?: Extract<Line, { kind: "course" }>; many?: Item[]; skill: string | null; at: { x: number; y: number } } | null>(null);
-  /** Where a dragged pinned row would land among the pinned (Raycast's pinned reorder). */
-  const [pinDrop, setPinDrop] = useState<PinGap | null>(null);
+  /** A source row being dragged: the row, the skill under the pointer, and where a pinned one would land among the
+   *  pinned (Raycast's pinned reorder). */
+  type RowDrag = { item: Item; course?: Extract<Line, { kind: "course" }>; many?: Item[]; skill: string | null; gap?: PinGap | null; at: { x: number; y: number } };
+  const [rowDrag, setRowDrag] = useState<RowDrag | null>(null);
+  const pinGapUnder = (d: RowDrag, e: DragMoveEvent) => (!d.many && !d.course && d.item.pinned_at && !skillUnder(e) ? pinGap(pointerOf(e), listRef.current) : null);
   /** The sidebar skill under a Continue reading row dragged from Home (F10), lit as the lists light theirs. */
   const [homeDrop, setHomeDrop] = useState<string | null>(null);
   const rowSensors = useSensors(useSensor(RowSensor, ROW_DRAG));
@@ -2228,14 +2229,13 @@ export function App() {
           if (l) setRowDrag({ item: l.kind === "course" ? lessonFirst(l) : l.item, course: l.kind === "course" ? l : undefined, many: carry, skill: null, at: { x: p.clientX, y: p.clientY } });
         }}
         onDragMove={(e) => {
-          setRowDrag((d) => d && { ...d, skill: skillUnder(e), at: pointerOf(e) });
-          setPinDrop(rowDrag && !rowDrag.many && !rowDrag.course && rowDrag.item.pinned_at && !skillUnder(e) ? pinGap(pointerOf(e), listRef.current) : null);
+          setRowDrag((d) => d && { ...d, skill: skillUnder(e), gap: pinGapUnder(d, e), at: pointerOf(e) });
         }}
         onDragEnd={(e) => {
           const skill = skillUnder(e);
-          const gap = pinDrop;
-          setPinDrop(null);
-          if (gap && !skill && rowDrag && !rowDrag.many && !rowDrag.course) {
+          // Read where he lets go: dnd-kit tells of a move only once it is drawn, and a quick drop is before that.
+          const gap = rowDrag && pinGapUnder(rowDrag, e);
+          if (gap) {
             // The gap counts the pinned rows with the dragged one still in place.
             const pinned = tabRows.filter((i) => i.pinned_at);
             const from = pinned.findIndex((i) => i.id === rowDrag.item.id);
@@ -2250,14 +2250,14 @@ export function App() {
           else if (rowDrag && !rowDrag.course && k && !rowDrag.item.skills.includes(k.id)) void fileSource(rowDrag.item, k);
           setRowDrag(null);
         }}
-        onDragCancel={() => (setRowDrag(null), setPinDrop(null))}
+        onDragCancel={() => setRowDrag(null)}
       >
         {q && byTitle.length > 0 && byText.length > 0 && <div className="list-group">Title</div>}
         {/* One list, searched or not: a search keeps the rows it finds instead of drawing them again. */}
         <LongList key={scrollAt} place={scrollAt} upTo={keyed && currentLine ? lines.indexOf(currentLine) : 0} onDrawn={rowsDrawn}>{q ? byTitle.map((r) => row(r)) : lines.map(line)}</LongList>
         {byText.length > 0 && <div className="list-group">In the text, highlights or notes</div>}
         {byText.map((r) => row(r))}
-        {pinDrop && <div className="row-drop" style={{ left: pinDrop.left, top: pinDrop.y - 1, width: pinDrop.width }} />}
+        {rowDrag?.gap && <div className="row-drop" style={{ left: rowDrag.gap.left, top: rowDrag.gap.y - 1, width: rowDrag.gap.width }} />}
         {rowDrag && (
           // Follows the pointer, beside it, so the skill under it stays visible.
           <div className="row-ghost" style={{ left: rowDrag.at.x + 14, top: rowDrag.at.y + 10 }}>
