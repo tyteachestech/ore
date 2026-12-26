@@ -1157,6 +1157,12 @@ describe("import coverage: web pages", () => {
     expect(b).not.toContain("Not in the page\u2019s list.");
   });
 
+  test("an appendix's sections keep their names on a page whose headings are two links (an RFC)", async () => {
+    const b = await kites('<h2 id="b"><a href="#b" class="section-number selfRef">Appendix B. </a><a href="#n" class="section-name selfRef">Changes</a></h2><h3 id="b1"><a href="#b1" class="section-number selfRef">B.1. </a><a href="#n1" class="section-name selfRef">From the first kite</a></h3><p>None.</p>');
+    expect(b).toContain("## Appendix B. Changes\n");
+    expect(b).toContain("### B.1. From the first kite\n");
+  });
+
   test("a hidden part of a line stays hidden", async () => {
     expect(await kites("<p>The kite<span hidden> (spoiler: it lands)</span> flies<span class=\"\"> on</span>.</p>")).toContain("The kite flies on.");
   });

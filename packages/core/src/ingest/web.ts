@@ -323,7 +323,7 @@ function crossRefs(document: Document) {
   // A heading of two self links, its number and its name: the reader keeps the first and drops the name.
   for (const h of Array.from(document.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
     const own = Array.from(h.querySelectorAll('a[href^="#"]'));
-    if (own.length > 1 && own.every((a) => /[\p{L}\p{N}]/u.test(a.textContent ?? "")) && /^[\d.\s]+$|^Appendix/.test(own[0]!.textContent ?? "")) for (const a of own) a.replaceWith(...Array.from(a.childNodes));
+    if (own.length > 1 && own.every((a) => /[\p{L}\p{N}]/u.test(a.textContent ?? "")) && /^(?:[A-Z]\.)?[\d.\s]+$|^Appendix/.test(own[0]!.textContent ?? "")) for (const a of own) a.replaceWith(...Array.from(a.childNodes));
     // One with words on both sides of it ("Evidence levels (Table 2)."): the reader takes it for the heading's own address.
     for (const a of own) if (/\p{L}/u.test(a.textContent ?? "") && a.previousSibling?.textContent?.trim() && a.nextSibling?.textContent?.trim()) a.replaceWith(...Array.from(a.childNodes));
   }
