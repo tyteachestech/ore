@@ -759,9 +759,8 @@ function plainFaces(pages: Item[][]): void {
 /** A raised mark, and the notes it names: "1-3" is 1, 2 and 3. One with a range of over 50, or none ("5-3"), names none. */
 const CITED = /\uE010([^\uE011]+)\uE011/g;
 const cited = (t: string) => {
-  const parts = [...t.matchAll(/(\d+)(?: ?[–-] ?(\d+))?/g)].map(([, a, b = a]) => ({ a: Number(a), span: Number(b) - Number(a), range: a !== b }));
-  if (parts.some((p) => p.range && !(p.span > 0 && p.span < 50))) return [];
-  return parts.flatMap((p) => Array.from({ length: p.span + 1 }, (_, k) => String(p.a + k)));
+  const parts = [...t.matchAll(/(\d+)(?: ?[–-] ?(\d+))?/g)].map(([, a, b]) => (b ? Array.from({ length: Math.min(Math.max(Number(b) - Number(a) + 1, 0), 51) }, (_, k) => String(Number(a) + k)) : [a!]));
+  return parts.every((p) => p.length && p.length < 51) ? parts.flat() : [];
 };
 
 /** Footnotes as Markdown's: a mark in the text ("rational²") becomes `[^2]` when its page, or the

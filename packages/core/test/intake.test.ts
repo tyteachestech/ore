@@ -1798,9 +1798,9 @@ describe("import coverage: files", () => {
     expect(body).toMatch(/Rest helps the hands¹¹⁻¹³ ?and/);
     expect(body).toMatch(/It was so in 1950\.¹⁴,¹⁵ ?and/);
     expect(body).toMatch(/Rest helps the hands¹² ?and/);
-    // A range too long to be one, or none, is no two notes, though the page has them.
-    const odd = (await pdfToDoc(drawn([[...dusk(4), ...["1-51", "2,1-51", "2-1"].flatMap((t) => cited("Rest helps the hands", t, 166)), ...cited("Rest helps the hands", "1,2", 166), ...dusk(4), [7, "1 Okafor kept the first board.", { down: 40 }], [7, "2 Reyes kept the next one."], [7, "51 Bell kept the last one."]]]))).body;
-    for (const kept of ["¹⁻⁵¹", "²,¹⁻⁵¹", "²⁻¹", "[^1][^2]"]) expect(odd).toMatch(new RegExp(`hands${kept.replace(/[[\]^]/g, "\\$&")} ?and`));
+    // A range too long to be one, or none, is no two notes, though the page has them; nor is "01" note 1.
+    const odd = (await pdfToDoc(drawn([[...dusk(4), ...["1-51", "2,1-51", "2-1", "01"].flatMap((t) => cited("Rest helps the hands", t, 166)), ...cited("Rest helps the hands", "1,2", 166), ...dusk(4), [7, "1 Okafor kept the first board.", { down: 40 }], [7, "2 Reyes kept the next one."], [7, "51 Bell kept the last one."]]]))).body;
+    for (const kept of ["¹⁻⁵¹", "²,¹⁻⁵¹", "²⁻¹", "⁰¹", "[^1][^2]"]) expect(odd).toMatch(new RegExp(`hands${kept.replace(/[[\]^]/g, "\\$&")} ?and`));
   });
 
   // Speech and Language Processing's "log₂ P" read as "log² P": its line starts on the foot of a fraction, lower than the 2.
