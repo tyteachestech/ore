@@ -700,7 +700,7 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
   const file = join(dir, "slabs.md");
   const para = (c: number, i: number) => `Paragraph ${i} of chapter ${c} says that spacing practice over days beats cramming it into one night. `.repeat(6);
   const code = "~~~~\n~~~\n## A line of code\n~~~\n~~~~\n\n#### A fourth level\n\n";
-  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book.\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? code + "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
+  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book, [on to the fiftieth](#chapter-50).\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? code + "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
   const inView = (text: string) => page.locator(".doc p", { hasText: text }).first().evaluate((el) => {
     const r = el.getBoundingClientRect(), v = el.closest(".reader-scroll")!.getBoundingClientRect();
@@ -790,6 +790,15 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     // The jump made before the book was whole still has its way back, to the top he came from.
     await page.locator(".way-back").click();
     await until("Back to where you were goes to the top he jumped from", async () => (await page.locator(".reader-scroll").evaluate((el) => el.scrollTop)) < 50);
+    // A link into text not drawn yet goes there when the book is whole: the click did nothing (F-new-early-link).
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
+    await openSource(page, "A long book in slabs");
+    await page.locator(".doc a", { hasText: "on to the fiftieth" }).click();
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
+    await until("the link goes to its chapter once the book is whole", () => inView("quokkaberry").catch(() => false));
+    await page.locator(".way-back").click();
     // Find for words in text not drawn yet: it goes to the match when its text arrives, without another key.
     await page.waitForTimeout(400);
     await page.getByRole("button", { name: /^All sources/ }).click();

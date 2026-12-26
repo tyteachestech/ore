@@ -3560,6 +3560,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   // One click opens a link (Safari, Readwise Reader): the web in his browser, a footnote or heading
   // in this page. A drag across one selects text instead: no link opens while text is selected.
+  const earlyLink = useRef<(() => void) | null>(null);
   const followLink = (href: string, from?: Element) => {
     const dec = (t: string) => {
       try {
@@ -3571,6 +3572,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A local file, a script or data link: the page's text keeps it inert, with no address left to name.
     if (!href) return p.notify("Ore doesn’t open this kind of link (a file on the computer or a script).", "error");
     if (href.startsWith("#")) {
+      // A long text still being drawn: where the link goes may not be there yet.
+      if (!docEl.current) return void (earlyLink.current = () => followLink(href, from));
       const id = href.slice(1);
       const el = docEl.current;
       const ids = el ? Array.from(el.querySelectorAll("[id]")).filter((n) => n.id === id || n.id === dec(id)) : [];
@@ -3602,7 +3605,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A picture that links to its own file is inside a link: the click must not also follow it.
     if (fig) return e.preventDefault(), setZoom(fig);
     const a = (e.target as Element).closest?.("a[href]");
-    if (!a || !docEl.current?.contains(a)) return;
+    if (!a || !(docEl.current ?? drawing.current)?.contains(a)) return;
     e.preventDefault();
     if (window.getSelection()?.isCollapsed === false) return;
     // On a touch screen a footnote's mark shows its note where it is, as Books does.
@@ -3823,6 +3826,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const e = early.current;
     early.current = null;
     if (ready && e && !window.getSelection()?.isCollapsed) onMouseUp(e);
+    if (ready) earlyLink.current?.();
+    earlyLink.current = null;
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // iPhone: a selection made with the touch handles fires no mouseup, so once it settles the four
