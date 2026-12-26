@@ -13,6 +13,7 @@ import { change, valueChange, type Change } from "./change";
 import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type SavedTry, type Skill, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
 import { passageText } from "./text";
+import { ExerciseText, Formulas } from "./ExerciseText";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
 
 // The apply half of a skill (D322). An idea he marked to try is a stone: it waits, then it is the one
@@ -726,7 +727,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
                   it and nothing opened (real-use round 14). */}
               <Hint text="Review this source to answer it">
                 <button className="try-round try-card" onClick={() => onReview(t.item)}>
-                  <span>{card.question}</span>
+                  <span><ExerciseText text={card.question} inline /></span>
                 </button>
               </Hint>
             </section>
@@ -745,7 +746,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
             <h2>From</h2>
             <Hint text="Open this passage">
               <button className="try-passage" data-find="" onClick={() => onPassage(t)}>
-                <span className="exact">“{passageText(t.exact)}”</span>
+                <span className="exact">“<Formulas text={passageText(t.exact, true)} />”</span>
                 <small>{t.item_title}{t.section && t.section !== t.item_title ? ` › ${t.section}` : ""}</small>
               </button>
             </Hint>

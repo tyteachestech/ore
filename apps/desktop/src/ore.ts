@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { passageText } from "./text";
 import { foundIn } from "./search-landing";
 import { answersWithAi } from "./ai-commands";
 import { siteOf } from "./details";
@@ -293,11 +292,11 @@ export function afterAnswer(q: ReviewEntry[], again: boolean, retryDue?: string)
 }
 
 /** The highlights a card was planned from (D118: `annotation`, then `also`), as review shows them after the answer. */
-export function cardQuotes(c: Pick<CardFull, "annotation" | "also">, annotations: Annotation[]): { text: string; at: string }[] {
+export function cardQuotes(c: Pick<CardFull, "annotation" | "also">, annotations: Annotation[], read: (exact: string, start?: number) => string): { text: string; at: string }[] {
   const ids = new Set([c.annotation, ...(c.also ?? [])].filter((id): id is string => !!id));
   return [...ids].flatMap((id) => {
     const a = annotations.find((x) => x.id === id && x.status !== "deleted");
-    return a ? [{ text: passageText(a.exact), at: a.id }] : [];
+    return a ? [{ text: read(a.exact, a.anchor?.start ?? a.start), at: a.id }] : [];
   });
 }
 

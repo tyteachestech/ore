@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { afterAnswer, cardQuotes, type Annotation, type CardFull, type ReviewEntry } from "../src/ore";
+import { afterAnswer, cardQuotes as quotesOf, type Annotation, type CardFull, type ReviewEntry } from "../src/ore";
+import { passagesIn } from "../src/text";
 
 const due = (id: string, over: Partial<ReviewEntry> = {}): ReviewEntry => ({ id, state: "live", skills: [], relearn: false, due: null, retrievability: 0, ...over });
 
@@ -13,6 +14,7 @@ test("a new exercise he missed comes back as one he has seen: Again, not New (re
 });
 
 const ann = (id: string, exact: string, status = "open"): Annotation => ({ id, exact, status }) as unknown as Annotation;
+const cardQuotes = (c: CardFull, anns: Annotation[], body = "") => quotesOf(c, anns, passagesIn(body, true));
 const card = (over: Partial<CardFull>): CardFull => ({ id: "c", kind: "prompt", state: "live", item: "I", question: "q", answer: "a", rubric: [], ...over }) as CardFull;
 
 test("review shows every highlight an exercise was planned from, in order, not only the first (rehearsal 2026-11-15)", () => {
@@ -26,4 +28,10 @@ test("review shows every highlight an exercise was planned from, in order, not o
 
 test("a highlight named twice shows once", () => {
   expect(cardQuotes(card({ annotation: "h1", also: ["h1", "h2", "h2"] }), [ann("h1", "One."), ann("h2", "Two.")]).map((x) => x.at)).toEqual(["h1", "h2"]);
+});
+
+test("a passage marked inside code keeps its dollars in review: it was never a formula", () => {
+  const exact = "echo $$ is the PID; kill $$ ends the shell";
+  const body = `Two commands: \`${exact}\`.`;
+  expect(cardQuotes(card({ annotation: "h1" }), [{ ...ann("h1", exact), start: body.indexOf(exact) }], body)[0]!.text).toBe(exact);
 });

@@ -31,6 +31,7 @@ g.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListene
 g.requestAnimationFrame = (f: (time: number) => void) => setTimeout(() => f(performance.now()), 1);
 g.cancelAnimationFrame = clearTimeout;
 mock.module("../../src/ore.ts", () => ({
+  PHONE: false,
   ore: async () => readExerciseChat(lib, card.meta.id),
   oreWith: (body: string) => saveChat(lib, body, { merge: true }),
   oreJob: async () => result,

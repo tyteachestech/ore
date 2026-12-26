@@ -1,9 +1,13 @@
 import type ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import remarkParse from "remark-parse";
+import { unified, type PluggableList } from "unified";
 import rehypeKatex from "rehype-katex";
+import renderA11yString from "katex/contrib/render-a11y-string";
 import "katex/dist/katex.min.css";
 import { inProse } from "../../../packages/core/src/markers";
+import { FORMULA, passageText } from "../../../packages/core/src/text-map";
 
 type Props = Parameters<typeof ReactMarkdown>[0];
 
@@ -56,3 +60,26 @@ export function wholeFormulas(shown: string, full: string): string {
   const open = Math.max(shown.split("$$").length % 2 === 0 ? shown.lastIndexOf("$$") : -1, shown.lastIndexOf("\\[") > shown.lastIndexOf("\\]") ? shown.lastIndexOf("\\[") : -1, shown.lastIndexOf("\\(") > shown.lastIndexOf("\\)") ? shown.lastIndexOf("\\(") : -1);
   return open >= 0 ? shown.slice(0, open) : shown;
 }
+
+/** A formula in words, or its TeX where KaTeX has no words for it. */
+const sayTex = (tex: string) => {
+  try {
+    return renderA11yString(tex);
+  } catch {
+    return tex.trim();
+  }
+};
+const markdown = unified().use(remarkParse).use(remarkPlugins as PluggableList);
+const say = (n: MdNode & { alt?: string }): string =>
+  n.type === "math" || n.type === "inlineMath" ? sayTex(n.value ?? "")
+  : n.type === "image" ? n.alt ?? ""
+  : n.type === "break" ? " "
+  : n.children ? n.children.map(say).join(n.children.some((c) => BLOCKS.has(c.type)) ? " " : "")
+  : n.value ?? "";
+const BLOCKS = new Set(["paragraph", "heading", "list", "listItem", "blockquote", "code", "math", "table", "tableRow", "tableCell", "thematicBreak"]);
+
+/** An exercise's words for VoiceOver, where they are said and not drawn (a label, an announcement): what
+ *  `ExerciseText` shows, its formulas in words and its blank as "blank". */
+export const spoken = (text: string): string => say(markdown.parse(aiMath(text.replace(/_{4,}/g, "blank"))) as MdNode).replace(/\s+/g, " ").trim();
+/** The same for a highlight's passage. */
+export const spokenPassage = (md: string): string => passageText(md, true).replace(FORMULA, (_, tex: string) => sayTex(tex));

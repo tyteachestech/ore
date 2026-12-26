@@ -12,6 +12,7 @@ import { ore, opt, removeEntry, rereadLocal, PHONE, whileOut, type Annotation, t
 import { rankScore } from "./match";
 import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
 import { passageText } from "./text";
+import { Formulas } from "./ExerciseText";
 
 // D75: answering a question where the answer turns up. One answer model on the skill page and in the
 // reader: pieces of his answer ("contributions"), each naming the source it was written from, so
@@ -601,7 +602,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const find = filter?.trim();
   const byId = new Map(annotations.map((a) => [a.id, a]));
   const fromHere = (q: Question) => q.here === "from" && !q.typed ? read(q.exact, byId.get(q.id)?.anchor?.start ?? q.start) : undefined;
-  const titleOf = (q: Question) => questionText(q, fromHere(q));
+  const titleOf = (q: Question) => questionText(q, fromHere(q) ?? passageText(q.exact, true));
   const excerptOf = (q: Question, match = q.matches.find((m) => m.item === item)) =>
     !context ? "" : match?.quote ? read(match.quote, match.start) : fromHere(q) ?? "";
   const listed = (qs ?? []).filter((q) => !find || rankScore([titleOf(q), q.exact, excerptOf(q), byId.get(q.id)?.note ?? "", ...q.answers.map((a) => a.text)], find) > 0);
@@ -646,7 +647,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
         <div className="qp-line">
           <button className="qp-row" data-q={q.id} aria-expanded={open === q.id} onClick={() => setOpen(open === q.id ? null : q.id)} disabled={done}>
             {context ? <PixelQuestion className="cp-symbol question" size={20} aria-label="Question" /> : <span className="qp-icon" aria-hidden="true">?</span>}
-            <span className="qp-text"><span>{title}</span>{excerpt && excerpt !== title && <span className="cp-quote">“{excerpt}”</span>}</span>
+            <span className="qp-text"><span><Formulas text={title} /></span>{excerpt && excerpt !== title && <span className="cp-quote">“<Formulas text={excerpt} />”</span>}</span>
           </button>
           {!PHONE && <MoreButton label="Question actions" actions={actions} />}
         </div>

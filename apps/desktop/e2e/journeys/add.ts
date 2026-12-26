@@ -206,9 +206,14 @@ journey("add: a draft left with Esc comes back with the skills he picked for it 
   await field.fill("a thought to file under Learning");
   await box.locator(".add-skills button").first().click();
   await page.getByRole("option", { name: /Learning/ }).first().click();
-  await page.keyboard.press("Escape"); // the picker
   await box.locator(".add-skills").filter({ hasText: "Learning" }).waitFor();
-  await page.keyboard.press("Escape"); // the box
+  // The picker, then the box in the tick before focus is back in the field (F2451).
+  await page.evaluate(async () => {
+    const esc = () => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+    esc();
+    while (document.querySelector(".skill-picker")) await Promise.resolve();
+    esc();
+  });
   await box.waitFor({ state: "detached" });
   await page.keyboard.press("Meta+KeyN");
   await field.waitFor();
@@ -218,6 +223,14 @@ journey("add: a draft left with Esc comes back with the skills he picked for it 
     await field.fill("");
     await page.keyboard.press("Escape");
   }
+  // From a button too, and with its hint showing: one Esc closes both.
+  await page.keyboard.press("Meta+KeyN");
+  const file = box.getByRole("button", { name: "File", exact: true });
+  await file.focus();
+  await file.hover();
+  await page.locator(".hint", { hasText: "Choose a file" }).first().waitFor();
+  await page.keyboard.press("Escape");
+  await box.waitFor({ state: "detached" });
 });
 
 journey("add box: a feed's own link followed by ↵ at once follows it, without waiting for the preview", async (page) => {

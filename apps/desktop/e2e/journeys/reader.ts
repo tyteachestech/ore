@@ -178,6 +178,8 @@ journey("reader: the outline opens after a short rest, and ⌘[ after an outline
   await page.locator(".outline-panel button").filter({ hasText: "Part 9" }).click();
   await until("the outline jumps", async () => (await top()) > from + 400);
   const jumped = await top();
+  // The panel lies over the right of the text: with it still up, a press on the words he jumped to lands on it.
+  await until("picking a section puts the outline away, the pointer still over it", async () => !(await shown()));
   await page.mouse.move(640, 400);
   await page.keyboard.press("Meta+BracketLeft");
   await until("⌘[ goes back to where he was", async () => Math.abs((await top()) - from) < 4);
@@ -850,6 +852,11 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     // Done: recorded, then ⌘Z offers the chapter again.
     await sign.click();
     await page.keyboard.type("Spacing beats cramming; recall beats rereading.");
+    // ↵ moves to the next prompt; his answers stacked under the first (month rehearsal).
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("A night of cramming.");
+    const answers = await page.locator(".note-editor .ghost").allInnerTexts();
+    if (answers.map((a) => a.trim()).join("|") !== "Spacing beats cramming; recall beats rereading.|A night of cramming.|") throw new Error(`↵ did not go to the next prompt: ${JSON.stringify(answers)}`);
     await page.getByRole("button", { name: "Done", exact: true }).click();
     await until("Done recorded the chapter's recall", async () => (await recalls()).some((r) => r.n === 1));
     await page.locator(".doc").click({ position: { x: 5, y: 5 } }).catch(() => {});
@@ -1053,6 +1060,35 @@ journey("reader: a source with pictures above his place reopens on the passage h
     await page.locator(".reader-scroll").evaluate((e) => e.scrollBy(0, -200));
     await page.waitForTimeout(400);
     if (Math.abs((await offset()) - (was + 200)) > 6) throw new Error(`after scrolling up 200px, Passage 100 is ${await offset()}px down, not ${was + 200}`);
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+    await page.unroute("https://pictures.test/**");
+  }
+});
+
+journey("reader: a section picked from the outline stays under the top while the pictures above it load", async (page) => {
+  // Far enough down that no picture is asked for before the jump, and none has a height until it lands.
+  await page.route("https://pictures.test/**", async (r) => {
+    await new Promise((ok) => setTimeout(ok, 300));
+    await r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` });
+  });
+  const dir = mkdtempSync(join(tmpdir(), "ore-land-"));
+  const file = join(dir, "pictures.md");
+  const passages = (from: string) => Array.from({ length: 80 }, (_, i) => `${from} ${i + 1} goes on about recall and spacing, long enough to wrap across a couple of lines of the reading column.`).join("\n\n");
+  writeFileSync(file, `# Pictures above a section\n\n## The first part\n\n${passages("Passage")}\n\nThe glyphs: ${Array.from({ length: 6 }, (_, n) => `![Glyph ${n}](https://pictures.test/glyph-${n}.svg)`).join(" and ")}\n\n## The second part\n\n${passages("Later")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await openSource(page, "Pictures above a section");
+    const loaded = () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].filter((i) => i.naturalHeight > 0).length);
+    if (await loaded()) throw new Error("the pictures were loaded before the jump: this checks nothing");
+    await page.locator("nav.outline").hover();
+    await page.locator(".outline-panel button").filter({ hasText: "The second part" }).click();
+    await until("the pictures above it load", async () => (await loaded()) === 6);
+    await page.waitForTimeout(300);
+    const down = await page.locator(".doc h2", { hasText: "The second part" }).evaluate((h) => Math.round(h.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
+    if (down < 0 || down > 120) throw new Error(`the section he picked stands ${down}px down the page`);
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });

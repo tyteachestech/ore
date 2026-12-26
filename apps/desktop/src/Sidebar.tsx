@@ -166,27 +166,31 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
   };
   // A skill crossing into another group joins it at the row it is over (or the end), so the slot
   // opens there while the drag is still going.
+  const cross = (list: Group[], id: UniqueIdentifier, over: UniqueIdentifier) => {
+    const from = groupOf(list, id);
+    const to = groupOf(list, over);
+    if (isGroup(id) || from < 0 || to < 0 || from === to) return list;
+    const moving = list[from]!.skills.find((s) => s.id === id)!;
+    const target = list[to]!.skills;
+    const at = isGroup(over) || !isOpen(list[to]!) ? target.length : Math.max(0, target.findIndex((s) => s.id === over));
+    return list.map((g, i) =>
+      i === from ? { ...g, skills: g.skills.filter((s) => s.id !== id) } : i === to ? { ...g, skills: [...target.slice(0, at), moving, ...target.slice(at)] } : g);
+  };
   const onDragOver = ({ active: a, over }: DragOverEvent) => {
-    if (!over || isGroup(a.id) || !draft) return;
-    const from = groupOf(draft, a.id);
-    const to = groupOf(draft, over.id);
-    if (from < 0 || to < 0 || from === to) return;
-    const moving = draft[from]!.skills.find((s) => s.id === a.id)!;
-    const target = draft[to]!.skills;
-    const at = isGroup(over.id) || !isOpen(draft[to]!) ? target.length : Math.max(0, target.findIndex((s) => s.id === over.id));
-    setDraft(draft.map((g, i) =>
-      i === from ? { ...g, skills: g.skills.filter((s) => s.id !== a.id) } : i === to ? { ...g, skills: [...target.slice(0, at), moving, ...target.slice(at)] } : g));
+    if (over && draft) setDraft(cross(draft, a.id, over.id));
   };
   const onDragEnd = ({ active: a, over }: DragEndEvent) => {
     // Let go over nothing (off the sidebar): nothing moves, not even a group it crossed on the way.
     if (!over) return onDragCancel();
-    let next = draft ?? groups;
+    // A quick drop can end before the slot has opened in the group it is over.
+    const was = draft ?? groups;
+    let next = cross(was, a.id, over.id);
     if (isGroup(a.id)) {
       const from = groupOf(next, a.id);
       const to = groupOf(next, over.id);
       // The ungrouped skills always come first.
       if (from >= 0 && to >= 0 && next[to]!.collection) next = arrayMove(next, from, to);
-    } else if (!isGroup(over.id)) {
+    } else if (!isGroup(over.id) && next === was) {
       const g = groupOf(next, a.id);
       if (g >= 0 && g === groupOf(next, over.id)) {
         const list = next[g]!.skills;

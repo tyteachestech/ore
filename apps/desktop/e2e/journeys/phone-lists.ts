@@ -589,6 +589,23 @@ journey("phone: a double tap on an open picture zooms it, and keeps it open (Pho
   await until("a second double tap zooms back out", async () => (await scale()) < 1.05);
   await page.touchscreen.tap(195, 422);
   await view.waitFor({ state: "detached" });
+  // Quick taps meant for the paragraph beside it: the ones after the tap that opened it neither zoom nor close it.
+  const box = (await img.boundingBox())!;
+  for (let i = 0; i < 3; i++) (await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2), await page.waitForTimeout(40));
+  await page.waitForTimeout(900);
+  if (!(await view.count())) throw new Error("the second tap of a double tap put the picture away as it opened");
+  if ((await scale()) > 1.05) throw new Error("the picture opened already zoomed in");
+  // Zoomed in, one tap still puts it back (D230): there is no other sign of the way out.
+  await page.touchscreen.tap(195, 422);
+  await page.waitForTimeout(80);
+  await page.touchscreen.tap(195, 422);
+  await until("it zooms in again", async () => (await scale()) > 1.5);
+  await page.waitForTimeout(500);
+  await swipe(page, [195, 422], [120, 422], 250);
+  await page.waitForTimeout(900);
+  if (!(await view.count())) throw new Error("dragging the zoomed picture put it back");
+  await page.touchscreen.tap(195, 422);
+  await view.waitFor({ state: "detached" });
 }, "phone");
 
 journey("phone: a slow double tap on an open picture zooms it: the first tap's close waits while a finger is down (F896)", async (page) => {

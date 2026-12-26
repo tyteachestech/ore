@@ -1,8 +1,8 @@
 // Node and native modules the core imports for Mac-only work (thumbnails with sips, the Swift helpers,
 // the FSRS optimizer). On iPhone they exist so the bundle loads, and fail if called. Hashing is real:
 // an import names each saved image by its hash.
-import { sha256 } from "@noble/hashes/sha2";
-import { bytesToHex } from "@noble/hashes/utils";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 
 const mac = () => {
   throw new Error("only on the Mac");

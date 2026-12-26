@@ -33,6 +33,7 @@ import { slug } from "../heading-link";
 import { mathBlockSchema, mathInlineSchema, mathViews } from "./math";
 import * as Popover from "@radix-ui/react-popover";
 import { dateRows } from "./dates";
+import { ghostPlugin, ghosts } from "./prompts";
 import { keepUnedited, unreadable } from "./preserve";
 import { BlockHandle, nearest, spot, type Spot } from "./BlockHandle";
 import { copiedFiles, pastesFiles } from "../copied";
@@ -67,21 +68,6 @@ export type NoteEditorHandle = {
   /** Whether he has written anything in the open block yet (text, or a diagram or image). */
   written: () => boolean;
 };
-
-/** The scaffold's lines, as node decorations mapped through his edits: the heading first, then the
- *  prompt lines, each carrying its prompt. */
-const ghosts = new PluginKey<DecorationSet>("ore-ghosts");
-const ghostPlugin = $prose(
-  () =>
-    new Plugin<DecorationSet>({
-      key: ghosts,
-      state: {
-        init: () => DecorationSet.empty,
-        apply: (tr, set) => tr.getMeta(ghosts) ?? set.map(tr.mapping, tr.doc),
-      },
-      props: { decorations: (state) => ghosts.getState(state) ?? null },
-    }),
-);
 
 /** Where the scaffold's block starts (its heading), mapped through his edits: renaming the heading
  *  or writing above it never loses the block. */
@@ -332,7 +318,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       original,
       // Also when the edit is taken back to the text as loaded, so the undone version is saved over.
       (md) => base !== null && live.current.p.onChange(keepUnedited(original, base, md)),
-      [menuPlugin(live, setMenu, setIndex), ...(PHONE ? [] : [selBarPlugin(host, showSel)]), ...(PHONE ? [barWatch] : []), imagePaste(live), imageView(live), ...mathViews((pos) => live.current.editMath(pos)), followRenames(live), toggleView, ghostPlugin, blockStartPlugin],
+      [menuPlugin(live, setMenu, setIndex), ...(PHONE ? [] : [selBarPlugin(host, showSel)]), ...(PHONE ? [barWatch] : []), imagePaste(live), imageView(live), ...mathViews((pos) => live.current.editMath(pos)), followRenames(live), toggleView, $prose(ghostPlugin), blockStartPlugin],
     ).then((e) => {
       if (gone) return void e.destroy();
       if (unreadable(original, markdownOf(e))) {

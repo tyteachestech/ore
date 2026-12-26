@@ -1,4 +1,4 @@
-import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, startReview, toRead, until, oreCalls } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, startReview, toRead, until, oreCalls, settled } from "../harness";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -626,7 +626,8 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     // The Feed unmounts on Home. Return before the publication answers and try Enter again.
     await page.getByRole("button", { name: /^Home/ }).click();
     await page.locator(".home-goal").waitFor();
-    if (!(await page.locator(".toast[data-kind=progress]", { hasText: "Following" }).isVisible())) throw new Error("going Home hid the pending follow");
+    // Said once Home is up, 150 ms after it is drawn (F2453).
+    await page.locator(".toast[data-kind=progress]", { hasText: "Following" }).waitFor();
     await page.keyboard.press("Meta+3");
     await box.getByText("Following…", { exact: true }).waitFor();
     if ((await field.inputValue()) !== url || await field.isEditable()) throw new Error("the pending link can be replaced on return");
@@ -646,6 +647,7 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
   } finally {
     // An early failure can leave nothing to unfollow. Keep the failure that explains why.
     await release(page, "feed follow");
+    await settled(page); // let go here after a failure, it still lands: left followed, it failed a journey after this one
     if (((await ore("feed")) as { feeds: { url: string }[] }).feeds.some((f) => f.url === url)) await ore("feed", "unfollow", url);
     server.stop();
   }
