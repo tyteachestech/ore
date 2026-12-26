@@ -1,7 +1,7 @@
 // Review's exercise once answered: its passage, editing it, key points, retiring, failures to load, and the try check-in.
 import { type Page } from "playwright";
 import type { ReviewOpening } from "../../src/ore";
-import { answered, duringReply, settled, typeFact, awayAndBack, hold, isHeld, journey, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, until } from "../harness";
+import { ownClock, answered, duringReply, settled, typeFact, awayAndBack, hold, isHeld, journey, loaded, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, until } from "../harness";
 
 for (const ratedBefore of [false, true]) journey(`review: a Tutor card with no passage still offers Open in source after the answer, and it opens that source; ${ratedBefore ? "earned end screen" : "no ratings"} (F107)`, async (page) => {
   const log = oreCalls(page);
@@ -278,7 +278,7 @@ journey("review: a day after he last touched what he is trying, a session starts
     if (await page.locator(".checkin").count()) throw new Error("asked on the day he made the try");
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" });
-    await page.clock.install({ time: new Date(Date.now() + 26 * 3600e3) });
+    await ownClock(page, new Date(Date.now() + 26 * 3600e3));
     await page.reload();
     await page.locator(".side-item").first().waitFor();
     await startReview(page, null, false, "check-in");
@@ -327,7 +327,7 @@ journey("review: ⌘Z while the check-in's use is being saved takes back that us
   try {
     await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
     for (const t of (await ore("tries", "--now")) as { id: string }[]) if (t.id !== mine.id) await ore("try", t.id, "--pick");
-    await page.clock.install({ time: new Date(Date.now() + 26 * 3600e3) });
+    await ownClock(page, new Date(Date.now() + 26 * 3600e3));
     await page.reload();
     await page.locator(".side-item").first().waitFor();
     await startReview(page, null, false, "check-in");
@@ -564,6 +564,8 @@ journey("review: changing an Explain card's key points after it was checked keep
   const suggested = page.locator(".review-rate .suggested");
   await until("the AI marked both points", async () => (await points.locator("li.got").count()) === 2);
   await suggested.waitFor();
+  // The passage it came from lands above Edit exercise and pushes it down: pressed as that happens, the click is lost (F2404).
+  await loaded(page);
   await page.getByRole("button", { name: "Edit exercise" }).click();
   const field = page.getByRole("textbox", { name: "Key points" });
   const was = await field.inputValue();

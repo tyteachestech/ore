@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { doubleTap, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { ownClock, atRest, doubleTap, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
 // F2059. The phone's commands share a runtime. Confirm
 // that a pending answer leaves the actual queue usable and the buttons reachable.
@@ -52,7 +52,7 @@ journey("phone: the check-in before a session asks about what he is trying, its 
   await ask.waitFor({ state: "detached" });
   await page.getByRole("radio", { name: "Think so" }).or(page.locator(".review-q")).first().waitFor();
   // The first exercise's screen settles where it belongs (F468: on CI it was once seen 17 px in).
-  await until("no slide is still running", () => page.evaluate(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity)));
+  await atRest(page.locator(".review"));
   const x = await page.locator(".review").first().evaluate((e) => Math.round(e.getBoundingClientRect().left));
   if (x !== 0) throw new Error(`the first exercise's screen settled ${x} px in from the left`);
 }, "phone");
@@ -396,7 +396,7 @@ journey("phone: the mole's note that the goal is met never covers the buttons he
 
 journey("phone: a rating still saves after the clock is set back (F183)", async (page) => {
   // The time on an exercise came out negative, core refused it ("elapsed_ms: Too small"), and nothing saved.
-  await page.clock.install({ time: new Date("2027-03-12T20:00:00Z") });
+  await ownClock(page, new Date("2027-03-12T20:00:00Z"));
   await page.reload();
   await page.locator(".phone-opening").waitFor({ state: "detached" });
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
@@ -608,7 +608,7 @@ journey("phone: Review's ⋯ is as strong as ×, and Edit exercise's question st
 }, "phone");
 
 journey("phone: a Finish recall typed a day ago starts empty, as Review's answers do", async (page) => {
-  await page.clock.install();
+  await ownClock(page);
   await page.reload();
   await page.locator(".phone-app").waitFor();
   await phoneSource(page, TESTING);

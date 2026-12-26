@@ -795,6 +795,8 @@ journey("delete skill dialog: ⇧Tab stays in it, Esc closes it, nothing behind 
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press("Shift+Tab");
       if (!(await dialog.evaluate((d) => d.contains(document.activeElement)))) throw new Error("⇧Tab left the dialog for the page behind it");
+      // The sweep looks where the keys are now: left to its own time, it saw Delete skill's faint ring once in months.
+      await page.evaluate(() => (window as unknown as { __controlsCheck: () => Promise<string[]> }).__controlsCheck());
     }
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached", timeout: 1500 });
