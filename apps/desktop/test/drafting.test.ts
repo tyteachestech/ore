@@ -60,6 +60,8 @@ test("Review this source drafts only that one, and what else failed is said agai
   again();
   await Bun.sleep(1);
   expect(calls).toEqual(["k", "x", "k", "x"]);
+  // Drafted at last, so the tests after this one (another file's too) start with none left to say.
+  await draftExercises("x", "X", async () => ({ item: "x", cards: [{}] }), notify);
 });
 
 test("exercises that land while Home stands open wake it, so its line counts them", async () => {

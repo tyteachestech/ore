@@ -110,7 +110,7 @@ export const SURE_FUZZY_ERROR_RATE = 0.1;
 
 /** How many letters of the text around a passage tell its copies apart in `wordAnchor`. */
 const WORD_CONTEXT = 120;
-/** How many letters beside a passage, in its own line, say by themselves that it is this passage: "So" says nothing. */
+/** How many letters, of a passage or beside it in its own line, say by themselves that it is this passage: "So" says nothing. */
 const WORD_EVIDENCE = 24;
 
 /** Finds a passage in `text` by its words alone, whatever its formulas and pictures became: a better reader
@@ -171,7 +171,7 @@ export function wordAnchor(text: string, was: string): (sel: Selector) => Anchor
     const [b, a] = beside(old, source, start, end), [nb, na] = beside(now, text, span.start, span.end);
     const agrees = [b ? similarity(b, nb.slice(-b.length)) : +!nb, a ? similarity(a, na.slice(0, a.length)) : +!na].map((s) => s >= MIN_FUZZY_CONTEXT);
     const whole = objects(now, span.start, span.end).length === objects(old, start, end).length;
-    if (words.length < SURE_FUZZY_LENGTH && !agrees.every(Boolean) && !(whole && [b, a].some((side, k) => agrees[k] && side.length >= WORD_EVIDENCE))) return null;
+    if (words.length < WORD_EVIDENCE && !agrees.every(Boolean) && !(whole && [b, a].some((side, k) => agrees[k] && side.length >= WORD_EVIDENCE))) return null;
     return { ...span, method: "fuzzy" };
   };
 }
