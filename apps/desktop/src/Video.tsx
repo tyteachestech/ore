@@ -368,7 +368,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         setDuration(total());
         const local = coming.current ? coming.current.to - off() : from && !moved.current ? from - off() : 0;
         const play = coming.current?.play;
-        if (local > 0 && local < a.duration) a.currentTime = local;
+        if (local > 0 && local < a.duration) (a.currentTime = local), (aim = a.seeking ? local + off() : null);
         coming.current = null;
         loaded = true;
         setReady(true);

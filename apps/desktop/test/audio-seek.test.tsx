@@ -337,6 +337,17 @@ test("a second skip while the first move is still under way counts from where th
     act(() => a.land(560));
     expect([a.seeking, player!.time()]).toEqual([false, 560]);
     act(() => root.unmount());
+    // A skip while it is still on its way to his saved place counts from there.
+    localStorage.setItem("ore.video.slow-saved", "300");
+    const Saved = () => ((player = useAudio("data:audio/mpeg;base64,", "slow-saved")), null);
+    const saved = createRoot(document.createElement("div"));
+    act(() => saved.render(<Saved />));
+    const b = FakeAudio.last as SlowAudio;
+    act(() => b.loaded(600));
+    act(() => player!.skip(30));
+    act(() => b.land(300));
+    expect([b.seeking, player!.time()]).toEqual([true, 330]);
+    act(() => saved.unmount());
   } finally {
     (globalThis as Record<string, unknown>).Audio = FakeAudio;
   }
