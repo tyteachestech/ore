@@ -37,6 +37,22 @@ test("iPhone Today puts unfinished sources ahead of recent arrivals before the f
   expect(continueReading(items, [], now).slice(0, 3).map((i) => i.id)).toEqual(["14", "13", "started"]);
 });
 
+test("a course just added shows once, as its first lesson, until he opens one (month rehearsal)", () => {
+  // Six talks waited and Home had nothing to read: only a single source counted as new.
+  const now = Date.parse("2026-12-25T12:00:00Z");
+  const lesson = (part: number, more: object = {}) => ({ ...item(`l${part}`, `Lesson ${part}`), status: "inbox", captured_at: `2026-12-25T08:0${part}:00Z`, course: { id: "c", title: "Stories", part }, ...more }) as Item;
+  const course = [lesson(3), lesson(1), lesson(2)];
+  for (const order of ["recent", "unfinished-first"] as const) expect(continueReading(course, [], now, order).map((i) => i.id)).toEqual(["l1"]);
+  // One opened, on this Mac or another: the course is being read, and shows once.
+  expect(continueReading(course, ["l1"], now).map((i) => i.id)).toEqual(["l1"]);
+  expect(continueReading([lesson(1, { status: "done", opened_at: "2026-12-25T09:00:00Z" }), lesson(2, { status: "reading", opened_at: "2026-12-25T10:00:00Z" }), lesson(3)], [], now).map((i) => i.id)).toEqual(["l2"]);
+  // The last lesson he opened is done, and this device never opened it (the iPhone, after a talk read on the Mac): the
+  // next one still shows (month rehearsal, course M38).
+  for (const order of ["recent", "unfinished-first"] as const) expect(continueReading([lesson(1, { status: "done", opened_at: "2026-12-25T09:00:00Z" }), lesson(2), lesson(3)], [], now, order).map((i) => i.id)).toEqual(["l2"]);
+  // Added long ago and never opened, it stays in To read, as a single source does.
+  expect(continueReading(course.map((l) => ({ ...l, captured_at: "2026-11-01T00:00:00Z" })), [], now)).toEqual([]);
+});
+
 // D341: under the title, how long is left of a source.
 test("a row says how long is left from where he is, and a new source its whole length", () => {
   expect(timeLeft({ words: 2300, type: "article" }, 0.4)).toBe("6 min left");

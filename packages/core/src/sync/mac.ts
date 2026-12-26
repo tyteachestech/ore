@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { libraryRoot, type Library } from "../library.ts";
-import { withLock } from "../lock.ts";
+import { Locked, withLock } from "../lock.ts";
 import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, type Result, type State } from "./client.ts";
 import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypto.ts";
 import { folderFiles } from "./folder.ts";
@@ -37,9 +37,7 @@ async function exclusive<T>(run: () => T | Promise<T>): Promise<T> {
   try {
     return await withLock(path, run, 250);
   } catch (e) {
-    if (e instanceof Error && e.message.startsWith(`library is locked (${path})`)) {
-      throw new Error("Ore Sync is busy. Wait for the current sync or copy to finish, then try again.");
-    }
+    if (e instanceof Locked && e.path === path) throw new Error("Ore Sync is busy. Wait for the current sync or copy to finish, then try again.");
     throw e;
   }
 }

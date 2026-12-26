@@ -104,3 +104,46 @@ test("a long outline takes at most one Markdown parse and ordinary prose takes n
   expect(result.list.text).toBe("Plan");
   expect(result.calls).toBeLessThanOrEqual(1);
 });
+
+// ⌘K's preview showed a paper's authors under a match in its fourth section.
+test("with a search's line, the passage is the paragraph that line is from, from the sentence it is in", async () => {
+  const lib = await tempLibrary();
+  const long = "We compare many prompts here. ".repeat(20);
+  const item = await createItem(lib, {
+    type: "markdown", title: "Agents",
+    body: `# Agents\n\nAuthor, Affiliation.\n\n## Methods\n\n${"Filler.\n\n".repeat(9000)}${long}We also build a *self-consistency* baseline (CoT-SC) [^32]\nby sampling. It helps.\n\nNext paragraph.`,
+  });
+  const path = relative(lib.root, item.docPath);
+  expect(sourceExcerpt(lib, path, "…We also build a *[self-consistency]* baseline (CoT-SC) [^32]\nby…")?.text).toBe("…We also build a self-consistency baseline (CoT-SC) by sampling. It helps.");
+  expect(sourceExcerpt(lib, path, "…Author, [Affiliation].…")?.text).toBe("Author, Affiliation.");
+  // A match in a heading: what is under it too, not the paragraph the line began in.
+  expect(sourceExcerpt(lib, path, "…Affiliation.\n\n## [Methods]\n\nFiller.…")?.text).toBe("Methods Filler.");
+  // A match in the title alone, or a line no longer there: the opening, as before.
+  expect(sourceExcerpt(lib, path, "[Zebra] crossing")?.text).toBe("Author, Affiliation.");
+});
+
+test("a search's line finds its paragraph past an ellipsis, a split accent and a heading with nothing after it", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, {
+    type: "markdown", title: "Zoo",
+    body: "Opening words here.\n\nThen he paused… and the zebra ran home.\n\nA cafe\u0301 near the giraffe house.\n\n## More on quokkas",
+  });
+  const path = relative(lib.root, item.docPath);
+  const near = (line: string) => sourceExcerpt(lib, path, line)?.text;
+  expect(near("…Then he paused… and the [zebra] ran home.…")).toBe("Then he paused… and the zebra ran home.");
+  expect(near("…A café near the [giraffe] house.…")).toBe("A café near the giraffe house.");
+  expect(near("…house.\n\n## More on [quokkas]")).toBe("More on quokkas");
+});
+
+test("a search's passage marks its formulas to be drawn, never half of one, and reads a table's cells (month rehearsal, book M51)", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, {
+    type: "epub", title: "Calculus",
+    body: "This requires an undetermined constant $${C}$$, because we have not been told.\n\n| Chapter | PAGE |\n| --- | --- |\n| What to do with Constants | 25 |\n| VI. Sums | 34 |\n\n"
+      + `$$${"a+".repeat(80)}b$$ is a long sum, and ${"so on ".repeat(40)}$$${"c+".repeat(80)}d$$ ends it.`,
+  });
+  const near = (line: string) => sourceExcerpt(lib, relative(lib.root, item.docPath), line)?.text;
+  expect(near("…requires an undetermined [constant] $${C}$$, because…")).toBe("This requires an undetermined constant \u0002{C}\u0003, because we have not been told.");
+  expect(near("…What to do with [Constants] | 25 | | VI. Sums…")).toBe("Chapter · PAGE · What to do with Constants · 25 · VI. Sums · 34");
+  expect(near("…a+a+b$$ is a long [sum], and…")).toMatch(/^…is a long sum, and (?:so on )+…$/);
+});

@@ -108,7 +108,11 @@ export function merged(reviews: Review[], retention: (card: string) => number | 
     });
 }
 
+/** The chance he recalls it at `now`. The days since the last review are counted on his clock, as `nextState` counts
+ *  them: ts-fsrs counts whole 24 hours here, so last night's miss stood at 100% the next morning. */
 export function retrievability(s: FsrsState | null, now: Date, retention: number, w?: number[]): number {
   if (!s || s.reps === 0) return 0;
-  return scheduler(retention, w).get_retrievability(fromState(s), now, false);
+  const day = (at: Date) => new Date(Math.floor((at.getTime() + zoneOf(at) * 60_000) / 86_400_000) * 86_400_000);
+  const last = s.last_review && day(new Date(s.last_review)).toISOString();
+  return scheduler(retention, w).get_retrievability(fromState({ ...s, last_review: last }), day(now), false);
 }

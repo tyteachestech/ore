@@ -46,7 +46,7 @@ export function startRemix(lib: Library, after: "session" | "enabled" | { card: 
       return reviewSettings(lib).remix ? startBackground(lib, ["remix", "--pending"], "remix") : "skipped";
     }
     const ids = cardsToRemix(lib, after === "enabled" ? listCards(lib) : [findCard(lib, after.card)]);
-    return ids.length ? startBackground(lib, ["remix", ...ids], "remix") : "skipped";
+    return ids.length ? startBackground(lib, ["remix", ...(after === "enabled" ? ["--pending"] : ids)], "remix") : "skipped";
   } catch (e) {
     return failed("remix", e, typeof after === "object" ? after.card : undefined);
   }

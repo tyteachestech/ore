@@ -24,7 +24,7 @@ afterAll(async () => {
 const { createRoot } = await import("react-dom/client");
 const { TooltipProvider } = await import("@radix-ui/react-tooltip");
 const { useToast } = await import("../src/Toast");
-const { TryPage, useTries } = await import("../src/Forge");
+const { TryLine, tryLabel, TryPage, useTries } = await import("../src/Forge");
 
 async function editor() {
   const id = crypto.randomUUID();
@@ -224,4 +224,18 @@ for (const reject of [false, true]) test(`a queued plan save keeps the next draf
     await e.undo();
     expect(e.writes.at(-1)).toBe("Original");
   } finally { await e.close(); }
+});
+
+test("a try from a passage with a formula shows it drawn, and says it in words, on every screen that lists one (month rehearsal, book M42)", async () => {
+  const t = { exact: "What values of $${x}$$ will make $${y}$$ a maximum, if $${y=\\dfrac{x^{2}}{x+1}}$$?", status: "open" } as never;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const html = renderToStaticMarkup(<TryLine t={t} />);
+  expect(html.match(/class="katex"/g)).toHaveLength(3);
+  // KaTeX keeps its TeX in an annotation no one sees.
+  expect(html.replace(/<annotation[\s\S]*?<\/annotation>/g, "")).not.toMatch(/\$|\\dfrac|\{/);
+  expect(tryLabel(t)).toStartWith("What values of x will make y a maximum");
+  expect(tryLabel(t)).not.toMatch(/[\\$]/);
+  // The said form is never put on screen: Home, Did you try it?, the skill page and Forge all draw it.
+  const src = new URL("../src/", import.meta.url).pathname;
+  for (const f of new Bun.Glob("**/*.tsx").scanSync(src)) expect((await Bun.file(src + f).text()).includes(">{tryLabel("), f).toBe(false);
 });

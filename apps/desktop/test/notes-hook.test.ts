@@ -40,6 +40,7 @@ let outside: string | null = null;
       return { text: disk[id!], dir: `/lib/${id}`, merged: true };
     }
     if (set?.startsWith("--set=")) disk[id!] = set.slice(6);
+    if (set?.startsWith("--append=")) disk[id!] += `\n\n## ${args[3]!.slice("--heading=".length)}\n\n${set.slice("--append=".length)}`;
     return { text: disk[id!], dir: `/lib/${id}`, merged: false };
   },
 };
@@ -168,6 +169,33 @@ test("an append after a failed save keeps his unsaved text", async () => {
   expect(notes.text).toBe("start, then my words");
   await act(async () => notes.flush());
   expect(disk.f).toBe("start, then my words");
+  await act(async () => root.unmount());
+});
+
+test("words typed while an append is on its way stay, and their save merges it in", async () => {
+  // A Dig closed over the note puts his answers in it without waiting: its reply replaced what he had typed since.
+  let notes!: Notes;
+  const quiet = () => forget();
+  const Probe = () => {
+    notes = useSourceNote("dig", quiet);
+    return null;
+  };
+  disk.dig = "Start.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  slow = 10;
+  let adding!: Promise<boolean>;
+  await act(async () => void (adding = notes.append("My answer.", "Dig")));
+  await act(async () => notes.edit("Start. Typed since."));
+  await act(async () => void (await adding));
+  slow = 0;
+  expect(notes.text).toBe("Start. Typed since.");
+  await act(async () => void (await notes.flush()));
+  const last = calls.findLast((c) => c[1] === "dig" && c[2]?.startsWith("--set="))!;
+  expect(last.slice(2)).toEqual(["--set=Start. Typed since.", "--base=Start."]);
+  // With nothing typed since, it shows.
+  await act(async () => void (await notes.append("Another.", "Dig")));
+  expect(notes.text).toBe("Start. Typed since.\n\n## Dig\n\nAnother.");
   await act(async () => root.unmount());
 });
 

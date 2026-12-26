@@ -1321,6 +1321,7 @@ journey("Forge Undo restores a choice that was still downloading when another pl
       await row.hover();
       await row.getByRole("button", { name: "Try this now" }).click();
       await current.filter({ hasText: plan }).waitFor();
+      await page.getByText("The one before is back in Waiting").waitFor(); // month rehearsal, mind M15
       await page.keyboard.press("Meta+z");
       await current.filter({ hasText: "Sketch the outline" }).waitFor();
       renameSync(placeholder, path);

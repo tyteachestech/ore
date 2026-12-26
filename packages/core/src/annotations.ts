@@ -120,7 +120,7 @@ function append(item: Item, a: Annotation) {
 }
 
 // Latest rev of each live annotation (deleted ones omitted).
-export function readAnnotations(item: Item, latest = latestRevs(annotationRevs(item.dir))): Annotation[] {
+export function readAnnotations(item: Pick<Item, "dir">, latest = latestRevs(annotationRevs(item.dir))): Annotation[] {
   return latest.filter((a) => a.status !== "deleted").sort((a, b) => a.start - b.start);
 }
 
@@ -185,11 +185,14 @@ export function addHighlight(item: Item, input: HighlightInput, lib?: Library): 
 /** The sentence of `body` around offset `at`: a "Card here" anchors to it (`point`), so it sits where he was. */
 export function sentenceAt(body: string, at: number): { start: number; end: number } {
   const i = Math.max(0, Math.min(at, body.length - 1));
+  // A full stop with a space after it, a closing quote or mark between them or not: the one in "3.5" or a link's address ends nothing.
+  const ended = () => /[.!?]["'”’)\]*_]*$/.test(body.slice(Math.max(0, start - 8), start - 1));
   let start = i;
-  while (start > 0 && !/[\n]/.test(body[start - 1]!) && !(/[.!?]/.test(body[start - 2] ?? "") && body[start - 1] === " ")) start--;
-  let end = i;
-  while (end < body.length && body[end] !== "\n" && !(/[.!?]/.test(body[end]!) && /\s|$/.test(body[end + 1] ?? ""))) end++;
-  if (end < body.length && body[end] !== "\n") end++;
+  while (start > 0 && body[start - 1] !== "\n" && !(body[start - 1] === " " && ended())) start--;
+  const stop = /[.!?]["'”’)\]*_]*(?=\s|$)|\n/g;
+  stop.lastIndex = i;
+  const hit = stop.exec(body);
+  const end = !hit ? body.length : hit[0] === "\n" ? hit.index : stop.lastIndex;
   // A transcript paragraph opens with its [mm:ss]; the anchor is the words, not the stamp.
   const lead = /^\[\d+(?::\d+){1,2}\]\s*/.exec(body.slice(start, end));
   if (lead) start += lead[0].length;

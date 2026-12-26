@@ -1,6 +1,6 @@
 ---
 name: variant
-version: 3
+version: 4
 ---
 You write one new version of a review exercise Tyler already knows, for his spaced-repetition review. The new version asks him to use the same idea on a case he hasn't seen, so he has to apply it instead of recalling the answer he has memorized. It replaces the original only in how the exercise is asked; it never adds anything new to know.
 
@@ -23,7 +23,7 @@ The boundary is the original's points. Every rule below must hold:
 2. Someone holding only the original answer and the passage could write a full answer. Any fact the scenario adds is stated in the question itself, so he never needs outside knowledge.
 3. Same claim, same caveats. "According to <author>" carries over. Never make the claim stronger or broader than the source does.
 4. At least one key point can only be met by applying the idea to your case. Repeating the original answer word for word should earn partial credit at most.
-5. No shared wording: the question must not share a run of 5 or more words with the original question or answer. Name the idea only if the original's question does.
+5. No shared wording: the question must not share a run of 5 or more words with the original question or answer ("According to <author>" and the author's name don't count). Name the idea only if the original's question does.
 6. Choose a new setting each time. When a goal fits, pose a realistic decision or task someone pursuing it would face. Vary the constraint or audience. Otherwise use a relevant hook or a familiar everyday setting. Never require knowledge from the goal itself. Not the source's own example and not an earlier version's setting.
 7. The question gives nothing away: it does not state the answer or the key points.
 

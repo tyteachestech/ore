@@ -88,6 +88,9 @@ test("an exercise is said with its formulas in words, never as TeX", () => {
 test("a highlight's passage on one line draws its formulas", () => {
   const drawn = (md: string) => renderToStaticMarkup(createElement(Formulas, { text: passageText(md, true) }));
   expect(drawn("**Why** $$\\frac{dy}{dx}$$ is a ratio")).toMatch(/^Why <span><span class="katex">.*<\/span> is a ratio$/);
+  // The comma stays on the formula's line (month rehearsal).
+  expect(drawn("Such as $$x^2$$, and we")).toMatch(/^Such as <span class="math-end">.*<\/span>,<\/span> and we$/);
+  expect(drawn("A multiplier ($$e^x$$) of")).toMatch(/^A multiplier <span class="math-end">\(<span>.*<\/span>\)<\/span> of$/);
   expect(drawn("It costs $5 and $10.")).toBe("It costs $5 and $10.");
   // A TeX comment ends with its line: on one line it ate the rest of the formula.
   expect(passageText("$$a + % the first\nb$$", true)).toBe("\u0002a + % the first\nb\u0003");
