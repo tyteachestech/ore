@@ -71,7 +71,7 @@ journey("All sources: a row dragged onto a sidebar skill is filed there, and ⌘
   await page.evaluate(() => delete (window as { __ORE_SLOW?: unknown }).__ORE_SLOW);
   const on = async () => ((await ore("show", under.id)) as { skills: string[] }).skills.includes(ids[k]!);
   await page.getByText(`Undone: Filed “${TESTING}” under ${name}`).first().waitFor();
-  // Once both writes have answered: the undo's waits for the drop's, 824 ms on a slow runner (F-new-undo-looked-early).
+  // Once both writes have answered: the undo's waits for the drop's, 824 ms on a slow runner (F2422).
   await loaded(page);
   if (await on()) throw new Error("the drop's write landed after its undo");
 });
@@ -180,7 +180,7 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
     // read had goes: measured before that, the last row had no box (F2247), or the press landed under the last one.
     await loaded(page);
     // An answer is drawn a moment after it comes, longer on a busy machine: the rows that left then went while the last
-    // one was being measured, and the list glides (F-new-measured-mid-glide).
+    // one was being measured, and the list glides (F2423).
     const live = new Set(((await ore("ls")) as { title: string }[]).map((i) => i.title));
     const shown = () => page.locator(".row:not(.course, .lesson) .title").allInnerTexts();
     await until("the list is the library as it is now", async () => {
