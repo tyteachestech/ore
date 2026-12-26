@@ -217,13 +217,13 @@ const SUPER: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "
 const raise = (t: string) => [...t].map((c) => SUPER[c] ?? c).join("");
 
 /** Small digits raised above the line: a power after a number or a lone letter ("10¹¹", "d²"),
- *  or a lowered letter (`low`: "ηp²"), else a footnote's mark after a word ("rational²"), kept apart as REF…END until its note is
+ *  or a lowered letter or a formula's (`low`: "ηp²", "ax²"), else a footnote's mark after a word ("rational²"), kept apart as REF…END until its note is
  *  found. A footnote's own number, first on its line, stays. */
-function raised(cur: Line, it: Item, after: boolean, low: boolean): { text: string; power: boolean } | null {
+function raised(cur: Line, base: number, it: Item, after: boolean, low: boolean): { text: string; power: boolean } | null {
   const t = it.str.trim();
   const text = plain(cur.text);
   const marks = /^\d{1,3}(?:[,–-] ?\d{1,3})+$/.test(t);
-  if (!t || !(marks || /^[−+-]?\d[\d.]*$|^[−+-]$/.test(t) || (after && /^[.\d]+$/.test(t))) || !text.trim() || !it.size || it.size >= cur.size * 0.85 || it.y <= cur.y + 1) return null;
+  if (!t || !(marks || /^[−+-]?\d[\d.]*$|^[−+-]$/.test(t) || (after && /^[.\d]+$/.test(t))) || !text.trim() || !it.size || it.size >= cur.size * 0.85 || it.y <= base + 1) return null;
   // A mark sits right after a word or its punctuation; a raised number after a space (a fraction's
   // top, "¹⁄₂") is left as it is.
   if (/\s$/.test(text) && !after) return null;
@@ -248,6 +248,8 @@ function pageLines(items: Item[]): Line[] {
   /** The last text added was a raised power, so a sign or digit right after it belongs to it. */
   let up = false;
   let last: Item | undefined;
+  /** Where the line's last full-size text stands: a formula may start on a fraction's foot, over which a lowered 2 is not raised. */
+  let base = 0;
   for (const it of items) {
     if (cur && last?.size && it.size && it.str.trim()) {
       const step = Math.abs(it.y - last.y);
@@ -265,7 +267,7 @@ function pageLines(items: Item[]): Line[] {
         cur = null;
       }
     }
-    const low = !!cur && !!last && last.size < cur.size * 0.85 && last.y <= cur.y && /\p{L}/u.test(last.str);
+    const low = !!cur && !!last && /\p{L}/u.test(last.str) && (last.math || (last.size < cur.size * 0.85 && last.y <= cur.y));
     if (it.str.trim()) last = it;
     // A line starts where its first kept text is, so a dropped margin note never moves it.
     if (it.str.trim()) {
@@ -273,7 +275,8 @@ function pageLines(items: Item[]): Line[] {
       if (it.font !== cur.font || it.x > cur.end + it.size * 2) cur.font = undefined;
       cur.end = Math.max(cur.end, it.end);
       if (!it.mono) cur.code = undefined;
-      const sup = raised(cur, it, up, low);
+      if (it.size >= cur.size * 0.85) base = it.y;
+      const sup = raised(cur, base, it, up, low);
       up = !!sup?.power;
       if (sup !== null) {
         cur.text += sup.text;
@@ -756,7 +759,8 @@ const cited = (t: string) => [...t.matchAll(/(\d+)(?: ?[–-] ?(\d+))?/g)].flatM
  *  next one (a paragraph joined across the break), has that note, and the note becomes `[^2]: …`.
  *  A mark with no note found stays as it was printed ("study¹²"), and so does a note no mark points to. */
 function footnotes(paras: Para[][]): (text: string, page: number) => string {
-  const label = (p: Para) => (p.note ? plain(p.text).match(/^(\d{1,3})\s+[^\s).,;]/)?.[1] : undefined);
+  // A note has words ("Id. at 7"): a figure's axis ("150 300 450 Badge amount") or a piece of a formula ("−pB 1 ∆") is none (F953).
+  const label = (p: Para) => (p.note ? plain(p.text).match(/^(\d{1,3})\s+(?![\d.]+\s+[\d.]+\s|(?!<)\p{Sm})[^\s).,;].*\p{L}{2}/su)?.[1] : undefined);
   const defs = paras.map((page) => new Set(page.map(label).filter(Boolean)));
   const refs = paras.map((page) => new Set(page.filter((p) => !p.note).flatMap((p) => [...p.text.matchAll(CITED)].flatMap((m) => cited(m[1]!)))));
   return (text, page) => {

@@ -1800,6 +1800,22 @@ describe("import coverage: files", () => {
     expect(body).toMatch(/Rest helps the hands¹² ?and/);
   });
 
+  // Speech and Language Processing's "log₂ P" read as "log² P": its line starts on the foot of a fraction, lower than the 2.
+  test("PDF: a lowered number is no power on a line that starts on a fraction's foot, and a raised one still is", async () => {
+    const { body } = await pdfToDoc(drawn([[...dusk(4), [10, "8", { down: 40, x: 72 }], [10, "log", { down: -7, x: 80 }], [7, "2", { down: 2.5, x: 93.5 }], [10, "p + 5", { down: -2.5, x: 100 }], [7, "2", { down: -4, x: 122.7 }], [10, "boats", { down: 4, x: 130 }], ...dusk(4)]]));
+    expect(body).toMatch(/8 ?log2 ?p \+ 5² ?boats/);
+  });
+
+  // 31 of 285 notes in 130 papers were none: an axis, a piece of a formula; and "ax²" cited a note 2.
+  test("PDF: a power on a formula's letters cites no note, and an axis or a piece of a formula at a page's foot is none", async () => {
+    const curve: Drawn[] = [[10, "The curve", { down: 14 }], [10, "ax", { down: 0, x: 130, font: "CMMI10" }], [6, "2", { down: -4, x: 140.7 }], [10, "bends once.", { down: 4, x: 150 }]];
+    const cited = (n: string): Drawn[] => [[10, "Rest helps the hands", { down: 14 }], [6, n, { down: -4, x: 166 }], [10, "and the crews agreed.", { down: 4, x: 180 }]];
+    const { body } = await pdfToDoc(drawn([[...dusk(4), ...curve, ...cited("1"), ...cited("3"), ...cited("4"), ...dusk(4), [7, "1 150 300 450 Badge amount", { down: 40 }], [7, "2 Okafor kept the first board."], [7, "3 = pB 1"], [7, "4 42 U.S.C. at 7."]]]));
+    expect(body).toMatch(/The curve ax² ?bends once\./);
+    expect(body).toMatch(/hands¹ ?and .*hands³ ?and .*hands\[\^4\] ?and/s);
+    expect(body.match(/^\[\^\d+\]: .*$/gm)).toEqual(["[^4]: 42 U.S.C. at 7."]);
+  });
+
   test("PDF: a term in bold that opens its line after a sentence's end opens a paragraph", async () => {
     // Word: six techniques, one under the other with no gap between, were one paragraph.
     const term = (words: string, rest: string): Drawn[] => [[10, words, { font: "Helvetica-Bold" }], [10, rest, { down: 0, x: 170 }], [10, "ask each crew to say what they saw, and write it on the board."]];
