@@ -87,6 +87,11 @@ import { tick } from "./phone/haptics";
 import { Trap } from "./Trap";
 import { edgeTurn } from "./edge-turn";
 
+/** The room iOS's selection handle takes under the last line it ends on: its dot, and a finger's reach on it. */
+const HANDLE = 24;
+/** Whether two selections start or end at the same place, as before and after one handle moves. */
+const keepsEnd = (a: Range, b: Range) => a.compareBoundaryPoints(Range.START_TO_START, b) === 0 || a.compareBoundaryPoints(Range.END_TO_END, b) === 0;
+
 /** Enrichment runs he started with Try again, by source, so leaving and opening it again never starts a second. */
 const enriching = new Map<string, Promise<unknown>>();
 /** Listening speed, kept apart from a video's (D50): a voice and a speaker don't match at 1x. */
@@ -3304,7 +3309,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const onScroll = () => {
     lastScroll.current = performance.now();
     if (tip) setTip(null);
-    if (PHONE && scrollRef.current && performance.now() - lastTouch.current < 2000) {
+    // The page moving a selection clear of the highlight bar is no scroll of his: the bars stay.
+    if (PHONE && scrollRef.current && performance.now() < clearing.current) lastTop.current = scrollRef.current.scrollTop;
+    else if (PHONE && scrollRef.current && performance.now() - lastTouch.current < 2000) {
       // The bars go as he scrolls down to read and come back at either end; a scroll back up to reread leaves
       // them away, and a single tap on the text brings them (Books, D156). Only his finger's scroll: coming
       // back to a saved place or a jump to a passage keeps them.
@@ -3582,7 +3589,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     const onScroll = () => {
       // Read aloud or played, the page follows the voice: that is no trip of his.
-      if (following.current && (words || speaker.current)) way.current.put(el.scrollTop, performance.now());
+      // So is the page moving a selection clear of the highlight bar.
+      if ((following.current && (words || speaker.current)) || performance.now() < clearing.current) way.current.put(el.scrollTop, performance.now());
       else way.current.scroll(el.scrollTop, performance.now());
       showWay();
       clearTimeout(t);
@@ -3713,6 +3721,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     if (!PHONE) return;
     let timer = 0;
+    // The bar waits for his finger to lift: come up under a long press still held, the lift lands on the bar and
+    // iOS runs the selection from there back to the start of the text (F2374).
+    let down = false;
+    let waiting = false;
+    /** The selection at its last change, to tell a handle he moves from a new selection. */
+    let seen: Range | null = null;
     const selected = () => {
       const sel = window.getSelection();
       const el = docEl.current;
@@ -3722,25 +3736,82 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     const settle = () => {
       clearTimeout(timer);
-      if (!selected()) return setTouchSel(null);
+      const now = selected();
+      // A handle moved before the bar first came up: the page stays under it, as it does after (below).
+      if (now && seen && !down && keepsEnd(seen, now) && String(seen) !== String(now)) cleared.current = seen;
+      seen = now?.cloneRange() ?? null;
+      if (!now) return setTouchSel(null);
       // Clear the full-width bar as soon as the handle moves. Waiting for the colours left the
       // bottom line under a button, so dragging to it could no longer turn the page.
       setTouchSel("moving");
       timer = window.setTimeout(() => {
+        if ((waiting = down)) return;
         const r = selected();
         if (!r) return setTouchSel(null);
         touchRange.current = r.cloneRange();
         setTouchSel("ready");
       }, 300);
     };
+    // The page moving the selection clear of the bar (below) is no scroll of his: the bar stays.
+    const scrolled = () => performance.now() > clearing.current && settle();
+    const pressed = () => void (down = true);
+    const lifted = (e: globalThis.TouchEvent) => {
+      down = e.touches.length > 0;
+      if (!down && waiting) settle();
+    };
     document.addEventListener("selectionchange", settle);
-    document.addEventListener("scroll", settle, true);
+    document.addEventListener("scroll", scrolled, true);
+    document.addEventListener("touchstart", pressed, { passive: true });
+    document.addEventListener("touchend", lifted);
+    document.addEventListener("touchcancel", lifted);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("selectionchange", settle);
-      document.removeEventListener("scroll", settle, true);
+      document.removeEventListener("scroll", scrolled, true);
+      document.removeEventListener("touchstart", pressed);
+      document.removeEventListener("touchend", lifted);
+      document.removeEventListener("touchcancel", lifted);
     };
   }, []);
+  // The bar is drawn where a word low on the screen is: a long press there left the word and its handles under
+  // the bar, where they can't be seen or dragged, and the next press on the word made a highlight
+  // (F2374). The page moves up until the selection's end and its handle are above the bar.
+  const touchBar = useRef<HTMLDivElement>(null);
+  /** Until when a scroll is the page's own move, not his: it leaves the bar, the top bars and his way back alone. */
+  const clearing = useRef(0);
+  /** The selection the page last looked at: one end still where it was is a handle he moved, and the page stays. */
+  const cleared = useRef<Range | null>(null);
+  const barShown = touchSel === "ready" && !popup && !closedBook;
+  useLayoutEffect(() => {
+    const bar = touchBar.current;
+    const scroller = scrollRef.current;
+    const r = touchRange.current;
+    if (!touchSel) {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) cleared.current = null;
+      return;
+    }
+    if (!barShown || !bar || !scroller || !r) return;
+    const was = cleared.current;
+    cleared.current = r;
+    // A handle he drags keeps the other end: the page moving under his finger would run the selection on.
+    if (was && keepsEnd(was, r)) return;
+    const rects = [...r.getClientRects()].filter((b) => b.width > 0 && b.height > 0);
+    const first = rects[0];
+    const end = rects.at(-1);
+    // An end past the foot of the screen is a long passage: the page stays, as it does under the Copy bar.
+    if (!first || !end || end.bottom > window.innerHeight) return;
+    const by = Math.min(
+      end.bottom + HANDLE - bar.getBoundingClientRect().top,
+      scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
+      // A tall selection keeps its start on screen.
+      first.top - scroller.getBoundingClientRect().top - HANDLE,
+    );
+    if (by <= 0) return;
+    clearing.current = performance.now() + 1000;
+    scroller.addEventListener("scrollend", () => void (clearing.current = performance.now() + 50), { once: true });
+    scroller.scrollBy({ top: by, behavior: still() ? "instant" : "smooth" });
+  }, [touchSel, barShown]);
   // iPhone: a selection handle held at the bottom of the text a moment turns the page and the selection runs on
   // into the next screen, as in Books; its start held at the top turns back (edge-turn.ts). The handles fire no
   // touch events, so the edge that moved is read from each change of the selection.
@@ -4398,8 +4469,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           }}
         />
       )}
-      {touchSel === "ready" && !popup && !closedBook && (
-        <div className="touch-highlight" role="group" aria-label="Highlight as">
+      {barShown && (
+        <div ref={touchBar} className="touch-highlight" role="group" aria-label="Highlight as">
           {INTENTS.map((i) => {
             const Glyph = ICON[i];
             return (

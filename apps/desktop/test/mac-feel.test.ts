@@ -53,7 +53,7 @@ test("small buttons take a click a few pixels above and below what they draw", (
 
 test("a quick click on a Settings pop-up never picks the row moved under the pointer", () => {
   // Radix picks a row on a pointer-up it never saw go down; the shift puts the ticked row under the pointer.
-  expect(src("Settings.tsx")).toMatch(/onPointerUp=\{\(e\) => performance\.now\(\) - opened\.current < 300 && e\.preventDefault\(\)\}/);
+  expect(src("Settings.tsx")).toMatch(/onPointerUp=\{\(e\) => \(performance\.now\(\) - opened\.current < 300 \|\| .* < 4\) && e\.preventDefault\(\)\}/); // a slow one: the F1112 journey
   expect(src("Settings.tsx")).toContain("box.height / list.current.offsetHeight");
 });
 
