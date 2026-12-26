@@ -62,8 +62,9 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
       return { grade };
     } catch (e) {
       if (at !== grading) return;
-      const why = errorText(e);
-      return { error: e instanceof TypeError || e instanceof SyntaxError ? "Couldn’t check this one: got an unexpected reply." : `Couldn’t check this one. ${why}${/[.!?]$/.test(why) ? "" : "."}` };
+      // The line it lands in offers "try again" itself.
+      const why = errorText(e).replace(/ Try again(, or carry on without it)?\.$/, "");
+      return { error: `Couldn’t check this one. ${why}${/[.!?]$/.test(why) ? "" : "."}` };
     }
   }
 
