@@ -1231,8 +1231,10 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   const list = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   /** When it opened: the pointer-up of the click that opened it lands on the row moved under the pointer,
-   *  and Radix picks a row on a pointer-up it never saw go down, so a quick click would pick the current choice. */
+   *  and Radix picks a row on a pointer-up it never saw go down, so a quick click would pick the current choice.
+   *  So does a slower one let go where it was pressed, as every click is on a busy machine (F-new-menu-long-press). */
   const opened = useRef(0);
+  const pressed = useRef({ x: 0, y: 0 });
   const open = (o: boolean) => {
     if (!o) return;
     opened.current = performance.now();
@@ -1267,7 +1269,7 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   const current = options.find((o) => o.id === value)?.label ?? value;
   return (
     <DropdownMenu.Root onOpenChange={open}>
-      <DropdownMenu.Trigger ref={button} className="settings-btn settings-select" aria-label={label} disabled={disabled}>
+      <DropdownMenu.Trigger ref={button} className="settings-btn settings-select" aria-label={label} disabled={disabled} onPointerDown={(e) => void (pressed.current = { x: e.clientX, y: e.clientY })}>
         <span className="settings-select-label">{current}</span>
         <CaretUpDown size={12} aria-hidden="true" />
       </DropdownMenu.Trigger>
@@ -1284,7 +1286,7 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
             {options.map((o, i) => {
               const head = o.group && o.group !== options[i - 1]?.group ? <DropdownMenu.Label key={`in ${o.group}`} className="note-menu-head">{o.group}</DropdownMenu.Label> : null;
               const item = (
-                <DropdownMenu.RadioItem key={o.id || "default"} value={o.id} className="menu-item check" onPointerUp={(e) => performance.now() - opened.current < 300 && e.preventDefault()}>
+                <DropdownMenu.RadioItem key={o.id || "default"} value={o.id} className="menu-item check" onPointerUp={(e) => (performance.now() - opened.current < 300 || Math.hypot(e.clientX - pressed.current.x, e.clientY - pressed.current.y) < 4) && e.preventDefault()}>
                   <span className="menu-tick">
                     <DropdownMenu.ItemIndicator>
                       <Tick />

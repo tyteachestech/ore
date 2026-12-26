@@ -494,11 +494,7 @@ journey("Settings: with the AI forced by ORE_AI, Model lists that AI's models, n
     await until("the provider shown is the one that runs", async () => (await settings.getByRole("radio", { name: "ChatGPT" }).getAttribute("aria-checked")) === "true", 3000);
     await model.click();
     const menu = page.getByRole("menu");
-    // A bare timeout here said nothing (F-new-model-menu-shut): say whether the press reached Model, and what has the keys.
-    await menu.waitFor().catch(async (e) => {
-      const seen = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName);
-      throw new Error(`${(e as Error).message} (Model ${await model.getAttribute("data-state")}, says "${await model.innerText()}", keys on ${seen})`);
-    });
+    await menu.waitFor();
     const names = await menu.getByRole("menuitemradio").allInnerTexts();
     const claudes = names.filter((n) => /Sonnet|Opus|Haiku|Fable/.test(n));
     if (claudes.length) throw new Error(`Model offers ${claudes.join(", ")} while Codex runs: picking one breaks the next AI reply`);
@@ -524,9 +520,13 @@ journey("Settings: a Model menu opened before the models have come keeps the key
     await page.keyboard.press("Meta+Comma");
     await settings.getByRole("tab", { name: "AI" }).click();
     const model = settings.getByRole("button", { name: "Model", exact: true });
-    await model.click();
+    // Pressed a moment long, as every press is on a busy machine: letting go where he pressed never picks the row that
+    // came up under the pointer, which shut the menu at once (F-new-menu-long-press).
+    await model.click({ delay: 400 });
     const menu = page.getByRole("menu");
     await menu.waitFor();
+    await page.waitForTimeout(200);
+    if (!(await menu.count())) throw new Error("letting go of the press shut the menu");
     const before = await menu.getByRole("menuitemradio").count();
     await until("the saved pick has the keys", () => page.evaluate(() => document.activeElement?.getAttribute("role") === "menuitemradio"));
     await page.evaluate(() => void ((window as unknown as { __row?: Element | null }).__row = document.activeElement));
