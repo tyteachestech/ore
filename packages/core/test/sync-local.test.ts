@@ -465,6 +465,13 @@ test("a Mac's restart, which gives its disk another number, never stops Ore Sync
     expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
     expect(readFileSync(join(local, ".ore/library-id"), "utf8")).toBe(JSON.parse(settled).id);
   }
+  // Both empty, as an older Ore could leave them: a new one.
+  writeFileSync(join(local, ".ore/library-id"), "");
+  writeFileSync(receipt, JSON.stringify({ ...JSON.parse(settled), id: "" }));
+  expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
+  expect(readFileSync(join(local, ".ore/library-id"), "utf8")).toMatch(/^[\da-f-]{36}$/);
+  writeFileSync(receipt, settled);
+  writeFileSync(join(local, ".ore/library-id"), JSON.parse(settled).id);
   // One that is a link, or can't be read, is no proof and is never written over.
   renameSync(join(local, ".ore/library-id"), join(home, "its-id"));
   for (const put of [() => symlinkSync(join(home, "its-id"), join(local, ".ore/library-id")), () => mkdirSync(join(local, ".ore/library-id"))]) {

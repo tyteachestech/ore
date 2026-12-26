@@ -58,7 +58,7 @@ function adopt(root: string, receipt: string) {
     if (saved.before || linkedFolder(root, receipt) !== "local") return;
     const own = idOf(saved.local);
     if (own && own === saved.id && same(saved.local, saved.directory)) return;
-    const id = own ?? saved.id ?? crypto.randomUUID();
+    const id = own || saved.id || crypto.randomUUID();
     writeAtomic(idFile(saved.local), id);
     writeAtomic(receipt, JSON.stringify({ local: saved.local, directory: identity(saved.local), id }));
   } catch { /* no receipt, or nothing to prove */ }
