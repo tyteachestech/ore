@@ -4,7 +4,7 @@ import { act } from "react";
 import type { Item, SearchHit } from "../src/ore";
 
 const w = new Window();
-const keys = ["window", "document", "HTMLElement", "HTMLInputElement", "Element", "Node", "NodeFilter", "Event", "CustomEvent", "navigator", "localStorage", "CSS", "ResizeObserver", "MutationObserver", "getComputedStyle", "addEventListener", "removeEventListener", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia", "IS_REACT_ACT_ENVIRONMENT"];
+const keys = ["window", "document", "HTMLElement", "HTMLInputElement", "KeyboardEvent", "Element", "Node", "NodeFilter", "Event", "CustomEvent", "navigator", "localStorage", "CSS", "ResizeObserver", "MutationObserver", "getComputedStyle", "addEventListener", "removeEventListener", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia", "IS_REACT_ACT_ENVIRONMENT"];
 const g = globalThis as Record<string, unknown>;
 const before = keys.map((k) => Object.getOwnPropertyDescriptor(g, k));
 for (const k of keys) {
@@ -31,7 +31,7 @@ test("⌘K lists a source that matches only in its text, however many matches th
       invoke: async (_: string, { args }: { args: string[] }) => {
         if (args[0] !== "search") return [];
         const out = args.find((a) => a.startsWith("--without="))?.slice(10).split(",") ?? [];
-        return found.filter((h) => !out.includes(h.item!)).slice(0, Number(args[args.indexOf("--limit") + 1]));
+        return found.filter((h) => !out.includes(h.item!)).slice(0, 20);
       },
     },
   });
@@ -57,6 +57,75 @@ test("⌘K lists a source that matches only in its text, however many matches th
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(document.querySelectorAll("[cmdk-item] .palette-hit")).toHaveLength(0);
+  } finally {
+    await act(async () => root.unmount());
+    at.remove();
+  }
+});
+
+// F1294
+test("⌘K lists a source once for its matches in the text, so one with many never hides the others; → shows the rest and folds them", async () => {
+  const [{ createRoot }, { Palette }] = await Promise.all([import("react-dom/client"), import("../src/Palette")]);
+  const item = (id: string, title: string) => ({ id, title, type: "article", status: "reading", skills: [], captured_at: "2026-11-01T00:00:00Z" }) as unknown as Item;
+  const items = [item("book", "A long book"), ...Array.from({ length: 30 }, (_, i) => item(`t${i}`, `Turing essay ${i}`))];
+  const hit = (kind: string, ref: string, of: string) => ({ kind, ref, item: of, title: "card: passage", snippet: `on [intelligence] ${ref}` }) as unknown as SearchHit;
+  const found = [...Array.from({ length: 25 }, (_, i) => hit("annotation", `h${i}`, "book")), ...Array.from({ length: 30 }, (_, i) => hit("item", `t${i}`, `t${i}`))];
+  Object.assign(w, {
+    __TAURI_INTERNALS__: {
+      convertFileSrc: (p: string) => p,
+      invoke: async (_: string, { args }: { args: string[] }) => {
+        if (args[0] !== "search") return [];
+        const only = args.find((a) => a.startsWith("--only="))?.slice(7);
+        if (only) return found.filter((h) => h.item === only);
+        // As the library answers `--fold`: each source's best match, with how many it has.
+        return [...new Map(found.map((h) => [h.item, { ...found.find((f) => f.item === h.item)!, matches: found.filter((f) => f.item === h.item).length }])).values()].slice(0, 20);
+      },
+    },
+  });
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const opened: (string | undefined)[][] = [];
+  const none = () => {};
+  await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} retrySources={async () => {}} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={(...a) => opened.push(a as string[])} onCreated={none} onClose={none} />));
+  try {
+    const input = document.querySelector<HTMLInputElement>("[cmdk-input]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, "intelligence");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => new Promise<void>((r) => setTimeout(r, 250)));
+    const rows = () => [...document.querySelectorAll("[cmdk-item]:has(.palette-hit)")];
+    const selected = () => document.querySelector('[cmdk-item][data-selected="true"]')!.textContent ?? "";
+    const press = (key: string) => act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    expect(rows()).toHaveLength(20);
+    expect(rows().filter((r) => r.textContent!.includes("A long book"))).toHaveLength(1);
+    expect(rows()[1]!.textContent).toContain("Turing essay 0");
+    expect(rows()[0]!.querySelector("button")!.getAttribute("aria-label")).toBe("25 matches, show all");
+    expect(selected()).toContain("A long book");
+    expect(rows()[0]!.querySelector("button")!.textContent).toBe("25");
+    // The caret still moves through his words: → is the list's only past the last of them.
+    input.setSelectionRange(3, 3);
+    await press("ArrowRight");
+    expect(rows()).toHaveLength(20);
+    input.setSelectionRange(12, 12);
+    await press("ArrowRight");
+    expect(rows()).toHaveLength(44);
+    // ← stays the caret's, to go back into the word. → again folds them.
+    await press("ArrowLeft");
+    expect(rows()).toHaveLength(44);
+    await press("ArrowRight");
+    expect(rows()).toHaveLength(20);
+    // Not the list's: a key the input method is still using, or one held to run the caret to the end.
+    for (const held of [{ isComposing: true }, { repeat: true }]) {
+      await act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", ...held, bubbles: true, cancelable: true })));
+      expect(rows()).toHaveLength(20);
+    }
+    await press("ArrowRight");
+    await press("ArrowDown");
+    await press("Enter");
+    await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+    expect(opened).toEqual([["book", "ann:h1"]]);
   } finally {
     await act(async () => root.unmount());
     at.remove();

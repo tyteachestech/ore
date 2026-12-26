@@ -179,3 +179,26 @@ test("F2377: a source whose folder was copied beside itself is found once, and r
   expect(search(lib2, "zebra")).toHaveLength(2);
   expect(search(lib2, "c++").map((h) => h.snippet)).toEqual([expect.stringContaining("Written in")]);
 });
+
+// F1294: a book's own highlights took every place ⌘K asks for.
+test("a folded search gives a source one place, its best match and how many it has, so one with many never hides the others", async () => {
+  const lib = await tempLibrary();
+  const book = await createItem(lib, { type: "article", title: "A long book", body: Array.from({ length: 30 }, (_, i) => `Quernstone ${i}.`).join(" ") });
+  for (let i = 0; i < 30; i++) addHighlight(book, { intent: "card", exact: `Quernstone ${i}.` });
+  const essay = await createItem(lib, { type: "article", title: "Essay", body: "A long day at the mill, and then one quernstone among many other things that were lying about there." });
+  // Copied in Finder: the same places a second time, which are not more of them.
+  cpSync(book.dir, `${book.dir} copy`, { recursive: true });
+  const search = (limit: number, one?: { fold?: boolean; only?: string }) => withIndex(lib, undefined, (i) => i.search("quernstone", limit, false, undefined, undefined, one));
+  expect(search(20).map((h) => h.item)).not.toContain(essay.meta.id);
+  expect(search(20, { fold: true }).map((h) => [h.item, h.matches])).toEqual([[book.meta.id, 31], [essay.meta.id, 1]]);
+  const own = search(500, { only: book.meta.id });
+  expect(own).toHaveLength(31);
+  expect(new Set(own.map((h) => h.item))).toEqual(new Set([book.meta.id]));
+  // A highlight is listed under its source's title: that word is the source's one match, not one in every highlight.
+  const called = (query: string, one: { fold?: boolean; only?: string }) => withIndex(lib, undefined, (i) => i.search(query, 500, false, undefined, undefined, one));
+  expect(called("long book", { fold: true }).map((h) => [h.item, h.matches])).toEqual([[book.meta.id, 1]]);
+  // Each says its own passage, not the title they share.
+  const passages = called("book quernstone", { only: book.meta.id }).filter((h) => h.kind === "annotation").map((h) => h.snippet);
+  expect(passages).toHaveLength(30);
+  expect(new Set(passages).size).toBe(30);
+});
