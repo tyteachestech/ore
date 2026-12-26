@@ -18,6 +18,7 @@ import { doctor } from "../src/doctor.ts";
 import { frontTab, tabText } from "../src/ingest/tab.ts";
 import { ocrMarkdown, recognizedPages, UNSURE } from "../src/ingest/ocr.ts";
 import { openPdf, pageViews } from "../src/ingest/pdf.ts";
+import { docxToDoc } from "../src/ingest/office.ts";
 import { pageFigures, unseenText } from "../src/ingest/pdf-figures.ts";
 import { regionsFrom, type PaddlePage } from "../src/ingest/paddle.ts";
 import { rtfToDoc } from "../src/ingest/rtf.ts";
@@ -1687,6 +1688,15 @@ describe("import coverage: files", () => {
     for (const real of ["Document design", "Microsoft Word 2019 Step by Step", "Untitled Goose Game: a postmortem"]) expect(cleanTitle(real)).toBe(real);
     expect(cleanTitle("1984", { numbers: true })).toBe("1984"); // a book's own title (EPUB)
     expect(cleanTitle(" Retrieval  practice ")).toBe("Retrieval practice");
+  });
+
+  test("Word: the line in the Title style names the source, not its first section's heading, and stands once", async () => {
+    const src = unzipSync(readFileSync(file("document1.docx")));
+    const style = (name: string, words: string) => `<w:p><w:pPr><w:pStyle w:val="${name}"/></w:pPr><w:r><w:t>${words}</w:t></w:r></w:p>`;
+    src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replace("<w:body>", `<w:body>${style("Title", "How I study the tides")}${style("Normal", "Four evenings, in order.")}`));
+    const { title, body } = await docxToDoc(zipSync(src));
+    expect(title).toBe("How I study the tides");
+    expect(body).toStartWith("Four evenings, in order.\n\n# Retrieval practice");
   });
 
   test("PowerPoint: each slide's title, text and speaker notes, in order", async () => {
