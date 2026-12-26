@@ -100,6 +100,18 @@ describe("source and rendered skeletons agree", () => {
   }
 });
 
+test("two backslashes before a link or an entity are one the page shows, and escape neither", () => {
+  const md = String.raw`See \\[guide][secret] today, \[not][secret], \\\[nor][secret], \\\\[two][secret]; C:\\&amp; and \&amp; or \\\&amp;.` + "\n\n[secret]: https://example.com\n";
+  const idx = indexText(render(md));
+  expect(sourceSkeleton(md).chars).toBe(idx.chars);
+  const at = (exact: string) => rangeFor(idx, sourceSkeleton(md), md, { exact, prefix: "", suffix: "", start: md.indexOf(exact) })?.toString();
+  expect(at("[guide][secret] today")).toBe("guide today");
+  expect(textMod.passageText(String.raw`See \\[guide][secret] and \\*care*, \\\*not\\\*.`)).toBe(String.raw`See \guide and \care, \*not\*.`);
+  const from = performance.now();
+  for (const run of ["\\".repeat(60_000), "\\\\[a".repeat(30_000), "\\[a".repeat(30_000), "\\\\&a".repeat(30_000)]) sourceSkeleton(run);
+  expect(performance.now() - from).toBeLessThan(1000);
+});
+
 describe("a highlight in code paints after a reload (reader-01)", () => {
   test("its passage is found in the rendered code", () => {
     const root = render(CODE);

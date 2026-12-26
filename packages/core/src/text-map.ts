@@ -30,7 +30,10 @@ const label = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const IMAGE = new RegExp(String.raw`!\[(?:\\.|[^\]\\\n])*\]${TAIL}`, "g");
 const LINK_TAIL = new RegExp(String.raw`\]${TAIL}`, "g");
 const DEFINITION = new RegExp(String.raw`^ {0,3}\[(${LABEL})\]:[ \t]*(?:<[^<>\n]*>|\S+)(?:[ \t]+${TITLE})?[ \t]*$`, "gm");
-const FULL_REF = new RegExp(String.raw`(?<!\\)\[(${LABEL})\]\[(${LABEL})\]`, "g");
+/** `c` as a mark, not a character written with a "\\" before it: an even run of them escapes each other. */
+const mark = (c: string) => String.raw`${c}(?<=(?<!\\)(?:\\\\)*${c})`;
+const FULL_REF = new RegExp(String.raw`${mark("\\[")}(${LABEL})\]\[(${LABEL})\]`, "g");
+const REFERENCE = new RegExp(String.raw`${mark("&")}(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`, "g");
 const FOOTNOTE_REF = /\[\^[^\]\s]+\]/g;
 const WORD = /[\p{L}\p{N}]/u;
 const SPACE = /\s/;
@@ -194,7 +197,7 @@ function shown(md: string, code = codeOf(md)): { code: Uint8Array; mask: Uint8Ar
   hide(/(?<=^ {0,3}\[\^[^\]\s]+\]):/gm); // a footnote's "[^7]:" shows as its number alone (`footnotes`)
   // A character reference shows as its character ("&amp;" is "&"), kept at its "&".
   const sub = new Map<number, { text: string; len: number }>();
-  for (const m of prose.matchAll(/(?<!\\)&(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});/g)) {
+  for (const m of prose.matchAll(REFERENCE)) {
     const text = mask[m.index] ? null : entity(m[0]);
     if (text === null) continue;
     sub.set(m.index, { text, len: m[0].length });
@@ -330,7 +333,7 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array): string {
       mask[end - 1] = 1;
     } else mask.fill(1, m.index, end);
   }
-  const syntax = (i: number) => !mask[i] && code[i] !== 1 && md[i - 1] !== "\\";
+  const syntax = (i: number) => !mask[i] && code[i] !== 1 && !(md[i - 1] === "\\" && mask[i - 1]);
   // A closed pair of brackets that isn't a link's is text ("[1]"); one the passage's edge cuts off is a link's.
   const text = new Set<number>();
   const open: number[] = [];
