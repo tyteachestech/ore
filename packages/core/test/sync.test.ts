@@ -1,5 +1,5 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
-import { describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 import fc from "fast-check";
 import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
@@ -569,27 +569,32 @@ describe("devices in step", () => {
     });
   }
 
-  test("F-new-long-push-forgotten: a long upload cut off with no word is remembered, so a file deleted next stays deleted", async () => {
+  test("F-new-long-push-forgotten: what the server took is saved while the next upload stalls, so a run cut off there doubles no line and brings nothing back", async () => {
     const { remote } = standIn();
-    const [mac] = await devices(1, remote, [{ "a.md": "a", "b.md": "b", "c.md": "c" }]);
-    let clock = Date.now(), sent = 0;
-    const time = spyOn(Date, "now").mockImplementation(() => clock);
-    let saved = emptyState();
-    const checkpoint = () => { saved = structuredClone(mac!.d.state); };
-    const slow: Remote = { ...remote, put: (...put) => {
-      clock += 11_000;
-      if (++sent === 3) throw new Error("the app was closed");
-      return remote.put(...put);
-    } };
-    try {
-      await expect(sync({ ...mac!.d, remote: slow, checkpoint })).rejects.toThrow("the app was closed");
-    } finally {
-      time.mockRestore();
-    }
-    mac!.d.state = saved;
-    mac!.map.delete("a.md");
+    const note = "items/a/notes.md";
+    const [mac] = await devices(1, remote, [{ "a.md": "a", [note]: "Notes\n", "z.md": "z" }]);
     await sync(mac!.d);
-    expect(mac!.text()).toEqual({ "b.md": "b", "c.md": "c" });
+    let saved = structuredClone(mac!.d.state);
+    for (const path of ["b.md", "z.md"]) mac!.map.set(path, enc.encode("new"));
+    mac!.map.set(note, enc.encode("Notes\nOne\n"));
+    jest.useFakeTimers();
+    try {
+      let sent = 0, stalled = () => {};
+      const stall = new Promise<void>((ok) => (stalled = ok));
+      const checkpoint = () => { saved = structuredClone(mac!.d.state); };
+      const slow: Remote = { ...remote, put: (...put) => (++sent === 3 ? (stalled(), new Promise(() => {})) : remote.put(...put)) };
+      void sync({ ...mac!.d, remote: slow, checkpoint });
+      await stall;
+      jest.advanceTimersByTime(10_000);
+    } finally {
+      jest.useRealTimers();
+    }
+    // The app is closed there: the next run has only what was saved.
+    mac!.d.state = saved;
+    mac!.map.set(note, enc.encode("Notes\nOne\nTwo\n"));
+    mac!.map.delete("z.md");
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({ "a.md": "a", "b.md": "new", [note]: "Notes\nOne\nTwo\n" });
   });
 
   test("a shutdown before replacement leaves the original base for the next merge", async () => {

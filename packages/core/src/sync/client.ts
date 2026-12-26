@@ -227,8 +227,9 @@ export interface Device {
 const held = new WeakMap<Result, { ids: Set<string>; problem?: string }>();
 const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set() }).get(result)!;
 
-/** A long push saves what the server took this often: an app closed part way would forget it, and a file he deletes
- *  next would come back. Not after every file, since a big library's state is megabytes. */
+/** What the server took is saved this long after, even while the next upload stalls: an app closed part way would
+ *  forget it, and the next sync would double a line he added or bring back a file he deleted. Not after every file,
+ *  since a big library's state is megabytes. */
 const SAVE_AFTER = 10_000;
 
 /** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
@@ -252,7 +253,17 @@ export async function sync(device: Device): Promise<Result> {
     // The next upload can replace the server's only current pointer to the other note. Keep it locally
     // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
     if (result.conflicts.some(notePath)) await device.checkpoint?.();
-    const again = await push(device, result);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const again = await push(device, result, () => {
+      timer ??= setTimeout(async () => {
+        timer = undefined;
+        try {
+          await device.checkpoint?.();
+        } catch {
+          // The save at the end of the sync says why.
+        }
+      }, SAVE_AFTER);
+    }).finally(() => clearTimeout(timer));
     if (!again) break;
     if (round === ROUNDS - 1) result.pending = true;
   }
@@ -419,11 +430,11 @@ async function put(d: Device, path: string, bytes: Uint8Array | null, before: Ui
 /** Sends every file that changed here since it last synced, deletes first, so one the server refuses for room
  *  never holds back the rest. False when all went (or were refused); true when another device won a race and its
  *  version was merged here, to send again. */
-async function push(d: Device, result: Result): Promise<boolean> {
+async function push(d: Device, result: Result, saveSoon: () => void): Promise<boolean> {
   const here = new Map<string, string>();
   for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
   const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
-  let again = false, saved = Date.now();
+  let again = false;
   for (const id of [...gone, ...here.keys()]) {
     if (heldBack(result).ids.has(id)) continue;
     const path = here.get(id);
@@ -462,10 +473,7 @@ async function push(d: Device, result: Result): Promise<boolean> {
       // Its own write, next in the log: nothing lies between, so the next pull needn't fetch it back, and the live
       // line's news of it is no news here (live.ts).
       if (res.entry.seq === d.state.seq + 1) d.state.seq = res.entry.seq;
-      if (Date.now() - saved >= SAVE_AFTER) {
-        await d.checkpoint?.();
-        saved = Date.now();
-      }
+      saveSoon();
     } else if ("current" in res) {
       await take(d, res.current, result);
       again = true;
