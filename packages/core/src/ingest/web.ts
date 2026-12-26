@@ -362,6 +362,8 @@ function inlineCustom(document: Document) {
 }
 
 const SECTION_NUMBER = /^\s*\d+(?:\.\d+)*\.?\s+/;
+/** A number in parts ("5.6.5. Comments") is a section's, whatever its words: a site numbers no box so. */
+const IN_PARTS = /^\s*\d+(?:\.\d+)+\.?\s+[\p{Lu}\d]/u;
 
 /** A section's heading in a `<header>` of its own (Brilliant's wiki: `<header class="section-header"><h2>…`): the
  *  extractor drops every header as the site's, with the heading. One that holds a section heading and nothing
@@ -387,10 +389,11 @@ function sectionHeaders(document: Document) {
   // stories", "5 Related posts" keep theirs), over prose that isn't mostly links, is the text: it is marked as
   // content and loses an id made from its words. Markdown keeps no ids, so nothing else is lost.
   const nameOf = (el: Element) => {
-    const first = el.firstElementChild;
-    return first?.matches("h2, h3, h4, h5, h6, summary") ? (first.textContent ?? "").replace(SECTION_NUMBER, "") : undefined;
+    // An RFC's section stands alone in a box with its id (`<div id="header.fields"><section>`).
+    const first = (el.children.length === 1 && el.firstElementChild!.matches("section") ? el.firstElementChild! : el).firstElementChild;
+    return first?.matches("h2, h3, h4, h5, h6, summary") ? first.textContent ?? "" : undefined;
   };
-  const teaches = (name: string) => slug(name).split("-").some((w) => w && !LINKS.has(w));
+  const teaches = (name: string) => slug(name.replace(SECTION_NUMBER, "")).split("-").some((w) => w && !LINKS.has(w));
   const prose = (el: Element) => {
     const text = (el.textContent ?? "").replace(/\s+/g, " ");
     const linked = Array.from(el.querySelectorAll("a")).reduce((n, a) => n + (a.textContent ?? "").length, 0);
@@ -398,7 +401,7 @@ function sectionHeaders(document: Document) {
   };
   for (const el of Array.from(document.querySelectorAll("section, div, details"))) {
     const name = nameOf(el);
-    if (name !== undefined && teaches(name) && !el.closest("aside, nav") && prose(el)) el.classList.add("section-content");
+    if (name !== undefined && !el.closest("aside, nav") && (IN_PARTS.test(name) || (teaches(name) && prose(el)))) el.classList.add("section-content");
   }
   // The id can sit on the heading's wrapper or on the next block (Brilliant's `section-more-examples`).
   const named = Array.from(document.querySelectorAll("h2, h3, h4, h5, h6, summary"))
@@ -1909,6 +1912,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       o.replaceWith(img);
     }
     const { places, heads } = linkedPlaces(document as unknown as Document);
+    // Its id may hold a word of a site's box too ("representation.metadata"); the links to it are read by now.
+    for (const s of document.querySelectorAll(".section-content[id]")) if (IN_PARTS.test(s.textContent ?? "")) s.removeAttribute("id");
     // A paper's title with its footnote on it ("ReasonersThanks: Work done while at…") stood under the title again.
     for (const n of document.querySelectorAll(".ltx_title_document .ltx_pubnotes, .ltx_title_document .ltx_note")) n.remove();
     paperFront(document as unknown as Document);

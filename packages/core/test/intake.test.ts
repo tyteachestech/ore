@@ -1163,6 +1163,14 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("### B.1. From the first kite\n");
   });
 
+  // RFC 9110 lost seven: the extractor took "Comments", "Metadata", "Privacy" and "UNAVailable" for a site's boxes.
+  test("a short section numbered in parts stays, whatever words its name and id have, and a link to it lands", async () => {
+    const section = (id: string, n: string, name: string) => `<div id="${id}"><section id="section-${n}"><h3><a href="#section-${n}">${n}. </a><a href="#${id}">${name}</a></h3><p>A header field on kite ${n}.<a href="#p">¶</a></p></section></div>`;
+    const b = await kites(`${section("comments", "5.6", "Comments")}${section("representation.metadata", "8.2", "Representation Metadata")}${section("status.503", "15.6", "503 Service Unavailable")}<p>See <a href="#comments">there</a>.</p><div id="comments-2"><h3>5 Comments</h3><p>Nice kite, a header field on it.</p></div>`);
+    for (const kept of ["### 5.6. Comments\n\nA header field on kite 5.6.", "### 8.2. Representation Metadata\n\nA header field on kite 8.2.", "### 15.6. 503 Service Unavailable\n\nA header field on kite 15.6.", "See [there](#5-6-comments)."]) expect(b).toContain(kept);
+    expect(b).not.toContain("Nice kite");
+  });
+
   test("a hidden part of a line stays hidden", async () => {
     expect(await kites("<p>The kite<span hidden> (spoiler: it lands)</span> flies<span class=\"\"> on</span>.</p>")).toContain("The kite flies on.");
   });
