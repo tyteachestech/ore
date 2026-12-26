@@ -335,6 +335,15 @@ describe("selection and arranging", () => {
     const r = resize(a, a, "se", [200, 300], true, false);
     expect([r.x, r.y]).toEqual([0, 0]);
     near(r.width / r.height, 2, 0.01);
+    // An image is the other way round: it keeps its proportions until ⇧ lets it stretch (F-new-shift-stretches-image).
+    const image = { ...a, type: "image" as const };
+    const kept = resize(image, image, "se", [200, 300], false, false);
+    near(kept.width / kept.height, 2, 0.01);
+    const stretched = resize(image, image, "se", [200, 300], true, false);
+    expect([stretched.width, stretched.height]).toEqual([200, 300]);
+    const text = { ...a, type: "text" as const };
+    const words = resize(text, text, "se", [200, 300], false, false);
+    near(words.width / words.height, 2, 0.01);
     const [t] = rotate([a], centre(a), Math.PI / 2);
     near(t!.angle, Math.PI / 2, 1e-9);
     expect(centre(t!)).toEqual(centre(a));
