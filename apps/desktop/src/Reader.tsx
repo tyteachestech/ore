@@ -1480,7 +1480,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     giveUp: () => setGaveUp(true),
     first: (d) => {
       // Read the last visit before opening stamps it. A remount after a text change keeps the question.
-      const to = Number(load(`ore.read.${d.id}`)) || d.reached;
+      // Where the page opens, a jump there or not: the furthest he has read without one may be chapters away.
+      const to = Number(load(`ore.stopped.${d.id}`)) || Number(load(`ore.read.${d.id}`)) || d.reached;
       if (comebackDue(d, to) && to) comebacks.set(d.id, { to, at: Date.now() });
       const kept = comebacks.get(d.id);
       setComeback(kept && Date.now() - kept.at < COMEBACK_KEEP_MS ? { to: kept.to } : null);
@@ -2604,6 +2605,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     const q = range && sourceQuote(src, doc.body, index, range);
     if (!q) return;
+    save(`ore.stopped.${p.id}`, String(q.start + q.exact.length));
     const key = `ore.reached.${p.id}`;
     if (q.start + q.exact.length > (Number(load(key)) || 0)) save(key, String(q.start + q.exact.length));
     // How far he has read, for the tutor (D382): the same place, but not while he is off on a trip

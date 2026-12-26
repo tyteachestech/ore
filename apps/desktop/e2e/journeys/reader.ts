@@ -1635,6 +1635,7 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
   const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
   const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
   const weekAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  let comeback: string | undefined;
   const asked: string[][] = [];
   const path = /\/ore$/;
   await page.route(path, async (route) => {
@@ -1644,12 +1645,20 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
       await new Promise((ok) => setTimeout(ok, 400));
       return route.fulfill({ json: { recap: "Rereading feels fluent but tests win.", ai: { vendor: "claude", model: "mock", prompt_version: "recap@1" } } });
     }
-    if (args[0] !== "show" || args[1] !== id) return route.fallback();
+    if (args[0] !== "show" || args[1] !== id || !comeback) return route.fallback();
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), opened_at: weekAgo, status: "reading" } });
+    await route.fulfill({ response, json: { ...(await response.json()), opened_at: comeback, status: "reading" } });
   });
   try {
-    await page.evaluate((id) => localStorage.setItem(`ore.read.${id}`, "1500"), id);
+    // He read to the end, then stood further up: the last pages are those before where the page opens, not the furthest read.
+    await openSource(page, TESTING);
+    const last = (key: string) => page.evaluate((k) => Number(localStorage.getItem(k)), `ore.${key}.${id}`);
+    await page.locator(".reader-scroll").evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await until("he has read to the end", async () => (await last("pos")) === 1);
+    await page.locator(".reader-scroll").evaluate((el) => (el.scrollTop = 100));
+    await until("his place is further up", async () => (await last("pos")) < 0.5);
+    comeback = weekAgo;
+    await page.keyboard.press("Escape");
     await openSource(page, TESTING);
     const box = page.getByRole("dialog", { name: "Where you stopped" });
     await box.waitFor();
@@ -1660,7 +1669,8 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
     await box.getByText("Reading your last pages…").waitFor();
     await box.getByText("Rereading feels fluent but tests win.").waitFor();
     await box.getByText("Tests beat rereading").waitFor(); // his own try stays above it, to compare
-    if (asked.length !== 1 || asked[0]!.join(" ") !== `recap ${id} --to=1500`) throw new Error(`recap asked as ${JSON.stringify(asked)}`);
+    const to = Number(/^--to=(\d+)$/.exec(asked[0]?.[2] ?? "")?.[1]);
+    if (asked.length !== 1 || !(to < (await last("read")) - 300)) throw new Error(`recap asked as ${JSON.stringify(asked)}, read to ${await last("read")}`);
     await page.keyboard.press("Escape");
     await box.waitFor({ state: "detached" });
     await until("the reader has the keys again", () => page.locator(".reader-scroll").evaluate((el) => el === document.activeElement));
