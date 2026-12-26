@@ -32,7 +32,7 @@ function reader() {
     },
     /** A jump (a highlight, a section, a link): told first, then the page moves at once. */
     jump(to: number) {
-      w.jump(top);
+      w.jump(top, now);
       w.scroll((top = to), (now += 16));
     },
   };
@@ -124,13 +124,21 @@ test("reading on from where he landed lets it go", () => {
 test("a short jump that a busy page tells of late is still where he landed: reading on is measured from there", () => {
   const r = reader();
   r.read(1000);
-  r.w.jump(1000);
+  r.w.jump(1000, 1e9);
   r.w.scroll(2400, 1e9 + 400);
   expect(r.w.from).toBe(1000);
   r.w.scroll(2700, 2e9);
   r.w.scroll(3000, 2e9 + 1000);
   r.w.scroll(3600, 2e9 + 2000);
   expect(r.w.from).toBe(1000); // a screen and a half on from the landing
+});
+
+test("a jump that moved nothing: his next scroll is his own, and reading on lets the place go", () => {
+  const r = reader();
+  r.read(1000);
+  r.w.jump(1000, 1e9);
+  for (let i = 1; i <= 25; i++) r.w.scroll(1000 + i * 100, 1e9 + 2000 + i * 290); // never stopping, slower than a trip
+  expect(r.w.from).toBeNull();
 });
 
 test("pressing the chip ends the trip, and the scroll back does not start one", () => {

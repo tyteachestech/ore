@@ -1623,7 +1623,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (Math.abs(here - from) >= scrollRef.current.clientHeight / 2) {
         const now = performance.now();
         way.current.put(from, now);
-        way.current.jump(from);
+        way.current.jump(from, now);
         way.current.scroll(here, now);
         origin.current = before;
         setBackTo(way.current.dir(here));
@@ -3553,7 +3553,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const el = scrollRef.current;
     if (!el || !docEl.current) return;
     if (!way.current.going) origin.current = placeHeld(el, docEl.current);
-    way.current.jump(el.scrollTop);
+    way.current.jump(el.scrollTop, performance.now());
   };
   /** The page was put back in place after a reflow: no move of his. */
   const wayPut = () => scrollRef.current && way.current.put(scrollRef.current.scrollTop, performance.now(), origin.current?.top());
