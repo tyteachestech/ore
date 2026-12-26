@@ -1128,19 +1128,20 @@ export function App() {
     setQuery("");
     setFilters([{ field: "skill", values: [NO_SKILL] }]);
     if (items) toLooseTab();
-    else pickLooseTab.current = true;
+    pickLooseTab.current = !sourcesReady;
   };
   const toLooseTab = () => {
     const has = (t: Tab) => looseOnes.some((i) => inTab(i.status, t));
     if (looseOnes.length && !has(status)) setStatus(has("toread") ? "toread" : "done");
   };
-  /** Pressed as Ore opens, before the sources are read, the tab is picked once they are. */
+  /** Pressed as Ore opens, before the sources are read, the tab is picked once they are: from the last list saved, then
+   *  again from the sources as they are now (one finished on the iPhone since is in Done). */
   const pickLooseTab = useRef(false);
   useEffect(() => {
     if (!items || !pickLooseTab.current) return;
-    pickLooseTab.current = false;
+    if (sourcesReady) pickLooseTab.current = false;
     if (onlyNoSkill(filters)) toLooseTab();
-  }, [items]);
+  }, [items, sourcesReady]);
   /** All sources, whole: from the No skill list its tag goes too, or the click would change nothing. */
   const openAll = () => {
     if (onlyNoSkill(filters)) {

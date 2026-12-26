@@ -1711,16 +1711,19 @@ journey("sidebar: No skill pressed as Ore opens, before the sources are read, li
   const noSkill = page.locator(".sidebar .side-item", { hasText: "No skill" });
   const made = (await ore("add", await textFile("unfiled.md", "# An unfiled source\n\nNo skill yet."), "--no-enrich")) as { id: string };
   try {
-    await ore("status", made.id, "done");
     await page.reload();
     await noSkill.waitFor();
     await loaded(page);
+    // Finished since that list was saved (on the iPhone, or by an agent): the next launch shows the saved one first.
+    await ore("status", made.id, "done");
     await page.addInitScript('window.__ORE_HOLD = { "ls --cached": Array(8).fill("manual"), "ls --all": Array(8).fill("manual") }');
     await page.reload();
     await noSkill.click();
     if (!(await isHeld(page, "ls --cached"))) throw new Error("the sources were already read: this step needs them on their way");
     await unhold(page, "ls --cached");
+    await page.locator(".row", { hasText: "An unfiled source" }).waitFor();
     await unhold(page, "ls --all");
+    await page.getByRole("tab", { name: "Done", selected: true }).waitFor();
     await page.locator(".row", { hasText: "An unfiled source" }).waitFor();
   } finally {
     await ore("archive", made.id).catch(() => {});
