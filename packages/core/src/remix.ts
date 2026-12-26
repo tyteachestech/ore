@@ -1,4 +1,5 @@
 import { visibleWords } from "./marks.ts";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { findAnnotation } from "./annotations.ts";
@@ -284,16 +285,23 @@ export async function remixCard(lib: Library, ref: string): Promise<{ card: stri
  *  session and with an exercise he has just learned, and nine of them once waited on a slow AI, five asking for the
  *  same version (book M57). The one at work looks again before it ends, so what came due meanwhile is written too.
  *  `only`: a rating's run leaves the older backlog to the session's, since an exercise whose versions keep being
- *  refused stays due, and every rating would ask for it again. */
+ *  refused stays due, and every rating would ask for it again. What it asks for is written down first, so the run
+ *  already at work writes it too. */
 export async function remixPending(lib: Library, only?: string[]): Promise<Awaited<ReturnType<typeof remixCard>>[] | null> {
   const path = join(lib.root, ".ore", "remix.lock");
   const due = () => cardsToRemix(lib, listCards(lib));
-  const mine = only?.map((ref) => findCard(lib, ref).meta.id);
+  const asked = join(lib.root, ".ore", "remix-asked");
+  for (const ref of only ?? []) appendJsonl(asked, { card: findCard(lib, ref).meta.id });
   try {
     return await withLock(path, async () => {
-      const done = new Set(mine && due().filter((id) => !mine.includes(id)));
+      const done = new Set(only && due());
+      const next = () => {
+        for (const { card } of readJsonl<{ card: string }>(asked)) done.delete(card);
+        rmSync(asked, { force: true });
+        return due().find((x) => !done.has(x));
+      };
       const out: Awaited<ReturnType<typeof remixCard>>[] = [];
-      for (let id: string | undefined; (id = due().find((x) => !done.has(x))); done.add(id)) out.push(await remixCard(lib, id));
+      for (let id: string | undefined; (id = next()); done.add(id)) out.push(await remixCard(lib, id));
       return out;
     }, 0);
   } catch (e) {

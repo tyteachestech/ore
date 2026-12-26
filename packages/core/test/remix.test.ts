@@ -301,6 +301,12 @@ describe("card remixing (D66)", () => {
     writeFileSync(join(binDir, "while.js"), ore(lib, "review", later, "--rating", "3", "--confidence", "3"));
     expect((await remixPending(lib, [rated]))!.map((r) => r.card)).toEqual([rated, later]);
     expect((await remixPending(lib))!.map((r) => r.card)).toEqual([backlog]);
+    // Two learned at once: the second's run finds the first at work, which already counted it as backlog.
+    const [one, both] = [await concept(lib), await concept(lib)].map((c) => c.meta.id) as [string, string];
+    for (const id of [one, both]) for (let i = 0; i < 2; i++) await review(lib, id, 3);
+    fakeClaude([...two, ...two]);
+    writeFileSync(join(binDir, "while.js"), ore(lib, "remix", both));
+    expect((await remixPending(lib, [one]))!.map((r) => r.card)).toEqual([one, both]);
   });
 
   test("grading a variant uses its key points; stats compare variant and original pass rates", async () => {
