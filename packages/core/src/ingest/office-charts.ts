@@ -80,6 +80,7 @@ export async function officeChart(part: string, epoch = 25569): Promise<{ markdo
       const before = rows.length;
       for (const [i, v] of points(values, epoch)) {
         const x = (counted ? undefined : places.get(i)) ?? String(i + 1);
+        if (!order.has(i)) order.set(i, x);
         if (v === "" || Number.isNaN(Number(v))) continue;
         rows.push({ x: KINDS[k]!.numbers && !DAY.test(x) ? Number(x) : x, y: Number(v), s, i });
         names.add(s);

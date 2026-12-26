@@ -1309,7 +1309,7 @@ export function proseOf(doc: Document): { length: number; main: Element } | unde
   const APART = 'nav, aside, footer, header, form, [hidden], [aria-hidden="true"], [role="navigation"], ' + ["comment", "repl", "related", "recommend", "more", "post-list", "promo", "teaser"].map((w) => `[class*="${w}" i], [id*="${w}" i]`).join(", ");
   // A list of other pages, each entry opening with its link, is not the page's prose. Its entries may be cards of any
   // tag, each headed by that link: a thread's replies open with who wrote them, a section's heading links to itself.
-  const kind = (el: Element) => `${el.tagName} ${el.className.replace(/\d+/g, "")}`;
+  const kind = (el: Element) => `${el.tagName} ${(el.getAttribute("class") ?? "").replace(/\d+/g, "")}`;
   const isCard = (el: Element) => !!el.className && !!el.querySelector("h1, h2, h3, h4, h5, h6")?.querySelector('a[href]:not([href*="#"])') && Array.from(el.parentElement!.children).filter((c) => kind(c) === kind(el)).length > 4;
   const cards = new Map<Element, boolean>();
   const card = (el: Element) => {
@@ -1319,10 +1319,11 @@ export function proseOf(doc: Document): { length: number; main: Element } | unde
     }
   };
   const listed = (el: Element) => {
-    const entry = el.closest("li, article") ?? card(el);
-    // Past a picture that links there too.
-    const link = Array.from(entry?.querySelectorAll("a[href]") ?? []).find((a) => (a.textContent ?? "").trim());
-    return !!link && !link.getAttribute("href")!.startsWith("#") && (entry!.textContent ?? "").trim().startsWith(link.textContent!.trim()) && entry!.parentElement!.children.length > 4;
+    const item = el.closest("li, article");
+    const entry = item ?? card(el);
+    // A card may open with its picture, which links there too.
+    const link = (item ?? entry?.querySelector("h1, h2, h3, h4, h5, h6"))?.querySelector("a[href]");
+    return !!link && !link.getAttribute("href")!.startsWith("#") && (link.textContent ?? "").trim() !== "" && (entry!.textContent ?? "").trim().startsWith(link.textContent!.trim()) && entry!.parentElement!.children.length > 4;
   };
   const held = new Map<Element, number>();
   let length = 0;

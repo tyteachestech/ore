@@ -35,20 +35,20 @@ export function scriptLanguage(text: string): string | undefined {
 /** Each language's commonest little words, which any page of it is full of. */
 const COMMON: Record<string, Set<string>> = Object.fromEntries(
   Object.entries({
-    en: "the of and to in is that it was for with as his her not i you they this have but my",
-    es: "el la los las de que y en un una por con para como más pero su del",
-    fr: "le la les des du et est une un dans que pour pas qui sur avec il",
+    en: "the of and to in is that it was for with as his her not i you they this have but my are be or by an from which",
+    es: "el la los las de que y en un una por con para como más pero su del se al lo no es sus le ha",
+    fr: "le la les des du et est une un dans que pour pas qui sur avec il de en à par ce se au on",
     de: "der die das und ist nicht ein eine mit den dem auf zu sich von war",
-    it: "i il lo gli di che e non una un per con del della sono era si",
-    pt: "o os as do da de que e não uma um para com em no na mais ao seu",
+    it: "i il lo gli di che e non una un per con del della sono era si la le al da in è nel",
+    pt: "o os as do da de que e não uma um para com em no na mais ao seu se por é dos foi",
     // Neighbours of those, or a Dutch book was heard in Spanish ("de", "en", "la", "un" are common to many).
     nl: "de het een en van in is dat die op te niet met zijn er hij aan voor was",
     ca: "el la els les de que i en un una per amb no és del dels més va seu al",
-    gl: "o os as do da de que e non unha un para con en no na máis ao seu",
-    ro: "și în de la cu un o nu pe care din că mai să se este pentru lui",
-    sv: "och att det som en på är av för med inte den till ett han var jag efter",
-    da: "og at det som en på er af for med ikke den til et han var jeg blev der efter ud nogen mod fra",
-    nb: "og at det som en på er av for med ikke den til et han var jeg ble etter fra ut noen mot",
+    gl: "o os as do da de que e non unha un para con en no na máis ao seu se por é dos foi",
+    ro: "și în de la cu un o nu pe care din că mai să se este pentru lui fost au",
+    sv: "och att det som en på är av för med inte den till ett han var jag efter sig från upp vad",
+    da: "og at det som en på er af for med ikke den til et han var jeg blev der efter ud nogen mod fra sig hvad op",
+    nb: "og at det som en på er av for med ikke den til et han var jeg der ble etter fra ut noen mot å seg hva opp",
   }).map(([k, v]) => [k, new Set(v.split(" "))]),
 );
 
@@ -57,14 +57,15 @@ const WEIGHT = new Map(Object.values(COMMON).flatMap((set) => [...set]).map((w) 
 
 /** The language a text is written in, from its script or its commonest words; none when neither says. */
 export function textLanguage(text: string): string | undefined {
-  const words = text.slice(0, 50_000).toLowerCase().match(/\p{L}+/gu) ?? [];
+  // An address is letters no language has.
+  const said = text.slice(0, 50_000).replace(/https?:\S+/g, " ");
+  const words = said.toLowerCase().match(/\p{L}+/gu) ?? [];
   const own = words.filter((w) => scriptLanguage(w)).length;
-  if (own > words.length / 2) return scriptLanguage(text.slice(0, 50_000));
-  const [first, second] = Object.entries(COMMON).map(([lang, set]) => {
-    const its = words.filter((w) => set.has(w));
-    return { lang, count: its.length, score: its.reduce((n, w) => n + WEIGHT.get(w)!, 0) };
-  }).sort((a, b) => b.score - a.score);
-  return first!.count >= words.length * 0.1 && first!.score > second!.score * 1.2 ? first!.lang : undefined;
+  if (own > words.length / 2) return scriptLanguage(said);
+  const says = (lang: string, not?: string) => words.reduce((n, w) => (COMMON[lang]!.has(w) && !(not && COMMON[not]!.has(w)) ? n + WEIGHT.get(w)! : n), 0);
+  const [first, second] = Object.keys(COMMON).map((lang) => [lang, says(lang)] as const).sort((a, b) => b[1] - a[1]).map(([lang]) => lang) as [string, string];
+  // Neighbours share most of them (Danish and Norwegian): the words only one of the two has say which it is.
+  return words.filter((w) => COMMON[first]!.has(w)).length >= words.length * 0.1 && says(first, second) > says(second, first) * 1.2 ? first : undefined;
 }
 
 /** The language to hear a recording of `text` in; none when it is the Mac's own, which it knows better ("en-GB"). */

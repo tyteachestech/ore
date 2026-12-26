@@ -5610,12 +5610,13 @@ describe("shapes the live check found", () => {
     expect(doc.markdown).toContain("Paragraph 8 about rivers");
     expect(doc.markdown).not.toContain("Unrelated");
     // A card may open with its picture, linked too, and carry a class of its own.
-    const posted = cards.replace(/<div class="card"><h3><a href="(\/p\d+)">/g, (_, to) => `<div class="card post-${to.slice(2)}"><a href="${to}"><img src="${to}.png"></a><h3><a href="${to}">`);
+    const posted = cards.replace(/^/, '<svg class="mark"></svg>').replace(/<div class="card"><h3><a href="(\/p\d+)">/g, (_, to) => `<div class="card post-${to.slice(2)}"><a href="${to}"><img src="${to}.png"></a><h3><a href="${to}">`);
     expect((await htmlToDoc(page("Rivers", `<article><h1>Rivers</h1>${prose("rivers", 8)}</article><section class="latest">${posted}</section>`), "https://notes.example/rivers")).markdown).not.toContain("Unrelated");
     // A thread's replies open with who wrote them, and a long page's sections with their own address: both are the page.
     const posts = (open: string) => parseHTML(page("A thread", Array.from({ length: 9 }, () => `<div class="post">${open}<p>${"A reply that says something worth keeping. ".repeat(9)}</p></div>`).join(""))).document as unknown as Document;
     expect(proseOf(posts('<a href="/user/ann">Ann</a>'))!.length).toBeGreaterThan(3000);
-    expect(proseOf(posts('<h2><a href="https://notes.example/a-thread#two">Two</a></h2>'))!.length).toBeGreaterThan(3000);
+    expect(proseOf(parseHTML(page("A thread", `<ul>${`<li><a href="/user/ann"><img src="/ann.png"></a> <a href="/user/ann">Ann</a><p>${"A reply that says something worth keeping. ".repeat(9)}</p></li>`.repeat(9)}</ul>`)).document as unknown as Document)!.length).toBeGreaterThan(3000);
+    expect(proseOf(posts('<svg class="mark"></svg><h2><a href="https://notes.example/a-thread#two">Two</a></h2>'))!.length).toBeGreaterThan(3000);
   });
 
   test("a title in three or more parts is the page's own, whichever part comes first", async () => {
@@ -5633,6 +5634,9 @@ describe("shapes the live check found", () => {
     expect(textLanguage("Nunha pequena vila da costa vivía un home que todos os días ía ao mar a pescar. Tiña unha barca vella que fora do seu pai e coñecía o mar como ninguén.")).not.toMatch(/^(?:pt|es)$/);
     expect(textLanguage("I took a deep breath. I knew what I had to do. I could feel my heart beating as I reached for the door. I opened it slowly.")).not.toMatch(/^(?!en$)/);
     expect(textLanguage("Jeg kom fra byen og han kom fra landet")).not.toBe("nb");
+    expect(textLanguage("Fotosyntese er en prosess der planter lager sukker og oksygen fra vann og luft. Det skjer i bladene, der det finnes et grønt stoff som tar opp lyset fra solen.")).toBe("nb");
+    // A link's address is letters no language has.
+    expect(textLanguage("Thanks: https://pictures.example/o/a/da/e8/a-o-e.png https://pictures.example/do/e/os-9.png")).toBeUndefined();
     expect(textLanguage("Fomos ao mercado e depois ao cinema com o seu amigo")).not.toBe("gl");
     expect(textLanguage("I ragazzi e i loro amici tornano a casa, e i genitori sono contenti di vedere i bambini della scuola.")).toBe("it");
     expect(textLanguage("I en liten by ved kysten bodde det en mann som hver dag dro ut på havet for å fiske. Han hadde en gammel båt etter faren sin, og han kjente havet bedre enn noen. En dag ble det storm, og han kom ikke hjem fra fjorden.")).toBe("nb");
@@ -5667,6 +5671,9 @@ describe("shapes the live check found", () => {
     // The first series has no value for the first month, which still comes first.
     const late = await draw(`<c:barChart>${series("A", ["Jan", "Feb", "Mar"], ["", "3", "2"]).replace('<c:pt idx="0"><c:v></c:v></c:pt></c:numCache>', "</c:numCache>")}${series("B", ["Jan", "Feb", "Mar"], ["5", "4", "7"])}</c:barChart>`);
     expect(late.indexOf(">Jan<")).toBeLessThan(late.indexOf(">Feb<"));
+    // A month without its name keeps its place.
+    const unnamed = await draw(`<c:barChart>${series("A", ["Jan", "", "Mar"], ["5", "3", "2"]).replace('<c:pt idx="1"><c:v></c:v></c:pt>', "")}</c:barChart>`);
+    expect(unnamed.indexOf(">2<")).toBeLessThan(unnamed.indexOf(">Mar<"));
     // Rings inside rings.
     expect(await draw(`<c:doughnutChart>${series("X", ["A", "B"], ["1", "2"])}${series("X", ["A", "B"], ["3", "4"])}</c:doughnutChart>`)).toContain("A chart was here");
     expect(await draw(`<c:doughnutChart>${series("X", ["A", "B"], ["1", "2"])}${series("Y", ["A", "B"], ["3", "4"])}</c:doughnutChart>`)).toContain("A chart was here");
