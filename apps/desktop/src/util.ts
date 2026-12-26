@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { localDay } from "../../../packages/core/src/ids";
 
 /** A toast; `undo` adds an Undo button and puts the step on the app's history (⌘Z), and `redo`,
@@ -317,6 +317,21 @@ export function settleFocus(pick: () => HTMLElement | null | undefined, ms = 200
   addEventListener("pointerdown", stop, true);
   addEventListener("keydown", stop, true);
   addEventListener("focusin", away, true);
+}
+
+/** ← → in a row of radios (the group's onKeyDownCapture): focus and the pick move together, at once. Radix moves focus a
+ *  tick later and picks only if the key is still down then, so a quick tap in a busy app moved the ring and picked nothing. */
+export function pickWithArrows(e: ReactKeyboardEvent<HTMLElement>) {
+  const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+  if (!step || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  const radios = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=radio]")];
+  const at = radios.indexOf(e.target as HTMLElement);
+  if (at < 0) return;
+  e.preventDefault();
+  e.stopPropagation(); // Radix would pick it a second time
+  const next = radios[(at + step + radios.length) % radios.length]!;
+  next.focus();
+  next.click();
 }
 
 /** Focuses `el` without the keyboard ring unless the keyboard did what led here ("nothing highlighted until the

@@ -24,7 +24,7 @@ import { setTray, trayOn } from "./quick";
 import { ShortcutEditor } from "./Shortcuts";
 import { searchSettings, SECTION_LABELS, settingId, type SettingItem } from "./settings-search";
 import { CHIP_LOOKS, chipLook, setChipLook, type ChipLook } from "./Skills";
-import { errorText, inOrder, kept, load, save, useFocusWhileMounted, useLibraryChanges, useNarrow, type Notify } from "./util";
+import { errorText, inOrder, kept, load, pickWithArrows, save, useFocusWhileMounted, useLibraryChanges, useNarrow, type Notify } from "./util";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, SIZES, smaller, SPACINGS, useReading, WIDTHS, type Font, type Page, type Spacing, type Width } from "./reading";
 import * as RadioGroup from "@radix-ui/react-radio-group";
 
@@ -1311,7 +1311,7 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
  *  picked one ringed, arrows move and pick. */
 function Previews<T extends { id: string; label: string }>({ label, value, options, onChange, render }: { label: string; value: string; options: readonly T[]; onChange: (v: string) => void; render: (o: T) => ReactNode }) {
   return (
-    <RadioGroup.Root className="previews" orientation="horizontal" loop aria-label={label} value={value} onValueChange={(v) => v && v !== value && onChange(v)}>
+    <RadioGroup.Root className="previews" orientation="horizontal" onKeyDownCapture={pickWithArrows} aria-label={label} value={value} onValueChange={(v) => v && v !== value && onChange(v)}>
       {options.map((o) => (
         <RadioGroup.Item key={o.id} value={o.id} className="preview">
           {render(o)}
