@@ -110,23 +110,24 @@ export const SURE_FUZZY_ERROR_RATE = 0.1;
 
 /** How many letters of the text around a passage tell its copies apart in `wordAnchor`. */
 const WORD_CONTEXT = 120;
-/** How many letters a passage and the text on one side of it need to say it is this passage: "The" under the same
- *  heading, or at the text's start, says nothing. */
+/** How many letters beside a passage, in its own line, say by themselves that it is this passage: "So" says nothing. */
 const WORD_EVIDENCE = 24;
 
 /** Finds a passage in `text` by its words alone, whatever its formulas and pictures became: a better reader
  *  turns a formula's picture into TeX, or its TeX into other TeX, and leaves every word as it was. `was` is the
- *  text the passage was marked in; one that no longer holds it is judged by its own quote and context. */
-export function wordAnchor(text: string, was: string): (sel: Selector) => Anchor | null {
+ *  text the passage was marked in; one that no longer holds it is judged by its own quote and context. Null when its
+ *  words stand only in other passages, undefined when they can't say. */
+export function wordAnchor(text: string, was: string): (sel: Selector) => Anchor | null | undefined {
   let maps: [WordMap, WordMap] | undefined;
   return (sel) => {
     const [now, then] = (maps ??= [wordMap(text), wordMap(was)]);
     const held = was.slice(sel.start, sel.end) === sel.exact;
-    const old = held ? then : wordMap(sel.prefix + sel.exact + sel.suffix);
+    const source = held ? was : sel.prefix + sel.exact + sel.suffix;
+    const old = held ? then : wordMap(source);
     const start = held ? sel.start : sel.prefix.length;
     const end = start + sel.exact.length;
     const [first, last] = [sourceIndex(old.map, start), sourceIndex(old.map, end)];
-    if (first === last) return null; // formulas or pictures alone: no words to go by
+    if (first === last) return undefined; // formulas or pictures alone: no words to go by
     const words = old.words.slice(first, last);
     const before = old.words.slice(Math.max(0, first - WORD_CONTEXT), first);
     const after = old.words.slice(last, last + WORD_CONTEXT);
@@ -143,11 +144,10 @@ export function wordAnchor(text: string, was: string): (sel: Selector) => Anchor
         const r = similarity(after, now.words.slice(i + words.length, i + words.length + after.length));
         // Between copies whose surroundings agree alike, the one as far through the text as it was.
         const far = held ? Math.abs(i / now.words.length - first / old.words.length) : 0;
-        const told = (side: string, agrees: number) => (words.length + side.length < WORD_EVIDENCE ? 0 : agrees);
-        return { i, side: Math.max(told(before, l), told(after, r)), score: 20 * (l + r) - 2 * far + (same(i) ? 100 : 0) };
+        return { i, side: Math.max(l, r), score: 20 * (l + r) - 2 * far + (same(i) ? 100 : 0) };
       })
       .sort((a, b) => b.score - a.score)[0];
-    if (!best) return null;
+    if (!best) return undefined;
     const at = now.map[best.i]!;
     const verbatim = at - (old.map[first]! - start);
     if (text.startsWith(sel.exact, verbatim)) return { start: verbatim, end: verbatim + sel.exact.length, method: "exact" };
@@ -161,11 +161,22 @@ export function wordAnchor(text: string, was: string): (sel: Selector) => Anchor
     const trail = objects(old, old.map[last - 1]!, end).length;
     const left = lead ? objects(now, now.map[best.i - 1] ?? 0, at).slice(-lead)[0] : undefined;
     const right = objects(now, stop, now.map[best.i + words.length] ?? text.length).slice(0, trail).at(-1);
-    return { start: left?.start ?? at, end: right?.end ?? now.end(stop), method: "fuzzy" };
+    const span = { start: left?.start ?? at, end: right?.end ?? now.end(stop) };
+    // Nor is the heading or the text above it, unchanged, enough: his line has to read as it did on both sides of the
+    // passage, or on one that says much, with the passage's own formulas still in it ("The $$x$$ is" → "The end is").
+    const beside = (map: WordMap, body: string, a: number, b: number) => [
+      map.words.slice(sourceIndex(map.map, body.lastIndexOf("\n", a - 1) + 1), sourceIndex(map.map, a)).slice(-WORD_CONTEXT),
+      map.words.slice(sourceIndex(map.map, b), sourceIndex(map.map, `${body}\n`.indexOf("\n", b))).slice(0, WORD_CONTEXT),
+    ] as const;
+    const [b, a] = beside(old, source, start, end), [nb, na] = beside(now, text, span.start, span.end);
+    const agrees = [b ? similarity(b, nb.slice(-b.length)) : +!nb, a ? similarity(a, na.slice(0, a.length)) : +!na].map((s) => s >= MIN_FUZZY_CONTEXT);
+    const whole = objects(now, span.start, span.end).length === objects(old, start, end).length;
+    if (words.length < SURE_FUZZY_LENGTH && !agrees.every(Boolean) && !(whole && [b, a].some((side, k) => agrees[k] && side.length >= WORD_EVIDENCE))) return null;
+    return { ...span, method: "fuzzy" };
   };
 }
 
-export function anchor(text: string, sel: Selector, byWords?: (sel: Selector) => Anchor | null): Anchor | null {
+export function anchor(text: string, sel: Selector, byWords?: (sel: Selector) => Anchor | null | undefined): Anchor | null {
   if (!sel.exact) return null;
   const atOld = text.slice(sel.start, sel.end) === sel.exact;
   // The quote and its context where they were: nothing elsewhere can match better.
@@ -176,7 +187,7 @@ export function anchor(text: string, sel: Selector, byWords?: (sel: Selector) =>
   const at = byWords && line !== sel.exact ? text.indexOf(line) : -1;
   if (at >= 0 && text.indexOf(line, at + 1) < 0) return { start: at + sel.prefix.length, end: at + sel.prefix.length + sel.exact.length, method: "exact" };
   const moved = byWords?.(sel);
-  if (moved) return moved;
+  if (moved !== undefined) return moved;
 
   // A quote found more than once goes to the copy whose context matches best; the old offset only
   // breaks a tie (contextScore's position term), so a reworded copy left there doesn't keep it.

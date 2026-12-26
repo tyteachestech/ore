@@ -229,4 +229,22 @@ describe("anchoring", () => {
       expect(better.slice(hit.start, hit.end)).toBe("The $$\\bar{x}$$");
     }
   });
+
+  // A second review of #963: the heading above, which didn't change, moved "The $$x$$" onto "The" and other formulas.
+  test("by its words: a short line keeps its passage when its formula is written anew, and an unchanged heading or sentence above is no reason to take other words", () => {
+    const long = "# Identifying large samples\n\n";
+    const lasting = "Every sample here was drawn by hand from the same harbour.";
+    const first = "The $$x$$ is always positive for large sample sizes when the curves meet.";
+    for (const [was, now, quote, want] of [
+      ["# Speed\n\nSpeed $$v$$ in meters per sec.\n", "# Speed\n\nSpeed $$\\vec{v}$$ in meters per sec.\n", "Speed $$v$$", "Speed $$\\vec{v}$$"],
+      ["- Area $$A$$\n- Volume $$V$$\n- Mass $$m$$\n", "- Area $$A_0$$\n- Volume $$V_0$$\n- Mass $$m_0$$\n", "Volume $$V$$", "Volume $$V_0$$"],
+      [`${long}${first}`, `${long}The conclusion is easy to see.`, "The $$x$$", null],
+      [`${long}${first}`, `${long}The $$y$$ says something else about the matter.`, "The $$x$$", null],
+      [`${lasting}\n\n${first}`, `${lasting}\n\nThe conclusion is easy to see.`, "The $$x$$", null],
+      [`${lasting} ${first}`, `${lasting} The conclusion is easy to see.`, "The $$x$$", null],
+    ] as const) {
+      const hit = anchor(now, selectorFor(was, quote), wordAnchor(now, was));
+      expect(hit && now.slice(hit.start, hit.end)).toBe(want);
+    }
+  });
 });
