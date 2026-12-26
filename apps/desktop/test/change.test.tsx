@@ -288,3 +288,30 @@ test("a long step's toast: a quieter line under its words and the bar under both
   expect(document.querySelector(".toast .toast-detail")).toBeNull();
   expect(said()).toEqual(["Added 12 lessons"]);
 });
+
+test("a toast given new words while it sinks away stays up with them", async () => {
+  // The fade's end is held here, so the new words land inside it.
+  const fades: { end: () => void }[] = [];
+  const proto = w.HTMLElement.prototype as unknown as { animate?: unknown };
+  const was = proto.animate;
+  proto.animate = () => {
+    const fade = { onfinish: null as null | (() => void), cancel() { fade.onfinish = null; }, end: () => fade.onfinish?.() };
+    fades.push(fade);
+    return fade;
+  };
+  const realTimeout = window.setTimeout;
+  const due: (() => void)[] = [];
+  (window as unknown as { setTimeout: unknown }).setTimeout = (fn: () => void) => due.push(fn);
+  try {
+    const toasts = await mount();
+    await act(async () => void toasts.notify("Archived", "info", async () => {}, async () => {}));
+    await act(async () => due.at(-1)!());
+    expect(fades.length).toBe(1);
+    await act(async () => void (await toasts.undo()));
+    await act(async () => fades[0]!.end());
+    expect(document.querySelector(".toast")?.textContent).toContain("Archived");
+  } finally {
+    proto.animate = was;
+    (window as unknown as { setTimeout: unknown }).setTimeout = realTimeout;
+  }
+});
