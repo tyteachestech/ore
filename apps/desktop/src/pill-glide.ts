@@ -1,3 +1,5 @@
+import { motionMs } from "./glide";
+
 /** The pill of a segmented control glides from the old choice to the new one when he clicks (D306),
  *  as Linear's and Raycast's segmented controls do. Only for a click: a key press, or a change made elsewhere,
  *  lands at once (keys never animate, D185). A ghost of the pill moves; the real one shows once it lands. */
@@ -36,7 +38,7 @@ function glide(group: Element, was: { on: Element; rect: DOMRect }) {
       { left: left(was.rect), width: `${was.rect.width}px` },
       { left: left(end), width: `${end.width}px` },
     ],
-    { duration: parseFloat(css("--t-2")) || 150, easing: css("--ease-in-out") || "ease-in-out" },
+    { duration: motionMs("--t-2", 150), easing: css("--ease-in-out") || "ease-in-out" },
   );
   const done = () => {
     ghost.remove();

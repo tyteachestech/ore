@@ -253,13 +253,14 @@ const flight = singleFlight(async (): Promise<Result | null> => {
       current();
       return f();
     }), state);
-    // The files on disk first, then the state that says they came: never a state ahead of the folder.
-    const save = async () => {
+    // The files on disk first, then the state that says they came: never a state ahead of the folder. In its turn, or
+    // a file that came in while the save ran would stop it.
+    const save = () => turn(async () => {
       if (!active()) return;
       await saveToDisk();
       current();
       localStorage.setItem(STATE, JSON.stringify({ ...state, owner }));
-    };
+    });
     let complete = false;
     const progress = async (done: number, of: number) => {
       current();
@@ -272,8 +273,9 @@ const flight = singleFlight(async (): Promise<Result | null> => {
         r = await sync({ keys, remote: httpRemote("https://sync", "", request, pushDevice()?.device), files, state, checkpoint: save, progress });
       } catch (e) {
         // A different code tried offline, or refused by the library, must not replace a
-        // paused device’s last good history with an untouched cursor.
-        if (saved || state.seq) await save();
+        // paused device’s last good history with an untouched cursor. Files the server took count
+        // too: another device's write in between leaves the cursor where it was.
+        if (saved || state.seq || Object.keys(state.files).length) await save();
         throw e;
       }
       await save();
