@@ -24,7 +24,10 @@ journey("one passage: removing its question and then its try preserves the other
   await until("the try is gone", async () => !(await has("tries")));
   if (!(await has("questions"))) throw new Error("Removing the try deleted its question");
   await page.keyboard.press("Meta+z");
+  // The file, not the row: on a slow machine the row has not left yet, and its undo is still to be written.
+  await until("Undo restores the three marks", async () => {
+    const { annotations } = await ore("show", src.id, "--annotations") as { annotations: { id: string; marks: string[] }[] };
+    return annotations.find((a) => a.id === id)?.marks.join() === "card,question,apply";
+  });
   await row.waitFor();
-  const { annotations } = await ore("show", src.id, "--annotations") as { annotations: { id: string; marks: string[] }[] };
-  if (annotations.find((a) => a.id === id)?.marks.join() !== "card,question,apply") throw new Error("Undo failed to restore the three marks");
 });
