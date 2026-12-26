@@ -700,6 +700,19 @@ journey("Open in source on an exercise from a recording puts the player at the p
     await page.getByRole("menuitem", { name: "Review this source" }).click();
     await page.locator(".review-q").waitFor();
     await reveal(page);
+    // Esc as the page jumps to the passage, before the next frame: the Reader is gone when that frame comes, and it
+    // must not look for its page then (a page error fails the run, F-new-frame-after-close).
+    await page.evaluate(() => {
+      const { scrollTo } = Element.prototype;
+      Element.prototype.scrollTo = function (this: Element, ...to: []) {
+        scrollTo.apply(this, to);
+        if (!this.matches(".reader-scroll")) return;
+        Element.prototype.scrollTo = scrollTo;
+        queueMicrotask(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      };
+    });
+    await page.getByRole("button", { name: /Open in source/ }).click();
+    await page.locator(".review-q").waitFor();
     await page.getByRole("button", { name: /Open in source/ }).click();
     await page.locator(".doc-head").waitFor();
     await until("the player is at the passage's moment", async () => /^0:1\d/.test((await player.locator(".time").innerText()).trim()), 6000);
