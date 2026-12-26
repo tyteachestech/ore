@@ -11,7 +11,7 @@ async function phone(scenario: string) {
     let accepts = true, full = false, onKey;
     const { recoveryCode, keysFrom, fileId, seal } = await import("../../packages/core/src/sync/crypto.ts");
     const raw = new Uint8Array(32);
-    let remote, code = recoveryCode(raw);
+    let remote, applying, code = recoveryCode(raw);
     const invoke = async (cmd, args, opts) => {
       if (cmd === "sync_key") return code;
       if (cmd === "sync_call") {
@@ -21,6 +21,7 @@ async function phone(scenario: string) {
       }
       if (cmd === "library_scan") return { files: [], waiting: [] };
       if (cmd === "library_apply") {
+        await applying;
         if (full) throw new Error("out of space");
         calls.push(args.ops[0][1]);
         return [];
@@ -976,6 +977,67 @@ for (const queued of [true, false]) test(`a note written during a failed phone s
     held: [false, true], busy: true, deferred: true, pending: 0, inbox: false,
     doc: "document", original: [1,0,255], note: "my note",
   });
+});
+
+test("F-new-long-push-forgotten: on the iPhone, a file that comes in during the ten-second save doesn't stop it", async () => {
+  const out = await phone(`
+    const keys = await keysFrom(raw);
+    const note = "skills/one/notes.md", head = new Map(), blobs = new Map();
+    let seq = 0;
+    const take = (id, body) => {
+      const entry = { id, seq: ++seq, version: (head.get(id)?.version ?? 0) + 1, blob: "b" + seq, size: body.length };
+      blobs.set(entry.blob, new Uint8Array(body)), head.set(id, entry);
+      return entry;
+    };
+    const other = async (path, words) => { const id = await fileId(keys, path); take(id, await seal(keys, id, path, new TextEncoder().encode(words))); };
+    // The phone's own queue (core.ts, exclusive): one piece of file work at a time.
+    let line = Promise.resolve();
+    const synced = (from = syncNow) => from("/lib", f => (line = line.then(f, f)));
+    // Ten seconds pass when the test says so.
+    const wait = globalThis.setTimeout;
+    let tenSeconds;
+    globalThis.setTimeout = (f, ms, ...rest) => (ms === 10000 ? (tenSeconds = f, 1) : wait(f, ms, ...rest));
+    let onBlob = () => {}, onPut = async () => {};
+    remote = async (path, method, body) => {
+      const url = new URL("https://x" + path), id = url.pathname.split("/").pop();
+      if (url.pathname.startsWith("/sync/blobs/")) return (await onBlob(id)) ?? blobs.get(id);
+      if (method === "GET") return Response.json({ seq, log: "L", entries: [...head.values()].filter(e => e.seq > Number(url.searchParams.get("since"))).sort((a, b) => a.seq - b.seq) });
+      await onPut();
+      const was = head.get(id);
+      return (was?.version ?? 0) === Number(url.searchParams.get("base")) ? Response.json({ entry: take(id, body) }) : Response.json({ current: was }, { status: 409 });
+    };
+    store.delete("ore.sync-state");
+    for (const [path, words] of [["skills.yaml", "skills: []\\n"], [note, "Notes\\n"], ["skills/two/notes.md", "two"]]) writeFileSync("/lib/" + path, words);
+    await synced();
+    // Two edits here. The Mac wins the second, with three more files, so the phone reads the log again.
+    writeFileSync("/lib/" + note, "Notes\\nOne\\n");
+    writeFileSync("/lib/skills/two/notes.md", "two here");
+    let puts = 0;
+    onPut = async () => { if (++puts === 2) for (const path of ["skills/two/notes.md", "skills/a.md", "skills/b.md", "skills/c.md"]) await other(path, "from the Mac"); };
+    const first = seq + 3, stalled = Promise.withResolvers();
+    onBlob = async (blob) => {
+      const n = Number(blob.slice(1));
+      if (n === first + 1) {
+        // The first new file is written and the ten-second save is putting it on disk when the second arrives.
+        const slow = Promise.withResolvers();
+        applying = slow.promise;
+        void tenSeconds();
+        wait(() => (applying = undefined, slow.resolve()), 50);
+        await new Promise(r => wait(r, 5));
+      }
+      if (n === first + 2) return stalled.resolve(), new Promise(() => {});
+    };
+    void synced();
+    await stalled.promise;
+    await new Promise(r => wait(r, 80));
+    // The app is closed there and opened again, after one more line.
+    onBlob = () => {}, onPut = async () => {};
+    writeFileSync("/lib/" + note, readFileSync("/lib/" + note, "utf8") + "Two\\n");
+    await synced((await import("./src/phone/sync.ts?opened-again")).syncNow);
+    console.log(JSON.stringify(readFileSync("/lib/" + note, "utf8")));
+    process.exit(0);
+  `);
+  expect(out).toBe("Notes\nOne\nTwo\n");
 });
 
 test("F-new-phone-new-code-cut-off: the first sync with a new code, cut off part way, remembers what the server took, so a file deleted next stays deleted", async () => {

@@ -248,14 +248,15 @@ export async function sync(device: Device): Promise<Result> {
     const listed = new Set(await device.files.list());
     if ((known.some((f) => f.path === SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => listed.has(f.path)))) throw new Error(LIBRARY_GONE);
   }
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined, over = false;
   const saveSoon = () => {
-    timer ??= setTimeout(async () => {
+    if (!over) timer ??= setTimeout(async () => {
       timer = undefined;
       try {
         await device.checkpoint?.();
       } catch {
-        // The save at the end of the sync says why.
+        // Tried again; the save at the end of the sync says why.
+        saveSoon();
       }
     }, SAVE_AFTER);
   };
@@ -270,6 +271,7 @@ export async function sync(device: Device): Promise<Result> {
       if (round === ROUNDS - 1) result.pending = true;
     }
   } finally {
+    over = true;
     clearTimeout(timer);
   }
   // Show one actionable path at a time, alongside any server refusal.
