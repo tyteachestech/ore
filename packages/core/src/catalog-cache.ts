@@ -186,8 +186,9 @@ function readCatalog<T>(lib: Library, read: (db: Database) => T): T | undefined 
   try {
     db = new Database(paths.index(lib), { readonly: true });
     // A writer never blocks this read (WAL). What does is an `ore` process closing the index last, which locks it
-    // for a few milliseconds to checkpoint: never waiting turned that into "no saved list" (F2237).
-    db.exec("pragma busy_timeout = 500");
+    // to checkpoint, a few milliseconds or on a slow disk over half a second: not waiting it out turned that into
+    // "no saved list" (F2237). The full read runs beside this one, so waiting holds nothing up.
+    db.exec("pragma busy_timeout = 5000");
     return read(db);
   } catch { return; }
   finally { db?.close(); }

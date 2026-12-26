@@ -893,13 +893,13 @@ export function snippet(text: string, query: string): ReactNode {
 /** A line's `$$` formulas as `Formulas` draws them, `tex` putting right what is inside (it takes the search's brackets
  *  off a match). One the line's edge cuts has half its TeX, so it goes, or stays as words when it holds the match: at
  *  the end when the last `$$` stays open, at the start when words follow the first and either one is left over or what
- *  stands before it reads as cut TeX. */
+ *  stands before it reads as cut TeX, or a space or a stop at their edge says they are the prose between two formulas. */
 function wholeFormulasIn(text: string, tex: (s: string) => string): string {
   const parts = text.split("$$");
   const words = (s: string) => /\p{L}{2}.* .*\p{L}{2}/su.test(s);
   const left = (s: string) => (tex(s) === s ? "…" : s);
   const [before, after] = parts as [string, string?];
-  if (after && !after.includes("\\") && words(after) && (parts.length % 2 === 0 || (before.startsWith("…") && (/[\\{}^]/.test(before) || !words(before))))) parts.splice(0, 2, left(before) + after);
+  if (after && !after.includes("\\") && words(after) && (parts.length % 2 === 0 || (before.startsWith("…") && (/[\\{}^]/.test(before) || !words(before) || /^[.,;:)]*\s|\s$/.test(after))))) parts.splice(0, 2, left(before) + after);
   if (parts.length % 2 === 0) parts.splice(-2, 2, parts.at(-2) + left(parts.at(-1)!));
   return parts.map((s, i) => (i % 2 ? `\u0002${tex(s)}\u0003` : s)).join("");
 }

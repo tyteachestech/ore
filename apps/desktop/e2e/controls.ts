@@ -234,7 +234,7 @@ export function sweep(phone: boolean) {
       // F2217): a finding only if it is still faint once any fade has had time to end, as `stillCut` waits.
       if (low && low.o < 1) {
         if (!dim.has(el)) dim.set(el, later(400).then(() => {
-          const again = el.isConnected && el.getClientRects().length ? faint(el) : null;
+          const again = el.isConnected && el.getClientRects().length && opacity(el) >= 0.05 ? faint(el) : null; // a fade out has gone
           if (again) add("low contrast", el, again.why);
         }));
       } else if (low) add("low contrast", el, low.why);

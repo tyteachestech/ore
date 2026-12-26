@@ -33,6 +33,11 @@ describe("highlight popup place (D112)", () => {
     expect(popupPlace(line(-200), line(900), view, 80, { x: 300, y: -300 }).y).toBe(0);
     expect(popupPlace(line(-200), line(900), { top: 100, bottom: 160 }, 80, { x: 300, y: 130 }).y).toBe(100);
   });
+  test("a passage that nearly fills the view: in view over it, never past the foot", () => {
+    const at = { top: 52, bottom: 700 };
+    expect(popupPlace(line(192), line(662), at, 120, {})).toMatchObject({ y: 566, below: true });
+    expect(popupPlace(line(150), line(600), at, 120, { x: 300, y: 300 })).toMatchObject({ y: 314, below: true });
+  });
   test("no pointer (keyboard, margin mark): centred under the last line", () => {
     expect(popupPlace(line(300), line(356, 100, 200), view, 80)).toEqual({ y: 394, x: 200, below: true });
   });

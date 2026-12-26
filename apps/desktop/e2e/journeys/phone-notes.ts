@@ -89,12 +89,14 @@ journey("phone: a long question on a skill page takes two lines before it cuts (
 journey("phone: a highlight's note being typed is still there after the app is quit with it open (F76)", async (page) => {
   // The note saved only when the popup closed: iOS quitting the app with it open lost what he typed.
   await phoneSource(page, TESTING);
+  // He has read a little way in: his place is that, not the passage he looks up from Collected.
+  for (const top of [500, 440]) await page.locator(".reader-scroll").evaluate((el, top) => el.scrollTo(0, top), top);
   await tap(page, page.locator(".phone-tools .collected-chip"));
   await tap(page, page.locator("aside.mynotes button").filter({ hasText: "after one week" }));
   const field = page.locator(".popup .field");
   await field.waitFor();
   await field.fill("A note typed on the bus, then the app was quit.");
-  // His place is kept a moment after the jump to the note; a quit before that reopens at the top.
+  // His place is kept a moment after he scrolls; a quit before that reopens at the top.
   await until("his place is kept", () => page.evaluate(() => Object.keys(localStorage).some((k) => /scroll/i.test(k) && Number(localStorage.getItem(k)) > 0)));
   await page.reload();
   await phoneReaderReady(page);

@@ -445,7 +445,7 @@ journey("tutor streaming: the reply shows as it is written (markers wait for the
     if (!body.includes('"tutor",')) return route.fallback();
     id = (JSON.parse(body).args as string[]).find((a) => a.startsWith("--stream="))!.slice(9);
     await held;
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Spacing beats cramming over a week.", citations: [], general: true, searched: true, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@5" } }) });
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Spacing beats cramming over a week, a month and a whole year.", citations: [], general: true, searched: true, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@5" } }) });
   });
   try {
     await page.keyboard.press("Meta+j");
@@ -473,8 +473,8 @@ journey("tutor streaming: the reply shows as it is written (markers wait for the
       new MutationObserver(() => seen.push(box.textContent!.length)).observe(box, { subtree: true, childList: true, characterData: true });
     });
     release();
-    await tutor.getByText("Spacing beats cramming over a week.").waitFor();
-    const typed = new Set((await page.evaluate(() => (window as any).__typed as number[])).filter((n) => n > "Spacing beats".length && n < "Spacing beats cramming over a week.".length));
+    await tutor.getByText("Spacing beats cramming over a week, a month and a whole year.").waitFor();
+    const typed = new Set((await page.evaluate(() => (window as any).__typed as number[])).filter((n) => n > "Spacing beats".length && n < "Spacing beats cramming over a week, a month and a whole year.".length));
     if (typed.size < 5) throw new Error(`the rest of the reply landed in ${typed.size + 1} steps, not typed in`);
   } finally {
     release();

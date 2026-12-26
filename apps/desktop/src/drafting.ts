@@ -26,25 +26,26 @@ type Sources = Map<string, string>;
 /** Sources whose exercises failed to draft: one toast says them all (the latest reason), and its Try again drafts
  *  them all, so a second failure never hides the first one's way back. */
 const undrafted: Sources = new Map();
+let reason = "";
 const named = (titles: string[]) => (titles.length === 1 ? `xercises for “${titles[0]}”` : `xercises for ${titles.length} sources`);
-function sayUndrafted(these: Sources, why: string, ore: Ore, notify: Notify) {
-  notify(`E${named([...these.values()])} weren’t drafted: ${why}`, "error", undefined, undefined, () => void redraft(these, ore, notify), true, "drafting");
+function sayUndrafted(ore: Ore, notify: Notify) {
+  notify(`E${named([...undrafted.values()])} weren’t drafted: ${reason}`, "error", undefined, undefined, () => void redraft([...undrafted], ore, notify), true, "drafting");
 }
 // He asked for this one, so it shows while it runs and says when it's done (rehearsal 2026-11-15); a
 // failure takes the same slot with its own Try again. One run at a time: a week's failures are a lot of AI at once.
-async function redraft(these: Sources, ore: Ore, notify: Notify) {
-  const runs = [...these];
+async function redraft(runs: [id: string, title: string][], ore: Ore, notify: Notify) {
   const what = named(runs.map(([, title]) => title));
-  these.clear();
+  for (const [id] of runs) undrafted.delete(id);
   notify(`Drafting e${what}…`, "progress", undefined, undefined, undefined, false, "drafting");
-  let some = false, why = "";
+  let some = false;
   let last: Promise<unknown> = Promise.resolve();
   for (const [id, title] of runs)
-    last = drafting(id, last.then(() => draft(id, title, ore, notify)).then((drafted) => void (some ||= drafted), (e) => void (these.set(id, title), (why = errorText(e)))));
+    last = drafting(id, last.then(() => draft(id, title, ore, notify)).then((drafted) => void (some ||= drafted), (e) => void (undrafted.set(id, title), (reason = errorText(e)))));
   await last;
-  if (why) sayUndrafted(these, why, ore, notify);
+  // What else failed is said again: this run took its toast.
+  if (undrafted.size) sayUndrafted(ore, notify);
   // Only what was drafted is called drafted: a run that had nothing to draft from says so itself, in this slot.
-  else if (some && !these.size) notify(`E${what} drafted.`, "info", undefined, undefined, undefined, false, "drafting");
+  else if (some) notify(`E${what} drafted.`, "info", undefined, undefined, undefined, false, "drafting");
 }
 
 /** One source's run: whether it had something to draft from (or was rightly skipped). What it says waits for `back`. */
@@ -65,12 +66,13 @@ async function draft(id: string, title: string, ore: Ore, notify: Notify, back: 
 export function draftExercises(id: string, title: string, ore: Ore, notify: Notify, back: Promise<unknown> = Promise.resolve()): Promise<unknown> {
   return drafting(id, draft(id, title, ore, notify, back)).catch((e) => {
     undrafted.set(id, title);
-    void back.then(() => sayUndrafted(undrafted, errorText(e), ore, notify));
+    reason = errorText(e);
+    void back.then(() => sayUndrafted(ore, notify));
   });
 }
 
 /** Review this source on a finished one with no exercises (real-use round 12): this one alone. */
-export const draftAgain = (id: string, title: string, ore: Ore, notify: Notify) => void redraft(new Map([[id, title]]), ore, notify);
+export const draftAgain = (id: string, title: string, ore: Ore, notify: Notify) => void redraft([[id, title]], ore, notify);
 
 /** The failure's toast lasts only until Ore closes, and the day's catch-up fails with no window to say it in: as Ore
  *  opens, the finished sources whose exercises are still missing say why, or he takes their key points as being
@@ -82,5 +84,7 @@ export function tellUndrafted(items: Pick<Item, "id" | "title" | "undrafted">[],
   const news = failed.filter((i) => !said.includes(key(i)));
   save("ore.undrafted", failed.map(key).join("\n"));
   for (const { id, title } of news) undrafted.set(id, title);
-  if (news.length) sayUndrafted(undrafted, errorText(news.at(-1)!.undrafted), ore, notify);
+  if (!news.length) return;
+  reason = errorText(news.at(-1)!.undrafted);
+  sayUndrafted(ore, notify);
 }

@@ -5,9 +5,8 @@ type Box = { top: number; bottom: number; left: number; width: number };
 /** Where the highlight popup opens, in window coordinates (D112), as Hypothesis's adder does: where the
  *  selection ended. Under the last line, centred on where the mouse let go, so the types are a short move
  *  away; above the first line after an upward drag. It never covers the passage: with no room on that
- *  side it goes to the other side, and with none on either under it, for him to scroll to. Only a passage that
- *  no scrolling would show with it has it over it: just under the pointer, or at the foot of the view when there
- *  is none. */
+ *  side it goes to the other side, and with none on either it goes over it, just under the pointer, or at
+ *  the foot of the view when there is none. A passage shorter than the popup would be hidden by it: then it goes under. */
 // Clear of the passage by more than the knobs of its dragged edges (Grab.tsx), which stand 9px off it.
 const GAP = 14;
 
@@ -16,7 +15,7 @@ export function popupPlace(first: Box, last: Box, view: { top: number; bottom: n
   const fitsBelow = last.bottom + room <= view.bottom;
   const fitsAbove = first.top - room >= view.top;
   const below = !fitsAbove || (!aim.up && fitsBelow);
-  const pinned = !fitsBelow && !fitsAbove && last.bottom - first.top > Math.max(height, view.bottom - view.top - room);
+  const pinned = !fitsBelow && !fitsAbove && last.bottom - first.top > height;
   const y = pinned ? Math.max(view.top, Math.min((aim.y ?? last.bottom) + GAP, view.bottom - height - GAP)) : below ? last.bottom + GAP : first.top - GAP;
   const near = below ? last : first;
   return { y, x: aim.x ?? near.left + near.width / 2, below };

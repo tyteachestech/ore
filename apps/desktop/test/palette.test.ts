@@ -123,6 +123,7 @@ test("a search snippet draws a formula, reads a table's cells and leaves out Mar
   expect(seen("…kill -9 $$ then run the [test] again in bash…")).toBe("… then run the [test] again in bash…");
   // A formula made of plain words is a formula, and what holds the match stays, whichever side of the cut it is on.
   expect(seen("How does [recall] differ from $$precision = TP / (TP + FP)$$ here?", "recall")).toBe("How does [recall] differ from ⟨precision = TP / (TP + FP)⟩ here?");
+  expect(seen("…precision = TP / (TP + FP)$$, and the [recall] of the model is $$TP / (TP…", "recall")).toBe("…, and the [recall] of the model is …");
   expect(seen("…how [recall] differs from $$precision = TP / (TP + F…", "recall")).toBe("…how [recall] differs from precision = TP / (TP + F…");
   expect(seen("…the area is $$[pi] r^{2} + \\frac{1…", "pi")).toBe("…the area is [pi] r^{2} + \\frac{1…");
   expect(seen("…What to do with [Tests] | 25 | | VI. Sums, Differences,…")).toBe("…What to do with [Tests] · 25 · VI. Sums, Differences,…");

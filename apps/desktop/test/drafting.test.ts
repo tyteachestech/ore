@@ -42,18 +42,24 @@ test("as Ore opens, finished sources whose exercises failed to draft say so, and
   expect(said).toEqual([]);
   tellUndrafted([item("a", "Codex took too long."), failed[2]!], ore, notify);
   expect(said).toEqual(["Exercises for “A” weren’t drafted: Codex took too long."]);
+  again();
+  await Bun.sleep(20);
 });
 
-test("Try again for one source drafts and names only that one, whatever else failed", async () => {
+test("Review this source drafts only that one, and what else failed is said again after it", async () => {
   const calls: string[] = [];
-  const ore = async (...args: string[]) => (calls.push(args[1]!), Promise.reject(new Error("Claude is signed out.")));
+  const ore = async (...args: string[]) => (calls.push(args[1]!), args[1] === "k" ? { item: "k", cards: [{}] } : Promise.reject(new Error("Claude is signed out.")));
+  draftAgain("k", "K", ore, notify);
+  await Bun.sleep(1);
+  expect(said.at(-1)).toBe("Exercises for “K” drafted.");
   await draftExercises("x", "X", ore, notify);
   draftAgain("k", "K", ore, notify);
   await Bun.sleep(1);
+  expect(calls).toEqual(["k", "x", "k"]);
+  expect(said.at(-1)).toBe("Exercises for “X” weren’t drafted: Claude is signed out.");
   again();
   await Bun.sleep(1);
-  expect(calls).toEqual(["x", "k", "k"]);
-  expect(said.at(-1)).toBe("Exercises for “K” weren’t drafted: Claude is signed out.");
+  expect(calls).toEqual(["k", "x", "k", "x"]);
 });
 
 test("exercises that land while Home stands open wake it, so its line counts them", async () => {
