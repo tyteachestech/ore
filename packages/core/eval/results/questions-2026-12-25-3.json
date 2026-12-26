@@ -1,0 +1,120 @@
+{
+  "eval": "questions",
+  "date": "2026-12-25T19:01:01.030Z",
+  "set": "62908c3e",
+  "prompt": "enrich@17",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "(no run succeeded)",
+      "prompt_version": "",
+      "judge": "opus",
+      "all": {
+        "passed": "0/0",
+        "rate": 0,
+        "ci95": [
+          0,
+          1
+        ]
+      },
+      "prequestions": {
+        "passed": "0/0",
+        "rate": 0,
+        "ci95": [
+          0,
+          1
+        ]
+      },
+      "cards": {
+        "passed": "0/0",
+        "rate": 0,
+        "ci95": [
+          0,
+          1
+        ]
+      },
+      "by_check": {},
+      "plan_failed": [],
+      "errors": 6,
+      "wall_s": 81.9,
+      "cost_usd": 0.22958009999999995,
+      "judge_cost_usd": 0,
+      "input_tokens": 164235,
+      "output_tokens": 3453,
+      "cases": [
+        {
+          "id": "notes-graveyard",
+          "questions": [],
+          "plan_failed": [],
+          "ms": 30260,
+          "usage": {
+            "input_tokens": 22310,
+            "output_tokens": 562,
+            "cost_usd": 0.018041500000000002
+          },
+          "error": "claude returned invalid enrich output twice: Ask one thing: \"According to Natarajan, why is it reasonable to delete old notes that aren't tied to a current project, and which notes does she say still belong in a searchable system?\" joins two questions. Keep the more central one; the other can be a key point only if the question asks for it."
+        },
+        {
+          "id": "sourdough",
+          "questions": [],
+          "plan_failed": [],
+          "ms": 41657,
+          "usage": {
+            "input_tokens": 22760,
+            "output_tokens": 592,
+            "cost_usd": 0.019771
+          },
+          "error": "claude returned invalid enrich output twice: Ask one thing: \"What happens to a fermenting dough's ability to hold gas if it is left far too long, and why?\" joins two questions. Keep the more central one; the other can be a key point only if the question asks for it."
+        },
+        {
+          "id": "feedback-talk",
+          "questions": [],
+          "plan_failed": [],
+          "ms": 38643,
+          "usage": {
+            "input_tokens": 22370,
+            "output_tokens": 504,
+            "cost_usd": 0.017424600000000002
+          },
+          "error": "claude returned invalid enrich output twice: Ask one thing: \"Before you share your own view of how a report's work went, what should you do first, and what does it gain you?\" joins two questions. Keep the more central one; the other can be a key point only if the question asks for it."
+        },
+        {
+          "id": "spaced-repetition-wiki",
+          "questions": [],
+          "plan_failed": [],
+          "ms": 46384,
+          "usage": {
+            "input_tokens": 39038,
+            "output_tokens": 584,
+            "cost_usd": 0.08506429999999998
+          },
+          "error": "claude returned invalid enrich output twice: Ask one thing: \"You're building a spaced-review quiz for your course's students. A student answers an item wrong. What should the quiz do next, and why?\" joins two questions. Keep the more central one; the other can be a key point only if the question asks for it."
+        },
+        {
+          "id": "python-classes",
+          "questions": [],
+          "plan_failed": [],
+          "ms": 43257,
+          "usage": {
+            "input_tokens": 35220,
+            "output_tokens": 704,
+            "cost_usd": 0.0711405
+          },
+          "error": "claude returned invalid enrich output twice: The key point \"Mentions that attribute lookup on the instance produces a method object bundling the instance and the function\" asks for an example the question doesn't ask for: widen the question to ask for one, or drop the point."
+        },
+        {
+          "id": "git-undo",
+          "questions": [],
+          "plan_failed": [],
+          "ms": 38800,
+          "usage": {
+            "input_tokens": 22537,
+            "output_tokens": 507,
+            "cost_usd": 0.0181382
+          },
+          "error": "claude returned invalid enrich output twice: Ask one thing: \"You checked out an old commit by hash to experiment and made new commits there. What should you do before switching away, and why?\" joins two questions. Keep the more central one; the other can be a key point only if the question asks for it."
+        }
+      ]
+    }
+  ]
+}
