@@ -50,6 +50,7 @@ export function useToast() {
   const [said, setSaid] = useState("");
   const list = useRef<Toast[]>([]);
   const timers = useRef(new Map<number, number>());
+  const sinking = useRef(new Map<number, Animation>());
   const held = useRef(false);
   const next = useRef(0);
   /** An undo or redo whose write failed: its toast turns into why, and the step stays where it was. */
@@ -69,12 +70,16 @@ export function useToast() {
     const el = document.querySelector<HTMLElement>(`.toast[data-id="${id}"]`);
     if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return drop(id);
     const away = el.animate({ opacity: 0, translate: "0 12px" }, { duration: motionMs("--t-2", 150), easing: "ease-out", fill: "forwards" });
-    away.onfinish = () => (held.current || list.current.find((t) => t.id === id)?.kind === "progress" ? away.cancel() : drop(id));
+    sinking.current.set(id, away);
+    away.onfinish = () => (sinking.current.delete(id), drop(id));
   }, [drop]);
   const arm = useCallback(
     (t: Toast, ms = life(t)) => {
       clearTimeout(timers.current.get(t.id));
       timers.current.delete(t.id);
+      // Held, or given new words, while it sank: it comes back up and its time starts over.
+      sinking.current.get(t.id)?.cancel();
+      sinking.current.delete(t.id);
       if (t.kind !== "progress" && !t.stay && !held.current) timers.current.set(t.id, window.setTimeout(() => sink(t.id), ms));
     },
     [sink],

@@ -5236,7 +5236,7 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
    from the keyboard it is there at once. The window's colour crosses from one skill's to the next. */
 :root:not(.phone) :is(.review, .main > :is(.home, .skill-page, .list, .reader)) { transition: opacity var(--t-2) var(--ease-out); }
 @starting-style { :root:not([data-keys], .phone) :is(.review, .main > :is(.home, .skill-page, .list, .reader)) { opacity: 0.3; } }
-:root:not(.phone), :root:not(.phone) :is(body, .sidebar, .sidebar::before) { transition: background-color var(--t-4) var(--ease-out); }
+:root:not(.phone), :root:not(.phone) :is(body, .sidebar), :root:not(.phone) .sidebar::before { transition: background-color var(--t-4) var(--ease-out); }
 /* What a caret opens comes down from under its heading. */
 :is(.preq-body, .front-body) { transition: opacity var(--t-3) var(--ease-out), transform var(--t-3) var(--ease-out); }
 @starting-style { :root:not([data-keys]) :is(.preq-body, .front-body) { opacity: 0; transform: translateY(-6px); } }

@@ -719,7 +719,7 @@ journey("undo that fails, quiet step: a rename's failed ⌘Z stays on the histor
 });
 
 journey("a side pane sliding shut never holds up the next press or key, and leaves nothing behind (D-new-everyday-motion)", async (page) => {
-  await page.addStyleTag({ content: ":root { --t-4: 3000ms !important; }" });
+  await page.addStyleTag({ content: ":root { --t-4: 3s !important; }" });
   const moving = () => page.locator("[data-leaving]").count();
   const hide = page.getByRole("button", { name: "Hide sidebar" });
   await hide.click();
@@ -728,6 +728,12 @@ journey("a side pane sliding shut never holds up the next press or key, and leav
   await page.getByLabel("Link, file path or text").waitFor();
   if (!(await moving())) throw new Error("the slide was over before the press landed, so this checks nothing");
   await page.keyboard.press("Escape");
+  // Resting on the button floats the sidebar out; the click docks it where it already is, never from off screen again.
+  await page.getByRole("button", { name: "Show sidebar" }).hover();
+  await page.locator(".sidebar.peek").waitFor();
+  await page.getByRole("button", { name: "Show sidebar" }).click();
+  await page.locator(".app > .sidebar:not(.peek, [data-leaving], [hidden])").waitFor();
+  if ((await page.locator(".app > .sidebar:not([data-leaving])").boundingBox())!.x < 0) throw new Error("the floated sidebar slid in again from off screen");
   // Closed with the pointer, then ⌘J in the same moment: the key opens the tutor again, not a second close.
   await page.locator(".tutor-bubble").click();
   await page.locator(".app > .tutor").waitFor();

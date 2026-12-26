@@ -31,6 +31,8 @@ export function morph(change: () => void) {
   const page = card();
   const was = page?.getBoundingClientRect();
   const open = new Map([...document.querySelectorAll<HTMLElement>(PANES)].map((el) => [el, { box: el.getBoundingClientRect(), home: el.parentElement!, picture: pictureOf(el) }]));
+  /** Floated out by the pointer, the sidebar is already in view where it docks. */
+  const floated = !!document.querySelector(".app > .sidebar.peek");
   flushSync(change);
   root.dataset.morph = "";
 
@@ -43,7 +45,7 @@ export function morph(change: () => void) {
     el.matches(".float") ? { opacity: 0, transform: "scale(0.96)", transformOrigin: "100% 100%" } : { transform: `translateX(${el.matches(".sidebar") ? -box.right : innerWidth - box.left}px)` };
   const rest: Keyframe = { opacity: 1, transform: "none" };
 
-  for (const el of now) if (!open.has(el)) moves.push(el.animate([away(el, el.getBoundingClientRect()), rest], timing));
+  for (const el of now) if (!open.has(el) && !(floated && el.matches(".sidebar"))) moves.push(el.animate([away(el, el.getBoundingClientRect()), rest], timing));
   for (const [el, { box, home, picture }] of open) {
     if (now.has(el)) continue;
     home.append(picture.el);
