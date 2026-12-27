@@ -3805,9 +3805,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!document.activeElement || document.activeElement === document.body || document.activeElement.closest(".comeback")) scrollRef.current?.focus({ preventScroll: true });
     setComeback(null);
   };
-  // He went off through the source: the way back takes its place.
-  useEffect(() => void (comeback && backTo && endComeback()), [backTo]); // eslint-disable-line react-hooks/exhaustive-deps
-  const comebackShown = !!comeback && !PHONE && ready && !closedBook && !listen && !away;
+  // The way back takes its place in the same render, before the effect forgets the question.
+  useEffect(() => void (comeback && backTo && endComeback()), [backTo, comeback]); // eslint-disable-line react-hooks/exhaustive-deps
+  const comebackShown = !!comeback && !backTo && !PHONE && ready && !closedBook && !listen && !away;
   const chipShown = !!backTo && !closedBook && !listen && !words && !(PHONE && panelShown);
   // The toasts stand above the chip: told to them (Toast.tsx), who move only while a toast shows.
   useEffect(() => {

@@ -1770,9 +1770,21 @@ journey("coming back after a week: the question stands at the window's foot at t
     if (!(await box.count())) throw new Error("the question went as the source opened");
     await page.keyboard.press("Escape");
     await comeBack(0.3);
-    await scroll.evaluate((el) => (el.scrollTop += el.clientHeight * 5));
-    await page.getByRole("button", { name: "Back to where you were" }).waitFor();
-    if (await box.count()) throw new Error("the question is still there beside the way back");
+    // Check the first frame with a way back, even when both are on screen for just one render.
+    await scroll.evaluate((el) => {
+      new MutationObserver((_, o) => {
+        if (!el.querySelector(".way-back")) return;
+        o.disconnect();
+        if (el.querySelector(".comeback")) el.dataset.overlap = "yes";
+      }).observe(el, { subtree: true, childList: true });
+      el.scrollTop += el.clientHeight * 5;
+    });
+    const back = page.getByRole("button", { name: "Back to where you were" });
+    await back.waitFor();
+    if (await scroll.getAttribute("data-overlap") || await box.count()) throw new Error("the question is still there beside the way back");
+    await back.click();
+    await back.waitFor({ state: "detached" });
+    if (await box.count()) throw new Error("going back brought the question back too");
   } finally {
     await page.unroute(path);
     await settled(page);
