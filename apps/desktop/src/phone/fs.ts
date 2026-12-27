@@ -251,6 +251,9 @@ const sent = new Set<string>();
  *  flush has taken it, or a retry would put back an older write over a newer one that went through. */
 const sentBy = new Map<string, number>();
 let flushes = 0;
+/** What a failed save left in `unsent`. A save already waiting behind it takes these first: a folder's delete tried
+ *  again after a note was written into that folder would take the note with it. */
+const retries = new Set<string>();
 // The shell can lose an entire subtree, including names we have never seen on this launch.
 // Keep the readable pages. Neither a missing entry nor a stale one can authorize a write.
 let blocked: string[] = [];
@@ -281,6 +284,7 @@ function queue(p: string, op: Op) {
   // The newest write of a path goes to the end of the line. Left in an older write's place, a file put back after
   // its folder's delete was sent before that delete, and the folder lost it.
   unsent.delete(rel(p));
+  retries.delete(rel(p));
   unsent.set(rel(p), op);
   writes++;
   timer ??= setTimeout(flush, 0);
@@ -293,14 +297,20 @@ export function flush(): Promise<void> {
   clearTimeout(timer);
   timer = undefined;
   if (publishing && unsent.size) return publishing.then((saved) => saved ? flush() : undefined);
-  const ops = [...unsent].filter(([r, op]) => op !== null || known.has(r) || sent.has(r));
+  let ops = [...unsent].filter(([r, op]) => op !== null || known.has(r) || sent.has(r));
   unsent.clear();
+  retries.clear();
   if (!ops.length || !disk) return sending;
   inFlight += ops.length;
   const n = ++flushes;
   for (const [r] of ops) sent.add(r), sentBy.set(r, n);
   const { root, invoke } = disk;
   const saving = sending.then(async () => {
+    const owed = [...unsent].filter(([r]) => retries.has(r));
+    for (const [r] of owed) unsent.delete(r), sentBy.set(r, n);
+    retries.clear();
+    inFlight += owed.length;
+    ops = [...owed, ...ops];
     const published = new Set<string>();
     try {
       const stamps: Stamped[] = [];
@@ -318,10 +328,18 @@ export function flush(): Promise<void> {
       const written: [string, Write][] = [];
       for (const [r, op] of ops) {
         if (op && "publish" in op) {
-          const there = async () => (await invoke<Scan>("library_scan", { root })).files.some(([path]) => path === `${op.publish}/doc.md`);
           for (const [suffix, entry] of op.entries) written.push([op.publish + suffix, entry]);
           await send();
-          if (!unanswered.has(op.publish) || !(await there())) {
+          // Publishing moves the staged folder: gone from there and in its place, it went through. Still staged, it was
+          // refused or never arrived, whatever else is at its place.
+          const has = async (dir: string) => (await invoke<string | null>("library_bytes", { root, path: `${dir}/doc.md` })) !== null;
+          const went = async () => {
+            if (await has(r)) return false;
+            if (await has(op.publish)) return true;
+            throw new Error("This iPhone couldn’t check a shared source. Ore tries again in a moment.");
+          };
+          const again = unanswered.has(op.publish);
+          if (!again) {
             // Stage even the binary writes on disk. Do not remove the inbox
             // original until the shell has published the complete folder.
             const start = stamps.length;
@@ -330,15 +348,14 @@ export function flush(): Promise<void> {
               else await writeBytes(r + suffix, entry.bytes);
             }
             await send();
-            try {
-              await invoke("library_publish", { root, stage: r, target: op.publish });
-            } catch (e) {
-              if (!(e instanceof NoAnswer)) throw e;
-              unanswered.add(op.publish);
-              if (!(await there())) throw e;
-            }
             for (const stamp of stamps.slice(start)) stamp[0] = op.publish + stamp[0].slice(r.length);
           }
+          if (!again || !(await went()))
+            await invoke("library_publish", { root, stage: r, target: op.publish }).catch(async (e) => {
+              if (!(e instanceof NoAnswer)) throw e;
+              unanswered.add(op.publish);
+              if (!(await went())) throw e;
+            });
           unanswered.delete(op.publish);
           published.add(r);
           unpublished.delete(op.publish);
@@ -370,6 +387,7 @@ export function flush(): Promise<void> {
       // A newer write to the same path still wins, even if already sent.
       const retry = ops.filter(([r]) => !published.has(r) && !unsent.has(r) && sentBy.get(r) === n);
       unsent = new Map([...retry, ...unsent]);
+      for (const [r] of retry) retries.add(r);
       lastError = String(e);
       dispatchEvent(new CustomEvent("ore:save-failed", { detail: String(e) }));
       return false;

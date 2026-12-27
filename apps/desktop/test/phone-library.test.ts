@@ -1114,14 +1114,15 @@ test("a shared source whose publish went through but was never answered counts a
     const fs = await import("./src/phone/fs.ts");
     const disk = mkdtempSync(tmpdir() + "/ore-phone-lost-");
     const dest = "items/2026/lesson-01M9X000000000000000000000";
-    let publishes = 0, deaf = false;
+    let publishes = 0, deaf = false, lostRefusal = false;
     const said = [];
     globalThis.dispatchEvent = (e) => said.push(e.type);
     try {
       await mountDisk("/lib", disk, async (cmd, args, options) => {
         // The look after it goes unanswered too, so the next save must find the folder already there.
         if (cmd === "library_publish") publishes++;
-        if (cmd === "library_scan" && deaf && publishes === 1) return new Promise(() => {});
+        if (cmd === "library_bytes" && deaf) return new Promise(() => {});
+        if (cmd === "library_publish" && lostRefusal) return new Promise(() => {});
         const answer = command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
         if (cmd === "library_publish" && publishes === 1) return new Promise(() => {});
         return answer;
@@ -1149,9 +1150,41 @@ test("a shared source whose publish went through but was never answered counts a
       writeFileSync(mine + "/doc.md", "mine");
       fs.renameSync(mine, "/lib/" + theirs);
       tries.push(await fs.saveToDisk().then(() => "saved", () => "refused"));
+      // The refusal's own answer lost: still not ours.
+      lostRefusal = true;
+      tries.push(await fs.saveToDisk().then(() => "saved", () => "refused"));
       console.log(JSON.stringify({ ...once, staged, tries, second: read(disk + "/" + second + "/doc.md", "utf8"), doc: read(disk + "/" + dest + "/doc.md", "utf8") }));
     } finally { rmSync(disk, { recursive: true, force: true }); }
     process.exit(0);
   `);
-  expect(out).toEqual({ saved: "saved", publishes: 1, said: [], staged: [], tries: ["not yet", "saved", "refused"], second: "second", doc: "published" });
+  expect(out).toEqual({ saved: "saved", publishes: 1, said: [], staged: [], tries: ["not yet", "saved", "refused", "refused"], second: "second", doc: "published" });
+});
+
+test("a folder's delete that must be tried again never takes a note written there since", async () => {
+  const out = await phone(String.raw`
+    ${FAST}
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, existsSync as onDisk, readFileSync as read, rmSync as rm } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-phone-order-");
+    let lose = 0;
+    try {
+      command(disk, "library_apply", { ops: [["skills/one/old.md", "old", false]] });
+      await mountDisk("/lib", disk, async (cmd, args) => {
+        if (cmd === "library_apply" && lose-- > 0) return new Promise(() => {});
+        return command(disk, cmd, args, args, "");
+      }, { local: true, syncing: true });
+      lose = 2;
+      fs.rmSync("/lib/skills/one", { recursive: true, force: true });
+      void fs.flush();
+      fs.mkdirSync("/lib/skills/one", { recursive: true });
+      writeFileSync("/lib/skills/one/notes.md", "new");
+      await fs.flush();
+      await fs.saveToDisk();
+      console.log(JSON.stringify({ note: onDisk(disk + "/skills/one/notes.md") && read(disk + "/skills/one/notes.md", "utf8"), old: onDisk(disk + "/skills/one/old.md") }));
+    } finally { rm(disk, { recursive: true, force: true }); }
+    process.exit(0);
+  `);
+  expect(out).toEqual({ note: "new", old: false });
 });

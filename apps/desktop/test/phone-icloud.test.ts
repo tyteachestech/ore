@@ -318,7 +318,7 @@ test("sync stays pending through in-flight and queued batches, including a faile
   let release!: () => void;
   const held = new Promise<void>((r) => release = r);
   let calls = 0;
-  applyHook = async () => { if (++calls === 1) { await held; throw new Error("offline"); } };
+  applyHook = async () => { if (++calls <= 2) { await held; throw new Error("offline"); } };
   fs.writeFileSync(`${P}/pending-a.md`, "A");
   const first = flush();
   fs.writeFileSync(`${P}/pending-b.md`, "B");
@@ -331,7 +331,7 @@ test("sync stays pending through in-flight and queued batches, including a faile
     await second;
     applyHook = null;
   }
-  expect(syncState().unsent).toBe(1); // failed A is still waiting to be retried
+  expect(syncState().unsent).toBe(2); // B took the failed A first and failed too: both wait to be retried
   await flush();
   expect(syncState().unsent).toBe(0);
   expect(folder.get("pending-a.md")!.text).toBe("A");
