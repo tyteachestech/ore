@@ -1,8 +1,7 @@
-// The skill icons (D157): a curated set of MingCute fill glyphs, each redrawn on the UI icons' 16-pixel grid
-// (scripts/pixel-skill-icons.ts, hand fixes in skill-icon-fixes.ts) and checked at 4× before it joined. Subjects a
+// The skill icons (D157): a curated set of MingCute's solid icons, drawn as they come (D466). Subjects a
 // skill is about, in the order the picker shows them unfiltered; the words after a name are what finds it: its synonyms and
 // the subjects someone studying it would type ("finance" finds the coin, "teacher" the blackboard), so a search never needs the icon's own name.
-// Add a subject here, run the script, look at it zoomed, and fix it by hand if it reads badly.
+// Add a subject here and look at it at 20px and 40px in the picker.
 export const SKILL_ICON_SET: readonly (readonly [name: string, words?: string])[] = [
   // Learning and thinking
   ["brain", "mind think learning memory psychology neuroscience cognition intelligence study mental"], ["bulb", "idea light insight creativity innovation invention eureka"], ["book_2", "read reading literature study textbook novel library"], ["book", "read reading literature study textbook novel library"], ["notebook_2", "notes journal writing diary study log"], ["diary", "journal notes writing log reflection"],
@@ -77,3 +76,8 @@ export const findSkillIcons = (query: string): SkillIcon[] => {
     .sort((a, b) => a.r - b.r)
     .map((x) => x.i);
 };
+
+/** The MingCute file a skill icon draws: its own name's, except where that one reads as something else (a blackboard
+ *  as a laptop, a mountain as a volcano, a skateboard as a cloud). The names stay: they are stored in skills.yaml. */
+const OTHER: Record<string, string> = { black_board: "presentation_2", mountain: "mountain_2", skateboard: "skateboarding" };
+export const skillIconFile = (name: string) => `${OTHER[name] ?? name}_fill`;

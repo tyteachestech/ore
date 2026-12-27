@@ -107,16 +107,11 @@ test("the last two square marks are round dots: a question's may-answer lead and
   }
 });
 
-test("the small marks are round dots too: the sidebar arrow, the tick and cross, the waiting matrix (D183)", async () => {
-  const { Arrow } = await import("../src/SideCursor");
-  const { CHECK, CROSS, Matrix, Sprite } = await import("../src/Working");
-  const marks = [<Arrow ref={{ current: null }} className="side-cursor" />, <Sprite rows={CHECK} />, <Sprite rows={CROSS} />, <Matrix />];
-  for (const mark of marks) {
-    const html = renderToStaticMarkup(mark);
-    expect(html).toContain("<circle");
-    expect(html).not.toContain("<rect");
-    expect(html).not.toContain("crispEdges");
-  }
+test("the waiting matrix is round dots (D183)", async () => {
+  const { Matrix } = await import("../src/Working");
+  const html = renderToStaticMarkup(<Matrix />);
+  expect(html).toContain("<circle");
+  expect(html).not.toContain("<rect");
 });
 
 test("nothing glows but the lamp and a reward (D323): no blurred shadow in a colour elsewhere, and no halo behind a gem", async () => {

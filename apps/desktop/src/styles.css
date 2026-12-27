@@ -202,11 +202,11 @@ kbd {
 /* While the ⋯ shows, the name gives it room (Notion, Linear): it drew over the end of a long one (F438). */
 .side-item:is(:hover, :has(> .side-main:focus-visible), :has(> .side-more:is(:focus-visible, [aria-expanded="true"]))):has(> .side-more) > .side-main { padding-right: 30px; }
 
-/* Skill icons: an emoji, a Phosphor glyph masked and filled with the skill color, or a color dot. */
+/* Skill icons: a glyph masked and filled with the skill color, or a color dot. */
 .skill-icon { display: inline-block; flex: none; width: 1em; height: 1em; line-height: 1; vertical-align: -0.125em; }
 .skill-icon.glyph { background: var(--skill, var(--muted)); mask: center / contain no-repeat; -webkit-mask: center / contain no-repeat; }
-/* A skill's MingCute icon is a 16-grid dot sprite (pixelSkillIcons in vite.config.ts): drawn at 20px, or 40px in the big
-   tiles, as icons.tsx draws them (D171). */
+/* A skill's icon is MingCute's solid drawing (skillIcons in vite.config.ts): 20px, or 40px in the big tiles, as
+   icons.tsx draws them (D171). */
 .skill-icon.glyph { width: 20px; height: 20px; -webkit-mask-size: 20px; mask-size: 20px; }
 :is(.skill-badge, .icon-button) .skill-icon.glyph { width: 40px; height: 40px; -webkit-mask-size: 40px; mask-size: 40px; }
 .chip .skill-icon.glyph { width: 16px; height: 16px; -webkit-mask-size: 16px; mask-size: 16px; } /* an 18px chip */
@@ -361,7 +361,7 @@ img.thumb { filter: brightness(0.86); }
 .row.lesson .part { flex: none; width: 18px; margin-left: 20px; margin-right: -4px; text-align: right; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 .row.lesson .done-mark { flex: none; width: 8px; color: var(--faint); }
 .row.lesson.finished .title { color: var(--faint); }
-.pin-mark { flex: none; width: 13px; height: 13px; margin-left: 6px; color: var(--faint); }
+.pin-mark { flex: none; width: 16px; height: 16px; margin-left: 6px; color: var(--faint); }
 /* On hover and selected rows, metadata steps up to muted (faint on selected is under 4.5:1). */
 .row:is(:hover, .on, .sel) :is(.kind, .sub, .snip, .col, .by, .course-next, .part), .note-menu-row.on .sub { color: var(--muted); }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -613,8 +613,8 @@ img.thumb { filter: brightness(0.86); }
 .toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .toast:has(.toast-detail) :is(.toast-msg, .toast-text) { font-weight: 500; }
 .toast-detail { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.toast > :is(.matrix, .sprite) { margin-top: 3px; }
-.toast > .toast-mark { margin-top: 4px; }
+.toast > .matrix { margin-top: 3px; }
+.toast > .toast-mark { margin: 0 -3px; } /* its ink, not its box, keeps the matrix's place */
 /* A long add (a course's lessons, a pasted list): the share done as a bar along the foot. Each step eases
    to its new width (Finder's copy bar); the label keeps one width as the count ticks. */
 /* The bar of a pick (PickBar.tsx, D283): the toast's surface at the window's foot; toasts stand above it while it is up. */
@@ -3224,20 +3224,20 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .menu-item[data-state="open"] { background: var(--bg-active); }
 .menu-caret { margin-left: auto; color: var(--faint); }
 .menu-item kbd { margin-left: auto; color: var(--faint); }
-/* The item's icon (menu-icons.ts, ChatGPT's menus): 20px sprite in a 20px slot, 8px to its label; the slot stays when
+/* The item's icon (menu-icons.ts, ChatGPT's menus): 20px icon in a 20px slot, 8px to its label; the slot stays when
    an item has none, so the labels line up. The row starts 4px nearer the edge, where the tick of a check row sits. */
 .menu-item:has(> .menu-icon) { padding-left: 6px; }
 .menu-icon { flex: none; width: 20px; height: 20px; display: grid; place-items: center; margin-right: -8px; color: var(--muted); }
 .menu-item.danger .menu-icon { color: inherit; }
 /* A submenu's own icons (Turn into's block types, Importance's levels) are muted like the menu's; a highlight type keeps its colour. */
-.menu-item.check > svg:is([data-sprite], [data-line]):not(.menu-mark) { color: var(--muted); }
+.menu-item.check > svg[data-icon]:not(.menu-mark) { color: var(--muted); }
 /* A highlight type in its Type submenu (Reader.tsx Mark), in its colour as on the highlight popup. */
 .menu-mark { flex: none; }
 .menu-mark.keep { color: var(--keep-solid); } .menu-mark.card { color: var(--card-solid); }
 .menu-mark.question { color: var(--question-solid); } .menu-mark.apply { color: var(--apply-solid); }
 .menu-item.check { gap: 8px; padding-left: 6px; }
 .menu-item.check > .skill-icon { flex: none; }
-/* The tick's column: 16px holds the Tick's ink (12.5px) whole; the indicator is a flex box so the sprite centres on the row, not on the text baseline. */
+/* The tick's column: 16px holds the Tick's ink (12.5px) whole; the indicator is a flex box so the tick centres on the row, not on the text baseline. */
 .menu-tick { flex: none; width: 16px; height: 20px; display: grid; place-items: center; color: var(--accent); }
 .menu-tick > span { display: flex; }
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--border); /* edge: divider */ }
@@ -4373,7 +4373,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .radio-orb:hover { background: var(--bg-hover); color: var(--muted); }
 .radio-orb:active { transform: scale(0.96); }
 .radio-orb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.radio-orb-dots { display: block; fill: currentColor; }
+.radio-orb-art { display: block; fill: currentColor; }
 .radio-tag {
   position: fixed; left: 78px; bottom: 29px; z-index: 6; padding: 5px 8px; border-radius: 8px; pointer-events: none;
   background: var(--lcd); box-shadow: 0 0 0 1px var(--lcd-edge), var(--float); /* edge: device */ animation: radio-tag var(--t-2) var(--ease-out);
@@ -4384,7 +4384,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 @media (max-width: 1040px) {
   :root:has(.app.collapsed .reader) .radio-orb { left: 166px; top: 6px; bottom: auto; transform: scale(0.5); transform-origin: 0 0; background: none; box-shadow: none; }
   :root:has(.app.collapsed .reader) .radio-orb:hover { background: var(--bg-hover); }
-  :root:has(.app.collapsed .reader) svg.radio-orb-dots { transform: scale(1.4); } /* as big as Back and Forward beside it */
+  :root:has(.app.collapsed .reader) svg.radio-orb-art { transform: scale(2); } /* as big as Back and Forward beside it */
   :root:has(.app.collapsed .reader) .radio-orb:active { transform: scale(0.48); }
   :root:has(.app.collapsed .reader) .radio-tag { left: 198px; top: 9px; bottom: auto; }
 }
@@ -5014,7 +5014,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac.solo .skill-hero > .skill-badge { justify-self: end; margin-right: 14px; }
 .mac .skill-main { grid-column: 3; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .mac .skill-bar > .icon-btn:last-child { margin-right: -6px; }
-.mac .skill-bar .view-menu { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
+.mac .skill-bar .view-menu { flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
 .mac .skill-bar .view-menu:hover { background: var(--bg-hover); color: var(--text); }
 .mac .skill-col.note-page > .skill-note { width: 100%; max-width: var(--note); }
 .mac .skill-col.note-page .note-editor { --note-size: 16px; }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { bigScreen, CHANNELS, clock, grid, hasGlyph, ICONS, powerDown, scene, text } from "../src/ambience-art";
+import { bigScreen, CHANNELS, clock, grid, hasGlyph, powerDown, scene, text } from "../src/ambience-art";
 
 // The ambience radio's screen (D254): what it draws, read off its dot grid.
 const lit = (g: ReturnType<typeof grid>, x0 = 0, x1 = g.cols) => {
@@ -51,13 +51,6 @@ describe("ambience radio screen", () => {
     g.clear();
     expect(powerDown(g, from.lit, 1.2)).toBe(false);
     expect(lit(g)).toBe(0);
-  });
-
-  test("each icon is drawn on an 11 grid", () => {
-    for (const rows of Object.values(ICONS)) {
-      expect(rows.length).toBe(11);
-      for (const r of rows) expect(r.length).toBe(11);
-    }
   });
 
   test("its sounds never go in the repo: the build takes them from outside it", () => {

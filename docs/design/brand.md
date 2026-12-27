@@ -19,7 +19,7 @@ Learning makes people anxious, so Ore is calm first. Then satisfying, and a litt
 ## Eight rules
 
 1. **One level of boxes.** A section is a label set apart by space. Never a box in a box.
-2. **Round dots are the signature.** Icons, gems, rings, bars, small marks, a screen's one hero number and the mole. Words and controls stay smooth. Only a cut gem has square pixels: its dots have fused.
+2. **Round dots are the signature.** Gems, rings, bars, a screen's one hero number and the mole. Words, controls and icons stay smooth. Only a cut gem has square pixels: its dots have fused.
 3. **Three voices of type.** Geist for the interface, OpenTUI Mono for labels and numbers, Charter for a source's own text and nothing else.
 4. **Colour means something.** See the table below. Never a colour for decoration.
 5. **One main action per view**, in `paper` white.
@@ -29,7 +29,7 @@ Learning makes people anxious, so Ore is calm first. Then satisfying, and a litt
 
 ## Dots
 
-A dot drawing sits on a grid, one round dot per cell, the dot's radius 0.38 of a cell. Icons are drawn on a 16 grid and shown at 20px. A ring is one dot per step (14, 20 or 30 dots by size); an unlit dot is smaller and one step lighter than the ground. Off the app (a slide, a video), keep the same grid and scale the whole drawing up: never smooth it, never redraw it finer.
+A dot drawing sits on a grid, one round dot per cell, the dot's radius 0.38 of a cell. Icons are not dots: MingCute line for what a control does, MingCute solid in one flat colour for what a thing is, shown at 20px. A ring is one dot per step (14, 20 or 30 dots by size); an unlit dot is smaller and one step lighter than the ground. Off the app (a slide, a video), keep the same grid and scale the whole drawing up: never smooth it, never redraw it finer.
 
 ## Colour
 
