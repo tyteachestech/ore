@@ -55,13 +55,15 @@ export function sweep(phone: boolean) {
     if (!found.has(key)) found.set(key, `${key}: ${what}`);
   };
   // Only what is still running: an entrance that ended and holds its last frame (fill: both) is at rest.
-  const moving = (el: Element | null) => { for (let a = el; a; a = a.parentElement) if (a.getAnimations().some((x) => x.playState === "running")) return true; return false; };
+  // Nor one the scroll drives (a table's faded edge): it "runs" for good, and hid every button in a table from here.
+  const moving = (el: Element | null) => { for (let a = el; a; a = a.parentElement) if (a.getAnimations().some((x) => x.playState === "running" && x.timeline === document.timeline)) return true; return false; };
   // Drawn, live and his to press now: not hidden, not switched off, not under a layer that has taken the screen.
   const live = (el: Element) => {
     const h = el as HTMLElement;
     if (!h.getClientRects().length || (h as HTMLButtonElement).disabled || h.getAttribute("aria-disabled") === "true") return false;
     // Inside a closed layer, not a closed layer's own trigger: Radix marks a button whose tooltip or menu is shut "closed" too.
-    if (h.closest('[aria-hidden="true"], [inert]') || h.parentElement?.closest('[data-state="closed"]')) return false;
+    // And a source's page and tables, which a right-click menu opens from: their buttons are in no layer.
+    if (h.closest('[aria-hidden="true"], [inert]') || (!h.matches(".doc button") && h.parentElement?.closest('[data-state="closed"]'))) return false;
     const s = getComputedStyle(h);
     return s.visibility !== "hidden" && s.pointerEvents !== "none";
   };
@@ -334,7 +336,8 @@ export function sweep(phone: boolean) {
     for (const el of document.querySelectorAll(CONTROLS)) {
       if (!live(el) || moving(el)) continue;
       // A note's own controls sit in its text but are not text: a toggle's arrow is a button to tap (real-use round 9).
-      const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select, .toggle-caret");
+      // Nor is a button Ore puts in a source: a table's Cover this column was 22 pt (F-new-cover-tap).
+      const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select, .toggle-caret, .doc button");
       if (!inText && el.closest('[role="menu"], [role="listbox"], [role="dialog"], .phone-app, .app') && !named(el)) add("no name", el, "nothing for VoiceOver to read out");
       if (!phone) continue;
       const { b, v, whole, edge } = seen(el);
@@ -351,7 +354,7 @@ export function sweep(phone: boolean) {
       const t = touch(el);
       if (!t || (t[0] >= 43 && t[1] >= 43) || (edge && t[0] >= 43)) continue;
       const top = over(el);
-      if (top && passing(top, el)) continue;
+      if (top && (passing(top, el) || moving(top))) continue; // or on its way in: a fold's pages slide out from under their row
       add("small tap", el, `it answers a touch over ${t[0]}×${t[1]} pt, under 44×44 (drawn ${Math.round(b.width)}×${Math.round(b.height)}${top ? `, under ${label(top)}` : ""})`);
     }
   };

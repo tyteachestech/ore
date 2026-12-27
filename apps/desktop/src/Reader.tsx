@@ -46,7 +46,7 @@ import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, 
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
 import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
-import { askFirst, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { askFirst, closesOnly, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
 import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
 import { headingAt, sourceHeadings } from "./source-headings";
@@ -5013,7 +5013,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </div>
       )}
       </div>
-      {closedBook && hidden && (
+      {/* On the phone the recall's panel covers the whole source: only a scrap of this showed beside it. */}
+      {closedBook && hidden && !PHONE && (
         <div className="hidden-chip">
           <EyeSlash size={15} aria-hidden="true" />
           Source hidden while you answer
@@ -5512,7 +5513,7 @@ function CourseLine({ id, course, lessons, onOpen }: { id: string; course: NonNu
           </DropdownMenu.Trigger>
         </Hint>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content ref={more} className="popover menu-list course-lessons" align="start" sideOffset={4} collisionPadding={8}>
+          <DropdownMenu.Content ref={more} className="popover menu-list course-lessons" align="start" sideOffset={4} collisionPadding={8} onPointerDownOutside={closesOnly}>
             {lessons.map((l) => (
               <DropdownMenu.Item key={l.id} className={`menu-item${l.id === id ? " here" : ""}`} onSelect={() => l.id !== id && onOpen(l.id)}>
                 <span className="part">{l.course!.part}</span>

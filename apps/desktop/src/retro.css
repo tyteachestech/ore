@@ -424,6 +424,8 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
    red, orange, green and blue mark which is which without colouring the words; the suggested one is still the
    filled one. */
 .review-rate button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--text); }
+/* At the largest text four across hold a name up to this size, clear of each button's edges. */
+.phone .review-rate button { gap: 6px; font-size: min(calc(14px * var(--type, 1)), 4.4vw); }
 .review-rate .rate-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rate); }
 .review-rate button.suggested .rate-dot { background: color-mix(in srgb, var(--rate) 78%, #000); }
 
@@ -452,11 +454,13 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 .phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > section > h2 { margin: 0 0 2px; }
 .phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul) li button:not(:active) { background: var(--bg-raised); }
 /* Skills: a collection's name heads its group and keeps its 44pt hold inside it; a skill row is Today's 52pt. */
-.phone .phone-skills > section { margin-top: 12px; padding: 10px 6px 6px; }
+.phone .phone-skills > section { margin-top: 12px; padding: 12px 6px 6px; }
 .phone .phone-skills > section.bare { padding-top: 6px; }
-.phone .phone-skills > section > h2 { margin: 14px 8px 4px; }
+/* Its label sits as Today's and Sources' do; the hold's 44 pt reach up over the page between groups, never a row. */
+.phone .phone-skills > section > h2 { margin: 0 8px 2px; }
+.phone .phone-skills > section > h2[tabindex]::after { inset: -24px -8px -4px; }
 .phone .phone-skills > section button { min-height: 52px; }
-.phone .phone-skills > :not(section) { margin-top: 12px; }
+.phone .phone-skills > :not(section) { width: calc(100% + 16px); margin: 12px -8px 0; } /* its icon stands at the groups' edge */
 .phone .phone-settings .settings-group > h2 { margin: 0 0 6px 14px; }
 .phone .phone-skill > .skill-page > .skill-card { padding: 4px 14px 12px; }
 /* A source with no picture shows its kind's icon bare, as on the Mac (D447); a list with no picture in it gives the

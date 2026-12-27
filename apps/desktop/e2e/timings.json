@@ -22,6 +22,7 @@
 "phone-reader": 317,
 "phone-review": 274,
 "phone-search": 80,
+"phone-worst": 45,
 "phone-worst-reader": 16,
 "questions": 101,
 "reader": 288,
@@ -39,6 +40,7 @@
 "skills": 259,
 "tutor": 322,
 "two-devices": 81,
+"worst-dialogs": 30,
 "worst-lists": 31,
 "worst-reader": 26
 }
