@@ -342,6 +342,10 @@ export const rehypeNotes = (runs: [number, number][]) => (tree: Hast) => {
   tree.children = out;
 };
 
+/** A footnote's marker as a link to its note. A "!" right before one keeps to itself: with the link it read as a picture. */
+const MARKER = /((?<!\\)!)?\[\^([^\]\s]+)\](?![(:])/g;
+const linked = (_: string, bang: string | undefined, l: string) => `${bang ? "\\!" : ""}[^${l}](#fn-${encodeURIComponent(l)})`;
+
 /** Footnotes (`[^7]` and `[^7]: …`) as links that keep their text, so they work in any slice of a
  *  long body: GFM footnotes only resolve within one parse, and the body renders in slices (`chunks`),
  *  so a marker would show as "[^7]" and its note would vanish. A marker links to `#fn-7`, its note's
@@ -364,12 +368,12 @@ export function footnotes(md: string): string {
       const def = line.match(NOTE);
       if (def) {
         inNote = true;
-        return `[^${def[1]}](#fnref-${encodeURIComponent(def[1]!)})${line.slice(def[0].length)}`.replace(/\[\^([^\]\s]+)\](?![(:])/g, (_, l) => `[^${l}](#fn-${encodeURIComponent(l)})`);
+        return `[^${def[1]}](#fnref-${encodeURIComponent(def[1]!)})${line.slice(def[0].length)}`.replace(MARKER, linked);
       }
       // A note's later paragraphs are indented under it: outdented, so they read as text, not code.
       if (inNote && UNDER.test(line)) line = line.replace(UNDER, "");
       else if (line.trim()) inNote = false;
-      return line.replace(/\[\^([^\]\s]+)\](?![(:])/g, (_, l) => `[^${l}](#fn-${encodeURIComponent(l)})`);
+      return line.replace(MARKER, linked);
     })
     .join("\n");
 }
