@@ -85,7 +85,7 @@ export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; p
     else if (fn === OPS.paintFormXObjectBegin) {
       // A form (a figure placed as one object) carries its own matrix.
       stack.push(ctm);
-      if (Array.isArray(args[0]) && args[0].length === 6) ctm = mul(ctm, args[0] as M);
+      if (args[0]?.length === 6) ctm = mul(ctm, args[0] as M); // pdf.js hands it over as a Float32Array
       const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = Object.values((args[1] ?? {}) as Record<string, number>);
       const b = mul(ctm, [1, 0, 0, 1, x0, y0])[5], t = mul(ctm, [1, 0, 0, 1, x1, y1])[5];
       forms.push(args[1] ? [b, t] : [-Infinity, Infinity]);

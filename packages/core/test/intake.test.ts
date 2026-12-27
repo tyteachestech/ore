@@ -2141,6 +2141,15 @@ describe("import coverage: files", () => {
     expect(body).toContain("again with the leave-one-out way on the smaller set, and at the last the leave-one-out way is used for the figures that the reader sees at the end of the paper itself.");
   });
 
+  test("PDF: pictures each placed in a form of its own keep their size there, and stay apart", async () => {
+    // arXiv 2512.07531, Figure 1: twelve pies in a grid came in as one heap, each drawn over the next at twice its size.
+    const grey = { width: 8, height: 8, kind: 2, data: new Uint8Array(192).fill(128) };
+    const pie = (x: number) => [[OPS.save, []], [OPS.transform, [1, 0, 0, 1, x, 500]], [OPS.paintFormXObjectBegin, [new Float32Array([0.5, 0, 0, 0.5, 0, 0]), [0, 0, 170, 170]]], [OPS.save, []], [OPS.transform, [170, 0, 0, 170, 0, 0]], [OPS.paintInlineImageXObject, [grey]], [OPS.restore, []], [OPS.paintFormXObjectEnd, []], [OPS.restore, []]] as const;
+    const ops = [...pie(79), ...pie(180)];
+    const { figures } = await pageFigures({ view: [0, 0, 612, 792], getOperatorList: async () => ({ fnArray: ops.map(([f]) => f), argsArray: ops.map(([, a]) => a) }) } as never);
+    expect(figures.map((f) => [f.width, f.height])).toEqual([[8, 8], [8, 8]]);
+  });
+
   test("PDF: a picture stored as thin strips, one under the other, is one figure, and a thin rule beside a figure is none of it", async () => {
     // FAO's report on ultra-processed foods: its three maps are 16 strips each, 14 points high, and none came in.
     const grey = { width: 400, height: 1, kind: 2, data: new Uint8Array(1200).fill(128) };
