@@ -432,6 +432,17 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     expect(dueQueue(lib, later).map((e) => e.question).slice(0, 10)).toEqual(backlog.slice(0, 10).map((c) => c.question));
   });
 
+  test("new exercises come three of one topic in a row at most while another has some (F-new-iron-in-a-row)", async () => {
+    const { lib, item, cards } = await library(6);
+    for (let i = 0; i < 2; i++) writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: ["fibre"], content_type: "fact", question: `F${i}?`, answer: "A", rubric: [] });
+    expect(dueQueue(lib, T()).map((e) => e.question)).toEqual(["Q0?", "Q1?", "Q2?", "F0?", "Q3?", "Q4?", "Q5?", "F1?"]);
+    // The same at the fifth place, between exercises due: a day of one topic is broken by the other's.
+    const day = T();
+    for (const c of cards) await recordReview(lib, c.meta.id, { rating: 3, confidence: 2, now: day });
+    writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: ["spacing"], content_type: "fact", question: "N?", answer: "A", rubric: [], from: "notes" });
+    expect(dueQueue(lib, new Date(day.getTime() + 60 * 864e5)).map((e) => e.question)[4]).toBe("F0?");
+  });
+
   test("over a backlog the session opens on the likeliest recall of its first ten (D176)", async () => {
     const { lib, cards } = await library(6);
     const day1 = T();
@@ -587,6 +598,16 @@ describe("today (D60)", () => {
     await recordReview(lib, cards[0]!.meta.id, { rating: 3, confidence: 2, now: new Date(Date.parse(first.due_next)) }); // on time
     await recordReview(lib, cards[1]!.meta.id, { rating: 3, confidence: 2, now: new Date(Date.parse(first.due_next) + 60 * 864e5) }); // two months late
     expect(await endSession(lib, new Date(Date.parse(first.due_next) + 61 * 864e5))).toMatchObject({ kept: 2, rescued: 1 });
+  });
+
+  test("an exercise missed yesterday and answered today is on time, no rescue (F-new-rescued-yesterday)", async () => {
+    const { lib, cards } = await library(1);
+    const at = T();
+    for (const rating of [1, 1, 2] as const) await recordReview(lib, cards[0]!.meta.id, { rating, confidence: 2, now: at });
+    const next = new Date(at.getTime() + 15 * 3600_000);
+    await startSession(lib, next);
+    await recordReview(lib, cards[0]!.meta.id, { rating: 3, confidence: 2, now: next });
+    expect(await endSession(lib, next)).toMatchObject({ kept: 1, rescued: 0 });
   });
 
   test("a source whose doc.md can't be read is named, every time, until it reads again (files-10)", async () => {

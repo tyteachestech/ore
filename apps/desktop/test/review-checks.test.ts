@@ -66,6 +66,14 @@ test("a typo without a grader goes straight to comparison, without a verdict or 
   expect(await checks.fact({ ...fact, typed: "m/a", expected: "m*a" })).toMatchObject({ retry: true, fresh: true });
 });
 
+test("a sentence with code in it is read by the grader; code alone must match as written", async () => {
+  const checks = reviewChecks(() => {});
+  const tuple = { ...fact, typed: "('North')", expected: "`('North',)` or just `'North',`: the comma after the value makes it a tuple, and parentheses alone would not." };
+  expect(await checks.fact(tuple, async () => grade(1))).toMatchObject({ retry: false, read: { rating: 1 } });
+  expect(await checks.fact({ ...fact, typed: "zip(table)", expected: "`list(zip(*table))`" }, async () => grade(3))).toMatchObject({ read: null });
+  expect(await checks.fact({ ...fact, typed: "sum(items)", expected: "for name, price in items: total = total + price" }, async () => grade(3))).toMatchObject({ read: null });
+});
+
 test("a manual reveal cancels the outstanding check and an ungraded answer stays his to judge", async () => {
   const checks = reviewChecks(() => {}, 15);
   const a = waiting();
@@ -102,6 +110,14 @@ test("Explain accepts only the latest grade for exactly the current key points",
   checks.reset();
   pending.reply(grade(1));
   expect(await earlier).toBeUndefined();
+});
+
+test("a check that failed says why, without a next step of its own (F-new-check-failed-twice)", async () => {
+  const checks = reviewChecks(() => {});
+  const said = async (e: Error) => (await checks.explain(3, async () => { throw e; }))?.error;
+  expect(await said(new Error("claude returned invalid grade output twice: evidence needs exactly 3 entries"))).toBe("Couldn’t check this one. Got an unexpected reply.");
+  expect(await said(new TypeError("null"))).toBe("Couldn’t check this one. Got an unexpected reply.");
+  expect(await said(new Error("ETIMEDOUT"))).toBe("Couldn’t check this one. That took too long and was stopped.");
 });
 
 test("the suggestion follows his marks and hints, never records a rating", () => {

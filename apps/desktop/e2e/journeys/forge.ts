@@ -157,6 +157,13 @@ journey("forge: a try typed with no passage waits, Try this now swaps it in, and
   await page.keyboard.press("Enter");
   await page.locator(".try-title").filter({ hasText: "Lay out running shoes the night before" }).waitFor();
   if (await page.locator(".try-from").count()) throw new Error("a typed try shows a passage it never had");
+  // One he did while it waited is written up from its menu, and the one he is on stays his.
+  await page.getByRole("button", { name: "Try actions" }).click();
+  await page.getByRole("menuitem", { name: "I did it" }).click();
+  await page.getByLabel("How did it go?").fill("Ran before work.");
+  await page.keyboard.press("Enter");
+  await page.locator(".try-use").filter({ hasText: "Ran before work." }).waitFor();
+  await page.getByRole("button", { name: "Try this now" }).waitFor();
   await page.locator(".crumbs button", { hasText: "Forge" }).click();
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove" }).click();

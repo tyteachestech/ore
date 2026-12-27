@@ -226,6 +226,13 @@ for (const reject of [false, true]) test(`a queued plan save keeps the next draf
   } finally { await e.close(); }
 });
 
+test("a try with no plan yet reads as his own note on the passage, not the passage alone", async () => {
+  const t = { exact: "Older adults should not take iron.", passage_note: "Ask dad whether his multivitamin has iron", status: "open" } as never;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  expect(renderToStaticMarkup(<TryLine t={t} />)).toBe("Ask dad whether his multivitamin has iron");
+  expect(tryLabel(t)).toBe("Ask dad whether his multivitamin has iron");
+});
+
 test("a try from a passage with a formula shows it drawn, and says it in words, on every screen that lists one (month rehearsal, book M42)", async () => {
   const t = { exact: "What values of $${x}$$ will make $${y}$$ a maximum, if $${y=\\dfrac{x^{2}}{x+1}}$$?", status: "open" } as never;
   const { renderToStaticMarkup } = await import("react-dom/server");

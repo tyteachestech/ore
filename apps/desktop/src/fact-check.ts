@@ -116,6 +116,13 @@ export const exactOnly = (answer: string): boolean =>
   (/^\s*\p{L}\s*[/+]\s*\p{L}\.?\s*$/u.test(answer) && !/^\s*(?:n\/a|i\/o)\.?\s*$/i.test(answer)) ||
   /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]|(?<![\p{L}\d])![\p{L}(]|&&|\|\||\p{L}[*×÷]\p{L}|\p{L}\s+[*×÷]\s+\p{L}|(?<!\p{L})\p{L}\s+[/+]\s+\p{L}|\p{L}\s+[/+]\s+\p{L}(?!\p{L})/u.test(answer);
 
+/** An answer that says it in a sentence round its code or formula ("`('North',)`: the comma makes it a tuple") is
+ *  nobody's to type as written: the grader reads it like any other prose (D388). */
+export const asWritten = (answer: string): boolean => {
+  const prose = answer.replace(/`[^`]*`|\$[^$]*\$/g, " ");
+  return exactOnly(answer) && (exactOnly(prose) || norm(prose).split(" ").length <= 3);
+};
+
 /** After a miss, offer one retry only for short Fact answers (D372). The caller decides
  *  whether there was a miss. Different wording alone cannot establish that (D388). */
 export function secondTry(typed: string, answer: string): boolean {

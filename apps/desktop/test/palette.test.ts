@@ -76,6 +76,8 @@ test("a search snippet shows the source's words without its Markdown", () => {
   expect(words("graph TD; cache --> store, [tested] twice")).toBe("<p>graph TD; cache --&gt; store, <mark>tested</mark> twice</p>");
   // A # or > that is part of the words stays, and so do brackets that are no link's.
   expect(words("see [1] on C# and a > b [tests]")).toBe("<p>see [1] on C# and a &gt; b <mark>tests</mark></p>");
+  // A match written with small digits or an accent is marked like any other.
+  expect(renderToStaticMarkup(createElement("p", null, snippet("[Vitamin] [B₁₂] at the [Café]", "vitamin b12 cafe")))).toBe("<p><mark>Vitamin</mark> <mark>B₁₂</mark> at the <mark>Café</mark></p>");
 });
 
 // His library, 2026-12-11: "intelligence" read "Part 1 is [here](https://waitbutwhy.com/2015/01/artificial-…" in ⌘K.

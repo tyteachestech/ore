@@ -221,7 +221,8 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
   // A card counts once, by its first answer this session; a relearn pass doesn't make it kept.
   const first = new Map([...own].reverse().map((x) => [x.card, x]));
   const kept = [...first.values()].filter((x) => x.rating > 1);
-  const rescued = kept.filter((x) => x.state_before.reps > 0 && retrievability(x.state_before, new Date(x.ts), 0.9, w) < rescuedAt(target(x.card)));
+  // More than a day late, too: one missed yesterday has nearly faded by its day, and he had it right yesterday.
+  const rescued = kept.filter((x) => x.state_before.reps > 0 && Date.parse(x.ts) - Date.parse(x.state_before.due) > 864e5 && retrievability(x.state_before, new Date(x.ts), 0.9, w) < rescuedAt(target(x.card)));
   // Solid before its first answer this session, or not; solid after its last one.
   const last = new Map(own.map((x) => [x.card, x]));
   const skillsOf = (card: string) => {

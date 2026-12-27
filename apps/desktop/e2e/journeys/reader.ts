@@ -700,7 +700,7 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
   const file = join(dir, "slabs.md");
   const para = (c: number, i: number) => `Paragraph ${i} of chapter ${c} says that spacing practice over days beats cramming it into one night. `.repeat(6);
   const code = "~~~~\n~~~\n## A line of code\n~~~\n~~~~\n\n#### A fourth level\n\n";
-  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book.\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? code + "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
+  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book, [on to the fiftieth](#chapter-50).\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}${c === 1 ? ". Efficiency through change of pitch" : ""}\n\n${c === 49 ? code + "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
   const inView = (text: string) => page.locator(".doc p", { hasText: text }).first().evaluate((el) => {
     const r = el.getBoundingClientRect(), v = el.closest(".reader-scroll")!.getBoundingClientRect();
@@ -737,6 +737,8 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     if ((await page.locator(".doc").evaluate((el) => (el as HTMLElement).innerText.includes("quokkaberry")))) throw new Error("a parked slab's text is on the page");
     if (!(await tinted()).length) throw new Error("the highlight was dropped when its slab was parked");
     await page.locator("nav.outline").hover();
+    // Two chapters that differ in their last word read the same, cut at one width (F-new-outline-cut).
+    if (await page.locator(".outline-panel button", { hasText: "change of pitch" }).evaluate((b) => b.scrollWidth > b.clientWidth)) throw new Error("the outline cuts a chapter's name short with room beside it");
     await page.locator(".outline-panel button").filter({ hasText: /^Chapter 50$/ }).click();
     await until("the outline brings a parked chapter into view", () => inView("quokkaberry"));
     await until("the highlight is tinted again", async () => (await tinted()).includes(true));
@@ -790,6 +792,15 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     // The jump made before the book was whole still has its way back, to the top he came from.
     await page.locator(".way-back").click();
     await until("Back to where you were goes to the top he jumped from", async () => (await page.locator(".reader-scroll").evaluate((el) => el.scrollTop)) < 50);
+    // A link into text not drawn yet goes there when the book is whole: the click did nothing (F-new-early-link).
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
+    await openSource(page, "A long book in slabs");
+    await page.locator(".doc a", { hasText: "on to the fiftieth" }).click();
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
+    await until("the link goes to its chapter once the book is whole", () => inView("quokkaberry").catch(() => false));
+    await page.locator(".way-back").click();
     // Find for words in text not drawn yet: it goes to the match when its text arrives, without another key.
     await page.waitForTimeout(400);
     await page.getByRole("button", { name: /^All sources/ }).click();
@@ -995,6 +1006,11 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.getByText("Yesterday's reply.").waitFor();
+    await page.getByRole("button", { name: "Dismiss the feedback" }).click();
+    // The × is a small one, and what it took was gone for good (F-new-feedback-undo).
+    await page.locator(".toast", { hasText: "Feedback dismissed" }).getByRole("button", { name: /^Undo/ }).click();
+    await page.getByText("Yesterday's reply.").waitFor();
+    if (await page.evaluate((id) => localStorage.getItem(`ore.recall-dismissed.${id}`), made.id)) throw new Error("Undo left the feedback dismissed for the next time he opens the source");
     await page.getByRole("button", { name: "Dismiss the feedback" }).click();
     await page.reload();
     await openSource(page, "A book in two chapters");
@@ -1635,6 +1651,7 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
   const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
   const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
   const weekAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  let comeback: string | undefined;
   const asked: string[][] = [];
   const path = /\/ore$/;
   await page.route(path, async (route) => {
@@ -1644,12 +1661,20 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
       await new Promise((ok) => setTimeout(ok, 400));
       return route.fulfill({ json: { recap: "Rereading feels fluent but tests win.", ai: { vendor: "claude", model: "mock", prompt_version: "recap@1" } } });
     }
-    if (args[0] !== "show" || args[1] !== id) return route.fallback();
+    if (args[0] !== "show" || args[1] !== id || !comeback) return route.fallback();
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), opened_at: weekAgo, status: "reading" } });
+    await route.fulfill({ response, json: { ...(await response.json()), opened_at: comeback, status: "reading" } });
   });
   try {
-    await page.evaluate((id) => localStorage.setItem(`ore.read.${id}`, "1500"), id);
+    // He read to the end, then stood further up: the last pages are those before where the page opens, not the furthest read.
+    await openSource(page, TESTING);
+    const last = (key: string) => page.evaluate((k) => Number(localStorage.getItem(k)), `ore.${key}.${id}`);
+    await page.locator(".reader-scroll").evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await until("he has read to the end", async () => (await last("pos")) === 1);
+    await page.locator(".reader-scroll").evaluate((el) => (el.scrollTop = 100));
+    await until("his place is further up", async () => (await last("pos")) < 0.5);
+    comeback = weekAgo;
+    await page.keyboard.press("Escape");
     await openSource(page, TESTING);
     const box = page.getByRole("dialog", { name: "Where you stopped" });
     await box.waitFor();
@@ -1660,7 +1685,8 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
     await box.getByText("Reading your last pages…").waitFor();
     await box.getByText("Rereading feels fluent but tests win.").waitFor();
     await box.getByText("Tests beat rereading").waitFor(); // his own try stays above it, to compare
-    if (asked.length !== 1 || asked[0]!.join(" ") !== `recap ${id} --to=1500`) throw new Error(`recap asked as ${JSON.stringify(asked)}`);
+    const to = Number(/^--to=(\d+)$/.exec(asked[0]?.[2] ?? "")?.[1]);
+    if (asked.length !== 1 || !(to < (await last("read")) - 300)) throw new Error(`recap asked as ${JSON.stringify(asked)}, read to ${await last("read")}`);
     await page.keyboard.press("Escape");
     await box.waitFor({ state: "detached" });
     await until("the reader has the keys again", () => page.locator(".reader-scroll").evaluate((el) => el === document.activeElement));
@@ -1769,7 +1795,7 @@ journey("reader: a passage looked up, by a link in the text or in search, leaves
 journey("Reader: a formula, a line of code and a table wider than the column fade at the edge that hides more, and a short one doesn't", async (page) => {
   const row = (cell: (i: number) => string) => `|${Array.from({ length: 14 }, (_, i) => ` ${cell(i)} |`).join("")}`;
   await page.getByRole("button", { name: "+ Add" }).click();
-  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\na + b \\tag{3}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThis table is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nThat is all.`);
+  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\na + b \\tag{3}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThis table is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n$$\n\\begin{align} a &= b \\\\ c &= d \\end{align}\n$$\n\nThat is all.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("That is all.").waitFor();
   const formula = page.locator(".doc .katex-display");
@@ -1798,6 +1824,8 @@ journey("Reader: a formula, a line of code and a table wider than the column fad
     return el.querySelector(".tag, .katex-tag")!.getBoundingClientRect().left - right;
   });
   if (!(clear > 20)) throw new Error(`the number of a highlighted formula stands ${clear}px after it`);
+  // Lines set together get no number the text doesn't have: on the iPhone it lay over the formula (F-new-lines-numbered).
+  if (await formula.nth(2).locator(".eqn-num").first().evaluate((el) => getComputedStyle(el, "::before").content !== "none")) throw new Error("a formula of two lines is numbered");
   // A wide table fades until its last column shows: it was unseen.
   const table = page.locator(".doc table");
   for (const [part, fades] of [[0, "right"], [0.7, "right"], [1, "none"]] as const) {

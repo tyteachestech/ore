@@ -16,11 +16,12 @@ import { diagramPath, parseScene, sceneOutline } from "./diagrams.ts";
 import { readReviews, reviewHistory, reviewLogFiles, type FsrsState, type Review } from "./reviews.ts";
 import { loadParams, replay } from "./scheduler.ts";
 import { desiredRetention, loadSkills, type Priority } from "./skills.ts";
+import { plainDigits } from "./small-digits.ts";
 
 // .index/library.sqlite is a disposable cache of the files: FTS5 search plus
 // card states replayed from the review log. Every open syncs it by comparing
 // each file's stamp, including each log in a group, so same-size edits are picked up.
-const SCHEMA_VERSION = "14"; // 14: one sources table for the lists and the queue (the catalog table and items gone); 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
+const SCHEMA_VERSION = "15"; // 15: fts.chars holds B₁₂ as B12 too; 14: one sources table for the lists and the queue (the catalog table and items gone); 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
 
 const SCHEMA = `
 create table meta(key text primary key, value text);
@@ -222,10 +223,11 @@ export function snippetIn(body: string, terms: string[]): string {
   return `${from || before.length > pre.length ? "…" : ""}${marked}${to < body.length || tail.length > post.length ? "…" : ""}`;
 }
 
-/** Each UTF-16 unit without its accent (é to e) and lower case, the length kept: a precomposed letter that folds to
+/** Each UTF-16 unit without its accent (é to e), a small digit plain, and lower case, the length kept: a precomposed letter that folds to
  *  one letter becomes it, anything else stays as it is. */
 function fold(s: string): string {
   if (/^[\x00-\x7f]*$/.test(s)) return s.toLowerCase();
+  s = plainDigits(s);
   let out = "";
   for (let i = 0; i < s.length; i++) {
     const c = s[i]!;
@@ -325,7 +327,7 @@ export class LibraryIndex {
     // in them ("c++", "c#", "f#") asks the index for the bare word and keeps only rows that spell it out.
     // A hyphenated word is one term, which FTS5 reads as its parts side by side: "self-consistency" asked as two
     // words found "self-regulation".
-    const terms = query.normalize("NFC").match(/[\p{L}\p{M}\p{N}_]+(?:[-\u2010\u2011][\p{L}\p{M}\p{N}_]+)*[+#]*/gu) ?? [];
+    const terms = plainDigits(query.normalize("NFC")).match(/[\p{L}\p{M}\p{N}_]+(?:[-\u2010\u2011][\p{L}\p{M}\p{N}_]+)*[+#]*/gu) ?? [];
     if (!terms.length) return [];
     const literal = terms.filter((t) => /[+#]$/.test(t));
     // A word in a script without spaces is its letters side by side in `chars`; any other letters in it ask as usual.
@@ -341,8 +343,9 @@ export class LibraryIndex {
     // best SNIPPETS: a list's search of a common word ("a", every source) took a second for 877 of them.
     const capped = !spelled.length && !bySource && !within && !without?.length && !fold && !only;
     // A highlight's row, and a source note's, borrows its source's title. A place in the source has at least one of the
-    // words itself, or a title's word counted every highlight. A word in a script without spaces isn't told apart (`chars`).
-    const own = (fold || only) && !unspaced.length ? `{body} : (${terms.map(ask).map((t) => `(${t})`).join(" OR ")})` : undefined;
+    // words itself, or a title's word counted every highlight. A word in a script without spaces isn't told apart (`chars`,
+    // which otherwise holds only words with small digits).
+    const own = (fold || only) && !unspaced.length ? `{body chars} : (${terms.map(ask).map((t) => `(${t})`).join(" OR ")})` : undefined;
     // A hit in the title counts five times one in the body (bm25 weights by column). Archived sources,
     // unsaved Feed previews and everything in them stay out.
     const rows = this.db
@@ -372,7 +375,9 @@ export class LibraryIndex {
     // A highlight's or a note's title is Ore's label ("card: Retrieval"), so its snippet is its own words.
     // A word found in `chars` gets the body's snippet, never the spaced letters (and its own, below, where the body holds it).
     const shown = kept.slice(0, bySource || within ? SNIPPETS : undefined).map((r) => r.id).join(",");
-    const long = new Set(this.db.query<{ id: number }, []>(`select rowid as id from fts where rowid in (${shown}) and length(body) > ${LONG_ROW}`).all().map((r) => r.id));
+    // A row with B₁₂ matched B12 in `chars`, where FTS5 would mark it: cut here too.
+    const digits = terms.filter((t) => /\d/.test(t));
+    const long = new Set(this.db.query<{ id: number }, string[]>(`select rowid as id from fts where rowid in (${shown}) and (length(body) > ${LONG_ROW}${" or chars like '%' || ? || '%'".repeat(digits.length)})`).all(...digits).map((r) => r.id));
     const snips = new Map([
       ...this.db
         .query<{ id: number; snippet: string }, [string]>(`select rowid as id, case when ${unspaced.length ? "1" : "kind in ('annotation', 'notes', 'skill-notes')"} then snippet(fts, 4, '[', ']', '…', 12) else snippet(fts, -1, '[', ']', '…', 12) end as snippet from fts where fts match ? and rowid in (${shown})${long.size ? ` and rowid not in (${[...long].join(",")})` : ""}`)
@@ -493,10 +498,13 @@ const BETWEEN = " \uE000 ";
 const runsOf = (s: string) => s.match(RUN) ?? [];
 const spacedRuns = (s: string) => runsOf(s).map(spacedOut).join(BETWEEN);
 
+/** Its words with small digits, spelled with plain ones ("B₁₂" as "B12"): the index reads the two as different words. */
+const plainWords = (s: string) => (s === plainDigits(s) ? [] : (s.match(/[\p{L}\p{M}\p{N}_]+/gu) ?? []).filter((w) => w !== plainDigits(w)).map(plainDigits));
+
 /** A search row, in one Unicode form (an accent typed as its own mark finds the same text, Codex sweep 4). */
 function addFts(db: Database, [kind, ref, item, title, body]: [string, string, string | null, string, string]): void {
   const [t, b] = [title.normalize("NFC"), body.normalize("NFC")];
-  db.run("insert into fts values (?, ?, ?, ?, ?, ?)", [kind, ref, item, t, b, spacedRuns(`${t}\n${b}`)]);
+  db.run("insert into fts values (?, ?, ?, ?, ?, ?)", [kind, ref, item, t, b, [spacedRuns(`${t}\n${b}`), ...plainWords(`${t}\n${b}`)].join(BETWEEN)]);
 }
 
 /** A source's queue columns, on its folder's row, which the list fills with its display row. One folder per id

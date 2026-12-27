@@ -1787,6 +1787,19 @@ describe("the mole's line on a use of a try (D324)", () => {
     expect(findAnnotation(lib, a.id).annotation.line).toBeUndefined();
   });
 
+  test("a try whose plan he wrote as the highlight's note reaches the mole and the exercise writer with it", async () => {
+    const lib = await tempLibrary();
+    const src = await addText(lib, TEXT, { skills: ["storytelling"] });
+    const item = findItem(lib, src.meta.id);
+    const a = reviseAnnotation(item, addHighlight(item, { exact: "Open on the moment of change", intent: "apply" }), { marks: ["apply"], note: "Ask Sam about it" });
+    await markTried(lib, a.id, { reflection: "He liked it." });
+    fakeClaude([{ line: "Good." }, { nothing: true }]);
+    await tryLine(lib, a.id);
+    await enrichItem(lib, src.meta.id).catch(() => {});
+    expect(inputOf(0)).toContain(`"plan": "Ask Sam about it"`);
+    expect(inputOf(1)).toContain(`"note": "Ask Sam about it"`);
+  });
+
   test("a use written again while the mole was thinking keeps no line for the old words", async () => {
     const lib = await tempLibrary();
     const src = await addText(lib, TEXT, { skills: ["storytelling"] });
@@ -1831,7 +1844,7 @@ describe("the Dig: the mole reads a skill explained from memory (D325)", () => {
     expect(sentAt(1)).toMatchObject({ stage: "check", ideas: [{ n: 2, text: "Space the sessions out." }], asks: [{ n: 2, answer: "A few days later, when it has started to fade." }] });
     expect(done.ideas.map((i) => i.state)).toEqual(["missed", "nudge", "own"]);
     expect(done.asks!.map((a) => a.answer)).toEqual(["A few days later, when it has started to fade.", undefined]);
-    expect(done.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "dig@1" });
+    expect(done.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "dig@2" });
     expect(readDigs(lib, "learning")[0]!.done_at).toBeDefined();
     await expect(digAnswer(lib, "learning", ["More."])).rejects.toThrow(/finished/);
   });

@@ -1,5 +1,5 @@
 import { more } from "./more";
-import { matchSpans, nameRank, RANK, rankScore } from "./match";
+import { fold as foldWords, matchSpans, nameRank, RANK, rankScore } from "./match";
 import { CaretRight, Folder, GraduationCap, X } from "./icons";
 import { Command } from "cmdk";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -908,8 +908,8 @@ const CUT_LINK = new RegExp("^" + LABEL_AND_ADDRESS);
  *  source's own and stays, but a link or image reads as its words. The marks Markdown adds around the words are taken out,
  *  a formula is drawn (one the line's edge cuts goes), and a table's bars are dots. */
 export function snippet(text: string, query: string): ReactNode {
-  const terms = query.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
-  const isHit = (s: string) => !s.includes("[") && terms.some((t) => s.toLowerCase().startsWith(t));
+  const terms = foldWords(query).match(/[\p{L}\p{N}_]+/gu) ?? [];
+  const isHit = (s: string) => !s.includes("[") && terms.some((t) => foldWords(s).startsWith(t));
   // What the source's Markdown adds around the words is not why it matched (F380): page markers
   // and other comments (whole, or a page marker cut by the snippet's edge; an arrow in his own words stays), heading and quote marks, code fences, bold and
   // code ticks, a link's brackets and address (whole, or cut by either edge), and the \\ before a mark that is the word's own.
