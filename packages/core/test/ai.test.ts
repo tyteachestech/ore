@@ -1816,7 +1816,7 @@ describe("the Dig: the mole reads a skill explained from memory (D325)", () => {
     expect(sentAt(1)).toMatchObject({ stage: "check", ideas: [{ n: 2, text: "Space the sessions out." }], asks: [{ n: 2, answer: "A few days later, when it has started to fade." }] });
     expect(done.ideas.map((i) => i.state)).toEqual(["missed", "nudge", "own"]);
     expect(done.asks!.map((a) => a.answer)).toEqual(["A few days later, when it has started to fade.", undefined]);
-    expect(done.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "dig@1" });
+    expect(done.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "dig@2" });
     expect(readDigs(lib, "learning")[0]!.done_at).toBeDefined();
     await expect(digAnswer(lib, "learning", ["More."])).rejects.toThrow(/finished/);
   });

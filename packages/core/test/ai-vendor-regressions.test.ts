@@ -87,7 +87,7 @@ test.each([false, true])("a Dig retains both stages' authors after a vendor swit
   await digAnswer(lib, "learning", ["Space practice."]);
   const saved = readDigs(lib, "learning")[0]!;
   expect(saved.ask_ai).toEqual(first.ai);
-  expect(saved.ai).toEqual({ vendor: "codex", model: "second-author", prompt_version: "dig@1" });
+  expect(saved.ai).toEqual({ vendor: "codex", model: "second-author", prompt_version: "dig@2" });
 });
 
 // A file barrier proves the vendor has captured its input before the library changes.
