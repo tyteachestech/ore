@@ -1165,6 +1165,39 @@ test("a paragraph a page repeats for a screen reader comes in once; other hidden
   expect(d.markdown).toContain("A handle: Yes");
 });
 
+test("a page whose YouTube video can't be read there brings the captions the page itself holds, and links the video", async () => {
+  // MIT OpenCourseWare's lecture pages. The stand-in yt-dlp fails, as YouTube does for a machine it takes for a bot.
+  const bin = mkdtempSync(join(tmpdir(), "ore-bin-"));
+  writeFileSync(join(bin, "yt-dlp"), "#!/bin/sh\nexit 1\n");
+  chmodSync(join(bin, "yt-dlp"), 0o755);
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}:${path}`;
+  try {
+    const link = "https://ocw.mit.edu/courses/kites/pages/lines/";
+    const text = `<p>${"A kite line is a long thin sail, and the wind pulls on all of it at once. ".repeat(12)}</p>`;
+    const video = `<video data-setup='{"techOrder": ["youtube"], "sources": [{"type": "video/youtube", "src": "https://www.youtube.com/embed/oreKiteLine"}]}'><track kind="captions" src="/courses/kites/lines.vtt" srclang="en" default></video><div style="display:none"><iframe src="https://www.youtube.com/embed/oreKiteLine"></iframe></div>`;
+    const html = `<html><head><title>Kite lines</title></head><body><main><h1>Kite lines</h1>${video}<h2>Background</h2>${text}</main></body></html>`;
+    serve({ [link]: { body: html, type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": { body: "WEBVTT\n\n00:00:19.220 --> 00:00:23.840\nA line sags before it pulls.\n", type: "text/vtt" } });
+    const { meta, body } = await addSource(await tempLibrary(), link);
+    expect(meta).toMatchObject({ title: "Kite lines", video: "https://www.youtube.com/watch?v=oreKiteLine" });
+    expect(body).toContain("## Video transcript\n\n[00:19] A line sags before it pulls.");
+    expect(body).toContain("## Background");
+    expect(body).toContain("[Video](https://www.youtube.com/embed/oreKiteLine)");
+    expect(body).not.toContain("Video unavailable");
+  } finally {
+    process.env.PATH = path;
+  }
+});
+
+test("an episode's page on a show's own Transistor site is that episode; its transcript's page and the show's other pages are not", () => {
+  const page = (button: string) => `<html><head><meta property="og:type" content="website"></head><body>${button}<span id="default-audio" data-default-audio-url="https://media.transistor.test/9/latest.mp3?src=site"></span></body></html>`;
+  const button = `<a href="https://media.transistor.test/5/one.mp3?download=true&amp;src=site" class="site-episode-download" title="Download Episode">Download</a>`;
+  expect(pageAudio(page(button), "https://show.test/65")).toBe("https://media.transistor.test/5/one.mp3?download=true&src=site");
+  expect(pageAudio(page(button), "https://show.test/65/transcript")).toBeUndefined();
+  expect(pageAudio(page(""), "https://show.test/about")).toBeUndefined();
+  expect(pageAudio(page(button + button.replace("/5/one", "/6/two")), "https://show.test/episodes")).toBeUndefined();
+});
+
 test("F2197: a table of one column (the Feynman Lectures' summary) reads as its lines, not one run of words", async () => {
     const rows = ["Science:", "We are not concerned with where a new idea comes from.", "Atoms:", "Things are made of myriads of particles.", "They stick together in complicated patterns."];
     const page = `<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1><div class="table"><div class="caption">Summary: <span>Atoms in Motion</span></div><table class="summary"><tbody>${rows.map((r) => `<tr><td>${r}</td></tr>`).join("")}</tbody></table></div><p>This two-year course in physics is presented from the point of view that you, the reader, are going to be a physicist, and enough words follow to make this an article.</p></article></body></html>`;

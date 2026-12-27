@@ -200,7 +200,10 @@ export function pageAudio(html: string, url: string, player = false): string | u
   const episode = ldEpisode(html);
   // A share card that is a player for one sound file (Buzzsprout's and Transistor's episode pages) says the same.
   const stream = /^audio\//i.test(meta("twitter:player:stream:content_type") ?? "") ? abs(meta("twitter:player:stream")) : undefined;
-  const declared = episode?.audio ?? (og && /episode/i.test(meta("og:type") ?? "") && AUDIO_FILE.test(og) ? og : undefined) ?? stream;
+  // So does the one download button on an episode's page of a show's site on Transistor (its transcript has a page of its own).
+  const button = /\/transcript\/?$/.test(new URL(url).pathname) ? null : html.match(/<a\b[^>]*\bclass="site-episode-download"[^>]*>/gi);
+  const download = button?.length === 1 ? abs(button[0].match(/\bhref="([^"]+)"/)?.[1]) : undefined;
+  const declared = episode?.audio ?? (og && /episode/i.test(meta("og:type") ?? "") && AUDIO_FILE.test(og) ? og : undefined) ?? stream ?? download;
   if (declared) return abs(declared);
   // A player's own og:audio is its episode, whatever its address looks like (as before D215).
   if (player && og) return og;

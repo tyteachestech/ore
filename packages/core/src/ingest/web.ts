@@ -72,7 +72,8 @@ function videoLinks(document: Document, url: string) {
   }
   for (const video of document.querySelectorAll("video")) {
     const sources = [video, ...video.querySelectorAll("source")];
-    const src = sources.map((node) => mediaUrl(node, "src")).find(Boolean);
+    // video.js keeps a YouTube video's address in its settings.
+    const src = sources.map((node) => mediaUrl(node, "src")).find(Boolean) ?? webUrl(video.getAttribute("data-setup")?.match(/"src":\s*"([^"]+)"/)?.[1] ?? null, base);
     const poster = sources.map((node) => mediaUrl(node, "poster")).find(Boolean);
     const title = video.getAttribute("title")?.trim();
     const block = document.createElement(video.closest("p") ? "span" : "p");
