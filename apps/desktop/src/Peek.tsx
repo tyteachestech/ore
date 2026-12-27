@@ -42,6 +42,8 @@ export function usePeek(onOpen: (t: Target) => void) {
   const virtual = useRef({ getBoundingClientRect: () => anchor.current?.getBoundingClientRect() ?? new DOMRect() });
   const timer = useRef(0);
   const pending = useRef<string | null>(null);
+  const open = useRef(false);
+  open.current = !!shown;
 
   const close = useCallback(() => {
     clearTimeout(timer.current);
@@ -65,7 +67,9 @@ export function usePeek(onOpen: (t: Target) => void) {
   }, []);
   const leave = useCallback(() => {
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(close, GRACE_MS);
+    // Left before it opened: nothing to wait for, and the pointer back on the link starts it afresh.
+    if (open.current) timer.current = window.setTimeout(close, GRACE_MS);
+    else pending.current = null;
   }, [close]);
   useEffect(() => () => clearTimeout(timer.current), []);
 

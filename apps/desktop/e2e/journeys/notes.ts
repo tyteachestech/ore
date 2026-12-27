@@ -554,7 +554,11 @@ journey("Linked from: a linking skill renamed from the sidebar shows its new nam
     const named = async (name: string) => (await from.allInnerTexts()).some((t) => t.startsWith(`${name} notes`));
     await from.filter({ hasText: /^Habits notes/ }).waitFor();
     // Over a line cut short, only the card of what it's from: the whole line lay over the card (month rehearsal, food M29).
-    await page.locator(".linked-from .backlink", { hasText: "Habits notes" }).locator(".line").hover();
+    // Off it and back at once (or the row moved from under the pointer and back, as the page settles): it still opens.
+    const line = page.locator(".linked-from .backlink", { hasText: "Habits notes" }).locator(".line");
+    await line.hover();
+    await page.mouse.move(2, 2);
+    await line.hover();
     await page.locator(".peek").waitFor();
     await page.waitForTimeout(500); // the whole line's own delay
     if (await page.locator(".full-text").count()) throw new Error("the whole line lies over the card of the note it's from");
