@@ -7,7 +7,7 @@ import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised, webAddress } from "./check.ts";
-import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
+import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
 import { drawnMath, joinMatrixTables, mathSpan, picturedMath, spacedMath } from "./mathml.ts";
@@ -404,6 +404,12 @@ function ownLinks(document: Document, url: string): Map<string, string> {
     if (place && page === url.split("#")[0]) own.set(place, to), a.setAttribute("href", `#${place}`);
   }
   return own;
+}
+
+/** A label only a screen reader says over a picture ("Image", Drupal's name for the field). Other words hidden so may be
+ *  the only ones for what the page shows as a sign (a table's tick is "Yes"): they stay. */
+function hiddenLabels(document: Document) {
+  for (const e of document.querySelectorAll(".visually-hidden, .sr-only")) if (/^\s*(?:image|photo|picture|figure|media|caption|body)s?:?\s*$/i.test(e.textContent ?? "")) e.remove();
 }
 
 /** A list in a data table's cell, which Markdown keeps on one line: its items with "; " between, not a run of dashes. */
@@ -861,8 +867,9 @@ function namedCitations(document: Document) {
 }
 
 /** The heading each link to a place on the page itself lands on, by the link's `#id`: doc.md has no anchors, so
- *  "Section 4.4" in a paper from arXiv answered that the part wasn't saved. One to a figure or a table goes to its caption,
- *  marked at its end until the text is whole (`lineLinks`); `heads` has the heading for each mark, should its caption go. */
+ *  "Section 4.4" in a paper from arXiv answered that the part wasn't saved. One to a place in the text under a heading (a
+ *  figure's caption, a reference) goes to the line there, marked at its end until the text is whole (`lineLinks`); `heads`
+ *  has the heading for each mark, should its line go. */
 function linkedPlaces(doc: Document): { places: Map<string, string>; heads: string[] } {
   const places = new Map<string, string>();
   const heads: string[] = [];
@@ -880,11 +887,10 @@ function linkedPlaces(doc: Document): { places: Map<string, string>; heads: stri
     } catch { /* not an encoded id */ }
     const to = target && place(target.querySelector(":scope > figcaption") ?? target);
     if (!to) continue;
-    const caption = to.line && /^(?:Fig(?:ure|\.)?|Table|Box|Scheme|Algorithm)\s*[A-Z]?\d/i.test(to.line.textContent!.trim()) ? to.line : undefined;
-    if (caption && !marks.has(caption)) marks.set(caption, lineMark(heads.push(to.slug) - 1));
-    places.set(id, caption ? marks.get(caption)! : to.slug);
+    if (to.line && !marks.has(to.line)) marks.set(to.line, lineMark(heads.push(to.slug) - 1));
+    places.set(id, to.line ? marks.get(to.line)! : to.slug);
   }
-  for (const [caption, mark] of marks) caption.append(mark);
+  for (const [line, mark] of marks) line.append(mark);
   return { places, heads };
 }
 
@@ -1058,7 +1064,7 @@ function paperListings(doc: Document) {
  *  into the next one's first words and turned every formula after it inside out. Its "Show Solution" was a button. */
 function foldOuts(doc: Document) {
   const BLOCKS = `summary, details, pre, table, ${LINKED}`;
-  const SHOW = /^(?:show|hide|view|reveal)\s+((?:all\s+)?(?:solutions?|answers?|hints?|discussion))$/i;
+  const SHOW = /^(?:show|hide|view|reveal)(?:\s+me)?(?:\s+the)?\s+((?:all\s+)?(?:solutions?|answers?|hints?|discussion))$/i;
   for (const b of Array.from(doc.querySelectorAll("summary, summary *, button, [role=button]"))) {
     const label = SHOW.exec((b.textContent ?? "").replace(/\s+/g, " ").trim())?.[1];
     if (!label) continue;
@@ -1066,6 +1072,10 @@ function foldOuts(doc: Document) {
     if (b.tagName === "SUMMARY") b.textContent = label[0]!.toUpperCase() + label.slice(1);
     else {
       const row = b.parentElement;
+      // What it opens says what it is ("Solution"), or the button's words do: the answer ran on as the question's next step.
+      const id = b.getAttribute("aria-controls");
+      const opens = id && doc.getElementById(id);
+      if (opens && opens.textContent!.trim() && !opens.textContent!.trim().toLowerCase().startsWith(label.toLowerCase())) opens.prepend(Object.assign(doc.createElement("p"), { textContent: label[0]!.toUpperCase() + label.slice(1) }));
       b.remove();
       // The mark between two buttons.
       if (row && !/[\p{L}\p{N}]/u.test(row.textContent ?? "") && !row.querySelector("img, svg, iframe")) row.textContent = "";
@@ -1232,6 +1242,11 @@ function holdPoints(doc: Document) {
     } else if (n.nodeType === 1 && !(n as Element).matches("h1, h2, h3, h4, h5, h6, pre, code, script, style, svg, math, title")) for (const c of n.childNodes) walk(c);
   };
   if (doc.body) walk(doc.body);
+  // Code's first line keeps its spaces too: a printed table's column names stood over the wrong columns.
+  for (const pre of doc.querySelectorAll("pre")) {
+    const first = pre.querySelector("code") ?? pre;
+    if (/^\n?[ \t]+\S/.test(first.textContent ?? "")) first.prepend(POINT);
+  }
 }
 const POINT = "\ufdd3";
 const UNSHOWN = POINT + POINT;
@@ -1254,9 +1269,15 @@ const boldHeads = (md: string) => {
 /** The authors a text's first line names ("By: Megan Smith & Yana Weinstein"), when it names several: the page's own data
  *  has only whose account posted it. */
 const firstLineAuthors = (md: string) => {
-  const names = md.match(/^[*_]*by:? ([^\n*_]{5,120})[*_]*\n/i)?.[1]!.split(/,? (?:and|&) |, /);
-  return names && names.length > 1 && names.every((n) => /^\p{Lu}[\p{L}.'’-]+(?: [\p{L}.'’-]+){1,3}$/u.test(n)) ? byline(names) : undefined;
+  // With no "by", names only where the page's own citation starts with the first one's surname ("Cite this chapter as: Deeks JJ, …").
+  const cited = CITE_AS.exec(md)?.[1]!.match(/^\p{Lu}[\p{L}'’-]+/u)?.[0];
+  const [, by, line] = md.match(/^[*_]*(by:? )?([^\n*_]{5,300})[*_]*\n/i) ?? [];
+  if (!line || !(by || (cited && new RegExp(`^[^,]*\\s${cited}\\b`).test(line)))) return undefined;
+  const names = line.replace(/;.*/, "").split(/,? (?:and|&) |, /);
+  return names.length > 1 && names.every((n) => /^\p{Lu}[\p{L}.'’-]*(?: [\p{L}.'’-]+){1,3}$/u.test(n)) ? byline(names) : undefined;
 };
+/** A page's line on how to cite it: its authors, and when it was last updated. */
+const CITE_AS = /^cite (?:this|as)\b[^\n:]{0,40}:\s*([^\n]+)/im;
 /** The held formulas back in the Markdown, where a `|` or a line's end in one would end a table's row, and `](` would read as a link.
  *  Two that touch are set apart: `$$a$$$$b$$` reads as one. */
 const putMath = (md: string, held: string[]) =>
@@ -1643,6 +1664,8 @@ function hackerNews(doc: Document, url: string): string | undefined {
   if (!/^https?:\/\/news\.ycombinator\.com\//.test(url)) return undefined;
   for (const a of doc.querySelectorAll('.comhead a[href^="user?id="], .subline a[href^="user?id="]')) a.classList.add("hnuser");
   for (const s of doc.querySelectorAll(".titleline .sitebit")) s.remove();
+  // An "Ask HN" thread's title leads to the thread itself: its address stood above the question.
+  for (const a of doc.querySelectorAll('.fatitem .titleline a[href^="item?id="]')) a.removeAttribute("href");
   // Only a thread has one poster: a list of stories has one per row. HN names are 2 to 15 of these.
   const name = /\/item\?id=/.test(url) ? doc.querySelector(".subline .hnuser")?.textContent?.trim() : undefined;
   return name && /^[\w-]{2,15}$/.test(name) ? name : undefined;
@@ -2071,6 +2094,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     numberedReferences(document as unknown as Document);
     footnoteLists(document as unknown as Document);
     const own = ownLinks(document as unknown as Document, url);
+    hiddenLabels(document as unknown as Document);
+    letteredLists(document as unknown as Document);
     cellLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
     methodNames(document as unknown as Document);
@@ -2187,7 +2212,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
       const video = (sequence && sequence.video) || lecture;
-      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked), published: front.published ?? edited ?? cleanDate(r.published) ?? shown, markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked), published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
     }
   } catch {
     // fall through to Readability

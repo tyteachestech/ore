@@ -719,6 +719,9 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("> > **feedback** · [2016-04-01](https://news.ycombinator.com/item?id=11409221)");
     expect(b).not.toContain("[deleted]");
     expect(count(b, /^(?:> )+\*\*/gm)).toBe(24); // every comment
+    // An "Ask HN" thread's title leads to the thread itself: its address is no first line.
+    const ask = web("hn-thread.html").replace(/(<span class="titleline"><a href=")[^"]*/, "$1item?id=11408447");
+    expect((await htmlToDoc(ask, url)).markdown).not.toContain("item?id=11408447](");
   });
 
   test("a forum topic (Discourse): the first post as its text, then every reply under its author, quotes kept", async () => {
@@ -1225,10 +1228,10 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("$$\\newcommand{\\R}{\\mathbb{R}} x \\in \\R$$\n\nWrite `\\newcommand{\\id}{\\mathrm{id}}` once.");
   });
 
-  test("a link to the last paragraph of a section lands in that section, not the next one", async () => {
+  test("a link to the last paragraph of a section lands on it, not on the next section", async () => {
     const said = `<p>${"The line pulls as hard as the wind lets it, and the hand feels each gust. ".repeat(4)}</p>`;
     const b = (await htmlToDoc(`<title>Kites</title><article><h1>Kites</h1>${said}<p>As <a href="#p2">§1.2</a> and <a href="#p3">§2</a> say.</p><h2>Knots</h2>${said}<p id="p2">A bowline holds best.</p><a id="p3"></a><h2>Reels</h2>${said}</article>`, "https://a.com/kites")).markdown;
-    expect(b).toContain("As [§1.2](#knots) and [§2](#reels) say.");
+    expect(b).toContain("As [§1.2](#a-bowline-holds-best) and [§2](#reels) say.");
   });
 
   // Papers of eight fields, 2026-12-25: a prompt in a box was a picture of its words, a table of spans one long line, and
@@ -1402,7 +1405,7 @@ describe("import coverage: web pages", () => {
 
   test("a short fold-out answer stays, whatever words it has, and a link to it lands", async () => {
     const b = await kites(`<h2>Questions</h2><details><summary>Can I share one?</summary>Yes.</details><details id="q2"><summary>Is there a <b>menu</b>?</summary>No, <em>never</em>.<ul><li>Bring tea</li></ul>And a cup.</details><p>As <a href="#q2">said</a>.</p>`);
-    expect(b).toContain("## Questions\n\nCan I share one?\n\nYes.\n\nIs there a **menu**?\n\nNo, *never*.\n\n- Bring tea\n\nAnd a cup.\n\nAs [said](#questions).");
+    expect(b).toContain("## Questions\n\nCan I share one?\n\nYes.\n\nIs there a **menu**?\n\nNo, *never*.\n\n- Bring tea\n\nAnd a cup.\n\nAs [said](#is-there-a-menu).");
   });
 
   test("a link around blocks that the reader cuts in pieces leaves no brackets behind", async () => {
@@ -1425,6 +1428,34 @@ describe("import coverage: web pages", () => {
     const { LINK_TO, td } = await import("../src/ingest/markdown.ts");
     const { document } = parseHTML(`<html><body><table><tr><td><a ${LINK_TO}="ii-monotony">II. The Sin of Monotony</a></td><td>10</td></tr></table></body></html>`);
     expect(td.turndown(document.body as unknown as HTMLElement)).toContain("| [II. The Sin of Monotony](#ii-monotony) | 10 |");
+  });
+
+  test("a link to one reference of a list, or to a box, lands on it, not on the heading over them", async () => {
+    const b = await kites(`<h2>Knots</h2>${HAND}<p>Two knots hold (<a href="#ref-2">Lind 2002</a>; <a href="#box">MECIR Box 2.b</a>).</p><p><a id="box"></a>MECIR Box 2.b What a knot must do</p>${HAND}<h2>References</h2><p id="ref-1">Ames A. Bends. 1996.</p><p id="ref-2">Lind B, Ode T. Hitches in wind. 2002.</p>`);
+    expect(b).toContain("([Lind 2002](#lind-b-ode-t-hitches-in-wind-2002); [MECIR Box 2.b](#mecir-box-2-b-what-a-knot-must-do))");
+  });
+
+  test("a lettered list keeps its letters, and a picture's label for screen readers is no line of text", async () => {
+    const b = await kites(`<p>Two cases follow:</p><ol type="A"><li>Calm air</li><li><p>A gust</p></li></ol><ol type="i" start="4"><li>Reel in</li></ol><div><div class="visually-hidden">Image</div><img src="/kite.png" width="600" height="400" alt="A kite"></div><table><tr><th>Knot</th><th>Holds</th></tr><tr><td>Bowline</td><td><i class="tick"></i><span class="visually-hidden">Yes</span></td></tr></table>`);
+    expect(b).toContain("- A. Calm air\n- B. A gust\n");
+    expect(b).toContain("- iv. Reel in");
+    expect(b).not.toContain("Image");
+    expect(b).toContain("| Bowline | Yes |");
+  });
+
+  test("a printed table in code keeps the spaces before its first line", async () => {
+    expect(await kites(`<pre class="output"><code>      wind  pull\nMon      3     2\n</code></pre>`)).toContain("```\n      wind  pull\nMon      3     2\n```");
+  });
+
+  test("a lesson's answer under a \"Show me the solution\" button says it is the solution, apart from the question's list", async () => {
+    const b = await kites(`<ol><li>Which knot holds?</li></ol><div><button aria-controls="s1"><h4>Show me the solution</h4></button><div id="s1"><ol><li>A bowline does.</li></ol></div></div>`);
+    expect(b).toContain("1. Which knot holds?\n\nSolution\n\n1. A bowline does.");
+  });
+
+  test("a chapter whose authors stand under its title with no \"by\" takes them, and its date, from its own line on how to cite it", async () => {
+    const page = (cite: string) => htmlToDoc(`<title>Kites</title><article><h1>Kites</h1><p>Ada B Lind, Tom Ode, Maya Reed; on behalf of the Kite Group</p>${HAND}<p>${cite}</p>${HAND}</article>`, "https://a.com/kites");
+    expect(await page("Cite this chapter as: Lind AB, Ode T, Reed M. Kites (last updated November 2026). In: Handbook of Air.")).toMatchObject({ author: "Ada B Lind et al.", published: "2026-11" });
+    expect((await page("Cite this chapter with care.")).author).toBeUndefined();
   });
 
   test("a text full of escaped brackets is read at once", async () => {
@@ -4190,6 +4221,20 @@ describe("import coverage: EPUB", () => {
     expect(chapters[2]).toContain('[^1]: An old gardener put it so: "Kneel at the path, and touch the middle with a flat hand. "If you cannot, the bed is too wide."');
     expect(chapters[2]!.match(/An old gardener|Kneel at the path|too wide/g)).toHaveLength(3);
     expect(chapters[3]).toMatch(/each day\.\s+\[\^2\]: Noon loses a third of it\.\s+\[\^3\]: Wet leaves rot\./);
+  });
+
+  test("EPUB: a table typed with bars and spaces keeps its columns, an outline its levels, a lettered list its letters", () => {
+    // Project Gutenberg's The Vitamine Manual (its food tables) and The Art of Public Speaking (its sample of speaking notes).
+    const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
+    const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
+    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$&</p><p>
+FOOD           | A  | B<br/>\n\n_______________|____|___<br/>\n\n<i>Leaves:</i>        |    |<br/>\n\n   Kale . . .  |    | +<br/>\n\n               | ++ |<br/>\n</p>
+      <p>I. Paths<br/>\n<span style="margin-left: 1em;">1. Cut them.</span><br/>\n<span style="margin-left: 2em;">In March.</span><br/>\nII. Beds</p>
+      <p>Two tools:</p><ol type="a"><li>a spade</li><li>a rake</li></ol><p>`));
+    const { body } = epubToDoc(zipSync(files));
+    expect(body).toContain("```\nFOOD           | A  | B\n_______________|____|___\nLeaves:        |    |\n   Kale . . .  |    | +\n               | ++ |\n```");
+    expect(body).toContain("I. Paths  \n\u20031\\. Cut them.  \n\u2003\u2003In March.  \nII. Beds");
+    expect(body).toMatch(/[-*]\s+a\. a spade\n[-*]\s+b\. a rake/);
   });
 
   test("EPUB: lettered notes that share a box are each a note of their own, a note's later paragraph with it", () => {

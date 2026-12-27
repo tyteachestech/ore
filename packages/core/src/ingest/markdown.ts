@@ -140,7 +140,7 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
     if (!named.has(+n)) named.set(+n, name(+n));
     return named.get(+n);
   });
-  return { body: linked.replaceAll(MARK, ""), ids };
+  return { body: linked.replace(/\n\nORELINE\d+ORELINE$/gm, "").replaceAll(MARK, ""), ids };
 }
 /** Each heading of a text, as a `#` link names it. */
 export const headingSlugs = (body: string) => [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingSlug(m[1]!.replace(/\]\(#[^)\s]*\)/g, "")));
@@ -157,6 +157,25 @@ export function liveLinks(body: string, lines?: Set<string>): string {
   return placeLinks(body, (id) => (lines?.has(id) || lands(slugs, id) ? id : undefined));
 }
 
+/** A list counted in letters or Roman numerals keeps them, as Markdown counts only in numbers: "Panel B" and "part (c)" in
+ *  the text named nothing. */
+export function letteredLists(doc: Document) {
+  for (const list of Array.from(doc.querySelectorAll('ol[type="a"], ol[type="A"], ol[type="i"], ol[type="I"]'))) {
+    if (list.closest(".footnotes, .footnote, #footnotes")) continue;
+    const type = list.getAttribute("type")!;
+    const ul = doc.createElement("ul");
+    if (list.id) ul.id = list.id;
+    ul.append(...list.childNodes);
+    let n = Number(list.getAttribute("start")) || 1;
+    for (const li of ul.querySelectorAll(":scope > li")) {
+      const said = /a/i.test(type) ? String.fromCharCode(96 + n) : "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split(" ")[n - 1];
+      const first = li.firstElementChild;
+      const at = first?.tagName === "P" && !first.previousSibling?.textContent?.trim() ? first : li;
+      if (said && n++ <= 26) at.prepend(`${/[AI]/.test(type) ? said.toUpperCase() : said}. `);
+    }
+    list.replaceWith(ul);
+  }
+}
 /** Blocks a link can't cross in Markdown. */
 export const LINKED = "p, div, h1, h2, h3, h4, h5, h6, ul, ol, li, dl, dt, dd, figure, figcaption, blockquote, section, article, header, footer";
 /** A link around whole blocks (a card: `<a><p>Title</p><p>By…</p></a>`) as a link on each block's words: around them
