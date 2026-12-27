@@ -652,7 +652,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     return () => (window.removeEventListener("pointerdown", now, true), window.removeEventListener("keydown", now, true));
   }, [landed]);
 
-  const rate = (rating: number, click?: React.MouseEvent) => {
+  const rate = (rating: number, keys = false, click?: React.MouseEvent) => {
     if (!card || phase !== "checked" || s.busy) return;
     // D237: his rating is the one recorded (D21), but Good or Easy over a miss, by his own marks, takes a second
     // press, so a slip of the finger can't turn a gem that should come loose into a cut one.
@@ -679,7 +679,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         drafts.delete(card.id);
         checkedKept.delete(card.id);
       },
-      landed: land(rating, !click?.detail),
+      landed: land(rating, keys),
     }).finally(() => setLanded(undefined));
   };
 
@@ -928,10 +928,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (e.repeat || (e.key === was && Date.now() - shownAnswerAt.current < 300)) return;
     if (digit !== null) {
       e.preventDefault();
-      rate(digit);
+      rate(digit, true);
     } else if (plain && e.key === "Enter" && suggested && onSurface) {
       e.preventDefault();
-      rate(suggested);
+      rate(suggested, true);
     } else if (is(e, "edit-card")) {
       e.preventDefault();
       edit();
@@ -967,7 +967,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       <RateLine key={card.id} next={card.history?.next ?? null} at={landed ?? preview ?? suggested ?? 3} landed={landed} color={skillOf(entry.skills[0] ?? "").color} onAim={setPreview} onPick={rate}>
         {(place) => RATINGS.map((r, i) => (
           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
-            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-on={i + 1 === (landed ?? preview ?? suggested ?? 3) || undefined} data-armed={guard === i + 1 || undefined} disabled={busy} style={place(i)} onClick={(e) => rate(i + 1, e)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPreview(i + 1)}>
+            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-on={i + 1 === (landed ?? preview ?? suggested ?? 3) || undefined} data-armed={guard === i + 1 || undefined} disabled={busy} style={place(i)} onClick={(e) => rate(i + 1, !e.detail, e)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPreview(i + 1)}>
               <span>{r}</span>
             </button>
           </Hint>

@@ -990,7 +990,23 @@ journey("phone: after a rating scrolled down a long answer, the next exercise op
     const rate = page.getByRole("button", { name: typed ? "Again" : "Good", exact: true });
     await rate.waitFor();
     await body.evaluate((b) => (b.scrollTop = 600));
-    await tap(page, rate);
+    if (i === 0) await tap(page, rate);
+    else {
+      // A finger sliding to its rating sees the dot land (120 ms, DayLine), even on a fast save.
+      const start = await rate.evaluate((b) => {
+        const { left, width, top, height } = b.getBoundingClientRect();
+        const x = left + width / 2, y = top + height / 2;
+        const send = (type: string, clientX: number) => b.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "touch", clientX, clientY: y }));
+        send("pointerdown", x + 18);
+        send("pointermove", x);
+        const t = performance.now();
+        send("pointerup", x);
+        return t;
+      });
+      await rate.waitFor({ state: "detached" });
+      const ms = await page.evaluate((t) => performance.now() - t, start);
+      if (ms < 120) throw new Error(`a finger's rating vanished after ${Math.round(ms)}ms, before the dot landed`);
+    }
     await until("the next exercise is up", async () => (await sure.count()) > 0 && (await question()) !== was);
     const top = await body.evaluate((b) => b.scrollTop);
     if (top > 1) throw new Error(`the next exercise opened ${top}px down its screen, below the start of its question`);
