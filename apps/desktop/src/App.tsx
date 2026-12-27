@@ -2057,42 +2057,41 @@ export function App() {
             </span>
           );
         })()}
-        {renamingRow === r.id ? (
-          <TitleField value={r.title} onSave={(t) => live.current.retitle(r.id, r.title, t.trim())} onClose={(byKey) => live.current.doneRenaming(byKey)} />
-        ) : (
-          // Two lines (D114): the title at full width, then the other skills it is under as icons (the
-          // page's own is left out), or, matched in its text, highlights or note, the line that says why.
-          // A lesson's skills are its course's, so it shows none.
-          <span className="row-main">
-            <span className="row-line">
-              <span className="title">{r.title}</span>
-              {/* Why this row is above newer ones: he pinned it (a mark, not a tint, which read as a stale selection). */}
-              {r.pinned_at && <Pin className="pin-mark" size={12} aria-label="Pinned" />}
-            </span>
-            {r.unavailable ? (
-              <span className="snip">Unavailable</span>
-            ) : snip ? (
-              <span className="snip">{snippet(snip, q)}</span>
-            ) : !lesson && (() => {
-              const by = authorOf(r);
-              const picker = (
-                <SkillPicker inRow skills={skills} value={r.skills} title={r.title} onChange={(next, before, k) => void live.current.refile(r, next, before, k)} onCreate={(name) => live.current.createSkill(name)}>
-                  {others.length > 0 && skillsOf(others)}
-                </SkillPicker>
-              );
-              // No author and no skill to show: the hover + joins the kind line, so no empty line sits
-              // between the title and it (F384).
-              const bare = !by && !others.length;
-              return (
-                <>
-                  {!bare && <span className="row-line">{by}{picker}</span>}
-                  {/* A skill page's rows are Reader's (D130): a third line says what kind it is (its length joins once import records one). */}
-                  <span className={`kind-line${bare ? " row-line" : ""}`}>{kindLabel(kindOf(r))}{bare && picker}</span>
-                </>
-              );
-            })()}
+        {/* Two lines (D114): the title at full width, then the other skills it is under as icons (the
+            page's own is left out), or, matched in its text, highlights or note, the line that says why.
+            A lesson's skills are its course's, so it shows none. Renaming swaps the title alone, so the row keeps
+            its height and the list stays still. */}
+        <span className="row-main">
+          <span className="row-line">
+            {renamingRow === r.id
+              ? <TitleField value={r.title} onSave={(t) => live.current.retitle(r.id, r.title, t.trim())} onClose={(byKey) => live.current.doneRenaming(byKey)} />
+              : <span className="title">{r.title}</span>}
+            {/* Why this row is above newer ones: he pinned it (a mark, not a tint, which read as a stale selection). */}
+            {r.pinned_at && <Pin className="pin-mark" size={12} aria-label="Pinned" />}
           </span>
-        )}
+          {r.unavailable ? (
+            <span className="snip">Unavailable</span>
+          ) : snip ? (
+            <span className="snip">{snippet(snip, q)}</span>
+          ) : !lesson && (() => {
+            const by = authorOf(r);
+            const picker = (
+              <SkillPicker inRow skills={skills} value={r.skills} title={r.title} onChange={(next, before, k) => void live.current.refile(r, next, before, k)} onCreate={(name) => live.current.createSkill(name)}>
+                {others.length > 0 && skillsOf(others)}
+              </SkillPicker>
+            );
+            // No author and no skill to show: the hover + joins the kind line, so no empty line sits
+            // between the title and it (F384).
+            const bare = !by && !others.length;
+            return (
+              <>
+                {!bare && <span className="row-line">{by}{picker}</span>}
+                {/* A skill page's rows are Reader's (D130): a third line says what kind it is (its length joins once import records one). */}
+                <span className={`kind-line${bare ? " row-line" : ""}`}>{kindLabel(kindOf(r))}{bare && picker}</span>
+              </>
+            );
+          })()}
+        </span>
         {onSkillPage && mayAnswer.has(r.id) && (
           <Hint text={<span className="hint-q">{mayAnswer.get(r.id)!.map((t, i) => <span key={i}>{t}</span>)}</span>} side="top">
             <span className="row-q" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
@@ -2146,23 +2145,21 @@ export function App() {
             <GraduationCap size={16} />
           </span>
         )}
-        {renamingRow === key ? (
-          <TitleField value={c.title} label="Course title" onSave={(t) => renameCourse(c, t)} onClose={doneRenaming} />
-        ) : (
-          <span className="row-main">
-            <span className="row-line">
-              <span className="title">{c.title}</span>
-            </span>
-            <span className="row-line">
-              {authorOf({ author: courseAuthor(c.lessons), url: c.url ?? c.lessons[0]?.url })}
-              <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
-                {others.length > 0 && skillsOf(others)}
-              </SkillPicker>
-              {/* Closed, it says which lesson a click opens; open, the lessons below say it. */}
-              {!c.open && c.next && started && <span className="course-next">{c.next.course!.part} · {c.next.title}</span>}
-            </span>
+        <span className="row-main">
+          <span className="row-line">
+            {renamingRow === key
+              ? <TitleField value={c.title} label="Course title" onSave={(t) => renameCourse(c, t)} onClose={doneRenaming} />
+              : <span className="title">{c.title}</span>}
           </span>
-        )}
+          <span className="row-line">
+            {authorOf({ author: courseAuthor(c.lessons), url: c.url ?? c.lessons[0]?.url })}
+            <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
+              {others.length > 0 && skillsOf(others)}
+            </SkillPicker>
+            {/* Closed, it says which lesson a click opens; open, the lessons below say it. */}
+            {!c.open && c.next && started && <span className="course-next">{c.next.course!.part} · {c.next.title}</span>}
+          </span>
+        </span>
         {details.includes("type") && <span className="col kind">course</span>}
         {detailCols({ url: c.url ?? c.lessons[0]?.url }, c.lessons.map((l) => l.captured_at))}
         <MoreButton label={`Actions for ${c.title}`} actions={courseActions(c)} hoverOnly inRow />
