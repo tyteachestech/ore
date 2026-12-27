@@ -1523,6 +1523,41 @@ async function discourse(doc: Document, url: string): Promise<string | undefined
   return /^[\p{L}\p{N}_.-]{1,60}$/u.test(op) ? op : undefined;
 }
 
+/** A NICE guideline is a page for each chapter, all headed by the guideline's name. Its own address opens "Overview", which
+ *  has none of the recommendations: the chapters come after it. A chapter's own address is that chapter alone, and is named
+ *  so. Returns who wrote it. */
+async function niceGuideline(doc: Document, url: string): Promise<string | undefined> {
+  const chapters = [...doc.querySelectorAll('nav[aria-label="Chapters"] a[href]')];
+  const head = doc.querySelector("h1");
+  const textOf = (d: Document) => d.querySelector(".js-in-page-nav-target");
+  const now = chapters.findIndex((a) => a.getAttribute("aria-current") === "true");
+  if (!/^https?:\/\/(?:www\.)?nice\.org\.uk\//.test(url) || now < 0 || !head || !textOf(doc)) return undefined;
+  const said = (e: Element) => e.textContent!.replace(/\s+/g, " ").trim();
+  const el = maker(doc);
+  const article = el("article");
+  const name = said(head) + (now ? `: ${said(chapters[now]!)}` : "");
+  article.append(el("h1", name), ...(now ? [] : [el("h2", said(chapters[0]!))]), textOf(doc)!);
+  if (!now) for (const page of await Promise.all(chapters.slice(1).map(async (a) => {
+    const at = new URL(a.getAttribute("href")!, url).href;
+    const res = await fetch(at, { headers: { "user-agent": "Mozilla/5.0 (Macintosh)" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+    const text = res?.ok ? textOf(parseHTML(await res.text()).document as unknown as Document) : null;
+    if (!text) throw new Error(`NICE didn’t send this guideline’s chapter “${said(a)}”, so Ore didn’t add the guideline without it. Try again in a minute, or add its PDF from ${url}.`);
+    return text.innerHTML;
+  }))) article.insertAdjacentHTML("beforeend", page);
+  // A link to a place in another chapter is one to a place here.
+  for (const a of article.querySelectorAll('a[href*="/chapter/"]')) {
+    const [page, at] = a.getAttribute("href")!.split("#");
+    const place = at ?? page!.split("/").pop()!.toLowerCase();
+    if (page!.toLowerCase().includes(`${new URL(url).pathname.toLowerCase()}/`) && article.querySelector(`[id="${place}"]`)) a.setAttribute("href", `#${place}`);
+  }
+  doc.title = name;
+  for (const m of doc.querySelectorAll('meta[name="DC.Title"]')) m.remove();
+  const published = doc.querySelector("main time[datetime]")?.getAttribute("datetime");
+  if (published) doc.head.insertAdjacentHTML("beforeend", `<meta property="article:published_time" content="${published}">`);
+  doc.body.replaceChildren(article);
+  return "NICE";
+}
+
 /** A Stack Exchange question (Stack Overflow, Super User, Math…) as a Discourse topic comes in: the question as the
  *  text, then every answer on the page under its author, with its votes, whether it was accepted and its date (F2195).
  *  The reader kept about one answer in ten and the vote counts and badge tallies around them. Comments stay on the
@@ -2106,7 +2141,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   templatePost(document as unknown as Document);
   headingNumbers(document as unknown as Document);
   // A forum's thread, rebuilt for the reader; a link partway into one is refused, not read as the page.
-  const poster = hackerNews(document as unknown as Document, url) ?? stackExchange(document as unknown as Document, url) ?? (await discourse(document as unknown as Document, url));
+  const guideline = await niceGuideline(document as unknown as Document, url);
+  const poster = guideline ?? hackerNews(document as unknown as Document, url) ?? stackExchange(document as unknown as Document, url) ?? (await discourse(document as unknown as Document, url));
   // A byline only in the head's `<link rel="author" content="…">` (jaykmody.com), which the readers don't read (F162).
   const linked = document.querySelector('link[rel~="author"][content]')?.getAttribute("content") ?? undefined;
   // Its author in a library's tags (Dublin Core), when no other tag names one: the extractor guessed from the text's
@@ -2254,15 +2290,15 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // A figure's picture in a span (OpenStax, arXiv): the extractor sets its description under it as a caption, a line the page doesn't show.
     for (const img of document.querySelectorAll("figure :is(span, button) > img[alt]")) if (img.getAttribute("alt")!.trim()) img.setAttribute("alt", `${UNSHOWN}${img.getAttribute("alt")!.trim()}`);
     Object.defineProperty(document, "defaultView", { value: null });
-    // Every tab is part of a lesson, even short tabs that look like related links or a share footer.
-    const keepTabs = sequence ? { contentSelector: "article", removeExactSelectors: false, removePartialSelectors: false, removeLowScoring: false, removeContentPatterns: false } : lecture ? { contentSelector: ".video-page .description" } : course ? { contentSelector: "#course-main-content" }
+    // Every tab is part of a lesson, even short tabs that look like related links or a share footer; so is a guideline's every part.
+    const keepTabs = sequence || guideline ? { contentSelector: "article", removeExactSelectors: false, removePartialSelectors: false, removeLowScoring: false, removeContentPatterns: false } : lecture ? { contentSelector: ".video-page .description" } : course ? { contentSelector: "#course-main-content" }
       // A chapter on NCBI Bookshelf, its licence and the site's lists of similar articles around it.
       : document.querySelector('meta[name="ncbi_app"][content="bookshelf"]') && document.querySelector(BOOKSHELF_TEXT) ? { contentSelector: BOOKSHELF_TEXT } : journal ? { contentSelector: JOURNAL_TEXT }
       // A paper's list full of links to its own figures and references read as a table of contents, and went. On arXiv's own
       // page nothing but the paper is there, and its line on "related work" read as links to other pages.
       : document.querySelector("article.ltx_document") ? { removeContentPatterns: false, removeLowScoring: !/^https?:\/\/(?:www\.)?arxiv\.org\//.test(url) } : {};
     const read = (over = {}) => quiet(() => Defuddle(document as unknown as Document, url, { markdown: true, ...keepTabs, ...over }));
-    const prose = sequence || lecture || course || journal ? undefined : proseOf(document as unknown as Document);
+    const prose = sequence || guideline || lecture || course || journal ? undefined : proseOf(document as unknown as Document);
     let r = await read();
     // The reader scores one block above the rest, and a long page cut into many sections gave one of them (RFC 9110's
     // 1% as its "article"; a podcast's page, its notes without the transcript). Its answer, checked against what the page
