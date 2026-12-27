@@ -753,6 +753,15 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("An advertisement is a claim.");
   });
 
+  test("a link to a table on the page, written with the page's own address, stays in the source, and a list in a table's cell reads as one line", async () => {
+    // OpenStax's Nutrition for Nurses.
+    const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
+    const page = `<html><head><title>Sugars</title></head><body><article><h1>Sugars</h1>${words}<p>See <a href="2-1-sugars#table-1">Table 2.1</a> and <a href="2-2-fats#table-1">Table 2.2</a>.</p><h2>Enzymes</h2>${words}<div id="table-1"><table><thead><tr><th>Enzyme</th><th>Product</th></tr></thead><tbody><tr><td>Amylase</td><td><ul><li>Maltose</li><li>Glucose</li></ul></td></tr></tbody></table></div>${words}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/pages/2-1-sugars")).markdown;
+    expect(md).toContain("See [Table 2.1](#enzymes) and [Table 2.2](https://example.org/pages/2-2-fats#table-1).");
+    expect(md).toContain("| Amylase | Maltose; Glucose |");
+  });
+
   test("a post that writes its pictures as <image src> keeps them, and one drawn in an SVG stays the drawing's", async () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Arrays</title></head><body><article><h1>Arrays</h1>${words}<div class="any-width"><image src="/images/array-1.png" /><br /></div>${words}<div class="any-width"><image src="/images/array-2.png" /><br /></div>${words}<svg width="9" height="9"><image href="/images/in-svg.png"/></svg></article></body></html>`;

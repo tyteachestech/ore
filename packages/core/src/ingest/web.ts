@@ -351,6 +351,23 @@ function plos(document: Document) {
   }
 }
 
+/** A link to a place on this page written with the page's own address (OpenStax's "Table 2.2"): it left for the browser. */
+function ownLinks(document: Document, url: string) {
+  for (const a of document.querySelectorAll('a[href*="#"]')) {
+    const [page, place] = (URL.parse(a.getAttribute("href")!, url)?.href ?? "").split("#");
+    if (place && page === url.split("#")[0]) a.setAttribute("href", `#${place}`);
+  }
+}
+
+/** A list in a data table's cell, which Markdown keeps on one line: its items with "; " between, not a run of dashes. */
+function cellLists(document: Document) {
+  for (const list of document.querySelectorAll("td > ul")) {
+    const items = Array.from(list.children);
+    if (!list.closest("table")!.querySelector("th") || list.querySelector("ul, ol, p, pre, img, table") || items.some((li) => li.tagName !== "LI")) continue;
+    list.replaceWith(...items.flatMap((li, i) => [i ? document.createTextNode(/[.;,:]$/.test(items[i - 1]!.textContent!.trim()) ? " " : "; ") : "", ...li.childNodes]));
+  }
+}
+
 /** A cross-reference to the same page (Sphinx's `<a class="reference internal" href="#…">`, "As discussed in A Word About
  *  Names and Objects"; an RFC's `xref`, "described in Section 9.3"; its headings, which are `selfRef` links): Defuddle
  *  takes an in-page link classed as a ref for a citation marker and drops it with its words. A real marker's text is a
@@ -1944,6 +1961,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     plos(document as unknown as Document);
     numberedReferences(document as unknown as Document);
     footnoteLists(document as unknown as Document);
+    ownLinks(document as unknown as Document, url);
+    cellLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
     methodNames(document as unknown as Document);
     pubMedCentral(document as unknown as Document);
