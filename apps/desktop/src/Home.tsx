@@ -6,7 +6,7 @@ import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { hasIcon, SkillIcon } from "./IconPicker";
-import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, rereadLocal, touched, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
+import { lastRead, lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, rereadLocal, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -54,7 +54,6 @@ const isNew = (i: Item, items: Item[], now: number) => {
   return lessons[0]!.id === i.id && lessons.every(unopened);
 };
 export function continueReading(items: Item[], now = Date.now(), order: "recent" | "unfinished-first" = "recent"): Item[] {
-  const lastRead = (i: Item) => [touched(i), load(`ore.opened.${i.id}`) ?? "", load(`ore.moved.${i.id}`) ?? ""].sort()[2]!;
   const newest = (a: Item, b: Item) => lastRead(b).localeCompare(lastRead(a));
   // A lesson he has finished still stands for its course, whose next one it brings.
   const byTouch = items.filter((i) => i.status === "reading" || (i.course && i.opened_at)).sort(newest);

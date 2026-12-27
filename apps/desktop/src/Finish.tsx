@@ -304,7 +304,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       const args = ["prequestion", doc.id, String(qi + 1), opt("after", text)];
       if (conf[qi] && !noIdea) args.push(opt("confidence", String(conf[qi])));
       const p = await ore<Prequestion>(...args);
-      setQs((cur) => cur.map((x, j) => (j === qi ? { ...x, after: p.after, confidence: p.confidence, check: p.check } : x)));
+      setQs((cur) => cur.map((x, j) => (j === qi ? { ...x, after: p.after, confidence: p.confidence, points: p.points ?? x.points, check: p.check } : x)));
       if (noIdea) {
         setAnswers((v) => v.map((x, j) => (j === qi ? "no idea" : x)));
         setConf((v) => v.map((x, j) => (j === qi ? undefined : x))); // saved with none: he wasn't sure of an answer he didn't give

@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { foundIn } from "./search-landing";
 import { answersWithAi } from "./ai-commands";
 import { siteOf } from "./details";
-import { wakeOpenScreens } from "./util";
+import { load, wakeOpenScreens } from "./util";
 import { store } from "./store";
 import { touches } from "../../../packages/cli/src/answers";
 // What each `ore` command answers is described once, where it is built (packages/cli/src/answers.ts): a field
@@ -236,10 +236,10 @@ export function searchFieldsOf(items: Item[], skills: Pick<Skill, "id" | "name">
 /** A site as searched: its name without the ending ("nytimes" for nytimes.com, "bbc.co" for bbc.co.uk), or
  *  "com" would find nearly every web page as one types "Complete" (bench "filter sources"). */
 const siteName = (site?: string) => site?.replace(/\.[^.]+$/, "");
-/** The lesson to open next: the one he is in, by when each was last opened, else the first one not done (null when all
+/** The lesson to open next: the one he is in, by when each was last read, else the first one not done (null when all
  *  are). He skipped lesson 3 for lesson 4, and Home, Today and Sources kept offering lesson 3 (course M39). */
 export const nextLesson = (lessons: Item[]): Item | null =>
-  lessons.filter((l) => l.status === "reading").sort((a, b) => touched(b).localeCompare(touched(a)))[0] ?? lessons.find((l) => l.status !== "done") ?? null;
+  lessons.filter((l) => l.status === "reading").sort((a, b) => lastRead(b).localeCompare(lastRead(a)))[0] ?? lessons.find((l) => l.status !== "done") ?? null;
 
 export const SKILL_COLORS = ["gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const satisfies readonly SkillColor[];
 
@@ -337,6 +337,9 @@ export function depthParts(days: number): { n: string; unit: string } {
 
 /** When he last added or opened a source: To read lists the last touched first (D110). */
 export const touched = (i: Pick<Item, "captured_at" | "opened_at">) => (i.opened_at && i.opened_at > i.captured_at ? i.opened_at : i.captured_at);
+/** When he last read it, on either device: opened (the files, and this device's `ore.opened`) or moved on in it
+ *  (`ore.moved`, places.ts). */
+export const lastRead = (i: Pick<Item, "id" | "captured_at" | "opened_at">) => [touched(i), load(`ore.opened.${i.id}`) ?? "", load(`ore.moved.${i.id}`) ?? ""].sort()[2]!;
 /** A source list's order on both devices: pinned first, in the order he pinned them (Raycast), then last touched first
  *  (D110). Listed one by one (a skill page, a filtered list), a course's lessons keep the places they have between
  *  them, in course order: added first to last, they stood last lesson first. */

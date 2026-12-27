@@ -73,4 +73,5 @@ test("a paragraph is its sentences, each a line he can have left out", () => {
     "I don't know, etc. and so on.",
     "| Term. | Use. |",
   ]);
+  expect(noteParts("## Clear thinking\n\nIt was cold. Было холодно. 寒かった。\n")[0]!.lines).toEqual(["It was cold.", "Было холодно.", "寒かった。"]);
 });

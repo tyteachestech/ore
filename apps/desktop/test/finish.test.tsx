@@ -106,6 +106,12 @@ test("a key point the check left out goes from the screen with its mark", async 
     expect(at.textContent).toContain("You got it");
     expect(at.textContent).not.toContain("Choose a stranger");
   });
+  // Checked while Finish was closed: the answer saved again brings the points that check left, with its marks.
+  await finish({ ...doc, id: "finish-unasked-reopened" } as Doc, () => ({ ...q, points: [asked], check: { covered: [true] } }), async ({ at, click }) => {
+    await click("Skip to questions");
+    await click("Check");
+    expect(at.textContent).toContain("You got it");
+  });
 });
 
 test("No idea after Sure is never told he was sure (F2431)", async () => {

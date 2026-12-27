@@ -540,6 +540,9 @@ journey("original: a page with a 600 dpi picture is drawn, and one that took the
     if (await show.count()) await show.click();
     await page.getByRole("tab", { name: "Original" }).click();
     await page.locator('.original canvas[data-page="1"]').waitFor();
+    // The text at rest first: until its picture and the lines above it are in, the page being read can still change, and the tab goes with it.
+    await until("the text's picture is in", () => page.locator(".doc img").first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
+    await settled(page);
     await page.getByRole("button", { name: "Next page" }).click();
     await page.locator('.original canvas[data-page="2"]').waitFor({ timeout: 30_000 });
     // The window dies while page 1 is drawn: nothing cleared what was being drawn.

@@ -60,7 +60,7 @@ export function noteParts(text: string): NotePart[] {
     const said = raw.map(words);
     // Two links of the same words ("Demo") keep their addresses: a line he marks as left out is found by what it says.
     const lines = said.flatMap((l, i) => (l && raw[i]!.includes("](") && said.some((o, j) => o === l && raw[j] !== raw[i]) ? raw[i]! : l.startsWith("|") ? l : sentences(l)))
-      .filter((l) => /\w/.test(l) && !/^(\|[-:| ]+\||<!--)/.test(l));
+      .filter((l) => /[\p{L}\p{N}]/u.test(l) && !/^(\|[-:| ]+\||<!--)/.test(l));
     return { heading: h.heading, depth: h.depth, lines };
   });
 }

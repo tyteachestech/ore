@@ -19,6 +19,9 @@ test("the source he read last is first, though he opened another after it, and w
   const items = [item("a", "A", "2026-11-07T09:00:00.000Z"), item("b", "B", "2026-11-07T09:03:00.000Z"), item("c", "C", "2026-11-05T09:00:00.000Z")];
   try {
     expect(continueReading(items).map((i) => i.id)).toEqual(["a", "b", "c"]);
+    // Two lessons of one course begun: the course stands at the one he read last.
+    const lessons = items.slice(0, 2).map((i, n) => ({ ...i, course: { id: "k", title: "K", part: n + 1 } }) as Item);
+    expect(continueReading(lessons).map((i) => i.id)).toEqual(["a"]);
   } finally {
     if (was) Object.defineProperty(globalThis, "localStorage", was);
     else delete (globalThis as { localStorage?: unknown }).localStorage;

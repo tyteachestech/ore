@@ -33,7 +33,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
   const [draft, set] = useState<Draft>(() => practice.get(t.id) ?? {
     step: 0, answers: ["", "", "", ""], original: {}, edit: {},
   });
-  const { step, answers, edit, original } = draft;
+  const { step, answers, original } = draft;
   const panel = useRef<HTMLElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
@@ -50,6 +50,8 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
   }
 
   const current = linesOf(t);
+  // A line typed back to what it was is the plan's own again.
+  const edit = Object.fromEntries(Object.entries(draft.edit).filter(([key, v]) => v !== original[key as keyof Plan])) as Partial<Plan>;
   const plan = { ...current, ...edit };
   const changed = fields.filter((key) => key in edit && plan[key].trim() !== original[key]?.trim());
   // Only a line he typed in here can clash: any other is shown as the plan has it now.
@@ -113,7 +115,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
                 <span>{lines[key].label}</span>
                 <Grow ref={i === 0 ? field : undefined} className="field" value={plan[key]} readOnly={busy}
                   placeholder={lines[key].hint}
-                  onChange={(e) => update({ original: { [key]: current[key], ...original }, edit: { ...edit, [key]: e.target.value } })} />
+                  onChange={(e) => update({ original: { ...original, ...(key in edit ? {} : { [key]: current[key] }) }, edit: { ...edit, [key]: e.target.value } })} />
               </label>
             ))}
           </div>
@@ -123,7 +125,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
               <div key={key}><dt>{lines[key].label}</dt><dd>{current[key] || "Cleared"}</dd></div>
             ))}</dl>
             <div className="rehearsal-choices">
-              <button className="settings-btn" onClick={() => update({ original: current })}>Keep my edits</button>
+              <button className="settings-btn" onClick={() => update({ original: current, edit })}>Keep my edits</button>
               <button className="settings-btn" onClick={() => update({ original: {}, edit: {} })}>Use latest plan</button>
             </div>
           </div>}
