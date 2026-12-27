@@ -2514,6 +2514,18 @@ describe("import coverage: files", () => {
     expect(body).toContain("```\nclass Location(object):\n    def getX(self):\n        return self.x\n```\n\nImmutable type");
   });
 
+  test("PDF: slides printed two to a page keep every title, lose the foot of each, and are by the one named on the first", async () => {
+    // UAB's lecture on dietary assessment: the second page of "Weaknesses" stood under "Strengths and Uses", every slide's foot in its text, by "Mikako".
+    const slide = (n: number, down: number): Drawn[] => [[22, names[n]!, { down }], [13, `- Crew ${crews[n]} must remember what it counted at dusk,`, { down: 40 }], [13, `for ${crews[n]} has no board of its own to write it on.`], [13, `Its chalk is often wet, and ${crews[n]} is not alone in that.`], [13, "The tide does not wait for anyone to find a dry piece,"], [13, "and the crew that waits for one goes home in the dark."], [10.5, n < 8 ? "Boat Recall" : "Boat Record", { down: 120, x: 290 }]];
+    const page = (n: number): Drawn[] => [...slide(n * 2, 0), ...slide(n * 2 + 1, 100), [13, String(n + 2), { down: 60, x: 580 }]];
+    const first: Drawn[] = [[28, "Principles of Counting Boats", { down: 0 }], [13, "Ada M. Marsh, DrPH", { down: 40 }], [13, "Professor of Tides", { down: 24 }]];
+    const names = ["Uses", "Uses", "Weaknesses", "Weaknesses", "Weaknesses", "Uses", "Uses", "Weaknesses", "Weaknesses", "Uses", "Weaknesses", "Weaknesses", "Uses", "Uses", "Weaknesses", "Uses"];
+    const crews = ["Ash", "Birch", "Cedar", "Dogwood", "Elm", "Fir", "Gorse", "Hazel", "Ivy", "Juniper", "Kelp", "Larch", "Maple", "Nettle", "Oak", "Pine"];
+    const doc = await pdfToDoc(drawn([first, ...[0, 1, 2, 3, 4, 5, 6, 7].map(page)], { Title: "Microsoft PowerPoint - Principles of Counting Boats.ppt", Author: "Mikako" }));
+    expect([doc.author, ...doc.body.match(/(?<=^###? ).*$/gm)!]).toEqual(["Ada M. Marsh", "Principles of Counting Boats", ...names]);
+    expect(doc.body).not.toMatch(/Boat Rec/);
+  });
+
   test("PDF: small print at a page's foot goes from every page, near the text or not, its number first or last", async () => {
     // The Dietary Guidelines for Americans turn it over on facing pages; on MIT 6.0002's slides it stood between two lines of code.
     const page = (n: number): Drawn[] => [...dusk(4), [7, n % 2 ? `Page ${n} | The Guide to Tides | Boats` : `The Guide to Tides | Boats | Page ${n}`, { down: 300 }], [10, `The ${["red", "blue", "old", "new", "tall", "wide"][n - 1]} boat is in.`, { down: -11 }], [7, "3", { down: -300, x: 560 }]];
