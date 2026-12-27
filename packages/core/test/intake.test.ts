@@ -570,13 +570,14 @@ describe("import coverage: web pages", () => {
       <div class="ltx_para">${error("\\ccsdesc")} <p class="ltx_p">[500]Mathematics of computing Queueing theory</p></div><div class="ltx_para">${error("\\printccsdesc")}</div>
       <section class="ltx_section"><h2 class="ltx_title ltx_title_section">1 Introduction</h2><div class="ltx_para"><p class="ltx_p">${words} ${words}</p></div>
       <figure id="S1.F1" class="ltx_figure"><img src="rate.png" class="ltx_graphics" width="452" height="302"><figcaption class="ltx_caption"><span class="ltx_tag ltx_tag_figure">Figure 1: </span>The learning rate ${math("\\lambda_{out}", "λout")} over ${math("50", "50")} items. The green curve uses waits. The ${math("\\lambda_{out}=1", "λout=1")} line is the steady state. The ${math("\\lambda_{out}", "λout")} under it falls.</figcaption></figure>
-      <div class="ltx_para"><p class="ltx_p">${words} It is the ${math("i", "i")}-th wait. ${words}</p></div></section></article></div></body></html>`;
+      <div class="ltx_para"><p class="ltx_p">${words} It is the ${math("i", "i")}-th wait. <a href="#S1.F1" class="ltx_ref ltx_refmacro_autoref"><span class="ltx_text ltx_ref_tag">Figure 1</span></a>shows it. ${words}</p></div></section></article></div></body></html>`;
     const d = await htmlToDoc(page, "https://arxiv.org/html/2401.00012");
     expect([d.title, d.author]).toEqual(["When to Meet a Word Again", "Ada Marsh and Tomas Reed"]);
     expect(d.markdown).toStartWith("## Abstract\n");
     expect(d.markdown).not.toMatch(/acmlicensed|ccs2012|\[500|©/);
     expect(d.markdown).toContain("Figure 1: The learning rate $$\\lambda_{out}$$ over $$50$$ items. The green curve uses waits. The $$\\lambda_{out}=1$$ line is the steady state. The $$\\lambda_{out}$$ under it falls.");
     expect(d.markdown).toContain("It is the $$i$$-th wait.");
+    expect(d.markdown).toMatch(/\[Figure 1\]\([^)]*\) shows it\./);
   });
 
   test("formulas come in as the reader's KaTeX can draw them: a number sign, LaTeX boxes and leftovers, words in MathML", async () => {

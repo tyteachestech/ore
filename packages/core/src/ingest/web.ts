@@ -384,6 +384,8 @@ function crossRefs(document: Document) {
     for (const a of own) if (/\p{L}/u.test(a.textContent ?? "") && a.previousSibling?.textContent?.trim() && a.nextSibling?.textContent?.trim()) a.replaceWith(...Array.from(a.childNodes));
   }
   for (const a of Array.from(document.querySelectorAll('a[href^="#"]'))) {
+    // LaTeXML drops the space after an `\autoref`: "Table 1summarize".
+    if (a.matches(".ltx_refmacro_autoref") && /^\p{L}{2}/u.test(a.nextSibling?.textContent ?? "")) a.after(" ");
     const text = (a.textContent ?? "").trim();
     if (text === "¶") a.remove();
     else if (/ref/i.test(a.className) && !/^[\[(]?\s*(\d+|[*†‡§a-z])\s*[\])]?$/i.test(text)) a.className = a.className.split(/\s+/).filter((c) => !/ref/i.test(c)).join(" ");
