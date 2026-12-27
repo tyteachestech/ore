@@ -397,6 +397,13 @@ describe("paste", () => {
     expect(await md("‸", { paste: "one\ntwo" })).toMatch(/^one\n\n?two$/);
   });
 
+  test("words typed after a link are outside it, in a heading as in a paragraph (month rehearsal)", async () => {
+    for (const line of ["", "## "]) {
+      expect(await md(`${line}See ‸`, { paste: "[Fallacies](ore:item/x)" }, " again later")).toBe(`${line}See [Fallacies](ore:item/x) again later`);
+      expect(await md(`${line}See [Fallacies](ore:item/x)‸`, " again later")).toBe(`${line}See [Fallacies](ore:item/x) again later`);
+    }
+  });
+
   test("an Ore link keeps its destination through a Markdown paste and the editor's own copy", async () => {
     const link = "[Learning](ore:skill/learning)";
     expect(await md("‸", { paste: link })).toBe(link);

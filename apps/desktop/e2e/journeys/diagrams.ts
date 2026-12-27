@@ -466,7 +466,7 @@ journey("diagram: a drawn box is left selected under Select, a tool key picks th
   // A new line after a paragraph of words: either end of the note may already be a diagram another journey drew.
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("/diagram");
+  await page.keyboard.type("/draw"); // "Diagram", by what he means to do (month rehearsal)
   await page.locator(".note-menu-row.on").filter({ hasText: "Diagram" }).waitFor();
   await page.keyboard.press("Enter");
   const draw = page.locator(".diagram .draw");
@@ -495,8 +495,7 @@ journey("diagram: a drawn box is left selected under Select, a tool key picks th
   await page.keyboard.press("Enter");
   await until("the box is labelled", async () => (await page.locator(".diagram .draw-canvas > g text").allTextContents()).join("").includes("Concept"));
   await until("the tool is Select", async () => (await tool()) === "Select");
-  // A click on the box picks it; it never draws a second one over it. (Its label opened clear of the style panel,
-  // which may have panned the view: the box is found where it is now.)
+  // A click on the box picks it; it never draws a second one over it.
   await page.keyboard.press("Escape");
   const bx = (await rects.first().boundingBox())!;
   const on = { x: bx.x + 12, y: bx.y + 12 };
@@ -507,6 +506,24 @@ journey("diagram: a drawn box is left selected under Select, a tool key picks th
   if (!panel) throw new Error("the selected box shows no style panel");
   const zoomBar = (await page.locator(".diagram .draw-zoom").boundingBox())!;
   if (panel.y + panel.height > zoomBar.y) throw new Error(`the style panel runs under the zoom bar: ends ${panel.y + panel.height}, bar at ${zoomBar.y}`);
+  // Dragged over the panel by its words the box still follows, and the panel goes to the right of a box under it: a
+  // double-click there writes in the box, its second click on no swatch (month rehearsal).
+  await page.keyboard.press("Escape");
+  await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2);
+  for (const x of [bx.x + bx.width / 2 + 60, c.x + 140]) {
+    await page.mouse.down();
+    await page.mouse.move(x, c.y + 150, { steps: 6 });
+    await page.mouse.up();
+  }
+  await page.keyboard.press("Escape");
+  await until("nothing is picked", async () => !(await page.locator(".diagram .draw-style").count()));
+  await page.mouse.click(c.x + 140, c.y + 150);
+  await page.locator(".diagram .draw-style").waitFor();
+  await page.mouse.click(c.x + 140, c.y + 150, { clickCount: 2 });
+  await until("the second click opens the box's words", async () => (await page.locator(".draw-text").inputValue().catch(() => "")) === "Concept", 3000);
+  await page.keyboard.press("Escape");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Meta+z");
+  await until("the box is back where it was drawn", async () => Math.abs((await rects.first().boundingBox())!.x - bx.x) < 2);
   if ((await rects.count()) !== 1) throw new Error(`a click on the drawn box made ${await rects.count()} boxes`);
   // Right-click: Copy, then Paste on empty canvas makes a second box; Cut takes one away.
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);

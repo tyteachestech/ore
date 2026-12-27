@@ -93,7 +93,7 @@ function linkAddress(tr: Transaction, pos: number): boolean {
   const to = pos - m[2]!.length;
   const from = to - m[1]!.length;
   if (tr.doc.rangeHasMark(from, to, link)) return false;
-  tr.addMark(from, to, link.create({ href: m[1] })).removeStoredMark(link);
+  tr.addMark(from, to, link.create({ href: m[1] }));
   return true;
 }
 
@@ -406,7 +406,7 @@ export const pasteLink = $prose(
           if (!link || !/^https?:\/\/\S+$/.test(text) || s.$from.parent.type.spec.code) return false;
           const mark = link.create({ href: text });
           if (!s.empty && s.$from.sameParent(s.$to)) view.dispatch(view.state.tr.addMark(s.from, s.to, mark));
-          else view.dispatch(view.state.tr.replaceSelectionWith(view.state.schema.text(text, [mark]), false).removeStoredMark(link));
+          else view.dispatch(view.state.tr.replaceSelectionWith(view.state.schema.text(text, [mark]), false));
           return true;
         },
       },

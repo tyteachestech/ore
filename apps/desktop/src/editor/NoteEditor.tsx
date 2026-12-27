@@ -435,7 +435,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           const v = clear(menu);
           if (!v) return;
           const mark = linkSchema.type(editor.current!.ctx).create({ href: `ore:${t.kind}/${t.id}` });
-          v.dispatch(v.state.tr.replaceSelectionWith(v.state.schema.text(t.title, [mark]), false).setStoredMarks([]));
+          v.dispatch(v.state.tr.replaceSelectionWith(v.state.schema.text(t.title, [mark]), false));
           v.focus();
         },
       }));
@@ -551,6 +551,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         ? []
         : [{
             label: "Diagram",
+            names: ["drawing", "sketch", "map", "matrix"],
         icon: TreeStructure,
         group: "Insert",
             sub: "Map, sketch, matrix",

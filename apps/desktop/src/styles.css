@@ -2386,6 +2386,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .draw-tool.zoom-pct { min-width: 48px; font-variant-numeric: tabular-nums; }
 /* Ends above the zoom bar (bottom 10 + 36 + a 10 gap) and scrolls past it, as Excalidraw's panel does in a short window. */
 .draw-style { top: 52px; left: 10px; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; width: 196px; max-height: calc(100% - 52px - 56px); overflow-y: auto; }
+.draw-style.right { left: auto; right: 10px; }
 .draw-row { display: flex; flex-direction: column; gap: 4px; }
 .draw-label { font-family: var(--label); font-size: 11px; color: var(--faint); }
 .draw-opts { display: flex; flex-wrap: wrap; gap: 3px; }
