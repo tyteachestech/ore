@@ -95,7 +95,15 @@ function videoLinks(document: Document, url: string) {
   // A figure the page's script draws (a canvas; ciechanow.ski's empty drawing boxes; a Claude Academy exercise) can't come in: a line stands
   // where it stood, as for a video with no file, so the words that point at it don't point at nothing (D96).
   // Why not every empty box with an id: ad slots are those too. Reopen with the next site whose boxes are missed.
-  for (const drawn of document.querySelectorAll("canvas, div.drawer_container:empty, [data-living-embed]")) {
+  drawnFigures(document, document.querySelectorAll("canvas, div.drawer_container:empty, [data-living-embed]"));
+}
+
+/** An empty box whose id says it is a figure (Distill's "figures-01"), read once Ore has drawn the charts it can. */
+const emptyFigures = (document: Document) =>
+  drawnFigures(document, Array.from(document.querySelectorAll("div[id], figure[id]")).filter((e) => !e.children.length && /(?:^|[-_])(?:figures?|fig|charts?|plots?|diagrams?|graphs?|vis|viz)(?:[-_]?\d+)?(?:$|[-_])/i.test(e.id)));
+
+function drawnFigures(document: Document, figures: Iterable<Element>) {
+  for (const drawn of figures) {
     // Not a figure: one that is hidden or has no size (a measuring canvas), one laid over the page (confetti), one
     // inside a line of text.
     const style = drawn.getAttribute("style") ?? "";
@@ -2115,10 +2123,13 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     texMarks(document as unknown as Document, html);
     const charts = await drawCharts(document as unknown as Document, html);
     charts.push(...drawings(document as unknown as Document, url, charts.reduce((n, a) => n + a.data.length, 0)));
+    emptyFigures(document as unknown as Document);
     const named = names(document as unknown as Document, url);
     const front = distillFront(document as unknown as Document);
     // A Wikipedia article is as old as its last edit, not as its first line ("Mar 7, 2001").
     const edited = document.querySelector('meta[name="generator"][content^="MediaWiki"]') ? cleanDate(html.match(/"dateModified":"([^"]+)"/)?.[1]) : undefined;
+    // One name the extractor took from the journal's tags is one of all they name.
+    const authorOf = (one: string | undefined) => (one && cited?.includes(one) ? cited : (one ?? cited));
     const paper = paperAuthors(document as unknown as Document) ?? front.author ?? journal?.author ?? book;
     // Its authors are the source's; their block says each one's affiliation and email again, a screen of them.
     if (paper) document.querySelector(".ltx_authors")?.remove();
@@ -2176,7 +2187,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
       const video = (sequence && sequence.video) || lecture;
-      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? catalogued ?? firstLineAuthors(markdown) ?? cleanAuthor(r.author) ?? cited ?? cleanAuthor(linked), published: front.published ?? edited ?? cleanDate(r.published) ?? shown, markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked), published: front.published ?? edited ?? cleanDate(r.published) ?? shown, markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
     }
   } catch {
     // fall through to Readability

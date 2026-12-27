@@ -307,6 +307,10 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).toMatch(/Card’s a index learn[^\n]*\n\n\*An interactive figure was here\. Open the original page to use it\.\*\n\nThis exercise may learn/);
     const plain = await htmlToDoc("<html><head><title>One drawn chart</title></head><body><article><h1>One drawn chart</h1><p>The chart below moves as you drag it, and this sentence is here so the page has words enough to be an article.</p><canvas id=c width=600 height=300></canvas><p>After the chart, the page goes on with more words, enough of them that a reader would call it text.</p></article></body></html>", "https://charts.example/drawn/");
     expect(plain.markdown.split(mark).length - 1).toBe(1);
+    // Distill's rows of plots, each an empty box its script fills; an ad's empty box says nothing.
+    const plots = await htmlToDoc(`<html><head><title>Two clusters</title></head><body><article><h1>Two clusters</h1><p>${"The plots show the same points at five settings. ".repeat(4)}</p><div class="l-page-outset group" id="figures-01" data-id="01">\n</div><p>${"The two groups look the same size in each of them. ".repeat(4)}</p><div id="ad-slot-3"></div><p>${"So size there says nothing of the points themselves. ".repeat(4)}</p></article></body></html>`, "https://plots.example/clusters/");
+    expect(plots.markdown).toMatch(/five settings\.\n\n\*An interactive figure was here\. Open the original page to use it\.\*\n\nThe two groups/);
+    expect(plots.markdown.split(mark).length - 1).toBe(1);
     // An exercise a course's lesson loads (Claude Academy): the heading over it stood over nothing.
     const lesson = await htmlToDoc(`<html><head><title>One hidden test</title></head><body><article><h1>One hidden test</h1><p>${"Before the test the lesson says in a few plain words what it is about. ".repeat(4)}</p><h2>The test</h2><div role="group" aria-label="A list to recall" data-living-embed="A list to recall"><div aria-busy="true"><div role="status"><span>Loading</span></div></div></div><h2>What you saw</h2><p>${"After the test the lesson says what most people see in it, and why. ".repeat(4)}</p></article></body></html>`, "https://academy.claude.com/courses/tests/one");
     expect(lesson.markdown).toContain(`## The test\n\n${mark}\n\n## What you saw`);
@@ -7084,6 +7088,9 @@ describe("shapes the live check found", () => {
     expect(await by("dc.contributor")).toBe("Maya Reed and Tom Ode");
     expect(await by("citation_author")).toBe("Maya Reed and Tom Ode");
     expect(await by("x")).toBe("Maya Reed and Tom Ode");
+    // Distill names each author twice, and the extractor took the first of one kind.
+    const twice = ["Maya Reed", "Tom Ode"].map((n) => `<meta property="article:author" content="${n}"><meta name="citation_author" content="${n.replace(/(\S+) (\S+)/, "$2, $1")}">`).join("");
+    expect((await htmlToDoc(`<html><head><title>Folds</title>${twice}</head><body><article><h1>Folds</h1><p>${"A fold is a bend that stays where it was put. ".repeat(8)}</p></article></body></html>`, "https://folds.example/post")).author).toBe("Maya Reed and Tom Ode");
     expect(doc.markdown).toStartWith("## Abstract");
     // Each reference once, in its own words, and each mark in the text jumps to one.
     for (const i of [1, 2, 3]) expect(doc.markdown).toMatch(new RegExp(`^\\[\\^${i}\\]: Reed M \\(2020\\) Finding number ${i} about folds\\. J Fold ${i}:12\\.$`, "m"));
