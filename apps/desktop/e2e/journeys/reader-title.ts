@@ -117,7 +117,7 @@ journey("author: a paper's long list of authors fills its line before it is cut"
   await page.keyboard.press("Enter");
   const by = page.locator(".doc-head button.by").filter({ hasText: "Kohei Shioda" });
   await by.waitFor();
-  // With the date after them on the same line (F-new-byline-dot).
+  // With the date after them on the same line (F2816).
   const [names, line] = await by.evaluate((el) => [el.closest(".who")!.querySelector(".when")!.getBoundingClientRect().right - el.getBoundingClientRect().left, el.closest(".chips")!.getBoundingClientRect().width]);
   if (names! < line! - 8) throw new Error(`the authors and the date take ${Math.round(names!)} of their line's ${Math.round(line!)} px`);
 });

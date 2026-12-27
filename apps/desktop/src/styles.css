@@ -3665,7 +3665,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .home-read .title > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .phone .home-read .thumb-at { align-self: start; }
 .phone .home-skills { display: flex; flex-direction: column; gap: 0; }
-/* As tall as its name: at the largest text two lines need more than 52 (F-new-phone-large-text). */
+/* As tall as its name: at the largest text two lines need more than 52 (F2836). */
 .phone .home-skill { flex-direction: row; align-items: center; gap: 12px; border: 0; margin: 0; padding: 4px 0; height: auto; min-height: 52px; }
 /* Its ⋯ shows on hover, which a finger has none of (a hold opens the same menu): the name takes the ⋯'s room. */
 .phone .home-skill .more { display: none; }

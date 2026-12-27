@@ -336,7 +336,7 @@ export function sweep(phone: boolean) {
     for (const el of document.querySelectorAll(CONTROLS)) {
       if (!live(el) || moving(el)) continue;
       // A note's own controls sit in its text but are not text: a toggle's arrow is a button to tap (real-use round 9).
-      // Nor is a button Ore puts in a source: a table's Cover this column was 22 pt (F-new-cover-tap).
+      // Nor is a button Ore puts in a source: a table's Cover this column was 22 pt (F2849).
       const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select, .toggle-caret, .doc button");
       if (!inText && el.closest('[role="menu"], [role="listbox"], [role="dialog"], .phone-app, .app') && !named(el)) add("no name", el, "nothing for VoiceOver to read out");
       if (!phone) continue;
