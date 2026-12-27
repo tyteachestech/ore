@@ -26,6 +26,8 @@ type Props = NotesSync & {
   doc: Doc;
   /** How far he got (D100): the body offset of the furthest point read or played, if he has been in it. */
   reached?: number;
+  /** His source note, null while it loads: it holds what he wrote on where he'd use this at an earlier finish. */
+  notes?: string | null;
   blocked: boolean;
   setReveal: (r: Reveal) => void;
   /** The passage the stepper is on: whether it is a key point already, and the one click that marks it. */
@@ -76,7 +78,7 @@ export function finishedTo(doc: Doc, here: number, marks: { exact: string; start
 /** The finish step as a quiz panel beside the blurred source (D52 to D56): free recall first, then
  *  each prequestion is answered, rated for confidence and checked against its key points, with the
  *  source shown only after the attempt. */
-export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, onDone, onMarked, nextLesson, notify, flushNotes, onNotes, skills, highlightsSaved }: Props) {
+export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCancel, onDone, onMarked, nextLesson, notify, flushNotes, onNotes, skills, highlightsSaved }: Props) {
   // The finished badge bursts in the colour of the source's first coloured skill (D153).
   const burstColor = doc.skills.map((id) => skills?.find((s) => s.id === id)?.color).find(Boolean);
   const draft = drafts.get(doc.id) ?? keptDraft(doc);
@@ -318,6 +320,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   const next = () => setStep(step + 1);
 
   const saveUse = () => ore("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections")).then(onNotes);
+  const used = notes?.match(/(?:^|\n)## Use and connections\n([\s\S]*?)(?=\n## |$)/)?.[1]!.trim();
 
   // Its step goes on the history only after the write and the moment (App's onDone): ⌘Z meanwhile waits for it
   // (F481), so it takes back the finish, not the step before it.
@@ -726,6 +729,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           <label className="quiz-label" htmlFor="quiz-use">
             Where would you use this, and what does it connect to? <span className="quiz-faint">Optional</span>
           </label>
+          {used && <p className="quiz-sub">You wrote: <span className="quiz-before">{used}</span></p>}
           <Grow ref={field} id="quiz-use" className="field quiz-answer short" value={use} onChange={(e) => setUse(e.target.value)} readOnly={busy} />
           <div className="quiz-grow" />
           <div className="quiz-foot">

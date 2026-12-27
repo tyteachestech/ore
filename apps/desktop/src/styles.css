@@ -999,6 +999,8 @@ img.doc-thumb { cursor: zoom-in; }
 :is(.doc, .ask-text) .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 /* KaTeX counts the lines of an align itself; a number the text gives (\tag) shows, one it doesn't would be Ore's own. */
 :is(.eqn-num, .mml-eqn-num)::before { content: none !important; }
+/* KaTeX lays 2px past a number's end (its Safari fix), so a formula that fits could slide, and faded over its number. */
+.katex .katex-tag .vlist-t2 { margin-right: 0; }
 /* A formula in a line of text: WebKit lets a line end after it whatever follows, so the punctuation that touches it is
    held to it; its own breaks, at + and =, stay. */
 .math-end { white-space: nowrap; }
@@ -4354,7 +4356,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-chat-del:hover { color: var(--text); }
 .tutor-chats-none { padding: 10px 12px; color: var(--faint); font-size: 12px; }
 /* A piece of his answer: reads as text, one click edits it in place. */
-.qa-piece { all: unset; cursor: text; border-radius: 4px; }
+.qa-piece { all: unset; vertical-align: top; cursor: text; border-radius: 4px; } /* top: a long one's dot stood at its last line */
 .qa-piece:hover { background: var(--bg-hover); }
 .qa-piece:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .qa-piece-edit { width: 100%; font-size: 13px; }

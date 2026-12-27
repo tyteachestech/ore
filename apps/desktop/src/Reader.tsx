@@ -981,6 +981,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The highlight whose bin he tapped once on the iPhone: one with a note asks first (D398). */
   const [sure, setSure] = useState<string | null>(null);
   const pickedId = popup?.id ?? null;
+  useEffect(() => setSure(null), [pickedId]);
   useEffect(() => {
     p.onPicked?.(pickedId ? annOf(pickedId)?.exact.replace(/\s+/g, " ").trim() || null : null);
     return () => p.onPicked?.(null);
@@ -1910,6 +1911,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     paint("hl-evidence", rs.filter((r, i): r is Range => !!r && i !== reveal.at), UNDER);
     if (cur) {
       paint("hl-evidence-on", [cur], UNDER);
+      leave(hasPlace()); // looked up: his reading place stays where he stopped
       toThird(cur, "smooth");
     }
   }, [reveal, ready, body]);
@@ -5203,6 +5205,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           onMarked={p.onFinishRecorded}
           nextLesson={nextUp && { title: nextUp.title, open: () => (p.onChanged(), p.onOpenLesson(nextUp.id)) }}
           notify={p.notify}
+          notes={notes.text}
           flushNotes={notes.flush}
           onNotes={() => noteWritten(doc.id)}
           highlightsSaved={hl.allSaved}

@@ -44,6 +44,11 @@ test("a part's lines leave out the toggle and callout markup the editor writes, 
   ]);
 });
 
+test("a part's lines hold a link's words, not its address", () => {
+  const note = "## After the talk\n\n- Slides: [Why our deploys got boring](ore:item/01N4G9NQXF0RF0QNR0EJBAV8GM)\n- [Pauses](https://en.wikipedia.org/wiki/Pause_(speech)) work; `on[0](e)` is code\n";
+  expect(noteParts(note)[0]!.lines).toEqual(["Slides: Why our deploys got boring", "Pauses work; `on[0](e)` is code"]);
+});
+
 test("a dig kept in the note is no part to recall: its heading is a date, and it was a recall itself (month rehearsal)", () => {
   const note = "# Memory\n\nFour things at once.\n\n## Dig, 2027-01-16\n\nDoolittle on working memory.\n\n### Dweck\n\nNot yet.\n\n## Goal try, 2026-11-02\n\nAn old one.\n\n## Digging in\n\nMine.";
   expect(noteParts(note).map((p) => [p.heading, p.lines])).toEqual([

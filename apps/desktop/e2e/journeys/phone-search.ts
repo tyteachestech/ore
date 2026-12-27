@@ -335,6 +335,14 @@ journey("phone: Search starts with Recent alone, marks what matched, and lists a
     if ((await more.getAttribute("aria-expanded")) !== "true") throw new Error("the count doesn't say it is open");
     await tap(page, sheet.locator("[cmdk-item]").filter({ has: page.locator(".palette-hit.under") }));
     await page.locator(".phone-source").waitFor();
+    // Back is his results, unfolded as he left them, for the next one (month rehearsal, speaker M21).
+    await tap(page, page.locator(".phone-reader .phone-back").first());
+    await sheet.locator("[cmdk-item] .palette-hit.under").waitFor();
+    if ((await sheet.locator("input").inputValue()) !== "quernstone") throw new Error("Back from a result lost the words he searched for");
+    // Closed and opened anew, Search starts empty.
+    await tap(page, sheet.getByRole("button", { name: "Cancel" }));
+    await tap(page, page.getByRole("button", { name: "Search" }));
+    await sheet.locator("[cmdk-group-heading]", { hasText: "Recent" }).waitFor();
   });
 }, "phone");
 

@@ -261,9 +261,11 @@ export const is = (e: KeyboardEvent, id: KeyId) => {
 };
 
 /** Keeps a key press inside a popover or menu (its arrows and letters aren't for the row under it),
- *  but lets ⌘Z and ⇧⌘Z through to the app history, so undo works wherever focus is. */
+ *  but lets ⌘Z and ⇧⌘Z through to the app history, so undo works wherever focus is, and from a field ⌘K and ⌘N:
+ *  the box he asked for never opened, and the title he typed next went into the field. */
 export const keepKeysIn = (e: { stopPropagation(): void; nativeEvent: KeyboardEvent }) => {
-  if (!is(e.nativeEvent, "undo") && !is(e.nativeEvent, "redo")) e.stopPropagation();
+  const key = e.nativeEvent;
+  if (!is(key, "undo") && !is(key, "redo") && !(inTextField(key) && (is(key, "palette") || is(key, "add")))) e.stopPropagation();
 };
 
 /** Whether a keydown lands in a text field, where a plain letter is typing. */

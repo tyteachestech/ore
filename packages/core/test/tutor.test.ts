@@ -310,6 +310,19 @@ describe("tutor: replies", () => {
     expect(readFileSync(join(binDir, "count"), "utf8")).toBe("1");
   });
 
+  // The AI wrote its claims as Markdown links to their citations, so he read the brackets (month rehearsal, food M23).
+  test("a claim written as a link to its citation reads as plain words with the marker after them; an index keeps its brackets", async () => {
+    const { lib, a } = await library();
+    fakeClaude([{
+      reply: "It [goes to box one][1] every time. Take grid[row][1], or `[a][1]`.",
+      citations: [{ passage: "P2", quote: "goes back to the first box" }],
+      general: false, hint: false, steps: ["Miss it, and it [starts again][1].", "Look again."], exercise: null, card: null,
+    }]);
+    const r = await tutor(lib, "missed card", { item: a.meta.id });
+    expect(r.reply).toBe("It goes to box one [1] every time. Take grid[row][1], or `[a][1]`.");
+    expect(r.steps).toEqual(["Miss it, and it starts again [1].", "Look again."]);
+  });
+
   test("a made-up quote or passage loses its marker and the rest keep their order; the reply stays, marked as not from his sources", async () => {
     const { lib, a } = await library();
     fakeClaude([{

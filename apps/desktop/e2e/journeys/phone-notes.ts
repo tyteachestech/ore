@@ -1182,6 +1182,12 @@ journey("phone: the bin on a highlight that has a note asks first, and a shake b
   const sure = page.locator(".popup").getByRole("button", { name: "Remove it and its note" });
   await sure.waitFor();
   if (!(await field.count())) throw new Error("one tap on the bin removed a highlight that has a note");
+  // Closed without it, it asks anew: it stood armed at the next opening (month rehearsal 5, food M36).
+  await page.touchscreen.tap(195, 120);
+  await page.locator(".popup").waitFor({ state: "detached" });
+  await open();
+  await tap(page, page.locator(".popup").getByRole("button", { name: "Remove highlight" }));
+  await sure.waitFor();
   await tap(page, sure);
   await page.locator(".popup").waitFor({ state: "detached" });
   if (await page.locator(".toast").filter({ hasText: "removed" }).count()) throw new Error("a removal that worked raised a toast on the iPhone");

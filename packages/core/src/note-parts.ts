@@ -27,13 +27,13 @@ export interface NotePart {
 }
 
 /** A line as the words he wrote: the editor's block markup (D38) is how the file stores a toggle or a callout, not a
- *  line of his. A toggle's summary keeps its title, its `</details>` and a callout's `[!kind]` go, and a picture
- *  counts by its description (none, no line): "</details>" was listed as a line he left out. */
+ *  line of his. A toggle's summary keeps its title, its `</details>` and a callout's `[!kind]` go, a picture
+ *  counts by its description (none, no line) and a link by its words: "</details>" was listed as a line he left out. */
 function words(l: string): string {
   const summary = l.match(/^<details>\s*<summary>(?:<h[1-6]>)?([\s\S]*?)(?:<\/h[1-6]>)?<\/summary>$/);
   if (summary) return summary[1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
   if (l === "</details>" || /^\[!\w+\]$/.test(l)) return "";
-  return l.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
+  return l.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[((?:[^\]\\]|\\.)*)\]\((?:ore|https?):(?:[^()]|\([^()]*\))*\)/g, "$1").trim();
 }
 
 /** A dig kept in the note (D325; "Goal try" before it). A recall itself, under a date, which is no cue for another. */
