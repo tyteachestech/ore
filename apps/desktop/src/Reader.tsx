@@ -3695,6 +3695,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     set(true);
   };
+  // Under a title of many lines in a narrow pane the author's field is still out of view: to the middle, clear of the chip.
+  useLayoutEffect(() => {
+    const el = scrollRef.current, field = el?.querySelector(".title-edit, .author-edit");
+    if (!el || !field) return;
+    const f = field.getBoundingClientRect(), pane = el.getBoundingClientRect();
+    if (f.top < pane.top || f.bottom > pane.bottom) el.scrollTop += (f.top + f.bottom - pane.top - pane.bottom) / 2;
+  }, [renaming, authoring]);
   const closeHead = (set: (on: boolean) => void, byKey: boolean) => {
     const from = headFrom.current, el = scrollRef.current;
     headFrom.current = null;
