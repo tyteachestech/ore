@@ -10,7 +10,7 @@ import { ore, type Peek, type Skill } from "./ore";
 import { peekLine, usePeek } from "./link-peek";
 import { copiedFiles, pastesFiles, takeCopied } from "./copied";
 import { copiedWhat, entries, entryName, entryText, fileKind, isCourseLink, linkedFile, pastedHtml, withHtml, words, type Entry, type FileKind, type Pasted } from "./paste";
-import { SkillChip, SkillPicker } from "./Skills";
+import { SkillChips, SkillPicker } from "./Skills";
 import { count, useFocusWhileMounted, type Notify } from "./util";
 import { Working } from "./Working";
 
@@ -63,7 +63,7 @@ function Peeked({ peek }: { peek: Peek }) {
   if ("refused" in peek)
     return (
       <Hint text={peek.refused} side="top" align="start">
-        <span className="add-kind" tabIndex={0}>
+        <span className="add-kind refused" tabIndex={0}>
           <FileX size={14} aria-hidden="true" />
           <span className="add-what">Can’t read this page</span>
         </span>
@@ -311,7 +311,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
             <span className="add-skills" ref={skillsRef}>
               <SkillPicker skills={skills} value={picked} title="the new source" disabled={busy} onChange={(next) => setPicked(next)} onCreate={onCreate} returnFocus={ref}>
                 {picked.length ? (
-                  picked.map((id) => <SkillChip key={id} skill={skills.find((k) => k.id === id) ?? { id, name: id }} />)
+                  <SkillChips ids={picked} skills={skills} />
                 ) : (
                   <span className="add-dest">
                     <Plus size={12} weight="bold" aria-hidden="true" />
