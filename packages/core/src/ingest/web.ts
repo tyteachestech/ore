@@ -438,10 +438,9 @@ function ownLinks(document: Document, url: string): Map<string, string> {
  *  table's tick is "Yes"): they stay. */
 function hiddenLabels(document: Document) {
   const text = (e: Element) => (e.textContent ?? "").replace(/\s+/g, " ").trim();
-  for (const e of document.querySelectorAll(".visually-hidden, .sr-only")) {
-    const said = text(e);
-    if (/^(?:image|photo|picture|figure|media|caption|body)s?:?$/i.test(said) || (said.length > 80 && text(document.body).split(said).length > 2)) e.remove();
-  }
+  const hidden = [...document.querySelectorAll(".visually-hidden, .sr-only")];
+  const shown = new Set(hidden.some((e) => text(e).length > 80) ? [...document.querySelectorAll("p, div")].filter((e) => !hidden.some((h) => h.contains(e))).map(text) : []);
+  for (const e of hidden) if (/^(?:image|photo|picture|figure|media|caption|body)s?:?$/i.test(text(e)) || (text(e).length > 80 && shown.has(text(e)))) e.remove();
 }
 
 /** A "Further reading" list whose entries are headings that are links: the reader takes the link off a heading, so each is a line. */
