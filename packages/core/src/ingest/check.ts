@@ -197,7 +197,8 @@ export function cleanAuthor(a: string | undefined): string | undefined {
  *  `numbers` (an EPUB, whose title a publisher wrote) a book's bare number, "1984" or "2666". */
 export function cleanTitle(t: string | undefined, { numbers = false } = {}): string | undefined {
   const s = t?.replace(/\s+/g, " ").trim();
-  if (!s) return undefined;
+  // Only a dash, as some offices fill the field in.
+  if (!s || !/[\p{L}\p{N}]/u.test(s)) return undefined;
   if (numbers && /^\d+$/.test(s)) return s;
   // An export link's id or a file name with no spaces ("1diPCNuI9me_eH…?format=pdf&dat=…", a Google Docs PDF's,
   // 1,004 letters long: corpus run 2026-11-28) names no one's work.

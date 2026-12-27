@@ -4,7 +4,7 @@ type: article
 title: 9. Classes
 url: https://docs.python.org/3/tutorial/classes.html
 captured_at: <time>
-text_sha256: 41421671e2e125c1e03d97e8006afd9c9010db5bd99107c858a6ad625f825f89
+text_sha256: 1b63f0e93ccd2b8242094dcf76441a326880219f912776c8e4f869ed85c8e227
 status: inbox
 skills: []
 topics: []
@@ -29,7 +29,7 @@ Let’s begin with some definitions.
 
 A *namespace* is a mapping from names to objects. Most namespaces are currently implemented as Python dictionaries, but that’s normally not noticeable in any way (except for performance), and it may change in the future. Examples of namespaces are: the set of built-in names (containing functions such as [`abs()`](https://docs.python.org/3/builtins/functions.html#abs "abs"), and built-in exception names); the global names in a module; and the local names in a function invocation. In a sense the set of attributes of an object also form a namespace. The important thing to know about namespaces is that there is absolutely no relation between names in different namespaces; for instance, two different modules may both define a function `maximize` without confusion — users of the modules must prefix it with the module name.
 
-By the way, I use the word *attribute* for any name following a dot — for example, in the expression `z.real`, `real` is an attribute of the object `z`. Strictly speaking, references to names in modules are attribute references: in the expression `modname.funcname`, `modname` is a module object and `funcname` is an attribute of it. In this case there happens to be a straightforward mapping between the module’s attributes and the global names defined in the module: they share the same namespace!
+By the way, I use the word *attribute* for any name following a dot — for example, in the expression `z.real`, `real` is an attribute of the object `z`. Strictly speaking, references to names in modules are attribute references: in the expression `modname.funcname`, `modname` is a module object and `funcname` is an attribute of it. In this case there happens to be a straightforward mapping between the module’s attributes and the global names defined in the module: they share the same namespace![^1]
 
 Attributes may be read-only or writable. In the latter case, assignment to attributes is possible. Module attributes are writable: you can write `modname.the_answer = 42`. Writable attributes may also be deleted with the [`del`](https://docs.python.org/3/reference/simple_stmts.html#del) statement. For example, `del modname.the_answer` will remove the attribute `the_answer` from the object named by `modname`.
 
@@ -570,4 +570,4 @@ as are the following:
 >>> f((*x for x in y))
 ```
 
-Footnotes
+[^1]: Except for one thing. Module objects have a secret read-only attribute called [`__dict__`](https://docs.python.org/3/reference/datamodel.html#object.__dict__ "object.__dict__") which returns the dictionary used to implement the module’s namespace; the name `__dict__` is an attribute but not a global name. Obviously, using this violates the abstraction of namespace implementation, and should be restricted to things like post-mortem debuggers.
