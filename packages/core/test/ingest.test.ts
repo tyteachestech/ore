@@ -46,6 +46,11 @@ describe("ingest", () => {
       expect(read(track + "\n" + broken)).toBe("");
     }
     expect(read(track + "00:02.000 --> 00:04.000\nWithout a cue break.")).toBe("");
+    const blank = track + "\n00:02.000 --> 00:03.000\n ";
+    // A spacer during playback can clear the previous line. At the end it may be a cut-off download.
+    expect(read(blank + "\n\n00:04.000 --> 00:05.000\nMore.")).toBe("[00:00] First words. More.");
+    expect(read(blank)).toBe("");
+    expect(read(blank + "<c>&nbsp;</c>\n\nNOTE end\n")).toBe("");
   });
 
   test("VTT rolling captions → de-duplicated paragraphs with [mm:ss]", () => {

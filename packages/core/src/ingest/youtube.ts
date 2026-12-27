@@ -71,6 +71,9 @@ function cues(vtt: string, source: "file" | "download" = "file"): Cue[] {
     if (source === "download" && (end < start || !payload.some(Boolean) || block.indexOf("-->") !== block.lastIndexOf("-->"))) return [];
     out.push({ start, end: Math.max(start, end), lines: payload });
   }
+  // After a pause YouTube starts a cue with a space before the next line of speech. A download
+  // ending there can lose the whole rest of the talk. Allow spacers between cues, never as the last one.
+  if (source === "download" && !out.at(-1)?.lines.some(clean)) return [];
   return out;
 }
 

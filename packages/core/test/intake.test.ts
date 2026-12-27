@@ -1330,6 +1330,20 @@ describe("import coverage: web pages", () => {
       expect(again.body).toContain("Tie a spring scale");
       expect(readFileSync(join(item.dir, "source.html"), "utf8")).toBe(page.body);
       expect(await peekLink(url)).toMatchObject({ type: "article", title: "The pull of a line" });
+      // YouTube begins the cue after a pause with a space on a line of its own. Stop before the words at 01:02.
+      const talk = { ...track, body: readFileSync(join(FIX, "video/talk.en.vtt"), "utf8") };
+      const cut = { ...track, body: talk.body.split("\n").slice(0, 30).join("\n") };
+      serve({ [url]: page, "https://captions.test/kites.vtt": talk });
+      const full = (await reimportSource(lib, id)).item;
+      const later = addHighlight(full, { exact: "and we space the tests out over days", intent: "keep" });
+      serve({ [url]: page, "https://captions.test/kites.vtt": cut, "https://ocw.mit.edu/courses/kites/lines.vtt": talk });
+      const recovered = await reimportSource(lib, id);
+      expect(recovered.removed).toEqual([]);
+      expect(recovered.item.body).toContain(later.exact);
+      serve({ [url]: page, "https://captions.test/kites.vtt": cut, "https://ocw.mit.edu/courses/kites/lines.vtt": cut });
+      await expect(reimportSource(lib, id)).rejects.toThrow(/transcript/);
+      expect(readFileSync(join(item.dir, "transcript.vtt"), "utf8")).toBe(talk.body);
+      expect(readAnnotations(findItem(lib, id)).map((a) => a.id)).toContain(later.id);
     } finally {
       process.env.PATH = path;
       rmSync(bin, { recursive: true, force: true });
