@@ -1542,8 +1542,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** The PDF's tables and formulas were read into its text: show it, with the way back. */
   const tablesRead = (r: { changed: boolean; regions: number; step?: string; removed?: unknown[]; unplaced?: unknown[] }) => {
-    // Every PDF is read once the reader is here: one it changed nothing in says nothing.
-    if (!r.changed) return (p.reload(), p.onChanged());
+    // With no change to the text, only the progress line goes. Remounting the Reader
+    // here took back a page he had turned to in Original while the scan was out.
+    if (!r.changed) {
+      setDoc((cur) => cur && { ...cur, tables: "read", tables_error: undefined, tables_step: undefined });
+      p.onChanged();
+      return;
+    }
     const lost = lostText(r);
     reimported(p.id, `Read this PDF's headings, tables and formulas into the text${lost ? `. ${lost}` : ""}`, r.step);
   };

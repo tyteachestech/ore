@@ -533,6 +533,18 @@ journey("original: a page with a 600 dpi picture is drawn, and one that took the
   // Month rehearsal, clinician M5: the window died on the page, and again each time he opened the source.
   const made = (await ore("add", join(FIXTURES, "big-picture.pdf"), "--no-enrich")) as { id: string; title: string };
   const before = await page.evaluate(() => [localStorage.getItem("ore.sidetab"), localStorage.getItem("ore.mynotes")]);
+  // Even on a fast machine, let the background layout reader finish only after Next.
+  // It finds nothing in this PDF, so the text and the page he chose should stay put.
+  let turned = false;
+  const path = /\/ore$/;
+  await page.route(path, async (route) => {
+    const [command, id] = route.request().postDataJSON().args as string[];
+    if (turned || id !== made.id) return route.fallback();
+    if (command === "tables") return route.fulfill({ json: { tables: "reading" } });
+    if (command !== "show") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), tables: "reading" } });
+  });
   try {
     await page.reload();
     await openSource(page, made.title);
@@ -543,9 +555,15 @@ journey("original: a page with a 600 dpi picture is drawn, and one that took the
     await until("the text's picture is in", () => page.locator(".doc img").first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
     await loaded(page, 20_000);
     const next = page.getByRole("button", { name: "Next page" });
+    const reading = page.locator(".pdf-tables");
+    await reading.waitFor();
     await next.click();
     const picture = page.locator('.original canvas[data-page="2"]');
     await picture.waitFor({ timeout: 30_000 });
+    turned = true;
+    await reading.waitFor({ state: "detached", timeout: 20_000 });
+    await loaded(page, 20_000);
+    if (!(await picture.isVisible())) throw new Error("an unchanged table scan took back Next page");
     // Reading on to the picture and turning back by hand leaves the text on 2 and the PDF on 1.
     const pane = page.locator(".reader-scroll");
     await pane.evaluate((el) => { el.scrollTop = el.scrollHeight; });
@@ -570,6 +588,7 @@ journey("original: a page with a 600 dpi picture is drawn, and one that took the
     await page.getByRole("button", { name: "Try again" }).click();
     await page.locator('.original canvas[data-page="1"]').waitFor();
   } finally {
+    await page.unroute(path);
     await page.evaluate(([tab, notes]) => {
       for (const [k, v] of [["ore.sidetab", tab], ["ore.mynotes", notes]] as const) v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
     }, before);
