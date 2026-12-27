@@ -272,7 +272,8 @@
 
 /* Ink (D-new-quiet-look, Reader.tsx `ink`): a highlight's colour fills along its lines as a pen would, over a type's
    old colour if it had one. Unhurried (Tyler, 2026-11-25: slower). */
-.ink { position: absolute; inset: 0; pointer-events: none; }
+.page:has(> .ink) { isolation: isolate; }
+.ink { position: absolute; inset: 0; z-index: -1; pointer-events: none; } /* under the words, as the tint is */
 .ink i { position: absolute; --tint: var(--keep); background: var(--tint); animation: ink-in linear both; }
 .ink i.old { animation-name: ink-out; }
 .ink .card { --tint: var(--card); } .ink .question { --tint: var(--question); } .ink .apply { --tint: var(--apply); }

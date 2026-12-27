@@ -2652,8 +2652,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const args = ["highlight", p.id, opt("exact", exact), "--intent", intent, "--start", String(start)];
     if (lookedUp) args.push("--looked-up");
     const tmp = hl.standIn();
+    // Words already highlighted keep their colour: the popup opens on the highlight they have.
+    const had = [...ranges.current.values()].some((r) => r.compareBoundaryPoints(Range.START_TO_START, range) <= 0 && r.compareBoundaryPoints(Range.END_TO_END, range) >= 0);
     ranges.current.set(tmp, range);
-    ink(range, intent);
+    if (!had) ink(range, intent);
     let moveRange: ((on: boolean) => void) | undefined;
     hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact, prefix: "", suffix: "", start, end: start + exact.length, status: "open", ...(lookedUp && { looked_up: true }) }, {
       moved: (on) => moveRange?.(on),
