@@ -1,6 +1,6 @@
 import { pageNodes } from "./json-ld.ts";
 import type { NewItem } from "../items.ts";
-import { fetchYoutube, vttToBody, type YoutubeDoc, youtubeId } from "./youtube.ts";
+import { cutsOffCaptions, fetchYoutube, vttToBody, type YoutubeDoc, youtubeId } from "./youtube.ts";
 
 // A page with written text and a video (D92): a course lesson, an article with an embedded talk. One
 // source holds both: the video's transcript under its own heading, then the page's text, so the reader
@@ -39,13 +39,13 @@ export function pageTracks(html: string, video: string): string[] {
   return (player?.match(/<track\b[^>]*>/gi) ?? []).filter((t) => /\bkind=["']?captions/i.test(t)).sort((a, b) => rank(a) - rank(b));
 }
 
-async function pageCaptions(tracks: string[], page: string, video: string): Promise<YoutubeDoc | undefined> {
+async function pageCaptions(tracks: string[], page: string, video: string, savedCaptions?: string): Promise<YoutubeDoc | undefined> {
   for (const t of tracks) {
     const at = URL.parse(t.match(/\bsrc=["']([^"']+)["']/i)?.[1]?.replaceAll("&amp;", "&") ?? "", page);
     if (!at || !/^https?:$/.test(at.protocol)) continue;
     const vtt = await fetch(at.href).then((r) => r.ok ? r.text() : "").catch(() => "");
     const body = /^\uFEFF?WEBVTT/.test(vtt) ? vttToBody(vtt, [], "download") : "";
-    if (body.trim()) return { title: "", url: video, vtt, body };
+    if (body.trim() && !cutsOffCaptions(savedCaptions, vtt)) return { title: "", url: video, vtt, body };
   }
   return undefined;
 }
@@ -70,7 +70,7 @@ export const withTranscript = (md: string, transcript: string) => `${TRANSCRIPT_
  *  the page plays (a course lesson's): it must load, as the lesson is the video, and it is kept alone
  *  when the page has no text to read. A video found in the page is extra, so the page is kept alone
  *  when that video can't be read (no captions on its site or the page, yt-dlp missing). */
-export async function pageDraft(html: string, url: string, opts: { title?: string; video?: string } = {}): Promise<Omit<NewItem, "skills" | "course">> {
+export async function pageDraft(html: string, url: string, opts: { title?: string; video?: string; savedCaptions?: string } = {}): Promise<Omit<NewItem, "skills" | "course">> {
   // No page (a lesson whose page wouldn't open) is no text: never parse the link itself, which for a
   // YouTube link makes Defuddle write its own copy of the transcript.
   const w = !html.trim() && opts.video ? null : await (await import("./web.ts")).htmlToDoc(html, url).catch((e) => {
@@ -83,7 +83,7 @@ export async function pageDraft(html: string, url: string, opts: { title?: strin
   const link = required ?? embeddedVideo(html);
   const tracks = link ? pageTracks(html, link) : [];
   // A lesson's own video is heard when it has no captions; a video the page only embeds is not (D122).
-  const y = link ? await fetchYoutube(link, { listen: !!required }).catch(async (e) => (await pageCaptions(tracks, url, link)) ?? (required ? Promise.reject(e) : null)) : null;
+  const y = link ? await fetchYoutube(link, { listen: !!required, savedCaptions: opts.savedCaptions }).catch(async (e) => (await pageCaptions(tracks, url, link, opts.savedCaptions)) ?? (required ? Promise.reject(e) : null)) : null;
   const title = opts.title ?? w?.title ?? url;
   // A page with its own captions stays the source, even if YouTube starts serving its captions again on reimport.
   if (y && (!w || (!tracks.length && !hasText(w.markdown)))) return { type: "youtube", title, url: y.url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };

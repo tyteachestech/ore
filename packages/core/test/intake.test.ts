@@ -1332,12 +1332,16 @@ describe("import coverage: web pages", () => {
       expect(await peekLink(url)).toMatchObject({ type: "article", title: "The pull of a line" });
       // YouTube begins the cue after a pause with a space on a line of its own. Stop before the words at 01:02.
       const talk = { ...track, body: readFileSync(join(FIX, "video/talk.en.vtt"), "utf8") };
-      const prefix = talk.body.split("\n").slice(0, 29).join("\n") + "\n";
+      const through = (line: number) => talk.body.split("\n").slice(0, line).join("\n");
       serve({ [url]: page, "https://captions.test/kites.vtt": talk });
       const full = (await reimportSource(lib, id)).item;
       const later = addHighlight(full, { exact: "and we space the tests out over days", intent: "keep" });
-      for (const space of [" ", "&#160;", "&#xA0;"]) {
-        const cut = { ...track, body: prefix + space };
+      // Line 38 repeats the preceding cue. Even a clean cut just after spoken words (31)
+      // is incomplete compared with the saved recording, regardless of timing or line endings.
+      const cuts = [through(38), through(31).replace("00:00:00.400", "00:00:00.410").replaceAll("\n", "\r\n"),
+        through(30), through(29) + "\n&#160;", through(29) + "\n&#xA0;"];
+      for (const body of cuts) {
+        const cut = { ...track, body };
         serve({ [url]: page, "https://captions.test/kites.vtt": cut, "https://ocw.mit.edu/courses/kites/lines.vtt": talk });
         const recovered = await reimportSource(lib, id);
         expect(recovered.removed).toEqual([]);

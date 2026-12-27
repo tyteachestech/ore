@@ -147,6 +147,17 @@ export function vttWords(vtt: string): Word[] {
   return captionLines(cues(vtt)).flatMap((l) => l.words.map((w) => ({ t: (t = Math.max(t, w.t)), w: w.w })));
 }
 
+/** A good-looking last cue can be a repeat of the previous line, or the stream can end
+ *  between cues. Compare the words that survive rolling and retiming. A cut inside an
+ *  inline timestamp can leave markup on the last line, so check the raw prefix too. */
+export function cutsOffCaptions(saved: string | undefined, incoming: string): boolean {
+  if (!saved || saved === incoming) return false;
+  const speech = (vtt: string) => decodeCharacterReferences(vttWords(vtt).map(({ w }) => w).join(" "))
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, "").replace(/\s+/g, " ").trim();
+  const before = speech(saved), after = speech(incoming);
+  return before !== after && (before.startsWith(after) || saved.replace(/\r\n?/g, "\n").startsWith(incoming.replace(/\r\n?/g, "\n")));
+}
+
 export type Chapter = { start_time: number; title: string };
 
 // Paragraphs of roughly 30–60 s, each opening with [mm:ss]. A video's chapters become headings, so
@@ -256,6 +267,8 @@ export async function owedVideo(url: string): Promise<Pick<YoutubeDoc, "title" |
 }
 
 export interface VideoOptions {
+  /** A reimport can try the page's captions when this copy stops early. */
+  savedCaptions?: string;
   /** Hear a video with no captions: download its sound and transcribe it on the Mac (D122). */
   listen?: boolean;
   /** The same video's other address, read when the first can't be. */
@@ -280,7 +293,7 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
   else throw new Error("This video has no captions, so there’s no transcript to read. If you have one, paste it here instead.");
   // A 200 response can be an empty track or a sign-in page. The description alone is no transcript.
   const transcript = vttToBody(vtt, info.chapters ?? [], "download");
-  if (!transcript.trim()) throw new Error("The video’s transcript is empty or damaged. Try again later or paste the transcript instead.");
+  if (!transcript.trim() || cutsOffCaptions(opts.savedCaptions, vtt)) throw new Error("The video’s transcript is empty or damaged. Try again later or paste the transcript instead.");
   const d = info.upload_date;
   return {
     title: info.title,

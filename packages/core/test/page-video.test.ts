@@ -35,10 +35,10 @@ afterEach(() => {
 });
 /** How many times yt-dlp ran. */
 const calls = () => (existsSync(log) ? readFileSync(log, "utf8").split("\n").length - 1 : 0);
-function serve(pages: Record<string, string>) {
+function serve(pages: Record<string, string>, captions = VTT) {
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(input);
-    if (url === "https://captions.test/en.vtt") return new Response(VTT);
+    if (url === "https://captions.test/en.vtt") return new Response(captions);
     const html = pages[url];
     return html ? new Response(html, { headers: { "content-type": "text/html" } }) : new Response("nope", { status: 404 });
   }) as typeof fetch;
@@ -76,6 +76,25 @@ describe("adding a page with a video", () => {
     const t = transcriptOf(findItem(lib, item.meta.id))!;
     expect(t.video).toBe("abcdefghijk");
     expect(t.words[0]).toEqual([0, "Welcome"]);
+  });
+
+  test("a shorter copy cannot replace the video transcript saved while a reimport was in flight", async () => {
+    const lib = await tempLibrary();
+    serve({});
+    const item = await addSource(lib, "https://www.youtube.com/watch?v=abcdefghijk");
+    const longer = VTT + "\n00:00:08.000 --> 00:00:10.000\nKeep the answer.\n";
+    await expect(reimportSource(lib, item.meta.id, { turn: async (write) => {
+      serve({}, longer);
+      const full = await reimportSource(lib, item.meta.id);
+      addHighlight(full.item, { exact: "Keep the answer.", intent: "keep" });
+      return write();
+    } })).rejects.toThrow(/transcript/);
+    const current = findItem(lib, item.meta.id);
+    expect(readFileSync(join(current.dir, "source.vtt"), "utf8")).toBe(longer);
+    expect(anchorAnnotations(current).some((a) => a.exact === "Keep the answer." && a.anchor)).toBe(true);
+    // A real edit may be shorter without being a cut-off start of the previous transcript.
+    serve({}, VTT.replace("Welcome to the platform tour.", "A new tour."));
+    expect((await reimportSource(lib, item.meta.id)).item.body).toContain("A new tour.");
   });
 
   test("a page that only wraps its video is the video; a plain page stays an article", async () => {

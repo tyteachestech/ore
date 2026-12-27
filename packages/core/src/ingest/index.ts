@@ -27,7 +27,7 @@ import type { Tab } from "./tab.ts";
 import { languageTag, scriptLanguage, soundLanguage } from "./language.ts";
 import { arxivId } from "./links.ts";
 import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
-import { fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
+import { cutsOffCaptions, fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
 export { courseCoverFile, epubCover, makeCourseCover, makeThumbnail, pageImage, thumbnailFile } from "./thumbnail.ts";
 export { transcriptOf, vttWords, youtubeId } from "./youtube.ts";
 export { embeddedVideo, pageDraft, TRANSCRIPT_HEADING, VIDEO_END } from "./page.ts";
@@ -41,6 +41,8 @@ const epubToDoc = async (bytes: Uint8Array) => (await import("./epub.ts")).epubT
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
 export interface AddOptions {
+  /** On reimport a page can offer another track if the video's download stopped early. */
+  savedCaptions?: string;
   /** The title a recording heard again has, whose script says its language when the kept copy's name doesn't. */
   titled?: string;
   /** An inbox entry may be retried independently on the phone and Mac. */
@@ -323,7 +325,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     throw new Error("That’s a podcast or blog feed, not one episode or post. Add the link of the episode or post you want instead.");
   // An article that embeds a video keeps both: its text, then the video's transcript (D92). A Claude
   // Academy lesson names its video in a script, not the page; the video is the lesson's, so it must load.
-  const page = await pageDraft(text, base ?? `file://${name}`, { video: base ? await academyVideo(text, base) : undefined });
+  const page = await pageDraft(text, base ?? `file://${name}`, { savedCaptions: opts.savedCaptions, video: base ? await academyVideo(text, base) : undefined });
   if (page.type !== "article") return page;
   // A page that is an episode comes in as its episode, the page kept beside it (D215).
   const heard = !page.video && opts.episode !== false && base && /^https?:/.test(base) ? await asEpisode(text, base, { ...page, url }, opts) : null;
@@ -1429,6 +1431,11 @@ function videoAgain(item: Item, kept: string): NewItem {
   return { type: "article", title: item.meta.title, body: vttToBody(vtt), source: { ext: extname(kept).slice(1), file: join(item.dir, kept) }, transcript: vtt };
 }
 
+function savedVideoCaptions(item: Item): string | undefined {
+  const path = join(item.dir, item.meta.video ? "transcript.vtt" : "source.vtt");
+  return existsSync(path) ? readFileSync(path, "utf8") : undefined;
+}
+
 /** Fetches a source's original again and puts its new text in place: the same source (id, cards,
  *  notes, progress, title he gave it), its highlights re-anchored where their passage still is, and
  *  the ones whose passage is gone removed, except questions (his own words, listed on the skill page).
@@ -1447,15 +1454,13 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
   const regions = read ?? layoutOf(item.dir);
   // A pasted page (source.html beside a Markdown source) is read as it was pasted.
   const pasted = type === "markdown" && !url && kept === "source.html";
-  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item)) : !kept ? await fromUrl(url!, { regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { regions, titled: item.meta.title })))().catch(async (e: Error) => {
+  const savedCaptions = item.meta.video || (course && type === "youtube") ? savedVideoCaptions(item) : undefined;
+  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item), savedCaptions) : !kept ? await fromUrl(url!, { savedCaptions, regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { savedCaptions, regions, titled: item.meta.title })))().catch(async (e: Error) => {
     // A recording that can't be heard again here, from its file or its link, keeps the transcript it has: nothing to paste.
     const { PASTE_STEP } = await import("./audio.ts");
     throw PASTE_STEP.test(e.message) ? new Error(e.message.replace(PASTE_STEP, " Its transcript is as it was.")) : e;
   });
   if (draft.owed?.length) throw new Error("This video’s transcript comes in through your Mac.");
-  // A transient failure on either site must not trade a playable page for just the text or just the video.
-  if (item.meta.video && !draft.video && existsSync(join(item.dir, "transcript.vtt")))
-    throw new Error("Couldn’t bring back the page with its video transcript. The source was left as it was. Try again later.");
   if (kept && !url && !pasted && kindOf(kept) === "html") {
     const path = join(item.dir, kept);
     draft.originalView = await savedHtmlView(decodeText(new Uint8Array(readFileSync(path))), path, decodeText, { keptIn: item.dir }).catch(() => undefined);
@@ -1532,6 +1537,15 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
   }
   const step = stash ? ulid() : undefined;
   return withLock(paths.lock(lib), () => {
+    // A second reimport can finish while this one fetches. Check the copy on disk under
+    // the write lock, before stashing or replacing a page or a standalone video's captions.
+    const current = readItemDir(item.dir);
+    if (current.meta.video && !draft.video && existsSync(join(item.dir, "transcript.vtt")))
+      throw new Error("Couldn’t bring back the page with its video transcript. The source was left as it was. Try again later.");
+    const source = draft.source;
+    const incoming = draft.video ? draft.transcript : source?.ext === "vtt" && "data" in source && typeof source.data === "string" ? source.data : undefined;
+    if (incoming && cutsOffCaptions(savedVideoCaptions(current), incoming))
+      throw new Error("The transcript stops before the end of the saved copy. The source was left as it was. Try again later.");
     pruneStashes(lib);
     if (step) {
       const dir = join(stashes(lib, item.meta.id), step);
@@ -1552,8 +1566,6 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
     // Compare against the actual old body, not its possibly stale hash after a hand edit.
     // Otherwise restoring the captured text can skip reanchoring highlights added to that edit.
     // A lesson read from its course page again (lessonOf) gains its page's link.
-    // Read again under the lock: a background enrich may have written its questions while this one read.
-    const current = readItemDir(item.dir);
     const now = current.meta;
     const added = tail ? recordEnd(lib, item.meta.id, draft.body.length - tail.length, tail) : undefined;
     const meta = { ...now, text_sha256: sha256(current.body), type: draft.type, url: course ? (draft.url ?? url) : url, video: draft.video, page_added: added, author: now.author || draft.author?.trim() || undefined, published: draft.published?.trim() || now.published, structure: draft.structure, owed: undefined, owed_error: undefined, chapter_recalls: followChapters(now.chapter_recalls, item.body, draft.body, draft.type) };
