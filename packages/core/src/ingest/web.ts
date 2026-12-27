@@ -390,6 +390,35 @@ function plos(document: Document) {
   }
 }
 
+/** A Research Square preprint: each part folds under a button that holds its heading, which went with the button; the site's
+ *  own notes stand before the first part and after the last, and its figures are 150 pixels wide, the full one beside it in
+ *  the address. A part's own headings are as deep as the part's. Returns whether it was one. */
+function researchSquare(doc: Document): boolean {
+  if (!doc.querySelector("._fulltext-content")) return false;
+  const parts = [...doc.querySelectorAll("button h2")].map((h) => {
+    const bar = h.closest("button")!.parentElement!;
+    const part = bar.parentElement!;
+    for (const own of [...part.querySelectorAll("._fulltext-content :is(h2, h3, h4)")]) {
+      const under = doc.createElement(`h${Number(own.tagName[1]) + 1}`);
+      under.append(...own.childNodes);
+      own.replaceWith(under);
+    }
+    bar.replaceWith(h);
+    return part;
+  });
+  for (const img of doc.querySelectorAll('button > img[src*="maxDims"]')) {
+    const full = new URL(img.getAttribute("src")!, "https://www.researchsquare.com").searchParams.get("url")!.replace(/\?.*$/, "");
+    const p = doc.createElement("p");
+    p.append(Object.assign(doc.createElement("img"), { src: full, alt: img.getAttribute("alt") ?? "" }));
+    img.parentElement!.replaceWith(p);
+  }
+  if (!parts.length) return false;
+  const article = doc.createElement("article");
+  article.append(...parts);
+  doc.body.replaceChildren(article);
+  return true;
+}
+
 /** A link to a place on this page written with the page's own address (OpenStax's "Table 2.2"): it left for the browser.
  *  Answers each place's address, which a place that isn't in the article keeps. */
 function ownLinks(document: Document, url: string): Map<string, string> {
@@ -2142,16 +2171,18 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   headingNumbers(document as unknown as Document);
   // A forum's thread, rebuilt for the reader; a link partway into one is refused, not read as the page.
   const guideline = await niceGuideline(document as unknown as Document, url);
+  // Pages rebuilt from their own parts alone: nothing in them is the site's.
+  const rebuilt = !!guideline || researchSquare(document as unknown as Document);
   const poster = guideline ?? hackerNews(document as unknown as Document, url) ?? stackExchange(document as unknown as Document, url) ?? (await discourse(document as unknown as Document, url));
   // A byline only in the head's `<link rel="author" content="…">` (jaykmody.com), which the readers don't read (F162).
   const linked = document.querySelector('link[rel~="author"][content]')?.getAttribute("content") ?? undefined;
   // Its author in a library's tags (Dublin Core), when no other tag names one: the extractor guessed from the text's
   // own "By" ("F. R. S.", the letters after Silvanus Thompson's name).
-  const catalogued = document.querySelector('meta[name="author" i], meta[property="article:author"], meta[name="citation_author" i]') || Array.from(document.querySelectorAll('script[type="application/ld+json"]')).some((s) => /"author"\s*:/.test(s.textContent ?? ""))
+  const catalogued = document.querySelector('meta[name="author" i], meta[property="article:author"], meta:is([name="citation_author" i], [property="citation_author"])') || Array.from(document.querySelectorAll('script[type="application/ld+json"]')).some((s) => /"author"\s*:/.test(s.textContent ?? ""))
     ? undefined
     : cleanAuthor(authorList(Array.from(document.querySelectorAll('meta[name="dc.creator" i], meta[name="dcterms.creator" i]'), (m) => m.getAttribute("content") ?? "")));
   // A journal article's authors, each in a tag of its own: twelve names in a row were too long to be a byline, and went.
-  const cited = byline(Array.from(document.querySelectorAll('meta[name="citation_author" i]'), (m) => authorList([m.getAttribute("content") ?? ""]) ?? "").filter(Boolean));
+  const cited = byline(Array.from(document.querySelectorAll('meta:is([name="citation_author" i], [property="citation_author"])'), (m) => authorList([m.getAttribute("content") ?? ""]) ?? "").filter(Boolean));
   // A title with a line break written into it as "&#10;" is its first line; the rest is the title page's subtitle.
   for (const m of document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"], meta[name="dc.title" i]')) m.setAttribute("content", (m.getAttribute("content") ?? "").replace(/(\S)\s*&#(?:10|13|x0?[ad]);[\s\S]*$/i, "$1"));
   try {
@@ -2290,15 +2321,15 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // A figure's picture in a span (OpenStax, arXiv): the extractor sets its description under it as a caption, a line the page doesn't show.
     for (const img of document.querySelectorAll("figure :is(span, button) > img[alt]")) if (img.getAttribute("alt")!.trim()) img.setAttribute("alt", `${UNSHOWN}${img.getAttribute("alt")!.trim()}`);
     Object.defineProperty(document, "defaultView", { value: null });
-    // Every tab is part of a lesson, even short tabs that look like related links or a share footer; so is a guideline's every part.
-    const keepTabs = sequence || guideline ? { contentSelector: "article", removeExactSelectors: false, removePartialSelectors: false, removeLowScoring: false, removeContentPatterns: false } : lecture ? { contentSelector: ".video-page .description" } : course ? { contentSelector: "#course-main-content" }
+    // Every tab is part of a lesson, even short tabs that look like related links or a share footer.
+    const keepTabs = sequence || rebuilt ? { contentSelector: "article", removeExactSelectors: false, removePartialSelectors: false, removeLowScoring: false, removeContentPatterns: false } : lecture ? { contentSelector: ".video-page .description" } : course ? { contentSelector: "#course-main-content" }
       // A chapter on NCBI Bookshelf, its licence and the site's lists of similar articles around it.
       : document.querySelector('meta[name="ncbi_app"][content="bookshelf"]') && document.querySelector(BOOKSHELF_TEXT) ? { contentSelector: BOOKSHELF_TEXT } : journal ? { contentSelector: JOURNAL_TEXT }
       // A paper's list full of links to its own figures and references read as a table of contents, and went. On arXiv's own
       // page nothing but the paper is there, and its line on "related work" read as links to other pages.
       : document.querySelector("article.ltx_document") ? { removeContentPatterns: false, removeLowScoring: !/^https?:\/\/(?:www\.)?arxiv\.org\//.test(url) } : {};
     const read = (over = {}) => quiet(() => Defuddle(document as unknown as Document, url, { markdown: true, ...keepTabs, ...over }));
-    const prose = sequence || guideline || lecture || course || journal ? undefined : proseOf(document as unknown as Document);
+    const prose = sequence || rebuilt || lecture || course || journal ? undefined : proseOf(document as unknown as Document);
     let r = await read();
     // The reader scores one block above the rest, and a long page cut into many sections gave one of them (RFC 9110's
     // 1% as its "article"; a podcast's page, its notes without the transcript). Its answer, checked against what the page

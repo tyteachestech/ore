@@ -72,7 +72,8 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
         busy.set(host, Number.isNaN(named) ? MOMENT : named);
       }
       const type = res?.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
-      const ext = EXT[type];
+      // A store of files that says nothing of what each is (Research Square's figures): its name does.
+      const ext = EXT[type] ?? (/octet-stream$/.test(type) ? FILE_EXT[extname(new URL(from).pathname).slice(1).toLowerCase()] : undefined);
       if (!res?.ok || !ext || Number(res.headers.get("content-length") ?? 0) > MAX_IMAGE) {
         void res?.body?.cancel().catch(() => {});
         if (busy.has(host)) return;
