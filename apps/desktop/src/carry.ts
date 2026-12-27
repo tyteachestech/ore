@@ -25,7 +25,16 @@ export function lift(id: string, back = false) {
   if (!el || !box?.width || box.bottom < 0 || box.top > innerHeight) return;
   const { size, line } = lineOf(el);
   carried = { id, back, first: 0, size, line };
-  if (back) return void requestAnimationFrame(() => land(id, rowTitle(id)));
+  if (back) {
+    // The list draws its rows a few frames after the page, and draws them again as it settles.
+    const t0 = performance.now();
+    let on: Element | null = null;
+    return void requestAnimationFrame(function home() {
+      const row = rowTitle(id);
+      if (row && row !== on) land(id, (on = row));
+      if (carried?.id === id && performance.now() - t0 < HOME_MS) requestAnimationFrame(home);
+    });
+  }
   // The rest of the page comes in around it (styles.css `carry-rest`).
   root.dataset.carry = "";
   clearTimeout(ends);
