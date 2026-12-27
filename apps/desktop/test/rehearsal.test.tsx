@@ -90,6 +90,48 @@ test("rehearsing a try is closed book first, survives leaving, and never counts 
   }
 });
 
+test("a line saved while he rehearses is the plan, not a change made elsewhere; only a line he typed in both places is (month rehearsal)", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const saves: unknown[] = [];
+  // He pressed Rehearse straight from the If line: its save lands after the rehearsal opened.
+  const show = (over = {}) => act(async () => root.render(
+    <TooltipProvider><Rehearsal skill={{ name: "Explaining" } as never} t={{ id: "late-if", exact: "One ask", when: "Tuesday", note: "End with one ask", ...over } as never}
+      onPlan={async (p) => { saves.push(p); return true; }} onClose={() => {}} /></TooltipProvider>
+  ));
+  const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === text)!;
+  const boxes = () => [...host.querySelectorAll("textarea")];
+  const type = async (text: string, nth = 0) => act(async () => {
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(boxes()[nth], text);
+    boxes()[nth]!.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  try {
+    await show();
+    for (const answer of ["The three parts", "It fits", "The number first", "Only the ask"]) {
+      await type(answer);
+      await act(async () => button("Next").click());
+    }
+    await show({ obstacle: "They run late" });
+    expect(boxes().map((b) => b.value)).toEqual(["Tuesday", "End with one ask", "They run late"]);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(button("Keep plan").disabled).toBe(false);
+    // A line changed on the iPhone comes in beside the one he is typing here; the same line in both is asked about.
+    await type("Tuesday at ten");
+    await show({ obstacle: "No slides" });
+    expect(boxes()[2]!.value).toBe("No slides");
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    await show({ obstacle: "No slides", when: "Thursday" });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Thursday");
+    await act(async () => button("Keep my edits").click());
+    await act(async () => button("Save plan").click());
+    expect(saves).toEqual([{ when: "Tuesday at ten" }]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 test("the try page hides the passage during rehearsal and a paused attempt offers Resume", async () => {
   const { TryPage } = await import("../src/Forge");
   const host = document.createElement("div");

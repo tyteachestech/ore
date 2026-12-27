@@ -54,6 +54,8 @@ async function editor(over: object = {}) {
     }
     if (cmd === "try") {
       const note = args.find(a => a.startsWith("--plan="))!.slice(7);
+      const other = args.slice(2).find(a => !/^--(plan|if-fields)=/.test(a));
+      if (other) throw `unknown option ${other}`;
       const expected = args.find(a => a.startsWith("--if-fields="))?.slice("--if-fields=".length);
       await next;
       if (expected && JSON.parse(expected).plan !== plan.note) throw PLAN_CHANGED;
@@ -115,6 +117,29 @@ for (const action of ["undo", "redo"] as const) test(`a superseded plan ${action
     e.elsewhere("First");
     await e[action]();
     expect(e.writes).toEqual(action === "undo" ? [...before, "Original"] : before);
+  } finally { await e.close(); }
+});
+
+test("Save plan at the end of a rehearsal checks only the line he changed: the mole's reply meanwhile is no change to the plan (month rehearsal)", async () => {
+  const e = await editor({ when: "Tuesday", uses: [{ ts: "2026-12-21", reflection: "It ran long." }] });
+  const press = (text: string) => act(async () => [...e.host.querySelectorAll("button")].find((b) => b.textContent === text)!.click());
+  const type = (nth: number, text: string) => act(async () => {
+    const at = e.host.querySelectorAll("textarea")[nth]!;
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(at, text);
+    at.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  try {
+    await press("Rehearse");
+    for (const answer of ["The ask", "It fits", "The number", "Only the ask"]) (await type(0, answer), await press("Next"));
+    e.synced({ uses: [{ ts: "2026-12-21", reflection: "It ran long.", line: { text: "Cut the middle." } }] });
+    await type(1, "End with one ask");
+    e.elsewhere("Start with the ask");
+    await press("Save plan");
+    expect([e.writes, e.host.querySelector(".rehearsal [role=alert] dd")?.textContent]).toEqual([[], "Start with the ask"]);
+    await press("Keep my edits");
+    await press("Save plan");
+    expect(e.writes).toEqual(["End with one ask"]);
+    expect(e.host.querySelector(".rehearsal")).toBeNull();
   } finally { await e.close(); }
 });
 

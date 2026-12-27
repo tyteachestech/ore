@@ -93,8 +93,6 @@ export function tryingNow(lib: Library, catalog?: TrySource[], pick?: string[]):
 export const reflections = (a: Annotation): string[] => [...(a.uses ?? []).map((u) => u.reflection), a.reflection].filter((r): r is string => !!r);
 
 export interface PlanInput {
-  /** A rehearsal must still be looking at the same open plan when its write takes the lock. */
-  ifVersion?: string;
   /** Saved values of just the lines being edited, including empty ones. */
   ifFields?: Pick<PlanInput, "plan" | "when" | "obstacle">;
   /** "I'll…": what he will do. Empty clears it, except on a try he typed, which is its plan. */
@@ -114,9 +112,6 @@ export async function planTry(lib: Library, ref: string, input: PlanInput): Prom
   return withLock(paths.lock(lib), () => {
     const { item, annotation } = findAnnotation(lib, ref);
     if (annotation.status === "deleted" || !hasMark(annotation, "apply")) throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
-    if (input.ifVersion !== undefined && (markStatus(annotation, "apply") !== "open" || input.ifVersion !== `${annotation.rev}/${annotation.ts}`)) {
-      throw new Error(PLAN_CHANGED);
-    }
     const before = input.ifFields;
     if (before !== undefined) {
       const lines = (["plan", "when", "obstacle"] as const).filter(k => input[k] !== undefined);

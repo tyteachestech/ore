@@ -217,12 +217,9 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
     },
     plan: async (t: Try, p: { plan?: string; when?: string; obstacle?: string }, rehearsal = false) => {
       // Every write checks the lines it replaces, including the actual
-      // predecessor of a queued edit. Only rehearsal needs the whole revision.
-      let guard = rehearsal;
+      // predecessor of a queued edit.
       const write = async (patch: typeof p, inverse: typeof p) => {
-        const version = guard ? [opt("if-version", `${t.rev}/${t.ts}`)] : [];
-        guard = false;
-        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), ...version, opt("if-fields", JSON.stringify(inverse))).catch(e => {
+        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), opt("if-fields", JSON.stringify(inverse))).catch(e => {
           const message = errorText(e);
           throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
         });
@@ -234,7 +231,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
         message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`,
         before, after: p, write,
       }), false);
-      if (!ok && rehearsal) await reload();
+      if (!ok && rehearsal) await reload(); // so it can show the line that changed beside his
       return ok;
     },
     /** A tool goes back to being tried. */
