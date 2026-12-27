@@ -103,7 +103,7 @@ describe("due queue ordering", () => {
   });
 });
 
-describe("new exercises that share one topic (D-new-new-by-source)", () => {
+describe("new exercises that share one topic (D469)", () => {
   const draft = (id: string, item: string, topic = "delivery") => e({ id, item, topics: [topic], state: "draft", due: null, retrievability: 0 });
   const served = (left: QueueEntry[]) => {
     const out: QueueEntry[] = [];

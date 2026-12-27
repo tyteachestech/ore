@@ -33,7 +33,7 @@ function compare(a: QueueEntry, b: QueueEntry): number {
 const SIDE_BY_SIDE = 3;
 
 /** Puts the next new exercise after `out`: the first of `left`, or after that many of its topic the next of another.
- *  With no other topic left, after that many of its source the next of another source (D-new-new-by-source). */
+ *  With no other topic left, after that many of its source the next of another source (D469). */
 export function addNew(out: QueueEntry[], left: QueueEntry[]): void {
   const run = out.slice(-SIDE_BY_SIDE);
   const full = (of: (e: QueueEntry) => string) => run.length === SIDE_BY_SIDE && run.every((e) => of(e) === of(left[0]!));

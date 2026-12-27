@@ -1,7 +1,7 @@
 import { ore, type SourceList } from "./ore";
 import { load, save } from "./util";
 
-// Where he stopped in each source, the same on his Mac and iPhone (D-new-one-place; packages/core/src/places.ts). The
+// Where he stopped in each source, the same on his Mac and iPhone (D468; packages/core/src/places.ts). The
 // screens read this device's own copy, as before; a place he moved to later on the other device replaces it as the
 // source list is read.
 

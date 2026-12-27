@@ -3,7 +3,7 @@ import { deviceLog, logFiles, readJsonl, writeAtomic } from "./fsutil.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 
-// Where he stopped in each source, so his Mac and iPhone open it at the same spot (D-new-one-place). Each device
+// Where he stopped in each source, so his Mac and iPhone open it at the same spot (D468). Each device
 // writes only its own file, `reading/places.<device>.jsonl`, so two that move at once never touch one file; the
 // latest move of a source wins when they are read. A lost or damaged file costs a scroll, so nothing is refused for one.
 
