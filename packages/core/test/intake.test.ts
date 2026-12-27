@@ -1598,6 +1598,27 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("both of them stop.");
   });
 
+  test("a Sphinx page's footnotes, in a table, a definition list or a box of their own, are notes their marks lead to", async () => {
+    // Statistics Done Wrong's older Sphinx set its note as a table and its mark went from the text; on Python's docs, whose
+    // notes are asides, the paragraph a mark stood in was taken for the note, and the note was lost.
+    const mark = (n: number, id: string) => `<a class="footnote-reference" href="#n${n}" id="${id}"><span>[</span>${n}<span>]</span></a>`;
+    const kinds = [
+      `<table class="docutils footnote" id="n1"><tbody><tr><td class="label"><a class="fn-backref" href="#r1">[1]</a></td><td>Only of the tap.</td></tr></tbody></table>
+       <table class="docutils footnote" id="n2"><tbody><tr><td class="label">[2]</td><td><em>(<a class="fn-backref" href="#r2">1</a>, <a class="fn-backref" href="#r3">2</a>)</em> Rain is softer.</td></tr></tbody></table>`,
+      `<dl class="footnote brackets"><dt class="label" id="n1"><span><a class="fn-backref" href="#r1">1</a></span></dt><dd><p>Only of the tap.</p></dd>
+       <dt class="label" id="n2"><span>2</span><span class="fn-backref">(<a href="#r2">1</a>,<a href="#r3">2</a>)</span></dt><dd><p>Rain is softer.</p></dd></dl>`,
+      `<aside class="footnote-list brackets"><aside class="footnote brackets" id="n1"><span class="label">[<a href="#r1">1</a>]</span><p>Only of the tap.</p></aside>
+       <aside class="footnote brackets" id="n2"><span class="label">[2]</span><span class="backrefs">(<a href="#r2">1</a>,<a href="#r3">2</a>)</span><p>Rain is softer.</p></aside></aside>`,
+    ];
+    const filler = Array.from({ length: 6 }, (_, i) => `<p>Pot ${i + 1} stood by the window for a month, turned each week so that its stems grew straight and its leaves faced the light evenly.</p>`).join("");
+    for (const notes of kinds) {
+      const { markdown } = await htmlToDoc(`<html><head><title>Water</title></head><body><article><h1>Water</h1>${filler}
+        <p>Hard water leaves a crust ${mark(1, "r1")} on the soil, and soft water ${mark(2, "r2")} does not.</p><p>A barrel ${mark(2, "r3")} costs little.</p>
+        <p class="rubric">Footnotes</p>${notes}</article></body></html>`, "https://example.org/water.html");
+      expect(markdown).toContain("Hard water leaves a crust[^1] on the soil, and soft water[^2] does not.\n\nA barrel[^2] costs little.\n\n[^1]: Only of the tap.\n\n[^2]: Rain is softer.");
+    }
+  });
+
   test("a footnote mark left as page markup jumps to its note, or is plain text when the page sent no note", async () => {
     // Written for Ore in the markup two pages in the corpus's feed set wrote (F1231, 2026-12-05): Nature
     // marked a reference inside a table cell, which stayed `<sup><a href="#ref-CR1">`, a link to nothing in the doc; a

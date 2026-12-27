@@ -238,6 +238,37 @@ function distillNotes(document: Document) {
   notesBox(list!);
 }
 
+/** Sphinx writes each footnote as a box of its own: a table (older sites), a `<dt>` and its `<dd>`, an `<aside>` (Python's
+ *  docs). The table came in as a table with its mark gone from the text; for an aside the reader took the paragraph the
+ *  mark stands in for the note, and the note was lost. They become one list, where the last stood. */
+function sphinxNotes(document: Document) {
+  const notes = Array.from(document.querySelectorAll("table.footnote[id], aside.footnote[id], dl.footnote > dt[id]"))
+    .filter((n) => document.querySelector(`a.footnote-reference[href="#${n.id}"]`));
+  if (!notes.length) return;
+  const list = document.createElement("ol");
+  for (const n of notes) {
+    // Its marks as a bare number on their word: brackets in spans of their own left the number beside the mark ("2[^2]").
+    for (const a of document.querySelectorAll(`a.footnote-reference[href="#${n.id}"]`)) {
+      a.textContent = a.textContent!.replace(/^\[|\]$/g, "");
+      if (a.previousSibling?.nodeType === 3) a.previousSibling.textContent = a.previousSibling.textContent!.trimEnd();
+    }
+    const body = n.tagName === "DT" ? n.nextElementSibling! : (n.querySelector("td.label + td") ?? n);
+    // Its number and the ways back to its marks ("(1, 2)").
+    for (const x of body.querySelectorAll(".label, .backrefs, .fn-backref")) (x.closest("em") ?? x).remove();
+    const li = document.createElement("li");
+    li.id = n.id;
+    li.append(...body.childNodes);
+    list.appendChild(li);
+  }
+  const box = (n: Element) => n.closest("aside.footnote-list, dl.footnote") ?? n;
+  const title = box(notes[0]!).previousElementSibling;
+  if (/^footnotes:?$/i.test(title?.textContent?.trim() ?? "")) title!.remove();
+  box(notes.at(-1)!).after(list);
+  for (const n of notes) if (n.tagName === "DT") n.nextElementSibling!.remove();
+  for (const n of notes) n.remove();
+  notesBox(list);
+}
+
 /** Puts a list in the box the extractor reads as notes. */
 function notesBox(list: Element) {
   const box = list.ownerDocument.createElement("div");
@@ -2026,6 +2057,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     flatTables(document as unknown as Document);
     plainNotes(document as unknown as Document);
     distillNotes(document as unknown as Document);
+    sphinxNotes(document as unknown as Document);
     const journal = highWire(document as unknown as Document, url);
     plos(document as unknown as Document);
     numberedReferences(document as unknown as Document);
