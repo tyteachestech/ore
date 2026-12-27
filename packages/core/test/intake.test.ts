@@ -726,6 +726,13 @@ describe("import coverage: web pages", () => {
     expect((await htmlToDoc(page("Another headline"), "https://example.org/11-lessons")).title).toBe("Ada Marsh - 11 lessons from the harbour's keeper");
   });
 
+  test("an address written out in a page's words keeps its underscores, so its link leads there", async () => {
+    // The reader makes a link of a plain address as it stands: "Jeffreys\\_prior" was no article (coder2 M21).
+    const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(6);
+    const page = `<html><head><title>Priors</title></head><body><article><h1>Priors</h1>${words}<p>That the [Harbour Prior](http://example.org/wiki/Harbour_prior) would do, as snake_case_ says.</p></article></body></html>`;
+    expect((await htmlToDoc(page, "https://example.org/priors")).markdown).toContain("\\[Harbour Prior\\](http://example.org/wiki/Harbour_prior) would do, as snake\\_case\\_ says.");
+  });
+
   test("a letter in italics or bold stays in its word, and a lowered capital says it is one", async () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Units</title></head><body><article><h1>Units</h1>${words}<p>Adults need 900 <em>µ</em>g a day. <b>N</b>ote the sums <i>s</i><sub>1</sub>, <i>x</i><sub>1</sub>,..., <i>x</i><sub><i>N</i></sub> of N values.</p>${words}</article></body></html>`;

@@ -3,6 +3,11 @@ import { flattenRuby, outsideCode } from "./check.ts";
 import { mathmlToTex } from "./mathml.ts";
 import { lineStart, passageText } from "../text-map.ts";
 
+// An address written out in the text is a link to the reader, just as it stands: "Jeffreys\_prior" led nowhere. On the
+// prototype, so Defuddle's own converter does it too.
+const escape = TurndownService.prototype.escape;
+TurndownService.prototype.escape = (text) => escape(text).replace(/https?:\/\/[^\s<>]+/g, (url) => url.replaceAll("\\_", "_"));
+
 // Plain HTML → Markdown (turndown, the converter Defuddle uses), without
 // Defuddle's article heuristics, which drop chapter headings and short chapters.
 export const td = new TurndownService({ headingStyle: "atx", bulletListMarker: "-", codeBlockStyle: "fenced", emDelimiter: "*" });
