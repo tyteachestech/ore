@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -22,13 +22,16 @@ const DRAWING = "ore.original-drawing";
  *  the tab is opened (pdf.js is a chunk of its own). `lit` is the passage he clicked in the text: the tab turns
  *  to its page and marks where it sits there (D315), or marks nothing when the page's own words
  *  don't hold it (a scan, a formula). */
-export default function OriginalPage({ file, page, lit }: { file: string; page: number; lit?: { page: number; text: string } | null }) {
+export default function OriginalPage({ file, page, pageInView, lit }: { file: string; page: number; pageInView: () => number; lit?: { page: number; text: string } | null }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState(false);
   /** A page that failed to draw (a damaged image or font on it): it says so; the other pages still turn. */
   const [broken, setBroken] = useState<number | null>(null);
-  /** A page he turned to himself; the reading's page takes over again when it changes. */
-  const [own, setOwn] = useState<number | null>(null);
+  // A scroll may still be waiting for its animation frame. Remember where the text is
+  // at the turn, so that earlier scroll cannot take back a later Next or Previous.
+  const [turn, setTurn] = useState<{ to: number; from: number } | null>(null);
+  const turnTo = useCallback((to: number) => setTurn({ to, from: pageInView() }), [pageInView]);
+  const own = turn?.to ?? null;
   const [width, setWidth] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -36,8 +39,8 @@ export default function OriginalPage({ file, page, lit }: { file: string; page: 
   const [sharp, setSharp] = useState(1);
   const [zoomed, setZoomed] = useState(false);
 
-  useEffect(() => setOwn(null), [page, file]);
-  useEffect(() => void (lit && setOwn(lit.page)), [lit]);
+  useEffect(() => setTurn((t) => t?.from === page ? t : null), [page]);
+  useEffect(() => void (lit && turnTo(lit.page)), [lit, turnTo]);
   const [bars, setBars] = useState<Box[]>([]);
   /** The page the canvas shows: a turned page keeps the last one's picture until its own is drawn, and the marks wait for it. */
   const [drawn, setDrawn] = useState(0);
@@ -129,7 +132,7 @@ export default function OriginalPage({ file, page, lit }: { file: string; page: 
   const sheet = (
     <div className="original-page">
       <canvas ref={canvas} role="img" aria-label={`Page ${shown} of the original`} hidden={broken === shown} />
-      {broken === shown && <p className="loading">{PHONE ? "This page can’t be shown here. Its text is in the source." : "This page can’t be shown here. Open the original from ⋯ to see it."}{own === null && <> <button className="settings-btn" onClick={() => setOwn(shown)}>Try again</button></>}</p>}
+      {broken === shown && <p className="loading">{PHONE ? "This page can’t be shown here. Its text is in the source." : "This page can’t be shown here. Open the original from ⋯ to see it."}{own === null && <> <button className="settings-btn" onClick={() => turnTo(shown)}>Try again</button></>}</p>}
       {bars.map((b, i) => <i key={i} ref={i ? undefined : first} className="original-lit" style={{ left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, height: `${b.height}%` }} />)}
     </div>
   );
@@ -146,11 +149,11 @@ export default function OriginalPage({ file, page, lit }: { file: string; page: 
           {count > 1 && (
             <div className="original-pager" role="group" aria-label="Pages of the original">
               <Hint text="Previous page" side="bottom">
-                <button className="icon-btn" aria-label="Previous page" disabled={shown === 1} onClick={() => setOwn(shown - 1)}><CaretLeft size={11} aria-hidden="true" /></button>
+                <button className="icon-btn" aria-label="Previous page" disabled={shown === 1} onClick={() => turnTo(shown - 1)}><CaretLeft size={11} aria-hidden="true" /></button>
               </Hint>
               <span aria-live="polite">{shown} / {count}</span>
               <Hint text="Next page" side="bottom">
-                <button className="icon-btn" aria-label="Next page" disabled={shown === count} onClick={() => setOwn(shown + 1)}><CaretRight size={11} aria-hidden="true" /></button>
+                <button className="icon-btn" aria-label="Next page" disabled={shown === count} onClick={() => turnTo(shown + 1)}><CaretRight size={11} aria-hidden="true" /></button>
               </Hint>
             </div>
           )}

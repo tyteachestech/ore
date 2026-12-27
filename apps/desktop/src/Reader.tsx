@@ -1993,24 +1993,29 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [writing, panelShown, ready, video]);
   /** The page of the original being read: the last page mark (`Body`) that has passed the top third of the view. */
   const [page, setPage] = useState(1);
+  const pageInView = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || !ready) return 1;
+    const marks = docEl.current?.querySelectorAll<HTMLElement>("[data-page]") ?? [];
+    const line = el.getBoundingClientRect().top + el.clientHeight / 3;
+    let lo = 0, hi = marks.length; // the marks are in reading order: find the first one still below the line
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((marks[mid]!.nextElementSibling?.getBoundingClientRect().top ?? Infinity) <= line) lo = mid + 1;
+      else hi = mid;
+    }
+    // A deck scrolled to its end is on its last slide, though that short slide's mark never reaches the line.
+    // (A PDF's page is long, so its end shows the page above too, and the line decides.)
+    if (deck && marks.length && el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2) lo = marks.length;
+    return lo ? Number(marks[lo - 1]!.dataset.page) : 1;
+  }, [ready, deck]);
   useEffect(() => {
     const el = scrollRef.current;
     if (!originalShown || !ready || !el) return;
     let frame = 0;
     const read = () => {
       frame = 0;
-      const marks = docEl.current?.querySelectorAll<HTMLElement>("[data-page]") ?? [];
-      const line = el.getBoundingClientRect().top + el.clientHeight / 3;
-      let lo = 0, hi = marks.length; // the marks are in reading order: find the first one still below the line
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if ((marks[mid]!.nextElementSibling?.getBoundingClientRect().top ?? Infinity) <= line) lo = mid + 1;
-        else hi = mid;
-      }
-      // A deck scrolled to its end is on its last slide, though that short slide's mark never reaches the line.
-      // (A PDF's page is long, so its end shows the page above too, and the line decides.)
-      if (deck && marks.length && el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2) lo = marks.length;
-      setPage(lo ? Number(marks[lo - 1]!.dataset.page) : 1);
+      setPage(pageInView());
     };
     const onScroll = () => (frame ||= requestAnimationFrame(read));
     read();
@@ -2019,7 +2024,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       el.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
     };
-  }, [originalShown, ready, shownBody, deck]);
+  }, [originalShown, ready, shownBody, pageInView]);
   /** The passage he clicked while the Original tab shows a PDF: the tab lights where it sits on its page (D315). */
   const [lit, setLit] = useState<{ page: number; text: string } | null>(null);
   /** The passage to light once the Original tab opens: Show on the page from a highlight's popup. */
@@ -5137,7 +5142,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           bodyRef={sideBody} onBodyMouseDown={sideTab === "note" ? clickBelow(notesField) : undefined}>
           {originalShown && pdf ? (
             <Suspense fallback={null}>
-              <Original file={pdf} page={page} lit={lit} />
+              <Original key={pdf} file={pdf} page={page} pageInView={pageInView} lit={lit} />
             </Suspense>
           ) : originalShown && deck ? (
             <Suspense fallback={null}>

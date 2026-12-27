@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Page } from "playwright";
-import { AGENTS, fadedEdges, FIXTURES, highlightMenu, hold, itemFile, journey, LIB, openSource, ore, pointAt, release, reveal, select, settled, TESTING, textFile, until } from "../harness";
+import { AGENTS, fadedEdges, FIXTURES, highlightMenu, hold, itemFile, journey, LIB, loaded, openSource, ore, pointAt, release, reveal, select, settled, TESTING, textFile, until } from "../harness";
 
 // F129
 journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
@@ -540,11 +540,27 @@ journey("original: a page with a 600 dpi picture is drawn, and one that took the
     if (await show.count()) await show.click();
     await page.getByRole("tab", { name: "Original" }).click();
     await page.locator('.original canvas[data-page="1"]').waitFor();
-    // The text at rest first: until its picture and the lines above it are in, the page being read can still change, and the tab goes with it.
     await until("the text's picture is in", () => page.locator(".doc img").first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
-    await settled(page);
-    await page.getByRole("button", { name: "Next page" }).click();
-    await page.locator('.original canvas[data-page="2"]').waitFor({ timeout: 30_000 });
+    await loaded(page, 20_000);
+    const next = page.getByRole("button", { name: "Next page" });
+    await next.click();
+    const picture = page.locator('.original canvas[data-page="2"]');
+    await picture.waitFor({ timeout: 30_000 });
+    // Reading on to the picture and turning back by hand leaves the text on 2 and the PDF on 1.
+    const pane = page.locator(".reader-scroll");
+    await pane.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await loaded(page, 20_000);
+    await page.getByRole("button", { name: "Previous page" }).click();
+    await page.locator('.original canvas[data-page="1"]').waitFor();
+    // Scroll and turn in the same frame. The text's queued follow must not undo the later click.
+    await next.evaluate((button) => {
+      document.querySelector(".reader-scroll")!.scrollTop = 0;
+      (button as HTMLButtonElement).click();
+    });
+    await loaded(page, 20_000);
+    const pager = await page.locator(".original-pager span").innerText();
+    if (pager !== "2 / 2") throw new Error(`the earlier scroll undid Next page: ${pager}`);
+    await picture.waitFor({ timeout: 30_000 });
     // The window dies while page 1 is drawn: nothing cleared what was being drawn.
     await page.evaluate((f) => localStorage.setItem("ore.original-drawing", `${f}#1`), ((await ore("show", made.id)) as { source_file: string }).source_file);
     await page.reload();
