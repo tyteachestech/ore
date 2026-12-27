@@ -432,7 +432,7 @@ function dropRunning(pages: Line[][], body: number, typical: number, deck = fals
   const feet = count(pages.map((p) => key(bottom(p))));
   const mids = count(pages.flatMap((p) => p.filter((l) => l !== top(p) && l.size > body * 1.1).map(key)));
   const titled = (l: Line) => deck || (mids.get(key(l)) ?? 0) * 2 >= heads.get(key(l))!;
-  const number = /^(?:page\s*)?\d{1,4}(?:\s*(?:of|\/)\s*\d+)?$/i;
+  const number = /^(?:page\s*)?\d{1,4}(?:\s*(?:of|\/)\s*\d*)?$/i;
   // A number that counts up with the pages is a page number, however near the text it stands.
   const ahead = (l: Line | undefined, n: number) => (l && number.test(plain(l.text)) ? String(Number(plain(l.text).match(/\d+/)) - n) : "");
   const counting = count(pages.flatMap((p, n) => [ahead(top(p), n), ahead(bottom(p), n)]));
@@ -450,18 +450,19 @@ function dropRunning(pages: Line[][], body: number, typical: number, deck = fals
   // beside it) and the body, where a sentence the author ends every lesson on is a line of its paragraph (real-use
   // round 14: a handout lost that line on 15 of 24 pages).
   const edge = (p: Line[]) => {
-    const byY = [...p].sort((a, b) => b.y - a.y);
-    const apart = (a: Line | undefined, b: Line | undefined) => !a || !b || a.y - b.y > typical * 1.5;
+    // Lines side by side are one: NICE's copyright line in two rows, with "Page 4 of" and "23" beside them.
+    const byY = [...p].sort((a, b) => b.y - a.y).reduce<Line[][]>((rows, l) => (rows.at(-1) && rows.at(-1)![0]!.y - l.y < 1 ? rows.at(-1)!.push(l) : rows.push([l]), rows), []);
+    const apart = (a: Line[] | undefined, b: Line[] | undefined) => !a || !b || a[0]!.y - b[0]!.y > typical * 1.5;
     let top = 0, foot = 0;
     for (let k = 1; k <= 3; k++) {
       if (k <= byY.length && apart(byY[k - 1], byY[k])) top = k;
       if (k <= byY.length && apart(byY.at(-k - 1), byY.at(-k))) foot = k;
     }
-    return new Set([...byY.slice(0, top), ...(foot ? byY.slice(-foot) : [])]);
+    return new Set([...byY.slice(0, top), ...(foot ? byY.slice(-foot) : [])].flat());
   };
   const candidates = pages.map((p) => {
     const ends = edge(p);
-    return new Set(p.filter((l) => !isBlock(l.text) && same(l).length >= 3 && (l.size === 0 || ends.has(l))));
+    return new Set(p.filter((l) => !isBlock(l.text) && (same(l).length >= 3 || number.test(same(l))) && (l.size === 0 || ends.has(l))));
   });
   const onPages = count(candidates.flatMap((c) => [...new Set([...c].map(same))]));
   const stamp = (l: Line, n: number) => pages.length >= 4 && candidates[n]!.has(l) && (onPages.get(same(l)) ?? 0) >= Math.max(4, pages.length * 0.6);
@@ -556,8 +557,10 @@ const FOOTNOTE = /^(?:\d{1,3}|[*†‡§])\s+\S/;
 
 /** A contents entry's last line ends in its page number: "Beyond Happiness 8", "Methods . . . 12". */
 const ENTRY = /\S[\s.·…]*(?:\s|[.·…]{4})\d{1,4}$/;
+/** The row of dots in one, which no prose has, up to its page number ("vii" too). */
+const LEADER = /\s*(?:[.·…]\s?){4,}\s*(?=[\uE000-\uE005]*(?:\d{1,4}|[ivxl]{1,6})[\uE000-\uE005]*$)/;
 
-/** A contents page's entries from line `i`: three or more in a row, set close, each a line or two
+/** A contents page's entries from line `i`: three or more in a row, set close, or any with a row of dots, each a line or two
  *  ending in a page number and starting in capitals, as prose that wraps does not. One entry per
  *  list item, a section indented under its part as on the page (Tyler's Values Guide, 2026-11-22). */
 function contents(lines: Line[], i: number, body: number, typical: number, words: Set<string>): { text: string; end: number } | null {
@@ -567,19 +570,19 @@ function contents(lines: Line[], i: number, body: number, typical: number, words
   for (let j = i; j < lines.length; j++) {
     const l = lines[j]!;
     const gap = j > i ? lines[j - 1]!.y - l.y : 1;
-    if (gap <= 0 || gap > typical * 1.4 || isBlock(l.text) || l.code || (body && l.size < body * 0.9)) break;
+    if (gap <= 0 || gap > typical * (!cur.length && LEADER.test(l.text) ? 3 : 1.4) || isBlock(l.text) || l.code || (body && l.size < body * 0.9)) break;
     if (!cur.length && /^\p{Ll}/u.test(plain(l.text))) break;
     cur.push(l);
-    if (ENTRY.test(plain(l.text))) {
+    if (ENTRY.test(plain(l.text)) || LEADER.test(l.text)) {
       entries.push(cur);
       cur = [];
       end = j + 1;
     } else if (cur.length > 1) break;
   }
-  if (entries.length < 3) return null;
+  if (!entries.length || (entries.length < 3 && !entries.every((e) => LEADER.test(e.at(-1)!.text)))) return null;
   const xs = [...new Set(entries.map((e) => Math.round(e[0]!.x)))].sort((a, b) => a - b).filter((x, n, a) => n === 0 || x - a[n - 1]! > 2);
   const depth = (x: number) => Math.min(xs.filter((s) => x >= s - 2).length - 1, 2);
-  const text = entries.map((e) => "  ".repeat(depth(e[0]!.x)) + "- " + e.map((l) => l.text).reduce((a, t) => join(a, t, words))).join("\n");
+  const text = entries.map((e) => "  ".repeat(depth(e[0]!.x)) + "- " + e.map((l) => l.text).reduce((a, t) => join(a, t, words)).replace(LEADER, " ").replace(/ {2,}/g, " ")).join("\n");
   return { text, end };
 }
 
@@ -594,7 +597,7 @@ function headAt(lines: Line[], i: number, body: number): { text: string; end: nu
   const own = (o?: Line) => !!o && l.head === undefined && Math.abs(o.size - body) <= body * 0.1 && /^\uE000[^\uE001]+\uE001$/.test(o.text);
   const prev = lines[i - 1];
   const above = prev ? prev.y - l.y : Infinity;
-  const short = !!prev && above > 0 && !prev.text.includes(B) && /[.!?”"’)]$/.test(plain(prev.text)) && plain(l.text).length < 60 && /^\p{Lu}(?=.*\p{L}{3}).*[^.,;:—]$/u.test(plain(l.text)) && !CAPTION.test(plain(prev.text));
+  const short = !!prev && above > 0 && (!prev.text.includes(B) || above > l.size * 3) && /[.!?”"’)]$/.test(plain(prev.text)) && plain(l.text).length < 60 && /^\p{Lu}(?=.*\p{L}{3}).*[^.,;:—]$/u.test(plain(l.text)) && !CAPTION.test(plain(prev.text));
   if (own(l) && (short || (/^\d+\.[\d.]*\s+\p{L}/u.test(plain(l.text)) && (above < 0 || above > l.size * 1.5)))) {
     let end = i + 1;
     // Bold beside it or above is the next cell of a table's header, not its second line.
@@ -918,11 +921,11 @@ function footnotes(paras: Para[][]): (text: string, page: number) => string {
     if (n && defs[page]!.has(n[1]!) && (refs[page]!.has(n[1]!) || refs[page - 1]?.has(n[1]!)) && plain(text).startsWith(n[1]!)) {
       if (paras[page]!.some((p) => p.note && p.text === text)) text = `[^${n[1]}]: ` + text.slice(n[0].length);
     }
-    return emphasis(text.replace(CITED, (_, t: string) => {
+    return emphasis(text.replace(CITED, (mark, t: string, at: number) => {
       const has = (l: string) => defs[page]!.has(l) || defs[page + 1]?.has(l);
       const all = cited(t);
       if (!all.some(has)) return raise(t);
-      return all.map((l) => (has(l) ? `[^${l}]` : raise(l))).join(",").replace(/(?<=\]),|,(?=\[)/g, "");
+      return all.map((l) => (has(l) ? `[^${l}]` : raise(l))).join(",").replace(/(?<=\]),|,(?=\[)/g, "") + (/^\p{L}/u.test(text.slice(at + mark.length)) ? " " : "");
     }));
   };
 }
@@ -956,7 +959,9 @@ function titleFrom(first: Line[], body: number): string | undefined {
   // A chapter's number set larger than its name is not the title ("4" over "The Abstraction: The Process").
   if (first.length > 1) first = first.filter((l) => !/^\W*\d{1,3}\W*$/.test(plain(l.text)));
   const top = Math.max(0, ...first.map((l) => l.size));
-  if (!top || top < body * 1.15) return undefined;
+  // Its first line, set as a heading and larger than all else there, if only a little: a transcript's.
+  const opens = first[0]?.size === top && first.filter((l) => l.size === top).length === 1 ? headAt(first, 0, body)?.text.replace(/^[\p{Lu}\d]{2,10} \| /u, "") : undefined;
+  if (!top || top < body * 1.15) return opens && !/[?&]\w=/.test(opens) ? opens : undefined;
   const at = first.findIndex((l) => l.size === top);
   const lines = [plain(first[at]!.text)];
   for (let i = at + 1; i < first.length && first[i]!.size === top; i++) lines.push(plain(first[i]!.text));
@@ -1487,6 +1492,10 @@ function markChapters(paras: Para[][], outline: { title: string; page: number; d
   const NUMBER = /^\d+(\.\d+)*\.?\s+(?=\S)/;
   // "Chapter 2: Infants and Toddlers" stands on its page as a great "2" and the name.
   const unnumbered = (t: string) => t.replace(NUMBER, "").replace(/^\p{L}+ \d+: (?=\S)/u, "");
+  // Entries that no page prints, over pages with headings of their own, are the names of the files joined into this one
+  // ("2019-06-30 Supporting Information").
+  const printed = (e: { title: string }, page?: Para[]) => bare((page ?? []).map((p) => plain(p.text)).join(" ")).includes(bare(unnumbered(e.title)).slice(0, 40));
+  if (!sections && outline.every((e) => paras[e.page]!.some((p) => p.text.startsWith("#")) && !printed(e, paras[e.page]) && !printed(e, paras[e.page + 1]))) return false;
   /** Where the last chapter head went on each page: the next one on that page goes below it. */
   const last = new Map<number, number>();
   outline.forEach((e, n) => {
@@ -1700,7 +1709,6 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     });
   }
   // A metadata title that is only a file or tool name ("1706", "Microsoft Word - draft.docx") loses to page 1's.
-  const markdown = pages.map((p, i) => `<!-- page ${i + 1} -->\n\n${p}`).join("\n\n") + "\n";
   const said = (page: Line[] | undefined) => (page ?? []).map((l) => plain(l.text)).join(" ");
   // A conference puts a cover sheet of its own before the paper (USENIX), whose page is then the second; so do JSTOR,
   // and a book whose "Chapter 5" opens on a page naming its papers.
@@ -1709,9 +1717,16 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   const first = lines[cover ? 1 : 0] ?? [];
   // A title field that holds the whole reference: "Principles of Instruction, by Barak Rosenshine; American Educator Vol. 36".
   const [, named, by] = /^(.{4,}), by (\p{Lu}[^,;()]+)(?:[,;(].*)?$/u.exec(cleanTitle(meta.title) ?? "") ?? [];
-  const title = named ?? (jstor ? articleTitle(first) : cleanTitle(meta.title)) ?? headTitle(titleFrom(first, body), raw, said(first.filter((l) => l.size >= body * 1.15)));
+  const given = named ?? (jstor ? articleTitle(first) : cleanTitle(meta.title));
+  const printed = headTitle(titleFrom(first, body), raw, said(first.filter((l) => l.size >= body * 1.15)));
+  // The same letters as page 1 prints them: "24.09x Guide to Logic", where the file says "2409x guide to logic".
+  const title = given && printed && bare(given) === bare(printed) && /\p{Ll}/u.test(printed) ? printed : given ?? printed;
   // Many a file names only its first author, or none.
   const names = byline(first, title ?? "");
+  // Set larger than the text, they are its byline and no heading (Frontiers).
+  const opening = cover ? 1 : 0;
+  pages[opening] = (pages[opening] ?? "").replace(/^#+ (.+)$/gm, (head, t: string) => (names.length && names.every((n) => t.includes(n)) && bare(t).length < bare(names.join("")).length + 20 ? t : head));
+  const markdown = pages.map((p, i) => `<!-- page ${i + 1} -->\n\n${p}`).join("\n\n") + "\n";
   const author = !meta.author || (names.length > 1 && names[0] === meta.author) ? names.join(", ") || by?.trim() : meta.author;
   const published = /\b(?:Published|PUBLISHED)(?: [Oo]nline)?:? (\p{Lu}\p{L}+ \d{1,2}, \d{4}|\d{1,2} \p{Lu}\p{L}+ \d{4}|\d{4}-\d\d-\d\d)\b/u.exec(plain(pages[0] ?? "").replace(/[*_]+|\s+/g, " ").replace(/ +/g, " "))?.[1];
   return { title, author, published: cleanDate(published), body: markdown, assets, structure };

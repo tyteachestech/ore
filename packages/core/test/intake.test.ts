@@ -2219,12 +2219,12 @@ describe("import coverage: files", () => {
 
   test("PDF: a raised citation, range or list of them is every note it names, and stays as printed where the page has no such notes", async () => {
     // The Science of Learning (Deans for Impact): "2,3,4" after a sentence, its references at the end, went altogether.
-    const cited = (words: string, mark: string, x: number): Drawn[] => [[10, words], [6, mark, { down: -4, x }], [10, "and the crews agreed.", { down: 4, x: x + 30 }]];
+    const cited = (words: string, mark: string, x: number, wide = 30): Drawn[] => [[10, words], [6, mark, { down: -4, x }], [10, "and the crews agreed.", { down: 4, x: x + wide }]];
     const { body } = await pdfToDoc(drawn([
-      [...dusk(4), ...cited("Rest helps the hands", "1-3", 166), ...dusk(4), [7, "1 Okafor kept the first board.", { down: 40 }], [7, "2 Reyes kept the next one."], [7, "3 Bell kept the last one."]],
+      [...dusk(4), ...cited("Rest helps the hands", "1-3", 166, 9), ...dusk(4), [7, "1 Okafor kept the first board.", { down: 40 }], [7, "2 Reyes kept the next one."], [7, "3 Bell kept the last one."]],
       [...dusk(4), ...cited("Rest helps the hands", "11-13", 166), ...cited("It was so in 1950.", "14,15", 150), ...cited("Rest helps the hands", "12", 166), ...dusk(4)],
     ]));
-    expect(body).toMatch(/Rest helps the hands\[\^1\]\[\^2\]\[\^3\] ?and/);
+    expect(body).toMatch(/Rest helps the hands\[\^1\]\[\^2\]\[\^3\] and/);
     for (const note of ["[^1]: Okafor", "[^2]: Reyes", "[^3]: Bell"]) expect(body).toContain(note);
     expect(body).toMatch(/Rest helps the hands¹¹⁻¹³ ?and/);
     expect(body).toMatch(/It was so in 1950\.¹⁴,¹⁵ ?and/);
@@ -2364,6 +2364,29 @@ describe("import coverage: files", () => {
     expect(body).toContain("3.5. Boats and Bells\n\n3.5.1. The Bells\n\nThe keeper");
   });
 
+  // The same rehearsal: NICE's guideline had its copyright line and "Page 6 of 23" inside a recommendation on all 23 pages,
+  // and its contents came in as rows of dots.
+  test("PDF: a page foot in two rows with the page's number beside it goes, and a contents page loses its rows of dots", async () => {
+    const foot = (n: number): Drawn[] => [[10, "(c) Harbour School 2026. All rights reserved. See harbour.example/terms-and-", { down: 60 }], [10, "conditions.", { down: 12 }], [10, `Page ${n} of`, { x: 510, down: -12 }], [10, "6", { x: 543, down: 12 }]];
+    const entry = (words: string, page: string, x = 72): Drawn => [12, `${words} ${".".repeat(60 - words.length)} ${page}`, { x, down: 26 }];
+    const { body } = await pdfToDoc(drawn([[[20, "Contents"], entry("Preface", "iv"), entry("The boats", "2"), [20, "Boats", { down: 60 }], ...dusk(6), ...foot(1)], ...[2, 3, 4, 5, 6].map((n) => [...dusk(8 + n), ...foot(n)])]));
+    expect(body).toContain("## Contents\n\n- Preface iv\n- The boats 2\n\n");
+    expect(body).not.toMatch(/All rights|conditions|Page \d|^6$/m);
+  });
+
+  // The same rehearsal: an MIT handout was named by its file's label, a transcript by its file's code, and a preprint's outline
+  // opened with the names of the two files joined into it ("2019-06-30 Supporting Information").
+  test("PDF: the title page 1 prints beats the file's label and names no chapter, and its authors are no heading", async () => {
+    const page: Drawn[] = [[16, "24.09x Guide to Boats"], [12, "Ada Bell and Tomas Reyes", { down: 24 }], ...dusk(6, { down: 14 }), [10, "He keeps a ", { down: 14 }], [10, "log.", { font: "Helvetica-Bold", x: 126, down: 0 }], [10, "Evaluating boats", { font: "Helvetica-Bold", x: 260, down: 42 }], ...dusk(6, { down: 14 })];
+    const { title, body } = await pdfToDoc(drawn([page, [[16, "Tables for the Guide"], ...dusk(6)]], { Title: "2409x guide to boats" }, ["2019-06-30 Handout", "2019-06-30 Supporting"]));
+    expect(title).toBe("24.09x Guide to Boats");
+    expect(body).toMatch(/^<!-- page 1 -->\n\n## 24\.09x Guide to Boats\n\nAda Bell and Tomas Reyes\n/);
+    expect(body).toContain("\n\n### Evaluating boats\n\n");
+    expect(body).not.toMatch(/chapter|2019/);
+    const spoken = await pdfToDoc(drawn([[[11.2, "MITOCW | How To Count Boats by Ada Bell", { font: "Helvetica-Bold" }], ...dusk(4, { down: 21 })], dusk(4, { down: 21 })]));
+    expect(spoken.title).toBe("How To Count Boats by Ada Bell");
+  });
+
   test("PDF: a bold run's stars never show: a sign at its edge beside a letter goes outside it", async () => {
     const { body } = await pdfToDoc(drawn([[...dusk(2), [10, "Coefficient (", { font: "Helvetica-Bold", down: 30 }], [10, "b or B), the boats of the coast", { x: 130, down: 0 }], ...dusk(2)]]));
     expect(body).toMatch(/\*\*Coefficient\*\* \(b or B\)/);
@@ -2411,7 +2434,7 @@ describe("import coverage: files", () => {
   test("PDF: a contents page whose dots run up to the page number keeps one entry per line", async () => {
     // The Dietary Guidelines for Americans: three of its contents pages in four came in as paragraphs of dots.
     const { body } = await pdfToDoc(drawn([[[16, "Table of Contents"], [10, "Setting the Boats Out ...................... 3", { down: 30 }], ...["Who Counts the Boats", "What the Board Is For"].map((t, i): Drawn => [10, `${t} ......................${i + 11}`, { x: 84 }]), [10, "Closing the Harbour ......................14"]], dusk(9)]));
-    expect(body).toContain("- Setting the Boats Out ...................... 3\n  - Who Counts the Boats ......................11\n  - What the Board Is For ......................12\n- Closing the Harbour ......................14\n");
+    expect(body).toContain("- Setting the Boats Out 3\n  - Who Counts the Boats 11\n  - What the Board Is For 12\n- Closing the Harbour 14\n");
   });
 
   test("PDF: a full stop the file's own table can't name is read by its place in the font", async () => {
