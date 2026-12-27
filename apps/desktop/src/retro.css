@@ -233,17 +233,17 @@
   .toasts .toast { transition: none; animation: none; }
 }
 
-/* Big pixel numbers roll digit by digit in four hard frames when they change (D113, Roll.tsx). */
+/* A big number's changed digits roll into place (Roll.tsx). */
 .roll-slot { display: inline-grid; overflow: hidden; vertical-align: bottom; }
-.roll-slot > span { grid-area: 1 / 1; animation: 112ms steps(4, end) both; }
+.roll-slot > span { grid-area: 1 / 1; animation: var(--t-3) var(--ease-out) both; }
 .roll.up .roll-was { animation-name: roll-out-up; }
 .roll.up .roll-now { animation-name: roll-in-up; }
 .roll.down .roll-was { animation-name: roll-out-down; }
 .roll.down .roll-now { animation-name: roll-in-down; }
-@keyframes roll-out-up { to { transform: translateY(-100%); } }
-@keyframes roll-in-up { from { transform: translateY(100%); } }
-@keyframes roll-out-down { to { transform: translateY(100%); } }
-@keyframes roll-in-down { from { transform: translateY(-100%); } }
+@keyframes roll-out-up { to { transform: translateY(-100%); opacity: 0; } }
+@keyframes roll-in-up { from { transform: translateY(100%); opacity: 0; } }
+@keyframes roll-out-down { to { transform: translateY(100%); opacity: 0; } }
+@keyframes roll-in-down { from { transform: translateY(-100%); opacity: 0; } }
 
 /* The highlight popup (Tyler's pick E of five structures, 2026-11-08, after round 3's grey key): the types are one
    segmented control (shadcn Tabs, as the reader's side panel) over the note: a filled track, the
@@ -261,8 +261,8 @@
    STANDARDS); `translate` and `scale` compose with the inline positioning transforms. */
 .popup.leaving { pointer-events: none; transition: opacity var(--t-2) var(--ease-out), translate var(--t-2) var(--ease-out), scale var(--t-2) var(--ease-out); }
 .popup.leaving.gone { opacity: 0; translate: 0 -6px; scale: 0.97; }
-.mark-icon.settle { animation: settle-pop 300ms steps(3, jump-end); }
-@keyframes settle-pop { 0% { scale: 0.6; } 50% { scale: 1.25; } 100% { scale: 1; } }
+.mark-icon.settle { animation: settle-pop var(--t-4) var(--ease-in-out); }
+@keyframes settle-pop { 45% { scale: 1.18; } }
 .settle-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; animation: settle-glow 700ms var(--ease-out); --glow: var(--keep); }
 .settle-glow.card { --glow: var(--card); } .settle-glow.question { --glow: var(--question); } .settle-glow.apply { --glow: var(--apply); }
 .settle-glow i { position: absolute; background: var(--glow); border-radius: 2px; }
@@ -270,19 +270,17 @@
 
 .home-week { position: relative; }
 
-/* The vein (D240): a new highlight's colour arrives as dots that sweep along each line, swell and join into the
-   tint, unhurried (Tyler, 2026-11-25: slower). `--vein-r` is a dot's radius; past 4.4px the dots of a 6px grid have joined and the line is its tint. */
-@property --vein-r { syntax: "<length>"; inherits: false; initial-value: 4.4px; }
-.vein { position: absolute; inset: 0; pointer-events: none; --tint: var(--keep); }
-.vein.card { --tint: var(--card); } .vein.question { --tint: var(--question); } .vein.apply { --tint: var(--apply); }
-.vein i { position: absolute; background: radial-gradient(circle, var(--tint) var(--vein-r), transparent calc(var(--vein-r) + 0.6px)) 0 50% / 6px 6px; animation: vein-sweep var(--t-moment) var(--ease-out) both, vein-swell var(--t-moment) var(--ease-in-out) both; animation-delay: calc(var(--i, 0) * 6 * var(--stagger)); }
-@keyframes vein-sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes vein-swell { from { --vein-r: 1.2px; } 40% { --vein-r: 2.1px; } to { --vein-r: 4.4px; } }
-/* A Key point's ore (D240): loose dots that lift off the words and gather where its margin mark lands. */
-.vein-ore { position: absolute; inset: 0; pointer-events: none; }
-.vein-ore i { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: color-mix(in oklab, var(--card-solid), white 30%); will-change: transform; }
-.mark-icon.gather { animation: vein-land var(--t-4) var(--ease-spring) var(--land, 0ms) both; }
-@keyframes vein-land { from { opacity: 0; scale: 0.3; } to { opacity: 0.75; scale: 1; } }
+/* Ink (D-new-quiet-look, Reader.tsx `ink`): a highlight's colour fills along its lines as a pen would, over a type's
+   old colour if it had one. Unhurried (Tyler, 2026-11-25: slower). */
+.ink { position: absolute; inset: 0; pointer-events: none; }
+.ink i { position: absolute; --tint: var(--keep); background: var(--tint); animation: ink-in linear both; }
+.ink i.old { animation-name: ink-out; }
+.ink .card { --tint: var(--card); } .ink .question { --tint: var(--question); } .ink .apply { --tint: var(--apply); }
+.ink[dir="rtl"] i { transform: scaleX(-1); }
+@keyframes ink-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes ink-out { from { clip-path: inset(0); } to { clip-path: inset(0 0 0 100%); } }
+:root[data-page="light"] .reader-pane .ink { --keep: var(--light-keep); --card: var(--light-card); --question: var(--light-question); --apply: var(--light-apply); }
+:root[data-page="dark"] .reader-pane .ink { --keep: var(--dark-keep); --card: var(--dark-card); --question: var(--dark-question); --apply: var(--dark-apply); }
 
 /* No thin outline by default (D368, Tyler 2026-11-28: a 1px edge on everything is the
    first tell of machine-made design). A shape comes from its fill, its space or a lip; a line is drawn only

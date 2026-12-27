@@ -33,12 +33,13 @@ func groupDir() -> URL? {
 }
 
 /// `icon` is its icon as a PNG in base64, 60 px, black on clear, `color` its `#rrggbb`
-/// (apps/desktop/src/phone/share-skills.ts); an older app wrote neither.
+/// in Dark mode and `light` in Light (apps/desktop/src/phone/share-skills.ts); an older app wrote fewer.
 struct Skill: Decodable {
   let id: String
   let name: String
   let icon: String?
   let color: String?
+  let light: String?
 }
 
 /// A skill's icon as the app draws it, at 20 pt in this colour.
@@ -49,6 +50,13 @@ func skillIcon(_ png: String, _ color: UIColor) -> UIImage? {
 func hexColor(_ hex: String?) -> UIColor? {
   guard let hex, hex.count == 7, hex.hasPrefix("#"), let v = UInt32(hex.dropFirst(), radix: 16) else { return nil }
   return UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+}
+
+/// The skill's colour, as the app shows it in Light mode and in Dark.
+func skillColor(_ skill: Skill) -> UIColor? {
+  guard let dark = hexColor(skill.color) else { return nil }
+  let light = hexColor(skill.light) ?? dark
+  return UIColor { $0.userInterfaceStyle == .light ? light : dark }
 }
 
 /// A grey that is one shade in Light mode and another in Dark, as the app's own (retro.css).
@@ -390,7 +398,7 @@ class ShareViewController: UIViewController {
     conf.background.strokeWidth = 1
     conf.baseForegroundColor = on ? ink : muted
     // Its icon in the skill's colour, as in the app's lists; in the chip's ink once picked, where a pastel would wash out.
-    if let png = shown[b.tag].icon { conf.image = skillIcon(png, on ? ink : hexColor(shown[b.tag].color) ?? muted) }
+    if let png = shown[b.tag].icon { conf.image = skillIcon(png, on ? ink : skillColor(shown[b.tag]) ?? muted) }
     b.configuration = conf
     if on { b.accessibilityTraits.insert(.selected) } else { b.accessibilityTraits.remove(.selected) }
   }

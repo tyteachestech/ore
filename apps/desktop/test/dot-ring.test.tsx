@@ -1,17 +1,7 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Cutting, Gem } from "../src/Gem";
-import { DotBar, DotRing, lit, minutes, minutesText, ThumbLine } from "../src/Ring";
-
-// D183: one way of drawing. Gems, rings and icons are round dots; no square pixel is left beside them.
-
-test("any progress lights one dot, and only a whole share lights them all", () => {
-  expect(lit(0, 14)).toBe(0);
-  expect(lit(0.01, 14)).toBe(1);
-  expect(lit(0.5, 14)).toBe(7);
-  expect(lit(0.99, 14)).toBe(13);
-  expect(lit(1, 14)).toBe(14);
-});
+import { DotBar, DotRing, minutes, minutesText, ThumbLine } from "../src/Ring";
 
 test("goal minutes stay below the target until enough time has elapsed (F877)", () => {
   const goal = 600_000;
@@ -24,20 +14,29 @@ test("goal minutes stay below the target until enough time has elapsed (F877)", 
   expect(minutesText(573_084)).toBe("10");
 });
 
-test("a ring shows its lit dots, then today's dimmer ones, then the track", () => {
+const arc = (html: string, name: string) => Number(html.match(new RegExp(`class="${name}"[^>]*stroke-dashoffset="([\\d.]+)"`))?.[1]);
+
+test("a ring is one smooth arc: how far he is, a paler arc for what today would add, and nothing at nothing (D-new-quiet-look)", () => {
   const html = renderToStaticMarkup(<DotRing size={56} share={0.25} ghost={0.1} />);
-  expect(html.match(/<circle/g)?.length).toBe(20);
-  expect(html.match(/class="on"/g)?.length).toBe(5);
-  expect(html.match(/class="soon"/g)?.length).toBe(2);
+  expect(html.match(/<circle/g)?.length).toBe(3); // the track, today's, his
+  expect(arc(html, "on")).toBeCloseTo(0.75);
+  expect(arc(html, "soon")).toBeCloseTo(0.65);
+  // A round end is drawn even on an arc of no length, so an empty ring's is marked to hide it.
+  expect(renderToStaticMarkup(<DotRing size={56} share={0} />)).toMatch(/class="on"[^>]*data-none/);
+  expect(html).not.toMatch(/class="on"[^>]*data-none/);
+  // Never past full.
+  expect(arc(renderToStaticMarkup(<DotRing size={56} share={1.4} ghost={1} />), "on")).toBe(0);
 });
 
-test("a bar is whole dots: a sliver of progress lights one, and no dot is ever cut (D184)", () => {
+test("a ring that started the day part full shows today's part apart from what was there", () => {
+  const html = renderToStaticMarkup(<DotRing size={56} share={0.8} since={0.5} />);
+  expect(arc(html, "on fresh")).toBeCloseTo(0.2);
+  expect(arc(html, "on old")).toBeCloseTo(0.5);
+});
+
+test("a bar is as full as his share, never less than nothing or more than whole", () => {
   const bar = (share: number) => renderToStaticMarkup(<DotBar className="home-meter" share={share} n={10} />);
-  expect(bar(0.02).match(/<i/g)?.length).toBe(10);
-  expect(bar(0.02).match(/class="on"/g)?.length).toBe(1);
-  expect(bar(0.5).match(/class="on"/g)?.length).toBe(5);
-  expect(bar(0).includes('class="on"')).toBe(false);
-  expect(bar(0.5)).not.toContain("width");
+  expect([bar(0.5), bar(1.4), bar(-1)].map((h) => h.match(/--at:([\d.]+)/)?.[1])).toEqual(["0.5", "1", "0"]);
 });
 
 test("how far he has read is one line on the picture, as wide as his share, and no dots (D326)", () => {
@@ -49,69 +48,44 @@ test("how far he has read is one line on the picture, as wide as his share, and 
   expect(line(-1)).toContain("--at:0");
 });
 
-test("a gem is loose dots until it is cut, then solid pixels, and no state glows (D236)", () => {
-  for (const size of [16, 36]) {
-    const draw = (kind: Parameters<typeof Gem>[0]["kind"], more = {}) => renderToStaticMarkup(<Gem kind={kind} size={size} {...more} />);
-    const count = (html: string, tag: string) => html.match(new RegExp(`<${tag}`, "g"))?.length ?? 0;
-    for (const kind of ["rough", "empty"] as const) {
-      expect(count(draw(kind), "circle")).toBeGreaterThan(0);
-      expect(draw(kind)).not.toContain("<rect");
-    }
-    // Cut: every cell a full square.
-    expect(draw("cut")).not.toContain("<circle");
-    expect(draw("cut")).not.toMatch(/rx="0\.[0-9]/);
-    // Nearly cut: still the rock, its dots swollen, with one face already cut solid.
-    expect(count(draw("ready"), "rect")).toBe(count(draw("rough"), "circle"));
-    expect(draw("ready")).toMatch(/<rect[^>]* rx="0\.[0-9]+/);
-    expect(draw("ready")).toMatch(/<rect[^>]* rx="0"/);
-    // Missed: the gem's outline in its own colour, every cell loose again. No crack: no cell is missing.
-    expect(count(draw("dull"), "rect")).toBe(count(draw("cut"), "rect"));
-    expect(draw("dull")).not.toMatch(/<rect[^>]* rx="0"/);
-    // Won back: the rim gold, and it keeps the gold if it is missed again.
-    expect(count(draw("cut", { seam: true }), "rect")).toBe(count(draw("cut"), "rect"));
-    expect(draw("cut", { seam: true })).toContain("var(--seam)");
-    expect(draw("dull", { seam: true })).toContain("var(--seam)");
-    expect(draw("cut")).not.toContain("var(--seam)");
-    expect(draw("cut", { polished: true })).toContain("gem-sparkle");
-    expect(draw("cut")).not.toContain("gem-sparkle");
-    expect(count(draw("empty"), "circle")).toBeLessThan(count(draw("cut"), "rect"));
-    for (const kind of ["cut", "ready", "rough", "dull", "empty"] as const) expect(draw(kind)).not.toContain("crispEdges");
-  }
+test("a gem's shape says its state: a pebble, half cut, a cut gem of eight faces, an outline once missed (D-new-quiet-look)", () => {
+  const draw = (kind: Parameters<typeof Gem>[0]["kind"], more = {}) => renderToStaticMarkup(<Gem kind={kind} {...more} />);
+  const outline = (kind: Parameters<typeof Gem>[0]["kind"]) => [...draw(kind).matchAll(/ d="(M[^"]+Z)"/g)].map((m) => m[1]).join();
+  const solid = ["rough", "ready", "cut"] as const;
+  for (const kind of solid) expect(draw(kind).match(/<path/g)?.length).toBe(8);
+  expect(new Set(solid.map(outline)).size).toBe(3);
+  // Missed or not begun: the gem's outline alone, his in its colour, the other in grey.
+  for (const kind of ["dull", "empty"] as const) expect(draw(kind).match(/<path/g)?.length).toBe(1);
+  expect(draw("dull")).toContain("--gem:var(--skill");
+  expect(draw("empty")).toContain("--gem:var(--faint)");
+  // Won back: a gold rim for good, kept if it is missed again. Polished: a sparkle.
+  expect(draw("cut", { seam: true })).toContain("gem-seam");
+  expect(draw("dull", { seam: true })).toContain("gem-seam");
+  expect(draw("rough", { seam: true })).not.toContain("gem-seam");
+  expect(draw("cut", { polished: true })).toContain("gem-sparkle");
+  expect(draw("cut")).not.toMatch(/gem-seam|gem-sparkle/);
 });
 
-
-test("a stone at a session's end waits as loose dots where it landed, and is cut at once when nothing may move (D239)", () => {
+test("a stone at a session's end waits as a pebble, is cut in one move, and is cut at once when nothing may move (D239)", () => {
+  const faces = (html: string) => [...html.matchAll(/ d="(M[^"]+Z)"/g)].map((m) => m[1]).join();
   const waiting = renderToStaticMarkup(<Cutting go={false} />);
-  expect(waiting).toContain('data-kind="rough"');
-  expect(waiting).not.toContain("<rect");
+  expect(waiting).toContain("data-cutting");
+  expect(faces(waiting)).toBe(faces(renderToStaticMarkup(<Gem kind="rough" size={36} />)));
   const cut = renderToStaticMarkup(<Cutting go still seam />);
-  expect(cut).toContain('data-kind="cut"');
-  expect(cut).not.toContain("<circle");
-  expect(cut).toContain("data-gold");
   expect(cut).not.toContain("data-cutting");
+  expect(faces(cut)).toContain(faces(renderToStaticMarkup(<Gem kind="cut" size={36} />)));
+  expect(cut).toContain("gem-seam");
+  // Halfway, it is neither.
+  const half = faces(renderToStaticMarkup(<Gem kind="cut" size={36} cut={0.5} />));
+  expect([faces(waiting), faces(cut)]).not.toContain(half);
 });
 
-test("a gem caught mid-cut: its dots are part fused, and the light crossing it brightens only the cells under it", () => {
-  const mid = renderToStaticMarkup(<Gem kind="cut" size={36} fuse={0.7} />);
-  expect(mid).toContain("rx=");
-  const fills = (html: string) => html.match(/white 70%/g)?.length ?? 0;
-  expect(fills(renderToStaticMarkup(<Gem kind="cut" size={36} band={8} />))).toBeGreaterThan(fills(renderToStaticMarkup(<Gem kind="cut" size={36} />)));
-});
-
-test("the last two square marks are round dots: a question's may-answer lead and the calibration cells (F82, D184)", () => {
-  const { readFileSync } = require("node:fs") as typeof import("node:fs");
-  const css = readFileSync(`${import.meta.dir}/../src/styles.css`, "utf8");
-  for (const sel of [".q-lead::before", ".review-calibration-bar i"]) {
-    const rule = css.match(new RegExp(`^${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`, "m"))?.[1] ?? "";
-    expect(rule, sel).toContain("border-radius: 50%");
-  }
-});
-
-test("the waiting matrix is round dots (D183)", async () => {
+test("the mark beside a wait is one arc on its track, whatever the wait is for", async () => {
   const { Matrix } = await import("../src/Working");
-  const html = renderToStaticMarkup(<Matrix />);
-  expect(html).toContain("<circle");
-  expect(html).not.toContain("<rect");
+  const html = renderToStaticMarkup(<Matrix stage="search" />);
+  expect(html.match(/<circle/g)?.length).toBe(1);
+  expect(html.match(/<path/g)?.length).toBe(1);
+  expect(html).toContain('aria-hidden="true"');
 });
 
 test("nothing glows but the lamp and a reward (D323): no blurred shadow in a colour elsewhere, and no halo behind a gem", async () => {

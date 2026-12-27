@@ -240,7 +240,8 @@ describe("review loop", () => {
     expect(Date.parse(again.due_next)).toBeLessThan(Date.parse(good.due_next));
     expect(sessionAhead(lib, s.id)).toEqual([day(b, again), day(a, good)]);
     expect(sessionAhead(lib, "another")).toEqual([]);
-    await retireCard(lib, b.meta.id);
+    writeFileSync(b.path, readFileSync(b.path, "utf8").replace(/^state: .*$/m, "state: retired"));
+    expect(findCard(lib, b.meta.id).meta.state).toBe("retired");
     expect(sessionAhead(lib, s.id)).toEqual([day(a, good)]);
   });
 

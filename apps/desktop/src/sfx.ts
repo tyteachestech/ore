@@ -3,23 +3,22 @@ import { load, save } from "./util";
 
 /* Review's sounds (D336, which replaced D277's "one sound on each key moment and nowhere else"):
    as satisfying as the apps whose sounds reward, and layered where that is better. Showing the answer is a pickaxe
-   tick, a recall a gem's shine, a miss a gem chipping, the day's goal a chime; the end screen has the cart's roll,
-   the mole's pop and a closing jingle, and over them a layer for each thing that lands (`layer`): the minutes
-   counting, each skill's row, each result, the mole's letters.
+   tick, a recall a gem's shine, a miss a gem chipping, the day's goal a chime; the end screen has
+   a closing jingle, and over it a layer for each thing that lands (`layer`): each gem cut, the mole's letters.
    The files are ElevenLabs output, kept out of git and taken from the Mac's sounds folder as the radio's are (D254,
    vite.config.ts): one that is missing is just silent. The iPhone build carries them too. Settings › General › Sound
    has a switch for the sound effects and one for the mole. */
 
-export const SFX = ["tap", "right", "missed", "goal", "cart", "pop", "done"] as const;
+export const SFX = ["tap", "right", "missed", "goal", "done"] as const;
 export type Sfx = (typeof SFX)[number];
 /** The mole's voice (D330): what he says aloud as he comes up at a session's end, and only on a day worth a word
  *  (`endVoice` in end-says.ts). Files `vo-<line>.mp3`, kept beside the others. */
 export const VOICE = ["cheer", "happy", "proud", "surprised", "curious"] as const;
 export type MoleLine = (typeof VOICE)[number];
 export type Sound = Sfx | MoleLine;
-/** The mole's own: his voice and the pop as he comes up. Settings turns these off apart from the rest. */
-const moles = (id: Sound) => id === "pop" || (VOICE as readonly string[]).includes(id);
-const file = (id: Sound) => `${(VOICE as readonly string[]).includes(id) ? "vo" : "fx"}-${id}`;
+/** The mole's own, which Settings turns off apart from the rest. */
+const moles = (id: Sound) => (VOICE as readonly string[]).includes(id);
+const file = (id: Sound) => `${moles(id) ? "vo" : "fx"}-${id}`;
 
 /** A switch in Settings, kept on this device. The quick quiz is a window of its own: a change reaches it too.
  *  Never set, it starts as `was` is: Mole's voice came in after Sound effects, which had his pop, so someone who had

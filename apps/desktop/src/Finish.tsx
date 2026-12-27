@@ -13,7 +13,6 @@ import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc
 import { stampBefore } from "./transcript";
 import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
 import { Matrix, OVER_MS, useLate, Working } from "./Working";
-import { PixelBurst } from "./Burst";
 
 /** What Finish needs from the source note: wait for a pending edit before the CLI appends to notes.md, then show the
  *  file, with what he has typed since (Finish closes while it saves). */
@@ -662,7 +661,6 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
         <div className="quiz-done moment" role="status">
           <span className="quiz-done-badge" data-color={burstColor} aria-hidden="true">
             <Check size={24} weight="bold" />
-            <PixelBurst />
           </span>
           <h2>Source finished</h2>
           <p>{PHONE ? "AI runs on your Mac for now: it drafts the exercises." : "New exercises start in tomorrow’s review."}</p>
@@ -675,7 +673,6 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
             {marked && (
               <span className="quiz-done-badge" data-color={burstColor} aria-hidden="true">
                 <Check size={24} weight="bold" />
-                <PixelBurst />
               </span>
             )}
             <h2>{marked ? "Source finished" : held ? `${held === 1 ? "One quiz question waits" : `${held} quiz questions wait`} on your Mac` : "Done with this source?"}</h2>

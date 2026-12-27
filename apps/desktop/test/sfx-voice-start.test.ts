@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-// Mole's voice came in (D330) as a switch of its own, on by default; before it, his pop answered to Sound effects.
+// Mole's voice came in (D330) as a switch of its own, on by default; before it, he answered to Sound effects.
 // Someone who had turned Sound effects off must not start hearing him: the new switch starts where the old one was.
 test("Mole's voice, never set, starts off when Sound effects was turned off before it came in", async () => {
   const kept = new Map([["ore.sounds", "off"]]);
@@ -10,7 +10,7 @@ test("Mole's voice, never set, starts off when Sound effects was turned off befo
     const sfx: typeof import("../src/sfx") = await import("../src/sfx?voice-start" as string);
     const heard: string[] = [];
     sfx.setPlayer((id) => heard.push(id));
-    sfx.sfx("pop");
+    sfx.sfx("happy");
     sfx.sfx("cheer");
     sfx.setPlayer(null);
     expect(heard).toEqual([]);

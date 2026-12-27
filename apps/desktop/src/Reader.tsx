@@ -999,8 +999,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
    *  highlight is painted in a long source (F736: 51 keys took 6.8 s in a 638 KB book, 2 s with none painted), so the
    *  source, a page away, goes untinted until he leaves the field; a swipe back to it blurs first. */
   const [writing, setWriting] = useState(false);
-  /** Ranges whose highlight is drawing itself in (D240): painted by `vein`, not yet by the Highlight API. */
-  const veining = useRef(new Set<Range>());
+  /** Ranges whose highlight is drawing itself in (D240): painted by `ink`, not yet by the Highlight API. */
+  const inking = useRef(new Set<Range>());
   /** "Card here" open in the Collected tab: a line he is typing, anchored where he is. */
   const [adding, setAdding] = useState<string | null>(null);
   /** A count in the toolbar filters Collected by type. The tab itself shows the whole source. */
@@ -1748,8 +1748,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const r = map.get(a.id);
       if (r) {
         // A card typed with nothing selected only marks where he was: a margin icon, no tint.
-        // A highlight still drawing itself in (the vein) has no tint yet: its dots are the tint.
-        if (!a.point && !veining.current.has(r)) by[marksOf(a).length > 1 ? "keep" : a.intent].push(r);
+        // A highlight still being inked in has no tint yet: the ink is the tint.
+        if (!a.point && !inking.current.has(r)) by[marksOf(a).length > 1 ? "keep" : a.intent].push(r);
         painted.push({ a, r });
       }
     }
@@ -2293,7 +2293,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   /** Settle (D129, Tyler's pick A, 2026-11-07): when the popup closes on a highlight he gave a type or a note,
-   *  the popup lifts away, its margin mark pops in three pixel steps and the passage glows once. Only transform
+   *  the popup lifts away, its margin mark swells once and the passage glows once. Only transform
    *  and opacity animate, on inert copies, so the next selection or key never waits; skipped under reduced motion. */
   function settle(id: string, note: string) {
     const ann = annOf(id);
@@ -2337,74 +2337,55 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
 
-  /** The vein (D240, Tyler's pick A + C, 2026-11-13): a new highlight's colour arrives as rows of dots that sweep
-   *  along its lines, swell and join into the tint. An inert overlay over the lines; the real tint is held back
-   *  until the dots have joined, then takes their place. Not on the phone, nor under reduced motion. */
-  function vein(range: Range, intent: Intent) {
+  /** Ink (D-new-quiet-look, for D240's dots): a highlight's colour fills along its lines as one pen would, each line
+   *  starting where the last ended; over a type it had (`from`), the new colour takes the old one's place. The real
+   *  tint waits under an inert overlay until the stroke is done. */
+  function ink(range: Range, intent: Intent, from?: Intent) {
     const page = pageRef.current;
-    if (!page || PHONE || still()) return;
-    const box = page.getBoundingClientRect();
+    if (!page || still()) return;
+    const rects = [...range.getClientRects()].filter((r) => r.width);
+    if (!rects.length || rects[0]!.top > innerHeight || rects.at(-1)!.bottom < 0) return;
+    const box = page.getBoundingClientRect(), all = rects.reduce((n, r) => n + r.width, 0);
+    // A long passage's stroke is a faster one: never much over a moment.
+    const ms = motionMs("--t-moment", 600) + Math.min(rects.length - 1, 5) * 60;
+    const words = range.startContainer.parentElement;
     const el = document.createElement("div");
-    el.className = `vein ${intent}`;
-    let lines = 0;
-    for (const r of range.getClientRects()) {
-      if (!r.width) continue;
-      const bit = document.createElement("i");
-      Object.assign(bit.style, { top: `${r.top - box.top}px`, left: `${r.left - box.left}px`, width: `${r.width}px`, height: `${r.height}px` });
-      // A long passage's lines follow one another closely; past the sixth they arrive together.
-      bit.style.setProperty("--i", String(Math.min(lines++, 6)));
-      el.appendChild(bit);
+    el.className = "ink";
+    el.dir = words ? getComputedStyle(words).direction : "";
+    let drawn = 0;
+    for (const r of rects) {
+      for (const [kind, type] of [["new", intent], ...(from ? [["old", from]] : [])]) {
+        const line = document.createElement("i");
+        line.className = `${kind} ${type}`;
+        Object.assign(line.style, { top: `${r.top - box.top}px`, left: `${r.left - box.left}px`, width: `${r.width}px`, height: `${r.height}px`, animationDelay: `${(drawn / all) * ms}ms`, animationDuration: `${(r.width / all) * ms}ms` });
+        el.appendChild(line);
+      }
+      drawn += r.width;
     }
-    if (!lines) return;
-    veining.current.add(range);
+    inking.current.add(range);
     page.appendChild(el);
     setTimeout(() => {
       el.remove();
-      veining.current.delete(range);
+      inking.current.delete(range);
       setRepaint((n) => n + 1);
-    }, motionMs("--t-moment", 600) + Math.min(lines - 1, 6) * 6 * motionMs("--stagger", 16));
+    }, ms + 20);
   }
 
-  /** A highlight made a Key point (D240): loose dots lift off its words and gather in the margin, where its
-   *  mark lands as they arrive. The stone Review will cut starts here. Inert, so no key or click waits on it. */
-  function gather(id: string) {
+  /** A highlight given a type: its mark glides out of the words to the margin (D240). Inert until then, so no key or
+   *  click waits on it. One that had a mark already keeps it where it stands. */
+  function glideMark(id: string) {
     const page = pageRef.current, range = rangeOf(id);
-    if (!page || !range || PHONE || still()) return;
-    const rects = [...range.getClientRects()].filter((r) => r.width);
-    if (!rects.length) return;
-    const fly = motionMs("--t-moment", 600), gap = motionMs("--stagger", 16), N = 18;
-    // After the change renders: the margin draws the mark as the type changes.
-    const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-in-out").trim() || "ease-in-out";
+    const find = () => page?.querySelector<HTMLElement>(`.mark-icon[data-key="${CSS.escape(id)}"]`);
+    if (!page || !range || find() || still()) return;
     let tries = 0;
     requestAnimationFrame(function land() {
-      const mark = page.querySelector<HTMLElement>(`.mark-icon[data-key="${CSS.escape(id)}"]`);
+      const mark = find(), words = range.getClientRects()[0];
       // The mark is drawn a frame or two after the type changes (the margin measures first).
       if (!mark) return void (++tries < 6 && requestAnimationFrame(land));
-      const box = page.getBoundingClientRect(), to = mark.getBoundingClientRect();
-      const tx = to.left + to.width / 2 - box.left, ty = to.top + to.height / 2 - box.top;
-      mark.style.setProperty("--land", `${fly + (N - 1) * gap}ms`);
-      mark.classList.add("gather");
-      const el = document.createElement("div");
-      el.className = "vein-ore";
-      for (let i = 0; i < N; i++) {
-        const r = rects[i % rects.length]!, dot = document.createElement("i");
-        const x = r.left - box.left + r.width * (((i * 37) % 100) / 100), y = r.top - box.top + r.height * (0.25 + ((i * 13) % 50) / 100);
-        el.appendChild(dot);
-        // Up a little, then over to the margin: an arc, as a thing thrown.
-        dot.animate(
-          [
-            { transform: `translate(${x}px, ${y}px) scale(0.4)`, opacity: 0 },
-            { transform: `translate(${x + (tx - x) * 0.35}px, ${y + (ty - y) * 0.35 - 14}px) scale(1)`, opacity: 1, offset: 0.35 },
-            { transform: `translate(${tx}px, ${ty}px) scale(0.7)`, opacity: 1 },
-          ],
-          { duration: fly, delay: i * gap, easing, fill: "both" },
-        );
-      }
-      page.appendChild(el);
-      setTimeout(() => {
-        el.remove();
-        mark.classList.remove("gather");
-      }, fly + N * gap + motionMs("--t-4", 300) + 40);
+      if (!words) return;
+      const at = mark.getBoundingClientRect(), rtl = at.left > words.right;
+      const css = getComputedStyle(document.documentElement);
+      mark.animate([{ translate: `${(rtl ? words.right - 24 : words.left + 24) - at.left}px 0`, opacity: 0 }, { translate: "0 0" }], { duration: motionMs("--t-moment", 600), easing: css.getPropertyValue("--ease-out").trim() || "ease-out" });
     });
   }
 
@@ -2672,7 +2653,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (lookedUp) args.push("--looked-up");
     const tmp = hl.standIn();
     ranges.current.set(tmp, range);
-    vein(range, intent);
+    ink(range, intent);
     let moveRange: ((on: boolean) => void) | undefined;
     hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact, prefix: "", suffix: "", start, end: start + exact.length, status: "open", ...(lookedUp && { looked_up: true }) }, {
       moved: (on) => moveRange?.(on),
@@ -2713,7 +2694,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         p.notify(placeError(e), "error");
       },
     });
-    if (intent === "card") gather(tmp);
+    if (intent !== "keep") glideMark(tmp);
     if (popupToo) {
       if (intent === "question" || intent === "apply") focusField.current = intent;
       openPopup(tmp, range, aim);
@@ -2821,11 +2802,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   function setIntentOf(id: string, intent: Intent, enabled = true) {
+    const was = annOf(id)?.intent, range = rangeOf(id), next = enabled ? intent : "keep";
+    if (was && range && was !== next) ink(range, next, was);
     const done = hl.setIntent(id, intent, enabled, (back) => {
       const key = typeKey.current;
       if (key && !key.undo) key.undo = back;
     });
-    if (intent === "card" && enabled) gather(id);
+    if (next !== "keep") glideMark(id);
     return done;
   }
 

@@ -4501,13 +4501,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone [data-menu-row][data-state="open"] { background: var(--bg-hover); }
 @media (prefers-reduced-motion: reduce) { .phone :is(.sheet, .review-pick, .menu-sub), .phone .overlay:has(.sheet, .review-pick), :root.phone .popover.menu-list[data-state="open"] { animation: none; } }
 
-/* Pixel burst (D153, Burst.tsx): 14 4px squares fly out from the finished badge's edge in the skill's colour, in
-   six hard frames over 600ms once the badge has popped, once. None under reduced motion. */
+/* A source finished (D153, D-new-quiet-look): one ring opens off the badge in the skill's colour, once. */
 .quiz-done-badge { position: relative; }
-.pixel-burst { position: absolute; inset: 0; pointer-events: none; }
-.pixel-burst i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; border-radius: 50%; margin: -2px 0 0 -2px; background: var(--skill, var(--c-green)); animation: pixel-burst 600ms steps(6, end) var(--d, 0ms) both; }
-@keyframes pixel-burst { from { transform: translate(var(--x0), var(--y0)); opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pixel-burst { display: none; } }
+.quiz-done-badge::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--skill, var(--c-green)); opacity: 0; pointer-events: none; animation: done-ring 900ms var(--ease-out) 160ms; }
+@keyframes done-ring { from { opacity: 0.5; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+@media (prefers-reduced-motion: reduce) { .quiz-done-badge::after { animation: none; } }
 
 /* Skill fan (D154, Home): a skill's next three due questions fan out under its tile while he hovers or focuses
    it. Rows come from under the tile, one after another, 160ms ease-out each; none under reduced motion. A

@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { CHANNELS, paintIcon, type ChannelId } from "../../src/ambience-art";
-import { EndMark } from "../../src/EndMark";
 import { Gem } from "../../src/Gem";
 import * as Icons from "../../src/icons";
 import { LampRing } from "../../src/Lamp";
@@ -111,12 +110,6 @@ const Lamp = () => (
 /** A stand-in for words being spoken or written: a beat about three times a second, fading between. */
 const beat = () => 0.35 + 0.65 * Math.max(0, 1 - ((performance.now() % 340) / 340) * 1.4);
 
-const Marks = () => (
-  <ul className="end-tally ds-row">
-    {(["calendar"] as const).map((k) => <li key={k} className="ds-cell"><span className="ds-ink"><EndMark kind={k} size={48} /></span><figcaption>{k[0]!.toUpperCase() + k.slice(1)}</figcaption></li>)}
-  </ul>
-);
-
 function Controls() {
   const [on, setOn] = useState(1);
   const types = [["Key point", KeyPointIcon, "var(--card-solid)"], ["Question", AskIcon, "var(--question-solid)"], ["Try it", TryIcon, "var(--apply-solid)"]] as const;
@@ -138,7 +131,7 @@ function Controls() {
   );
 }
 
-const SHOWS = { gems: Gems, progress: Progress, icons: IconGrid, mole: MoleShow, lamp: Lamp, marks: Marks, controls: Controls };
+const SHOWS = { gems: Gems, progress: Progress, icons: IconGrid, mole: MoleShow, lamp: Lamp, controls: Controls };
 
 (window as unknown as { Ore: unknown }).Ore = {
   show(name: keyof typeof SHOWS, el: HTMLElement) {
