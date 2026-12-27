@@ -1980,6 +1980,7 @@ button.try-stone:hover .stone { opacity: 1; }
 .try-now .try-did { flex-direction: column; align-items: stretch; } /* its column is too narrow for the buttons beside the words */
 .try-now .try-did .field { min-height: 60px; } /* two lines: its placeholder's */
 .try-did-actions { display: flex; gap: 6px; padding-top: 4px; }
+.try-did-actions button[aria-disabled="true"] { opacity: 0.5; }
 .forge-door { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; font: 12px var(--label); color: var(--muted); }
 .forge-door:hover { background: var(--bg-hover); color: var(--text); }
 .tools { display: inline-flex; margin-left: 2px; }

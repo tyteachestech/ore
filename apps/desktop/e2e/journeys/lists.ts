@@ -1810,6 +1810,10 @@ journey("sidebar: No skill pressed as Ore opens, before the sources are read, li
     await page.reload();
     await noSkill.waitFor();
     await loaded(page);
+    // A busy index can skip the optional save on launch. Seed the old list before changing it.
+    await ore("ls", "--all");
+    const saved = await ore("ls", "--cached", "--all") as { items: { id: string; status: string }[] } | null;
+    if (!saved?.items.some((i) => i.id === made.id && i.status !== "done")) throw new Error("the saved list needs the unfinished source");
     // Finished since that list was saved (on the iPhone, or by an agent): the next launch shows the saved one first.
     await ore("status", made.id, "done");
     await page.addInitScript('window.__ORE_HOLD = { "ls --cached": Array(8).fill("manual"), "ls --all": Array(8).fill("manual") }');

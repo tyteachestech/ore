@@ -17,12 +17,16 @@ export function wordsFit(row: HTMLElement | null) {
     title.style.overflowWrap = "normal";
     const box = title.querySelector("button") ?? title, words = document.createRange();
     words.selectNodeContents(box);
-    const breaks = () => words.getBoundingClientRect().right > box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight) + 0.5;
+    const style = getComputedStyle(box);
+    // The rename button's border takes a point too. Even a fraction past the content edge wraps a letter.
+    const breaks = () => words.getBoundingClientRect().right > box.getBoundingClientRect().right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
     for (let px = parseFloat(getComputedStyle(title).fontSize) - 2; breaks() && px >= FLOOR; px -= 2) title.style.fontSize = `${px}px`;
     if (breaks()) title.style.hyphens = "auto";
     title.style.overflowWrap = "";
   };
   fit();
+  // The first layout can measure the fallback face. The row stays the same width when the real font arrives.
+  void document.fonts?.ready.then(() => { if (row.isConnected) fit(); });
   // Each step changes the row's height: only a new width is worth another look.
   const column = new ResizeObserver(() => row.clientWidth !== width && fit());
   column.observe(row);

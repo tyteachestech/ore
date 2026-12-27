@@ -287,14 +287,16 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
   useEffect(() => void (home.current = field.current?.closest<HTMLElement>("[data-try]") ?? null), []);
   useFocusWhileMounted(field, () => (home.current?.isConnected ? home.current.querySelector<HTMLElement>("button") : null));
   // A save that fails leaves the box open with every word.
-  // One save at a time: a second press while the first is out would write the same use twice. Its toast shows at
-  // once; the buttons stay enabled so focus stays on the one he pressed if the save fails.
+  // Announce and dim both actions while the write is out. Keep focus on the one he pressed if it fails.
+  const [pending, setPending] = useState(false);
   const saving = useRef(false);
   const save = (mine: boolean) => {
     if (saving.current) return;
     saving.current = true;
+    setPending(true);
     void onSave(v.trim(), mine).then((ok) => {
       saving.current = false;
+      setPending(false);
       if (!ok || (drafts.get(t.id) ?? "") !== v) return;
       drafts.delete(t.id);
       if (!field.current) return;
@@ -332,11 +334,11 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
       <div className="try-did-actions">
         {/* Save, not "Again": he looked for Save, and Again is Review's lowest rating (F2312). */}
         <Hint text={<>{skip ? "Save how it went" : "Save: it stays the one you’re trying"} <kbd>↵</kbd></>}>
-          <button className="settings-btn" onClick={() => save(false)}>Save</button>
+          <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(false)}>Save</button>
         </Hint>
         {canMine && (
           <Hint text="You can do this now: it becomes a tool beside your goal">
-            <button className="settings-btn" onClick={() => save(true)}>It’s mine</button>
+            <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(true)}>It’s mine</button>
           </Hint>
         )}
         {skip && (

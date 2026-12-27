@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { updateItemMeta } from "../../../../packages/core/src/items";
 import { duringReply, atRest, fadedEdges, AGENTS, awayAndBack, BRIDGE, hold, isHeld, itemFile, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, longPassages, textFile } from "../harness";
 import { type Locator, type Page } from "playwright";
 
@@ -1026,10 +1027,13 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.waitForTimeout(300);
     if (await page.locator(".chapter-fb").count()) throw new Error("feedback that came after he closed its panel opened it again");
     // Opened another day, it is still there to read, until he dismisses it (month rehearsal, mind M38).
-    const md = itemFile(LIB, "a-book-in-two-chapters", "doc.md");
-    await settled(page); // `ore opened` still writing this file would put it back as it read it (F2964)
-    const feedback = JSON.stringify({ feedback: "Yesterday's reply.", missed: [], ai: { vendor: "claude", model: "m", prompt_version: "1", at: "2026-01-01T00:00:00Z" } });
-    writeFileSync(md, readFileSync(md, "utf8").replace(/^( +)at: .*$/m, (at, pad) => `${at}\n${pad}feedback: ${feedback}`)); // the journeys' AI saves nothing
+    // The journeys' AI saves nothing. Put its answer on the right recall under the library lock:
+    // a write already reading the source could put it back without a hand-edited reply (F2964).
+    const feedback = { feedback: "Yesterday's reply.", missed: [], ai: { vendor: "claude", model: "m", prompt_version: "1" } };
+    const answer = (n: number) => updateItemMeta({ root: LIB }, made.id, (m) => ({
+      ...m, chapter_recalls: m.chapter_recalls?.map((c) => c.n === n ? { ...c, feedback } : c),
+    }));
+    await answer(1);
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.getByText("Yesterday's reply.").waitFor();
@@ -1045,13 +1049,13 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.waitForTimeout(500);
     if (await page.locator(".chapter-fb").count()) throw new Error("the feedback he dismissed is back");
     // The reply to an older chapter's recall, dismissed after it, doesn't bring it back.
-    const older = (more = "") => `chapter_recalls:\n  - { n: 2, text: Cramming fades., at: "2020-01-01T00:00:00Z"${more} }`;
-    writeFileSync(md, readFileSync(md, "utf8").replace("chapter_recalls:", older()));
+    const older = { n: 2, text: "Cramming fades.", at: "2020-01-01T00:00:00Z" };
+    await updateItemMeta({ root: LIB }, made.id, (m) => ({ ...m, chapter_recalls: [older, ...(m.chapter_recalls ?? [])] }));
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.getByText("You left out that recall beats rereading.").waitFor();
     await page.getByRole("button", { name: "Dismiss the feedback" }).click();
-    writeFileSync(md, readFileSync(md, "utf8").replace(older(), older(`, feedback: ${feedback}`)));
+    await answer(2);
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.locator(".reader-scroll[data-whole]").waitFor();
