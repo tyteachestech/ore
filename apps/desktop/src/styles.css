@@ -10,20 +10,18 @@
   --t-3: 200ms;
   --t-4: 300ms;
   --t-moment: 600ms;
+  --t-spin: 800ms; /* one turn of a wait */
   --stagger: 16ms;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1); /* moments only */
   --mole-room: 84px; /* the tutor's mole and its margins (D160) */
-  --error: #ff7b7b;
   --lamp: #ffb224; /* the mole's lamp (D238), lit on the ambience radio (D254) */
   --lcd: #15110a; /* the radio's screen glass */
   --lcd-edge: #2e2414;
 
   /* Skill colors (skills.yaml `color`) */
-  --c-gray: #999999;
   --seam: #ffb000; /* the gold rim of a won-back gem (D197, D236), the one colour a gem carries beside its skill's */
-  --ore-rich: color-mix(in oklab, var(--c-green), white 45%);
 
   --titlebar: 38px;
   --sidebar: 216px;
@@ -81,7 +79,6 @@ kbd {
   font: 11px var(--font);
   color: var(--muted);
   background: var(--bg-raised);
-   box-shadow: 0 1px 0 var(--key-lip);
   border-radius: 4px;
   padding: 0 5px;
   min-width: 18px;
@@ -174,7 +171,7 @@ kbd {
 .side-new-foot.err { color: var(--error); }
 .side-item { position: relative; border-radius: 6px; color: var(--text-read); }
 .side-item:hover { background: var(--bg-hover); }
-.side-item.on { background: var(--bg-active); color: var(--text); box-shadow: var(--lift); }
+.side-item.on { background: var(--bg-active); color: var(--text); }
 .side-main { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 10px; border-radius: 6px; color: inherit; text-align: left; }
 .side-main .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-search { width: calc(100% - 8px); height: 34px; margin: 0 4px 12px; padding: 0 8px; color: var(--text-read); background: var(--bg-hover); border-radius: 8px; }
@@ -262,7 +259,7 @@ kbd {
    icon when there is none. */
 /* One 16:9 tile for every source, the shape of the video frames and page pictures it shows; a page or cover
    shows its top, where the title is. Kinds with no picture get the same tile with their icon. */
-.thumb { flex: none; width: 32px; height: 18px; border-radius: 0; object-fit: cover; background: var(--bg-hover); outline: 1px solid rgba(255, 255, 255, 0.08); /* edge: picture */ outline-offset: -1px; }
+.thumb { flex: none; width: 32px; height: 18px; border-radius: 0; object-fit: cover; background: var(--bg-hover); outline: 1px solid var(--hair); /* edge: picture */ outline-offset: -1px; }
 .thumb.none { display: grid; place-items: center; color: var(--faint); }
 img.thumb[data-kind="pdf"], img.thumb[data-kind="epub"] { object-position: top; }
 /* No white glare on dark; full strength on hover and selection. */
@@ -415,7 +412,7 @@ img.thumb { filter: brightness(0.86); }
 .reader > .empty-state.err { align-self: flex-start; max-height: calc(100% - 18vh - 8px); overflow: auto; }
 
 /* Overlays: palette, add panel */
-.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 20; display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; padding-bottom: 16px; }
+.overlay { position: fixed; inset: 0; background: var(--scrim); z-index: 20; display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; padding-bottom: 16px; }
 /* A panel never runs past the window (a small window, a zoomed page): one with a list or a growing field keeps
    its field and footer and scrolls that part; any other scrolls whole. */
 /* A box he opened with the pointer grows in as its dimming comes up, as a popup does; closing is at once. */
@@ -690,7 +687,7 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
    The sidebar stays undimmed: its skills are targets too. */
 .drop-veil {
   position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 24px; text-align: center; background: rgba(10, 11, 13, 0.88); pointer-events: none;
+  padding: 24px; text-align: center; background: color-mix(in srgb, var(--bg-side) 88%, transparent); pointer-events: none;
   animation: veil-in var(--t-2) var(--ease-out);
 }
 .drop-veil.leaving { opacity: 0; transition: opacity var(--t-2) ease-out; }
@@ -702,15 +699,15 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .drop-tiles { position: relative; width: 140px; height: 96px; margin-bottom: 22px; }
 .drop-tile {
   position: absolute; display: grid; place-items: center; border-radius: 14px;
-  color: color-mix(in srgb, var(--accent) 22%, #05060a);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: var(--ink);
+  box-shadow: var(--float);
   transform: rotate(var(--r));
 }
 .drop-tile.front { --r: -4deg; left: 40px; top: 28px; width: 62px; height: 62px; z-index: 1; background: var(--accent); animation: tile-rise var(--t-4) var(--ease-spring) both; }
-.drop-tile.back { width: 54px; height: 54px; background: color-mix(in srgb, var(--accent) 55%, #fff); animation: tile-fan var(--t-4) 50ms var(--ease-spring) both; }
+.drop-tile.back { width: 54px; height: 54px; background: color-mix(in srgb, var(--accent) 55%, var(--bg)); animation: tile-fan var(--t-4) 50ms var(--ease-spring) both; }
 .drop-tile.b0 { --r: -14deg; --from: 34px, 20px; left: 4px; top: 6px; }
 .drop-tile.b1 { --r: 12deg; --from: -32px, 26px; right: 4px; top: 0; }
-.refused .drop-tile { background: var(--bg-active); color: var(--muted); box-shadow: var(--lift), 0 10px 28px rgba(0, 0, 0, 0.45); }
+.refused .drop-tile { background: var(--bg-active); color: var(--muted); box-shadow: var(--float); }
 .refused .drop-tile.front { color: var(--error); }
 @keyframes veil-in { from { opacity: 0; } }
 @keyframes tile-rise { from { opacity: 0; transform: translateY(14px) rotate(0deg) scale(0.9); } }
@@ -744,7 +741,7 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .doc-head .chips-blank { font-size: 13px; margin-right: 4px; color: var(--faint); }
 .doc-head :is(.by-add, .chips-blank):hover, .doc-head .chips-blank[aria-expanded="true"] { color: var(--muted); }
 .doc-head .author-edit { font: inherit; font-size: 13px; color: var(--text); margin-right: 3px; min-width: 6ch; max-width: 100%; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--accent); outline: none; }
-.doc-thumb { display: block; height: 128px; max-width: 100%; width: auto; object-fit: cover; object-position: top; border-radius: 0; margin: 8px 0 14px; outline: 1px solid rgba(255, 255, 255, 0.08); /* edge: picture */ outline-offset: -1px; }
+.doc-thumb { display: block; height: 128px; max-width: 100%; width: auto; object-fit: cover; object-position: top; border-radius: 0; margin: 8px 0 14px; outline: 1px solid var(--hair); /* edge: picture */ outline-offset: -1px; }
 .doc-thumb.none { display: none; }
 /* The byline is its own line group, then the original link 18px on (or flush left when it wraps); 28px clears it from the text. */
 .doc-head .chips, .doc-opening .chips { margin-bottom: 28px; align-items: center; column-gap: 18px; }
@@ -864,7 +861,7 @@ img.doc-thumb { cursor: zoom-in; }
 /* A slice of the text far from the view is out of the page, its slab holding its height (slabs.ts). */
 .slab.away > * { display: none !important; }
 .doc h1 { font-size: 1.55em; } .doc h2 { font-size: 1.32em; } .doc h3 { font-size: 1.12em; } .doc h4 { font-size: 1em; }
-.doc a { -webkit-user-drag: none; color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(142, 166, 255, 0.35); /* edge: link */ cursor: pointer; }
+.doc a { -webkit-user-drag: none; color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); /* edge: link */ cursor: pointer; }
 /* Footnotes: the marker a small raised number (Wikipedia, Substack), the note's label a link back to it. The "^"
    stays in the DOM for the text index, never shown. */
 .doc a.fn, .doc a.fn-back { border-bottom: none; font-variant-numeric: tabular-nums; }
@@ -1014,70 +1011,27 @@ img.doc-thumb { cursor: zoom-in; }
 .katex[data-tint] *::highlight(hl-keep), .katex[data-tint] *::highlight(hl-card), .katex[data-tint] *::highlight(hl-question), .katex[data-tint] *::highlight(hl-apply) { background-color: transparent !important; }
 .katex[data-tint] *::highlight(hl-active) { text-decoration: none; }
 
-/* Light reading page (D26, reading.ts): Apple Books' White theme for the source pane only; the sidebar
-   and side panel stay dark. Tints are deeper than on dark so a pale wash still reads on white (≥3:1 for
-   the type icons, ≥4.5:1 for --faint). Highlight pseudo-elements get literal colours: WebKit doesn't
-   resolve custom properties set below :root inside ::highlight. */
-:root[data-page="light"] .reader-pane,
-:root[data-page="light"] .settings-sample,
-:root[data-page="light"].phone .phone-source:not(:has(.reader.noting)) > .phone-bar,
-:root[data-page="light"].phone .phone-source .reader > .empty-state.err,
-:root[data-page="light"].phone .looks-sheet {
-  color-scheme: light;
-  --bg: #fbfbfa;
-  --bg-card: #f4f4f2;
-  --bg-raised: #ffffff;
-  --bg-hover: #efefec;
-  --bg-active: #e6e6e2;
-  --border: #e2e2de;
-  --text: #17181b;
-  --text-read: #2a2c31;
-  --muted: #53565f;
-  --faint: #64676f;
-  --accent: #3b55d4;
-  --focus: rgba(59, 85, 212, 0.8);
-  --halo: 0 0 0 3px rgba(59, 85, 212, 0.16);
-  --lift: inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  --float: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.08), 0 16px 40px rgba(0, 0, 0, 0.12);
-  --keep: rgba(250, 204, 21, 0.4);
-  --card: rgba(96, 165, 250, 0.3);
-  --question: rgba(192, 132, 252, 0.28);
-  --apply: rgba(34, 170, 90, 0.24);
-  --apply-solid: #17884a;
-  --keep-solid: #a87c00;
-  --card-solid: #2668c9;
-  --question-solid: #8443d6;
-  --research-solid: #17884a;
-  --c-orange: #c25e00;
-  --c-green: #17884a;
-  /* A key on the light page is a light cap with the page's dark letters: the dark cap left them unreadable. */
-  /* What floats over the light page (the way-back chip, a footnote's preview, the outline) is a white sheet
-     with the page's dark text: the dark sheet left that text unreadable. */
-  --bg-float: #ffffff;
-  --float-hover: #efefec;
-  --float-active: #e6e6e2;
-  --key: #e9e9e5;
-  --key-hover: #dfdfda;
-  --key-lip: #bdbdb6;
-  background: var(--bg);
-  color: var(--text);
-}
-/* On the iPhone the strip behind the clock is the source screen's own top: light with the page, as Books' is,
-   not a dark band over it (Codex native scout). */
-/* The window's title bar strip over the page turns light with it, as Books' toolbar does. */
-:root[data-page="light"] .reader-pane::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--titlebar); background: var(--bg); pointer-events: none; }
-:root[data-page="light"] .reader-pane .doc a { border-bottom-color: rgba(59, 85, 212, 0.35); /* edge: link */ }
-:root[data-page="light"] .reader-pane :is(.field, .preq-answer) { background: #f4f4f2; border-color: transparent; }
-:root[data-page="light"] .reader-pane .field:focus { border-color: var(--focus); }
-:root[data-page="light"] .reader-pane ::highlight(hl-keep) { background-color: rgba(250, 204, 21, 0.4); color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(hl-card) { background-color: rgba(96, 165, 250, 0.3); color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(hl-question) { background-color: rgba(192, 132, 252, 0.28); color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(hl-apply) { background-color: rgba(34, 170, 90, 0.24); color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(hl-active) { text-decoration-color: #5b5e66; }
-:root[data-page="light"] .reader-pane ::highlight(hl-spoken) { color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(find) { background-color: rgba(255, 166, 87, 0.4); color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(hl-evidence) { background-color: rgba(255, 166, 87, 0.2); }
-:root[data-page="light"] .reader-pane ::highlight(hl-evidence-on) { background-color: rgba(255, 166, 87, 0.5); color: #17181b; text-decoration-color: #c25e00; }
+/* A source's page can be light in a dark app, or dark in a light one (D26, reading.ts; its colours are the two sets in
+   retro.css). WebKit doesn't resolve a custom property set below :root inside ::highlight, so these name the page's
+   own set, which :root holds under both names. */
+:root[data-page="light"] .reader-pane ::highlight(hl-keep) { background-color: var(--light-keep); color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-card) { background-color: var(--light-card); color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-question) { background-color: var(--light-question); color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-apply) { background-color: var(--light-apply); color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-active) { text-decoration-color: var(--light-muted); }
+:root[data-page="light"] .reader-pane ::highlight(hl-spoken) { color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-listen) { text-decoration-color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(find) { color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-evidence-on) { color: var(--light-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-keep) { background-color: var(--dark-keep); color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-card) { background-color: var(--dark-card); color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-question) { background-color: var(--dark-question); color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-apply) { background-color: var(--dark-apply); color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-active) { text-decoration-color: var(--dark-muted); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-spoken) { color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-listen) { text-decoration-color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(find) { color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-evidence-on) { color: var(--dark-text); }
 
 /* Types over the note on the left, the tools in a thin column at the right (D112): the note keeps the width. */
 .popup {
@@ -1176,7 +1130,7 @@ body.resizing iframe { pointer-events: none; }
 .scrub-track { position: relative; flex: 1; height: 3px; border-radius: 2px; background: var(--bg-active); }
 .scrub-range { position: absolute; height: 100%; border-radius: 2px; background: var(--text-read); }
 .scrub[data-disabled] .scrub-range { background: var(--faint); }
-.scrub-thumb { display: block; width: 11px; height: 11px; border-radius: 50%; background: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); opacity: 0; transition: opacity var(--t-1) ease-out; }
+.scrub-thumb { display: block; width: 11px; height: 11px; border-radius: 50%; background: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); opacity: 0; transition: opacity var(--t-1) ease-out; }
 .scrub:hover .scrub-thumb, .scrub-thumb:focus-visible, .speed-slider .scrub-thumb { opacity: 1; }
 .scrub-thumb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* D167: a recording's player is its scrubber and controls, no frame; his highlights are ticks where they are spoken. */
@@ -1292,15 +1246,15 @@ body.resizing iframe { pointer-events: none; }
 .ex-again { margin: 0; font-size: 12px; color: var(--muted); }
 .ex-actions { display: flex; gap: 6px; margin-top: 2px; }
 .ex-actions.end { justify-content: flex-end; }
-.ex-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; font-size: 13px; color: var(--text-read); background: var(--bg-hover); box-shadow: var(--lift); white-space: nowrap; }
+.ex-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; font-size: 13px; color: var(--text-read); background: var(--bg-hover); white-space: nowrap; }
 .ex-btn:hover:not(:disabled) { background: var(--bg-active); color: var(--text); }
 .ex-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ex-btn svg.card { color: var(--card-solid); }
 .ex-btn svg.question { color: var(--question-solid); }
 .ex-btn.ghost { background: none; box-shadow: none; color: var(--muted); }
 .ex-btn.ghost:hover { background: var(--bg-hover); }
-.ex-btn.primary { background: var(--question-solid); color: #0d1117; font-weight: 600; }
-.ex-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--question-solid) 88%, white); color: #0d1117; }
+.ex-btn.primary { background: var(--question-solid); color: var(--on-hue); font-weight: 600; }
+.ex-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--question-solid) 88%, var(--text)); color: var(--on-hue); }
 .ex-btn:disabled { opacity: 0.45; }
 .ex-q { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 8px; background: var(--bg); border: 1px solid transparent; background: color-mix(in srgb, var(--question-solid) 12%, var(--bg)); }
 .ex-q:focus-within { border-color: var(--question-solid); /* edge: focus */ }
@@ -1313,7 +1267,7 @@ body.resizing iframe { pointer-events: none; }
 .ex-list { list-style: none; margin: 0 -4px; padding: 0; display: grid; gap: 2px; }
 .ex-list li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 8px; border-radius: 8px; cursor: default; }
 .ex-list li.active { background: var(--bg-hover); }
-.ex-box { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 1px; border-radius: 4px; border: 1.5px solid #4a4c54; /* edge: check */ color: #0d1117; }
+.ex-box { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 1px; border-radius: 4px; border: 1.5px solid color-mix(in srgb, var(--muted) 45%, var(--bg)); /* edge: check */ color: var(--on-hue); }
 .ex-box.on { background: var(--accent); border-color: var(--accent); /* edge: check */ }
 .ex-kind { flex: none; margin-top: 1px; color: var(--faint); }
 .ex-text { display: grid; min-width: 0; }
@@ -1420,8 +1374,8 @@ body.resizing iframe { pointer-events: none; }
 .find-bar button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* Find's matches: orange like the quiz's "In the source" passages ("find on a page", D55), never an intent tint;
    the current one solid with dark text, as in Safari and the Claude app. */
-::highlight(find) { background-color: rgba(255, 166, 87, 0.3); color: var(--text); }
-::highlight(find-on) { background-color: var(--c-orange); color: #121316; }
+::highlight(find) { background-color: rgba(240, 135, 60, 0.32); color: var(--text); }
+::highlight(find-on) { background-color: var(--c-orange); color: #0d0d0f; }
 .width-toggle { display: grid; place-items: center; width: 26px; height: 24px; border-radius: 6px; color: var(--muted); }
 .width-toggle:hover, .width-toggle[aria-expanded="true"], .width-toggle.on { background: var(--bg-hover); color: var(--text); }
 /* Top right of Home and All sources, in the title bar (App.tsx). */
@@ -1574,7 +1528,7 @@ body.resizing iframe { pointer-events: none; }
 .qa-actions button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 8px; font-size: 12px; color: var(--text); }
 .qa-actions button:hover:not(:disabled) { background: var(--bg-hover); }
 .qa-actions button:disabled { color: var(--faint); }
-.qa-actions button.primary { background: var(--question-solid); border-color: transparent; color: #0d1117; font-weight: 600; }
+.qa-actions button.primary { background: var(--question-solid); border-color: transparent; color: var(--on-hue); font-weight: 600; }
 .qa-actions button.primary:hover:not(:disabled) { background: var(--question-solid); filter: brightness(1.08); }
 .qa-actions button.primary:disabled { background: var(--bg-active); color: var(--faint); }
 .qa-actions kbd { background: transparent; color: inherit; opacity: 0.8; }
@@ -1668,7 +1622,7 @@ body.resizing iframe { pointer-events: none; }
   border-color: var(--accent); /* edge: check */
 }
 .note-editor li[data-checked="true"] > p { color: var(--faint); text-decoration: line-through; }
-.note-editor a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(142, 166, 255, 0.35); /* edge: link */ cursor: pointer; }
+.note-editor a { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); /* edge: link */ cursor: pointer; }
 .note-editor a.ore-link { border-bottom-style: dashed; }
 .app:not(.phone) .note-editor a[data-ore-href^="ore:item/"][data-ore-href*="#highlight-"] { font-size: 13px; color: var(--muted); border-bottom: 0; }
 .app:not(.phone) .note-editor a[data-ore-href^="ore:item/"][data-ore-href*="#highlight-"]:hover { color: var(--text); text-decoration: underline; }
@@ -1713,7 +1667,7 @@ body.resizing iframe { pointer-events: none; }
 .note-editor .note-diagram.panning { cursor: grabbing; }
 .note-editor .note-diagram-fit {
   position: absolute; top: 6px; left: 6px; display: none; place-items: center; width: 24px; height: 24px;
-  color: var(--muted); background: var(--bg-raised); border-radius: 6px; box-shadow: var(--lift);
+  color: var(--muted); background: var(--bg-raised); border-radius: 6px;
 }
 .note-editor .note-diagram-fit:hover { color: var(--text); background: var(--bg-hover); }
 .note-editor .note-diagram.moved .note-diagram-fit { display: grid; }
@@ -1885,46 +1839,32 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .strength { display: flex; flex-direction: column; gap: 12px; padding: 2px 6px 4px; }
 /* Gems (D90, Gem.tsx): one slot per memory to the next level. */
 .gem { flex: none; display: block; }
-.gem[data-kind="empty"] { opacity: 0.35; }
+.gem-hollow { fill: color-mix(in srgb, var(--gem) 14%, transparent); stroke: var(--gem); stroke-width: 1.7; }
+.gem[data-kind="empty"] .gem-hollow { fill: none; stroke-width: 1.4; opacity: 0.6; }
+.gem-seam { fill: none; stroke: var(--c-yellow); stroke-width: 1.7; }
+.gem-sparkle { fill: var(--text); }
 /* Nearly cut and due today (D236): the swollen dots swell and settle slowly; prefers-reduced-motion stops it globally. No glow. */
 /* On the drawing inside the svg, not the svg: WebKit gives a moving box its own layer, and in Home's two columns
    paints that layer where it would stand without them. */
 .gem[data-breathe] > g { animation: gem-swell 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes gem-swell { 50% { transform: scale(1.1); } }
-.gem[data-kind="rough"] { opacity: 0.8; }
 .gem-ring { position: relative; flex: none; display: inline-grid; place-items: center; }
 .gem-ring > .dot-ring { position: absolute; inset: 0; }
-/* A ring of dots (D183): the track sits a step above the ground, a lit dot is full size in the ring's colour. */
-.dot-ring { display: block; --ring: var(--skill, var(--accent)); }
-.dot-ring circle { fill: color-mix(in oklab, var(--bg-active), var(--text) 10%); transform-box: fill-box; transform-origin: center; transform: scale(0.7); transition: fill var(--t-2) ease-out, transform var(--t-2) ease-out; }
-.dot-ring .on { fill: var(--ring); transform: none; }
-.dot-ring .soon { fill: var(--ring); opacity: 0.55; transform: scale(0.85); }
-@media (prefers-reduced-motion: reduce) { .dot-ring circle { transition: none; } }
+/* A ring (Ring.tsx): one smooth arc over a pale track, from 12 o'clock. */
+.dot-ring { display: block; transform: rotate(-90deg); overflow: visible; --ring: var(--skill, var(--accent)); }
+.dot-ring circle { fill: none; stroke: var(--track); stroke-linecap: round; transition: stroke-dashoffset var(--t-moment) var(--ease-out); }
+.dot-ring[data-step] circle { transition-duration: var(--t-1); }
+.dot-ring circle:is(.on, .soon) { stroke: var(--ring); }
+.dot-ring circle.soon { opacity: 0.32; }
+.dot-ring circle.on.old { stroke: color-mix(in oklab, var(--ring) 45%, var(--bg)); }
+/* Minutes past the goal: a second lap in a deeper tone, so where it stops is plain. */
+.dot-ring circle.over { stroke: color-mix(in oklab, var(--ring), var(--text) 45%); }
+.dot-ring circle[data-none] { visibility: hidden; }
 .ring .dot-ring { --ring: var(--c-green); }
-/* A lap past the full ring (the end screen's bonus minutes): the dots it lights again are a little bigger and
-   carry a white centre, so where the bonus stops is plain; past a second full lap, bigger again. Each lands white. */
-.dot-ring .over { transform: scale(1.2); animation: over-in var(--t-4) var(--ease-out); }
-.dot-ring .over2 { transform: scale(1.34); animation: over-in var(--t-4) var(--ease-out); }
-.dot-ring .core { fill: #fff; transform: none; transition: transform var(--t-3) var(--ease-out); animation: core-in var(--t-4) var(--ease-out) both; }
-.dot-ring .core.big { transform: scale(1.75); }
-@keyframes over-in { from { fill: #fff; transform: scale(1.6); } }
-@keyframes core-in { from { transform: scale(0); } }
-/* Crossing the goal as the minutes count: one ring of dots thrown outward, once (white and wider at twice the goal). */
-.ring-throw { position: absolute; inset: 0; pointer-events: none; }
-.ring-throw i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--c-green); animation: ring-throw var(--t-moment) var(--ease-out) both; }
-.ring-throw[data-big] i { background: #fff; }
-@keyframes ring-throw { from { opacity: 1; transform: rotate(var(--a)) translateY(calc(-1 * var(--r))); } to { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--r) - var(--far))) scale(0.4); } }
-/* White sparkles over the bonus dots: a cross of five dots that opens and fades. */
-.ring-sparkle { position: absolute; width: 0; height: 0; pointer-events: none; animation: sparkle var(--t-moment) var(--ease-in-out) both; }
-.ring-sparkle[data-twice] { --reach: 5px; }
-.ring-sparkle i { position: absolute; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: #fff; }
-.ring-sparkle i:nth-child(1) { width: 4px; height: 4px; margin: -2px; }
-.ring-sparkle i:nth-child(2) { transform: translateX(var(--reach, 4px)); }
-.ring-sparkle i:nth-child(3) { transform: translateX(calc(-1 * var(--reach, 4px))); }
-.ring-sparkle i:nth-child(4) { transform: translateY(var(--reach, 4px)); }
-.ring-sparkle i:nth-child(5) { transform: translateY(calc(-1 * var(--reach, 4px))); }
-@keyframes sparkle { 0%, 100% { opacity: 0; transform: scale(0.3); } 50% { opacity: 1; transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .dot-ring .over, .dot-ring .over2, .dot-ring .core, .ring-throw i, .ring-sparkle { animation: none; } .ring-throw, .ring-sparkle { display: none; } }
+.dot-bar { display: block; height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.dot-bar::before { content: ""; display: block; height: 100%; border-radius: 4px; background: var(--fill); transform: scaleX(var(--at)); transform-origin: 0 50%; transition: transform var(--t-4) var(--ease-out); }
+.dot-number { display: inline-block; font-weight: 600; line-height: 0.74; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .dot-ring circle, .dot-bar::before { transition: none; } }
 [data-color="gray"] .gem-ring .dot-ring { --ring: var(--text); }
 .gem-ring-lv { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 0 6px; height: 16px; line-height: 14px; background: var(--bg); border: 1px solid transparent; background: var(--bg-active); color: var(--muted); font-family: var(--round); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .strength-side { display: flex; flex-direction: column; gap: 4px; }
@@ -2148,7 +2088,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .skill-page .row { height: 32px; padding: 0 8px; gap: 10px; }
 .skill-page .empty-state { margin: 8px; max-width: none; text-align: left; color: var(--faint); }
 /* D41 recall popup: the page behind is blurred past reading (D34.4) but stays in place. */
-.overlay.recall { background: rgba(10, 10, 10, 0.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding-top: 10vh; }
+.overlay.recall { background: color-mix(in srgb, var(--bg-side) 60%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding-top: 10vh; }
 .panel.skill-recall { width: min(620px, 90vw); padding: 14px 20px 16px; }
 .skill-recall-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .skill-recall-head .quiet { color: var(--faint); }
@@ -2207,8 +2147,8 @@ button.try-card:hover { background: var(--bg-hover); }
   display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
   background: color-mix(in srgb, var(--bg-raised) 92%, transparent); border: 1px solid transparent; color: var(--muted); font-size: 13px;
 }
-::highlight(hl-evidence) { background-color: rgba(255, 166, 87, 0.12); }
-::highlight(hl-evidence-on) { background-color: rgba(255, 166, 87, 0.45); color: var(--text); text-decoration: underline; text-decoration-color: var(--c-orange); text-underline-offset: 4px; }
+::highlight(hl-evidence) { background-color: rgba(240, 135, 60, 0.15); }
+::highlight(hl-evidence-on) { background-color: rgba(240, 135, 60, 0.45); color: var(--text); text-decoration: underline; text-decoration-color: var(--c-orange); text-underline-offset: 4px; }
 .quiz {
   --skill: var(--c-green);
   position: absolute; top: 10px; right: 16px; bottom: 16px; width: 392px; z-index: 8; display: flex; flex-direction: column;
@@ -2245,7 +2185,6 @@ button.try-card:hover { background: var(--bg-hover); }
 }
 .quiz-sure button:hover:not([aria-disabled="true"]) { background: var(--bg-hover); color: var(--text); }
 .quiz-sure button:active:not([aria-disabled="true"]) { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
-.quiz-sure button[aria-checked="true"] { border-color: transparent; background: color-mix(in srgb, var(--accent) 24%, var(--bg-raised)); color: var(--text); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 45%, #000); }
 .quiz-sure button[aria-disabled="true"] { opacity: 0.5; }
 .quiz-sure button:focus-visible { outline: none; box-shadow: 0 3px 0 var(--border), 0 0 0 2px var(--focus); }
 .quiz-grow { flex: 1; min-height: 16px; }
@@ -2254,7 +2193,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; position: sticky; bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; background: var(--bg-raised); }
 /* With the keyboard up the room is the field's. */
 .phone .quiz:has(:is(input, textarea):focus) .quiz-foot { position: static; }
-.quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
+.quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: var(--on-hue); }
 .quiz .pill-btn.quiz-go.wide { flex: 1; justify-content: center; }
 /* The hint before No idea: the answer's shape in mono, letters spaced so each blank reads as one letter. */
 /* D372: the box after a first Check that missed, and the line that says so. Orange is a miss's colour
@@ -2274,12 +2213,12 @@ button.try-card:hover { background: var(--bg-hover); }
 /* Waiting on the AI's check: the dot matrix in the badge, its dim cells on the badge's fill. */
 .quiz-badge .matrix { color: var(--text); }
 .quiz-verdict.yes { background: color-mix(in srgb, var(--c-green) 13%, transparent); }
-.quiz-verdict.yes b { color: color-mix(in srgb, var(--c-green) 70%, white); }
-.quiz-verdict.yes .quiz-badge { background: var(--c-green); color: #0f2a19; }
+.quiz-verdict.yes b { color: color-mix(in srgb, var(--c-green) 70%, var(--text)); }
+.quiz-verdict.yes .quiz-badge { background: var(--c-green); color: var(--on-hue); }
 .quiz-verdict.part { background: color-mix(in srgb, var(--c-orange) 12%, transparent); }
-.quiz-verdict.part b { color: color-mix(in srgb, var(--c-orange) 75%, white); }
-.quiz-verdict.part .quiz-badge { background: var(--c-orange); color: #2a1a0b; }
-.quiz-sure-miss { margin: 10px 0 0; color: color-mix(in srgb, var(--c-orange) 75%, white); font-size: 13px; }
+.quiz-verdict.part b { color: color-mix(in srgb, var(--c-orange) 75%, var(--text)); }
+.quiz-verdict.part .quiz-badge { background: var(--c-orange); color: var(--on-hue); }
+.quiz-sure-miss { margin: 10px 0 0; color: color-mix(in srgb, var(--c-orange) 75%, var(--text)); font-size: 13px; }
 .quiz-mini { margin-top: 16px; color: var(--faint); font-size: 12px; }
 .quiz-yours { margin: 6px 0 0; white-space: pre-wrap; user-select: text; -webkit-user-select: text; max-height: 9em; overflow-y: auto; }
 .quiz-evidence { background: none; color: var(--text); text-decoration: underline 2px var(--c-green); text-underline-offset: 3px; }
@@ -2292,11 +2231,11 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .quiz-points .missed .quiz-mark { color: var(--c-orange); }
 .quiz-mark.wait::after { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--bg-active); }
 .quiz-point { flex: 1; min-width: 0; padding: 6px 8px 6px 2px; text-align: left; color: var(--text); line-height: 1.4; border-radius: 6px; }
-.quiz-point:hover:not(:disabled) { color: color-mix(in srgb, var(--c-orange) 60%, white); }
+.quiz-point:hover:not(:disabled) { color: color-mix(in srgb, var(--c-orange) 60%, var(--text)); }
 .quiz-point:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
 .quiz-point:disabled { color: var(--muted); }
 .quiz-none { display: block; color: var(--faint); font-size: 12px; }
-.quiz-stepper { margin-top: 14px; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--bg-card); color: var(--muted); box-shadow: var(--lift); }
+.quiz-stepper { margin-top: 14px; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--bg-card); color: var(--muted); }
 .quiz-stepper-label { flex: 1; }
 .quiz-count { color: var(--text); font-variant-numeric: tabular-nums; margin-right: 4px; }
 .quiz-stepper button { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--text); background: var(--bg-hover); }
@@ -2304,7 +2243,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .quiz-stepper .quiz-key { color: var(--muted); background: none; }
 .quiz-stepper .quiz-key.on { color: var(--card-solid); }
 .quiz-done { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 18px; }
-.quiz-done-badge { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--c-green); color: #0f2a19; }
+.quiz-done-badge { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--c-green); color: var(--on-hue); }
 .quiz-done h2 { margin: 22px 0 0; font-size: 20px; }
 .quiz-done-badge svg { width: 48px; height: 48px; } /* 2× the icon's 24 grid, so it stays sharp */
 /* Done (D106): the badge springs in once per source, the words follow; still under Reduce Motion. */
@@ -2332,7 +2271,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 
 /* Diagram editor (D40, D103, D175): the in-house editor in a sheet centred over the window (Notion's centre peek),
    the window's shape with 15% of it showing on every side under the Settings scrim; ⤢ gives it the full window. */
-.diagram-scrim { position: fixed; inset: 0; z-index: 20; display: grid; padding: 15vh 15vw; background: rgba(0, 0, 0, 0.5); }
+.diagram-scrim { position: fixed; inset: 0; z-index: 20; display: grid; padding: 15vh 15vw; background: var(--scrim); }
 .diagram-scrim > .titlebar { position: absolute; inset: 0 0 auto; }
 .diagram { container: diagram / inline-size; position: relative; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); border-radius: 12px; box-shadow: var(--float); }
 .diagram-scrim.full { padding: var(--titlebar) 0 0; background: var(--bg); }
@@ -2367,7 +2306,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .draw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
 .draw-lift { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; will-change: transform; }
 .draw-over { will-change: auto; }
-.draw-canvas[data-grid] { background-image: radial-gradient(circle, #3a3a37 1px, transparent 1.2px); }
+.draw-canvas[data-grid] { background-image: radial-gradient(circle, var(--border) 1px, transparent 1.2px); }
 .draw-canvas text { user-select: none; -webkit-user-select: none; }
 .draw-tools, .draw-zoom, .draw-help, .draw-style {
   position: absolute; display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--bg); box-shadow: var(--float); z-index: 1;
@@ -2384,14 +2323,14 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .draw-tool:has(.draw-key) { position: relative; width: 34px; padding: 0; }
 .draw-key { position: absolute; right: 3px; bottom: 2px; font: inherit; font-size: 9px; line-height: 1; letter-spacing: 0; opacity: 0.85; }
 .draw-tool:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
-.draw-tool[aria-pressed="true"] { background: var(--paper); color: var(--ink, #141413); }
+.draw-tool[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
 /* The lock is on by default: the closed lock says so, and the bar keeps one filled button, the tool. */
 .draw-tool.quiet[aria-pressed="true"] { background: none; color: var(--text); }
 .draw-tool.quiet[aria-pressed="true"]:hover { background: var(--bg-hover); }
 .draw-tool:disabled { opacity: 0.35; }
 .draw-tool:focus-visible, .draw-seg:focus-visible, .draw-swatch:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* The picked tool is filled with the paper colour, which the ring's own colour vanished on (F1581). */
-.draw-tool[aria-pressed="true"]:not(.quiet):focus-visible { outline-color: var(--ink, #141413); }
+.draw-tool[aria-pressed="true"]:not(.quiet):focus-visible { outline-color: var(--ink); }
 .draw-tool.wide { padding: 0 8px; }
 .draw-tool.zoom-pct { min-width: 48px; font-variant-numeric: tabular-nums; }
 /* Ends above the zoom bar (bottom 10 + 36 + a 10 gap) and scrolls past it, as Excalidraw's panel does in a short window. */
@@ -2400,12 +2339,12 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .draw-label { font-family: var(--label); font-size: 11px; color: var(--faint); }
 .draw-opts { display: flex; flex-wrap: wrap; gap: 3px; }
 .draw-swatch { width: 26px; height: 26px; background: var(--swatch); box-shadow: inset 0 0 0 1px var(--border); /* edge: swatch */ }
-.draw-swatch[data-none] { background: repeating-conic-gradient(#3a3a37 0 25%, transparent 0 50%) 0 0 / 4px 4px; }
+.draw-swatch[data-none] { background: repeating-conic-gradient(var(--border) 0 25%, transparent 0 50%) 0 0 / 4px 4px; }
 .draw-swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--bg), 0 0 0 1px var(--paper); /* edge: swatch */ }
 .draw-swatch:hover { box-shadow: inset 0 0 0 1px var(--muted); /* edge: swatch */ }
 .draw-seg { display: grid; place-items: center; min-width: 30px; height: 26px; padding: 0 5px; color: var(--muted); font-size: 11px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .draw-seg:hover { color: var(--text); background: var(--bg-hover); }
-.draw-seg[aria-pressed="true"] { background: var(--paper); color: var(--ink, #141413); box-shadow: none; }
+.draw-seg[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: none; }
 .draw-seg .mono { font-family: var(--mono); }
 .draw-seg .stroke-w { display: block; width: 16px; background: currentColor; }
 .draw-seg .stroke-s { display: block; width: 18px; border-top: 2px solid currentColor; }
@@ -2420,7 +2359,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .draw-seg .route.elbow { border-top: 2px solid currentColor; border-right: 2px solid currentColor; }
 .draw-link {
   position: absolute; z-index: 1; width: 18px; height: 18px; display: grid; place-items: center; font-size: 11px; line-height: 1;
-  color: var(--ink, #141413); background: var(--paper);
+  color: var(--ink); background: var(--paper);
 }
 .draw-link:hover { background: var(--accent); }
 .draw-text {
@@ -2466,22 +2405,21 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
   :root:not(.phone) .home-skill-col > div:only-child .home-skills { display: block; columns: 2; column-gap: 40px; }
   :root:not(.phone) .home-skill-col > div:only-child .home-skill { break-inside: avoid; }
 }
-.home-today { border-radius: 12px; background: var(--bg-card); --skill: var(--c-green); box-shadow: var(--lift); }
+.home-today { --skill: var(--c-green); }
 /* Start alongside today's minutes. The week follows the skills column, wrapping below the pair in a narrow window. */
-.home-goal, .home-goal-text { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
-.home-goal-text { flex: 1 1 320px; min-width: 0; }
-.home-routine { width: 264px; max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 24px; }
-.home-routine .home-gear { grid-column: 2; grid-row: 1 / 3; }
-/* Leave the dots clear of both "<1" and a long session. The circle grows with the numeral in Dynamic Type. */
-.home-progress { display: grid; align-items: center; --diameter: max(1.8em, var(--digits) * 1ch + 0.7em); }
-.home-progress .ring, .home-progress h1 { grid-area: 1 / 1; }
-.home-progress .ring { min-width: var(--diameter); min-height: var(--diameter); }
+.home-goal, .home-goal-text { display: flex; flex-wrap: wrap; align-items: center; gap: 22px 24px; }
+.home-goal-text { flex: 1 1 100%; min-width: 0; justify-content: space-between; }
+.home-routine { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; }
+.home-routine .home-gear { grid-column: 3; grid-row: 1; margin-left: -8px; }
+/* Today's minutes beside their ring, one line in the page's biggest words. */
+.home-progress { display: flex; align-items: center; gap: 16px; font: 600 24px/1.2 var(--font); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.home-progress .ring { flex: none; }
 .home-progress .dot-ring { width: 100%; height: 100%; }
-.home-progress h1 { font: inherit; margin: 0; }
-.home-progress h1 > span { display: flex; align-items: center; gap: 8px; }
-.home-progress .roll { width: var(--diameter); text-align: center; }
-.home-goal .goal-of { color: var(--muted); white-space: nowrap; font-size: 15px; font-weight: 500; }
-.home-plan { display: block; max-width: 100%; margin: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; text-align: left; border-radius: 4px; }
+.home-progress h1 { font: inherit; letter-spacing: inherit; margin: 0; }
+.home-progress h1 > span { display: flex; align-items: center; gap: 0.28em; }
+.home-goal .goal-of { white-space: nowrap; }
+.home-goal .goal-of::after { content: " today"; }
+.home-plan { display: block; max-width: 100%; margin: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; color: var(--muted); font-size: 14px; text-align: left; border-radius: 4px; }
 button.home-plan:hover { color: var(--text); }
 .home-plan.empty { color: var(--faint); }
 .home-plan.home-unreadable { flex-basis: 100%; }
@@ -2490,10 +2428,13 @@ button.home-plan:hover { color: var(--text); }
 .home-goal p { flex-basis: 100%; margin: 0; color: var(--muted); }
 .home-gear { align-self: center; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
 .home-gear:hover, .home-gear:focus-visible, .home-gear[aria-expanded="true"] { background: var(--bg-hover); color: var(--text); outline: none; }
-.home-week { display: flex; justify-content: space-between; }
-.home-day { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 18px; color: var(--faint); font-size: 11px; font-weight: 600; }
+.home-week { display: flex; gap: 4px; }
+.home-day { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 20px; color: var(--faint); font-size: 11px; font-weight: 500; }
 .home-day.today { color: var(--text); }
-.home-day.today i { outline-offset: 2px; }
+.home-day i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; background: var(--track); }
+.home-day.today:not(.met, .short) i { background: none; border: 1.5px solid var(--muted); /* edge: check */ }
+.home-day.short i { background: linear-gradient(90deg, var(--c-green) 50%, color-mix(in srgb, var(--c-green) 26%, var(--bg)) 50%); }
+.home-day.met i { background: var(--c-green); }
 .home-day.later i { opacity: 0.5; }
 /* What to review (D80): a short checklist, Duolingo's raised green box with a dark check. */
 .review-pick { --skill: var(--c-green); width: min(420px, 90vw); padding: 18px 10px 14px; outline: none; }
@@ -2516,23 +2457,21 @@ button.home-plan:hover { color: var(--text); }
 .pick-gems > .loose { grid-column: 2; }
 .pick-row[aria-checked="false"] .name, .pick-row[aria-checked="false"] .pick-icon { opacity: 0.55; }
 .pick-box {
-  flex: none; display: grid; place-items: center; width: 24px; height: 22px; border-radius: 8px; margin-bottom: 2px;
-  border: 2px solid color-mix(in srgb, var(--muted) 30%, var(--bg-raised)); box-shadow: 0 2px 0 color-mix(in srgb, var(--muted) 30%, var(--bg-raised));
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 45%, var(--bg)); /* edge: check */
 }
 .pick-row[aria-checked="true"] .pick-box { border-color: transparent; }
-.pick-row:active .pick-box { transform: translateY(1px); box-shadow: 0 1px 0 color-mix(in srgb, var(--skill) 55%, #000); }
 .review-pick-foot { display: flex; justify-content: flex-end; padding: 14px 12px 0; }
-.review-pick .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
-.home .pill-btn.home-go, .empty-start .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
+.review-pick .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; }
+.home .pill-btn.home-go, .empty-start .pill-btn.home-go { height: 36px; padding: 0 16px; font-size: 14px; }
 /* Back after days away (D365): the mole's line, and the short way in beside Start review, quieter
    than it (one primary per view). */
 .home-goal p.home-away { display: flex; align-items: center; gap: 6px; color: var(--text); }
-.home-short { height: 40px; padding: 0 16px; border: 1px solid transparent; background: var(--key); border-radius: 6px; color: var(--text); font: 500 13px var(--label); white-space: nowrap; }
+.home-short { height: 36px; padding: 0 16px; background: var(--key); border-radius: 10px; color: var(--text); font: 500 13px var(--label); white-space: nowrap; }
 .home-short:hover { background: var(--bg-hover); }
-.home-short:active { transform: translateY(1px); }
 .home-short:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .home-h { margin: 26px 0 10px; color: var(--faint); font-size: 12px; font-weight: 500; }
-.home-skill { display: flex; gap: 10px; background: var(--bg-card); text-align: left; color: var(--text); min-width: 0; box-shadow: var(--lift); }
+.home-skill { display: flex; gap: 10px; background: var(--bg-card); text-align: left; color: var(--text); min-width: 0; }
 .home-skill:hover { background: var(--bg-hover); }
 /* The name is the tile's control; its focus ring is drawn on the whole tile (retro.css). */
 .home-open { text-align: left; }
@@ -2548,7 +2487,6 @@ button.home-plan:hover { color: var(--text); }
 .home-level .home-solid { min-width: 2ch; text-align: right; }
 .home-lv { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .home-meter { flex: 1; height: 6px; border-radius: 4px; background: var(--bg-active); overflow: hidden; }
-.home-cont { border-radius: 12px; background: var(--bg-card); box-shadow: var(--lift); }
 .home-cont .home-h { margin: 8px 12px 4px; color: var(--text); font-size: 14px; font-weight: 600; }
 .home-reading { display: flex; flex-direction: column; }
 .home-read { display: flex; align-items: center; gap: 12px; height: var(--row); border-radius: var(--radius); text-align: left; color: var(--text); min-width: 0; }
@@ -2613,7 +2551,7 @@ button.home-plan:hover { color: var(--text); }
   .intents .intent:not(.on):hover { background: none; }
 }
 :is(.seg-item, .side-tabs button, .intents .intent):active:not(:disabled) { background: var(--bg-active); color: var(--text); }
-.seg-item[data-state="on"], .side-tabs button[aria-selected="true"], .intents .intent.on { background: var(--key-hover); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), var(--lift); }
+.seg-item[data-state="on"], .side-tabs button[aria-selected="true"], .intents .intent.on { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .seg-item:focus-visible, .side-tabs button:focus-visible { outline: none; color: var(--text); box-shadow: inset 0 0 0 2px var(--focus); }
 @media (prefers-contrast: more) {
   .seg-item[data-state="on"], .side-tabs button[aria-selected="true"], .intents .intent.on { background: var(--text); color: var(--bg); }
@@ -2626,11 +2564,11 @@ button.home-plan:hover { color: var(--text); }
 .seg-ghost { position: absolute; z-index: 0; pointer-events: none; }
 :is(.seg-item, .side-tabs button).seg-landing { background: none; }
 :is(.seg-item, .side-tabs button).seg-landing:not(:focus-visible) { box-shadow: none; }
-.switch { position: relative; width: 32px; height: 18px; flex: none; border-radius: 999px; background: var(--bg-active); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); transition: background-color var(--t-2); }
+.switch { position: relative; width: 32px; height: 18px; flex: none; border-radius: 999px; background: color-mix(in srgb, var(--text) 18%, var(--bg)); transition: background-color var(--t-2); }
 .switch[data-state="checked"] { background: var(--c-green); }
 .switch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .phone .switch { touch-action: pan-y; }
-.switch-thumb { display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); transform: translateX(2px); transition: transform var(--t-3) var(--ease-out); }
+.switch-thumb { display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transform: translateX(2px); transition: transform var(--t-3) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .switch-thumb { transition: none; } }
 .switch-thumb[data-state="checked"] { transform: translateX(16px); }
 
@@ -2649,16 +2587,10 @@ button.home-plan:hover { color: var(--text); }
 .review-end.carted .end-emblem[data-glint]::after { --glint-at: 0ms; }
 @keyframes glint-field { from { opacity: 1; -webkit-mask-position: 100% 0, 0 0; mask-position: 100% 0, 0 0; } to { opacity: 1; -webkit-mask-position: 0% 0, 0 0; mask-position: 0% 0, 0 0; } }
 @media (prefers-reduced-motion: reduce) { .glint circle, .end-emblem[data-glint]::after { animation: none; } }
-/* The reward glow (Tyler 2026-11-17, from the radio's lit pads): a reward lights up the way a playing pad does, in its
-   own colour, never amber (the lamp's, for running). The day's goal met: Home's ring and the end screen's breathe a
-   soft glow, in place; hovering Home's ring lights it the same way. A to-do ticked: its box glows once and settles. */
-.home-goal .ring .dot-ring, .end-ring .ring .dot-ring { transition: filter var(--t-3) var(--ease-out); }
-.home-goal .ring.met .dot-ring, .end-ring .ring.met .dot-ring { animation: goal-glow 3.2s ease-in-out infinite; }
-.home-goal .ring:hover .dot-ring { filter: drop-shadow(0 0 4px rgba(95, 207, 138, 0.6)); }
-@keyframes goal-glow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(95, 207, 138, 0.35)); } 50% { filter: drop-shadow(0 0 6px rgba(95, 207, 138, 0.75)); } }
+/* A to-do ticked: its box glows once and settles. */
 .note-editor li.ticked::before { animation: ticked 900ms var(--ease-out); }
 @keyframes ticked { 25% { transform: scale(1.18); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--accent) 70%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .home-goal .ring.met .dot-ring, .end-ring .ring.met .dot-ring { animation: none; filter: drop-shadow(0 0 4px rgba(95, 207, 138, 0.55)); } .note-editor li.ticked::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .note-editor li.ticked::before { animation: none; } }
 
 /* Review (D59): one card centred, the keys at the foot; nothing counts the session on top (D246). */
 .review[hidden] { display: none; }
@@ -2672,18 +2604,18 @@ button.home-plan:hover { color: var(--text); }
 /* Every rating replays this, many times a session from the keyboard, so it stays short and small (Emil's frequency rule within D62). */
 @keyframes card-in { from { opacity: 0.4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .review-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 20px; margin-bottom: 12px; }
-.review-new { font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 10px; color: #0f2a19; background: var(--c-yellow); }
-.review-new.again { background: var(--c-orange); color: #2a1a0b; }
+.review-new { font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 10px; color: var(--on-hue); background: var(--c-yellow); }
+.review-new.again { background: var(--c-orange); color: var(--on-hue); }
 .review-elsewhere { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .review-elsewhere .link { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .phone .review-elsewhere .link { min-height: 44px; }
 .phone .review-body > .err { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: var(--text); font-size: calc(17px * var(--type, 1)); }
 .phone .review-body > .err .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
-.review-q { font-family: var(--round); margin: 0; font-size: 24px; line-height: 1.35; font-weight: 650; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+.review-q { font-family: var(--round); margin: 0; font-size: 28px; line-height: 1.28; font-weight: 600; letter-spacing: -0.024em; text-wrap: balance; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .review-card .quiz-answer { min-height: 160px; }
 .review-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 18px; }
 .review-foot.center { justify-content: center; }
-.review .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
+.review .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: var(--on-hue); }
 .review-answer { margin: 0; font-size: 16px; line-height: 1.55; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 /* An exercise's text (ExerciseText): a paragraph keeps the line breaks he typed, and a blank line between two
    reads as one, as when it was plain text; its formulas, code and source images as a tutor reply's. */
@@ -2776,7 +2708,7 @@ button.home-plan:hover { color: var(--text); }
 .review-original summary:hover { color: var(--text); }
 .review-original summary:focus-visible { outline-offset: 2px; }
 .review-original .review-answer { margin: 6px 0 0 14px; font-size: 14px; color: var(--text-read); }
-.review-passage { margin: 18px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--bg-card); box-shadow: var(--lift); }
+.review-passage { margin: 18px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--bg-card); }
 .review-passage blockquote { margin: 0; color: var(--text-read); line-height: 1.55; user-select: text; -webkit-user-select: text; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
 .review-passage figcaption { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--faint); font-size: 12px; }
 .review-passage figcaption:first-child { margin-top: 0; } /* a card with no passage: just its source */
@@ -2829,7 +2761,6 @@ button.home-plan:hover { color: var(--text); }
 /* Centre the question while he answers (D414). Once he can mark key points, a late passage below
    them must not pull a different point under the pointer. */
 :where(:root:not(.phone)) .review:not(.quick *) .review-body > .review-card:has(> .quiz-points) { margin-top: 0; }
-:where(:root:not(.phone)) .review:not(.quick *) .review-q { font-size: 30px; line-height: 1.25; }
 body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Under 840px the centred column would start under the radio, whatever room the mole takes on the right,
    so there the page and the bar start to the radio's right. */
@@ -2848,7 +2779,6 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .review-rate .rate-3 { --rate: var(--c-green); }
 .review-rate .rate-4 { --rate: var(--c-blue); }
 .review-rate button { color: color-mix(in srgb, var(--rate) 70%, var(--text)); }
-.review-rate button.suggested { background: var(--rate); color: #0d1117; border-color: transparent; box-shadow: 0 3px 0 color-mix(in srgb, var(--rate) 55%, #000); }
 .review-rate button.suggested:hover:not(:disabled) { background: var(--rate); filter: brightness(1.08); }
 .review-tools { display: flex; justify-content: flex-end; gap: 2px; margin-top: 10px; }
 .review-tools button { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
@@ -3101,7 +3031,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .ask-card .diff-del { color: var(--muted); text-decoration: line-through 1px; font-weight: 400; }
 .ask-card .diff-add { color: var(--text); text-decoration: underline 2px var(--accent); text-underline-offset: 3px; }
 .ask-card .diff-del:has(+ .diff-add) { margin-right: 0.3em; } /* a swap: the struck word and its replacement never touch */
-.ask-use { margin-top: 10px; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--accent); color: #0d1117; font-weight: 600; font-size: 12px; }
+.ask-use { margin-top: 10px; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--accent); color: var(--on-hue); font-weight: 600; font-size: 12px; }
 .ask-use:hover:not(:disabled) { filter: brightness(1.08); }
 .ask-use:disabled { background: var(--bg-active); color: var(--muted); }
 .ask-use:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
@@ -3112,7 +3042,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 @keyframes dot { 0%, 100% { opacity: 0.3; transform: none; } 50% { opacity: 1; transform: translateY(-2px); } }
 .ask-input { position: relative; }
 .ask-input .field { width: 100%; min-height: 38px; max-height: 140px; padding: 9px 40px 9px 12px; border-radius: 10px; line-height: 1.4; }
-.ask-send { position: absolute; right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #0d1117; }
+.ask-send { position: absolute; right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-hue); }
 .ask-send:disabled { background: var(--bg-active); color: var(--faint); }
 /* Ask your library: a thread over the app (Notion's Q&A), its sources numbered under each answer (Perplexity). */
 .library-turn { display: flex; flex-direction: column; gap: 10px; }
@@ -3273,7 +3203,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .sidebar.sorting .side-item:not(.slot):hover { background: none; }
 .sidebar.sorting .side-head-tools, .sidebar.sorting .side-more { visibility: hidden; }
 .side-lifted { width: calc(var(--sidebar) - 16px); border-radius: 8px; background: var(--bg-raised); color: var(--text); cursor: grabbing;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); transform: scale(1.02); animation: lift var(--t-1) ease-out; }
+  box-shadow: var(--float); transform: scale(1.02); animation: lift var(--t-1) ease-out; }
 .side-lifted .side-head { margin-top: 0; }
 .side-lifted .side-label { pointer-events: none; }
 @keyframes lift { from { transform: scale(1); } }
@@ -3294,7 +3224,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .delete-choice small { color: var(--muted); font-size: 12px; }
 .skill-delete .skill-edit-foot .right { display: flex; gap: 8px; }
 .quiz-ghost.small { height: 28px; padding: 0 10px; font-weight: 500; }
-.danger-btn { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--error); color: #0d1117; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.danger-btn { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--error); color: var(--on-hue); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .danger-btn:hover:not(:disabled) { filter: brightness(1.08); }
 .danger-btn:focus-visible { outline-offset: 2px; }
 /* 0.8, not 0.6: at 11 px the key read 3.4:1 on either button (F1580). */
@@ -3304,13 +3234,13 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 
 /* Dragging a source row onto a sidebar skill */
 .row.dragged { opacity: 0.4; }
-.row-ghost { position: fixed; z-index: 40; pointer-events: none; width: max-content; max-width: 320px; padding: 6px 12px; border-radius: 8px; background: var(--bg-raised); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grabbing; }
+.row-ghost { position: fixed; z-index: 40; pointer-events: none; width: max-content; max-width: 320px; padding: 6px 12px; border-radius: 8px; background: var(--bg-raised); box-shadow: var(--float); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grabbing; }
 .row-drop { position: fixed; z-index: 39; height: 2px; border-radius: 999px; background: var(--accent); pointer-events: none; }
 
 /* Settings (⌘,): Codex and Linear. Sections on the left in the sidebar's style; each page is grouped
    cards of rows, a title and one line on the left, the control on the right. */
 /* Its sections column keeps the sidebar's default width, whatever the sidebar was dragged to. */
-.settings { --sidebar: 216px; position: fixed; inset: 0; z-index: 15; display: grid; padding: clamp(24px, 9vh, 96px) clamp(24px, 9vw, 96px); background: rgba(0, 0, 0, 0.5); }
+.settings { --sidebar: 216px; position: fixed; inset: 0; z-index: 15; display: grid; padding: clamp(24px, 9vh, 96px) clamp(24px, 9vw, 96px); background: var(--scrim); }
 .settings > .titlebar { position: absolute; inset: 0 0 auto; }
 /* No larger than its page and sections need: on an ultrawide window it ran 3,100px wide around a 680px page. */
 .settings-sheet { position: relative; place-self: center; width: 100%; max-width: 1120px; height: 100%; max-height: 840px; min-height: 0; overflow: hidden; background: var(--bg); border-radius: 12px; box-shadow: var(--float); }
@@ -3384,7 +3314,7 @@ input.sync-code { min-width: 0; flex: 1; }
 .cloud-wait { color: var(--muted); }
 .settings-btn.danger:not(:disabled) { color: var(--error); }
 /* On the key's lighter hover fill the red fell to 4.33:1; a touch lighter keeps it readable (F2213). */
-@media (hover: hover) { .settings-btn.danger:hover:not(:disabled) { color: color-mix(in srgb, var(--error), #fff 15%); } }
+@media (hover: hover) { .settings-btn.danger:hover:not(:disabled) { color: color-mix(in srgb, var(--error), var(--text) 15%); } }
 .settings-select { display: inline-flex; align-items: center; gap: 8px; min-width: 104px; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .settings-select svg { flex: none; color: var(--faint); }
 .settings-select-label { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3425,6 +3355,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .quick .review-head { height: 40px; padding: 8px 12px 0 18px; }
 .quick-ring { margin-right: auto; display: flex; }
 .quick .review-body { padding: 4px 22px 20px; }
+.phone .review-q { font-size: 24px; }
 .quick .review-q { font-size: 20px; }
 .quick .review-card .quiz-answer { min-height: 96px; }
 /* A Fact's answer is one line (D359): a short answer's box, not an essay's. */
@@ -3525,7 +3456,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .phone-page:has(:is(input, textarea, select):focus) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--keyboard, 0px)); scroll-padding-bottom: var(--keyboard, 0px); }
 /* The status bar sits over content that scrolls under it, as in Apple's apps: a bar behind it keeps the clock readable. */
 .phone-app::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 5; }
-.phone-full { position: fixed; inset: 0; z-index: 20; background: var(--bg); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+.phone-full { position: fixed; inset: 0; z-index: 20; background: var(--bg); box-shadow: var(--float); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
 .phone-full > :not(.phone-bar) { flex: 1; min-height: 0; }
 /* Padding, not a raised bottom: the screen keeps its background behind the see-through keyboard. */
 .phone-reader { padding-bottom: var(--keyboard, 0px); }
@@ -3702,9 +3633,9 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .looks-pair > button { display: block; padding: 0; }
 .looks-pair > button > .looks-tile { width: 100%; }
 /* A light page on the phone takes the strip under the status bar and the Back bar with it, until he swipes to the note. */
-:root[data-page="light"].phone .phone-source:not(:has(.reader.noting)), :root[data-page="light"].phone .phone-source:not(:has(.reader.noting))::before { background: #fbfbfa; }
+:root[data-page="light"].phone .phone-source:not(:has(.reader.noting)), :root[data-page="light"].phone .phone-source:not(:has(.reader.noting))::before { background: #ffffff; }
 /* The page under the web view (a rubber band past the top, behind the clock) is light too, or a dark strip shows above a light page (F405). */
-:root[data-page="light"].phone:has(.phone-source):not(:has(.reader.noting)), :root[data-page="light"].phone:has(.phone-source):not(:has(.reader.noting)) body { background: #fbfbfa; }
+:root[data-page="light"].phone:has(.phone-source):not(:has(.reader.noting)), :root[data-page="light"].phone:has(.phone-source):not(:has(.reader.noting)) body { background: #ffffff; }
 /* No dimming: the text above the sheet is what he judges each tap by. */
 .phone .overlay.looks-overlay { background: transparent; }
 .looks-size { display: grid; grid-template-columns: 1fr 1fr; height: 52px; border-radius: 12px; background: var(--bg-hover); overflow: hidden; }
@@ -3715,7 +3646,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .looks-size button:active:not(:disabled) { background: var(--bg-active); }
 .looks-seg { display: grid; grid-template-columns: repeat(3, 1fr); height: 52px; padding: 3px; border-radius: 12px; background: var(--bg); border: 1px solid transparent; background: var(--bg-hover); }
 .looks-seg button { display: grid; place-items: center; border-radius: 10px; }
-.looks-seg button[aria-checked="true"] { background: var(--bg-hover); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+.looks-seg button[aria-checked="true"] { background: var(--seg-on); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .looks-lines { display: grid; justify-items: center; width: 24px; }
 .looks-lines i { display: block; height: 2px; border-radius: 999px; background: var(--muted); }
 .looks-seg button[aria-checked="true"] .looks-lines i { background: var(--text); }
@@ -3725,11 +3656,11 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .looks-pages { grid-template-columns: repeat(3, 1fr); }
 .looks-tile[data-page] b { font-size: 17px; }
 .looks-tile[data-page="auto"] svg { color: var(--muted); }
-.looks-tile[data-page="light"] { background: #f7f6f2; color: #555; }
-.looks-tile[data-page="light"] b { color: #1a1a1a; }
+.looks-tile[data-page="light"] { background: #ffffff; color: #5d5d66; }
+.looks-tile[data-page="light"] b { color: #18181b; }
 /* On the light sheet the Dark tile still shows a dark page, as Books' theme tiles show their own page. */
-.looks-tile[data-page="dark"] { background: #232325; color: #a8a8a8; }
-.looks-tile[data-page="dark"] b { color: #ececec; }
+.looks-tile[data-page="dark"] { background: #131315; color: #b0b0b8; }
+.looks-tile[data-page="dark"] b { color: #f3f3f5; }
 .looks-pair > button:focus-visible > .looks-tile, .looks-seg button:focus-visible, .looks-size button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
 .phone .phone-source .reader-tools .looks-btn { width: 44px; height: 44px; padding: 0; border-radius: 999px; background: var(--bg-hover); color: var(--text); display: grid; place-items: center; font: 600 17px/1 var(--font-serif); }
 .phone .doc h1 { font-size: 1.3em; } .phone .doc h2 { font-size: 1.2em; } .phone .doc h3 { font-size: 1.08em; }
@@ -4036,7 +3967,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .toast-x { width: 44px; height: 44px; margin: -12px -14px -12px -8px; }
 .phone .reader:is(.dragging, .noting) .phone-tools, .phone .phone-tools[inert] { transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; }
 .phone-finish { display: flex; justify-content: center; padding: 32px 0 96px; }
-.phone-finish button { min-width: 160px; height: 44px; background: var(--paper); color: var(--ink, #141413); border: 0; font: 500 16px var(--font); }
+.phone-finish button { min-width: 160px; height: 44px; background: var(--paper); color: var(--ink); border: 0; font: 500 16px var(--font); }
 .phone-source .find-bar { top: 52px; left: 8px; right: 8px; width: auto; max-width: none; height: 44px; }
 .phone-source .find-bar input { font-size: 16px; }
 .phone-source .find-bar button { width: 44px; height: 44px; }
@@ -4166,7 +4097,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) .hero-strength > :is(.gem-ring, .strength-side) { display: none; }
 .phone :is(.phone-skill, .phone-skill-sheet) .strength-line { container: strength / inline-size; flex: 1; min-width: 0; display: flex; align-items: center; color: var(--muted); font-family: var(--mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .phone :is(.phone-skill, .phone-skill-sheet) .strength-step { flex: 1 0 auto; display: flex; align-items: center; gap: 4px; }
-.phone :is(.phone-skill, .phone-skill-sheet) .strength-step::after { content: ""; flex: 1; min-width: 8px; height: 2px; margin-right: 4px; background: radial-gradient(circle, var(--faint) 1px, transparent 1.2px) 0 0 / 7px 2px repeat-x; opacity: 0.7; }
+.phone :is(.phone-skill, .phone-skill-sheet) .strength-step::after { content: ""; flex: 1; min-width: 8px; height: 2px; margin-right: 4px; border-radius: 2px; background: var(--track); }
 .phone :is(.phone-skill, .phone-skill-sheet) .strength-end { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 17px; font-weight: 600; }
 .phone :is(.phone-skill, .phone-skill-sheet) .strength-lv { margin-left: 8px; font-size: 11px; white-space: nowrap; }
 /* At larger text sizes, keep the whole progression visible and the 28 pt level ring intact. */
@@ -4289,7 +4220,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* A key on an option's corner, in the pixel mono, so the hand learns it by looking. */
 .draw-badge {
   position: absolute; top: 0; left: 0; padding: 1px 2px; font-family: var(--mono); font-size: 9px; line-height: 1; color: var(--paper);
-  background: rgba(20, 20, 19, 0.7); pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 78%, transparent); pointer-events: none;
 }
 /* The custom colour swatch (Excalidraw's last swatch): a + until a custom colour is in use. */
 .draw-custom[data-empty] { display: grid; place-items: center; background: transparent; color: var(--faint); font-family: var(--mono); font-size: 13px; line-height: 1; }
@@ -4322,12 +4253,12 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor .divider:hover::after, .tutor.dragging .divider::after { background: var(--accent); }
 .tutor.dragging { user-select: none; -webkit-user-select: none; cursor: col-resize; }
 .tutor-head { position: absolute; top: 7px; right: 12px; z-index: 6; display: flex; gap: 2px; }
-.tutor-down { position: sticky; bottom: 4px; align-self: center; margin-top: -10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--bg-raised); color: var(--muted); font-size: 12px; box-shadow: var(--lift); }
+.tutor-down { position: sticky; bottom: 4px; align-self: center; margin-top: -10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--bg-raised); color: var(--muted); font-size: 12px; }
 .tutor-down:hover { color: var(--text); background: var(--bg-hover); }
 .tutor-down:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .tutor-turns { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 4px; display: flex; flex-direction: column; gap: 18px; }
 /* Words he selected in a reply (D164): a small toolbar just above them, as the reader's highlight popup sits. */
-.tutor-sel { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 6px)); display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--lift); }
+.tutor-sel { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 6px)); display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-raised); }
 .tutor-sel.below { transform: translate(-50%, 6px); }
 .tutor-sel button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .tutor-sel button:hover, .tutor-sel button:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
@@ -4394,11 +4325,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .radio-pads { display: flex; gap: 8px; margin-top: 10px; }
 .radio-pad {
   position: relative; flex: 1; aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; color: var(--faint);
-  background: var(--bg-hover); box-shadow: var(--lift), 0 2px 0 var(--bg-side); transition: transform var(--t-1) var(--ease-out), color var(--t-2);
+  background: var(--bg-hover); box-shadow: 0 2px 0 var(--bg-side); transition: transform var(--t-1) var(--ease-out), color var(--t-2);
 }
 .radio-pad svg { fill: currentColor; }
 .radio-pad:hover { color: var(--muted); }
-.radio-pad:active { transform: translateY(2px) scale(0.96); box-shadow: var(--lift); }
+.radio-pad:active { transform: translateY(2px) scale(0.96); box-shadow: none; }
 .radio-pad:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .radio-pad.on, .radio-pad.loading { color: var(--lamp); background: color-mix(in srgb, var(--lamp) 10%, var(--bg-hover)); }
 .radio-pad.on svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lamp) 60%, transparent)); }
@@ -4695,11 +4626,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .preview:focus-visible { outline: none; }
 .preview:focus-visible > span:first-child { box-shadow: 0 0 0 2px var(--focus), 0 0 0 4px var(--bg); }
 .preview-page { gap: 4px; align-content: center; padding: 0 12px; }
-.preview-page[data-page="dark"] { background: var(--bg); }
-.preview-page[data-page="light"] { background: #f7f6f2; }
+.preview-page[data-page="dark"] { background: #131315; }
+.preview-page[data-page="light"] { background: #ffffff; }
 .preview-page i { width: 100%; height: 2px; border-radius: 999px; background: var(--muted); }
 .preview-page i:last-child { width: 60%; justify-self: start; }
-.preview-page[data-page="light"] i { background: #8a8a86; }
+.preview-page[data-page="light"] i { background: #8c8c95; }
 .preview-font { background: var(--bg); font-size: 20px; line-height: 1; color: var(--text); }
 .preview-font[data-font="charter"] { font-family: var(--font-serif); }
 .preview-font[data-font="geist"] { font-family: "Geist", var(--font); }
@@ -4784,7 +4715,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* Skill fan (D154, Home): a skill's next three due questions fan out under its tile while he hovers or focuses
    it. Rows come from under the tile, one after another, 160ms ease-out each; none under reduced motion. A
    row starts review on that skill. */
-.skill-fan { z-index: 30; display: flex; flex-direction: column; gap: 2px; width: var(--radix-hover-card-trigger-width); min-width: 210px; padding: 6px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--lift); }
+.skill-fan { z-index: 30; display: flex; flex-direction: column; gap: 2px; width: var(--radix-hover-card-trigger-width); min-width: 210px; padding: 6px; border-radius: 10px; background: var(--bg-raised); }
 .skill-fan:empty { display: none; }
 .skill-fan-q { display: block; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; font-size: 12px; line-height: 1.35; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: fan-out var(--t-2) var(--ease-out) calc(var(--i) * 30ms) both; }
 .skill-fan-q:hover { background: var(--bg-hover); }
@@ -5126,8 +5057,8 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone-skill-tools button:active { background: var(--bg-hover); }
 
 .phone-sheet-layer { position: fixed; inset: 0; z-index: 60; }
-.phone-sheet-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.18); transition: opacity var(--t-3) var(--ease-out), background-color var(--t-3) var(--ease-out); animation: sheet-veil var(--t-3) var(--ease-out); }
-.phone-sheet-layer[data-large] .phone-sheet-scrim { background: rgba(0, 0, 0, 0.4); }
+.phone-sheet-scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--scrim) 50%, transparent); transition: opacity var(--t-3) var(--ease-out), background-color var(--t-3) var(--ease-out); animation: sheet-veil var(--t-3) var(--ease-out); }
+.phone-sheet-layer[data-large] .phone-sheet-scrim { background: var(--scrim); }
 .phone-sheet {
   position: absolute; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) * 0 + 8px); top: 42%;
   display: flex; flex-direction: column; overflow: hidden; border-radius: 38px; outline: none;

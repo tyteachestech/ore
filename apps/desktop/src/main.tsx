@@ -18,7 +18,6 @@ import { QuickQuiz } from "./QuickQuiz";
 import "./theme";
 import "./styles.css";
 import "./retro.css";
-import "./quiet.css";
 
 suppressPageMenu(document);
 trackInput(document);
