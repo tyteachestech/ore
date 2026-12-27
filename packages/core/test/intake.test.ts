@@ -2124,6 +2124,44 @@ describe("import coverage: files", () => {
     expect(body.match(/^(?:#|<!-- ch).*$/gm)).toEqual(["<!-- chapter 1 -->", "## Chapter 1: Boats and Tides", "<!-- chapter 2 -->", "## Chapter 2: Lamps and Oil", "<!-- chapter 3 -->", "## Chapter 3: The Long Night"]);
   });
 
+  /** The same pages, set wide: slides. */
+  const slides = (pages: Drawn[][]) => strToU8(strFromU8(drawn(pages)).replaceAll("[0 0 612 792]", "[0 0 1056 792]"));
+
+  test("PDF: a slide's title is its one heading, whatever is under it, and each box of words is read by itself", async () => {
+    // MIT 6.0002, lectures 5 and 8: a title over a picture was plain text, a note set large was a heading, and a note's lines ran through the lines beside it.
+    const { body } = await pdfToDoc(slides([
+      [[25, "ninety-five percent level.", { down: 211.2, x: 560 }], [38, "Error Bars, a Digression", { down: -151.2 }], [28, "Shows how the data varies", { down: 90 }], [25, "When the bars do not overlap", { down: 1.2, x: 560 }], [28, "and how sure we are of it.", { down: 28.8 }], [25, "the means differ at the", { down: 1.2, x: 560 }]],
+      [[38, "What Every Location Is", { down: 0 }], [21, "class Location(object):", { down: 80, font: "Courier" }], [25, "Immutable type", { down: 0.8, x: 700 }], [21, "    def getX(self):", { down: 24.4, font: "Courier" }], [21, "        return self.x", { down: 25, font: "Courier" }]],
+      [[38, "Histogram of the Population", { down: 0 }], [30, "Mean = 9.4", { down: 200, x: 700 }]],
+      [[38, "Two Kinds of Walker", { down: 0 }], [28, "The usual one walks anywhere.", { down: 90 }], [28, "Do they end far apart?", { down: 200 }]],
+    ]));
+    expect(body.match(/^#.*$/gm)).toEqual(["### Error Bars, a Digression", "### What Every Location Is", "### Histogram of the Population", "### Two Kinds of Walker"]);
+    expect(body).toContain("Shows how the data varies and how sure we are of it.\n\nWhen the bars do not overlap the means differ at the ninety-five percent level.");
+    expect(body).toContain("```\nclass Location(object):\n    def getX(self):\n        return self.x\n```\n\nImmutable type");
+  });
+
+  test("PDF: small print at a page's foot goes from every page, near the text or not, its number first or last", async () => {
+    // The Dietary Guidelines for Americans turn it over on facing pages; on MIT 6.0002's slides it stood between two lines of code.
+    const page = (n: number): Drawn[] => [...dusk(4), [7, n % 2 ? `Page ${n} | The Guide to Tides | Boats` : `The Guide to Tides | Boats | Page ${n}`, { down: 300 }], [10, `The ${["red", "blue", "old", "new", "tall", "wide"][n - 1]} boat is in.`, { down: -11 }], [7, "3", { down: -300, x: 560 }]];
+    const { body } = await pdfToDoc(drawn([1, 2, 3, 4, 5, 6].map(page)));
+    expect(body).not.toContain("Guide to Tides");
+    expect(body.match(/^The \w+ boat is in\.$/gm)).toHaveLength(6);
+    expect(body).not.toMatch(/^3$/m); // the chapter's tab at the page's edge
+  });
+
+  test("PDF: a reference's small raised number, just outside its column, stays with it", async () => {
+    const ref = (n: number): Drawn[] => [[5, String(n), { down: 12, x: 66 }], [10, `Keeper, B. (20${n + 10}). How the boats were counted at dusk.`, { down: 3 }], [10, "Journal of Harbours, 24 (2), pages 8 to 12, with a table of tides."]];
+    const { body } = await pdfToDoc(drawn([[...dusk(3), ...[1, 2, 3, 4].flatMap(ref)]]));
+    for (const n of [1, 2, 3, 4]) expect(body).toMatch(new RegExp(`${n}\\S* Keeper, B\\. \\(20${n + 10}`));
+  });
+
+  test("PDF: words slanted by the page itself, in a font with no italic, stay in their sentence", async () => {
+    // Deans for Impact: "We expect to periodically revise The Science of Learning" lost the name, taken for a stamp turned up the margin.
+    const page: Drawn[] = [...dusk(3), [10, "The keepers come together every spring at the pier to revise"], [10, "The Science of Knots"], [10, "and to say what the winter taught."], ...dusk(3)];
+    const { body } = await pdfToDoc(strToU8(strFromU8(drawn([page, page, page, page])).replace(/72 ([\d.]+) Td \(The Science/g, "1 0 0.25 1 72 $1 Tm (The Science")));
+    expect(body.match(/to revise The Science of Knots and to say/g)).toHaveLength(4);
+  });
+
   test("PDF: names over the places they work, set a little larger than the text, are no headings", async () => {
     // An IES practice guide's panel: 19 of its names and universities were headings.
     const panel = ["Ada Bell", "Harbour School, Lisbon", "Tomas Reyes", "Institute of Tides, Lagos"].map((w, i): Drawn => [11, w, i % 2 ? {} : { font: "Helvetica-Bold" }]);
