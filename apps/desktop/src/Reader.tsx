@@ -37,7 +37,7 @@ import { inTextField, is, isLoose, label, useKeymap } from "./keys";
 import { more } from "./more";
 import { wayBack } from "./way-back";
 import { Comeback } from "./Comeback";
-import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
+import { COMEBACK_KEEP_MS, COMEBACK_READ_ON_CHARS, comebackDue } from "./comeback-due";
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
@@ -78,7 +78,7 @@ import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
 import { errorText, focusQuietly, inQuotes, kept, load, onLeave, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
-import { marginPlace, popupPlace, type Aim } from "./popup-place";
+import { GAP, marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
 import { addAudiobook, AUDIOBOOK_SLOT, audiobookBusy, audiobookChanged, pickAudiobook, useAudiobookChanged } from "./Audiobook";
 import type { Progress } from "./Toast";
@@ -2504,6 +2504,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const page = pageRef.current;
     if (!popup?.id || !page) return;
+    // Its first size is measured here, so its side is settled only after that.
+    let settled = false;
     const reposition = () => {
       const range = rangeOf(popup.id);
       // The text moved under the pointer: keep the side, centre on the passage again. A passage taller than the view
@@ -2511,8 +2513,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const { up, y } = aimRef.current;
       // Scrolled out of sight in the transcript's box, it leaves the popup by the edge it went under.
       if (!range || !inTalk(range.getBoundingClientRect(), range)) return;
-      const at = popupAt(range, { up, y: y === undefined ? y : y + page.getBoundingClientRect().top });
-      if (at) setPopup((cur) => (cur && sameId(cur.id, popup.id) ? { ...cur, ...at } : cur));
+      const top = page.getBoundingClientRect().top;
+      const keep = settled;
+      settled = true;
+      setPopup((cur) => {
+        if (!cur || !sameId(cur.id, popup.id)) return cur;
+        const at = popupAt(range, !keep ? { up, y: y === undefined ? y : y + top } : cur.below ? { up, y: cur.top + top - GAP, was: "below" } : { up, was: "above" });
+        return at ? { ...cur, ...at } : cur;
+      });
     };
     const obs = new ResizeObserver(reposition);
     obs.observe(page);
@@ -3458,6 +3466,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
       keepSpot(p.id, { scroll: el.scrollTop, place, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
       noteReached();
+      if (comeback && Math.abs(Number(load(`ore.stopped.${p.id}`)) - comeback.to) > COMEBACK_READ_ON_CHARS) endComeback();
     };
     scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
   };
@@ -3642,8 +3651,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const lines = !byId && !heading && el ? Array.from(el.querySelectorAll("p, li:not(:has(> p))")) : [];
       const line = lines[lineFor(lines.map((l) => l.textContent ?? ""), dec(id))];
       let to = byId ?? heading ?? line;
-      // A figure's caption shows under its picture (or pictures), not alone.
-      if (line && /^.{0,20}\bfig/i.test(line.textContent!)) for (let b; (b = blockBefore(to!)) && b.querySelector("img") && !b.textContent!.trim(); ) to = b;
+      // A figure's caption, or a table's saved as a picture, shows under its picture (or pictures), not alone.
+      if (line && /^.{0,20}\b(?:fig|table)/i.test(line.textContent!)) for (let b; (b = blockBefore(to!)) && b.querySelector("img") && !b.textContent!.trim(); ) to = b;
       if (to) {
         markPlace(hasPlace() && (to !== heading || lookedUp(heading!.textContent ?? "")));
         unfold(to);
@@ -3772,8 +3781,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     el.focus({ preventScroll: true });
   };
   // Not on the iPhone, whose AI runs on the Mac for now: Remind me could only fail there. Not over Back to current.
+  const endComeback = () => {
+    comebacks.delete(p.id);
+    if (!document.activeElement || document.activeElement === document.body || document.activeElement.closest(".comeback")) scrollRef.current?.focus({ preventScroll: true });
+    setComeback(null);
+  };
+  // He went off through the source: the way back takes its place.
+  useEffect(() => void (comeback && backTo && endComeback()), [backTo]); // eslint-disable-line react-hooks/exhaustive-deps
   const comebackShown = !!comeback && !PHONE && ready && !closedBook && !listen && !away;
-  const chipShown = !!backTo && !comebackShown && !closedBook && !listen && !words && !(PHONE && panelShown);
+  const chipShown = !!backTo && !closedBook && !listen && !words && !(PHONE && panelShown);
   // The toasts stand above the chip: told to them (Toast.tsx), who move only while a toast shows.
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("ore:way-back", { detail: chipShown }));
@@ -4486,7 +4502,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       fit={fit}
     />
   );
-  const suggested = doc.suggested_skill;
+  const lower = (name: string) => name.trim().toLowerCase();
+  // Not the skill it is in already: a course filed it, or he did, after the AI named one.
+  const suggested = doc.skills.some((s) => lower(p.skills.find((k) => k.id === s)?.name ?? s) === lower(doc.suggested_skill?.name ?? "")) ? undefined : doc.suggested_skill;
   /** Accept or dismiss the skill enrich suggested, with Undo: `ore suggested-skill undo` takes back just
    *  what the accept filed (and a skill it made), and the suggestion returns either way. */
   const suggestion = async (action: "accept" | "dismiss", undoable = true) => {
@@ -4865,16 +4883,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <button onClick={() => p.setFinishing(true)}>Finish</button>
             </div>
           )}
+          <div className="page-room" />
           {/* Back after a break (D408): where he stopped, asked at the foot of the text. */}
           {comebackShown && (
             <Comeback
               item={p.id}
               to={comeback.to}
-              onClose={() => {
-                comebacks.delete(p.id);
-                setComeback(null);
-                scrollRef.current?.focus({ preventScroll: true });
-              }}
+              onClose={endComeback}
             />
           )}
           {/* Back to where you were: in the scrolling text, so a wheel or a finger on it still scrolls the page. */}
@@ -5232,6 +5247,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}
           onCancel={() => {
             p.setFinishing(false);
+            // The iPhone's Finish leaves its quiz to the Mac (F738), which opens at the end he read to.
+            sendPlaces();
             scrollRef.current?.focus({ preventScroll: true });
           }}
           onDone={p.onDone}

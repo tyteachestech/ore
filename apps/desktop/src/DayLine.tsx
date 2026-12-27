@@ -225,14 +225,15 @@ export function AheadLine({ dues, colorOf, go }: { dues: { due: string; skill: s
   const end = Math.max(7, rows.at(-1)?.n ?? 0), last = new Date(Date.now() + end * DAY).toISOString();
   const days = [0, end], xs = [0, W];
   const ticks = ticksOf(days, xs, end);
-  // Exercises of one day stand under each other; past what the line has room for they share the lowest place.
+  // Exercises of one day stand under each other, closer once a day has more than a dozen: every one is there to count.
   const seen = new Map<number, number>();
   const dots = rows.map((r) => {
     const x = Math.round(dayX(r.n, days, xs)), k = [...seen].find(([at]) => Math.abs(at - x) < 7)?.[0] ?? x, row = seen.get(k) ?? 0;
     seen.set(k, row + 1);
-    return { x: k, row: Math.min(row, AHEAD_ROWS - 1), color: colorOf(r.skill) };
+    return { x: k, row, color: colorOf(r.skill) };
   });
   const low = dots.reduce((n, d) => Math.max(n, d.row), 0);
+  const pitch = Math.min(8, 96 / Math.max(1, low));
   const gap = Math.min(55, 900 / Math.max(1, dots.length));
   useEffect(() => {
     if (!go || still() || !svg.current) return;
@@ -246,13 +247,11 @@ export function AheadLine({ dues, colorOf, go }: { dues: { due: string; skill: s
   }, [go, wide]);
   return (
     <div ref={box} className="ahead" data-go={go || undefined}>
-      <svg ref={svg} className="day-line" width={wide} height={BASE + 16 + low * 8} viewBox={`-6 0 ${wide} ${BASE + 16 + low * 8}`} aria-hidden="true">
+      <svg ref={svg} className="day-line" width={wide} height={BASE + 16 + low * pitch} viewBox={`-6 0 ${wide} ${BASE + 16 + low * pitch}`} aria-hidden="true">
         <Ticks ticks={ticks} />
-        {dots.map((d, i) => <circle key={i} className="day-dot" data-color={d.color} cx={d.x} cy={BASE + 10 + d.row * 8} r={3} style={{ "--after": `${Math.round(i * gap)}ms` } as CSSProperties} />)}
+        {dots.map((d, i) => <circle key={i} className="day-dot" data-color={d.color} cx={d.x} cy={BASE + 10 + d.row * pitch} r={3} style={{ "--after": `${Math.round(i * gap)}ms` } as CSSProperties} />)}
       </svg>
       <div className="ahead-ends" aria-hidden="true"><span>Today</span><span>{dayName(last)}</span></div>
     </div>
   );
 }
-/** How many dots stand under one day before they share a place. */
-const AHEAD_ROWS = 6;

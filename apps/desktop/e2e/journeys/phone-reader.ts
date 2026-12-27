@@ -515,6 +515,25 @@ journey("phone: a double tap on a paragraph taller than the screen opens its pop
   });
 }, "phone");
 
+journey("phone: Question pressed on and off leaves the popup of a paragraph that fills the screen where it stands", async (page) => {
+  const words = "A time dependency of the effects of sleep on memory formation was found in many studies of recall. ".repeat(5).trim();
+  const { createItem } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as { createItem: (lib: { root: string }, d: object) => Promise<{ dir: string }> };
+  await phoneWith(page, async () => (await createItem({ root: PHONE_LIB }, { type: "article", title: "A full paragraph", body: `Before it.\n\nAnd one more line.\n\n${words}\n\n${"After it, more to read. ".repeat(60)}\n` })).dir, async () => {
+    await phoneSource(page, "A full paragraph");
+    await atRest(page.locator(".phone-full, .phone-shell"));
+    await doubleTap(page, 180, 500);
+    const popup = page.getByRole("dialog", { name: "Highlight" });
+    await popup.waitFor();
+    const tops: number[] = [];
+    for (let n = 0; n < 4; n++) {
+      await page.waitForTimeout(400);
+      tops.push(Math.round((await popup.boundingBox())!.y));
+      await tap(page, popup.getByRole("button", { name: /^Question/ }));
+    }
+    if (Math.max(...tops) - Math.min(...tops) > 60) throw new Error(`the popup's top as Question goes on and off: ${tops.join(", ")}`);
+  });
+}, "phone");
+
 journey("phone: a tap on a source's cut-off title shows all of it", async (page) => {
   // Found in the Simulator: the title stopped at four lines and nothing showed the rest (the Sources row cuts it too).
   await phoneSource(page, "A very long title about the neuroscience");
@@ -1200,6 +1219,8 @@ journey("phone: Finish holds the questions it has no key points for: the recall 
   // The phone asked them anyway: after an answer or "No idea" it said "Not checked here", with no key point or passage
   // to learn from (AI runs on the Mac, D78.3).
   await phoneSource(page, TESTING);
+  await page.locator(".phone-source .reader-scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await page.waitForTimeout(300);
   const finish = async () => {
     await tap(page, page.getByRole("button", { name: "Source actions" }));
     await tap(page, page.locator(".action-sheet button").filter({ hasText: /^Finish/ }));
@@ -1211,6 +1232,8 @@ journey("phone: Finish holds the questions it has no key points for: the recall 
   if (await page.getByText("Not checked here").count()) throw new Error("a question the phone can't check was asked");
   await tap(page, page.locator(".quiz-go"));
   await page.locator(".quiz-done").waitFor({ state: "detached" });
+  // The Mac asks the questions: it is told where he read to, though he is still in the source here (month rehearsal, maker M22).
+  await until("his place is in the library", () => page.evaluate(() => localStorage.getItem("ore.unsent") === "" && Object.keys(localStorage).some((k) => k.startsWith("ore.moved."))));
   // Still in To read: Finish is offered again (the Mac's asks the questions), and his recall is in the source note.
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await page.locator(".action-sheet button").filter({ hasText: /^Finish/ }).waitFor();

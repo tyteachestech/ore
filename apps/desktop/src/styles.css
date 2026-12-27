@@ -736,7 +736,9 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .reader-scroll { flex: 1; min-width: 0; height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: none; overflow-anchor: none; }
 /* A page that takes focus so keys and VoiceOver land on it (the note's page on the phone, Reader.tsx) is not a control: no ring round it (F925). */
 .reader-scroll:focus-visible, .mynotes-text:focus-visible { outline: none; }
-.page { position: relative; max-width: calc(var(--measure) + 64px); margin: 0 auto; padding: 28px 32px 40vh; }
+.page { position: relative; max-width: calc(var(--measure) + 64px); margin: 0 auto; padding: 28px 32px 0; }
+/* Room to read the last lines higher up: a box before what stands at the window's foot (.follow-down), which is so held there at the text's end too. */
+.page-room { height: 40vh; }
 /* The reader centres the reading column in its pane at every width, side panel open or not; the
    left padding (the video's timestamp gutter) hangs outside the centred column. Chapter recall
    markers go in the right margin when it has room, under their chapter otherwise (Margin.tsx). */
@@ -970,7 +972,7 @@ img.doc-thumb { cursor: zoom-in; }
    Sticky cells are drawn opaque, and their rules as shadows, since a collapsed border scrolls away under them. */
 .doc table { border-collapse: separate; border-spacing: 0; font-size: 0.92em; display: block; overflow: auto; max-height: 70vh; overscroll-behavior: auto; }
 .doc th, .doc td { border: 0; box-shadow: inset -1px -1px 0 var(--border); padding: 4px 8px; background: var(--bg); }
-.doc td.number { white-space: nowrap; }
+.doc :is(td.number, .dash) { white-space: nowrap; }
 /* In a table of many columns, which scrolls sideways anyway, a sentence was squeezed to a word a line. */
 .doc tr > :first-child:nth-last-child(n + 5) ~ .words, .doc tr > .words:first-child:nth-last-child(n + 5) { min-width: 22ch; }
 .doc tr > :first-child { box-shadow: inset 1px 0 0 var(--border), inset -1px -1px 0 var(--border); }
@@ -1333,6 +1335,7 @@ body.resizing iframe { pointer-events: none; }
 .comeback-try { display: flex; gap: 8px; }
 .comeback-try input { flex: 1; min-width: 0; height: 28px; padding: 0 10px; border-radius: 8px; border: 0; background: var(--bg); font-size: 13px; color: var(--text); }
 .comeback-try input:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.comeback .lookup-body { max-height: 40vh; }
 .comeback-said { margin: 0; font-size: 13px; color: var(--muted); }
 .phone .follow-down.for-comeback { bottom: calc(env(safe-area-inset-bottom, 0px) + 54px + var(--tools-lift)); }
 .phone .comeback-close { width: 44px; height: 44px; top: 0; right: 0; }
@@ -2576,8 +2579,8 @@ button.home-plan:hover { color: var(--text); }
 :root:not(.phone) .home-read { height: auto; min-height: 68px; padding-block: 6px; }
 :root:not(.phone) .home-read .title { white-space: normal; line-height: 1.4; }
 :root:not(.phone) .home-read .title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-/* A format icon leaves more room for the title, including beside rows with real covers. */
-:root:not(.phone) .home-read .thumb.none { width: 30px; height: 38px; background: none; outline: none; color: var(--muted); }
+/* A format icon keeps the picture's place, so every title starts in one column (D341, D447). */
+:root:not(.phone) .home-read .thumb.none { background: none; outline: none; color: var(--muted); }
 .home-read .thumb-at:has(.none) .thumb-line { height: 2px; background: none; overflow: hidden; border-radius: 2px; }
 :root:not(.phone) .home-read .thumb { width: 96px; height: 54px; }
 .home-read img.thumb[data-fit="top"] { object-position: top; }
@@ -2589,7 +2592,7 @@ button.home-plan:hover { color: var(--text); }
 /* One line: what doesn't fit wraps out of sight whole, from the end, so nothing is left as a stub of two letters. */
 :root:not(.phone) .home-meta { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; height: 20px; overflow: hidden; color: var(--faint); font-size: 12px; white-space: nowrap; }
 :root:not(.phone) .home-read:is(:hover, .sel) .home-meta { color: var(--muted); }
-:root:not(.phone) .home-meta > span { display: block; flex: none; width: auto; max-width: min(100%, 28ch); line-height: 20px; overflow: hidden; text-overflow: ellipsis; text-align: left; visibility: visible; }
+:root:not(.phone) .home-meta > span { display: block; flex: none; width: auto; max-width: min(100%, 40ch); line-height: 20px; overflow: hidden; text-overflow: ellipsis; text-align: left; visibility: visible; }
 /* The dot is placed, not typed before the words: in a name that runs right to left it went to the name's far side. */
 .home-meta > span + span { position: relative; padding-left: 15px; }
 .home-meta > span + span::before { content: "·"; position: absolute; left: 6px; }
@@ -2847,11 +2850,13 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .ahead .day-dot { opacity: 0; transform: translateY(-16px); transition: opacity var(--t-3) var(--ease-out) var(--after), transform var(--t-4) var(--ease-out) var(--after); }
 .ahead[data-go] .day-dot { opacity: 1; transform: none; }
 /* What became solid, a row for each skill: its gems are cut where they stand. */
+/* Review's own green is not a skill's: one without a colour is as grey here as on Home. */
+:is(.review, .review-pick) :is(.skill-icon, .pick-gems, .review-memory, .review-moment, .ahead .day-dot, .end-won li):not([data-color]) { --skill: initial; }
 .end-won { list-style: none; display: grid; gap: 4px; margin: 24px 0 0; padding: 0; }
-.end-won li { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
-.end-won-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.end-won li { display: flex; flex-wrap: wrap; /* its gems go under a name that needs the row */ align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
+.end-won-name { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .end-won-level { flex: none; color: color-mix(in srgb, var(--skill, var(--text)) var(--word), var(--text)); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.end-won-gems { flex: none; display: flex; align-items: center; gap: 4px; }
+.end-won-gems { flex: none; margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .end-won .end-won-more { min-height: 0; margin-top: 4px; color: var(--muted); font-size: 13px; }
 .end-won-gems > span { display: grid; }
 .end-won-gems b { margin-left: 4px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -4780,8 +4785,13 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-tabs button { padding: 0 12px; font-size: 13px; white-space: nowrap; }
 .mac .skill-tabs > span:first-child button { margin-right: 6px; }
 .skill-rail-toggle[aria-expanded="true"] { color: var(--text); }
-.mac .skill-col.side.skill-rail-lists .question-quote { padding-left: 9px; padding-right: 12px; }
-.mac .skill-col.side.skill-rail-lists .question:has(.q-lead) .question-quote { padding-right: 32px; }
+/* The ⋯ has a strip of its own at the right, never the words; a source that may answer has its dot over it. */
+.mac .skill-col.side.skill-rail-lists .question-quote { padding-left: 9px; padding-right: 32px; }
+.mac .skill-rail .question-actions { padding: 0; }
+.mac .skill-rail .question-actions .more { width: 24px; height: 24px; padding: 0; }
+.mac .skill-rail .question:has(.q-lead) { min-height: 50px; }
+.mac .skill-rail .question .q-lead { right: 6px; top: 4px; }
+.mac .skill-rail .question:has(.q-lead) .question-actions { top: 25px; right: 4px; translate: none; }
 .mac .skill-goal > span { display: inline; white-space: normal; text-wrap: pretty; }
 .skill-page.mac.solo { --cols: minmax(0, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
 .mac .skill-hero > .skill-head-main { grid-area: 1 / 1 / auto / -1; margin-left: 78px; min-width: 0; display: flex; align-items: flex-start; gap: 24px; }

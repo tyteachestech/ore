@@ -33,5 +33,7 @@ export class CarriedData {
 export const pdfData = {
   BinaryDataFactory: CarriedData,
   useWorkerFetch: false,
+  // pdf.js decodes JPEGs itself: WebKit's own decoder took the whole window down on a 600 dpi figure (clinician M5).
+  isImageDecoderSupported: false,
   wasmUrl: hasBunFiles || typeof document === "undefined" ? undefined : new URL("/pdf-decoders/", document.baseURI).href,
 };

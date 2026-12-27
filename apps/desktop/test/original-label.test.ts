@@ -26,6 +26,11 @@ test("a source with no address is named by its kept file", () => {
   expect(label()).toBe(null);
 });
 
+test("a pasted text has no original to open, so nothing stands where a page has its address (month rehearsal, maker M26)", () => {
+  expect(originalLabel({ type: "markdown", source_file: "/Users/t/Ore/items/a/source.md" } as Item)).toBe(null);
+  expect(originalLabel({ type: "markdown", url: "https://example.com/notes.md", source_file: "/Users/t/Ore/items/a/source.md" } as Item)).toBe("example.com");
+});
+
 // Codex UX sweep 10: a course lesson's player said Open on YouTube and opened the lesson's page.
 test("the player's Open on YouTube goes to the video, not the page that plays it", () => {
   expect(playerLink({ url: "https://academy.claude.com/courses/x/intro", video: "https://www.youtube.com/watch?v=JpGtOfSgR-c" })).toBe("https://www.youtube.com/watch?v=JpGtOfSgR-c");

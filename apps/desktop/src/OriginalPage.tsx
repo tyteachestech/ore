@@ -5,12 +5,17 @@ import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy, type RenderTas
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { Hint } from "./Hint";
 import { PHONE } from "./ore";
+import { load, save } from "./util";
 import { CaretLeft, CaretRight } from "./icons";
 import { Working } from "./Working";
 import { lines, passage, type Box } from "./original-match";
 import { pdfData } from "../../../packages/core/src/ingest/pdf-data";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
+
+/** The page being drawn. Still here when the tab opens: it took the window down, and opening the source again died on
+ *  it each time (month rehearsal, clinician M5). It is left undrawn until he turns to it himself. */
+const DRAWING = "ore.original-drawing";
 
 /** The Original tab (D202): the PDF's own page beside its text, as Preview draws it. `page` is the page being
  *  read, and the tab follows it; ‹ › look at another, until the reading moves to a new page. Loaded only when
@@ -68,6 +73,10 @@ export default function OriginalPage({ file, page, lit }: { file: string; page: 
   useEffect(() => {
     const c = canvas.current;
     if (!pdf || !c || !width) return;
+    const at = `${file}#${shown}`;
+    if (own === null && load(DRAWING) === at) return setBroken(shown);
+    save(DRAWING, at);
+    const settled = () => load(DRAWING) === at && save(DRAWING, "");
     let gone = false;
     let task: RenderTask | undefined;
     void pdf.getPage(shown).then((pg) => {
@@ -88,10 +97,11 @@ export default function OriginalPage({ file, page, lit }: { file: string; page: 
         setDrawn(shown);
         setBroken(null);
       });
-    }).catch(() => !gone && setBroken(shown));
+    }).catch(() => !gone && setBroken(shown)).finally(settled);
     return () => {
       gone = true;
       task?.cancel();
+      settled();
     };
   }, [pdf, shown, width, sharp]);
 

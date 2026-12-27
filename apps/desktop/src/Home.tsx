@@ -37,9 +37,8 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
 /** Home (D58): today's goal and what is due, the sources he is reading, and each skill's
  *  strength. Apple Fitness for the ring; Start review asks what to review (D80). */
-/** Continue reading: what he opened last first. This Mac's own list of what it opened (`recent`, the
- *  newest first) leads, then every source in reading by when the files say it was last opened (D110),
- *  so a fresh install or the other Mac doesn't fall back to title order. A lesson he opened stands for
+/** Continue reading: what he read last first, on either device: by when it was last opened (the files, D110, and
+ *  this device's `ore.opened`) or he last moved on in it (`ore.moved`, places.ts). A lesson he opened stands for
  *  its course (D79): the lesson to read next, once, even when the one he opened is done.
  *  What he added in the last week and hasn't opened joins it by when it was added (Tyler, 2026-11-13:
  *  "favor recently added in home", one list, newest on top), each above the first row older than it; the
@@ -54,27 +53,27 @@ const isNew = (i: Item, items: Item[], now: number) => {
   const lessons = lessonsOf(items, i.course.id);
   return lessons[0]!.id === i.id && lessons.every(unopened);
 };
-export function continueReading(items: Item[], recent: string[], now = Date.now(), order: "recent" | "unfinished-first" = "recent"): Item[] {
-  const newest = (a: Item, b: Item) => (touched(b) > touched(a) ? 1 : touched(b) < touched(a) ? -1 : 0);
+export function continueReading(items: Item[], now = Date.now(), order: "recent" | "unfinished-first" = "recent"): Item[] {
+  const lastRead = (i: Item) => [touched(i), load(`ore.opened.${i.id}`) ?? "", load(`ore.moved.${i.id}`) ?? ""].sort()[2]!;
+  const newest = (a: Item, b: Item) => lastRead(b).localeCompare(lastRead(a));
   // A lesson he has finished still stands for its course, whose next one it brings.
   const byTouch = items.filter((i) => i.status === "reading" || (i.course && i.opened_at)).sort(newest);
-  const list = reading(items, recent, byTouch);
+  const list = reading(items, byTouch);
   const fresh = items.filter((x) => isNew(x, items, now) && !list.includes(x)).sort(newest);
   if (order === "unfinished-first") return [...list, ...fresh];
   let from = 0;
   for (const i of fresh) {
-    const at = list.findIndex((x, n) => n >= from && touched(x) < touched(i));
+    const at = list.findIndex((x, n) => n >= from && lastRead(x) < lastRead(i));
     from = at < 0 ? list.length : at;
     list.splice(from++, 0, i);
   }
   return list;
 }
-function reading(items: Item[], recent: string[], byTouch: Item[]): Item[] {
+function reading(items: Item[], byTouch: Item[]): Item[] {
   return [
     ...new Set(
-      [...recent, ...byTouch.map((i) => i.id)].flatMap((id) => {
-        const i = items.find((x) => x.id === id);
-        const up = i?.course ? nextLesson(lessonsOf(items, i.course.id)) : i?.status === "reading" ? i : null;
+      byTouch.flatMap((i) => {
+        const up = i.course ? nextLesson(lessonsOf(items, i.course.id)) : i;
         return up ? [up] : [];
       }),
     ),
@@ -83,10 +82,10 @@ function reading(items: Item[], recent: string[], byTouch: Item[]): Item[] {
 
 /** How long is left of a source, from where he is in it: "6 min left", "1 h 12 min left"; one not opened yet says
  *  its whole length, "22 min". Read at 230 words a minute; a video or a talk is heard at about 150, the pace its
- *  transcript was spoken at. Nothing for a source with no text to count, or one he is at the end of. */
+ *  transcript was spoken at. At its end and not finished yet, that Finish waits. Nothing for a source with no text to count. */
 export function timeLeft(item: Pick<Item, "words" | "type" | "video">, at: number, fresh = false): string | null {
-  // At its end and not finished yet: nothing is left to say.
-  if (!item.words || at >= 0.98) return null;
+  if (!item.words) return null;
+  if (at >= 0.98) return "Ready to finish";
   const min = Math.max(1, Math.round((item.words * (1 - Math.min(1, Math.max(0, at)))) / (item.type === "youtube" || item.video ? 150 : 230)));
   const span = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
   return fresh ? span : `${span} left`;
@@ -127,7 +126,7 @@ export function EmptyStart({ onAdd, children }: { onAdd?: () => void; children: 
   );
 }
 
-export function Home({ onAdd, items, empty, skills, skillsLoading = false, recent, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, onRefile, onCreateSkill, onSettings, sourceMenu, onRename, onCopy, skillMenu, onRetry, notify, manyMenu, onDragSkill, onDropOnSkill}: {
+export function Home({ onAdd, items, empty, skills, skillsLoading = false, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, onRefile, onCreateSkill, onSettings, sourceMenu, onRename, onCopy, skillMenu, onRetry, notify, manyMenu, onDragSkill, onDropOnSkill}: {
   items: Item[];
   /** The library has no sources yet (loaded, not loading): Home says how to add the first. */
   empty?: boolean;
@@ -135,7 +134,6 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
   onAdd?: () => void;
   skills: Skill[];
   skillsLoading?: boolean;
-  recent: string[];
   /** Changes whenever Home should reload today's numbers (after a review). */
   reload: number;
   /** Review or a sheet is open over Home: its keys are theirs, even while focus is still on the page. */
@@ -284,7 +282,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
 
   // An archived skill's sources wait off Home too (D173).
   const now = Date.now();
-  const reading = continueReading(items, recent, now, PHONE ? "unfinished-first" : "recent").filter((i) => !archivedOnly(i.skills, skills)).slice(0, 5);
+  const reading = continueReading(items, now, PHONE ? "unfinished-first" : "recent").filter((i) => !archivedOnly(i.skills, skills)).slice(0, 5);
   const firstNew = PHONE ? reading.findIndex((i) => isNew(i, items, now)) : -1;
 
   // Continue reading rows pick as a source list's do (F9, Finder): ⌘-click adds or drops one, ⇧-click

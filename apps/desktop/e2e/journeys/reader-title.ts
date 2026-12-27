@@ -258,6 +258,20 @@ journey("byline: a suggested skill stands where the faint Skill would, and editi
     await page.getByLabel("Author").fill("Mark Manson and a second author");
     if ((await at()).chip - rest.chip < 40) throw new Error("the author field did not grow with a longer name");
     await page.keyboard.press("Escape");
+    // Filed under a skill of that name another way (its course's, a drag), it is suggested no more (month rehearsal, maker M1).
+    const named = (await ore("skills", "add", "personal development")) as { id: string };
+    try {
+      await ore("edit", made.id, "--skills", named.id);
+      await page.reload();
+      await openSource(page, "Values guide");
+      await head.locator(".chip:not(.suggested)", { hasText: "personal development" }).waitFor();
+      if (await chip.count()) throw new Error("the skill it is filed under is suggested beside it");
+    } finally {
+      await ore("edit", made.id, "--skills", "");
+      await ore("skills", "rm", named.id);
+    }
+    await page.reload();
+    await openSource(page, "Values guide");
     // Dismissed, the blank Skill is back, so a skill can still be picked.
     await chip.getByRole("button", { name: "Dismiss suggested skill Personal Development" }).click();
     await head.locator(".chips-blank").waitFor();

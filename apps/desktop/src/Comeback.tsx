@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Hint } from "./Hint";
 import { X } from "./icons";
+import { more } from "./more";
 import { ore, opt, type Recap } from "./ore";
 import { errorText } from "./util";
 import { Working } from "./Working";
@@ -75,7 +76,7 @@ export function Comeback({ item, to, onClose }: { item: string; /** The body off
                 <button className="qp-link" onClick={() => setTries((t) => t + 1)}>Retry</button>
               </p>
             ) : (
-              <p className="lookup-body">{recap}</p>
+              <p ref={more} className="lookup-body">{recap}</p>
             )}
           </>
         )}

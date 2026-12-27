@@ -2,7 +2,7 @@ import { ReadIcon, AskIcon, TryIcon, Archive, ArrowLeft, BookOpen, Check, ListBu
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
 import { ranked } from "./match";
-import { kindLabel } from "./filters";
+import { kindLabel, kindOf } from "./filters";
 import { HeadSearch } from "./HeadSearch";
 import { ImportanceIcon, levelOf } from "./importance";
 import { HeadTab, HeadTabs, toOpenTab } from "./HeadTabs";
@@ -1295,8 +1295,8 @@ function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: 
 }
 
 /** A source's line under Read next: where he is in it, and what it is. */
-export function readLine(i: Pick<Item, "status" | "type" | "author">): string {
-  return [i.status === "reading" ? "Reading" : "Not started", kindLabel(i.type), i.author].filter(Boolean).join(" · ");
+function readLine(i: Item): string {
+  return [i.status === "reading" ? "Reading" : "Not started", kindLabel(kindOf(i)), i.author].filter(Boolean).join(" · ");
 }
 
 /** The skill's strength as one quiet line at the foot of the side column (D440): its gems and the level. It opens what

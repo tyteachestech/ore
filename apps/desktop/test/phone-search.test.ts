@@ -45,6 +45,20 @@ test("an exact title comes before an earlier body match on the phone", () => {
   expect(index.search("spaced repetition", 1).map((h) => h.ref)).toEqual(["a"]);
 });
 
+test("opening a result doesn't put another of its source's matches first: the text leads, then what he marked in turn (month rehearsal, thinker M20)", () => {
+  const add = (kind: string, ref: string) => index.db.run("insert into fts (kind, ref, item, title, body) values (?, ?, 'mill', 'On Liberty', 'An infallible judge')", [kind, ref]);
+  add("item", "mill");
+  add("card", "k2");
+  add("card", "k1");
+  const refs = () => search("infallib").map((h) => h.ref);
+  const before = refs();
+  // Opened, the source is written, and its row in the index is made again.
+  index.db.run("delete from fts where ref = 'mill'");
+  add("item", "mill");
+  expect(refs()).toEqual(before);
+  expect(before).toEqual(["mill", "k1", "k2"]);
+});
+
 test("finds a word in a source's text, marked in its snippet", () => {
   const hits = search("cramming");
   expect(hits.map((h) => h.ref)).toEqual(["a"]);
