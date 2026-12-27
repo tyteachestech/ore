@@ -637,13 +637,14 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
   const [rehearsing, setRehearsing] = useState(false);
   const rehearse = hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse";
   // A write-up he left half-written opens with the page: behind "I did it" it looked lost (real-use round 16).
-  const [did, setDid] = useState(() => !mine && !!t.active && !!drafts.get(t.id)?.trim());
+  const [did, setDid] = useState(() => !mine && !!drafts.get(t.id)?.trim());
   // It became his while this page was open: the tool lands with a pop.
   const was = useRef(mine);
   const forged = mine && !was.current;
   useEffect(() => void (mine || (was.current = false)), [mine]);
   const actions: MenuAction[] = [
     ...(mine ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
+    ...(!mine && !t.active && !did ? [{ id: "did", label: "I did it", run: () => setDid(true) }] : []),
     ...(!mine && !did ? [{ id: "rehearse", label: rehearse, run: () => setRehearsing(true) }] : []),
     ...(t.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(t) }]),
     { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) },
