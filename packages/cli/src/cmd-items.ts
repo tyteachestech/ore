@@ -786,14 +786,14 @@ export const itemCommands: Record<string, Command> = {
   },
 
   place: {
-    usage: '<item id> --pos <0 to 1> --moved <time> [--at "<passage>"]   where he stopped in it on this device, so his other one opens it there (the app\'s; `ore ls --all` gives the latest of each)',
-    options: { pos: { type: "string" }, moved: { type: "string" }, at: { type: "string" } },
+    usage: '<item id> --pos <0 to 1> --moved <time> [--at "<passage>"] [--stopped <offset>] [--read <offset>]   where he stopped in it on this device, so his other one opens it there (the app\'s; `ore ls --all` gives the latest of each)',
+    options: { pos: { type: "string" }, moved: { type: "string" }, at: { type: "string" }, stopped: { type: "string" }, read: { type: "string" } },
     async run([ref], f) {
       const id = need(ref, "<item id>"), pos = Number(f.pos), moved = Date.parse(str(f.moved) ?? "");
       if (!(pos >= 0)) throw new Error("--pos takes a number from 0 to 1");
       if (Number.isNaN(moved)) throw new Error("--moved takes a time (ISO 8601)");
-      const at = str(f.at);
-      const saved = { id, at: new Date(moved).toISOString(), pos: Math.min(1, pos), ...(at && { place: at }) };
+      const at = str(f.at), stopped = f.stopped === undefined ? 0 : int(f.stopped, "stopped"), read = f.read === undefined ? 0 : int(f.read, "read");
+      const saved: Place = { id, at: new Date(moved).toISOString(), pos: Math.min(1, pos), ...(at && { place: at }), ...(stopped && { stopped }), ...(read && { read }) };
       await savePlace(openLibrary(), saved);
       return { data: saved, text: `${id}: ${Math.round(saved.pos * 100)}%` };
     },

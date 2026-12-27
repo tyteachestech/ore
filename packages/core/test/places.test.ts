@@ -1,5 +1,6 @@
 // Where he stopped in a source, shared by his Mac and iPhone (D-new-one-place).
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPlaces, savePlace } from "../src/places.ts";
@@ -43,6 +44,16 @@ test("a device keeps one line a source, its last hundred, and a damaged line cos
   expect(kept.slice(0, 2).map((p) => [p.id, p.pos])).toEqual([["new", 0.7], ["s7", 0.6]]);
   expect(kept.some((p) => p.id === "s0")).toBe(false);
   expect(readFileSync(file, "utf8").trim().split("\n").length).toBe(100);
+});
+
+test("a device's file that can't be read costs only its places", async () => {
+  const lib = await tempLibrary();
+  on("mac");
+  await savePlace(lib, { id: "book", at: at(1), pos: 0.2 });
+  const read = spyOn(fs, "readFileSync").mockImplementationOnce(() => { throw Object.assign(new Error("This file could not be read"), { code: "EBUSY" }); });
+  expect(readPlaces(lib)).toEqual([]);
+  read.mockRestore();
+  expect(readPlaces(lib).map((p) => p.id)).toEqual(["book"]);
 });
 
 test("two devices that share a name keep both their places when sync puts the file together", () => {

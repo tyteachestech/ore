@@ -41,7 +41,7 @@ import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
-import { keepSpot, PLACE_CAME, sendPlaces } from "./places";
+import { keepSpot, PLACE_CAME, sendPlaces, standAt, takePlaces, type Place } from "./places";
 import { bigger, keepPlace, placeAt, placeHeld, placeIn, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
@@ -76,7 +76,7 @@ import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from ".
 import { clock, MAX_RATE, MIN_RATE, Speed, useAudio, useYouTube, VideoPlayer, type Parts, type Player } from "./Video";
 import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
-import { errorText, focusQuietly, inQuotes, kept, load, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
+import { errorText, focusQuietly, inQuotes, kept, load, onLeave, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
 import { marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
@@ -1581,7 +1581,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const holdPlaced = useRef(() => {});
   const stopHold = useRef(() => {});
   useEffect(() => () => stopHold.current(), []);
-  const onPlaced = useCallback((hold: () => void) => void ((placed.current = placeKey), (holdPlaced.current = hold)), [placeKey]);
+  const onPlaced = useCallback((hold: () => void) => {
+    placed.current = placeKey;
+    holdPlaced.current = hold;
+    stand();
+  }, [placeKey]);
+  const stand = () => {
+    const el = scrollRef.current, text = el?.querySelector<HTMLElement>("article.doc");
+    if (el && text) standAt(p.id, el.scrollTop, placeAt(el, text));
+  };
   const onReady = useCallback((el: HTMLElement) => {
     docEl.current = el;
     idx.current = indexText(el);
@@ -1664,7 +1672,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const jumps = !!p.jumpTo && !(body !== undefined && citedRange(body, p.jumpTo) === null);
     // Not again when the page went there as it opened: he may have read on since.
     // Nor when he has moved while a long text was being drawn (a scroll, a jump): he is where he means to be.
-    if (y > 0 && placed.current !== placeKey && scrollRef.current.scrollTop < 1 && !(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
+    if (y > 0 && placed.current !== placeKey && scrollRef.current.scrollTop < 1) {
+      if (!(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
+      stand();
+    }
     // Opened on a passage (a search result, an exercise's quote): his own place is where the chip goes back to.
     way.current = wayBack(() => scrollRef.current?.clientHeight ?? 0);
     way.current.put(scrollRef.current.scrollTop, performance.now());
@@ -3460,33 +3471,42 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const flush = () => {
       if (scrollTimer.current) clearTimeout(scrollTimer.current), savePlace.current();
-      sendPlaces();
+      return sendPlaces();
     };
-    const hidden = () => document.visibilityState === "hidden" && flush();
-    addEventListener("pagehide", flush);
     // The Mac's window left for the iPhone: the place goes before he picks it up.
     addEventListener("blur", flush);
-    document.addEventListener("visibilitychange", hidden);
-    return () => (removeEventListener("pagehide", flush), removeEventListener("blur", flush), document.removeEventListener("visibilitychange", hidden));
+    const off = onLeave(flush);
+    return () => (off(), removeEventListener("blur", flush));
   }, []);
   // He read on in this source on his other device while it stood open here: the page goes there, with the way back
-  // offered. Not from under his hands (a scroll just made, a note being typed) nor from a passage he looks up.
-  const cameLate = useRef(false);
+  // offered. Not from under his hands (a scroll just made, a note being typed) nor from a passage he looks up: that
+  // place is taken as he leaves the source, unless he has moved here since.
+  const refused = useRef<Place | null>(null);
   useEffect(() => {
-    const go = () => {
+    const came = (e: Event) => {
+      const at = (e as CustomEvent<Place>).detail;
+      if (at.id !== p.id) return;
       const el = scrollRef.current, text = docEl.current;
-      cameLate.current = !text;
-      if (!el || !text || scrollTimer.current || way.current.looking || document.activeElement?.closest("input, textarea, [contenteditable=true]")) return;
-      const place = hasPlace() ? load(placeKey) : null;
+      if (!el || !text || scrollTimer.current || way.current.looking || document.activeElement?.closest("input, textarea, [contenteditable=true]")) {
+        refused.current = at;
+        return e.preventDefault();
+      }
+      refused.current = null;
       markPlace();
-      if (!place) el.scrollTop = 0;
-      else toPlace(el, text, place);
+      if (!at.place) el.scrollTop = 0;
+      else toPlace(el, text, at.place);
+      standAt(p.id, el.scrollTop, placeAt(el, text));
     };
-    if (ready && cameLate.current) go();
-    const came = (e: Event) => (e as CustomEvent<string>).detail === p.id && go();
     addEventListener(PLACE_CAME, came);
-    return () => removeEventListener(PLACE_CAME, came);
-  }, [ready, p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => {
+      removeEventListener(PLACE_CAME, came);
+      if (refused.current) takePlaces([refused.current]);
+    };
+  }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One that came while the text was still being drawn.
+  useEffect(() => {
+    if (ready && refused.current) takePlaces([refused.current]);
+  }, [ready]);
 
   // A press anywhere off the popup closes it and keeps the highlight (Notion, Readwise Reader): in the
   // margins beside the text and around the page too, not only on the page (whose press closes it below).

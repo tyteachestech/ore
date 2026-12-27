@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { deviceLog, readJsonl, readLog, writeAtomic } from "./fsutil.ts";
+import { deviceLog, logFiles, readJsonl, writeAtomic } from "./fsutil.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 
@@ -15,6 +15,9 @@ export interface Place {
   pos: number;
   /** The passage at the top of his view, as the app writes it (`placeAt`, reading.ts); none at the source's top. */
   place?: string;
+  /** Offsets in the text: where he stopped, for the question after a week away (D408), and how far he has read (D382). */
+  stopped?: number;
+  read?: number;
 }
 
 /** Sources kept per device, the latest moved first. For now: each save sends the whole file, and a device that has
@@ -32,12 +35,21 @@ function latest(places: Place[]): Place[] {
   return [...by.values()].sort((a, b) => b.at.localeCompare(a.at));
 }
 
+/** One device's file; one that can't be read now (still in iCloud, damaged) never holds up the source list. */
+function placesIn(file: string): Place[] {
+  try {
+    return readJsonl<Place>(file);
+  } catch {
+    return [];
+  }
+}
+
 /** His last place in each source, across his devices. */
-export const readPlaces = (lib: Library): Place[] => latest(readLog<Place>(log(lib)));
+export const readPlaces = (lib: Library): Place[] => latest(logFiles(log(lib)).flatMap(placesIn));
 
 export function savePlace(lib: Library, place: Place): Promise<void> {
   return withLock(paths.lock(lib), () => {
     const own = deviceLog(log(lib));
-    writeAtomic(own, latest([...readJsonl<Place>(own), place]).slice(0, KEPT).map((p) => JSON.stringify(p) + "\n").join(""));
+    writeAtomic(own, latest([...placesIn(own), place]).slice(0, KEPT).map((p) => JSON.stringify(p) + "\n").join(""));
   });
 }
