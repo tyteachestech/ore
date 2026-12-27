@@ -40,7 +40,8 @@ const unescape = (s: string) => s.replace(/&amp;/g, "&").replace(/&#38;/g, "&").
 export function pageImage(html: string, base: string): string | undefined {
   const body = html.search(/<body\b/i);
   const head = body > 0 ? html.slice(0, body) : html.slice(0, 200_000);
-  const metas = head.match(/<meta\b[^>]*>/gi) ?? [];
+  // PubMed Central's card is the library's own notice on every paper: no picture of this one.
+  const metas = (head.match(/<meta\b[^>]*>/gi) ?? []).filter((m) => !m.includes("/pmc-card-share."));
   const links = head.match(/<link\b[^>]*>/gi) ?? [];
   const meta = (key: string) => metas.find((m) => (attr(m, "property") ?? attr(m, "name"))?.toLowerCase() === key);
   const link = (rel: string) => links.find((l) => attr(l, "rel")?.toLowerCase().split(/\s+/).includes(rel));
