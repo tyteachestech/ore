@@ -6393,12 +6393,13 @@ describe("import coverage: PDF, deep import pass", () => {
     expect(odd.body).not.toMatch(/^#+ \d\.\d Part/m);
   });
 
+  // Encoding the full PNG can take over 5 s. Use CI's limit even when Bun resets the timeout after the first file.
   test("PDF: a detailed figure over 5 MB counts against the book budget", async () => {
     const doc = await pdfToDoc(new Uint8Array(readFileSync(file("large-figure.pdf"))));
     expect(doc.body).toContain("the river in flood");
     expect(images(doc.body)).toHaveLength(1);
     expect(doc.assets![0]!.data.length).toBeGreaterThan(5 * 1024 * 1024);
-  });
+  }, 20_000);
 
   // Ore kept a PDF's first 80 figures and marked where each later one was: Pro Git lost 109 of its 189 (F1569).
   // The count was never the cost; the bytes are, so a PDF keeps every figure until together they pass the size the
