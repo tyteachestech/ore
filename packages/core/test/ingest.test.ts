@@ -51,6 +51,12 @@ describe("ingest", () => {
     expect(read(blank + "\n\n00:04.000 --> 00:05.000\nMore.")).toBe("[00:00] First words. More.");
     expect(read(blank)).toBe("");
     expect(read(blank + "<c>&nbsp;</c>\n\nNOTE end\n")).toBe("");
+    for (const space of ["&#160;", "&#xA0;", "&#X0020;", "&#9;", "&thinsp;", "&#x200B;", "&rlm;", "\u200b"]) {
+      expect(read(blank + "<c>" + space + "</c>")).toBe("");
+    }
+    // An encoded letter or a word after the space still makes a complete last cue.
+    expect(read(blank + "&#x4E00;")).toContain("First words.");
+    expect(read(blank + "&#160;\nMore.")).toContain("More.");
   });
 
   test("VTT rolling captions → de-duplicated paragraphs with [mm:ss]", () => {

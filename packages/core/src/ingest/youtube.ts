@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sourceFile, type Item } from "../items.ts";
+import { decodeCharacterReferences } from "../text-map.ts";
 import { scriptLanguage } from "./language.ts";
 
 export interface YoutubeDoc {
@@ -73,11 +74,15 @@ function cues(vtt: string, source: "file" | "download" = "file"): Cue[] {
   }
   // After a pause YouTube starts a cue with a space before the next line of speech. A download
   // ending there can lose the whole rest of the talk. Allow spacers between cues, never as the last one.
-  if (source === "download" && !out.at(-1)?.lines.some(clean)) return [];
+  if (source === "download" && !out.at(-1)?.lines.some(visible)) return [];
   return out;
 }
 
 const clean = (raw: string) => decode(raw.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+
+// An encoded space (&#160;) or a direction mark can be all that arrived. Check what shows
+// without rewriting the saved caption text or changing the words used for playback.
+const visible = (line: string) => /[^\s\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(decodeCharacterReferences(clean(line)));
 
 export type Word = { t: number; w: string };
 
