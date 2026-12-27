@@ -305,9 +305,9 @@ function footnoteLists(document: Document) {
 
 /** One link around several marks (the Linus Pauling Institute's "(16, 17)", "(34-36)"; the BMJ's journals on PubMed Central,
  *  "1–5", "12 13") becomes a mark for each, set against its word, and the first entry's, which lead to the heading, lead to
- *  the entry. Only where every link into the list is one. An entry's number is its label where the marks go by those (a list
- *  may skip one: a range's mark for it leads to the note that says so), else its place. */
-function eachMark(links: Element[], items: Element[], head: Element | null, labels: number[]): Element[] {
+ *  the entry. Only where every link into the list is one. An entry's number is its own (`entryNumbers`) where the marks go by
+ *  those (a list may skip one: a range's mark for it leads to the note that says so), else its place. */
+function eachMark(links: Element[], items: Element[], head: Element | null, own: number[]): Element[] {
   const place = new Map([...(head?.querySelectorAll("a[name], a[id]") ?? [])].map((a) => [a.id || a.getAttribute("name")!, 0]));
   items.forEach((li, i) => {
     li.id ||= li.querySelector("a[name]")?.getAttribute("name") ?? `entry-${i + 1}`;
@@ -318,9 +318,9 @@ function eachMark(links: Element[], items: Element[], head: Element | null, labe
     const [from = 0, last = from] = run.split(/[–-]/).map(Number);
     return Array.from({ length: Math.max(0, Math.min(last, Math.max(...numbers)) - from + 1) }, (_, i) => from + i);
   });
-  let numbers = labels;
+  let numbers = own;
   const agree = () => links.every((a) => items[place.get(to(a))!]?.id !== to(a) || said(a)[0] === numbers[place.get(to(a))!]);
-  if (!labels.every(Boolean) || !agree()) numbers = items.map((_, i) => i + 1);
+  if (!agree()) numbers = items.map((_, i) => i + 1);
   if (!agree() || links.some((a) => items.some((li) => li.contains(a)))) return links;
   return links.flatMap((a) => {
     const run = said(a);
@@ -340,6 +340,13 @@ function eachMark(links: Element[], items: Element[], head: Element | null, labe
   });
 }
 
+/** A list's numbers: each entry's own where it goes on from the one before, a short gap allowed (a review on PubMed Central
+ *  has no 817; a year is none), else the next. */
+function entryNumbers(labels: number[], first: number): number[] {
+  let last = first - 1;
+  return labels.map((n) => (last = n > last && n <= last + 10 ? n : last + 1));
+}
+
 /** A paper's numbered references the reader half read: where marks ("[7]") lead to an empty link inside the entry (PLOS) it
  *  took them out of the text and kept only each entry's number, and where the text names some entries only inside a range
  *  ("7–12", PubMed Central) it dropped those, and the numbers after them moved. Every numbered link into the list names
@@ -351,19 +358,19 @@ function numberedReferences(document: Document) {
     const items = Array.from(list.children).filter((li) => li.tagName === "LI");
     const head = list.previousElementSibling;
     if (!/ref/.test(list.className) && !/^references$/i.test(head?.textContent?.trim() ?? "")) continue;
-    // The number each entry opens with, where it does.
-    const labels = items.map((li) => Number(li.textContent!.trim().startsWith(li.firstElementChild?.textContent?.trim() || " ") && li.firstElementChild!.textContent!.trim().match(/^(\d{1,4})\.$/)?.[1]));
-    links = eachMark(links, items, head, labels);
+    // The number each entry opens with or is given. One that has none among others that do has the one a mark that leads there says.
+    const label = (li: Element) => Number(li.textContent!.trim().startsWith(li.firstElementChild?.textContent?.trim() || " ") && li.firstElementChild!.textContent!.trim().match(/^(\d{1,4})\.$/)?.[1]);
+    const labels = items.map((li) => label(li) || Number(li.getAttribute("value")));
+    if (labels.some(Boolean)) items.forEach((li, i) => (labels[i] ||= Number(links.find((a) => li.id && a.getAttribute("href") === `#${li.id}`)?.textContent!.match(/\d{1,4}/)?.[0])));
+    const first = Number(list.getAttribute("start")) || labels[0]!;
+    links = eachMark(links, items, head, entryNumbers(labels, first || 1));
     const entry = new Map(items.flatMap((li, i) => [li, ...li.querySelectorAll("a[id]")].map((e): [string, number] => [`#${e.id}`, i])));
     const marks = links.filter((a) => entry.has(a.getAttribute("href")!));
     const said = (a: Element) => Number(a.textContent!.trim().match(/^\[?(\d{1,4})\]?$/)?.[1]);
     if (!marks.length || !marks.every(said) || links.some((a) => list.contains(a))) continue;
-    // That number is its own where it goes on from the one before, a short gap allowed (a review on
-    // PubMed Central has no 817): a year is none. Where the text's numbers are not these, an entry's is its place.
+    // Where the text's numbers are not the entries' own, an entry's is its place.
     // A list that goes on from another starts past 1: it says so, or its first entry and the mark that leads there do.
-    const first = Number(list.getAttribute("start")) || labels[0]!;
-    let last = marks.some((a) => entry.get(a.getAttribute("href")!) === 0 && said(a) === first) ? first - 1 : 0;
-    let numbers = labels.map((n) => (last = n > last && n <= last + 10 ? n : last + 1));
+    let numbers = entryNumbers(labels, marks.some((a) => entry.get(a.getAttribute("href")!) === 0 && said(a) === first) ? first : 1);
     if (marks.some((a) => said(a) !== numbers[entry.get(a.getAttribute("href")!)!])) numbers = items.map((_, i) => i + 1);
     for (const a of marks) {
       a.classList.add("footnote-anchor");
@@ -375,7 +382,7 @@ function numberedReferences(document: Document) {
     const notes = document.createElement("ol");
     items.forEach((li, i) => {
       // Its number, which the note has.
-      if (labels[i] === numbers[i]) li.firstElementChild!.remove();
+      if (label(li) === numbers[i]) li.firstElementChild!.remove();
       while (notes.children.length + 1 < numbers[i]!) notes.appendChild(Object.assign(document.createElement("li"), { id: `reference-${notes.children.length + 1}`, textContent: "Not in the page’s list." }));
       li.id = ids.get(numbers[i]!) ?? `reference-${numbers[i]}`;
       notes.appendChild(li);
@@ -1371,7 +1378,9 @@ const noteBoxes = (md: string) =>
 /** The title again as the first heading (an `<h2>`, or an `<h1>` under a note box) or a plain line of its own: the source already says it. */
 const titleOnce = (md: string, title: string) => {
   const words = (t: string) => t.replace(/\]\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
-  return md.replace(/^((?:>[^\n]*\n|\n)*)(?:#{1,6} |(?=[^\n|[\]`<*]+\n\n)(?![-+] ))([^\n]+)\n+/, (all, over: string, head: string) => (words(head) && words(head) === words(title) ? over : all));
+  // A plain line only where it says the title to the letter: "x - y" under "x + y" is the text's.
+  const line = (t: string) => t.replace(/\\(?=[^\p{L}\p{N}\s])/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
+  return md.replace(/^((?:>[^\n]*\n|\n)*)(#{1,6} |(?=[^\n|[\]`<*$]+\n\n)(?![-+] ))([^\n]+)\n+/, (all, over: string, mark: string, head: string) => (words(head) && (mark ? words(head) === words(title) : line(head) === line(title)) ? over : all));
 };
 /** The speaker's name as a heading over the title's (Hamming's talk): the author, when the text says it is "by" them. */
 const nameOverTitle = (md: string, title: string) => {

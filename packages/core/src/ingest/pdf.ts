@@ -462,7 +462,9 @@ function dropRunning(pages: Line[][], body: number, typical: number, deck = fals
   };
   const candidates = pages.map((p) => {
     const ends = edge(p);
-    return new Set(p.filter((l) => !isBlock(l.text) && (same(l).length >= 3 || number.test(same(l))) && (l.size === 0 || ends.has(l))));
+    // A short number is one only beside the "Page 4 of" it ends: any other is the text's ("50" crews on every page's plan).
+    const total = (l: Line) => number.test(same(l)) && p.some((o) => /\bpage \d+ of$/i.test(same(o)) && Math.abs(o.y - l.y) <= typical * 1.5 && l.x >= o.x);
+    return new Set(p.filter((l) => !isBlock(l.text) && (same(l).length >= 3 || total(l)) && (l.size === 0 || ends.has(l))));
   });
   const onPages = count(candidates.flatMap((c) => [...new Set([...c].map(same))]));
   const stamp = (l: Line, n: number) => pages.length >= 4 && candidates[n]!.has(l) && (onPages.get(same(l)) ?? 0) >= Math.max(4, pages.length * 0.6);
@@ -948,13 +950,16 @@ function bodySize(pages: Item[][], least = 30): number {
       else runs.push({ n: i.str.trim().length, last: i });
     }
     const all = runs.reduce((n, r) => n + r.n, 0);
-    every += all;
+    // A table's cells, three or more on a line, say nothing of how long the text's lines are.
+    const row = new Map<number, number>();
+    for (const { last } of runs) row.set(Math.round(last.y), (row.get(Math.round(last.y)) ?? 0) + 1);
+    every += runs.reduce((n, r) => (r.n < least && row.get(Math.round(r.last.y))! >= 3 ? n : n + r.n), 0);
     for (const { n, last } of runs.filter((r) => r.n >= least)) {
       whole += n;
       share.set(last.size, (share.get(last.size) ?? 0) + n / Math.max(all, 1000));
     }
   }
-  return whole * 2 < every ? bodySize(pages, 0) : ([...share].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
+  return least && (!whole || whole * 2 < every) ? bodySize(pages, 0) : ([...share].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
 }
 
 /** A chapter opener's label above its name ("CHAPTER 1" over "INTRODUCTION"). */

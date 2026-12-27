@@ -50,8 +50,11 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
   }
 
   const current = linesOf(t);
-  // A line typed back to what it was is the plan's own again.
-  const edit = Object.fromEntries(Object.entries(draft.edit).filter(([key, v]) => v !== original[key as keyof Plan])) as Partial<Plan>;
+  // A line typed back to what it was is the plan's own again; a space at its end is his typing, until the plan's own words change.
+  const edit = Object.fromEntries(fields.flatMap((key) => {
+    const v = draft.edit[key], was = original[key];
+    return v === undefined || v === was || (v.trim() === was?.trim() && current[key] !== was) ? [] : [[key, v]];
+  })) as Partial<Plan>;
   const plan = { ...current, ...edit };
   const changed = fields.filter((key) => key in edit && plan[key].trim() !== original[key]?.trim());
   // Only a line he typed in here can clash: any other is shown as the plan has it now.

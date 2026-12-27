@@ -103,7 +103,7 @@ export default function OriginalPage({ file, page, lit }: { file: string; page: 
       task?.cancel();
       settled();
     };
-  }, [pdf, shown, width, sharp]);
+  }, [pdf, shown, width, sharp, own === null]); // Try again asks for the same page by hand
 
   useEffect(() => {
     setBars([]);
@@ -129,7 +129,7 @@ export default function OriginalPage({ file, page, lit }: { file: string; page: 
   const sheet = (
     <div className="original-page">
       <canvas ref={canvas} role="img" aria-label={`Page ${shown} of the original`} hidden={broken === shown} />
-      {broken === shown && <p className="loading">{PHONE ? "This page can’t be shown here. Its text is in the source." : "This page can’t be shown here. Open the original from ⋯ to see it."}</p>}
+      {broken === shown && <p className="loading">{PHONE ? "This page can’t be shown here. Its text is in the source." : "This page can’t be shown here. Open the original from ⋯ to see it."}{own === null && <> <button className="settings-btn" onClick={() => setOwn(shown)}>Try again</button></>}</p>}
       {bars.map((b, i) => <i key={i} ref={i ? undefined : first} className="original-lit" style={{ left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, height: `${b.height}%` }} />)}
     </div>
   );

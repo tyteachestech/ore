@@ -33,13 +33,19 @@ export function embeddedVideo(html: string): string | undefined {
 /** The page's own captions of the video it plays (the `<track>` in MIT OpenCourseWare's player for it, never another
  *  player's), for when the video's site won't give its. */
 async function pageCaptions(html: string, page: string, video: string): Promise<YoutubeDoc | undefined> {
-  const player = html.match(/<video\b[\s\S]*?<\/video>/gi)?.find((v) => v.includes(youtubeId(video)!));
-  const src = player?.match(/<track\b(?=[^>]*\bkind=["']?captions)[^>]*\bsrc=["']([^"']+)["']/i)?.[1];
-  const at = src && URL.parse(src.replaceAll("&amp;", "&"), page);
-  if (!at || !/^https?:$/.test(at.protocol)) return undefined;
-  const res = await fetch(at.href).catch(() => null);
-  const vtt = res?.ok ? await res.text() : "";
-  return /^\uFEFF?WEBVTT/.test(vtt) ? { title: "", url: video, vtt, body: vttToBody(vtt) } : undefined;
+  const player = html.match(/<(video(?:-js)?)(?=[\s>])[\s\S]*?<\/\1\s*>/gi)?.find((v) => v.includes(youtubeId(video)!));
+  // English first, then the one the player starts with.
+  const rank = (t: string) => (/\bsrclang=["']?en/i.test(t) ? 0 : /\sdefault\b/i.test(t) ? 1 : 2);
+  const tracks = (player?.match(/<track\b[^>]*>/gi) ?? []).filter((t) => /\bkind=["']?captions/i.test(t)).sort((a, b) => rank(a) - rank(b));
+  for (const t of tracks) {
+    const at = URL.parse(t.match(/\bsrc=["']([^"']+)["']/i)?.[1]?.replaceAll("&amp;", "&") ?? "", page);
+    if (!at || !/^https?:$/.test(at.protocol)) continue;
+    const res = await fetch(at.href).catch(() => null);
+    const vtt = res?.ok ? await res.text() : "";
+    const body = /^\uFEFF?WEBVTT/.test(vtt) ? vttToBody(vtt) : "";
+    if (body.trim()) return { title: "", url: video, vtt, body };
+  }
+  return undefined;
 }
 
 /** The page's text without a first line that only repeats its title (a lesson page's heading). */

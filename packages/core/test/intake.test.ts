@@ -1065,6 +1065,14 @@ describe("import coverage: web pages", () => {
     const lone = (await htmlToDoc(page.replace(/<p>.*<\/p><\/section>/s, `<p>${words} Rest takes months.${mark(1, "1–3")} ${words}</p></section>`).replace(/<li id="R1">.*<\/li>/s, list.map(([n, who]) => `<li id="R${n}"> <span class="label">${n}.</span><cite>${who} M. Harbours.</cite></li>`).join("")), "https://pmc.ncbi.nlm.nih.gov/articles/PMC4/")).markdown;
     expect(lone).toContain("\n[^3]: Not in the page’s list.\n");
     expect(lone).toContain("\n[^4]: Quill M. Harbours.");
+    // One entry without its label, one whose number only the list item gives, one only the mark that leads there says.
+    for (const li of [(n: number, who: string) => `<li id="R${n}">${n === 2 ? "" : `<span class="label">${n}.</span>`}<cite>${who} M. Harbours.</cite></li>`,
+      (n: number, who: string) => `<li id="R${n}" value="${n}"><cite>${who} M. Harbours.</cite></li>`,
+      (n: number, who: string) => `<li id="R${n}">${n === 4 ? "" : `<span class="label">${n}.</span>`}<cite>${who} M. Harbours.</cite></li>`]) {
+      const mixed = (await htmlToDoc(page.replace(/<p>.*<\/p><\/section>/s, `<p>${words} Rest takes months.${mark(1, "1–3")} ${words}</p><p>Most were small.${mark(4, "4 5")} ${words}</p></section>`).replace(/<li id="R1">.*<\/li>/s, list.map(([n, who]) => li(n, who)).join("")), "https://pmc.ncbi.nlm.nih.gov/articles/PMC5/")).markdown;
+      expect(mixed).toContain("\n[^3]: Not in the page’s list.\n");
+      for (const [n, who] of list) expect(mixed).toContain(`\n[^${n}]: ${who} M. Harbours.`);
+    }
   });
 
   test("an arXiv paper's own commands read as the letters the page shows, and a figure it calls 1 by 1 is a figure", async () => {
@@ -1157,6 +1165,8 @@ describe("import coverage: web pages", () => {
     expect(d.markdown.match(/^Type in ten minutes$/gm)).toHaveLength(1);
     // A table's header row that says the title is no such line.
     const table = "<table><thead><tr><th>Type in ten minutes</th></tr></thead><tbody><tr><td>Set the size</td></tr><tr><td>Set the lines</td></tr></tbody></table>";
+    // Nor is one whose signs differ.
+    expect((await htmlToDoc(`<html><head><title>x + y</title></head><body><main><p>x - y</p>${text}${text}</main></body></html>`, "https://example.org/sum")).markdown).toMatch(/^x \\?- y\n/);
     expect((await htmlToDoc(`<html><head><title>Type in ten minutes</title></head><body><main>${table}${text}${text}</main></body></html>`, "https://example.org/ten")).markdown).toStartWith("| Type in ten minutes |\n");
   });
 
@@ -1207,6 +1217,18 @@ describe("import coverage: web pages", () => {
       const other = `<video src="/tour.mp4"><track kind="captions" src="/courses/kites/lines.vtt"></video>`;
       serve({ [link]: { body: html.replace(/<video.*<\/video>/, other), type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": { body: "WEBVTT\n\n00:00:19.220 --> 00:00:23.840\nA line sags before it pulls.\n", type: "text/vtt" } });
       expect((await addSource(await tempLibrary(), link)).body).not.toContain("A line sags before it pulls.");
+      // The page's own player, in a tag of its own name, without captions: the tour's are still not its.
+      const lines = "https://ocw.mit.edu/courses/kites/lines.vtt", vtt = (words: string) => ({ body: `WEBVTT\n\n${words && `00:00:19.220 --> 00:00:23.840\n${words}\n`}`, type: "text/vtt" });
+      const player = `<video-js data-setup='{"sources": [{"src": "https://www.youtube.com/embed/oreKiteLine"}]}'></video-js>`;
+      serve({ [link]: { body: html.replace(/<video.*<\/video>/, player + other), type: HTML }, [lines]: vtt("A line sags before it pulls.") });
+      expect((await addSource(await tempLibrary(), link)).body).not.toContain("A line sags before it pulls.");
+      // Of several tracks, the English one, or the first that says anything.
+      const tracks = (langs: string[]) => html.replace(/<track.*?>/, langs.map((l) => `<track kind="captions" src="/courses/kites/${l}.vtt" srclang="${l}">`).join(""));
+      const said = { "https://ocw.mit.edu/courses/kites/es.vtt": vtt("La cuerda cede."), "https://ocw.mit.edu/courses/kites/en.vtt": vtt("A line sags."), "https://ocw.mit.edu/courses/kites/fr.vtt": vtt("") };
+      serve({ [link]: { body: tracks(["es", "en"]), type: HTML }, ...said });
+      expect((await addSource(await tempLibrary(), link)).body).toContain("[00:19] A line sags.");
+      serve({ [link]: { body: tracks(["fr", "es"]), type: HTML }, ...said });
+      expect((await addSource(await tempLibrary(), link)).body).toContain("[00:19] La cuerda cede.");
     } finally {
       process.env.PATH = path;
     }
@@ -2197,20 +2219,21 @@ describe("import coverage: junk is refused with the next step", () => {
 
 /** One line of a drawn PDF: its size, its words, and how far it starts below the line before (a line's step unless
  *  given), from what x, in which font. */
-type Drawn = [size: number, words: string, at?: { down?: number; x?: number; font?: "Helvetica" | "Helvetica-Bold" | "Wingdings" | "CMSY10" | "CMMI10" | "Times-Roman" | "Wingdings-Regular" | "Courier" | "Unnamed" | "Cambria" | "SymbolMT" | "Cambria-Roman"; picture?: [number, number] }];
+type Drawn = [size: number, words: string, at?: { down?: number; x?: number; font?: "Helvetica" | "Helvetica-Bold" | "Wingdings" | "CMSY10" | "CMMI10" | "Times-Roman" | "Wingdings-Regular" | "Courier" | "Unnamed" | "Cambria" | "SymbolMT" | "Cambria-Roman" | "Cambria-Hebrew"; picture?: [number, number] }];
 const CAMBRIA: [string, string][] = [["(", "123A"], [")", "123B"], ["=", "0D4C"], ["-", "0D46"], ["+", "0D45"], ["<", "0D4F"], ["2", "0B36"], ["i", "0BDC"], ["#", "137E"]];
 /** A PDF of these lines, a list for each page, from the top down. A `down` of 0 is on the line before. `outline`: each
  *  page's entry in its bookmarks, or any page's (counted from 1). `sideways`: stored on their side and shown upright.
  *  `picture`: one of this width and height in the words' place, its foot on their line. */
 function drawn(pages: Drawn[][], info: Record<string, string> = {}, outline: (string | [string, number])[] = [], sideways = false): Uint8Array {
-  const fonts = ["Helvetica", "Helvetica-Bold", "Wingdings", "CMSY10", "CMMI10", "Times-Roman", "Wingdings-Regular", "Courier", "Unnamed", "Cambria", "SymbolMT", "Cambria-Roman"];
+  const fonts = ["Helvetica", "Helvetica-Bold", "Wingdings", "CMSY10", "CMMI10", "Times-Roman", "Wingdings-Regular", "Courier", "Unnamed", "Cambria", "SymbolMT", "Cambria-Roman", "Cambria-Hebrew"];
   const own = (f: string) => ["CMSY10", "CMMI10", "Wingdings-Regular", "Unnamed", "SymbolMT", "Cambria-Roman"].includes(f);
-  // Word's formula font, whose signs and small letters only their glyphs' numbers name.
-  const byGlyph = (words: string) => `<${[...words].map((c) => (CAMBRIA.find(([k]) => k === c)?.[1] ?? c.charCodeAt(0).toString(16)).padStart(4, "0")).join("")}>`;
-  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + fonts.length + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`, ...fonts.map((f) => f === "Cambria" ? "<< /Type /Font /Subtype /Type0 /BaseFont /Cambria /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Cambria /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 500 >>] >>" : `<< /Type /Font /Subtype /Type1 /BaseFont /${f} ${own(f) ? `/ToUnicode ${3 + fonts.length + pages.length * 2 + (/^[WS]/.test(f) ? 1 : f === "Cambria-Roman" ? 2 : 0)} 0 R` : "/Encoding /WinAnsiEncoding"} >>`)];
+  // Word's formula font: its table names the letters (each glyph's number is 256 past its character), and nothing names its signs
+  // and small letters. The same font's Hebrew, whose glyphs have their characters' numbers, as its table says.
+  const byGlyph = (words: string, hebrew = false) => `<${[...words].map((c) => hebrew ? (c.charCodeAt(0) + 0x570).toString(16) : CAMBRIA.find(([k]) => k === c)?.[1] ?? (c.charCodeAt(0) + 0x100).toString(16)).map((c) => c.padStart(4, "0")).join("")}>`;
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + fonts.length + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`, ...fonts.map((f) => f === "Cambria" || f === "Cambria-Hebrew" ? `<< /Type /Font /Subtype /Type0 /BaseFont /${f} /ToUnicode ${3 + fonts.length + pages.length * 2 + (f === "Cambria" ? 3 : 4)} 0 R /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Cambria /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 500 >>] >>` : `<< /Type /Font /Subtype /Type1 /BaseFont /${f} ${own(f) ? `/ToUnicode ${3 + fonts.length + pages.length * 2 + (/^[WS]/.test(f) ? 1 : f === "Cambria-Roman" ? 2 : 0)} 0 R` : "/Encoding /WinAnsiEncoding"} >>`)];
   for (const lines of pages) {
     let y = 740;
-    const text = (sideways ? "0 1 -1 0 792 0 cm\n" : "") + lines.map(([size, words, { down = size * 1.2, x = 72, font = "Helvetica", picture } = {}]) => picture ? `q ${picture[0]} 0 0 ${picture[1]} ${x} ${(y -= down)} cm BI /W 1 /H 1 /CS /G /BPC 8 ID ${words[0]} EI Q` : `BT /F${fonts.indexOf(font) + 1} ${size} Tf ${x} ${(y -= down)} Td ${font === "Cambria" ? byGlyph(words) : `(${words.replace(/[()\\]/g, "\\$&").replace(/[^ -~]/g, (c) => `\\${c.charCodeAt(0).toString(8).padStart(3, "0")}`)})`} Tj ET`).join("\n");
+    const text = (sideways ? "0 1 -1 0 792 0 cm\n" : "") + lines.map(([size, words, { down = size * 1.2, x = 72, font = "Helvetica", picture } = {}]) => picture ? `q ${picture[0]} 0 0 ${picture[1]} ${x} ${(y -= down)} cm BI /W 1 /H 1 /CS /G /BPC 8 ID ${words[0]} EI Q` : `BT /F${fonts.indexOf(font) + 1} ${size} Tf ${x} ${(y -= down)} Td ${font === "Cambria" || font === "Cambria-Hebrew" ? byGlyph(words, font === "Cambria-Hebrew") : `(${words.replace(/[()\\]/g, "\\$&").replace(/[^ -~]/g, (c) => `\\${c.charCodeAt(0).toString(8).padStart(3, "0")}`)})`} Tj ET`).join("\n");
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${sideways ? "792 612] /Rotate 90" : "612 792]"} /Resources << /Font << ${fonts.map((_, i) => `/F${i + 1} ${i + 3} 0 R`).join(" ")} >> >> /Contents ${objects.length + 2} 0 R >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
   }
   // TeX's symbol fonts, as its older PDFs name their minus sign (character 0), and a letter their own table can't name ("0" here).
@@ -2219,7 +2242,8 @@ function drawn(pages: Drawn[][], info: Record<string, string> = {}, outline: (st
   const marks = "/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <00> <FF> <F000> endbfrange endcmap end";
   // The same family's text face, whose own table names its Hebrew.
   const hebrew = marks.replace("<F000>", "<0570>");
-  for (const table of [cmap, marks, hebrew]) objects.push(`<< /Length ${table.length} >>\nstream\n${table}\nendstream`);
+  const wide = (from: string, to: string, as: string) => `/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <0000> <FFFF> endcodespacerange 1 beginbfrange <${from}> <${to}> <${as}> endbfrange endcmap end`;
+  for (const table of [cmap, marks, hebrew, wide("0120", "017E", "0020"), wide("0500", "05FF", "0500")]) objects.push(`<< /Length ${table.length} >>\nstream\n${table}\nendstream`);
   if (outline.length) {
     const top = objects.length + 1;
     objects[0] = `<< /Type /Catalog /Pages 2 0 R /Outlines ${top} 0 R >>`;
@@ -2586,6 +2610,8 @@ describe("import coverage: files", () => {
     expect(body).toMatch(/The gap is ?\(1 − a\) = 0 \+ b < \ufffd ?and the spread is ?τ/);
     // Text set in Cambria whose letters the file names rightly stays as it is.
     const hebrew = await pdfToDoc(drawn([[...dusk(3), [10, "mely", { font: "Cambria-Roman", down: 40 }], ...dusk(3)]]));
+    const own = await pdfToDoc(drawn([[...dusk(3), [10, "mely", { font: "Cambria-Hebrew", down: 40 }], ...dusk(3)]]));
+    expect(own.body).toContain([..."ylem"].map((c) => String.fromCharCode(0x570 + c.charCodeAt(0))).join(""));
     expect(hebrew.body).toContain([..."ylem"].map((c) => String.fromCharCode(0x570 + c.charCodeAt(0))).join(""));
   });
 
@@ -2607,13 +2633,16 @@ describe("import coverage: files", () => {
   test("PDF: a review that is half small tables is read by its text's size: the box in the margin, the running head, the sections", async () => {
     const text = (n: number, first = 12): Drawn[] => Array.from({ length: n }, (_, i): Drawn => [10, i ? "and writes the number on the board by the door, where all can read it," : "The keeper counts the boats at dusk, when the last of them is in,", { x: 167, down: i ? 12 : first }]);
     const box = ["Citation: Bell, A.; Reyes, T.", "What a tide table leaves out.", "Licensee Harbour School, Lisbon."].map((words, i): Drawn => [7, words, { x: 36, down: i ? 12 : 100 }]);
-    const cells = Array.from({ length: 60 }, (_, i): Drawn => [8, `Crew ${i}, night ${i % 7}`, { x: 72 + (i % 5) * 95, down: i % 5 ? 0 : i ? 13 : 40 }]);
+    // Its tables hold more letters than its text, or fewer.
+    for (const [rows, lines] of [[48, 20], [12, 45]] as const) {
+    const cells = Array.from({ length: rows * 5 }, (_, i): Drawn => [8, `Crew ${i}, night ${i % 7}`, { x: 72 + (i % 5) * 95, down: i % 5 ? 0 : i ? 13 : 40 }]);
     const head = (n: number): Drawn[] => [[8, "J. Tide. Res. 2021, 10, 3836", { x: 36 }], [8, `${n} of 9`, { x: 440, down: 0 }]];
     const { body } = await pdfToDoc(drawn([[[18, "What a tide table leaves out", { x: 36 }], [10, "Ada Bell, Tomas Reyes and the crews of the coast", { x: 36, down: 20 }], ...box, ...Array.from({ length: 9 }, (_, i): Drawn => [8, `${i + 1} Harbour School, Quay Street, 1000 Lisbon, and every crew of the coast`, { x: 167, down: i ? 14 : -100 }]), ...text(3)],
-      [...head(2), ...text(45, 40)], [...head(3), [10, "3.5. Boats and Bells", { x: 167, down: 40 }], [10, "3.5.1. The Bells", { x: 167, down: 13 }], ...text(45)], ...[4, 5, 6, 7, 8, 9].map((n) => [...head(n), ...cells])]));
+      [...head(2), ...text(lines, 40)], [...head(3), [10, "3.5. Boats and Bells", { x: 167, down: 40 }], [10, "3.5.1. The Bells", { x: 167, down: 13 }], ...text(lines)], ...[4, 5, 6, 7, 8, 9].map((n) => [...head(n), ...cells])]));
     expect(body).not.toMatch(/J\. Tide\. Res|\d of 9/);
     expect(body.split("<!-- page 2")[0]).toContain("\n\nCitation: Bell, A.; Reyes, T. What a tide table leaves out. Licensee Harbour School, Lisbon.\n");
     expect(body).toContain("3.5. Boats and Bells\n\n3.5.1. The Bells\n\nThe keeper");
+    }
     // Where the text's own lines are short, the long ones are its headings.
     const narrow = await pdfToDoc(drawn(Array.from({ length: 5 }, (_, n): Drawn[] => [[14, `What the keeper of the harbour saw on night ${n + 1}`, { down: 40 }], ...Array.from({ length: 30 }, (): Drawn => [10, "and the boats went out,"])])));
     expect(narrow.body.match(/^#+ What the keeper/gm)).toHaveLength(5);
@@ -2627,6 +2656,9 @@ describe("import coverage: files", () => {
     const { body } = await pdfToDoc(drawn([[[20, "Contents"], entry("Preface", "iv"), entry("The boats", "2"), [20, "Boats", { down: 60 }], ...dusk(6), ...foot(1)], ...[2, 3, 4, 5, 6].map((n) => [...dusk(8 + n), ...foot(n)])]));
     expect(body).toContain("## Contents\n\n- Preface iv\n- The boats 2\n\n");
     expect(body).not.toMatch(/All rights|conditions|Page \d|^6$/m);
+    // A count that comes back on every page is the text's.
+    const report = await pdfToDoc(drawn([1, 2, 3, 4, 5].map((n) => [[14, `Harbour ${"ABCDE"[n - 1]}`], ...dusk(6), [10, "50", { down: 40 }], [10, `boats came home on night ${"ABCDE"[n - 1]}`, { down: 40 }]])));
+    expect(report.body.match(/^50$/gm)).toHaveLength(5);
   });
 
   // The same rehearsal: an MIT handout was named by its file's label, a transcript by its file's code, and a preprint's outline

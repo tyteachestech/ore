@@ -40,6 +40,8 @@ export const Prequestion = z.object({
   check: PrequestionCheck.optional(),
   // Not part of this finish (D100): its answer lies past where he stopped, or he asked to leave it out.
   skipped: z.enum(["past", "left_out"]).optional(),
+  /** The exercise that already asked its idea when he finished: it gets none of its own. */
+  asked_by: z.string().optional(),
 });
 export type Prequestion = z.infer<typeof Prequestion>;
 export const RecallFeedback = z.object({

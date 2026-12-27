@@ -458,7 +458,7 @@ describe("AI adapter", () => {
     expect(readTopic(lib, "agent-workflows")!.meta.status).toBe("active");
     const after = findItem(lib, item.meta.id).meta;
     expect(after.enriched_at).toBeDefined();
-    expect(after.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "enrich@18" });
+    expect(after.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "enrich@19" });
     const cards = listCards(lib);
     expect(cards).toHaveLength(1);
     expect(cards[0]!.meta).toMatchObject({ state: "draft", kind: "prompt", annotation: card.id, topics: ["agent-workflows"], ai: after.ai });
@@ -492,12 +492,12 @@ describe("AI adapter", () => {
     expect(a!.rubric).toEqual(["Step one", "Step two"]);
     expect(a!.meta.ai).toEqual({ vendor: "claude", model: "claude-look-1", prompt_version: "enrich-check@3" }); // who wrote what he reads
     expect(b!.question).toBe("Why does 2 differ?");
-    expect(b!.meta.ai).toMatchObject({ prompt_version: "enrich@18" });
+    expect(b!.meta.ai).toMatchObject({ prompt_version: "enrich@19" });
     expect(c!.rubric).toEqual(["First reason", "An unasked example"]);
     expect(lookedAt()).toContain("An unasked example"); // it was shown the drafts, and what each must keep covering
     expect(lookedAt()).toContain("key_point");
     expect(lookedAt()).toContain("Mine: numpy's ddof=1"); // his note, which a draft may lean on where the document says nothing
-    for (const card of await drafted({ nonsense: true })) expect(card.meta.ai).toMatchObject({ prompt_version: "enrich@18" });
+    for (const card of await drafted({ nonsense: true })) expect(card.meta.ai).toMatchObject({ prompt_version: "enrich@19" });
     // Numbered from 0, a fix would land on the wrong exercise: the whole look is dropped.
     const [first] = await drafted({ drafts: [0, 1, 2].map((n) => ({ n, problem: "p", fix: fix(`Fixed ${n}?`, ["One", "Two"]) })) });
     expect(first!.question).toBe("Why does 1 differ?");
@@ -1257,6 +1257,25 @@ describe("AI adapter", () => {
     expect(calls()).toBe(3);
   });
 
+  test("a finish writes no second exercise for an opening question that one he has already asks", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "There is more body text than anything else, so it decides how a page looks." });
+    const id = item.meta.id;
+    await updateItemMeta(lib, id, (m) => ({ ...m, status: "done" as const, enriched_at: m.captured_at, prequestions: [{ q: "Why work on the running text first?" }, { q: "Which choices decide how it looks?" }] }));
+    const q = "You have half an hour for a handout. What do you work on first, and why?";
+    const has = writeNewCard(lib, { kind: "prompt", item: id, skills: [], topics: [], content_type: "concept", question: q, answer: "The body text.", rubric: ["Body text first", "There is most of it"] });
+    const second = [preqDraft(2, "In typography, which few choices decide how a page looks?")];
+    fakeClaude([
+      { ...enrichOut(["X?", "Y?"], second), already_asked: [{ prequestion: 1, exercise: "What do you work on first?" }] }, // not one he has: sent back
+      { ...enrichOut(["X?", "Y?"], second), already_asked: [{ prequestion: 1, exercise: q }] },
+    ]);
+    const r = await enrichItem(lib, id);
+    expect(calls()).toBe(2);
+    expect(r.cards.map((c) => c.prequestion)).toEqual([2]);
+    expect(findItem(lib, id).meta.prequestions!.map((p) => [p.asked_by, p.skipped])).toEqual([[has.meta.id, undefined], [undefined, undefined]]);
+    expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false); // nor the next day
+  });
+
   // Real-use round 7: an exercise drafted from a prequestion had no passage, so Review showed no quote after the
   // answer and Open in source went to wherever he last was in it (a video, 11:39 instead of 09:47).
   test("a prequestion's exercise keeps the passages its key points were found in", async () => {
@@ -1815,6 +1834,18 @@ describe("the mole's line on a use of a try (D324)", () => {
     await enrichItem(lib, src.meta.id).catch(() => {});
     expect(inputOf(0)).toContain(`"plan": "${said}"`);
     expect(inputOf(1)).toContain(`"note": "${said}"`);
+  });
+
+  test("a When he gives the next use says nothing about the last one, whose note still reaches the mole", async () => {
+    const lib = await tempLibrary();
+    const src = await addText(lib, TEXT, { skills: ["storytelling"] });
+    const item = findItem(lib, src.meta.id);
+    const a = reviseAnnotation(item, addHighlight(item, { exact: "Open on the moment of change", intent: "apply" }), { marks: ["apply"], note: "Ask Sam about it", plan: "On Friday" });
+    await markTried(lib, a.id, { reflection: "He liked it.", again: true });
+    await planTry(lib, a.id, { when: "Monday" });
+    fakeClaude([{ line: "Good." }]);
+    await tryLine(lib, a.id);
+    expect(inputOf(0)).toContain('"plan": "On Friday · Ask Sam about it"');
   });
 
   test("a use written again while the mole was thinking keeps no line for the old words", async () => {

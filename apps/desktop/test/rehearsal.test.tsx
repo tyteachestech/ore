@@ -126,7 +126,8 @@ test("a line saved while he rehearses is the plan, not a change made elsewhere; 
     await act(async () => button("Keep my edits").click());
     // A line typed back to what it was is not his edit: keeping his When leaves the I'll written elsewhere alone.
     await type("End with one ask, please", 1);
-    await type("End with one ask", 1);
+    await type("End with one ask ", 1);
+    expect(boxes()[1]!.value).toBe("End with one ask ");
     await show({ obstacle: "No slides", when: "Friday", note: "End with the number" });
     expect(boxes()[1]!.value).toBe("End with the number");
     await act(async () => button("Keep my edits").click());

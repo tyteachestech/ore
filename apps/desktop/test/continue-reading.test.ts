@@ -55,6 +55,10 @@ test("a course just added shows once, as its first lesson, until he opens one (m
   // One opened, on this Mac or another: the course is being read, and shows once.
   expect(continueReading(course, now).map((i) => i.id)).toEqual(["l1"]);
   expect(continueReading([lesson(1, { status: "done", opened_at: "2026-12-25T09:00:00Z" }), lesson(2, { status: "reading", opened_at: "2026-12-25T10:00:00Z" }), lesson(3)], now).map((i) => i.id)).toEqual(["l2"]);
+  // Sources that came in yesterday stand under a course read today, whose next lesson came in long ago.
+  const old = [lesson(1, { status: "done", opened_at: "2026-12-25T11:00:00Z" }), lesson(2, { captured_at: "2026-11-01T08:00:00Z" })];
+  const fresh = { ...item("new", "New"), status: "inbox", captured_at: "2026-12-24T09:00:00Z" } as Item;
+  expect(continueReading([fresh, ...old], now).map((i) => i.id)).toEqual(["l2", "new"]);
   // The last lesson he opened is done, and this device never opened it (the iPhone, after a talk read on the Mac): the
   // next one still shows (month rehearsal, course M38).
   for (const order of ["recent", "unfinished-first"] as const) expect(continueReading([lesson(1, { status: "done", opened_at: "2026-12-25T09:00:00Z" }), lesson(2), lesson(3)], now, order).map((i) => i.id)).toEqual(["l2"]);

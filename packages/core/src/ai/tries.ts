@@ -27,7 +27,7 @@ export async function tryLine(lib: Library, ref: string): Promise<{ id: string; 
     input: {
       skill: skills[0] ? { name: skills[0].name, goal: skills[0].goal ?? null } : null,
       passage: a.point ? null : a.exact,
-      plan: triedText(open ? a : withMarkText(a, "apply", last?.plan ?? "")) || null,
+      plan: triedText(open ? a : { ...withMarkText(a, "apply", last?.plan ?? ""), when: last?.when }) || null,
       when: (open ? a.when : last?.when) ?? null,
       obstacle: a.obstacle ?? null,
       rounds: (open ? (a.uses ?? []) : (a.uses ?? []).slice(0, -1)).map((u) => ({ plan: u.plan ?? null, when: u.when ?? null, went: u.reflection ?? null })),

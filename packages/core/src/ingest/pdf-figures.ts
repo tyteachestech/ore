@@ -52,7 +52,7 @@ export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; p
   let font = "";
   const unseen = new Set<string>(), seen = new Set<string>();
   const unnamed = new Map<string, string>();
-  const byGlyph = new Set<string>();
+  const byGlyph = new Set<string>(), named = new Set<string>();
   /** The start of the line being drawn, and the boxes of the forms it is drawn in. */
   let line: M = [1, 0, 0, 1, 0, 0];
   let leading = 0;
@@ -74,6 +74,7 @@ export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; p
       const y = mul(ctm, line)[5];
       (forms.some((f) => y < Math.min(...f) - 1 || y > Math.max(...f) + 1) ? unseen : seen).add(spot(font, y));
       for (const g of args[0] ?? []) if (g?.unicode && g.originalCharCode > 0x58f && g.unicode.charCodeAt(0) === g.originalCharCode) byGlyph.add(font);
+      else if (g?.unicode && g.unicode !== "\ufffd" && g.unicode.charCodeAt(0) !== g.originalCharCode) named.add(font);
       else if (g?.unicode === "\ufffd" && page.commonObjs.has(font)) {
         const f = page.commonObjs.get(font), code: number = g.originalCharCode;
         const c = !f.composite && !f.isSymbolicFont && !f.differences?.[code] && code > 32 && code < 127 ? String.fromCharCode(code) : "\ufffd";
@@ -115,7 +116,7 @@ export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; p
   const covered = kept.reduce((n, p) => n + p.area, 0);
   // `unseenText` looks half a point up and down, so what is drawn on the next point over is seen too.
   for (const s of seen) for (const d of [-1, 0, 1]) unseen.delete(s.replace(/-?\d+$/, (y) => String(Number(y) + d)));
-  return { figures: groups(kept).map(draw), pageImage: pageImage || covered > scanArea, unseen, unnamed, byGlyph };
+  return { figures: groups(kept).map(draw), pageImage: pageImage || covered > scanArea, unseen, unnamed, byGlyph: new Set([...byGlyph].filter((f) => named.has(f))) };
 }
 
 function resolve(page: PDFPageProxy, name: unknown): Promise<Picture | null> {

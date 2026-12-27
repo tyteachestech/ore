@@ -57,26 +57,22 @@ export function continueReading(items: Item[], now = Date.now(), order: "recent"
   const newest = (a: Item, b: Item) => lastRead(b).localeCompare(lastRead(a));
   // A lesson he has finished still stands for its course, whose next one it brings.
   const byTouch = items.filter((i) => i.status === "reading" || (i.course && i.opened_at)).sort(newest);
-  const list = reading(items, byTouch);
+  // A course's next lesson stands where he last read in the course.
+  const read = new Map<Item, string>();
+  for (const i of byTouch) {
+    const up = i.course ? nextLesson(lessonsOf(items, i.course.id)) : i;
+    if (up && !read.has(up)) read.set(up, lastRead(i));
+  }
+  const list = [...read.keys()];
   const fresh = items.filter((x) => isNew(x, items, now) && !list.includes(x)).sort(newest);
   if (order === "unfinished-first") return [...list, ...fresh];
   let from = 0;
   for (const i of fresh) {
-    const at = list.findIndex((x, n) => n >= from && lastRead(x) < lastRead(i));
+    const at = list.findIndex((x, n) => n >= from && (read.get(x) ?? lastRead(x)) < lastRead(i));
     from = at < 0 ? list.length : at;
     list.splice(from++, 0, i);
   }
   return list;
-}
-function reading(items: Item[], byTouch: Item[]): Item[] {
-  return [
-    ...new Set(
-      byTouch.flatMap((i) => {
-        const up = i.course ? nextLesson(lessonsOf(items, i.course.id)) : i;
-        return up ? [up] : [];
-      }),
-    ),
-  ];
 }
 
 /** How long is left of a source, from where he is in it: "6 min left", "1 h 12 min left"; one not opened yet says

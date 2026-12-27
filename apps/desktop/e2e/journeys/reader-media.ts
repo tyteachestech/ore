@@ -550,10 +550,8 @@ journey("original: a page with a 600 dpi picture is drawn, and one that took the
     await page.reload();
     await openSource(page, made.title);
     await page.getByText("This page can’t be shown here").waitFor();
-    // He turns away and back: it is tried again.
-    await page.getByRole("button", { name: "Next page" }).click();
-    await page.locator('.original canvas[data-page="2"]').waitFor({ timeout: 30_000 });
-    await page.getByRole("button", { name: "Previous page" }).click();
+    // A file of one page has no other to turn to: it is tried again where it stands.
+    await page.getByRole("button", { name: "Try again" }).click();
     await page.locator('.original canvas[data-page="1"]').waitFor();
   } finally {
     await page.evaluate(([tab, notes]) => {
