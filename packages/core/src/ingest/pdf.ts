@@ -465,6 +465,17 @@ const MARKED_BULLET = new RegExp(`^([\\uE000-\\uE005]*)${BULLETS}\\s*`);
 /** A list item's hyphen, or its number or letter as printed: "1.", "2)", "(3)", "b.". */
 const DASH = /^[-‐]\s+(?=\S)/;
 const NUMBER = /^\(?(\d{1,3}|[a-z])[.)]\s+(?=\S)/;
+/** Its second line is set in under its first. */
+const hangs = (l: Line, lines: Line[]) => {
+  const next = lines[lines.indexOf(l) + 1];
+  return !!next && next.y < l.y && l.y - next.y < l.size * 2 && next.x - l.x > l.size * 0.5 && next.x - l.x < l.size * 4;
+};
+/** A hollow circle typed as the letter o: items that hang from it, and those level with them. */
+function circles(lines: Line[]) {
+  const o = lines.filter((l) => /^o\s+\S/.test(plain(l.text)));
+  const hung = o.filter((l) => hangs(l, lines));
+  if (hung.length > 1) for (const l of o) if (hung.some((h) => Math.abs(h.x - l.x) <= 3)) l.text = l.text.replace(/^([\uE000-\uE005]*)o\s+/, "$1◦ ");
+}
 /** Which of a page's lines start a numbered item: the next or the last number stands at the same place, or the item's
  *  own second line starts past its number. A sentence that wraps before "2." does neither. */
 function numberedItems(lines: Line[]): Set<Line> {
@@ -472,11 +483,7 @@ function numberedItems(lines: Line[]): Set<Line> {
     const n = plain(l.text).match(NUMBER)?.[1];
     return n ? [{ l, n: /\d/.test(n) ? Number(n) : n.charCodeAt(0) + 1000 }] : [];
   });
-  const hangs = (l: Line) => {
-    const next = lines[lines.indexOf(l) + 1];
-    return !!next && next.y < l.y && l.y - next.y < l.size * 2 && next.x - l.x > l.size * 0.5 && next.x - l.x < l.size * 4;
-  };
-  return new Set(seen.filter((a) => hangs(a.l) || seen.some((b) => Math.abs(a.n - b.n) === 1 && Math.abs(a.l.x - b.l.x) <= 3)).map((a) => a.l));
+  return new Set(seen.filter((a) => hangs(a.l, lines) || seen.some((b) => Math.abs(a.n - b.n) === 1 && Math.abs(a.l.x - b.l.x) <= 3)).map((a) => a.l));
 }
 /** A section number before a heading's words: "1.1.1 Acting humanly", "2. Methods". */
 const NUMBERED = /^\d+(?:\.\d+)*\.?\s+\p{L}/u;
@@ -581,6 +588,7 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
   let list: number[] = [];
   /** Where the open paragraph's first line starts. */
   let start = 0;
+  circles(lines);
   const numbered = numberedItems(lines);
   lines.forEach((l, i) => {
     if (skip > i) return;
@@ -1491,10 +1499,10 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   // A paragraph that runs on in the next column or page, or below a picture, ends where it starts: past the notes,
   // captions and pull quotes between, which the file may draw anywhere.
   let open: { page: number; at: number } | undefined;
-  /** The text goes on: after a word no sentence ends with ("Plihal and" "Born"), in lower case, or after a hyphen that stands in such words elsewhere ("non-" "Euclidean"), not a table's "Variables" after "fac-". */
+  /** The text goes on: after a word no sentence ends with ("Plihal and" "Born") or inside a bracket ("(Corvalan et al.,"), in lower case, or after a hyphen that stands in such words elsewhere ("non-" "Euclidean"), not a table's "Variables" after "fac-". */
   const goesOn = (from: string, p: Para) => {
     const broken = from.match(/[\p{L}\d]+-$/u)?.[0].toLowerCase();
-    return / (?:and|or|the|an?|of|in|to|with|by|for|from|that|which)$/.test(from) || /^(?:\p{Ll}{2}|a\s)/u.test(plain(p.text)) || (!!broken && (/^\p{Ll}/u.test(plain(p.text)) || (/^[\p{L}\d]/u.test(p.text) && [...words].some((w) => w.startsWith(broken)))));
+    return / (?:and|or|the|an?|of|in|to|with|by|for|from|that|which)$|\([^()]*,$/.test(from) || /^(?:\p{Ll}{2}|a\s)/u.test(plain(p.text)) || (!!broken && (/^\p{Ll}/u.test(plain(p.text)) || (/^[\p{L}\d]/u.test(p.text) && [...words].some((w) => w.startsWith(broken)))));
   };
   /** A table's cells, up to the caption that may follow in the same lines: numbers and names, no sentence's commas, few plain words. */
   const cells = (t: string) => {

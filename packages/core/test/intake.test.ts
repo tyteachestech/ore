@@ -2188,6 +2188,17 @@ describe("import coverage: files", () => {
     expect(figures.map((f) => [f.width, f.height])).toEqual([[8, 8], [8, 8]]);
   });
 
+  test("PDF: items hung from a hollow circle typed as the letter o are a list, and a page that ends inside a bracket goes on over the page", async () => {
+    // FAO's report on ultra-processed foods.
+    const item = (first: string, second: string): Drawn[] => [[10, "o", { x: 90 }], [10, first, { x: 100, down: 0 }], [10, second, { x: 100, down: 12 }]];
+    const { body } = await pdfToDoc(drawn([
+      [...dusk(6), ...item("The first of the crews found the board the hardest to read, and", "the least liked of the three."), ...item("The second crew took more time over it, and had much less", "luck with the numbers."), [10, "o", { x: 90 }], [10, "The third crew went home.", { x: 100, down: 0 }], ...dusk(6, { down: 24 }), [10, "This could be done with the older board, or with one much like it (Corvalan et al.,"]],
+      [[10, "2019; Smed, 2018). No harbour has tried it so far, whatever the keepers say of it."], ...dusk(8)],
+    ]));
+    expect(body.match(/^- .*$/gm)).toEqual(["- The first of the crews found the board the hardest to read, and the least liked of the three.", "- The second crew took more time over it, and had much less luck with the numbers.", "- The third crew went home."]);
+    expect(body).toContain("much like it (Corvalan et al., 2019; Smed, 2018). No harbour");
+  });
+
   test("PDF: a picture stored as thin strips, one under the other, is one figure, and a thin rule beside a figure is none of it", async () => {
     // FAO's report on ultra-processed foods: its three maps are 16 strips each, 14 points high, and none came in.
     const grey = { width: 400, height: 1, kind: 2, data: new Uint8Array(1200).fill(128) };
