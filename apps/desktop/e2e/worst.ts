@@ -11,7 +11,7 @@ export const box = async (page: Page, sel: string) => {
 /** The date on the author's own line, after the names: they give way to it, and its dot never starts a line. */
 export async function dateBesideNames(page: Page) {
   const by = await box(page, ".doc-head .by"), when = await box(page, ".doc-head .when");
-  if (when.y > by.bottom || when.bottom < by.y || when.x < by.x + 100) throw new Error("the date is not beside the names: a line starts with its dot (F-new-byline-dot)");
+  if (when.y > by.bottom || when.bottom < by.y || when.x < by.x + 100) throw new Error("the date is not beside the names: a line starts with its dot (F2816)");
 }
 /** The first passage in view and how far down it is, to tell that he is back where he was. */
 const place = (page: Page) => page.evaluate(() => {
@@ -31,7 +31,7 @@ export async function renameFrom(page: Page, open: () => Promise<void>, field: s
   await page.locator(field).waitFor();
   await page.waitForTimeout(300);
   const f = await box(page, field), pane = await box(page, ".reader-scroll");
-  if (f.y < pane.y || f.bottom > pane.bottom) throw new Error(`${field} opened at ${Math.round(f.y)}, outside the text's ${Math.round(pane.y)} to ${Math.round(pane.bottom)}: the next key replaces it unseen (F-new-rename-far)`);
+  if (f.y < pane.y || f.bottom > pane.bottom) throw new Error(`${field} opened at ${Math.round(f.y)}, outside the text's ${Math.round(pane.y)} to ${Math.round(pane.bottom)}: the next key replaces it unseen (F2809)`);
   await page.keyboard.press(key);
   await page.locator(field).waitFor({ state: "detached" });
   await until(`${key} goes back to where he was`, async () => same(await place(page), was));

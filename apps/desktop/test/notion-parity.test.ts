@@ -194,14 +194,14 @@ describe("inline shortcuts", () => {
 
   const LINKED = /(?:<https:\/\/ore\.app\/x>|\[https:\/\/ore\.app\/x\]\(https:\/\/ore\.app\/x\))/;
   const plain = (s: string) => s.replace(LINKED, "LINK");
-  test("Enter right after a web address links it and still starts the next line (F-new-autolink-enter)", async () => {
+  test("Enter right after a web address links it and still starts the next line (F2806)", async () => {
     expect(plain(await md("‸", "Read https://ore.app/x", "{Enter}", "Line two"))).toBe("Read LINK\n\nLine two");
     expect(plain(await md("‸", "Read https://ore.app/x.", "{Enter}", "Line two"))).toBe("Read LINK.\n\nLine two");
     expect(plain(await md("- ‸", "https://ore.app/x", "{Enter}", "Two"))).toBe("- LINK\n- Two");
     expect(plain(await md("- [ ] ‸", "https://ore.app/x", "{Enter}", "Two"))).toBe("- [ ] LINK\n- [ ] Two");
   });
 
-  test("a web address that comes in one go with its space keeps its words and the line above (F-new-autolink-at-once)", async () => {
+  test("a web address that comes in one go with its space keeps its words and the line above (F2807)", async () => {
     expect(plain(await md("The line above\n\n‸", { atOnce: "https://ore.app/x " }, "now"))).toBe("The line above\n\nLINK now");
     expect(plain(await md("The line above\n\n‸", { atOnce: "Then read https://ore.app/x. " }, "now"))).toBe("The line above\n\nThen read LINK. now");
     expect(plain(await md("Above\n\nSee ‸", { atOnce: "https://ore.app/x " }, "now"))).toBe("Above\n\nSee LINK now");

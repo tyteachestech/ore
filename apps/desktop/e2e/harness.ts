@@ -1402,7 +1402,7 @@ export async function layout(page: Page, what: string, allow: RegExp[] = []) {
         if (/auto|scroll/.test(s.overflowX)) out.push(`${name(el)} scrolls sideways by ${over}px`);
         else if (ownText(el) && /hidden|clip/.test(s.overflowX) && s.textOverflow !== "ellipsis" && !s.webkitLineClamp?.match(/\d/) && s.whiteSpace === "nowrap") out.push(`${name(el)} is cut with no “…”`);
       }
-      // Cut to so many lines, but the lines past the cut are still drawn, over what stands below (F-new-clamp-spill).
+      // Cut to so many lines, but the lines past the cut are still drawn, over what stands below (F2833).
       if (/\d/.test(s.webkitLineClamp) && s.overflowY === "visible" && el.scrollHeight > el.clientHeight + 2) out.push(`${name(el)} runs ${el.scrollHeight - el.clientHeight}px past its ${s.webkitLineClamp} lines`);
       if (!ownText(el)) continue;
       // Arabic or Hebrew set left to right: its full stop lands at the wrong end, and "…" cuts its first words.

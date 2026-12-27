@@ -162,9 +162,12 @@ journey("worst case: a skill's floating side panel scrolls to its end, and its l
   await page.locator(".skill-rail-toggle").click();
   const lists = page.locator(".solo .skill-rail-lists"), last = lists.locator(".fold").last();
   await last.waitFor();
+  // Its rows land a moment after it opens: a wheel turned before them finds a short list, and nothing to scroll.
+  const past = async () => (await box(last)).bottom - (await box(page.locator(".solo .skill-rail"))).bottom;
+  await until("the panel holds more than it shows", async () => (await past()) > 0);
   const at = await box(lists);
   await page.mouse.move(at.x + at.width / 2, at.y + 100);
   await page.mouse.wheel(0, 4000);
-  await until("the panel's last section comes into it", async () => (await box(last)).bottom <= (await box(page.locator(".solo .skill-rail"))).bottom, 3000).catch(async () => wrong.push(`the panel does not scroll: its last section ends at ${(await box(last)).bottom}, the panel at ${(await box(page.locator(".solo .skill-rail"))).bottom}`));
+  await until("the panel's last section comes into it", async () => (await past()) <= 0, 3000).catch(async () => wrong.push(`the panel does not scroll: its last section ends at ${(await box(last)).bottom}, the panel at ${(await box(page.locator(".solo .skill-rail"))).bottom}`));
   none(wrong);
 });
