@@ -15,8 +15,13 @@ const keys = (id: string) => ({
  *  (`preventDefault`): then nothing is kept, and the next read of the list brings it again. */
 export const PLACE_CAME = "ore:place-came";
 
-/** Moved here, and not in the library yet. */
-const unsent = new Set<string>();
+/** Moved here, and not in the library yet: kept past a quit, or an iPhone that shut the app before it was saved. */
+const UNSENT = "ore.unsent";
+const unsent = () => (load(UNSENT) ?? "").split(" ").filter(Boolean);
+const setUnsent = (id: string, on: boolean) => save(UNSENT, [...unsent().filter((x) => x !== id), ...(on ? [id] : [])].join(" "));
+
+/** Places the page refused, until it takes them or he has moved on here. */
+const refused = new Map<string, Place>();
 
 /** The passage a place is at, and how far into it; at the source's top there is none. */
 type Spot = [passage: string, at: number];
@@ -30,28 +35,33 @@ const stood = new Map<string, Spot>();
 /** The page was put at his place, not by him. It can stand a little above it: a taller window reaches the text's end sooner. */
 export const standAt = (id: string, scroll: number, place: string | null) => void stood.set(id, spot(scroll, place));
 
-/** His place now. Only one on another passage, or on through a long one, is a move: newer than what the other device knows. */
-export function keepSpot(id: string, at: { scroll: number; place: string | null; pos: number | null }): void {
+/** His place now. Only one on another passage, or on through a long one, is a move: newer than what the other device
+ *  knows. `pos` is null while a long text is still being drawn: a move is counted once it is known. */
+export function keepSpot(id: string, at: { scroll: number; place: string | null; pos: number | null }, shared = true): void {
   const k = keys(id);
   const was = stood.get(id) ?? spot(Number(load(k.scroll)), load(k.place));
   save(k.scroll, String(Math.round(at.scroll)));
-  if (at.place) save(k.place, at.place);
-  if (at.pos !== null) save(k.pos, at.pos.toFixed(3));
+  // None above the first line: he is back at the top, not where he was before.
+  save(k.place, at.place ?? "");
+  if (at.pos === null) return;
+  save(k.pos, at.pos.toFixed(3));
+  if (!shared) return;
   const now = spot(at.scroll, at.place);
   if (was[0] === now[0] && Math.abs(was[1] - now[1]) < 0.1) return void stood.set(id, was);
   stood.set(id, now);
-  // Later than the place he moved on from, though the other device's clock runs ahead of this one.
-  save(k.moved, new Date(Math.max(Date.now(), (Date.parse(load(k.moved) ?? "") || 0) + 1)).toISOString());
-  unsent.add(id);
+  // Later than any place he moved on from, though the other device's clock runs ahead of this one.
+  const known = [load(k.moved), refused.get(id)?.at].map((t) => (Date.parse(t ?? "") || 0) + 1);
+  save(k.moved, new Date(Math.max(Date.now(), ...known)).toISOString());
+  setUnsent(id, true);
 }
 
 /** Saves to the library where he has moved to: as he leaves a source, the window or the app. One that fails is saved
- *  the next time he does; it costs a scroll, not worth a word. */
-export const sendPlaces = () => Promise.all([...unsent].map(async (id) => {
+ *  the next time he does or the list is read; it costs a scroll, not worth a word. */
+export const sendPlaces = () => Promise.all(unsent().map(async (id) => {
   const k = keys(id), moved = load(k.moved), place = Number(load(k.scroll)) > 0 && load(k.place);
   if (!moved) return;
   const more = Object.entries({ "--at": place, "--stopped": load(k.stopped), "--read": load(k.read) }).flatMap(([flag, v]) => (v ? [flag, v] : []));
-  await ore("place", id, "--pos", load(k.pos) ?? "0", "--moved", moved, ...more).then(() => load(k.moved) === moved && unsent.delete(id), () => {});
+  await ore("place", id, "--pos", load(k.pos) ?? "0", "--moved", moved, ...more).then(() => load(k.moved) === moved && setUnsent(id, false), () => {});
 }));
 
 /** Takes the places he moved to later on another device. */
@@ -60,18 +70,32 @@ export function takePlaces(places: Place[] = []): void {
     const k = keys(p.id), moved = load(k.moved);
     if (p.at <= (moved ?? "")) continue;
     // A place kept before they were shared has no time: the further one stands, until he moves in either.
-    if (!moved && Number(load(k.pos)) > p.pos) continue;
+    if (!moved && Number(load(k.pos)) > p.pos) {
+      save(k.moved, p.at);
+      continue;
+    }
     const was = stood.get(p.id);
-    if (!dispatchEvent(new CustomEvent(PLACE_CAME, { detail: p, cancelable: true }))) continue;
+    if (!dispatchEvent(new CustomEvent(PLACE_CAME, { detail: p, cancelable: true }))) {
+      refused.set(p.id, p);
+      continue;
+    }
+    refused.delete(p.id);
     // No page went there and stood anew: the next one to open does.
     if (stood.get(p.id) === was) stood.delete(p.id);
-    // No distance to go by: a page is another height here. Any but 0 says there is a place.
-    save(k.scroll, p.place ? "1" : "0");
-    if (p.place) save(k.place, p.place);
+    // No distance to go by: a page is another height here. 1 says to go by the passage, or by how far down it was.
+    save(k.scroll, p.pos > 0 || p.place ? "1" : "0");
+    save(k.place, p.place ?? "");
     save(k.pos, p.pos.toFixed(3));
     if (p.stopped) save(k.stopped, String(p.stopped));
     if (p.read && p.read > Number(load(k.read))) save(k.read, String(p.read));
     save(k.moved, p.at);
-    unsent.delete(p.id);
+    setUnsent(p.id, false);
   }
+}
+
+/** A place the page refused, once it can go there or he leaves the source: older than a move he made here since, it is let go. */
+export function takeRefused(id: string): void {
+  const p = refused.get(id);
+  refused.delete(id);
+  if (p) takePlaces([p]);
 }

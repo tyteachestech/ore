@@ -41,7 +41,7 @@ import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
-import { keepSpot, PLACE_CAME, sendPlaces, standAt, takePlaces, type Place } from "./places";
+import { keepSpot, PLACE_CAME, sendPlaces, standAt, takeRefused, type Place } from "./places";
 import { bigger, keepPlace, placeAt, placeHeld, placeIn, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
@@ -1586,6 +1586,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     holdPlaced.current = hold;
     stand();
   }, [placeKey]);
+  /** To the passage; `y` down the page (1: a place from his other device, so its share of this page) when the text has none such. */
+  const goTo = (el: HTMLElement, text: HTMLElement | null, place: string | null | undefined, y: number, pos: number) => {
+    if (!(text && place && toPlace(el, text, place))) el.scrollTop = y > 1 ? y : pos * (el.scrollHeight - el.clientHeight);
+  };
   const stand = () => {
     const el = scrollRef.current, text = el?.querySelector<HTMLElement>("article.doc");
     if (el && text) standAt(p.id, el.scrollTop, placeAt(el, text));
@@ -1673,7 +1677,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // Not again when the page went there as it opened: he may have read on since.
     // Nor when he has moved while a long text was being drawn (a scroll, a jump): he is where he means to be.
     if (y > 0 && placed.current !== placeKey && scrollRef.current.scrollTop < 1) {
-      if (!(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
+      goTo(scrollRef.current, docEl.current, load(placeKey), y, Number(load(`ore.pos.${p.id}`)));
       stand();
     }
     // Opened on a passage (a search result, an exercise's quote): his own place is where the chip goes back to.
@@ -3443,7 +3447,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     savePlace.current = () => {
       scrollTimer.current = 0;
       const el = scrollRef.current;
-      if (!el || way.current.looking || earlyFrom.current?.look) return;
+      if (!el || way.current.looking || earlyFrom.current?.look || shelved()) return;
       // A long text still being drawn behind what he reads: his place is kept all the same, where it can be told
       // without the text above it (a block counted within its slab).
       const text = docEl.current ?? el.querySelector<HTMLElement>("article.doc");
@@ -3455,7 +3459,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const box = followBox();
       const more = box ? box.scrollHeight - box.clientHeight : 0;
       const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
-      keepSpot(p.id, { scroll: el.scrollTop, place, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) });
+      keepSpot(p.id, { scroll: el.scrollTop, place, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
       noteReached();
     };
     scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
@@ -3479,34 +3483,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return () => (off(), removeEventListener("blur", flush));
   }, []);
   // He read on in this source on his other device while it stood open here: the page goes there, with the way back
-  // offered. Not from under his hands (a scroll just made, a note being typed) nor from a passage he looks up: that
-  // place is taken as he leaves the source, unless he has moved here since.
-  const refused = useRef<Place | null>(null);
+  // offered. Not while he does something with what is on it now, or came for a passage: then as he leaves the source.
+  const busy = useRef((): boolean => false);
+  busy.current = () => !!scrollTimer.current || way.current.looking || !!p.jumpTo || shelved() || !!popup || !getSelection()?.isCollapsed ||
+    player.playing || !!listen?.playing || !!document.activeElement?.closest("input, textarea, [contenteditable=true]");
   useEffect(() => {
     const came = (e: Event) => {
       const at = (e as CustomEvent<Place>).detail;
       if (at.id !== p.id) return;
       const el = scrollRef.current, text = docEl.current;
-      if (!el || !text || scrollTimer.current || way.current.looking || document.activeElement?.closest("input, textarea, [contenteditable=true]")) {
-        refused.current = at;
-        return e.preventDefault();
-      }
-      refused.current = null;
+      if (!el || !text || busy.current()) return e.preventDefault();
+      way.current.take(el.scrollTop, performance.now()); // back to here, not to where an earlier trip began
       markPlace();
-      if (!at.place) el.scrollTop = 0;
-      else toPlace(el, text, at.place);
-      standAt(p.id, el.scrollTop, placeAt(el, text));
+      goTo(el, text, at.place, 1, at.pos);
+      stand();
     };
     addEventListener(PLACE_CAME, came);
-    return () => {
-      removeEventListener(PLACE_CAME, came);
-      if (refused.current) takePlaces([refused.current]);
-    };
+    return () => (removeEventListener(PLACE_CAME, came), takeRefused(p.id));
   }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // One that came while the text was still being drawn.
-  useEffect(() => {
-    if (ready && refused.current) takePlaces([refused.current]);
-  }, [ready]);
+  useEffect(() => void (ready && takeRefused(p.id)), [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A press anywhere off the popup closes it and keeps the highlight (Notion, Readwise Reader): in the
   // margins beside the text and around the page too, not only on the page (whose press closes it below).

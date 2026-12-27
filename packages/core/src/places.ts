@@ -35,21 +35,23 @@ function latest(places: Place[]): Place[] {
   return [...by.values()].sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** One device's file; one that can't be read now (still in iCloud, damaged) never holds up the source list. */
-function placesIn(file: string): Place[] {
+/** What can't be read now (still in iCloud, no permission) never holds up the source list. */
+const orNone = <T>(read: () => T[]): T[] => {
   try {
-    return readJsonl<Place>(file);
+    return read();
   } catch {
     return [];
   }
-}
+};
 
 /** His last place in each source, across his devices. */
-export const readPlaces = (lib: Library): Place[] => latest(logFiles(log(lib)).flatMap(placesIn));
+export const readPlaces = (lib: Library): Place[] =>
+  latest(orNone(() => logFiles(log(lib))).flatMap((file) => orNone(() => readJsonl<Place>(file))));
 
 export function savePlace(lib: Library, place: Place): Promise<void> {
   return withLock(paths.lock(lib), () => {
     const own = deviceLog(log(lib));
-    writeAtomic(own, latest([...placesIn(own), place]).slice(0, KEPT).map((p) => JSON.stringify(p) + "\n").join(""));
+    // One it can't read now is not one to write over: the app saves again later.
+    writeAtomic(own, latest([...readJsonl<Place>(own), place]).slice(0, KEPT).map((p) => JSON.stringify(p) + "\n").join(""));
   });
 }

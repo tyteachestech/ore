@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPlaces, savePlace } from "../src/places.ts";
-import { merge } from "../src/sync/merge.ts";
+import { appendOnly, merge } from "../src/sync/merge.ts";
 import { tempLibrary } from "./helpers.ts";
 
 const was = process.env.ORE_DEVICE;
@@ -52,8 +52,18 @@ test("a device's file that can't be read costs only its places", async () => {
   await savePlace(lib, { id: "book", at: at(1), pos: 0.2 });
   const read = spyOn(fs, "readFileSync").mockImplementationOnce(() => { throw Object.assign(new Error("This file could not be read"), { code: "EBUSY" }); });
   expect(readPlaces(lib)).toEqual([]);
+  // Nor is it written over with the one new place.
+  read.mockImplementationOnce(() => { throw Object.assign(new Error("This file could not be read"), { code: "EBUSY" }); });
+  await expect(savePlace(lib, { id: "paper", at: at(2), pos: 0.1 })).rejects.toThrow();
   read.mockRestore();
   expect(readPlaces(lib).map((p) => p.id)).toEqual(["book"]);
+  fs.rmSync(join(lib.root, "reading"), { recursive: true });
+  fs.writeFileSync(join(lib.root, "reading"), "a file of his own");
+  expect(readPlaces(lib)).toEqual([]);
+});
+
+test("only the places' own files are joined line by line", () => {
+  expect(["reading/places.mac.jsonl", "reading/places-to-visit.jsonl"].map(appendOnly)).toEqual([true, false]);
 });
 
 test("two devices that share a name keep both their places when sync puts the file together", () => {

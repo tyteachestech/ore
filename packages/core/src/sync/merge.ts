@@ -16,7 +16,7 @@ const enc = new TextEncoder();
 
 /** A review or session log: only ever added to, so two copies merge by their lines whatever their history. So does a
  *  device's reading places, where the latest line of a source wins (places.ts). */
-export const appendOnly = (path: string) => /^(?:(?:reviews|sessions)\/\d{4}-\d{2}\b|reading\/places\b)[^/]*\.jsonl$/.test(path);
+export const appendOnly = (path: string) => /^(?:(?:reviews|sessions)\/\d{4}-\d{2}\b|reading\/places\.)[^/]*\.jsonl$/.test(path);
 
 export function merge(path: string, base: Uint8Array | null, mine: Uint8Array | null, theirs: Uint8Array | null): Merged {
   // An edit against a delete: the edit wins and the file comes back.

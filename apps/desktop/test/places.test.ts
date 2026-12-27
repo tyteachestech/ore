@@ -18,11 +18,11 @@ afterAll(() => {
   for (const [n, d] of before) d ? Object.defineProperty(globalThis, n, d) : delete g[n];
   w.close();
 });
-const { keepSpot, sendPlaces, standAt, takePlaces } = await import("../src/places");
+const { keepSpot, sendPlaces, standAt, takePlaces, takeRefused } = await import("../src/places");
 const get = (k: string) => w.localStorage.getItem(`ore.${k}.a`);
 const put = (k: string, v: string) => w.localStorage.setItem(`ore.${k}.a`, v);
 const T = (minute: number) => `2026-03-01T09:${String(minute).padStart(2, "0")}:00.000Z`;
-const at = (place: string, pos: number, scroll = 900) => ({ scroll, place, pos });
+const at = (place: string | null, pos: number | null, scroll = 900) => ({ scroll, place, pos });
 
 beforeEach(async () => {
   busy = refuses = false;
@@ -79,6 +79,11 @@ test("a place kept before they were shared isn't lost to a glance on the other d
   expect(get("place")).toBe("s8.0:0 far");
   takePlaces([{ id: "a", at: T(2), pos: 0.9, place: "s9.0:0 on" }]);
   expect(get("place")).toBe("s9.0:0 on");
+  w.localStorage.clear();
+  put("pos", "0.800");
+  // Back a chapter there, days after that first glance: he moved since, so it counts.
+  for (const [minute, pos] of [[1, 0.01], [3, 0.6]] as const) takePlaces([{ id: "a", at: T(minute), pos, place: "s6.0:0 again" }]);
+  expect(get("place")).toBe("s6.0:0 again");
 });
 
 test("a place that comes while he types beside the source isn't kept, so it comes again; with it come where he stopped and how far he read", () => {
@@ -102,4 +107,38 @@ test("a save the library refused is made again the next time he leaves, and once
   await sendPlaces();
   expect(sent.length).toBe(2);
   expect(sent[1]!.filter((x) => x !== "--json")).toEqual(["place", "a", "--pos", "0.300", "--moved", get("moved")!, "--at", "2:0 some words", "--stopped", "420"]);
+});
+
+test("scrolled back up to the title is a move to the top, not to the passage before it", async () => {
+  keepSpot("a", at("8:0 far down", 0.8));
+  keepSpot("a", at(null, 0.01, 60));
+  await sendPlaces();
+  expect(sent.at(-1)).not.toContain("--at");
+  expect(sent.at(-1)).toContain("0.010");
+});
+
+test("a move not saved before the app was shut goes out at the next start", async () => {
+  keepSpot("a", at("2:0 w", 0.3));
+  expect(w.localStorage.getItem("ore.unsent")).toBe("a");
+});
+
+test("a move while a long text is still being drawn, and a glance at a feed post, are kept here only", async () => {
+  keepSpot("a", at("s40.2:0 w", null));
+  keepSpot("a", at("3:0 w", 0.3), false);
+  await sendPlaces();
+  expect([get("place"), sent.length]).toEqual(["3:0 w", 0]);
+});
+
+test("a place refused as he typed is taken when he leaves, unless he has read on since, though the other clock runs ahead", () => {
+  const p = { id: "a", at: new Date(Date.now() + 5 * 60_000).toISOString(), pos: 0.5, place: "5:0 w" };
+  for (const readOn of [false, true]) {
+    w.localStorage.clear();
+    standAt("a", 0, null);
+    busy = true;
+    takePlaces([p]);
+    if (readOn) keepSpot("a", at("7:0 on", 0.7));
+    busy = false;
+    takeRefused("a");
+    expect(get("place")).toBe(readOn ? "7:0 on" : "5:0 w");
+  }
 });
