@@ -507,7 +507,7 @@ journey("two devices: moving two skills during launch keeps both moves when the 
   }
 });
 
-journey("two devices: a source opens where he stopped on the other one, and one left open there goes on to that place, with the way back (D-new-one-place)", async (mac) => {
+journey("two devices: a source opens where he stopped on the other one, and one left open there goes on to that place, with the way back (D468)", async (mac) => {
   // Long enough to be drawn in slices, each paragraph with words of its own.
   const BOOK = "A book read on two devices";
   const file = join(tmpdir(), `ore-two-places-${process.pid}.md`);
