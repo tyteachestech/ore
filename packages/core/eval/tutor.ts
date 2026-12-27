@@ -66,6 +66,7 @@ export async function seeded(lib: Library) {
   for (const [golden, l] of Object.entries(casesFile().learners)) {
     const item = id(golden);
     if (!item) throw new Error(`learners: no golden doc ${golden}`);
+    await updateItemMeta(lib, item, (m) => ({ ...m, opened_at: "2026-03-12T12:00:00.000Z" })); // what he read last, asked from Home
     if (l.note) await setNotes(lib, item, l.note);
     if (l.goal || l.known) await fileItemSkills(lib, item, ["learning"]);
     if (l.goal) await setSkillLook(lib, "learning", { goal: l.goal });

@@ -141,7 +141,7 @@ test.each(["more", "text", "order", "question", "unchanged", "evidence"])("a lat
   await updateItemMeta(lib, item.meta.id, m => ({ ...m, prequestions: [{ q: "What helps?", after: "Practice.", points: [
     { text: "Retrieval", evidence: [] }, { text: "Spacing", evidence: [] },
   ] }] }));
-  fake([{ data: { covered: [true, false] }, hold: true }]);
+  fake([{ data: { asked: [true, true], covered: [true, false] }, hold: true }]);
   const result = await during(checkPrequestion(lib, item.meta.id, 1), async () => {
     await updateItemMeta(lib, item.meta.id, m => {
       const p = m.prequestions![0]!;
