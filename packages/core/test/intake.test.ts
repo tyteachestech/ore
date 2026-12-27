@@ -759,6 +759,19 @@ describe("import coverage: web pages", () => {
     }
   });
 
+  test("a picture's description stays the picture's, and a folded code cell is its code without its buttons", async () => {
+    // Our World in Data's figure (food2 M24) and an older Jupyter Book's cell (coder2 M23).
+    const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(6);
+    const page = `<html><head><title>Boats</title></head><body><article><h1>Boats</h1>${words}<figure><img src="https://example.org/a.png" alt="A chart of the boats in each harbour."></figure><p>The harbours filled.</p>
+      <figure><img src="https://example.org/b.png" alt="A map of the harbours."><figcaption>Where the boats are.</figcaption></figure>
+      <div class="cell tag_hide-cell docutils container"><details class="admonition hide above-input"><summary aria-label="Toggle hidden content"><p class="collapsed admonition-title">Show code cell content</p><p class="expanded admonition-title">Hide code cell content</p></summary><div class="cell_input docutils container"><div class="highlight-ipython3 notranslate"><div class="highlight"><pre>boats = 12\nprint(boats)</pre></div></div></div></details></div>${words}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/boats")).markdown;
+    expect(md).toContain("![A chart of the boats in each harbour.](https://example.org/a.png)\n\nThe harbours filled.");
+    expect(md).toContain("![A map of the harbours.](https://example.org/b.png)\n\nWhere the boats are.");
+    expect(md).toContain("boats = 12\nprint(boats)");
+    expect(md).not.toMatch(/code cell/);
+  });
+
   test("an address written out in a page's words keeps its underscores, so its link leads there", async () => {
     // The reader makes a link of a plain address as it stands: "Jeffreys\\_prior" was no article (coder2 M21).
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(6);

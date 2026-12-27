@@ -1,3 +1,19 @@
+diff --git a/dist/elements/images.js b/dist/elements/images.js
+--- a/dist/elements/images.js
++++ b/dist/elements/images.js
+@@ -410,10 +410,8 @@
+     if (imgElement && imgElement.hasAttribute('alt')) {
+         const altText = imgElement.getAttribute('alt');
+         if (altText && altText.trim().length > 0) {
+-            // Create a new element for the alt text
+-            const captionEl = element.ownerDocument.createElement('div');
+-            captionEl.textContent = altText;
+-            return captionEl;
++            // The alt text says what the picture shows to who can't see it: no caption the page shows.
++            return null;
+         }
+     }
+     // Check for sibling elements that might contain captions
 diff --git a/dist/removals/scoring.js b/dist/removals/scoring.js
 index 6ad685ecd818276423946edf3c0037d67abdb46a..e7def11d512ffa4c30455c73d8e89d916f2a7c40 100644
 --- a/dist/removals/scoring.js

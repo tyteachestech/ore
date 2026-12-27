@@ -1970,8 +1970,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   for (const m of document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"], meta[name="dc.title" i]')) m.setAttribute("content", (m.getAttribute("content") ?? "").replace(/(\S)\s*&#(?:10|13|x0?[ad]);[\s\S]*$/i, "$1"));
   try {
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
-    // boxes, list of its other charts and logo.
-    for (const e of document.querySelectorAll('.pg-boilerplate, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell.
+    for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
     // An empty ad slot's label, and a Drupal page's side box of nothing but a heading and links ("Other Articles").
     for (const e of document.querySelectorAll("div, p")) if (!e.children.length && /^\s*advertisements?\s*$/i.test(e.textContent ?? "")) e.remove();
     for (const e of document.querySelectorAll(".block-layout-builder")) {
