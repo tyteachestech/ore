@@ -71,7 +71,7 @@ import { CHIP_LOOKS, chipLook, DeleteSkill, setChipLook, SkillChips, SkillEditor
 import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
 import { keepInSync } from "./sync";
-import { count, errorText, focusQuietly, inOrder, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
+import { count, errorText, focusQuietly, inOrder, inQuotes, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
 
@@ -412,7 +412,7 @@ export function App() {
         const fresh = r.added.filter((a) => !a.kept && !waiting.has(a.inbox));
         if (fresh.length) {
           const { undo, redo } = importHistory(fresh, ore, reload);
-          notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
+          notify(fresh.length === 1 ? `Added ${inQuotes(fresh[0]!.title)} from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
         }
         for (const a of r.added.filter((a) => a.kept || waiting.has(a.inbox))) {
           const { undo, redo } = importHistory([a], ore, reload);
@@ -422,7 +422,7 @@ export function App() {
             continue;
           }
           const restored = "lessons" in a ? a.restored.length > 0 : !!a.restored;
-          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current, [], false, "lessons" in a ? a.filings : undefined) : `Already here: “${a.title}”`;
+          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current, [], false, "lessons" in a ? a.filings : undefined) : `Already here: ${inQuotes(a.title)}`;
           notify(`${message} (from your iPhone)`, "info", undo, redo);
         }
         for (const f of r.failed) if (!r.added.some((a) => a.inbox === f.id)) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
@@ -1726,7 +1726,7 @@ export function App() {
   const courseSkills = (c: CourseLine) => [...new Set(c.lessons.flatMap((l) => l.skills))];
   /** Files every lesson of a course under a skill, or takes them all off it. Lesson by lesson, as for a
    *  selection: each keeps its other skills, and Undo gives each back exactly what it had. */
-  const fileCourse = (c: CourseLine, k: Skill, on = !c.lessons.every((l) => l.skills.includes(k.id))) => void sourceList.fileItems(wholeCourse(c), `“${c.title}”`, k, on);
+  const fileCourse = (c: CourseLine, k: Skill, on = !c.lessons.every((l) => l.skills.includes(k.id))) => void sourceList.fileItems(wholeCourse(c), inQuotes(c.title), k, on);
   /** Every listed lesson of the course, whatever the page shows: a skill's page rows hold only that skill's. */
   const wholeCourse = (c: CourseLine) => (items ?? []).filter((i) => i.course?.id === c.id);
   const renameCourse = (c: CourseLine, title: string) => sourceList.renameCourse(c, [...wholeCourse(c), ...archived.filter((i) => i.course?.id === c.id)], title);
@@ -2056,42 +2056,41 @@ export function App() {
             </span>
           );
         })()}
-        {renamingRow === r.id ? (
-          <TitleField value={r.title} onSave={(t) => live.current.retitle(r.id, r.title, t.trim())} onClose={(byKey) => live.current.doneRenaming(byKey)} />
-        ) : (
-          // Two lines (D114): the title at full width, then the other skills it is under as icons (the
-          // page's own is left out), or, matched in its text, highlights or note, the line that says why.
-          // A lesson's skills are its course's, so it shows none.
-          <span className="row-main">
-            <span className="row-line">
-              <span className="title">{r.title}</span>
-              {/* Why this row is above newer ones: he pinned it (a mark, not a tint, which read as a stale selection). */}
-              {r.pinned_at && <Pin className="pin-mark" size={12} aria-label="Pinned" />}
-            </span>
-            {r.unavailable ? (
-              <span className="snip">Unavailable</span>
-            ) : snip ? (
-              <span className="snip">{snippet(snip, q)}</span>
-            ) : !lesson && (() => {
-              const by = authorOf(r);
-              const picker = (
-                <SkillPicker inRow skills={skills} value={r.skills} title={r.title} onChange={(next, before, k) => void live.current.refile(r, next, before, k)} onCreate={(name) => live.current.createSkill(name)}>
-                  {others.length > 0 && skillsOf(others)}
-                </SkillPicker>
-              );
-              // No author and no skill to show: the hover + joins the kind line, so no empty line sits
-              // between the title and it (F384).
-              const bare = !by && !others.length;
-              return (
-                <>
-                  {!bare && <span className="row-line">{by}{picker}</span>}
-                  {/* A skill page's rows are Reader's (D130): a third line says what kind it is (its length joins once import records one). */}
-                  <span className={`kind-line${bare ? " row-line" : ""}`}>{kindLabel(kindOf(r))}{bare && picker}</span>
-                </>
-              );
-            })()}
+        {/* Two lines (D114): the title at full width, then the other skills it is under as icons (the
+            page's own is left out), or, matched in its text, highlights or note, the line that says why.
+            A lesson's skills are its course's, so it shows none. Renaming swaps the title alone, so the row keeps
+            its height and the list stays still. */}
+        <span className="row-main">
+          <span className="row-line">
+            {renamingRow === r.id
+              ? <TitleField value={r.title} onSave={(t) => live.current.retitle(r.id, r.title, t.trim())} onClose={(byKey) => live.current.doneRenaming(byKey)} />
+              : <span className="title">{r.title}</span>}
+            {/* Why this row is above newer ones: he pinned it (a mark, not a tint, which read as a stale selection). */}
+            {r.pinned_at && <Pin className="pin-mark" size={12} aria-label="Pinned" />}
           </span>
-        )}
+          {r.unavailable ? (
+            <span className="snip">Unavailable</span>
+          ) : snip ? (
+            <span className="snip">{snippet(snip, q)}</span>
+          ) : !lesson && (() => {
+            const by = authorOf(r);
+            const picker = (
+              <SkillPicker inRow skills={skills} value={r.skills} title={r.title} onChange={(next, before, k) => void live.current.refile(r, next, before, k)} onCreate={(name) => live.current.createSkill(name)}>
+                {others.length > 0 && skillsOf(others)}
+              </SkillPicker>
+            );
+            // No author and no skill to show: the hover + joins the kind line, so no empty line sits
+            // between the title and it (F384).
+            const bare = !by && !others.length;
+            return (
+              <>
+                {!bare && <span className="row-line">{by}{picker}</span>}
+                {/* A skill page's rows are Reader's (D130): a third line says what kind it is (its length joins once import records one). */}
+                <span className={`kind-line${bare ? " row-line" : ""}`}>{kindLabel(kindOf(r))}{bare && picker}</span>
+              </>
+            );
+          })()}
+        </span>
         {onSkillPage && mayAnswer.has(r.id) && (
           <Hint text={<span className="hint-q">{mayAnswer.get(r.id)!.map((t, i) => <span key={i}>{t}</span>)}</span>} side="top">
             <span className="row-q" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
@@ -2145,23 +2144,21 @@ export function App() {
             <GraduationCap size={16} />
           </span>
         )}
-        {renamingRow === key ? (
-          <TitleField value={c.title} label="Course title" onSave={(t) => renameCourse(c, t)} onClose={doneRenaming} />
-        ) : (
-          <span className="row-main">
-            <span className="row-line">
-              <span className="title">{c.title}</span>
-            </span>
-            <span className="row-line">
-              {authorOf({ author: courseAuthor(c.lessons), url: c.url ?? c.lessons[0]?.url })}
-              <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
-                {others.length > 0 && skillsOf(others)}
-              </SkillPicker>
-              {/* Closed, it says which lesson a click opens; open, the lessons below say it. */}
-              {!c.open && c.next && started && <span className="course-next">{c.next.course!.part} · {c.next.title}</span>}
-            </span>
+        <span className="row-main">
+          <span className="row-line">
+            {renamingRow === key
+              ? <TitleField value={c.title} label="Course title" onSave={(t) => renameCourse(c, t)} onClose={doneRenaming} />
+              : <span className="title">{c.title}</span>}
           </span>
-        )}
+          <span className="row-line">
+            {authorOf({ author: courseAuthor(c.lessons), url: c.url ?? c.lessons[0]?.url })}
+            <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
+              {others.length > 0 && skillsOf(others)}
+            </SkillPicker>
+            {/* Closed, it says which lesson a click opens; open, the lessons below say it. */}
+            {!c.open && c.next && started && <span className="course-next">{c.next.course!.part} · {c.next.title}</span>}
+          </span>
+        </span>
         {details.includes("type") && <span className="col kind">course</span>}
         {detailCols({ url: c.url ?? c.lessons[0]?.url }, c.lessons.map((l) => l.captured_at))}
         <MoreButton label={`Actions for ${c.title}`} actions={courseActions(c)} hoverOnly inRow />
@@ -2496,7 +2493,7 @@ export function App() {
                 setFinishing(false);
               }
               void refresh();
-              if (item) notify(`Finished “${item.title}”${isDrafting(item.id) ? " · drafting its exercises" : ""}`, "info", () => writeStatus(item, "reading").finally(() => void refresh()), () => writeStatus(item, "done").finally(() => void refresh()));
+              if (item) notify(`Finished ${inQuotes(item.title)}${isDrafting(item.id) ? " · drafting its exercises" : ""}`, "info", () => writeStatus(item, "reading").finally(() => void refresh()), () => writeStatus(item, "done").finally(() => void refresh()));
             }}
             notify={notify}
             progress={progress}

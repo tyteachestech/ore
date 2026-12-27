@@ -12,6 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Hint } from "../Hint";
 import { is, label, useKeymap, type KeyId } from "../keys";
 import { WithMenu, type MenuAction } from "../Menu";
+import { more } from "../more";
 import { ShortcutEditor } from "../Shortcuts";
 import { load, save, type Notify } from "../util";
 import { Trap } from "../Trap";
@@ -2248,7 +2249,7 @@ function Commands({ cmds, hint, onClose }: { cmds: { id: string; label: string; 
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Diagram commands" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Command className="panel" loop onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); onClose(); } }}>
         <Command.Input autoFocus className="panel-input" placeholder="Diagram commands" />
-        <Command.List>
+        <Command.List ref={more}>
           <Command.Empty>No matches</Command.Empty>
           {groups.map((gname) => (
             <Command.Group key={gname} heading={gname}>
@@ -2332,7 +2333,7 @@ function LinkPicker({ els, from, onPick, onClose }: { els: El[]; from: El; onPic
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Link to a node" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Command className="panel" loop onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); onClose(); } }}>
         <Command.Input autoFocus className="panel-input" placeholder="Link to…" />
-        <Command.List>
+        <Command.List ref={more}>
           <Command.Empty>No node by that name. Esc, then Tab makes a new one.</Command.Empty>
           {named.map(({ e, name }) => (
             <Command.Item key={e.id} value={`${name} ${e.id}`} onSelect={() => onPick(e)}>

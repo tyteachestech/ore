@@ -18,7 +18,7 @@ import { SkillIcon } from "./IconPicker";
 import { useSideCursor } from "./SideCursor";
 import { ore, opt, type Skill } from "./ore";
 import { layoutOf, sidebarGroups, skillGroups, UNGROUPED, type SkillLayout } from "./Skills";
-import { errorText, load, save } from "./util";
+import { errorText, inQuotes, load, save } from "./util";
 import { focusQuietly } from "./focus-near";
 
 const CLOSED = "ore.side-closed";
@@ -216,7 +216,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
     if (wasClosed) setClosedSaved(closed.map((n) => (n === g.name ? v : n)));
     // The section remounts under its new name: focus goes to that name once it is there (not to <body>).
     focusName.current = v;
-    void Promise.resolve(arrange(layoutOf(groups.map((x) => (x === g ? { ...x, collection: v } : x))), `Renamed collection “${g.collection}” to “${v}”`, { from: g.collection, to: v })).then((ok) => {
+    void Promise.resolve(arrange(layoutOf(groups.map((x) => (x === g ? { ...x, collection: v } : x))), `Renamed collection ${inQuotes(g.collection)} to ${inQuotes(v)}`, { from: g.collection, to: v })).then((ok) => {
       if (ok !== false) return;
       // Refused: the old name is back, folded as it was, and the field opens again with what he typed.
       if (wasClosed) setClosedSaved(closedGroups().map((n) => (n === v ? g.name : n)));
@@ -266,7 +266,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
   ];
   const nudge = (g: Group, by: number) => {
     const i = groups.indexOf(g);
-    arrange(layoutOf(arrayMove(groups, i, i + by)), `Moved “${g.name}” ${by < 0 ? "up" : "down"}`);
+    arrange(layoutOf(arrayMove(groups, i, i + by)), `Moved ${inQuotes(g.name)} ${by < 0 ? "up" : "down"}`);
   };
   const groupMenu = (g: Group): MenuAction[] => {
     const i = named.indexOf(g);

@@ -1395,9 +1395,11 @@ function LibraryApp() {
                 ) : null}
                 {/* The Mac sidebar's order (sidebarGroups): the skills in no collection first, with no heading beside collections. */}
                 {/* By place, not name: a heading renamed (or put back by Undo) stays the element that has focus. */}
-                {sidebarGroups(skills).map((g, i) => (
-                  <section key={i} className={g.bare ? "bare" : undefined}>
-                    {!g.bare &&
+                {/* Only a collection has a heading here: over the one group of a library with none, "Skills" said the
+                    screen's title again, and with no skill at all it stood alone in an empty box. */}
+                {sidebarGroups(skills).filter((g) => g.skills.length).map((g, i) => (
+                  <section key={i} className={g.collection ? undefined : "bare"}>
+                    {g.collection &&
                       (renamingCollection?.collection === g.collection ? (
                         <input
                           className="field phone-collection-name"

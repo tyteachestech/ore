@@ -21,6 +21,8 @@
 //   silent wait   a press started a call that is still out two seconds later, and nothing in view says Ore is working
 //                 (Nielsen's first heuristic, visibility of system status; Apple's HIG on progress indicators: Tyler
 //                 2026-12-05, after an audiobook heard for 20 minutes showed its wait only at the top of the book)
+//   hard cut      a menu or a list to pick from hides rows under its foot and fades nothing there, so it reads as
+//                 the whole list (D281: `ref={more}`, more.ts)
 //
 // Not seen from here, and why: safe areas and the real keyboard (a browser has neither: the iPhone simulator),
 // what the Mac's own WebKit paints (a blur, F914), speed (bench).
@@ -53,13 +55,15 @@ export function sweep(phone: boolean) {
     if (!found.has(key)) found.set(key, `${key}: ${what}`);
   };
   // Only what is still running: an entrance that ended and holds its last frame (fill: both) is at rest.
-  const moving = (el: Element | null) => { for (let a = el; a; a = a.parentElement) if (a.getAnimations().some((x) => x.playState === "running")) return true; return false; };
+  // Nor one the scroll drives (a table's faded edge): it "runs" for good, and hid every button in a table from here.
+  const moving = (el: Element | null) => { for (let a = el; a; a = a.parentElement) if (a.getAnimations().some((x) => x.playState === "running" && x.timeline === document.timeline)) return true; return false; };
   // Drawn, live and his to press now: not hidden, not switched off, not under a layer that has taken the screen.
   const live = (el: Element) => {
     const h = el as HTMLElement;
     if (!h.getClientRects().length || (h as HTMLButtonElement).disabled || h.getAttribute("aria-disabled") === "true") return false;
     // Inside a closed layer, not a closed layer's own trigger: Radix marks a button whose tooltip or menu is shut "closed" too.
-    if (h.closest('[aria-hidden="true"], [inert]') || h.parentElement?.closest('[data-state="closed"]')) return false;
+    // And a source's page and tables, which a right-click menu opens from: their buttons are in no layer.
+    if (h.closest('[aria-hidden="true"], [inert]') || (!h.matches(".doc button") && h.parentElement?.closest('[data-state="closed"]'))) return false;
     const s = getComputedStyle(h);
     return s.visibility !== "hidden" && s.pointerEvents !== "none";
   };
@@ -313,8 +317,17 @@ export function sweep(phone: boolean) {
     add("no ring", el, "it holds the keyboard's focus and nothing is drawn for it");
   };
 
+  // Asked of the list that scrolls itself: whether it has the strip that fades, not whether it shows now (a scroll moves it).
+  const hardCut = () => {
+    for (const el of document.querySelectorAll('[role="menu"], [role="listbox"], [cmdk-list]')) {
+      if (el.scrollHeight - el.clientHeight < 2 || !el.clientHeight || !/auto|scroll/.test(getComputedStyle(el).overflowY) || el.closest('[data-state="closed"], [inert]')) continue;
+      if (getComputedStyle(el, "::after").position !== "sticky") add("hard cut", el, `it hides ${el.scrollHeight - el.clientHeight} px of rows under its foot, and nothing says so`);
+    }
+  };
+
   const look = () => {
     contrast();
+    hardCut();
     // A journey that narrows the window (setViewportSize) can be looked at in the moment WebKit has the new
     // innerWidth and the old layout: on a bare page with one full-width block, 1 shrink in 40 read 320, with the
     // page still laid out (clientWidth) and scrolling 390 wide (F1349). A page that really scrolls
@@ -323,7 +336,8 @@ export function sweep(phone: boolean) {
     for (const el of document.querySelectorAll(CONTROLS)) {
       if (!live(el) || moving(el)) continue;
       // A note's own controls sit in its text but are not text: a toggle's arrow is a button to tap (real-use round 9).
-      const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select, .toggle-caret");
+      // Nor is a button Ore puts in a source: a table's Cover this column was 22 pt (F2849).
+      const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select, .toggle-caret, .doc button");
       if (!inText && el.closest('[role="menu"], [role="listbox"], [role="dialog"], .phone-app, .app') && !named(el)) add("no name", el, "nothing for VoiceOver to read out");
       if (!phone) continue;
       const { b, v, whole, edge } = seen(el);
@@ -340,7 +354,7 @@ export function sweep(phone: boolean) {
       const t = touch(el);
       if (!t || (t[0] >= 43 && t[1] >= 43) || (edge && t[0] >= 43)) continue;
       const top = over(el);
-      if (top && passing(top, el)) continue;
+      if (top && (passing(top, el) || moving(top))) continue; // or on its way in: a fold's pages slide out from under their row
       add("small tap", el, `it answers a touch over ${t[0]}×${t[1]} pt, under 44×44 (drawn ${Math.round(b.width)}×${Math.round(b.height)}${top ? `, under ${label(top)}` : ""})`);
     }
   };

@@ -1,4 +1,4 @@
-import { ReadIcon, KeyPointIcon, PageIcon, AskIcon, TryIcon, Archive, Palette, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
+import { ReadIcon, KeyPointIcon, PageIcon, AskIcon, TryIcon, Archive, Palette, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, CheckSquare, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, ImportanceFocus, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
 import type { MenuAction } from "./Menu";
 
 /* The icon at the left of each ⋯ and right-click menu item (ChatGPT's menus, Tyler 2026-11-12): one table, so
@@ -22,7 +22,7 @@ const BY_ID: Record<string, Icon> = {
   // The iPhone's Filter sheet (Kind, Skill, Author) and a row's Select.
   kind: Stack,
   skill: Target,
-  select: Circle,
+  select: CheckSquare,
   pin: Pin,
   "pin-up": ArrowUp,
   "pin-down": ArrowDown,
@@ -30,7 +30,7 @@ const BY_ID: Record<string, Icon> = {
   down: ArrowDown,
   skills: Target,
   move: Folder,
-  importance: Stack,
+  importance: ImportanceFocus,
   toread: ReadIcon,
   done: Check,
   finish: Check,

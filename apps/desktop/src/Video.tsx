@@ -5,6 +5,7 @@ import * as Popover from "@radix-ui/react-popover";
 import * as Slider from "@radix-ui/react-slider";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { Hint } from "./Hint";
+import { useTapCloses } from "./Menu";
 import { Working } from "./Working";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { load, save } from "./util";
@@ -707,8 +708,10 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
 export function Speed({ rate, onRate }: { rate: number; onRate: (r: number) => void }) {
   /** A drag snaps to the presets; the arrow keys step freely. */
   const dragging = useRef(false);
+  const [open, setOpen] = useState(false);
+  useTapCloses(open, () => setOpen(false));
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Hint text="Playback speed" keys={["slower", "faster"]} side="top">
         <Popover.Trigger asChild>
           <button className="ctl rate" aria-label={`Playback speed ${rateLabel(rate)}`}>
