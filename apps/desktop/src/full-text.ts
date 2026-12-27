@@ -14,7 +14,7 @@ export const expandAt = (at: { left: number; top: number }, size: { width: numbe
 function cutBox(target: EventTarget | null): HTMLElement | null {
   let el = target instanceof HTMLElement ? target : null;
   for (let i = 0; el && i < 3; i++, el = el.parentElement) {
-    if (el.closest("input, textarea, [contenteditable=true], .popover, .hint")) return null;
+    if (el.closest("input, textarea, [contenteditable=true], .popover, .hint, .backlink")) return null; // a Linked from row shows its source's card
     const s = getComputedStyle(el);
     const clipped = s.textOverflow === "ellipsis" || s.webkitLineClamp !== "none";
     if (clipped && el.textContent?.trim() && cutOff(el)) return el;

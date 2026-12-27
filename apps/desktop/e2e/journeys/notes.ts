@@ -547,12 +547,18 @@ journey("a note's mail link opens Mail, a heading link goes to its heading, and 
 journey("Linked from: a linking skill renamed from the sidebar shows its new name at once, and its ⌘Z the old one (Codex sweep 5)", async (page) => {
   const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<{ text: string }> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
   const was = (await ore(["notes", "--skill=habits"])).text;
-  await ore(["notes", "--skill=habits", `--set=${was}\n\nSee [Learning](ore:skill/learning) for the plan.`]);
+  await ore(["notes", "--skill=habits", `--set=${was}\n\nSee [Learning](ore:skill/learning) for the plan${", and the day it starts".repeat(12)}.`]);
   try {
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
     const from = page.locator(".linked-from .backlink .from");
     const named = async (name: string) => (await from.allInnerTexts()).some((t) => t.startsWith(`${name} notes`));
     await from.filter({ hasText: /^Habits notes/ }).waitFor();
+    // Over a line cut short, only the card of what it's from: the whole line lay over the card (month rehearsal, food M29).
+    await page.locator(".linked-from .backlink", { hasText: "Habits notes" }).locator(".line").hover();
+    await page.locator(".peek").waitFor();
+    await page.waitForTimeout(500); // the whole line's own delay
+    if (await page.locator(".full-text").count()) throw new Error("the whole line lies over the card of the note it's from");
+    await page.mouse.move(2, 2);
     await page.locator(".sidebar .side-item", { hasText: /^Habits$/ }).first().click({ button: "right" });
     await page.getByRole("menuitem", { name: "Edit skill…" }).click();
     const dialog = page.getByRole("dialog", { name: "Edit skill Habits" });

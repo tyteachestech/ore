@@ -4673,7 +4673,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-chat-del:hover { color: var(--text); }
 .tutor-chats-none { padding: 10px 12px; color: var(--faint); font-size: 12px; }
 /* A piece of his answer: reads as text, one click edits it in place. */
-.qa-piece { all: unset; cursor: text; border-radius: 4px; }
+.qa-piece { all: unset; vertical-align: top; cursor: text; border-radius: 4px; } /* top: a long one's dot stood at its last line */
 .qa-piece:hover { background: var(--bg-hover); }
 .qa-piece:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .qa-piece-edit { width: 100%; font-size: 13px; }
