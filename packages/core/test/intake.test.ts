@@ -2134,6 +2134,13 @@ describe("import coverage: files", () => {
     expect([at(0.05, 0.05), at(0.35, 0.35), at(0.65, 0.35), at(0.35, 0.65), at(0.65, 0.65)]).toEqual([blue, green, grey, red, black]);
   });
 
+  test("PDF: a word of three parts keeps the hyphen it is broken at, as the document writes it elsewhere", async () => {
+    // arXiv 2512.07531: "leaveone-out" and "leave-oneout" beside a "leave-one-out"; FAO's report: "readyto-eat".
+    const lines = ["Models are checked with the leave-one-out way of testing, and again with the leave-", "one-out way on the smaller set, and at the last the leave-one-", "out way is used for the figures that the reader sees at the end of the pa-", "per itself."];
+    const { body } = await pdfToDoc(drawn([[...lines.map((l): Drawn => [10, l]), ...dusk(9)]]));
+    expect(body).toContain("again with the leave-one-out way on the smaller set, and at the last the leave-one-out way is used for the figures that the reader sees at the end of the paper itself.");
+  });
+
   test("PDF: a picture stored as thin strips, one under the other, is one figure, and a thin rule beside a figure is none of it", async () => {
     // FAO's report on ultra-processed foods: its three maps are 16 strips each, 14 points high, and none came in.
     const grey = { width: 400, height: 1, kind: 2, data: new Uint8Array(1200).fill(128) };

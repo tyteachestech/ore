@@ -707,8 +707,9 @@ function join(para: string, text: string, words: Set<string>): string {
   const right = plain(text).match(/^[\p{L}\d]+/u)?.[0] ?? "";
   if (left !== undefined && right) {
     if (/[a-z]$/.test(left) && /^[a-z]/.test(right)) {
-      const both = `${left}-${right}`.toLowerCase();
-      return words.has(both) && !words.has((left + right).toLowerCase()) ? para + text : para.replace(/-([\uE000-\uE005]*)$/, "$1") + text;
+      // The two pieces, and the whole they are in: "leave-" "one-out".
+      const both = [`${left}-${right}`, p.match(/[\p{L}\d-]+$/u)![0] + plain(text).match(/^[\p{L}\d]+(?:-[\p{L}\d]+)*/u)![0]];
+      return both.some((w) => words.has(w.toLowerCase())) && !words.has((left + right).toLowerCase()) ? para + text : para.replace(/-([\uE000-\uE005]*)$/, "$1") + text;
     }
     return para + text;
   }
