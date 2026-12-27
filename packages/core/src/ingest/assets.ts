@@ -64,23 +64,25 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
       return void saved.set(url, { name: assetName(data, ext), data });
     }
     const get = (from: string) => fetch(from, { headers: opts.referer ? { referer: opts.referer } : {}, signal: AbortSignal.timeout(15000) }).catch(() => null);
-    let res = await get(url);
-    // PLOS's largest copy of a photo can be too big to keep: the one its page shows, then.
-    if (/\/figure\/image\?.*size=large/.test(url) && Number(res?.headers.get("content-length") ?? 0) > MAX_IMAGE) {
-      void res?.body?.cancel().catch(() => {});
-      res = await get(url.replace("size=large", "size=medium"));
+    // PLOS's largest copy of a photo can be too big to keep, or too slow: the one its page shows, then.
+    for (const from of new Set([url, url.replace(/(\/figure\/image\?.*size=)large/, "$1medium")])) {
+      const res = await get(from);
+      if (res?.status === 429) {
+        const named = parseInt(res.headers.get("retry-after") ?? "", 10);
+        busy.set(host, Number.isNaN(named) ? MOMENT : named);
+      }
+      const type = res?.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+      const ext = EXT[type];
+      if (!res?.ok || !ext || Number(res.headers.get("content-length") ?? 0) > MAX_IMAGE) {
+        void res?.body?.cancel().catch(() => {});
+        if (busy.has(host)) return;
+        continue;
+      }
+      const data = new Uint8Array(await res.arrayBuffer().catch(() => new ArrayBuffer(0)));
+      if (data.length < MIN_IMAGE || data.length > MAX_IMAGE || total + data.length > MAX_TOTAL) continue;
+      total += data.length;
+      return void saved.set(url, { name: assetName(data, ext), data });
     }
-    if (res?.status === 429) {
-      const named = parseInt(res.headers.get("retry-after") ?? "", 10);
-      busy.set(host, Number.isNaN(named) ? MOMENT : named);
-    }
-    const type = res?.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
-    const ext = EXT[type];
-    if (!res?.ok || !ext || Number(res.headers.get("content-length") ?? 0) > MAX_IMAGE) return void res?.body?.cancel().catch(() => {});
-    const data = new Uint8Array(await res.arrayBuffer().catch(() => new ArrayBuffer(0)));
-    if (data.length < MIN_IMAGE || data.length > MAX_IMAGE || total + data.length > MAX_TOTAL) return;
-    total += data.length;
-    saved.set(url, { name: assetName(data, ext), data });
   };
   // A few at a time, so a page of 80 images doesn't open 80 connections at once.
   const all = async (left: string[]) => {

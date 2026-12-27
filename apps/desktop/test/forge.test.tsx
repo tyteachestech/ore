@@ -94,6 +94,7 @@ async function editor(over: object = {}) {
     host.remove();
   };
   return { id, host, asked, open, close, hold, writes, type, save, field,
+    synced(over: object) { plan = { ...plan, rev: plan.rev + 1, ...over }; },
     elsewhere(note: string) { plan = { ...plan, rev: plan.rev + 1, note }; },
     undo: () => act(async () => toasts.undo()), redo: () => act(async () => toasts.redo()) };
 }
@@ -284,6 +285,10 @@ test("a use written up on the iPhone gets the mole's line when its try is opened
     expect(e.host.querySelector(".try-mole")?.textContent).toBe("Pick one word to swap in.");
     await e.open();
     expect(e.asked).toHaveLength(1);
+    // The next use, synced in while Ore stays open, gets its own.
+    e.synced({ uses: [{ ...went, line: { text: "Pick one word to swap in." } }, { ts: "2026-12-24", reflection: "Six times." }] });
+    await e.open();
+    expect(e.asked).toHaveLength(2);
   } finally { await e.close(); }
   for (const uses of [[{ ...went, line: { text: "Said already." } }], [{ ts: went.ts }]]) {
     const said = await editor({ uses });

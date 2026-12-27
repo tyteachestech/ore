@@ -928,8 +928,8 @@ function byline(first: Line[], title: string): string[] {
   // Two or more names alone on the line under the title ("Ada Bell and Tomas Reyes") need no marks.
   const pair = plain(first[at]?.text ?? "").split(/, and |, | and /);
   if (pair.length > 1 && pair.every((n) => NAME.test(n))) return pair;
-  // One name with a degree after it ("James M. Shikany, DrPH").
-  if (NAME.test(pair[0]!) && pair.length > 1 && pair.slice(1).every((d) => /^(?:Ph\.?D|Dr\.?P\.?H|M\.?D|Sc\.?D|Ed\.?D|M\.?P\.?H|M\.?Sc?|R\.?N|R\.?D)\.?$/.test(d))) return pair.slice(0, 1);
+  // One name with a degree after it ("James M. Shikany, DrPH"), where "Silver Spring, MD" is a place.
+  if (NAME.test(pair[0]!) && pair.length > 1 && pair.slice(1).every((d) => /^(?:Ph\.?D|Dr\.?P\.?H|M\.?D|Sc\.?D|Ed\.?D|M\.?P\.?H|M\.?Sc?|R\.?N|R\.?D)\.?$/.test(d)) && (/ \p{Lu}\. /u.test(pair[0]!) || !/^M[DS]$/.test(pair[1]!))) return pair.slice(0, 1);
   for (const [i, l] of first.slice(at, at + 8).entries()) {
     // A raised mark, already read as a footnote's, counts as one.
     text = `${text} ${plain(l.text.replace(/\uE010[^\uE011]*\uE011/g, "*"))}`.trim();
@@ -950,8 +950,8 @@ async function pdfMeta(doc: PdfDocument): Promise<{ title?: string; author?: str
   // The Info dictionary's Author, else the XMP creator list many publishers fill instead.
   const xmp = meta?.metadata?.get("dc:creator") as string | string[] | undefined;
   const author = info.Author?.trim() || [xmp ?? []].flat().map((a) => String(a).trim()).filter(Boolean).join(", ");
-  // Printed to a file from Word or PowerPoint: a name in one word is the login of whoever printed it.
-  const login = /^Microsoft \w+ - /.test(info.Title ?? "") && !/\s/.test(author);
+  // Printed to a file from Word or PowerPoint: a name in one word is the login of whoever printed it, unless it is one no login is ("王小明", "UNICEF").
+  const login = /^Microsoft \w+ - /.test(info.Title ?? "") && /^(?!\p{Lu}+$)[\w.\\@-]+$/u.test(author);
   return { title: visible(info.Title ?? "").trim() || undefined, author: login ? undefined : authorList([visible(author).replace(/\s+/g, " ")], { field: true }) };
 }
 

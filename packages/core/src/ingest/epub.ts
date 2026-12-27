@@ -374,10 +374,12 @@ function linkPlaces(docs: Map<string, Document>): string[] {
 function typedLines(page: Document) {
   for (const p of Array.from(page.querySelectorAll("p"))) {
     if (p.querySelectorAll("br").length < 2 || p.querySelector("img, svg, math")) continue;
-    const lines = Array.from(p.childNodes, (n) => (n.nodeName.toUpperCase() === "BR" ? "\u0001" : n.textContent!)).join("").split("\u0001").map((l) => l.replace(/^\n+|\s+$/g, "")).filter(Boolean);
-    const typed = lines.filter((l) => /\|| {3,}\S|\. \. \./.test(l.trim())).length;
-    if (typed > 1 && typed * 3 > lines.length) {
+    // Where the file's own line ends is no column, nor is an ellipsis; one with a note's mark or a link keeps those instead.
+    const lines = Array.from(p.childNodes, (n) => (n.nodeName.toUpperCase() === "BR" ? "\u0001" : n.textContent!.replace(/(\S) *\n\s*(?=\S)/g, "$1 "))).join("").split("\u0001").map((l) => l.replace(/^\s*\n|\s+$/g, "")).filter(Boolean);
+    const typed = lines.filter((l) => /\|| {3,}\S|(?:\. ){4}/.test(l.trim())).length;
+    if (typed > 1 && typed * 3 > lines.length && !p.querySelector("a[href]")) {
       const pre = page.createElement("pre");
+      pre.id = p.id;
       pre.textContent = lines.join("\n");
       p.replaceWith(pre);
       continue;

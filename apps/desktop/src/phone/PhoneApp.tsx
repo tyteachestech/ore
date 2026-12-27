@@ -1007,6 +1007,8 @@ function LibraryApp() {
     const from = noting && openId && openId !== t.id ? openId : null;
     setNoting(false);
     if (t.kind === "item") {
+      // From a skill's note, with no source open: the last search didn't lead here.
+      if (!openId) searched.current = null;
       open(t.id, t.highlight && `ann:${t.highlight}`, true);
       if (from) backTo.current.push(from);
       if (note) (setSide("note"), setNoting(true));

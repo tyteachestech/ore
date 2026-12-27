@@ -104,6 +104,7 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
   // The text's lines as the Reader has them, paragraphs and list items; "" stands for a heading or a table.
   const texts: string[] = [];
   const marked = new Map<number, number>();
+  const named = new Map<number, string | undefined>();
   let fence = "";
   let inside = false;
   for (const line of body.split("\n")) {
@@ -119,9 +120,11 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
     else if (!inside || /^[\s>]*(?:[-*+]|\d+\.)\s/.test(line)) texts.push(passageText(line.replace(/^\[\^([^\]]+)\]: /, "$1 ").replaceAll(MARK, "").split(/\$\$|\[\^/)[0]!) || " ");
     inside = !alone;
     for (const m of line.matchAll(MARK)) if (!line.slice(0, m.index).endsWith("(#")) marked.set(Number(m[1]), texts.length - 1);
+    // A bold line that became a heading since it was marked (`boldHeads`).
+    const own = /^#{1,6} (.+?) *ORELINE(\d+)ORELINE$/.exec(line);
+    if (own) named.set(Number(own[2]), headingSlug(own[1]!));
   }
   const starts = texts.map(lineStart);
-  const named = new Map<number, string | undefined>();
   const name = (n: number) => {
     let i = marked.get(n) ?? -1;
     while (texts[i] && !/\p{L}{3}/u.test(texts[i]!)) i--;

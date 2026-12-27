@@ -98,9 +98,9 @@ function videoLinks(document: Document, url: string) {
   drawnFigures(document, document.querySelectorAll("canvas, div.drawer_container:empty, [data-living-embed]"));
 }
 
-/** An empty box whose id says it is a figure (Distill's "figures-01"), read once Ore has drawn the charts it can. */
+/** An empty box whose id ends by saying it is a figure (Distill's "figures-01"; not "chart-tooltip"), read once Ore has drawn the charts it can. */
 const emptyFigures = (document: Document) =>
-  drawnFigures(document, Array.from(document.querySelectorAll("div[id], figure[id]")).filter((e) => !e.children.length && /(?:^|[-_])(?:figures?|fig|charts?|plots?|diagrams?|graphs?|vis|viz)(?:[-_]?\d+)?(?:$|[-_])/i.test(e.id)));
+  drawnFigures(document, Array.from(document.querySelectorAll("div[id], figure[id]")).filter((e) => !e.children.length && /(?:^|[-_])(?:figures?|fig|charts?|plots?|diagrams?|graphs?|vis|viz)(?:[-_]?\d+)?$/i.test(e.id)));
 
 function drawnFigures(document: Document, figures: Iterable<Element>) {
   for (const drawn of figures) {
@@ -1081,6 +1081,12 @@ function looseLists(doc: Document) {
   for (const list of Array.from(doc.querySelectorAll("ol, ul"))) {
     for (let odd; (odd = Array.from(list.children).find((c) => c.tagName !== "LI" && c.querySelector("li")?.closest("ol, ul") === list)); ) {
       odd.querySelector("li")!.id ||= odd.id || odd.getAttribute("name") || "";
+      // Links around the items, not names for them: each inside its own.
+      if (odd.matches("a[href]")) for (const li of odd.querySelectorAll("li")) if (!li.querySelector("a, ul, ol")) {
+        const a = odd.cloneNode() as Element;
+        a.append(...li.childNodes);
+        li.append(a);
+      }
       odd.replaceWith(...odd.childNodes);
     }
     for (const c of Array.from(list.children)) if (c.tagName === "P" && !c.textContent?.trim() && !c.children.length) c.remove();
@@ -1098,20 +1104,27 @@ function pageTable(doc: Document) {
   for (const table of Array.from(doc.querySelectorAll("table"))) {
     if (!table.querySelector("h1, h2")) continue;
     const rows = Array.from(table.querySelectorAll("tr")).filter((r) => r.closest("table") === table).map((tr) => Array.from(tr.children).filter((c) => c.textContent?.trim() || c.querySelector("img")));
-    const beside = (cells: Element[]) => cells.length === 2 && cells[0]!.textContent!.trim().length < 90 && !cells[0]!.querySelector(LINKED) && /^(?:I|B|EM|STRONG)$/.test(cells[0]!.firstElementChild?.tagName ?? "");
+    const beside = (cells: Element[]) => cells.length === 2 && cells[0]!.textContent!.trim().length < 90 && !cells[0]!.querySelector(`a[href], img, ${LINKED}`) && /^(?:I|B|EM|STRONG)$/.test(cells[0]!.firstElementChild?.tagName ?? "");
     // Beside whole paragraphs, not a table of names and values.
     if (rows.filter((r) => beside(r) && r[1]!.textContent!.trim().length > 200).length < 2) continue;
     const main = doc.createElement("article");
     const heading = (tag: string, words: string) => Object.assign(doc.createElement(tag), { textContent: words.replace(/\s+/g, " ").trim() });
-    for (const cells of rows) for (const [i, cell] of cells.entries()) {
-      if (!i && beside(cells)) {
-        main.append(heading("h3", cell.textContent!));
-        continue;
+    let own: Element | undefined;
+    for (const cells of rows) {
+      // Rows of three columns or more are a table on the page.
+      if (cells.length < 3) own = undefined;
+      else if (!own) main.append((own = doc.createElement("table")));
+      if (own) own.append(cells[0]!.parentElement!);
+      else for (const [i, cell] of cells.entries()) {
+        if (!i && beside(cells)) {
+          main.append(heading("h3", cell.textContent!));
+          continue;
+        }
+        // The page's own heading, its number in a cell beside it.
+        for (const t of cell.querySelectorAll("table")) if (Array.from(t.querySelectorAll("td")).every((c) => c.querySelector("h1, h2"))) t.replaceWith(heading("h2", t.textContent!));
+        looseWords(cell);
+        main.append(...cell.childNodes);
       }
-      // The page's own heading, its number in a cell beside it.
-      for (const t of cell.querySelectorAll("table")) if (Array.from(t.querySelectorAll("td")).every((c) => c.querySelector("h1, h2"))) t.replaceWith(heading("h2", t.textContent!));
-      looseWords(cell);
-      main.append(...cell.childNodes);
     }
     table.replaceWith(main);
   }
@@ -1315,7 +1328,7 @@ const nameOverTitle = (md: string, title: string) => {
 /** A post with no headings, whose sections are titled by bold lines alone (many blogs): they are its headings. */
 const boldHeads = (md: string) => {
   let n = 0;
-  const headed = md.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*$|(?<![^\n]\n?)\*\*([^*\n]{1,90}[^*\n.,;:])\*\*(?=\n\n)/gm, (all, _fence: string | undefined, head: string | undefined) => (head === undefined ? all : (n++, `## ${head}`)));
+  const headed = md.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*$|(?<![^\n]\n?)\*\*([^*\n]{1,90}[^*\n.,;:])\*\*( ?ORELINE\d+ORELINE)?(?=\n\n)/gm, (all, _fence: string | undefined, head: string | undefined, mark = "") => (head === undefined ? all : (n++, `## ${head}${mark}`)));
   return n < 2 || /^#{1,6} /m.test(md) ? md : headed;
 };
 /** The authors a text's first line names ("By: Megan Smith & Yana Weinstein"), when it names several: the page's own data
@@ -1707,11 +1720,13 @@ function raisedText(doc: Document) {
     const lowered = raised(kind, t);
     // A word under a variable ("M" with "control") is a formula: as "M_(control)", or "SDcontrol", it isn't what the page shows.
     const prev = el.previousSibling;
+    let last: Node | null = prev;
+    while (last?.lastChild) last = last.lastChild;
     const named = kind === "sub" && !lowered && /^\p{L}[\p{L}\d]+$/u.test(t) && (index ? before.at(-1)! : prev && /^(?:em|i)$/i.test(prev.nodeName) ? /^\p{L}{2,4}$/u.exec(before)?.[0] : undefined);
     // Its bold or italics would go from all they hold, and a heading or a link is its words.
     const held = el.closest("em, i, strong, b, a, h1, h2, h3, h4, h5, h6, title");
-    if (named && (!held || (/^(?:em|i)$/i.test(held.tagName) && held.textContent!.trim() === named + t))) {
-      prev!.textContent = before.slice(0, -named.length);
+    if (named && last?.nodeType === 3 && last.textContent!.endsWith(named) && (last === prev || !last.parentElement!.closest("a")) && (!held || (/^(?:em|i)$/i.test(held.tagName) && held.textContent!.trim() === named + t))) {
+      last.textContent = last.textContent!.slice(0, -named.length);
       if (!prev!.textContent && prev!.nodeType === 1) prev!.remove();
       el.replaceWith(mathSpan(doc, `${named.length > 1 ? `\\mathit{${named}}` : named}_{\\text{${t}}}`, false));
       continue;

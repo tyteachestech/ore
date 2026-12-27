@@ -112,8 +112,15 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   // A list that starts some levels in stands in an empty item for each: a row of bullets with nothing beside them.
   for (const li of Array.from(document.querySelectorAll("li")).reverse()) {
     if (Array.from(li.childNodes).some((n) => !/^[UO]L$/.test(n.nodeName) && (n.textContent?.trim() || n.nodeType === 1))) continue;
+    const outer = li.parentElement!;
     if (li.previousElementSibling) li.previousElementSibling.append(...li.childNodes), li.remove();
-    else li.replaceWith(...Array.from(li.children).flatMap((list) => [...list.childNodes]));
+    else if (Array.from(li.children).every((list) => list.nodeName === outer.nodeName)) li.replaceWith(...Array.from(li.children).flatMap((list) => [...list.childNodes]));
+    else {
+      // Steps in an empty bullet stay numbered: a list of their own.
+      outer.before(...li.childNodes);
+      li.remove();
+      if (!outer.children.length) outer.remove();
+    }
   }
   // The line in Word's Title style names the source: over the text it needs no second place in it.
   const meta = coreProps(files);
