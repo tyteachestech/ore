@@ -2042,8 +2042,10 @@ button.try-stone:hover .stone { opacity: 1; }
 .crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; font: 12px var(--label); color: var(--faint); }
 .crumbs > * { flex: none; white-space: nowrap; }
 .crumbs button { padding: 2px 6px; border-radius: 6px; color: var(--muted); }
-/* The skill's name gives way: the crumbs keep one line, and where he is stays whole. */
-.crumbs > button:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The skill's name gives way: the crumbs keep one line, and where he is stays whole. The words are cut, not the
+   button: its iPhone touch area reaches past its edges. */
+.crumbs > button:first-child { flex: 0 1 auto; min-width: 0; }
+.crumbs > button:first-child span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .crumbs button:first-child { margin-left: -6px; }
 .crumbs button:hover { background: var(--bg-hover); color: var(--text); }
 .crumbs [aria-current] { padding: 2px 6px; }
