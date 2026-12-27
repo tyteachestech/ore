@@ -65,6 +65,9 @@ export function noteParts(text: string): NotePart[] {
   });
 }
 
+/** A sentence may appear in more than one paragraph. The places of each copy, from zero. */
+export const linePositions = (lines: string[], line: string) => lines.flatMap((l, i) => l === line ? [i] : []);
+
 /** The part headings among a note's prose lines (levels 1 to 3, closing #s off), with their line numbers. */
 export function partHeads(prose: string[]): { i: number; depth: number; heading: string }[] {
   return prose.flatMap((l, i) => {

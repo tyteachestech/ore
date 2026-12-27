@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { linePositions } from "../../../packages/core/src/note-parts";
 import { ArrowLeft } from "./icons";
 import { Grow } from "./Grow";
 import { escTaken, Hint } from "./Hint";
@@ -70,7 +71,7 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
     if (t) drafts.set(key, t);
     else drafts.delete(key);
   };
-  const [state, setState] = useHeld<{ at: "write" } | { at: "comparing" } | { at: "failed"; why: string } | { at: "mark"; out: string[]; why?: string; saving?: boolean } | { at: "compared"; r: Recalled } | { at: "read"; r: Recalled; found: { line: string; p?: Passage }[] | null; why?: string }>(`${key} state`, { at: "write" }, (h) => (h.at === "comparing" ? { at: "write" } : h.at === "mark" ? { ...h, saving: false } : h.at === "read" && !h.found ? { at: "compared", r: h.r } : h));
+  const [state, setState] = useHeld<{ at: "write" } | { at: "comparing" } | { at: "failed"; why: string } | { at: "mark"; lines: string[]; out: number[]; why?: string; saving?: boolean } | { at: "compared"; r: Recalled } | { at: "read"; r: Recalled; found: { line: string; p?: Passage }[] | null; why?: string }>(`${key} state`, { at: "write" }, (h) => (h.at === "comparing" ? { at: "write" } : h.at === "mark" ? { ...h, saving: false } : h.at === "read" && !h.found ? { at: "compared", r: h.r } : h));
   const [added, setAdded] = useHeld<"no" | "adding" | "yes">(`${key} added`, "no", (h) => (h === "adding" ? "no" : h));
   const field = useRef<HTMLTextAreaElement>(null);
   const after = useRef<HTMLButtonElement>(null);
@@ -91,7 +92,7 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
     const t = text.trim();
     if (!t || state.at === "comparing") return;
     // The iPhone runs no AI (D78.3): he marks what he left out himself, as Review has him mark what he got.
-    if (PHONE) return setState({ at: "mark", out: [] });
+    if (PHONE) return setState({ at: "mark", lines, out: [] });
     setState({ at: "comparing" });
     try {
       const r = await ore<Recalled | null>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", t));
@@ -111,16 +112,24 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
     if (state.at !== "mark" || saving.current) return;
     saving.current = true;
     const { out } = state;
-    setState({ at: "mark", out, saving: true });
+    setState({ ...state, saving: true });
     try {
-      // By their words, in the note's order: a line synced in above them since can't move his marks onto another.
-      const r = await ore<Recalled>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", text.trim()), opt("left-out", JSON.stringify(lines.filter((l) => out.includes(l)))));
+      // Mark the copy he saw, even if a sync has since put other lines above it.
+      const marks = state.lines.flatMap((line, i) => {
+        if (!out.includes(i)) return [];
+        const copies = linePositions(state.lines, line);
+        return [copies.length === 1 ? line : { line, occurrence: copies.indexOf(i) + 1, count: copies.length }];
+      });
+      const r = await ore<Recalled>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", text.trim()), opt("left-out", JSON.stringify(marks)));
       if (!live.current) return;
       drafts.delete(key);
       onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
       setState({ at: "compared", r });
     } catch (e) {
-      if (live.current) setState({ at: "mark", out, why: errorText(e) });
+      if (live.current) {
+        const same = lines.length === state.lines.length && lines.every((l, i) => l === state.lines[i]);
+        setState({ at: "mark", lines, out: same ? out : [], why: errorText(e) });
+      }
     } finally {
       saving.current = false;
     }
@@ -202,7 +211,7 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
   );
   if (state.at === "mark") {
     const { out, why } = state;
-    const toggle = (l: string) => setState({ at: "mark", out: out.includes(l) ? out.filter((x) => x !== l) : [...out, l] });
+    const toggle = (i: number) => setState({ at: "mark", lines: state.lines, out: out.includes(i) ? out.filter((x) => x !== i) : [...out, i] });
     return (
       <section className="part-recall compared marking" aria-labelledby="part-recall-title">
         {back}
@@ -216,9 +225,9 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
           <div className="pane theirs">
             <h3>Your note</h3>
             <ul>
-              {lines.map((l, i) => (
-                <li key={i} className={out.includes(l) ? "left-out" : undefined}>
-                  <button className="part-line" aria-pressed={out.includes(l)} disabled={state.saving} onClick={() => toggle(l)}>{l}</button>
+              {state.lines.map((l, i) => (
+                <li key={i} className={out.includes(i) ? "left-out" : undefined}>
+                  <button className="part-line" aria-pressed={out.includes(i)} disabled={state.saving} onClick={() => toggle(i)}>{l}</button>
                 </li>
               ))}
             </ul>

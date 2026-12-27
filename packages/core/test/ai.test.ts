@@ -2049,6 +2049,22 @@ describe("Recall a part of the skill note (D440)", () => {
     expect(readPartRecalls(lib, "learning")).toHaveLength(2);
   });
 
+  test("his mark on the second copy of a sentence stays on that copy, even after a sync above it", async () => {
+    const lib = await noted();
+    fakeClaude([]);
+    const line = "Try again.", note = `## Spacing\n\nWait a day. ${line}\n\nWait a week. ${line}\n`;
+    const second = { line, occurrence: 2, count: 2 };
+    await setNotes(lib, { skill: "learning" }, note);
+    expect(await recallPart(lib, "learning", "Spacing", "Wait.", 0, [second])).toMatchObject({ came: [1, 2, 3], left_out: [4] });
+    await setNotes(lib, { skill: "learning" }, note.replace("Wait a day.", "Start here. Wait a day."));
+    expect((await recallPart(lib, "learning", "Spacing", "Wait.", 0, [second])).left_out).toEqual([5]);
+    expect((await recallPart(lib, "learning", "Spacing", "Wait.", 0, [second, { ...second, occurrence: 1 }])).left_out).toEqual([3, 5]);
+    await setNotes(lib, { skill: "learning" }, note + line);
+    await expect(recallPart(lib, "learning", "Spacing", "Wait.", 0, [second])).rejects.toThrow(/changed since you marked it/);
+    expect(readPartRecalls(lib, "learning")).toHaveLength(3);
+    expect(calls()).toBe(0);
+  });
+
   test("an empty try, an unknown part or a part with nothing under it is refused before the mole is asked", async () => {
     const lib = await noted();
     fakeClaude([]);

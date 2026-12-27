@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
+import { linePositions } from "../note-parts.ts";
 import { getNotes } from "../notes.ts";
 import { keepPartRecall, noteParts, type PartRecall } from "../parts.ts";
 import { loadSkills } from "../skills.ts";
@@ -14,27 +15,44 @@ export const PartRecallOutput = z.strictObject({
   left_out: z.array(z.number().int()).max(2),
 });
 
+/** A unique line by its words as before. For a repeated line, which copy (from one) of how many he saw. */
+export const PartMarks = z.array(z.union([z.string(), z.strictObject({
+  line: z.string(),
+  occurrence: z.number().int().positive(),
+  count: z.number().int().positive(),
+})]));
+
 /** He wrote one part (`at`: its place among the parts, from 0) of his skill note from memory (D440): the AI marks which of the part's lines came
  *  and at most two central ones he left out; kept with the AI that read it. Never a grade (D21). `mine`: the lines he
  *  marked as left out himself, by their words, where no AI runs (the iPhone): kept as marked, the AI not asked. By words,
  *  not number: a line added to the part since he marked (a sync from the Mac) would move a number onto another line. */
-export async function recallPart(lib: Library, skill: string, heading: string, text: string, at?: number, mine?: string[]): Promise<PartRecall> {
+export async function recallPart(lib: Library, skill: string, heading: string, text: string, at?: number, mine?: z.infer<typeof PartMarks>): Promise<PartRecall> {
   const t = text.trim();
   if (!t) throw new Error("write what you remember first");
   const s = loadSkills(lib).skills.find((x) => x.id === skill);
   if (!s) throw new Error(`unknown skill "${skill}"`);
-  // By its place when given: two parts may share a name (an "Examples" under each).
-  const parts = noteParts(getNotes(lib, { skill }).text);
-  const part = at === undefined ? parts.find((p) => p.heading === heading.trim()) : parts[at]?.heading === heading.trim() ? parts[at] : undefined;
-  if (!part) throw new Error(at === undefined ? `the note has no part "${heading.trim()}"` : `the note's part ${at + 1} is no longer "${heading.trim()}"`);
-  if (!part.lines.length) throw new Error(`"${part.heading}" has nothing under it to compare with`);
-  if (mine) {
-    const gone = mine.filter((l) => !part.lines.includes(l));
-    if (gone.length) throw new Error(`"${part.heading}" changed since you marked it: mark it again`);
-    const out = [...new Set(mine.map((l) => part.lines.indexOf(l) + 1))].sort((a, b) => a - b);
+  const readPart = () => {
+    // By its place when given: two parts may share a name (an "Examples" under each).
+    const parts = noteParts(getNotes(lib, { skill }).text);
+    const part = at === undefined ? parts.find((p) => p.heading === heading.trim()) : parts[at]?.heading === heading.trim() ? parts[at] : undefined;
+    if (!part) throw new Error(at === undefined ? `the note has no part "${heading.trim()}"` : `the note's part ${at + 1} is no longer "${heading.trim()}"`);
+    if (!part.lines.length) throw new Error(`"${part.heading}" has nothing under it to compare with`);
+    return part;
+  };
+  if (mine) return withLock(paths.lock(lib), () => {
+    const part = readPart();
+    const places = mine.map((mark) => {
+      const { line, occurrence, count } = typeof mark === "string" ? { line: mark, occurrence: 1, count: 1 } : mark;
+      const copies = linePositions(part.lines, line);
+      const at = copies[occurrence - 1];
+      if (copies.length !== count || at === undefined) throw new Error(`"${part.heading}" changed since you marked it: mark it again`);
+      return at + 1;
+    });
+    const out = [...new Set(places)].sort((a, b) => a - b);
     const came = part.lines.map((_, i) => i + 1).filter((x) => !out.includes(x));
-    return withLock(paths.lock(lib), () => keepPartRecall(lib, skill, { part: part.heading, text: t, lines: part.lines, came, left_out: out }));
-  }
+    return keepPartRecall(lib, skill, { part: part.heading, text: t, lines: part.lines, came, left_out: out });
+  });
+  const part = readPart();
   const { data, ai } = await runAgent(lib, {
     prompt: "part-recall",
     cwd: lib.root,
