@@ -72,14 +72,15 @@ export const webAddress = (to: string | null | undefined, page: string) => {
 };
 
 /** Where a page that is only a forwarding note sends the reader (`<meta http-equiv="refresh" content="0; url=…">`); none
- *  when it holds text of its own (a live blog that reloads itself) or names no other web address. */
+ *  when it holds text of its own (a live blog that reloads itself), unless it sends to a file, or names no other web address. */
 export function forwardsTo(html: string, url: string): string | undefined {
   // A page's note to browsers with scripts off (`<noscript>`) sends no one else.
   const tag = (html.slice(0, 20_000).replace(/<noscript\b[\s\S]*?<\/noscript>|<!--[\s\S]*?-->/gi, "").match(/<meta\b[^>]*>/gi) ?? []).find((m) => /http-equiv\s*=\s*["']?refresh\b/i.test(m));
   const to = tag?.match(/\bcontent\s*=\s*(["'])\s*[0-5](?:\.\d+)?\s*[;,]\s*url\s*=\s*['"]?(.*?)['"]?\s*\1/i)?.[2]?.replace(/&amp;/g, "&");
-  if (!to || html.replace(/<(script|style|noscript|title)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " ").trim().length > 500) return undefined;
   const at = webAddress(to, url);
-  return at?.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at : undefined;
+  // One that sends on to a file is only a note, whatever it says around it (Standard Ebooks asks for a donation).
+  if (!at || (!/\.(?:epub|pdf)$/i.test(new URL(at).pathname) && html.replace(/<(script|style|noscript|title)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " ").trim().length > 500)) return undefined;
+  return at.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at : undefined;
 }
 
 /** Who wrote a paper, as it is cited: "A", "A and B", or "A et al." past two. */

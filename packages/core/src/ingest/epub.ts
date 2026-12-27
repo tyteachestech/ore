@@ -6,7 +6,7 @@ import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { authorList, cleanDate, cleanTitle, unhyphened } from "./check.ts";
 import { BACK_START, FRONT_END, backPages, frontPages, pageKind, type PageFacts } from "./front-matter.ts";
-import { BLOCK, headingPlaces, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
+import { BLOCK, headingPlaces, headingSlug, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
 import { drawnMath, picturedMath } from "./mathml.ts";
 
 export interface EpubDoc {
@@ -339,6 +339,13 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
 function linkPlaces(docs: Map<string, Document>): string[] {
   const seen = new Map<string, number>();
   const pages = new Map([...docs.values()].map((page) => [page, headingPlaces(page, seen)]));
+  // The heading that comes after each anchor, in its file or a later one.
+  const next = new Map<Element, { page: Document; at: Element }>();
+  let after: { page: Document; at: Element } | undefined;
+  for (const page of [...docs.values()].reverse()) for (const at of Array.from(page.querySelectorAll(`${HEADS}, [id]`)).reverse()) {
+    if (at.matches(HEADS)) after = { page, at };
+    else if (after) next.set(at, after);
+  }
   const lines = new Map<Element, number>();
   const heads: string[] = [];
   for (const [from, page] of docs) {
@@ -354,6 +361,10 @@ function linkPlaces(docs: Map<string, Document>): string[] {
       } catch {
         continue;
       }
+      // Project Gutenberg sets a chapter's anchor, empty, at the end of the line before its heading, or of the file before it.
+      const named = target && !target.textContent?.trim() && !target.querySelector("img, svg") ? next.get(target) : undefined;
+      const words = headingSlug(a.textContent);
+      if (named && words && `${headingSlug(named.at.textContent ?? "")}-`.startsWith(`${words}-`)) [to, target] = [named.page, named.at];
       const place = target && pages.get(to!)!(target);
       if (!place || place.head.contains(a)) continue;
       if (!place.line || place.line.contains(a)) {
@@ -406,11 +417,12 @@ function outlineFromToc(docs: Map<string, Document>, toc: { file: string; id?: s
     const want = squash(e.label);
     if (want.length < 1 || want.length > 200) continue;
     // A chapter's number and its title as two headings ("1", then "The Roots of Artificial Intelligence") that
-    // the contents names as one ("1. The Roots of Artificial Intelligence") are one heading, as the contents says.
+    // the contents names as one ("1. The Roots of Artificial Intelligence") are one heading, as the contents says. The
+    // title may be a plain line in the heading's own group (Standard Ebooks).
     for (const h of Array.from(body.querySelectorAll(HEADS))) {
       const next = h.nextElementSibling;
       const [a, b] = [squash(h.textContent), squash(next?.textContent)];
-      if (!next || !/^h[1-6]$/i.test(next.tagName) || !a || !b || a + b !== want) continue;
+      if (!next || !(/^h[1-6]$/i.test(next.tagName) || next.parentElement!.matches("hgroup")) || !a || !b || a + b !== want) continue;
       const [x, y] = [h.textContent!.trim(), next.textContent!.trim()];
       const label = e.label.trim();
       h.append(label.startsWith(x) && label.endsWith(y) && label.length > x.length + y.length ? label.slice(x.length, label.length - y.length) : " ", ...Array.from(next.childNodes));

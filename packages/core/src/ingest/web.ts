@@ -2262,6 +2262,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     numberedReferences(document as unknown as Document);
     footnoteLists(document as unknown as Document);
     const own = ownLinks(document as unknown as Document, url);
+    // Substack's subtitle, a must, that its writer left as "..." read as a heading.
+    for (const h of document.querySelectorAll("h3.subtitle")) if (!/[\p{L}\p{N}]/u.test(h.textContent ?? "")) h.remove();
     hiddenLabels(document as unknown as Document);
     furtherReading(document as unknown as Document);
     letteredLists(document as unknown as Document);

@@ -1211,6 +1211,58 @@ test("a lowered or raised piece with no letters of its own keeps its place as a 
   expect(md).toContain("behavior.[^1]˸ ¹⁷⁷⁻¹⁷⁸ Then");
 });
 
+/** A small EPUB of `pages`, by file name, with its contents (`nav`) when it has one. */
+const smallBook = (pages: Record<string, string>, nav = "") => {
+  const names = Object.keys(pages);
+  return zipSync({
+    "META-INF/container.xml": strToU8('<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+    "book.opf": strToU8(`<package><metadata><title>A small book</title></metadata><manifest>${names.map((n, i) => `<item id="p${i}" href="${n}" media-type="application/xhtml+xml"/>`).join("")}<item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/></manifest><spine>${names.map((_, i) => `<itemref idref="p${i}"/>`).join("")}</spine></package>`),
+    "nav.xhtml": strToU8(`<html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>${nav}</ol></nav></body></html>`),
+    ...Object.fromEntries(names.map((n) => [n, strToU8(`<html><body>${pages[n]}</body></html>`)])),
+  });
+};
+
+test("EPUB: a contents link lands on its chapter when the chapter's anchor ends the line, or the file, before its heading", () => {
+  // Project Gutenberg's The Problems of Philosophy.
+  const text = "<p>" + "The path runs along the river and turns at the mill. ".repeat(6) + "</p>";
+  const { body } = epubToDoc(smallBook({
+    "a.xhtml": `<h2>CONTENTS</h2><p><a href="a.xhtml#c1">CHAPTER I.</a></p><p><a href="a.xhtml#c2">CHAPTER II.</a></p><p><a href="a.xhtml#n">see the year</a></p><h2>PREFACE</h2>${text}<p>1912 <a id="c1"> </a><a id="n"> </a></p><div><br/></div><h2>CHAPTER I. THE RIVER</h2>${text}<p><a id="c2"> </a></p>`,
+    "b.xhtml": `<h2>CHAPTER II. THE MILL</h2>${text}`,
+  }));
+  expect(body).toContain("[CHAPTER I.](#chapter-i-the-river)");
+  expect(body).toContain("[CHAPTER II.](#chapter-ii-the-mill)");
+  // An anchor in a line that its link doesn't name as the next chapter stays in its line.
+  expect(body).not.toMatch(/\[see the year\]\(#chapter/);
+});
+
+test("EPUB: a chapter's title under its number III is its heading, as under II (Standard Ebooks)", () => {
+  const text = "<p>" + "A bridge carries what the river will not. ".repeat(6) + "</p>";
+  const chapter = (n: string, title: string) => `<section><hgroup><h2>${n}</h2><p>${title}</p></hgroup>${text}</section>`;
+  const { body } = epubToDoc(smallBook({ "two.xhtml": chapter("II", "Of the Bridge"), "three.xhtml": chapter("III", "Of Weight, as One of the Loads on It") },
+    `<li><a href="two.xhtml">II: Of the Bridge</a></li><li><a href="three.xhtml">III: Of Weight, as One of the Loads on It</a></li>`));
+  expect(body.split("\n").filter((l) => /^#/.test(l)).map((l) => l.replace(/^#+ /, ""))).toEqual(["II: Of the Bridge", "III: Of Weight, as One of the Loads on It"]);
+});
+
+test("a Standard Ebooks book comes in from its page and from its download link, which answers with a page that sends on to the file", async () => {
+  const page = "https://standardebooks.org/ebooks/ada-marsh/the-small-river";
+  const link = `${page}/downloads/ada-marsh_the-small-river.epub`;
+  const thanks = `<!DOCTYPE html><html><head><title>Your Download Has Started!</title><meta http-equiv="refresh" content="0; url=/ebooks/ada-marsh/the-small-river/downloads/ada-marsh_the-small-river.epub?download-token=1" /></head><body><main><h1>Your Download Has Started!</h1><p>${"Help us make more books like this one. ".repeat(20)}</p></main></body></html>`;
+  serve({ [link]: { body: thanks, type: HTML }, [`${link}?download-token=1`]: { body: smallBook({ "a.xhtml": `<h2>The River</h2><p>${"The river is small and the bridge is old. ".repeat(12)}</p>` }), type: "application/epub+zip" } });
+  for (const asked of [link, page]) expect((await addSource(await tempLibrary(), asked)).meta).toMatchObject({ type: "epub", title: "A small book", url: asked });
+});
+
+test("a pasted email with only its Subject line is named by it, and its sign-off keeps its lines", async () => {
+  const { meta, body } = await addText(await tempLibrary(), "Subject: Re: moving the team to four days\n\nHi both,\n\nI would try it for one quarter and look at what we ship, not at how long we sit.\n\nBest,\nMarta\n");
+  expect(meta.title).toBe("moving the team to four days");
+  expect(body.trim()).toStartWith("Hi both,");
+  expect(body).toContain("Best,  \nMarta");
+});
+
+test("a Substack subtitle of nothing but dots is no heading", async () => {
+  const d = await htmlToDoc(`<html><head><title>The small river</title></head><body><article><div class="post-header"><h1 class="post-title">The small river</h1><h3 class="subtitle">...</h3></div><div class="body"><p>${"The river is small and the bridge is old. ".repeat(12)}</p></div></article></body></html>`, "https://river.substack.com/p/small");
+  expect(d.markdown).toStartWith("The river is small");
+});
+
 test("F2197: a table of one column (the Feynman Lectures' summary) reads as its lines, not one run of words", async () => {
     const rows = ["Science:", "We are not concerned with where a new idea comes from.", "Atoms:", "Things are made of myriads of particles.", "They stick together in complicated patterns."];
     const page = `<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1><div class="table"><div class="caption">Summary: <span>Atoms in Motion</span></div><table class="summary"><tbody>${rows.map((r) => `<tr><td>${r}</td></tr>`).join("")}</tbody></table></div><p>This two-year course in physics is presented from the point of view that you, the reader, are going to be a physicist, and enough words follow to make this an article.</p></article></body></html>`;
