@@ -263,15 +263,48 @@ function footnoteLists(document: Document) {
   }
 }
 
+/** The Linus Pauling Institute's marks: one link around several ("(16, 17)", "(34-36)") becomes a mark for each, set
+ *  against its word, and the first entry's, which lead to the heading, lead to the entry. */
+function eachMark(links: Element[], items: Element[], head: Element): Element[] {
+  const place = new Map([...head.querySelectorAll("a[name], a[id]")].map((a) => [a.id || a.getAttribute("name")!, 0]));
+  items.forEach((li, i) => {
+    li.id ||= li.querySelector("a[name]")?.getAttribute("name") ?? `entry-${i + 1}`;
+    place.set(li.id, i);
+  });
+  return links.flatMap((a) => {
+    const said = a.textContent!.trim().match(/^[[(]?(\d{1,4}(?:\s*[,–-]\s*\d{1,4})*)[\])]?$/)?.[1];
+    const numbers = (said ?? "").split(",").flatMap((run) => {
+      const [from = 0, to = from] = run.split(/[–-]/).map(Number);
+      return Array.from({ length: Math.max(0, Math.min(to, items.length) - from + 1) }, (_, i) => from + i);
+    });
+    if (!said || numbers[0] !== place.get(a.getAttribute("href")!.slice(1))! + 1) return [a];
+    const marks = numbers.map((n) => {
+      const mark = head.ownerDocument.createElement("a");
+      mark.setAttribute("href", `#${items[n - 1]!.id}`);
+      mark.textContent = String(n);
+      return mark;
+    });
+    const prev = a.previousSibling;
+    if (prev?.nodeType === 3 && /^\s*[[(]/.test(a.textContent!)) prev.textContent = prev.textContent!.trimEnd();
+    a.replaceWith(...marks);
+    return marks;
+  });
+}
+
 /** A paper's numbered references the reader half read: where marks ("[7]") lead to an empty link inside the entry (PLOS) it
  *  took them out of the text and kept only each entry's number, and where the text names some entries only inside a range
  *  ("7–12", PubMed Central) it dropped those, and the numbers after them moved. Every numbered link into the list names
- *  the entry with that number, and nothing leads back (`footnoteLists`). */
+ *  the entry with that number, and nothing leads back (`footnoteLists`). A plain list under "References" is one too. */
 function numberedReferences(document: Document) {
-  const links = Array.from(document.querySelectorAll('a[href^="#"]')).filter((a) => a.getAttribute("href") !== "#");
+  let links = Array.from(document.querySelectorAll('a[href^="#"]')).filter((a) => a.getAttribute("href") !== "#");
   if (!links.length) return;
-  for (const list of Array.from(document.querySelectorAll('ol[class*="ref"], ul[class*="ref"]'))) {
+  for (const list of Array.from(document.querySelectorAll('ol[class*="ref"], ul[class*="ref"], ol'))) {
     const items = Array.from(list.children).filter((li) => li.tagName === "LI");
+    const head = list.previousElementSibling;
+    if (!/ref/.test(list.className)) {
+      if (!/^references$/i.test(head?.textContent?.trim() ?? "")) continue;
+      links = eachMark(links, items, head!);
+    }
     const entry = new Map(items.flatMap((li, i) => [li, ...li.querySelectorAll("a[id]")].map((e): [string, number] => [`#${e.id}`, i])));
     const marks = links.filter((a) => entry.has(a.getAttribute("href")!));
     const said = (a: Element) => Number(a.textContent!.trim().match(/^\[?(\d{1,4})\]?$/)?.[1]);
@@ -1866,6 +1899,14 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
     // boxes, list of its other charts and logo.
     for (const e of document.querySelectorAll('.pg-boilerplate, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    // An empty ad slot's label, and a Drupal page's side box of nothing but a heading and links ("Other Articles").
+    for (const e of document.querySelectorAll("div, p")) if (!e.children.length && /^\s*advertisements?\s*$/i.test(e.textContent ?? "")) e.remove();
+    for (const e of document.querySelectorAll(".block-layout-builder")) {
+      const own = e.cloneNode(true) as unknown as Element;
+      const links = own.querySelectorAll("a[href], h2, h3");
+      for (const x of links) x.remove();
+      if (links.length && !own.querySelector("img, iframe") && !/[\p{L}\d]/u.test(own.textContent ?? "") && (e.textContent ?? "").replace(/\s+/g, " ").length < 200) e.remove();
+    }
     // On a WordPress site built with Elementor a post is one box, and what its theme sets after it is the site's ("Like
     // this article?", its logo); its hidden pop-ups, a page of testimonials, outweighed the post.
     const posts = document.querySelectorAll(".elementor-widget-theme-post-content");

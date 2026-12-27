@@ -724,6 +724,35 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("900 *µ*g a day. **N**ote the sums *s*₁, *x*₁,..., *x*\\_N of N values.");
   });
 
+  test("a numbered reference list with no name of its own keeps every entry and the page's numbers, one mark for each", async () => {
+    // The Linus Pauling Institute's pages: 14 of iodine's 127 references lost their words, and the marks counted anew.
+    const cite = (n: number, said: string) => `<a href="#${n === 1 ? "references" : `reference${n}`}">${said}</a>`;
+    const words = "The keeper counts the boats at dusk and writes the number on the board by the door, where every crew can read it.";
+    const page = `<html><head><title>Iodine</title></head><body><article><h1>Iodine</h1>
+      <p>Goiter is a sign of it ${cite(1, "(1)")}. ${words} It is reviewed in ${cite(5, "5")}. ${words} Salt helped ${cite(2, "(2, 3)")}, and later more ${cite(3, "(3-5)")}.</p>
+      <p>${words} Milk has some ${cite(2, "(2")}, ${cite(4, "4)")}.</p><p>${words}</p>
+      <h3><a name="references"></a>References</h3>
+      <ol><li>Zimmermann MB. Iodine and its disorders. 2012.</li>${[2, 3, 4, 5, 6].map((n) => `<li><a name="reference${n}"></a>Author ${"ABCDEFG"[n]}. The study with the name ${"abcdefg"[n]}. 201${n}. <a href="https://pubmed.example/${n}">(PubMed)</a></li>`).join("")}</ol></article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/iodine")).markdown;
+    expect(md).toContain("a sign of it[^1].");
+    expect(md).toContain("reviewed in [^5].");
+    expect(md).toContain("Salt helped[^2][^3], and later more[^3][^4][^5].");
+    expect(md).toContain("Milk has some[^2], [^4].");
+    expect(md).toContain("[^1]: Zimmermann MB. Iodine and its disorders. 2012.");
+    for (const n of [2, 3, 4, 5, 6]) expect(md).toContain(`[^${n}]: Author ${"ABCDEFG"[n]}. The study with the name ${"abcdefg"[n]}. 201${n}. [(PubMed)](https://pubmed.example/${n})`);
+  });
+
+  test("an ad slot's label and a Drupal page's side boxes of links are no part of the text", async () => {
+    const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
+    const block = (inside: string) => `<div class="block block-layout-builder"><div class="block__content">${inside}</div></div>`;
+    const slot = `<div class="in-content"><div class="label">Advertisement</div><div class="body"><div class="hint"></div></div></div>`;
+    const page = `<html><head><title>Salt</title></head><body><main>${block(`<h3>Summary</h3>${words}`)}${block(`<h2><a href="/signup">Get Updates from Us</a></h2>`)}${block(`<h2>Other Articles</h2><p><a href="/a">Vitamins</a></p><p><a href="/b">Minerals</a></p>`)}${block(`${words}${slot}<p>An advertisement is a claim.</p>${words}`)}</main></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/salt")).markdown;
+    expect(md).toStartWith("### Summary\n\nEnough words");
+    expect(md).not.toMatch(/Get Updates|Other Articles|^Advertisement$/m);
+    expect(md).toContain("An advertisement is a claim.");
+  });
+
   test("a post that writes its pictures as <image src> keeps them, and one drawn in an SVG stays the drawing's", async () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Arrays</title></head><body><article><h1>Arrays</h1>${words}<div class="any-width"><image src="/images/array-1.png" /><br /></div>${words}<div class="any-width"><image src="/images/array-2.png" /><br /></div>${words}<svg width="9" height="9"><image href="/images/in-svg.png"/></svg></article></body></html>`;
