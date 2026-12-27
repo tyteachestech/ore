@@ -591,7 +591,7 @@ async function quiet<T>(f: () => Promise<T>): Promise<T> {
  *  (an mdBook's "What is Ownership? - The Rust Programming Language"); it names its site (og:site_name); or its
  *  address does (gutenberg.org's "| Project Gutenberg"). A dash none of them explains is the title's own.
  *  Defuddle drops a site name it can match to the link ("- Wikipedia"), which misses these. */
-function siteless(title: string, page: { title?: string; h1: string[]; mast: string[]; h2: string[]; site?: string; url: string }): string {
+function siteless(title: string, page: { title?: string; h1: string[]; mast: string[]; h2: string[]; headlines: string[]; site?: string; url: string }): string {
   const flat = (s: string) => s.replace(/\s+/g, " ").trim();
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   // A docs heading ends with its link mark (Sphinx's "#", "¶"); one about C# ends with its own.
@@ -601,6 +601,9 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   // The address names the site when a part of the title is that name, a word or two around it at most ("Project
   // Gutenberg" at gutenberg.org): a part that only mentions it ("Create a Stripe customer") is the title's.
   const mast = page.mast.map(flat);
+  // A heading that is also the headline in the page's data is the title, whatever `<title>` tells search engines.
+  const headline = h1.find((h) => page.headlines.includes(h) && !mast.includes(h));
+  if (headline) return headline;
   const isSite = (part: string) => {
     if (mast.some((h) => same(h, part))) return true;
     const name = letters(part);
@@ -646,7 +649,13 @@ function names(document: Document, url: string) {
   // A blog's own name, set as the page's heading and leading home.
   const mast = [...document.querySelectorAll("h1")].filter((h) => [...h.querySelectorAll("a[href]"), h.closest("a[href]")].some((a) => a && URL.parse(a.getAttribute("href")!, url)?.pathname === "/")).map((h) => h.textContent ?? "");
   const texts = (tag: string) => [...document.querySelectorAll(tag)].map((h) => h.textContent ?? "");
-  return { title: document.querySelector("title")?.textContent ?? undefined, h1: texts("h1"), mast, h2: texts("h2, h3"), site: document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") ?? undefined, url };
+  const headlines: string[] = [];
+  for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try {
+      JSON.parse(s.textContent ?? "", (key, v) => (key === "headline" && typeof v === "string" && headlines.push(v.replace(/\s+/g, " ").trim()), v));
+    } catch { /* not JSON after all */ }
+  }
+  return { title: document.querySelector("title")?.textContent ?? undefined, h1: texts("h1"), mast, h2: texts("h2, h3"), headlines, site: document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") ?? undefined, url };
 }
 
 /** Some episode pages put the linked homepage masthead in the title. Use the nearest heading

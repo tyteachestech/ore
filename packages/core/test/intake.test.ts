@@ -718,6 +718,14 @@ describe("import coverage: web pages", () => {
     expect(fr).toContain("Le 2e arrondissement");
   });
 
+  test("a post is named by its own heading where its data for search engines says that is its headline, not by a title written for them", async () => {
+    // Manner of Speaking's posts (speaker2 M22): the Feed shows the heading, and the source was named otherwise.
+    const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(6);
+    const page = (headline: string) => `<html><head><title>Ada Marsh - 11 lessons from the harbour's keeper</title><meta property="og:title" content="Ada Marsh - 11 lessons from the harbour's keeper"><script type="application/ld+json">{"@graph":[{"@type":"BlogPosting","headline":${JSON.stringify(headline)}}]}</script></head><body><article><h1>11 Lessons from Ada Marsh, Keeper of the Harbour</h1>${words}</article></body></html>`;
+    expect((await htmlToDoc(page("11 Lessons from Ada Marsh, Keeper of the Harbour"), "https://example.org/11-lessons")).title).toBe("11 Lessons from Ada Marsh, Keeper of the Harbour");
+    expect((await htmlToDoc(page("Another headline"), "https://example.org/11-lessons")).title).toBe("Ada Marsh - 11 lessons from the harbour's keeper");
+  });
+
   test("a letter in italics or bold stays in its word, and a lowered capital says it is one", async () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Units</title></head><body><article><h1>Units</h1>${words}<p>Adults need 900 <em>µ</em>g a day. <b>N</b>ote the sums <i>s</i><sub>1</sub>, <i>x</i><sub>1</sub>,..., <i>x</i><sub><i>N</i></sub> of N values.</p>${words}</article></body></html>`;
