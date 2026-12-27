@@ -4,7 +4,7 @@ type: pdf
 title: Figures in a paper
 author: Ada Lovelace
 captured_at: <time>
-text_sha256: ff412332cfaeff25105d56824d9bd1acca335da76a350f0a0fe635cbfd63fbe4
+text_sha256: d93183dc45b1049487d2fee70dd0016a06792f9eba872ba63cdf6b7cff2cdd70
 status: inbox
 skills: []
 topics: []
@@ -15,17 +15,17 @@ topics: []
 
 Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills.
 
-Figure 1: Recall falls fast without review.
-
 ![](assets/d630b4c903cfe3f4.png)
+
+Figure 1: Recall falls fast without review.
 
 <!-- page 2 -->
 
 Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills. Spaced practice beats massed practice for long-term retention of facts and skills.
 
-Figure 2: Two panels, one figure.
-
 ![](assets/8a485284444e9fe2.png)
+
+Figure 2: Two panels, one figure.
 
 <!-- page 3 -->
 
