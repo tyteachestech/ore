@@ -252,8 +252,9 @@ const sent = new Set<string>();
  *  flush has taken it, or a retry would put back an older write over a newer one that went through. */
 const sentBy = new Map<string, number>();
 let flushes = 0;
-/** What a failed save left in `unsent`. Only the next save to run takes these, and first, even one already waiting: a
- *  folder's delete tried again after a note was written into that folder would take the note with it. */
+/** What a failed save left in `unsent`, for the next save to run ahead of its own writes. One that was already waiting
+ *  takes only what touches the same paths: a folder's delete tried again after a note was written into that folder would
+ *  take the note with it, but a rating waiting behind a picture that won't save still lands. */
 const retries = new Set<string>();
 // The shell can lose an entire subtree, including names we have never seen on this launch.
 // Keep the readable pages. Neither a missing entry nor a stale one can authorize a write.
@@ -305,11 +306,12 @@ export function flush(): Promise<void> {
   const n = ++flushes;
   for (const [r] of ops) sent.add(r), sentBy.set(r, n);
   const { root, invoke } = disk;
+  const before = new Set(retries);
   const publishes = [...unsent, ...ops].some(([, op]) => op && "publish" in op);
   const saving = sending.then(async () => {
-    const owed = [...unsent].filter(([r]) => retries.has(r));
-    for (const [r] of owed) unsent.delete(r), sentBy.set(r, n);
-    retries.clear();
+    const touches = (r: string) => ops.some(([o]) => o === r || o.startsWith(r + "/") || r.startsWith(o + "/"));
+    const owed = [...unsent].filter(([r]) => retries.has(r) && (before.has(r) || touches(r)));
+    for (const [r] of owed) unsent.delete(r), retries.delete(r), sentBy.set(r, n);
     inFlight += owed.length;
     ops = [...owed, ...ops];
     const published = new Set<string>();
