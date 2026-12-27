@@ -470,6 +470,8 @@ test("an empty Recent says where the posts went: read, kept as sources, or none;
   expect(emptyRecent({ feeds: [], posts: [post()], kept: 1 }, "unread")).toBe("read");
   // One kept and the rest on Later: his posts are not all in his sources, and Show all would show nothing.
   expect(emptyRecent({ feeds: [], posts: [post({ later: true })], kept: 1 }, "unread")).toBe("none");
+  // A feed it couldn't reach, on a train: it can't know there are none, and the feed's own line says why.
+  expect(emptyRecent({ feeds: [{ url: "https://a.example/feed", title: "A", skills: [], error: "Couldn’t reach a.example" } as unknown as FeedInfo], posts: [], kept: 0 }, "all")).toBe("unknown");
 });
 
 function pendingFeed<T>() {

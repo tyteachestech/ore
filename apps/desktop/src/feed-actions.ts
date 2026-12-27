@@ -388,9 +388,11 @@ export const feedProof = (f: FoundFeed) =>
   !f.posts ? "no posts yet" : `${count(f.posts, "post")}${f.newest ? `, newest ${postDay(f.newest).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}` : ""}`;
 
 /** What an empty Recent says, for the Mac and the iPhone: every post read (he can show them all), the posts kept
- *  as sources (real-use round 18: it said the feed had none), or no posts at all. Posts on Later are not Recent's. */
-export function emptyRecent(data: FeedData, show: FeedShow): "read" | "kept" | "none" {
+ *  as sources (real-use round 18: it said the feed had none), no posts at all, or nothing when a feed that couldn't
+ *  be reached may have some (its own line says so). Posts on Later are not Recent's. */
+export function emptyRecent(data: FeedData, show: FeedShow): "read" | "kept" | "unknown" | "none" {
   if (show === "unread" && data.posts.some((p) => !p.later)) return "read";
-  return data.kept && !data.posts.length ? "kept" : "none";
+  if (data.kept && !data.posts.length) return "kept";
+  return data.feeds.some((f) => f.error) ? "unknown" : "none";
 }
 export const EMPTY_RECENT = { kept: "No other posts in the last two weeks. The ones you kept are in your sources.", none: "No posts in the last two weeks." };
