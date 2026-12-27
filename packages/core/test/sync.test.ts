@@ -190,6 +190,17 @@ describe("merging two edits", () => {
     expect(m("x.json", '{"o":{"a":1,"b":2}}', '{"o":{"a":1,"b":2},"c":1}', '{"o":{"b":2,"a":1}}').conflict).toBe(false);
   });
 
+  test("JSON: the same change on both is no conflict; what one removed stays gone; an object against a value, a list and a damaged file never stop the merge", () => {
+    const json = (base: string, mine: string, theirs: string) => m("x.json", base, mine, theirs);
+    expect(json('{"a":1}', '{"a":2}', '{"a":2, "b":1}')).toEqual({ text: '{"a":2,"b":1}', conflict: false });
+    expect(json('{"o":{"a":1,"b":2}}', '{"o":{"b":2,"a":1}}', "{}")).toEqual({ text: "{}", conflict: false });
+    for (const o of ['{"a":1,"b":3}', '{"a":1,"b":2,"c":3}']) expect(json('{"o":{"a":1,"b":2}}', `{"o":${o}}`, "{}")).toEqual({ text: `{"o":${o}}`, conflict: true });
+    expect(json('{"p":1}', '{"p":{"x":1}}', '{"p":2}')).toEqual({ text: '{"p":{"x":1}}', conflict: true });
+    expect(json('{"p":1}', '{"p":2}', '{"p":null}')).toEqual({ text: '{"p":2}', conflict: true });
+    expect(json("[1]", "[1,2]", "[0]").text).toBe("[1,2]");
+    expect(json('{"a":1}', '{"a":2', '{"a":3}')).toEqual({ text: '{"a":2', conflict: true });
+  });
+
   test("YAML: the same key added at the end on both is a conflict, never the key twice", () => {
     expect(m("skills.yaml", "x: 1", "x: 1\nai: codex", "x: 1\nai: claude")).toEqual({ text: "x: 1\nai: codex", conflict: true });
   });
@@ -203,6 +214,9 @@ describe("merging two edits", () => {
   test("a picture changed on both: this device's stays, said as a conflict", () => {
     const r = merge("p.png", new Uint8Array([0, 1]), new Uint8Array([0, 2]), new Uint8Array([0, 3]));
     expect(r).toEqual({ bytes: new Uint8Array([0, 2]), conflict: true });
+    // Also when only one of the three is a picture: words are never merged into its bytes.
+    const [picture, words, more] = [new Uint8Array([0, 2]), enc.encode("words"), enc.encode("more words")];
+    for (const [base, mine, theirs] of [[picture, words, more], [words, picture, more], [words, more, picture]] as const) expect(merge("p.png", base, mine, theirs)).toEqual({ bytes: mine, conflict: true });
   });
 });
 

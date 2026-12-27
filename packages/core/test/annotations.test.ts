@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { openIndex } from "../src/db.ts";
 import { doctor } from "../src/doctor.ts";
 import { addHighlight, addPoint, anchorAnnotations, sentenceAt, annotationRevs, annotationsPath, findAnnotation, highlightMove, isQuestionOnly, readAnnotations, reanchorItem, reviseAnnotation } from "../src/annotations.ts";
@@ -163,6 +163,34 @@ describe("questions (D47)", () => {
     const over = addHighlight(findItem(lib, item.meta.id), { exact: "than restudy", intent: "keep" });
     expect([h.id]).not.toContain(over.id);
     expect(readAnnotations(findItem(lib, item.meta.id)).filter((a) => a.exact.includes("restudy"))).toHaveLength(3);
+  });
+
+  test("two highlights that only touch stay two, read in the order of the text", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: TEXT });
+    const mid = addHighlight(item, { exact: "tice stren", intent: "card", note: "core" });
+    addHighlight(findItem(lib, item.meta.id), { exact: "gthens memory", intent: "keep" });
+    addHighlight(findItem(lib, item.meta.id), { exact: "Retrieval prac", intent: "keep" });
+    const read = readAnnotations(findItem(lib, item.meta.id)).filter((a) => a.exact.length < 25);
+    expect(read.map((a) => a.exact)).toEqual(["Retrieval prac", "tice stren", "gthens memory"]);
+    expect(read[1]).toEqual(mid);
+  });
+
+  test("a highlight is never written into another source's file, nor into a copy of its source's folder", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: TEXT });
+    const { item: other } = await addSnippet(lib, { text: "Spacing beats massing." });
+    const h = addHighlight(item, { exact: "practice strengthens", intent: "keep" });
+    const was = readAnnotations(other);
+    expect(() => reviseAnnotation(other, h, { note: "Mine" })).toThrow("belongs to a different source");
+    expect(readAnnotations(other)).toEqual(was);
+    // Copied in Finder: two folders, one source. Saving to the copy would hide the note from the one Ore shows.
+    const copy = `${item.dir} copy`;
+    cpSync(item.dir, copy, { recursive: true });
+    const live = findItem(lib, item.meta.id);
+    const hidden = { ...live, dir: live.dir === copy ? item.dir : copy };
+    expect(() => addHighlight(hidden, { exact: "practice strengthens", intent: "keep", note: "Mine" }, lib)).toThrow("This highlight changed");
+    expect(addHighlight(live, { exact: "practice strengthens", intent: "keep", note: "Mine" }, lib).note).toBe("Mine");
   });
 
   test("moving a highlight's edges keeps its id, type and note, and re-anchors", async () => {
