@@ -361,7 +361,7 @@ export function htmlToMarkdown(md: string): string {
   const pictures: string[] = [];
   const hold = (md: string) => `ORE0PICTURE${pictures.push(md) - 1}ORE0`;
   const held = outsideCode(md, (s) =>
-    s.replace(/<img\b[^>]*>/gi, (tag) => {
+    s.replace(/<img\b[^>]*>(?:\s*<\/img>)?/gi, (tag) => {
       const src = attr(tag, "src").replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
       return src ? hold(`![${attr(tag, "alt").replace(/[[\]\n]/g, " ")}](${src})`) : "";
     }).replace(/<picture\b[^>]*>([\s\S]*?)<\/picture>/gi, (_, inside: string) => inside.replace(/<source\b[^>]*>/gi, "").trim()),

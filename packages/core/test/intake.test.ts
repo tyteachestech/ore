@@ -717,6 +717,29 @@ describe("import coverage: web pages", () => {
     expect(fr).toContain("Le 2e arrondissement");
   });
 
+  test("a letter in italics or bold stays in its word, and a lowered capital says it is one", async () => {
+    const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
+    const page = `<html><head><title>Units</title></head><body><article><h1>Units</h1>${words}<p>Adults need 900 <em>µ</em>g a day. <b>N</b>ote the sums <i>s</i><sub>1</sub>, <i>x</i><sub>1</sub>,..., <i>x</i><sub><i>N</i></sub> of N values.</p>${words}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/units")).markdown;
+    expect(md).toContain("900 *µ*g a day. **N**ote the sums *s*₁, *x*₁,..., *x*\\_N of N values.");
+  });
+
+  test("a post that writes its pictures as <image src> keeps them, and one drawn in an SVG stays the drawing's", async () => {
+    const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
+    const page = `<html><head><title>Arrays</title></head><body><article><h1>Arrays</h1>${words}<div class="any-width"><image src="/images/array-1.png" /><br /></div>${words}<div class="any-width"><image src="/images/array-2.png" /><br /></div>${words}<svg width="9" height="9"><image href="/images/in-svg.png"/></svg></article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/arrays/")).markdown;
+    expect(md.match(/!\[[^\]]*\]\([^)]+\)/g)).toEqual(["![](https://example.org/images/array-1.png)", "![](https://example.org/images/array-2.png)"]);
+  });
+
+  test("a video a Drupal site frames in its own page is a link to the video", async () => {
+    const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
+    const frame = (title: string, url: string) => `<div class="field"><iframe src="/media/oembed?url=${encodeURIComponent(url)}&amp;max_width=0&amp;hash=x" title="${title}"></iframe></div>`;
+    const page = `<html><head><title>Talks</title></head><body><article><h1>Talks</h1>${words}${frame("On doubt", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")}${words}${frame("On speed", "https://vimeo.com/123456")}${words}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/talks")).markdown;
+    expect(md).toContain("On doubt](https://www.youtube.com/watch?v=dQw4w9WgXcQ)");
+    expect(md).toContain("On speed](https://vimeo.com/123456)");
+  });
+
   test("F2196: a PubMed Central article opens on its journal's citation, with no marks to a hidden list of affiliations", async () => {
     // pmc-article.html: a real article's page (2026, CC BY), cut to its abstract, introduction, conclusion and references.
     const url = "https://pmc.ncbi.nlm.nih.gov/articles/PMC11078833/";
@@ -1298,7 +1321,7 @@ describe("import coverage: web pages", () => {
   test("bold that runs out of italics into the words after them leaves no stars in the text", async () => {
     // Wikipedia's "CI = (−zσ, zσ)", its marks set wrong on the page itself.
     const b = await kites("<p>The span is (−<i>z'<b>σ</b></i><b>, <i>z'</i></b><i>σ</i>), as <i>a <b>bold</b></i> one and <i>b</i> <b>c</b> are.</p>");
-    expect(b).toContain("(− *z'σ*, *z'σ*), as *a **bold*** one and *b* **c** are.");
+    expect(b).toContain("(−*z'σ*, *z'σ*), as *a **bold*** one and *b* **c** are.");
   });
 
   test("a Wikipedia article is dated by its last edit, not its first version", async () => {
@@ -1530,6 +1553,9 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("\n$$\ny^{3}\n$$\n");
     expect(b).toContain("Water is $$\\ce{H2O}$$ here");
     expect(b).toContain("$${\\displaystyle a}{b}$$ is two groups");
+    // Wikipedia numbers no line of an `align`: drawn as written, every line had a number of its own.
+    const lines = (await htmlToDoc(page(`<dl><dd><math class="mwe-math-element mwe-math-element-block" data-mw='{"name":"math","body":{"extsrc":"\\\\begin{align}a &amp;= b \\\\\\\\ c &amp;= d\\\\end{align}"}}'></math></dd></dl>`), "https://en.wikipedia.org/wiki/T")).markdown;
+    expect(lines).toContain("\n$$\n\\begin{aligned}a &= b \\\\ c &= d\\end{aligned}\n$$\n");
     // Hacker News' front page has a poster on every row: the page has no one author.
     const stories = `<table><tr><td class="subline">by <a href="user?id=someone">someone</a></td></tr></table>`;
     expect((await htmlToDoc(page(stories), "https://news.ycombinator.com/news")).author).toBeUndefined();
@@ -2694,6 +2720,11 @@ describe("import coverage: awkward files", () => {
     // The heading stays in the text as its author wrote it.
     expect(item.body).toContain("# [Kiln](https://kiln.example/)");
     expect(item.body).toContain("This README was written for Ore's tests.");
+    // One whose logo is written as HTML, its picture closed by a tag there is none of.
+    serve({ "https://kiln.example/logo.png": { body: "gone", type: "text/plain", status: 404 } });
+    const logo = await addSource(await tempLibrary(), put("logo.md", '# Vega-Kiln <a href="https://kiln.example/"><img align="right" src="https://kiln.example/logo.png" height="50"></img></a>\n\nA library for charts.\n'));
+    expect(logo.meta.title).toBe("Vega-Kiln");
+    expect(logo.body).toStartWith("# Vega-Kiln [![](https://kiln.example/logo.png)](https://kiln.example/)\n");
   });
 
   // Project Gutenberg's Frankenstein came in as 78,000 words with no headings, licence and all (F1367).

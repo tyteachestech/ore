@@ -25,3 +25,17 @@ index 6ad685ecd818276423946edf3c0037d67abdb46a..e7def11d512ffa4c30455c73d8e89d91
              let linkTextLength = 0;
              for (let i = 0; i < linkElements.length; i++) {
                  linkTextLength += (linkElements[i].textContent || '').length;
+diff --git a/dist/standardize.js b/dist/standardize.js
+--- a/dist/standardize.js
++++ b/dist/standardize.js
+@@ -1155,8 +1155,8 @@
+             for (let i = 0; i < children.length - 1; i++) {
+                 const current = children[i];
+                 const next = children[i + 1];
+-                // Only add space between elements or between element and text
+-                if ((0, utils_1.isElement)(current) || (0, utils_1.isElement)(next)) {
++                // Only between two elements: text written against one is one word with it (<em>µ</em>g, <b>N</b>ote).
++                if ((0, utils_1.isElement)(current) && (0, utils_1.isElement)(next)) {
+                     // sub/sup/code never take an inserted separator
+                     if (isTightInline(current) || isTightInline(next)) {
+                         continue;

@@ -31,6 +31,9 @@ export interface WebDoc {
 
 /** An embedded player's page: YouTube, Vimeo or Loom, else null. */
 function videoPage(src: string): string | null {
+  // Drupal frames the player in a page of its own, which names the video ("/media/oembed?url=https://youtu.be/…").
+  const held = /\/media\/oembed\?/.test(src) && URL.parse(src, "https://site.example")?.searchParams.get("url");
+  if (held) return youtubeId(held) ? `https://www.youtube.com/watch?v=${youtubeId(held)}` : /^https:\/\/(?:www\.)?vimeo\.com\/\d+/.exec(held)?.[0] ?? null;
   const yt = /youtube(?:-nocookie)?\.com\/embed\//.test(src) && youtubeId(src);
   if (yt) return `https://www.youtube.com/watch?v=${yt}`;
   const vimeo = src.match(/player\.vimeo\.com\/video\/(\d+)/)?.[1];
@@ -965,7 +968,8 @@ function wikiMath(doc: Document) {
     raw = raw.trim();
     const wrapped = raw.match(/^\{\\displaystyle\s*([\s\S]*)\}$/)?.[1];
     // Only when that last brace closes the wrapper: `{\displaystyle a}{b}` is two groups.
-    const tex = (wrapped !== undefined && balanced(wrapped) ? wrapped : raw).trim();
+    // Wikipedia numbers no line of an `align`; drawn as written, each got a "(1)".
+    const tex = (wrapped !== undefined && balanced(wrapped) ? wrapped : raw).trim().replace(/(\\(?:begin|end)\{(?:align|gather|alignat))\*?\}/g, (_, env: string) => `${env.replace("alignat", "alignedat").replace(/(align|gather)$/, "$1ed")}}`);
     if (!tex) continue;
     const block =
       el.classList.contains("mwe-math-element-block") ||
@@ -1472,7 +1476,9 @@ function raisedText(doc: Document) {
     const kind = el.tagName.toLowerCase() as "sup" | "sub";
     // A power no letters are raised for, on a number or a variable (2<sup>n log n + O(1)</sup>), says it is one.
     const power = kind === "sup" && /(?:^|[^\p{L}])\p{L}$|[\d)\]]$/u.test(before) && /[\p{L}\d]/u.test(t) && !/^(?:TM|SM|MD|\W*\[.*\]\W*)$/.test(t);
-    const mapped = raised(kind, t) ?? (power ? `^${t.length > 1 ? `(${t})` : t}` : undefined);
+    // So is a variable's index with no lowered letter (x<sub>N</sub>), which read "xN".
+    const index = kind === "sub" && /(?:^|[^\p{L}])\p{L}$/u.test(before) && /^[\p{L}\d]+$/u.test(t);
+    const mapped = raised(kind, t) ?? (power || index ? `${power ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : undefined);
     if (mapped) el.replaceWith(doc.createTextNode(mapped));
   }
 }
@@ -1495,7 +1501,8 @@ export async function htmlToDoc(html: string, url: string, min = 200): Promise<W
   // Defuddle deletes every zero-width joiner, which splits a joined emoji (👩🏽‍🔬 into 👩🏽🔬) and some Indic
   // letters: held as a private-use letter through it, then put back (Codex sweep 4).
   // Ruby flattened first, as in a Markdown file: Defuddle spaced its reading off, 東京 （ とうきょう ）.
-  html = flattenRuby(whole(html));
+  // `<image src>` is an `<img>` to every browser (a post of 37 drawings came in with none).
+  html = flattenRuby(whole(html)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
   const d = await readHtml(html.replaceAll(ZWJ, HELD_ZWJ), url, min);
   const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ);
   return { ...d, title: back(d.title)!, author: back(d.author), markdown: frameLinks(back(d.markdown)!) };

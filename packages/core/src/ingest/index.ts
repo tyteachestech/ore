@@ -85,7 +85,7 @@ const PICTURE = /\[!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)\]\((?:[^()]|\([^()]*\))*
  *  text and an entity its character. A heading that is only a picture (a logo) is named by the picture's
  *  description, or not at all. Its own numbers and dashes stay ("1. Setup", "--verbose"). */
 function headingWords(heading: string): string {
-  const bare = heading.replace(PICTURE, " ");
+  const bare = heading.replace(PICTURE, " ").replace(/<\/?(?:a|b|br|center|code|em|font|i|img|kbd|picture|small|source|span|strong|sub|sup)\b[^>]*>/gi, "");
   // shownWords reads a whole line, where a leading "1." or ">" is a list's or a quote's mark: here it is the title's.
   let words = shownWords(`\uE002${bare}`)
     .replace("\uE002", "")
