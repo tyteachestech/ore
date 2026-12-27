@@ -1,4 +1,4 @@
-import { Archive, Palette, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
+import { Archive, Palette, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, CheckSquare, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, ImportanceFocus, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
 import { PixelBook, PixelGem, PixelPage, PixelQuestion, PixelTry } from "./PixelIcon";
 import type { MenuAction } from "./Menu";
 
@@ -23,7 +23,7 @@ const BY_ID: Record<string, Icon> = {
   // The iPhone's Filter sheet (Kind, Skill, Author) and a row's Select.
   kind: Stack,
   skill: Target,
-  select: Circle,
+  select: CheckSquare,
   pin: Pin,
   "pin-up": ArrowUp,
   "pin-down": ArrowDown,
@@ -31,7 +31,7 @@ const BY_ID: Record<string, Icon> = {
   down: ArrowDown,
   skills: Target,
   move: Folder,
-  importance: Stack,
+  importance: ImportanceFocus,
   toread: PixelBook,
   done: Check,
   finish: Check,
