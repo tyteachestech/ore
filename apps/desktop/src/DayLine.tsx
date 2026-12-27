@@ -92,7 +92,7 @@ function useWidth(ref: React.RefObject<HTMLElement | null>, first: number) {
 
 export const RATINGS = ["Again", "Hard", "Good", "Easy"] as const;
 /** How long a rating is seen to land before the next exercise comes. */
-export const LAND_MS = 280;
+export const LAND_MS = 140;
 /** Room at each end for the first and last names; iOS's larger text needs more. */
 const PAD = 20;
 /** The pointer holds to a rating's day this near it, and trails it further out. */
@@ -124,7 +124,7 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
     const draw = (t: number) => {
       const s = to.current, el = svg.current;
       if (!el) return;
-      const down = s.landed ? Math.min(1, (t - s.landed) / 180) : 0, wave = s.landed ? (t - s.landed) / (LAND_MS + 120) : -1;
+      const down = s.landed ? Math.min(1, (t - s.landed) / 120) : 0, wave = s.landed ? (t - s.landed) / (LAND_MS + 120) : -1;
       dot()?.setAttribute("cx", x.toFixed(2));
       dot()?.setAttribute("cy", String(BASE + 10 * (1 - (1 - down) ** 3)));
       dot()?.setAttribute("r", String(5 - 2 * down));

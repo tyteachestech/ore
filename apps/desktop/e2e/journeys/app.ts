@@ -971,11 +971,13 @@ journey("a11y: the suggested rating has a keyboard focus ring (F115)", async (pa
   await typeFact(page, undefined, "Sure");
   const good = page.locator(".review-rate .suggested");
   await good.waitFor();
-  const before = await good.evaluate((e) => getComputedStyle(e).boxShadow);
+  // The ring is round its name: the button itself is a stretch of the line.
+  const ring = () => good.locator("span").evaluate((e) => ({ shadow: getComputedStyle(e).boxShadow, outline: getComputedStyle(e).outlineStyle }));
+  const before = (await ring()).shadow;
   await page.locator(".review-rate .rate-2").focus();
   await page.keyboard.press("Tab");
   if (!(await good.evaluate((e) => e === document.activeElement && e.matches(":focus-visible")))) throw new Error("Tab did not focus suggested rating");
-  const after = await good.evaluate((e) => ({ shadow: getComputedStyle(e).boxShadow, outline: getComputedStyle(e).outlineStyle }));
+  const after = await ring();
   if (after.shadow === before && after.outline === "none") throw new Error(`Suggested rating has no focus indicator: ${before}`);
   await page.keyboard.press("Escape");
 });
