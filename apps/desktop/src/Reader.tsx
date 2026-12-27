@@ -37,7 +37,7 @@ import { inTextField, is, isLoose, label, useKeymap } from "./keys";
 import { more } from "./more";
 import { wayBack } from "./way-back";
 import { Comeback } from "./Comeback";
-import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
+import { COMEBACK_KEEP_MS, COMEBACK_READ_ON_CHARS, comebackDue } from "./comeback-due";
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
@@ -3458,6 +3458,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
       keepSpot(p.id, { scroll: el.scrollTop, place, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
       noteReached();
+      if (comeback && Math.abs(Number(load(`ore.stopped.${p.id}`)) - comeback.to) > COMEBACK_READ_ON_CHARS) endComeback();
     };
     scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
   };
@@ -3772,8 +3773,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     el.focus({ preventScroll: true });
   };
   // Not on the iPhone, whose AI runs on the Mac for now: Remind me could only fail there. Not over Back to current.
+  const endComeback = () => {
+    comebacks.delete(p.id);
+    if (!document.activeElement || document.activeElement === document.body || document.activeElement.closest(".comeback")) scrollRef.current?.focus({ preventScroll: true });
+    setComeback(null);
+  };
+  // He went off through the source: the way back takes its place.
+  useEffect(() => void (comeback && backTo && endComeback()), [backTo]); // eslint-disable-line react-hooks/exhaustive-deps
   const comebackShown = !!comeback && !PHONE && ready && !closedBook && !listen && !away;
-  const chipShown = !!backTo && !comebackShown && !closedBook && !listen && !words && !(PHONE && panelShown);
+  const chipShown = !!backTo && !closedBook && !listen && !words && !(PHONE && panelShown);
   // The toasts stand above the chip: told to them (Toast.tsx), who move only while a toast shows.
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("ore:way-back", { detail: chipShown }));
@@ -4865,16 +4873,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <button onClick={() => p.setFinishing(true)}>Finish</button>
             </div>
           )}
+          <div className="page-room" />
           {/* Back after a break (D408): where he stopped, asked at the foot of the text. */}
           {comebackShown && (
             <Comeback
               item={p.id}
               to={comeback.to}
-              onClose={() => {
-                comebacks.delete(p.id);
-                setComeback(null);
-                scrollRef.current?.focus({ preventScroll: true });
-              }}
+              onClose={endComeback}
             />
           )}
           {/* Back to where you were: in the scrolling text, so a wheel or a finger on it still scrolls the page. */}

@@ -1724,6 +1724,56 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
   if (await page.getByRole("dialog", { name: "Where you stopped" }).count()) throw new Error("it asked again the same day");
 });
 
+journey("coming back after a week: the question stands at the window's foot at the text's end, shows its whole recap, and goes once he reads on or goes off through the source", async (page) => {
+  // Month rehearsal, thinker M13 and M17, maker M19.
+  const title = "A long source left for a week";
+  const file = await textFile("left.md", `# ${title}\n\n${Array.from({ length: 30 }, (_, i) => `## Part ${i + 1}\n\n${`Part ${i + 1} says one thing at length, so it fills a few lines of the page. `.repeat(8)}`).join("\n\n")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  const doc = itemFile(LIB, "a-long-source-left-for-a-week", "doc.md");
+  const path = /\/ore$/;
+  await page.route(path, (route) => ((route.request().postDataJSON().args as string[])[0] === "recap" ? route.fulfill({ json: { recap: "Each part said one thing, and the last one said it again. ".repeat(9), ai: { vendor: "claude", model: "mock", prompt_version: "recap@1" } } }) : route.fallback()));
+  const scroll = page.locator(".reader-scroll"), box = page.getByRole("dialog", { name: "Where you stopped" });
+  /** Reads to `at`, leaves, and opens it ten days later. */
+  const comeBack = async (at: number) => {
+    await openSource(page, title);
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await scroll.evaluate((el, at) => (el.scrollTop = el.scrollHeight * at), at);
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await settled(page);
+    writeFileSync(doc, readFileSync(doc, "utf8").replace(/opened_at: .*/, `opened_at: ${new Date(Date.now() - 10 * 86_400_000).toISOString()}`));
+    await openSource(page, title);
+    await box.waitFor();
+  };
+  const readOn = async (screens: number) => {
+    for (let i = 0; i < screens * 4; i++) await scroll.evaluate((el) => (el.scrollTop += el.clientHeight / 4)), await page.waitForTimeout(350);
+  };
+  try {
+    await page.reload();
+    await comeBack(1);
+    await box.getByRole("button", { name: "Remind me" }).click();
+    const recap = box.getByText("Each part said one thing");
+    await recap.waitFor();
+    if (await recap.evaluate((p) => p.scrollHeight > p.clientHeight + 1)) throw new Error("the recap is cut");
+    const foot = await box.evaluate((el) => document.querySelector(".reader-scroll")!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom);
+    if (foot > 40) throw new Error(`at the text's end the question stands ${Math.round(foot)} px above the window's foot`);
+    await page.keyboard.press("Escape");
+    await comeBack(0.2);
+    await readOn(0.5);
+    if (!(await box.count())) throw new Error("the question went after half a screen");
+    await readOn(1);
+    await until("he reads on and the question is gone", async () => !(await box.count()));
+    await comeBack(0.3);
+    await scroll.evaluate((el) => (el.scrollTop += el.clientHeight * 5));
+    await page.getByRole("button", { name: "Back to where you were" }).waitFor();
+    if (await box.count()) throw new Error("the question is still there beside the way back");
+  } finally {
+    await page.unroute(path);
+    await settled(page);
+    await ore("archive", made.id);
+  }
+});
+
 // F1633, F1681
 journey("Reader: a source that became available while away opens when the library answers again", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
