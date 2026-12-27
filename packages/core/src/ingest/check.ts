@@ -222,9 +222,21 @@ export function cleanDate(d: string | undefined): string | undefined {
   return s;
 }
 
-/** HTML without its soft hyphens, set inside words for the browser to break them at: kept, "pro\u00adfes\u00adsional" is no match for
- *  a search, and a highlight or a copied line carries them. */
-export const unhyphened = (html: string): string => html.replace(/\u00ad|&shy;|&#(?:173|xad);/gi, "");
+/** A discretionary break shouldn't split a search word. It can be data in code,
+ *  a URL or a file name, so edit only prose and its labels after parsing entities. */
+export const SOFT_HYPHEN = /\u00ad|&shy;|&#(?:0*173|x0*ad);/i;
+export function removeSoftHyphens(doc: Document) {
+  const text = doc.createTreeWalker(doc, 4 /* SHOW_TEXT */);
+  for (let n = text.nextNode(); n; n = text.nextNode()) {
+    if (n.nodeValue?.includes("\u00ad") && !n.parentElement?.closest("pre,code,kbd,samp,script,style,textarea,math,svg"))
+      n.nodeValue = n.nodeValue.replaceAll("\u00ad", "");
+  }
+  for (const label of doc.querySelectorAll('meta[property="og:title"],meta[name="twitter:title"],meta[name="dc.title" i],img[alt]')) {
+    const key = label.matches("img") ? "alt" : "content";
+    const value = label.getAttribute(key);
+    if (value?.includes("\u00ad")) label.setAttribute(key, value.replaceAll("\u00ad", ""));
+  }
+}
 
 /** Ruby (a reading set over Japanese or Chinese letters) as the letters with their reading after them in
  *  brackets, 東京（とうきょう）, the way books without ruby print it: the reader shows no raw HTML (Codex sweep 4). */

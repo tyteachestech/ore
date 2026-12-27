@@ -1134,6 +1134,25 @@ describe("import coverage: web pages", () => {
     expect(body).not.toMatch(/Download PDF|Version 1|latest preprint/);
   });
 
+  test("soft hyphens in web and EPUB code and destinations survive prose cleanup", async () => {
+    const html = web("soft-hyphens.html");
+    const page = await htmlToDoc(html, "https://example.org/breaks");
+    const book = epubToDoc(zipSync({
+      "META-INF/container.xml": strToU8('<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+      "book.opf": strToU8('<package><metadata><title>Dis&#173;cretionary breaks</title></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>'),
+      "a.xhtml": strToU8(html),
+    }));
+    expect(page).toMatchObject({ title: "Discretionary breaks", author: "Ada Marsh", published: "2025-12-24" });
+    expect(book.title).toBe("Discretionary breaks");
+    for (const body of [page.markdown, book.body]) {
+      expect(body).toContain("a typesetter may give");
+      expect(body).toContain("Read the character");
+      expect(body).toContain('const shy = "\u00ad";');
+      expect(decodeURI(body)).toContain("[dictionary](https://example.org/lookup?key=\u00aditem)");
+      expect(body).toContain("Its first character matters.");
+    }
+  });
+
   test("soft hyphens are out of a web page's and a book's text, headings, links and title, so a search finds the whole word", async () => {
     // practicaltypography.com sets one at every syllable; the browser shows it only where a line breaks.
     const body = (say: string) => `<h1>Pro${say}fes${say}sional type</h1><p>${"Read this twice before you set a page. ".repeat(8)}</p><h2 id="mar">Page mar${say}gins</h2><p>A typog${say}ra${say}pher starts with <a href="#mar">page mar${say}gins</a>.</p>`;

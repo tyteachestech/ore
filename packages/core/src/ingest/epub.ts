@@ -4,7 +4,7 @@ import { DOMParser, parseHTML } from "linkedom";
 import { posix } from "node:path";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
-import { authorList, cleanDate, cleanTitle, unhyphened } from "./check.ts";
+import { authorList, cleanDate, cleanTitle, removeSoftHyphens, SOFT_HYPHEN } from "./check.ts";
 import { BACK_START, FRONT_END, backPages, frontPages, pageKind, type PageFacts } from "./front-matter.ts";
 import { BLOCK, headingPlaces, headingSlug, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
 import { drawnMath, picturedMath } from "./mathml.ts";
@@ -33,7 +33,9 @@ function parse(xhtml: string): Document {
     // After a note's number ("1 .&amp;#9;From the introduction"): a space too.
     .replace(/([>.)\d][ \t\r\n]*)&amp;#x?9;/gi, "$1 ")
     .replace(/(>[ \t]*)&amp;#x?9;((?:[\da-z]{1,3}[.)]|[•·–-])?)(?:&amp;#x?9;)?/gi, "$1$2 ").replace(new RegExp(`<(?!(?:${VOID})\\b)([a-zA-Z][\\w:-]*)([^<>]*?)\\s*/>`, "g"), "<$1$2></$1>");
-  return parseHTML(html).document as unknown as Document;
+  const doc = parseHTML(html).document as unknown as Document;
+  if (SOFT_HYPHEN.test(html)) removeSoftHyphens(doc);
+  return doc;
 }
 
 const kind = (e: Element) => `${e.getAttribute("epub:type") ?? ""} ${e.getAttribute("role") ?? ""}`;
@@ -523,11 +525,12 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   const read = (p: string) => {
     const f = files[p];
     if (!f) throw new Error(`EPUB is missing ${p}`);
-    return unhyphened(strFromU8(f));
+    return strFromU8(f);
   };
   const opfPath = read("META-INF/container.xml").match(/full-path="([^"]+)"/)?.[1];
   if (!opfPath) throw new Error("EPUB container.xml has no rootfile");
   const opf = new DOMParser().parseFromString(read(opfPath), "text/xml");
+  removeSoftHyphens(opf as unknown as Document);
   // An element by its name without its prefix: a package may write `<opf:item>` or `<dc:Title>` (deep import pass).
   const all = Array.from(opf.querySelectorAll("*")) as Element[];
   const tags = (tag: string) => {
@@ -673,6 +676,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
       }
     } else if (e.getAttribute("media-type") === "application/x-dtbncx+xml") {
       const ncx = new DOMParser().parseFromString(read(file), "text/xml");
+      removeSoftHyphens(ncx as unknown as Document);
       for (const point of Array.from(ncx.getElementsByTagName("navPoint"))) {
         const src = point.getElementsByTagName("content")[0]?.getAttribute("src") ?? null;
         const label = point.getElementsByTagName("text")[0]?.textContent;
