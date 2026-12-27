@@ -37,8 +37,8 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
 /** Home (D58): today's goal and what is due, the sources he is reading, and each skill's
  *  strength. Apple Fitness for the ring; Start review asks what to review (D80). */
-/** Continue reading: what he read last first, on either device: by when the files say it was last opened (D110)
- *  or he last moved on in it (`ore.moved`, places.ts). A lesson he opened stands for
+/** Continue reading: what he read last first, on either device: by when it was last opened (the files, D110, and
+ *  this device's `ore.opened`) or he last moved on in it (`ore.moved`, places.ts). A lesson he opened stands for
  *  its course (D79): the lesson to read next, once, even when the one he opened is done.
  *  What he added in the last week and hasn't opened joins it by when it was added (Tyler, 2026-11-13:
  *  "favor recently added in home", one list, newest on top), each above the first row older than it; the
@@ -54,7 +54,7 @@ const isNew = (i: Item, items: Item[], now: number) => {
   return lessons[0]!.id === i.id && lessons.every(unopened);
 };
 export function continueReading(items: Item[], now = Date.now(), order: "recent" | "unfinished-first" = "recent"): Item[] {
-  const lastRead = (i: Item) => [touched(i), load(`ore.moved.${i.id}`) ?? ""].sort()[1]!;
+  const lastRead = (i: Item) => [touched(i), load(`ore.opened.${i.id}`) ?? "", load(`ore.moved.${i.id}`) ?? ""].sort()[2]!;
   const newest = (a: Item, b: Item) => lastRead(b).localeCompare(lastRead(a));
   // A lesson he has finished still stands for its course, whose next one it brings.
   const byTouch = items.filter((i) => i.status === "reading" || (i.course && i.opened_at)).sort(newest);

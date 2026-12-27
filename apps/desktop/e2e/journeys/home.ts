@@ -349,9 +349,12 @@ journey("Home: Back puts Home where it was scrolled, and focus on the row or til
 journey("Home: ⌘-click and ⇧-click pick Continue reading rows, ⋯ acts on them all, Esc clears; a row dragged onto a sidebar skill is filed there, as in the source lists (F9, F10)", async (page) => {
   await openSource(page, AGENTS);
   await openSource(page, TESTING);
+  // Opened again within ten minutes: the library keeps the first time (`markOpened`), this device the last.
+  await openSource(page, AGENTS);
   await page.getByRole("button", { name: /^Home/ }).click();
   const rows = page.locator(".home-read");
   await rows.nth(1).waitFor();
+  if (!(await rows.nth(0).innerText()).startsWith(AGENTS)) throw new Error(`first is not the source he just left: ${await rows.nth(0).innerText()}`);
   const picked = () => page.locator(".home-read.sel").count();
   await rows.nth(0).click({ modifiers: ["Meta"] });
   await rows.nth(1).click({ modifiers: ["Shift"] });
