@@ -130,7 +130,7 @@ export function TablesLine({ doc, onRead }: { doc: Doc; onRead: (r: Read) => voi
           </button>
         </>
       ) : reading ? (
-        <Working stage="read" label="Reading the pages for headings, tables and formulas…" slow="About 6 seconds a page" />
+        <Working label="Reading the pages for headings, tables and formulas…" slow="About 6 seconds a page" />
       ) : error ? (
         <>
           <span className="pdf-tables-err">{error}</span>

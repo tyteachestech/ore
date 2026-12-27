@@ -306,7 +306,7 @@ img.thumb { filter: brightness(0.86); }
 .hint-q { display: flex; flex-direction: column; gap: 2px; }
 .hint-who { display: flex; flex-direction: column; gap: 4px; line-height: 1.45; }
 .hint-who > :last-child { color: var(--faint); }
-.hint-q span::before { content: "? "; color: var(--question-solid); }
+.hint-q span::before { content: "? "; color: color-mix(in srgb, var(--question-solid) var(--word), var(--text)); }
 .row-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .row .row-line .title { flex: 0 1 auto; }
 .row-line .chips-button { flex: 0 1 auto; gap: 0; }
@@ -614,7 +614,7 @@ img.thumb { filter: brightness(0.86); }
 .toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .toast:has(.toast-detail) :is(.toast-msg, .toast-text) { font-weight: 500; }
 .toast-detail { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.toast > .matrix { margin-top: 3px; }
+.toast > .waiting { margin-top: 3px; }
 .toast > .toast-mark { margin: 0 -3px; } /* its ink, not its box, keeps the matrix's place */
 /* A long add (a course's lessons, a pasted list): the share done as a bar along the foot. Each step eases
    to its new width (Finder's copy bar); the label keeps one width as the count ticks. */
@@ -660,7 +660,7 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 @media (prefers-reduced-motion: reduce) { .toast-bar > span { transition: none; } }
 /* What a toast offers is a link (Tyler, 2026-12-06): blue and underlined, so the way on reads apart from the words.
    What stops a wait is quieter: it is not where the toast leads. */
-.toast-undo { flex: none; color: var(--c-blue); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; margin: -4px -6px -4px 0; padding: 4px 6px; border-radius: 6px; }
+.toast-undo { flex: none; color: var(--text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; margin: -4px -6px -4px 0; padding: 4px 6px; border-radius: 6px; }
 .toast-undo.quiet { color: var(--muted); text-decoration: none; }
 .toast-undo.quiet:hover { color: var(--text); }
 .toast-undo:hover { background: var(--bg-hover); }
@@ -918,10 +918,21 @@ img.doc-thumb { cursor: zoom-in; }
 .doc .code-block[data-lang]::after { top: -18px; right: 26px; height: 18px; background: none; }
 .code-copy:hover { color: var(--text); background: var(--bg-hover); }
 ::highlight(code-comment) { color: var(--faint); }
-::highlight(code-keyword) { color: var(--c-pink); }
-::highlight(code-string) { color: var(--c-teal); }
-::highlight(code-number) { color: var(--c-orange); }
-::highlight(code-name) { color: var(--c-blue); }
+::highlight(code-keyword) { color: var(--code-keyword); }
+::highlight(code-string) { color: var(--code-string); }
+::highlight(code-number) { color: var(--code-number); }
+::highlight(code-name) { color: var(--code-name); }
+/* A page in the other theme than the app names its set too: a highlight reads the root's (as hl-keep does). */
+:root[data-page="light"] .reader-pane ::highlight(code-comment) { color: var(--light-muted); }
+:root[data-page="light"] .reader-pane ::highlight(code-keyword) { color: var(--light-code-keyword); }
+:root[data-page="light"] .reader-pane ::highlight(code-string) { color: var(--light-code-string); }
+:root[data-page="light"] .reader-pane ::highlight(code-number) { color: var(--light-code-number); }
+:root[data-page="light"] .reader-pane ::highlight(code-name) { color: var(--light-code-name); }
+:root[data-page="dark"] .reader-pane ::highlight(code-comment) { color: var(--dark-muted); }
+:root[data-page="dark"] .reader-pane ::highlight(code-keyword) { color: var(--dark-code-keyword); }
+:root[data-page="dark"] .reader-pane ::highlight(code-string) { color: var(--dark-code-string); }
+:root[data-page="dark"] .reader-pane ::highlight(code-number) { color: var(--dark-code-number); }
+:root[data-page="dark"] .reader-pane ::highlight(code-name) { color: var(--dark-code-name); }
 /* A notebook cell's output, folded until he has guessed it (D199): a row the shape of the block it opens into. */
 .doc .output-fold { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 1.05em; padding: 6px 10px; border-radius: 8px; background: var(--bg-raised); color: var(--faint); font: 500 12px var(--font); text-align: left; }
 .doc .output-fold:hover { color: var(--text); background: var(--bg-hover); }
@@ -1458,7 +1469,7 @@ body.resizing iframe { pointer-events: none; }
 .qp-q.open .qp-text { white-space: normal; overflow-wrap: anywhere; }
 .qp-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 8px 4px 36px; font-size: 12px; color: var(--faint); }
 .qp-sub:empty { display: none; }
-.qp-link { font-size: 12px; color: var(--question-solid); padding: 0; }
+.qp-link { font-size: 12px; color: color-mix(in srgb, var(--question-solid) var(--word), var(--text)); padding: 0; }
 .qp-link:hover { text-decoration: underline; }
 .qp-link.quiet { color: var(--faint); }
 .qp-empty { padding: 4px 8px; }
@@ -1582,7 +1593,7 @@ body.resizing iframe { pointer-events: none; }
 .note-swatch.none { background: linear-gradient(135deg, transparent 46%, var(--faint) 46%, var(--faint) 54%, transparent 54%); }
 /* Note colours (editor/colors.ts): text in the skill palette, highlights as the same colour behind it. */
 .note-editor mark, .note-swatch.bg { color: inherit; border-radius: 2px; background: color-mix(in srgb, var(--mark-c) 28%, transparent); }
-.note-editor .text-color, .note-swatch.fg { color: var(--mark-c); }
+.note-editor .text-color, .note-swatch.fg { color: color-mix(in srgb, var(--mark-c) var(--word), var(--text)); }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="gray"] { --mark-c: var(--c-gray); }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="red"] { --mark-c: var(--c-red); }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="orange"] { --mark-c: var(--c-orange); }
@@ -1807,7 +1818,7 @@ body.resizing iframe { pointer-events: none; }
    only trades one for another. */
 button.skill-badge:hover { filter: brightness(1.2); }
 .skill-badge.tinted { background: color-mix(in srgb, var(--skill) 17%, transparent); }
-.skill-badge .initial { font-weight: 700; color: var(--skill); }
+.skill-badge .initial { font-weight: 700; color: color-mix(in srgb, var(--skill) var(--word), var(--text)); }
 /* The player's controls take a click 4px above and below what they draw (D282; Dice UI's hitbox): one row,
    nothing above or below to steal from, and up and down only, so neighbours side by side never take each other's
    clicks. Not every small button: stacked ones (a toast's ×, the tutor's lists) would. */
@@ -1877,21 +1888,20 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .gem[data-breathe] > g { animation: gem-swell 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes gem-swell { 50% { transform: scale(1.1); } }
 .gem-ring { position: relative; flex: none; display: inline-grid; place-items: center; }
-.gem-ring > .dot-ring { position: absolute; inset: 0; }
+.gem-ring > .progress-ring { position: absolute; inset: 0; }
 /* A ring (Ring.tsx): one smooth arc over a pale track, from 12 o'clock. */
-.dot-ring { display: block; transform: rotate(-90deg); overflow: visible; --ring: var(--skill, var(--accent)); }
-.dot-ring circle { fill: none; stroke: var(--track); stroke-linecap: round; transition: stroke-dashoffset var(--t-moment) var(--ease-out); }
-.dot-ring circle:is(.on, .soon) { stroke: var(--ring); }
-.dot-ring circle.soon { opacity: 0.32; }
-.dot-ring circle.on.old { stroke: color-mix(in oklab, var(--ring) 45%, var(--bg)); }
+.progress-ring { display: block; transform: rotate(-90deg); overflow: visible; --ring: var(--skill, var(--accent)); }
+.progress-ring circle { fill: none; stroke: var(--track); stroke-linecap: round; transition: stroke-dashoffset var(--t-moment) var(--ease-out); }
+.progress-ring circle:is(.on, .soon) { stroke: var(--ring); }
+.progress-ring circle.soon { opacity: 0.32; }
+.progress-ring circle.on.old { stroke: color-mix(in oklab, var(--ring) 45%, var(--bg)); }
 /* Minutes past the goal: a second lap in a deeper tone, so where it stops is plain. */
-.dot-ring circle[data-none] { visibility: hidden; }
-.ring .dot-ring { --ring: var(--c-green); }
-.dot-bar { display: block; height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
-.dot-bar::before { content: ""; display: block; height: 100%; border-radius: 4px; background: var(--fill); transform: scaleX(var(--at)); transform-origin: 0 50%; transition: transform var(--t-4) var(--ease-out); }
-.dot-number { display: inline-block; font-weight: 600; line-height: 0.74; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--text); }
-@media (prefers-reduced-motion: reduce) { .dot-ring circle, .dot-bar::before { transition: none; } }
-[data-color="gray"] .gem-ring .dot-ring { --ring: var(--text); }
+.progress-ring circle[data-none] { visibility: hidden; }
+.ring .progress-ring { --ring: var(--c-green); }
+.progress-bar { display: block; height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.progress-bar::before { content: ""; display: block; height: 100%; border-radius: 4px; background: var(--fill); transform: scaleX(var(--at)); transform-origin: 0 50%; transition: transform var(--t-4) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .progress-ring circle, .progress-bar::before { transition: none; } }
+[data-color="gray"] .gem-ring .progress-ring { --ring: var(--text); }
 .gem-ring-lv { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 0 6px; height: 16px; line-height: 14px; background: var(--bg); border: 1px solid transparent; background: var(--bg-active); color: var(--muted); font-family: var(--round); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .strength-side { display: flex; flex-direction: column; gap: 4px; }
 .strength-line { display: none; }
@@ -2212,15 +2222,13 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-label { display: block; margin-top: 16px; color: var(--muted); font-size: 12px; }
 .quiz-faint { color: var(--faint); }
 .quiz-sure { margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-/* Same pressed-lip button as the review ratings (Duolingo): the face sits on a 3px lip and drops into it when pressed. */
 .quiz-sure button {
   height: 40px; border-radius: 12px; font: 650 14px var(--round); color: var(--muted); background: var(--bg-raised);
-  border: 1px solid transparent; box-shadow: 0 3px 0 var(--border); transition: background-color var(--t-2);
+  border: 1px solid transparent; transition: background-color var(--t-2);
 }
 .quiz-sure button:hover:not([aria-disabled="true"]) { background: var(--bg-hover); color: var(--text); }
-.quiz-sure button:active:not([aria-disabled="true"]) { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
 .quiz-sure button[aria-disabled="true"] { opacity: 0.5; }
-.quiz-sure button:focus-visible { outline: none; box-shadow: 0 3px 0 var(--border), 0 0 0 2px var(--focus); }
+.quiz-sure button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .quiz-grow { flex: 1; min-height: 16px; }
 .quiz-grow + .quiz-sub { margin-bottom: 12px; }
 /* Done and its like stay in sight at the panel's foot, over what is longer than it. */
@@ -2233,7 +2241,7 @@ button.try-card:hover { background: var(--bg-hover); }
 /* D372: the box after a first Check that missed, and the line that says so. Orange is a miss's colour
    here (a missed key point's row). */
 .review-card .quiz-answer-line[data-tried] { border-color: transparent; background: color-mix(in srgb, var(--c-orange) 10%, var(--bg)); }
-.review-retry { margin: 10px 0 0; color: var(--c-orange); font-size: 14px; font-weight: 600; }
+.review-retry { margin: 10px 0 0; color: color-mix(in srgb, var(--c-orange) var(--word), var(--text)); font-size: 14px; font-weight: 600; }
 .review-cue { margin: 8px 0 14px; font-family: var(--label); font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
 .quiz-ghost { height: 42px; padding: 0 14px; white-space: nowrap; border-radius: 999px; color: var(--muted); font-weight: 600; }
 .quiz-ghost:hover:not(:disabled, [aria-disabled="true"]), .quiz-ghost:focus-visible { background: var(--bg-hover); color: var(--text); }
@@ -2244,8 +2252,8 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-verdict b { display: block; font-size: 15px; }
 .quiz-verdict span:not(.quiz-badge) { color: var(--muted); }
 .quiz-badge { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--bg-active); color: var(--muted); }
-/* Waiting on the AI's check: the dot matrix in the badge, its dim cells on the badge's fill. */
-.quiz-badge .matrix { color: var(--text); }
+/* Waiting on the AI's check: the turning arc in the badge. */
+.quiz-badge .waiting { color: var(--text); }
 .quiz-verdict.yes { background: color-mix(in srgb, var(--c-green) 13%, transparent); }
 .quiz-verdict.yes b { color: color-mix(in srgb, var(--c-green) 70%, var(--text)); }
 .quiz-verdict.yes .quiz-badge { background: var(--c-green); color: var(--on-hue); }
@@ -2297,7 +2305,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .feedback .sections { color: var(--muted); font-size: 14px; }
 .feedback ul { padding-left: 20px; }
 .loading { color: var(--muted); font-size: 14px; }
-/* Working.tsx: the dot matrix before a wait's label (D146; .matrix in retro.css). */
+/* Working.tsx: the turning arc before a wait's label (D146; .waiting in retro.css). */
 .working { display: inline-flex; align-items: center; gap: 8px; vertical-align: top; }
 .working-slow { color: var(--faint); animation: hint-in var(--t-4) both; }
 .reader-loading { margin: 48px auto; text-align: center; animation: hint-in var(--t-3) 400ms both; }
@@ -2450,7 +2458,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 /* Today's minutes beside their ring, one line in the page's biggest words. */
 .home-progress { display: flex; align-items: center; gap: 16px; font: 600 24px/1.2 var(--font); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .home-progress .ring { flex: none; }
-.home-progress .dot-ring { width: 100%; height: 100%; }
+.home-progress .progress-ring { width: 100%; height: 100%; }
 .home-progress h1 { font: inherit; letter-spacing: inherit; margin: 0; }
 .home-progress h1 > span { display: flex; align-items: center; gap: 0.28em; }
 .home-goal .goal-of { white-space: nowrap; }
@@ -2709,7 +2717,7 @@ button.home-plan:hover { color: var(--text); }
 .then-now-q { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .then-now dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 16px 20px; margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
 .then-now dt { color: var(--muted); font-family: var(--label); font-size: 13px; font-weight: 500; }
-.then-now dt:last-of-type { color: var(--c-green); }
+.then-now dt:last-of-type { color: color-mix(in srgb, var(--c-green) var(--word), var(--text)); }
 .then-now dd { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
 .then-now dd[data-then] { color: var(--muted); }
 .then-now:not([data-expanded]) .then-now-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -2783,7 +2791,6 @@ button.home-plan:hover { color: var(--text); }
 .answer-row .quiz-label { margin: 0; white-space: nowrap; }
 .answer-row .quiz-sure { flex: 1 1 248px; max-width: 288px; margin: 0; padding: 4px; gap: 0; border-radius: 10px; background: var(--bg); }
 .answer-row .quiz-sure button { height: 30px; font-size: 13px; border-radius: 6px; }
-.answer-row .quiz-sure button:not(:focus-visible) { box-shadow: none; }
 .answer-row .quiz-sure button:not([aria-checked="true"], :hover) { background: none; }
 .answer-row .review-retry { margin: 0; }
 .answer-row .review-foot { margin: 0 0 0 auto; flex-wrap: wrap; gap: 6px; }
@@ -2861,7 +2868,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Done stays in sight when the end screen runs longer than the window (three skill rows in a 1280×800 one): the
    foot holds to the window's foot and the rows scroll under it. The phone lays its own foot out below. */
 :where(:root:not(.phone)) .review-end .review-foot { position: sticky; bottom: -16px; z-index: 1; align-self: stretch; margin-top: 6px; padding: 12px 0 16px; background: var(--bg); }
-.review-try { display: flex; align-items: baseline; gap: 8px; max-width: 100%; margin: 18px 0 0; padding: 6px 12px 6px 10px; border-radius: 8px; color: var(--apply-solid); font-size: 14px; line-height: 1.4; text-align: left; }
+.review-try { display: flex; align-items: baseline; gap: 8px; max-width: 100%; margin: 18px 0 0; padding: 6px 12px 6px 10px; border-radius: 8px; color: color-mix(in srgb, var(--apply-solid) var(--word), var(--text)); font-size: 14px; line-height: 1.4; text-align: left; }
 /* The dig's line stays in sight too, over the foot. */
 :where(:root:not(.phone)) .review-end .review-dig { position: sticky; bottom: 54px; z-index: 1; align-self: stretch; justify-content: center; background: var(--bg); }
 .review-try:hover { background: var(--bg-hover); }
@@ -3944,7 +3951,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone-skills .phone-new { margin-top: 8px; color: var(--muted); }
 .phone-new-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; }
 .phone-new-skill input { flex: 1; min-width: 0; height: 44px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
-.phone-new-error { flex-basis: 100%; margin: 0 0 6px 26px; font-size: 13px; color: var(--c-red); }
+.phone-new-error { flex-basis: 100%; margin: 0 0 6px 26px; font-size: 13px; color: color-mix(in srgb, var(--c-red) var(--word), var(--text)); }
 /* Settings on the phone (iOS Settings): grouped rows; a segmented choice goes under its name, full width. */
 .phone .phone-settings { padding: 8px 16px 40px; }
 .phone .phone-settings h1 { font-size: 30px; margin: 8px 0 20px; }
@@ -4063,7 +4070,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-down:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .tutor-turns { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 4px; display: flex; flex-direction: column; gap: 18px; }
 /* Words he selected in a reply (D164): a small toolbar just above them, as the reader's highlight popup sits. */
-.tutor-sel { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 6px)); display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-raised); }
+.tutor-sel { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 6px)); display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--float); }
 .tutor-sel.below { transform: translate(-50%, 6px); }
 .tutor-sel button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .tutor-sel button:hover, .tutor-sel button:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
@@ -4217,7 +4224,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
    Copilot). The frame moves from the textarea to the wrapper so chips and words share one field; every edge stays where
    it was (the textarea's border is now the wrapper's). A chip's × shows on hover or focus, so the name leads. */
 .tutor .ask-input { background: var(--field); border: 1px solid transparent; border-radius: 10px; cursor: text; transition: border-color var(--t-1), box-shadow var(--t-1); }
-.tutor .ask-input:focus-within { border-color: var(--focus); box-shadow: var(--halo); }
+.tutor .ask-input:focus-within { box-shadow: 0 0 0 1px var(--hair), /* edge: focus */ 0 0 0 4px color-mix(in srgb, var(--text) 5%, transparent); }
 .tutor .ask-input .field, .tutor .ask-input .field:hover, .tutor .ask-input .field:focus { min-height: 36px; background: none; border: 0; border-radius: 10px; box-shadow: none; }
 .tutor .ask-line { position: relative; }
 .tutor .ask-input .ask-attach { right: 35px; bottom: 5px; }

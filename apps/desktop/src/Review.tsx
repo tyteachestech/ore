@@ -1116,7 +1116,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 <Hint text={<>Try again <kbd>↵</kbd></>}>
                   <button className={PHONE ? "pill-btn" : "link"} autoFocus disabled={rechecking}
                     aria-label={rechecking ? "Checking…" : undefined} onClick={() => void retryLoad()}>
-                    {rechecking ? <Working stage="read" label="Checking…" /> : "Try again"}
+                    {rechecking ? <Working label="Checking…" /> : "Try again"}
                   </button>
                 </Hint>
               </>
@@ -1283,7 +1283,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   </>
                 )}
                 {card.kind === "prompt" && !marks && !gradeError && (
-                  <p className="loading review-grading"><Working stage="check" label="Checking your answer…" slow="This can take about 20 seconds." long="You can compare it with the answer and rate it yourself." /></p>
+                  <p className="loading review-grading"><Working label="Checking your answer…" slow="This can take about 20 seconds." long="You can compare it with the answer and rate it yourself." /></p>
                 )}
                 {grade?.feedback && <div className="review-feedback"><ExerciseText text={grade.feedback} /></div>}
                 {gradeError && PHONE ? (

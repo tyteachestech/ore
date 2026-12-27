@@ -227,7 +227,7 @@ journey("phone: a long title on Today and in Sources shows on two lines, with th
     const at = line.getBoundingClientRect();
     // The line takes no room of its own under a picture or its compact format icon.
     // The line is shown and the dots are not (D326).
-    const shown = getComputedStyle(line).display !== "none" && !(row.querySelector(".dot-bar") && getComputedStyle(row.querySelector(".dot-bar")!).display !== "none");
+    const shown = getComputedStyle(line).display !== "none" && !(row.querySelector(".progress-bar") && getComputedStyle(row.querySelector(".progress-bar")!).display !== "none");
     return shown && pic.width === (row.querySelector("img.thumb") ? 112 : 44) && at.top >= pic.top && Math.abs(at.bottom - pic.bottom) <= 6 && at.left >= pic.left - 1 && at.right <= pic.right + 1;
   });
   if (!meter) throw new Error("Today: the reading line is not on the foot of the picture or format icon");

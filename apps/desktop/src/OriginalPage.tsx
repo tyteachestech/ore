@@ -130,7 +130,7 @@ export default function OriginalPage({ file, page, lit }: { file: string; page: 
         // The phone's ⋯ has no Open original for a file (it stays on the Mac): it names what it can do (Codex UX sweep 7).
         <p className="loading">{PHONE ? "This file’s pages can’t be shown here. Its text is in the source, and the original opens on your Mac." : "This file’s pages can’t be shown here. Open the original from ⋯ to see them."}</p>
       ) : !pdf ? (
-        <p className="loading"><Working stage="read" label="Opening the original…" /></p>
+        <p className="loading"><Working label="Opening the original…" /></p>
       ) : (
         <>
           {count > 1 && (

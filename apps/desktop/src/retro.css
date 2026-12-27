@@ -35,6 +35,8 @@
   --error: #ff7b7b;
   --c-gray: #999999; --c-red: #f0655c; --c-orange: #f0873c; --c-yellow: #e5b030; --c-green: #2fb883; --c-teal: #2ab3bd; --c-blue: #4c9bf5; --c-purple: #9a80ff; --c-pink: #ec5fa2;
   --keep-solid: #e5b030; --card-solid: #4c9bf5; --question-solid: #9a80ff; --apply-solid: #2fb883; --research-solid: #2fb883;
+  --word: 100%; /* how much of a hue its words keep, so they still read at 4.5:1 */
+  --code-keyword: var(--dark-code-keyword); --code-string: var(--dark-code-string); --code-number: var(--dark-code-number); --code-name: var(--dark-code-name);
   --keep: var(--dark-keep); --card: var(--dark-card); --question: var(--dark-question); --apply: var(--dark-apply);
 }
 :root[data-theme="light"], :root[data-page="light"] :is(.reader-pane, .settings-sample, .phone-source:not(:has(.reader.noting)) > .phone-bar, .phone-source .reader > .empty-state.err, .looks-sheet) {
@@ -53,8 +55,10 @@
   --accent: #18181b; --focus: rgba(24, 24, 27, 0.5); --halo: 0 0 0 3px rgba(24, 24, 27, 0.08);
   --key: #efeff2; --key-hover: #e6e6ea; --seg-on: #ffffff; --track: #e8e8ec;
   --error: #c9362e;
-  --c-gray: #73737c; --c-red: #d9453d; --c-orange: #dd6a1f; --c-yellow: #c98a00; --c-green: #12915f; --c-teal: #0c8c98; --c-blue: #2a7de1; --c-purple: #7a5af0; --c-pink: #d6418a;
-  --keep-solid: #c98a00; --card-solid: #2a7de1; --question-solid: #7a5af0; --apply-solid: #12915f; --research-solid: #12915f;
+  --c-gray: #73737c; --c-red: #d9453d; --c-orange: #dd6a1f; --c-yellow: #b98000; --c-green: #12915f; --c-teal: #0c8c98; --c-blue: #2a7de1; --c-purple: #7a5af0; --c-pink: #d6418a;
+  --keep-solid: #b98000; --card-solid: #2a7de1; --question-solid: #7a5af0; --apply-solid: #12915f; --research-solid: #12915f;
+  --word: 68%;
+  --code-keyword: var(--light-code-keyword); --code-string: var(--light-code-string); --code-number: var(--light-code-number); --code-name: var(--light-code-name);
   --keep: var(--light-keep); --card: var(--light-card); --question: var(--light-question); --apply: var(--light-apply);
 }
 :is(.reader-pane, .settings-sample, .phone-source:not(:has(.reader.noting)) > .phone-bar, .phone-source .reader > .empty-state.err, .looks-sheet) { background: var(--bg); color: var(--text); }
@@ -62,6 +66,8 @@
   /* Each set's highlight tints by name, for the page that is not the app's own (styles.css, ::highlight). */
   --dark-text: #f3f3f5; --dark-muted: #b0b0b8; --dark-keep: rgba(229, 176, 48, 0.32); --dark-card: rgba(76, 155, 245, 0.32); --dark-question: rgba(154, 128, 255, 0.32); --dark-apply: rgba(47, 184, 131, 0.3);
   --light-text: #18181b; --light-muted: #5d5d66; --light-keep: rgba(236, 178, 20, 0.3); --light-card: rgba(42, 125, 225, 0.2); --light-question: rgba(122, 90, 240, 0.2); --light-apply: rgba(18, 145, 95, 0.2);
+  --dark-code-keyword: #ec5fa2; --dark-code-string: #2ab3bd; --dark-code-number: #f0873c; --dark-code-name: #4c9bf5;
+  --light-code-keyword: color-mix(in srgb, #d6418a 68%, #18181b); --light-code-string: color-mix(in srgb, #0c8c98 68%, #18181b); --light-code-number: color-mix(in srgb, #dd6a1f 68%, #18181b); --light-code-name: color-mix(in srgb, #2a7de1 68%, #18181b);
   --font-read: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --font: "Geist", var(--font-read);
   --mono: "OpenTUI Mono", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; /* code, keys and paths only (D409) */
@@ -172,7 +178,7 @@
 .skill-page .row .kind, .row .kind-line { font-family: var(--label); font-size: 12px; }
 
 
-/* Soft corners (D184, Tyler's pick B, 2026-11-10): round dots sit in round-cornered things. Rows 8, controls 6,
+/* Soft corners (D184, Tyler's pick B, 2026-11-10). Rows 8, controls 6,
    chips 4, what floats 12, what he reads or writes in Review 10. */
 .row, .home-read, .side-item, .pick-row, [cmdk-item], .quiz-sure button { border-radius: 8px; }
 .icon-button, .icon-btn, .field, .quiz-stepper, .pick-box, .thumb, .settings-tab, .settings-btn { border-radius: 6px; }
@@ -324,7 +330,7 @@
    ring at the right, so the icon there stands bare. */
 .skill-badge, .skill-badge.tinted { background: none; width: 64px; height: 64px; border-radius: 50%; position: relative; }
 .skill-hero .skill-badge { margin-top: 0; }
-.skill-badge > .dot-ring { position: absolute; inset: 0; --ring: var(--skill, var(--text)); }
+.skill-badge > .progress-ring { position: absolute; inset: 0; --ring: var(--skill, var(--text)); }
 .skill-badge .initial { font-size: 22px; }
 .home-skill .mark.tile { background: none; }
 .gem-ring[data-bare] .gem-ring-lv { border: 0; background: var(--bg-active); }

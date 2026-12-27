@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Cutting, Gem } from "../src/Gem";
-import { DotBar, DotRing, minutes, minutesText, ThumbLine } from "../src/Ring";
+import { ProgressBar, ProgressRing, minutes, minutesText, ThumbLine } from "../src/Ring";
 
 test("goal minutes stay below the target until enough time has elapsed (F877)", () => {
   const goal = 600_000;
@@ -17,25 +17,25 @@ test("goal minutes stay below the target until enough time has elapsed (F877)", 
 const arc = (html: string, name: string) => Number(html.match(new RegExp(`class="${name}"[^>]*stroke-dashoffset="([\\d.]+)"`))?.[1]);
 
 test("a ring is one smooth arc: how far he is, a paler arc for what today would add, and nothing at nothing (D-new-quiet-look)", () => {
-  const html = renderToStaticMarkup(<DotRing size={56} share={0.25} ghost={0.1} />);
+  const html = renderToStaticMarkup(<ProgressRing size={56} share={0.25} ghost={0.1} />);
   expect(html.match(/<circle/g)?.length).toBe(3); // the track, today's, his
   expect(arc(html, "on")).toBeCloseTo(0.75);
   expect(arc(html, "soon")).toBeCloseTo(0.65);
   // A round end is drawn even on an arc of no length, so an empty ring's is marked to hide it.
-  expect(renderToStaticMarkup(<DotRing size={56} share={0} />)).toMatch(/class="on"[^>]*data-none/);
+  expect(renderToStaticMarkup(<ProgressRing size={56} share={0} />)).toMatch(/class="on"[^>]*data-none/);
   expect(html).not.toMatch(/class="on"[^>]*data-none/);
   // Never past full.
-  expect(arc(renderToStaticMarkup(<DotRing size={56} share={1.4} ghost={1} />), "on")).toBe(0);
+  expect(arc(renderToStaticMarkup(<ProgressRing size={56} share={1.4} ghost={1} />), "on")).toBe(0);
 });
 
 test("a ring that started the day part full shows today's part apart from what was there", () => {
-  const html = renderToStaticMarkup(<DotRing size={56} share={0.8} since={0.5} />);
+  const html = renderToStaticMarkup(<ProgressRing size={56} share={0.8} since={0.5} />);
   expect(arc(html, "on fresh")).toBeCloseTo(0.2);
   expect(arc(html, "on old")).toBeCloseTo(0.5);
 });
 
 test("a bar is as full as his share, never less than nothing or more than whole", () => {
-  const bar = (share: number) => renderToStaticMarkup(<DotBar className="home-meter" share={share} n={10} />);
+  const bar = (share: number) => renderToStaticMarkup(<ProgressBar className="home-meter" share={share} />);
   expect([bar(0.5), bar(1.4), bar(-1)].map((h) => h.match(/--at:([\d.]+)/)?.[1])).toEqual(["0.5", "1", "0"]);
 });
 
@@ -81,8 +81,8 @@ test("a stone at a session's end waits as a pebble, is cut in one move, and is c
 });
 
 test("the mark beside a wait is one arc on its track, whatever the wait is for", async () => {
-  const { Matrix } = await import("../src/Working");
-  const html = renderToStaticMarkup(<Matrix stage="search" />);
+  const { Spinner } = await import("../src/Working");
+  const html = renderToStaticMarkup(<Spinner />);
   expect(html.match(/<circle/g)?.length).toBe(1);
   expect(html.match(/<path/g)?.length).toBe(1);
   expect(html).toContain('aria-hidden="true"');

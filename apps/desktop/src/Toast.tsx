@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { backgroundFailed, callsOut, callsSettled, ore, PHONE, type BackgroundFailure, type BackgroundRetry } from "./ore";
 import { motionMs } from "./glide";
 import { History, ownsUndo, type Step } from "./history";
-import { Matrix } from "./Working";
+import { Spinner } from "./Working";
 import { Hint } from "./Hint";
 import { is } from "./keys";
 import { Check, X } from "./icons";
@@ -382,7 +382,7 @@ export function useToast() {
       <span className="sr-only">{said}</span>
       {toasts.map((t) => (
         <div key={t.id} className="toast" data-id={t.id} data-kind={t.kind} role={t.kind === "error" ? "alert" : undefined}>
-          {t.kind === "progress" ? <Matrix /> : t.settled && (t.settled === "ok" ? <Check className="toast-mark ok" /> : <X className="toast-mark bad" />)}
+          {t.kind === "progress" ? <Spinner /> : t.settled && (t.settled === "ok" ? <Check className="toast-mark ok" /> : <X className="toast-mark bad" />)}
           <span className="toast-body">
             <span className={t.done === undefined ? "toast-msg" : "toast-text"}>{t.message}</span>
             {t.detail && <span className="toast-detail">{t.detail}</span>}

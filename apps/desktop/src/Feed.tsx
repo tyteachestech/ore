@@ -475,7 +475,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
     );
   // The first read, when it takes a moment: an empty screen looked as if the Feed had not opened.
   let body: ReactNode;
-  if (!data) body = !loadError && slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
+  if (!data) body = !loadError && slowOpen ? <div className="empty-state"><Working label="Opening your feeds…" /></div> : null;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
     body = <FirstFeed follow={follow} />;

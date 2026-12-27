@@ -321,14 +321,12 @@ journey("review: a session under a minute ends on a lit ring and <1 min, as Home
     await until("the rating is saved", async () => app.rated.length === 1);
     await page.keyboard.press("Escape");
     await page.locator(".review-foot").getByRole("button", { name: "Done" }).waitFor();
-    const n = page.locator(".end-lap-n");
-    await n.waitFor({ timeout: 15_000 });
-    await page.waitForTimeout(1500); // the count has nothing to count up: the ring settles
+    const n = page.locator(".end-day h2 .sr-only");
+    await n.waitFor({ state: "attached", timeout: 15_000 });
     if (process.env.ORE_E2E_SHOT) await page.locator(".review-end").screenshot({ path: process.env.ORE_E2E_SHOT });
-    const said = await n.getAttribute("aria-label");
-    if (said !== "Under a minute today") throw new Error(`the end screen's minutes read ${JSON.stringify(said)}`);
-    const lit = await page.locator(".review-end .dot-ring circle.on").count();
-    if (!lit) throw new Error("the end ring has no dot lit after a review that counted");
+    const said = await n.textContent();
+    if (!/^<1 of \d+ min$/.test(said ?? "")) throw new Error(`the end screen's minutes read ${JSON.stringify(said)}`);
+    await until("the end ring has begun", async () => (await page.locator(".review-end .progress-ring .on:not([data-none])").count()) === 1);
   } finally {
     await page.keyboard.press("Escape").catch(() => {});
     await app.undoAll();
@@ -376,7 +374,7 @@ journey("review: the end screen's quiet count of misses opens each missed questi
     await row.waitFor();
     if (!(await row.locator(".end-missed-q").innerText()).includes(question.slice(0, 30))) throw new Error(`the row's question: ${await row.innerText()}`);
     if (!(await row.locator(".end-missed-a").innerText()).trim()) throw new Error("the row has no answer");
-    if (await page.locator(".end-emblem:visible").count()) throw new Error("the day's emblem shows under the list");
+    if (await page.locator(".end-day:visible").count()) throw new Error("the day's ring shows under the list");
     await page.keyboard.press("Escape");
     await page.locator(".end-missed").waitFor({ state: "detached" });
     if (!(await page.locator(".review-end").count())) throw new Error("Esc on the list left the end screen");
@@ -691,13 +689,11 @@ journey("what a rating won shows as a chip in the head bar, its days in dots (F1
     await moment.waitFor();
     // Its words with the spaces out: the number and "days" are two boxes with a gap, which WebKit's innerText runs together.
     if ((await moment.innerText()).replace(/\s+/g, "") !== "+61daysLongestgapyet·38days") throw new Error(`the chip says: ${await moment.innerText()}`);
-    // The days are a dot number, and the chip sits in the head bar: over no part of the exercise, on one line.
+    // The chip sits in the head bar: over no part of the exercise, on one line.
     const m = await moment.evaluate((el) => {
       const r = el.getBoundingClientRect();
-      const dots = el.querySelector(".moment-days .dot-number")!;
-      return { dots: Math.round(dots.getBoundingClientRect().height), circles: dots.querySelectorAll("circle").length, over: Math.round(r.bottom - document.querySelector(".review-body")!.getBoundingClientRect().top), height: Math.round(r.height) };
+      return { over: Math.round(r.bottom - document.querySelector(".review-body")!.getBoundingClientRect().top), height: Math.round(r.height) };
     });
-    if (m.dots < 18 || !m.circles) throw new Error(`the days are not a dot number: ${JSON.stringify(m)}`);
     if (m.over > 0 || m.height > 44) throw new Error(`the chip is not in the head bar: ${JSON.stringify(m)}`);
     await page.keyboard.press("Meta+z");
     await moment.waitFor({ state: "detached" });

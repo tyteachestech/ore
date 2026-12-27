@@ -10,7 +10,7 @@ import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, rereadLocal, tou
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { DotBar, ThumbLine, minutes, minutesText, Ring } from "./Ring";
+import { ProgressBar, ThumbLine, minutes, minutesText, Ring } from "./Ring";
 import { asksWhat, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly, SkillChips, skillGroups, SkillPicker } from "./Skills";
 import { Thumb, thumbSrc } from "./Thumb";
@@ -473,13 +473,13 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
       onClick={(e) => picked.length && pressedBlank.current && !(e.target as Element).closest(BLANK_NOT) && setPicked([])}
     >
       <section className="home-today" aria-label="Today">
-        {waitingForToday && opening && !(PHONE && skillsLoading) && <Working stage="read" label={PHONE ? "Opening Today…" : "Opening Home…"} />}
+        {waitingForToday && opening && !(PHONE && skillsLoading) && <Working label={PHONE ? "Opening Today…" : "Opening Home…"} />}
         {error && (
           <div role="alert">
             <p className="err">{error}</p>
             {/* The first screen: once he fixes what it names (the `ore` command, Bun), it comes back without a relaunch. */}
             <button className="pill-btn" disabled={trying} aria-busy={trying} aria-label={trying ? "Trying again…" : undefined} onClick={() => (setTrying(true), refresh(true), onRetry?.())}>
-              {trying ? <Working stage="read" label="Trying again…" /> : "Try again"}
+              {trying ? <Working label="Trying again…" /> : "Try again"}
             </button>
           </div>
         )}
@@ -724,7 +724,7 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
           ) : (
             <>
               <span className="home-lv">Lv {lv}</span>
-              <DotBar className="home-meter" share={0} n={10} />
+              <ProgressBar className="home-meter" share={0} />
             </>
           )}
         </span>

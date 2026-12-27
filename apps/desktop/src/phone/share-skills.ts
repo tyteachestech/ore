@@ -4,7 +4,7 @@ import { iconUrl } from "../IconPicker";
 
 /** Each skill colour in the dark and in the light (`--c-*` in retro.css): the card follows the iPhone's own. */
 const COLORS: Record<string, [dark: string, light: string]> = {
-  gray: ["#999999", "#73737c"], red: ["#f0655c", "#d9453d"], orange: ["#f0873c", "#dd6a1f"], yellow: ["#e5b030", "#c98a00"], green: ["#2fb883", "#12915f"],
+  gray: ["#999999", "#73737c"], red: ["#f0655c", "#d9453d"], orange: ["#f0873c", "#dd6a1f"], yellow: ["#e5b030", "#b98000"], green: ["#2fb883", "#12915f"],
   teal: ["#2ab3bd", "#0c8c98"], blue: ["#4c9bf5", "#2a7de1"], purple: ["#9a80ff", "#7a5af0"], pink: ["#ec5fa2", "#d6418a"],
 };
 

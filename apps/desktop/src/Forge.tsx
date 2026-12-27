@@ -266,11 +266,11 @@ function TechniqueStatus({ tries }: { tries: Tries }) {
           // Retry is part of recovering this edit. Don't blur and submit it.
           if (document.activeElement?.closest(".try-page .plan-line")) e.preventDefault();
         }}>
-        {tries.retrying ? <Working stage="read" label="Checking…" /> : "Try again"}
+        {tries.retrying ? <Working label="Checking…" /> : "Try again"}
       </button>
     </div>
   );
-  return waiting && late ? <p className="quiet"><Working stage="read" label="Loading techniques…" /></p> : null;
+  return waiting && late ? <p className="quiet"><Working label="Loading techniques…" /></p> : null;
 }
 
 /** Unsent "How did it go?" boxes, per try, kept when the box closes. */

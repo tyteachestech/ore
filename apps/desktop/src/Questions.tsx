@@ -740,7 +740,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
           <div className="empty-state err" role="alert">
             <p>{failed}</p>
             <button className="pill-btn" disabled={retrying} onClick={retry}>
-              {retrying ? <Working stage="read" label="Loading questions…" /> : "Try again"}
+              {retrying ? <Working label="Loading questions…" /> : "Try again"}
             </button>
           </div>
         )}

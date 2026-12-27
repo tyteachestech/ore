@@ -885,7 +885,7 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
     }
   };
   const waiting = useLate(PHONE && !!job && !job.retry, 250);
-  const progress = waiting && job && <Working stage="write" label={job.step === "on" ? "Turning on Ore Sync…" : "Turning off Ore Sync…"} />;
+  const progress = waiting && job && <Working label={job.step === "on" ? "Turning on Ore Sync…" : "Turning off Ore Sync…"} />;
   const mac = async (step: SyncJob["step"]) => {
     if (busy || syncing || on === null) return;
     requestedCopy.current = step === "move";

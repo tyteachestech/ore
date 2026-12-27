@@ -522,7 +522,7 @@ export function PhoneApp() {
   }, []);
   useEffect(() => { if (isTauri()) open(); }, [open]);
   if (ready) return <LibraryApp />;
-  if (!error) return <div className="phone-root"><p className="phone-empty phone-opening"><Working label="Opening library" stage="read" /></p></div>;
+  if (!error) return <div className="phone-root"><p className="phone-empty phone-opening"><Working label="Opening library" /></p></div>;
   return (
     <div className="phone-app">
       <div className="phone-root">
@@ -531,7 +531,7 @@ export function PhoneApp() {
           <div className="settings-card phone-settings-found">
             <button className="phone-settings-result" disabled={busy} onClick={() => open()}>Try again</button>
           </div>
-          {busy && <Working label="Opening library" stage="read" />}
+          {busy && <Working label="Opening library" />}
           <p className="phone-error" role="alert">{error}</p>
         </main>
       </div>
@@ -1317,13 +1317,13 @@ function LibraryApp() {
     <div className="phone-error">
       <p role="alert">{error}</p>
       <button className="pill-btn" disabled={checking} aria-label={checking ? "Checking…" : undefined} onClick={tryAgain}>
-        {checking ? <Working stage="read" label="Checking…" /> : "Try again"}
+        {checking ? <Working label="Checking…" /> : "Try again"}
       </button>
     </div>
   );
   const readStatus = error ? !searching && readError : (child ? childItems === null : !homeShown && (!loaded || waitingForSkills)) && (
     <p className="phone-empty phone-opening">
-      <Working label="Opening your library" stage="read" />
+      <Working label="Opening your library" />
     </p>
   );
   const closeList = () => {

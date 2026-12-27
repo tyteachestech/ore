@@ -6,7 +6,7 @@ import * as Icons from "../../src/icons";
 import { LampRing } from "../../src/Lamp";
 import { Mole, type Mood } from "../../src/Mole";
 import { AskIcon, KeepIcon, KeyPointIcon, TryIcon } from "../../src/icons";
-import { DotBar, DotNumber, DotRing } from "../../src/Ring";
+import { ProgressBar, ProgressRing } from "../../src/Ring";
 
 /* The design system page's live previews (docs/design/brand.md): each one mounts the app's own component with the
    app's own stylesheet, so the page can't drift from what is built. `build.ts` bundles this as `window.Ore`. */
@@ -33,11 +33,10 @@ const Gems = () => (
 const Progress = () => (
   <div className="ds-row">
     {[0, 0.3, 0.7, 1].map((s) => (
-      <Cell key={s} label={`${Math.round(s * 100)}%`}><span className="ring"><DotRing size={64} share={s} /></span></Cell>
+      <Cell key={s} label={`${Math.round(s * 100)}%`}><span className="ring"><ProgressRing size={64} share={s} /></span></Cell>
     ))}
-    <Cell label="Bar"><DotBar share={0.4} n={10} className="ds-bar" /></Cell>
+    <Cell label="Bar"><ProgressBar share={0.4} className="ds-bar" /></Cell>
     <Cell label="Hero number"><span className="ds-hero">18</span></Cell>
-    <Cell label="Result number"><span className="ds-ink"><DotNumber value={25} height={28} /></span></Cell>
   </div>
 );
 

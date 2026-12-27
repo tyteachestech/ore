@@ -182,7 +182,7 @@ function SourcePreview({ item, skills, hit, query }: { item: Item; skills: Skill
       <div className="preview-meta">{[kindLabel(kindOf(item)), skillNames(item, skills).join(", "), time?.padStart(5, "0")].filter(Boolean).join("  ·  ")}</div>
       {passage ? <div className="preview-text" dir="auto">{own ? snippet(own, query) : <Marked text={text} query={query} />}</div>
         : passage === null ? "Preview unavailable"
-        : waiting && <Working label="Loading preview…" stage="read" />}
+        : waiting && <Working label="Loading preview…" />}
     </aside>
   );
 }
@@ -667,7 +667,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const checking = retrying || (!!error && searching);
   const retryButton = (
     <button ref={retryRef} className="pill-btn" disabled={checking} aria-keyshortcuts={PHONE ? undefined : "Shift+Tab"} aria-label={checking ? "Checking…" : undefined} onClick={retry}>
-      {checking ? <Working stage="read" label="Checking…" /> : <>Try again{stepInto && <kbd aria-hidden="true">⇧Tab</kbd>}</>}
+      {checking ? <Working label="Checking…" /> : <>Try again{stepInto && <kbd aria-hidden="true">⇧Tab</kbd>}</>}
     </button>
   );
   const quick = groups.flatMap((g) => g.rows).slice(0, 9);

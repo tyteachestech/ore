@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { levelProgress, type Strength } from "./ore";
-import { DotRing } from "./Ring";
+import { ProgressRing } from "./Ring";
 
 // Gems (D90): shape tells the state. A memory is a pebble in the skill's colour, greyed (`--skill`, set by `data-color`
 // on an ancestor), half shaped when one review from cut, and a gem of flat facets once cut. Missed, the gem keeps its
@@ -126,7 +126,7 @@ export function GemRing({ k, size = 52, badge, ring = true }: { k: Pick<Strength
   const { share, ghost, finishes } = levelRing(k);
   return (
     <span className="gem-ring" data-bare={ring ? undefined : ""} style={{ width: size, height: size }}>
-      {ring && <DotRing size={size} share={share} ghost={ghost} />}
+      {ring && <ProgressRing size={size} share={share} ghost={ghost} />}
       <Gem kind="cut" size={Math.round(size * 0.56)} breathe={finishes} />
       {badge && <span className="gem-ring-lv">Lv {k.level}</span>}
     </span>

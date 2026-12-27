@@ -5084,7 +5084,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                       <p className="quiet">Your recall is saved. Feedback comes when you open this on your Mac.</p>
                     ) : (
                       <p className="loading">
-                        <Working stage="read" label="Reading your recall against the chapter…" />
+                        <Working label="Reading your recall against the chapter…" />
                       </p>
                     ))}
                     {chapterFb.error && (
@@ -5390,7 +5390,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
       <button className="preq-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <CaretRight className={`caret${open ? " open" : ""}`} size={12} aria-hidden="true" />
         What do you already know?
-        {waiting && <span className="quiet"><Working stage="write" label="Writing prequestions…" slow="Usually under a minute." /></span>}
+        {waiting && <span className="quiet"><Working label="Writing prequestions…" slow="Usually under a minute." /></span>}
       </button>
       {open && qs.length > 0 && (
         <ol className="preq-body">
