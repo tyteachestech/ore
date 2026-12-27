@@ -41,6 +41,7 @@ import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
+import { keepSpot, PLACE_CAME, sendPlaces } from "./places";
 import { bigger, keepPlace, placeAt, placeHeld, placeIn, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
@@ -3437,15 +3438,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const text = docEl.current ?? el.querySelector<HTMLElement>("article.doc");
       const place = text && placeAt(el, text);
       if (!ready && slabOfPlace(place) === null) return;
-      save(scrollKey, String(Math.round(el.scrollTop)));
-      if (place) save(placeKey, place);
-      if (!ready) return;
+      if (!ready) return keepSpot(p.id, { scroll: el.scrollTop, place, pos: null });
       // How far down he is, for Continue reading on Home (D58). A transcript in its own box counts at its whole length:
       // as far as he has scrolled it, or all of it once it is above him.
       const box = followBox();
       const more = box ? box.scrollHeight - box.clientHeight : 0;
       const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
-      save(`ore.pos.${p.id}`, ((el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more)).toFixed(3));
+      keepSpot(p.id, { scroll: el.scrollTop, place, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) });
       noteReached();
     };
     scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
@@ -3453,23 +3452,41 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // He left inside that wait (a jump, then straight out): the place is saved as he goes, while the text is
   // still on the page, or he comes back to the place before it.
   useLayoutEffect(() => () => {
-    if (!scrollTimer.current) return;
-    clearTimeout(scrollTimer.current);
-    savePlace.current();
+    if (scrollTimer.current) clearTimeout(scrollTimer.current), savePlace.current();
+    sendPlaces();
   }, [p.id]);
   // The app itself going away inside that wait (a quit, a reload, the iPhone app put away) runs no cleanup: the
   // place is saved as the page hides, or a jump made a moment before is forgotten (real-use round 11).
   useEffect(() => {
     const flush = () => {
-      if (!scrollTimer.current) return;
-      clearTimeout(scrollTimer.current);
-      savePlace.current();
+      if (scrollTimer.current) clearTimeout(scrollTimer.current), savePlace.current();
+      sendPlaces();
     };
     const hidden = () => document.visibilityState === "hidden" && flush();
     addEventListener("pagehide", flush);
+    // The Mac's window left for the iPhone: the place goes before he picks it up.
+    addEventListener("blur", flush);
     document.addEventListener("visibilitychange", hidden);
-    return () => (removeEventListener("pagehide", flush), document.removeEventListener("visibilitychange", hidden));
+    return () => (removeEventListener("pagehide", flush), removeEventListener("blur", flush), document.removeEventListener("visibilitychange", hidden));
   }, []);
+  // He read on in this source on his other device while it stood open here: the page goes there, with the way back
+  // offered. Not from under his hands (a scroll just made, a note being typed) nor from a passage he looks up.
+  const cameLate = useRef(false);
+  useEffect(() => {
+    const go = () => {
+      const el = scrollRef.current, text = docEl.current;
+      cameLate.current = !text;
+      if (!el || !text || scrollTimer.current || way.current.looking || document.activeElement?.closest("input, textarea, [contenteditable=true]")) return;
+      const place = hasPlace() ? load(placeKey) : null;
+      markPlace();
+      if (!place) el.scrollTop = 0;
+      else toPlace(el, text, place);
+    };
+    if (ready && cameLate.current) go();
+    const came = (e: Event) => (e as CustomEvent<string>).detail === p.id && go();
+    addEventListener(PLACE_CAME, came);
+    return () => removeEventListener(PLACE_CAME, came);
+  }, [ready, p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A press anywhere off the popup closes it and keeps the highlight (Notion, Readwise Reader): in the
   // margins beside the text and around the page too, not only on the page (whose press closes it below).

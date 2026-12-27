@@ -1,6 +1,8 @@
 // The Mac and the iPhone open at once on one library (D222): the journey's page is the Mac, `phoneOnMacLibrary()` the
 // phone, and both write the same folder, as both apps do on his iCloud library.
 import { type Page } from "playwright";
+import { rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { phoneFeedSite } from "../../scripts/mock/phone-shell";
@@ -502,5 +504,63 @@ journey("two devices: moving two skills during launch keeps both moves when the 
   } finally {
     await phone.close();
     await ore("skills", "arrange", JSON.stringify(layout));
+  }
+});
+
+journey("two devices: a source opens where he stopped on the other one, and one left open there goes on to that place, with the way back (D-new-one-place)", async (mac) => {
+  // Long enough to be drawn in slices, each paragraph with words of its own.
+  const BOOK = "A book read on two devices";
+  const file = join(tmpdir(), `ore-two-places-${process.pid}.md`);
+  writeFileSync(file, `# ${BOOK}\n\n${Array.from({ length: 40 }, (_, c) => `## Chapter ${c + 1}\n\n${Array.from({ length: 8 }, (_, p) => `Paragraph ${p + 1} of chapter ${c + 1} goes on. ${"It says its one thing at length, so the page is long. ".repeat(5)}`).join("\n\n")}`).join("\n\n")}\n`);
+  const { id } = (await ore("add", file, "--no-enrich")) as { id: string };
+  rmSync(file);
+  type Ways = { places: { id: string; pos: number }[] };
+  const shared = async () => ((await ore("ls", "--all")) as unknown as Ways).places.find((p) => p.id === id)?.pos ?? 0;
+  const top = (page: Page) => page.locator(".reader-scroll").evaluate((el) => {
+    const y = el.getBoundingClientRect().top + 2;
+    return [...el.querySelectorAll(".doc :is(p, li, h2, h3, blockquote)")].find((b) => b.getBoundingClientRect().bottom > y)?.textContent?.trim().slice(0, 60) ?? "";
+  });
+  /** Scrolls the text a share of its way down, and once that part is laid out and saved says which paragraph is at the top. */
+  const readTo = async (page: Page, share: number) => {
+    await page.locator(".reader-scroll").evaluate((el, share) => void (el.scrollTop = (el.scrollHeight - el.clientHeight) * share), share);
+    await page.waitForTimeout(400);
+    await until("the text there is laid out", async () => !!(await top(page)));
+    return top(page);
+  };
+  /** The Mac's window left, and come back to a while later: the lists are read again. */
+  const comeBack = () => mac.evaluate(() => {
+    dispatchEvent(new Event("blur"));
+    setTimeout(() => {
+      const now = Date.now;
+      Date.now = () => now() + 11_000;
+      dispatchEvent(new Event("focus"));
+      Date.now = now;
+    }, 50);
+  });
+  const phone = await phoneOnMacLibrary();
+  try {
+    await phoneSource(phone, BOOK);
+    const first = await readTo(phone, 0.4);
+    await tap(phone, phone.getByRole("button", { name: "Back", exact: true }));
+    await until("the phone's place is in the library", async () => (await shared()) > 0.3);
+    await phoneSaved(phone);
+    await mac.reload();
+    await openSource(mac, BOOK);
+    await until("the Mac opens at the phone's paragraph", async () => (await top(mac)) === first, 5000).catch(async (e) => { throw new Error(`${e}: “${await top(mac)}” for “${first}”`); });
+
+    // It stays open on the Mac while he reads on, on the phone.
+    await phoneSource(phone, BOOK);
+    await until("the phone is back at its place", async () => (await top(phone)) === first);
+    const second = await readTo(phone, 0.8);
+    if (second === first) throw new Error("the phone did not move on");
+    await phone.evaluate(() => dispatchEvent(new Event("pagehide")));
+    await until("the phone's later place is in the library", async () => (await shared()) > 0.6);
+    await comeBack();
+    await until("the open page goes to the phone's paragraph", async () => (await top(mac)) === second, 5000).catch(async (e) => { throw new Error(`${e}: “${await top(mac)}” for “${second}”`); });
+    await mac.getByRole("button", { name: "Back to where you were" }).click();
+    await until("and back", async () => (await top(mac)) === first);
+  } finally {
+    await phone.close();
+    await ore("archive", id);
   }
 });
