@@ -5232,6 +5232,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}
           onCancel={() => {
             p.setFinishing(false);
+            // The iPhone's Finish leaves its quiz to the Mac (F738), which opens at the end he read to.
+            sendPlaces();
             scrollRef.current?.focus({ preventScroll: true });
           }}
           onDone={p.onDone}
