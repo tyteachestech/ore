@@ -451,7 +451,10 @@ export function sweep(phone: boolean) {
       if (!started.length) return;
       setTimeout(() => {
         const now = out();
-        const still = started.filter(([n]) => now.has(n));
+        // Finish finds the key points while he writes what he remembers (D56): nothing waits on them yet, and the steps
+        // that do say so. Whether he had pressed on within two seconds only told how fast the machine was.
+        const writing = [...document.querySelectorAll("section.quiz textarea")].some(inView);
+        const still = started.filter(([n, c]) => now.has(n) && !(writing && c.startsWith("key-points ")));
         if (!still.length || (el.isConnected && (el as HTMLButtonElement).disabled)) return;
         if (![...document.querySelectorAll(STATUS)].some(inView)) add("silent wait", el, `“ore ${still[0]![1]}” was still out two seconds after the press, and nothing in view said Ore was working`);
       }, 1500);

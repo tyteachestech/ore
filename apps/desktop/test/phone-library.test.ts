@@ -1068,3 +1068,146 @@ test("F2407: the first sync with a new code, cut off part way, remembers what th
   `);
   expect(out).toEqual({ back: false, sent: ["PUT", "PUT", "DELETE", "PUT"] });
 });
+
+// The iPhone's clock runs fast here: each second Ore waits for the shell passes in 2 ms.
+const FAST = `const every = setInterval; globalThis.setInterval = (f, ms) => every(f, ms / 500);`;
+
+test("a save iOS never answers is asked again, and holds up neither the next save nor the next sync", async () => {
+  const out = await phone(`
+    ${FAST}
+    const { flush, saveToDisk } = await import("./src/phone/fs.ts");
+    store.clear();
+    writeFileSync("/lib/skills.yaml", "settings");
+    let lost = 1;
+    const saved = [], turns = [];
+    await mountDisk("/lib", "/folder", async (cmd, args) => {
+      if (cmd === "library_scan") return { files: [], other: [] };
+      if (cmd !== "library_apply") throw new Error(cmd);
+      turns.push(args.turn);
+      if (lost-- > 0) return new Promise(() => {});
+      saved.push(...args.ops.map(([path, text]) => path + ": " + text));
+      return [];
+    }, { local: true, syncing: true });
+    const blob = await seal(await keysFrom(raw), await fileId(await keysFrom(raw), "skills/one/notes.md"), "skills/one/notes.md", new TextEncoder().encode("from the Mac"));
+    remote = (path, method) => path.startsWith("/sync/blobs/") ? blob
+      : method === "GET" ? Response.json({ seq: 0, entries: [], log: "L" })
+      : Response.json({ entry: { id: new URL("https://x" + path).pathname.split("/").pop(), seq: 1, version: 1, size: 1, blob: "b" } });
+    writeFileSync("/lib/skills/one/notes.md", "first");
+    const first = flush().then(() => "saved", (e) => e.message);
+    writeFileSync("/lib/skills/two/notes.md", "second");
+    const second = saveToDisk().then(() => "saved", (e) => e.message);
+    const late = new Promise((r) => setTimeout(() => r("still waiting"), 3000));
+    const answers = [await Promise.race([first, late]), await Promise.race([second, late])];
+    const synced = await Promise.race([run().then((r) => !!r), late]);
+    console.log(JSON.stringify({ answers, synced, saved: saved.slice(-2), inOrder: turns.length > 2 && turns.every((n, i) => !i || n > turns[i - 1]) }));
+    process.exit(0);
+  `);
+  expect(out).toEqual({ answers: ["saved", "saved"], synced: true, saved: ["skills/one/notes.md: first", "skills/two/notes.md: second"], inOrder: true });
+});
+
+test("a shared source whose publish went through but was never answered counts as published, and a refusal never does", async () => {
+  const out = await phone(String.raw`
+    ${FAST}
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, readdirSync, readFileSync as read, rmSync } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-phone-lost-");
+    let lose = 0;
+    const said = [];
+    globalThis.dispatchEvent = (e) => said.push(e.type);
+    const place = (name, n) => "items/2026/" + name + "-01M9X00000000000000000000" + n;
+    const share = (dest, text) => {
+      const stage = fs.mkdtempSync("/lib/.ore/share-");
+      writeFileSync(stage + "/doc.md", text);
+      fs.renameSync(stage, "/lib/" + dest);
+    };
+    const save = () => fs.saveToDisk().then(() => "saved", () => "not saved");
+    const doc = (dest) => read(disk + "/" + dest + "/doc.md", "utf8");
+    try {
+      await mountDisk("/lib", disk, async (cmd, args, options) => {
+        const answer = (async () => command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? "")))();
+        if (cmd !== "library_publish" || lose-- <= 0) return answer;
+        await answer.catch(() => {});
+        return new Promise(() => {});
+      }, { local: true, syncing: true });
+      lose = 1;
+      share(place("once", 0), "once");
+      const once = [await save(), said.length];
+      // Both answers lost: the next save finds it published, and stages nothing again.
+      lose = 2;
+      share(place("twice", 1), "twice");
+      const twice = [await save(), await save()];
+      const staged = readdirSync(disk + "/.ore").filter((n) => n.startsWith("share-"));
+      // Another folder is already there: refused, whether or not the refusal is heard.
+      command(disk, "library_apply", { ops: [[place("theirs", 2) + "/doc.md", "theirs", false]] });
+      share(place("theirs", 2), "mine");
+      const theirs = [await save()];
+      lose = 2;
+      theirs.push(await save(), await save());
+      console.log(JSON.stringify({ once, twice, staged, theirs, docs: [place("once", 0), place("twice", 1), place("theirs", 2)].map(doc) }));
+    } finally { rmSync(disk, { recursive: true, force: true }); }
+    process.exit(0);
+  `);
+  expect(out).toEqual({ once: ["saved", 0], twice: ["not saved", "saved"], staged: [], theirs: ["not saved", "not saved", "not saved"], docs: ["once", "twice", "theirs"] });
+});
+
+test("a folder's delete that must be tried again never takes a note written there since", async () => {
+  const out = await phone(String.raw`
+    ${FAST}
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, existsSync as onDisk, readFileSync as read, rmSync as rm } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-phone-order-");
+    let lose = 0;
+    try {
+      command(disk, "library_apply", { ops: [["skills/one/old.md", "old", false]] });
+      await mountDisk("/lib", disk, async (cmd, args) => {
+        if (cmd === "library_apply" && lose-- > 0) return new Promise(() => {});
+        return command(disk, cmd, args, args, "");
+      }, { local: true, syncing: true });
+      lose = 2;
+      fs.rmSync("/lib/skills/one", { recursive: true, force: true });
+      // As the failure is said, another save starts, before the one already waiting has run.
+      globalThis.dispatchEvent = () => void fs.flush();
+      void fs.flush();
+      fs.mkdirSync("/lib/skills/one", { recursive: true });
+      writeFileSync("/lib/skills/one/notes.md", "new");
+      await fs.flush();
+      await fs.saveToDisk();
+      console.log(JSON.stringify({ note: onDisk(disk + "/skills/one/notes.md") && read(disk + "/skills/one/notes.md", "utf8"), old: onDisk(disk + "/skills/one/old.md") }));
+    } finally { rm(disk, { recursive: true, force: true }); }
+    process.exit(0);
+  `);
+  expect(out).toEqual({ note: "new", old: false });
+});
+
+test("a folder's delete tried again for a waiting save brings back everything saved there with it", async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, existsSync as onDisk, rmSync as rm } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-phone-restore-");
+    try {
+      await mountDisk("/lib", disk, async (cmd, args, options) => {
+        const path = decodeURIComponent(options?.headers["x-path"] ?? "");
+        if (path === "skills/two/picture.png") throw new Error("This picture won't save");
+        return command(disk, cmd, args, args, path);
+      }, { local: true, syncing: true });
+      writeFileSync("/lib/skills/one/old.md", "old");
+      await fs.flush();
+      // The delete and the note land, then the picture fails: all three are tried again.
+      fs.rmSync("/lib/skills/one", { recursive: true, force: true });
+      writeFileSync("/lib/skills/one/notes.md", "restored");
+      writeFileSync("/lib/skills/two/picture.png", new Uint8Array([1]));
+      void fs.flush();
+      writeFileSync("/lib/skills/one/other.md", "other");
+      await fs.flush();
+      console.log(JSON.stringify(["old", "notes", "other"].map((n) => onDisk(disk + "/skills/one/" + n + ".md"))));
+    } finally { rm(disk, { recursive: true, force: true }); }
+    process.exit(0);
+  `);
+  expect(out).toEqual([false, true, true]);
+});
