@@ -46,11 +46,12 @@ journey("worst case: the Reader's head, highlight popup, Rename and Find hold at
     }, ".author-edit", "Enter");
   }
   // Still at the narrowest, where the find bar is as wide as the text: stepping back, each match is clear of it.
+  await down(page, 0);
   await page.keyboard.press("Meta+f");
   await page.keyboard.type("practice");
   await page.locator(".find-count").filter({ hasText: /\/\d/ }).waitFor();
-  for (let i = 0; i < 6; i++) await page.keyboard.press("Enter");
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 14; i++) await page.keyboard.press("Enter");
+  for (let i = 0; i < 14; i++) {
     await page.keyboard.press("Shift+Enter");
     await page.waitForTimeout(120);
     const under = await page.evaluate(() => {
