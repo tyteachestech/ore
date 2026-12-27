@@ -26,7 +26,11 @@ test("search over a 3 MB source answers in a second, with a snippet around the w
 test("a long source's snippet reads as FTS5's does: words around the first match, each match in brackets", async () => {
   const { snippetIn } = await import("../src/db.ts");
   expect(snippetIn("Intro.\n\nSpaced (retrieval) practice is the core idea of this whole chapter, and more words follow here", ["retrieval", "practice"]))
-    .toBe("Intro. Spaced ([retrieval]) [practice] is the core idea of this whole chapter,…");
+    .toBe("Intro.\nSpaced ([retrieval]) [practice] is the core idea of this whole chapter,…");
+  // The break before a heading stays: without it the app can't tell its "##" from his own words, and ⌘K showed it.
+  const book = `${"Practice spread over days lasts. ".repeat(9)}\n\n## Chapter 1\n\nPractice spread over months lasts longer.\n\n## Chapter 2\n`;
+  expect(snippetIn(book, ["months"])).toBe("…1\nPractice spread over [months] lasts longer.\n## Chapter 2");
+  expect(snippetIn(book, ["chapter"])).toBe("…over days lasts.\n## [Chapter] 1\nPractice spread over months lasts longer.…");
   expect(snippetIn("No match here", ["c++"])).toBe("");
   expect(snippetIn("Use C++ daily", ["c++"])).toBe("Use [C++] daily");
 });

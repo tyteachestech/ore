@@ -17,7 +17,8 @@ import { clickBelow, LinkedFrom, NoteBody, useNotes } from "./Notes";
 import { FindBar, onceFound } from "./Find";
 import { escTaken, Hint } from "./Hint";
 import { useLate, Working } from "./Working";
-import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { askFirst, MoreButton, useTapCloses, WithMenu, type MenuAction } from "./Menu";
+import { wordsFit } from "./fit-words";
 import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemCount, gemHint, GemRing, levelRing, levelWords, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
@@ -661,7 +662,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
         {/* The Mac lays the title and gems over the note's column; the iPhone keeps them children of the header. */}
         <div className={phone ? "skill-head-phone" : "skill-head-main"}>
         <div className="skill-title">
-          <div className="skill-name-row">
+          <div className="skill-name-row" ref={phone && wordsFit}>
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
             {/* How much it matters (D173), Linear's priority bars; archived, the one thing to do is bring it back. */}
             {skill.archived ? (
@@ -854,6 +855,7 @@ function holdScroll(el: HTMLElement, want: number, restoring: { current: boolean
 /** The skill's badge opens the icon picker in place, as a Notion page icon does; picks save at once. */
 function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillStats["strength"]; onChanged: () => void; notify: Notify }) {
   const [open, setOpen] = useState(false);
+  useTapCloses(open, () => setOpen(false));
   // What each was last set to here: two picks in a row, the second before the first's re-read, undo to the first.
   const shown = useRef({ icon: skill.icon ?? "", color: skill.color ?? "" });
   useEffect(() => void (shown.current = { icon: skill.icon ?? "", color: skill.color ?? "" }), [skill.icon, skill.color]);
@@ -1063,6 +1065,7 @@ function Strength({ s, color }: { s: SkillStats; color?: string }) {
   const k = s.strength;
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState(false);
+  useTapCloses(open, () => setOpen(false));
   const p = levelProgress(k);
   // One vocabulary with the header: the gem states, then cards not reviewed yet as empty slots.
   const legend: [GemKind, number, string, string, { seam?: boolean; polished?: boolean }?][] = [

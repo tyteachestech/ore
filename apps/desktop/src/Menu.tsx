@@ -82,16 +82,43 @@ const listOf = (a: Actions) => (typeof a === "function" ? a() : a);
 /** Renders its children only when it renders: inside a closed menu, never. */
 const Later = ({ children }: { children: () => ReactNode }) => <>{children()}</>;
 
+/** Keeps the click WebKit may send as the finger now down lifts from pressing anything. `next`: the event that begins
+ *  the finger after it. */
+function swallowLift(next: "touchstart" | "pointerdown") {
+  const swallow = (e: Event) => (e.preventDefault(), e.stopPropagation(), done());
+  const done = () => (clearTimeout(t), removeEventListener("click", swallow, true), removeEventListener(next, done, true));
+  addEventListener("click", swallow, true);
+  addEventListener(next, done, true); // The next touch's click is a real tap,
+  const t = setTimeout(done, 800); // and so is a pointer's or a key's once the lift has passed.
+}
+
+/** A tap outside an open menu only closes it, as in iOS. Radix closes at the finger's landing, so its lift pressed
+ *  what lay under it: a tab, + or another row. Its own touchstart is still to come, so the next finger begins at a
+ *  pointerdown. A mouse on the Mac keeps Radix's way. */
+export const closesOnly = PHONE ? () => swallowLift("pointerdown") : undefined;
+
+/** The same for a popover: Radix closes it at the click, the one that also presses what is under it. */
+export function useTapCloses(open: boolean, close: () => void) {
+  const now = useRef(close);
+  now.current = close;
+  useEffect(() => {
+    if (!PHONE || !open) return;
+    const down = (e: globalThis.PointerEvent) => {
+      if ((e.target as Element).closest?.("[data-radix-popper-content-wrapper]")) return;
+      swallowLift("pointerdown");
+      now.current();
+    };
+    addEventListener("pointerdown", down, true);
+    return () => removeEventListener("pointerdown", down, true);
+  }, [open]);
+}
+
 /** Opens a row's menu as a right-click under the finger would, but from the row's left edge, as iOS lines its
  *  menu up with what was pressed: at the finger's x the menu ran off a 390 pt screen. The click WebKit may send
  *  as that finger lifts lands on the menu that opened under it: it is the press, not a pick of the first item. */
 export function holdMenu(el: HTMLElement, y: number) {
   const x = Math.min(el.getBoundingClientRect().left + 16, innerWidth / 2);
-  const swallow = (e: Event) => (e.preventDefault(), e.stopPropagation(), done());
-  const done = () => (clearTimeout(t), removeEventListener("click", swallow, true), removeEventListener("touchstart", done, true));
-  addEventListener("click", swallow, true);
-  addEventListener("touchstart", done, true); // The next touch's click is a real tap,
-  const t = setTimeout(done, 800); // and so is a pointer's or a key's once the lift has passed.
+  swallowLift("touchstart");
   // Radix takes the event when it opens a menu: only then does the phone tick (D332).
   if (!el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y }))) tick.menu();
 }
@@ -143,7 +170,7 @@ export function WithMenu({ actions, children, keepFocus, hold, plain, native: na
         {children}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content ref={more} className="popover menu-list" collisionPadding={8} onCloseAutoFocus={(e) => closed(e, keepFocus, row.current)} onKeyDown={keepKeysIn}>
+        <ContextMenu.Content ref={more} className="popover menu-list" collisionPadding={8} onPointerDownOutside={closesOnly} onCloseAutoFocus={(e) => closed(e, keepFocus, row.current)} onKeyDown={keepKeysIn}>
           <Later>{() => listOf(actions).map((a, i) => (
             <Fragment key={a.id}>
             {a.divider && i > 0 && <ContextMenu.Separator className="menu-sep" />}
@@ -155,7 +182,7 @@ export function WithMenu({ actions, children, keepFocus, hold, plain, native: na
                   <CaretRight className="menu-caret" size={11} weight="bold" aria-hidden="true" />
                 </ContextMenu.SubTrigger>
                 <ContextMenu.Portal>
-                  <ContextMenu.SubContent className="popover menu-list menu-sub" sideOffset={4} alignOffset={-5} collisionPadding={8}>
+                  <ContextMenu.SubContent ref={more} className="popover menu-list menu-sub" sideOffset={4} alignOffset={-5} collisionPadding={8}>
                     {a.sub.map((b) =>
                       b.checked === undefined ? (
                         <ContextMenu.Item key={b.id} className={`menu-item${b.danger ? " danger" : ""}`} onSelect={later(b.run)}>
@@ -256,7 +283,7 @@ export function MoreButton({ label, actions, className = "more", icon, hint = "M
                   <CaretRight className="menu-caret" size={11} weight="bold" aria-hidden="true" />
                 </DropdownMenu.SubTrigger>
                 <DropdownMenu.Portal>
-                  <DropdownMenu.SubContent className="popover menu-list menu-sub" sideOffset={4} alignOffset={-5} collisionPadding={8} onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenu.SubContent ref={more} className="popover menu-list menu-sub" sideOffset={4} alignOffset={-5} collisionPadding={8} onClick={(e) => e.stopPropagation()}>
                     {a.sub.map((b) =>
                       b.checked === undefined ? (
                         <DropdownMenu.Item key={b.id} className={`menu-item${b.danger ? " danger" : ""}`} onSelect={later(b.run)}>

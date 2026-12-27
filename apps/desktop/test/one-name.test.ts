@@ -17,3 +17,9 @@ test("Add's field and the empty lists say the same words", () => {
   expect(src("App.tsx").includes(words)).toBe(true);
   expect(src("Home.tsx").includes(words)).toBe(true);
 });
+
+test("showing a file in Finder has one name: Reveal in Finder, in Settings as in every menu", () => {
+  expect(BINDINGS.find((k) => k.id === "reveal")!.label).toBe("Reveal in Finder");
+  expect(src("Settings.tsx")).toContain("Reveal in Finder");
+  for (const f of ["Settings.tsx", "App.tsx", "Reader.tsx"]) expect(src(f)).not.toContain("Show in Finder");
+});

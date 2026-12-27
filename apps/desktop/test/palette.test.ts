@@ -74,6 +74,8 @@ test("a search snippet shows the source's words without its Markdown", () => {
   expect(words("ge 3 --> the [test] came <!-- pa")).toBe("<p>the <mark>test</mark> came </p>");
   // An arrow in his own words is no cut comment: the words before it stay.
   expect(words("graph TD; cache --> store, [tested] twice")).toBe("<p>graph TD; cache --&gt; store, <mark>tested</mark> twice</p>");
+  // A heading's marks inside the line, at the start of a cut, and left alone where the cut ends.
+  expect(words("…## Chapter 1\nPractice [tests] you.\n## Chapter 2\nIt lasts.\n##…")).toBe("<p>…Chapter 1 Practice <mark>tests</mark> you. Chapter 2 It lasts. …</p>");
   // A # or > that is part of the words stays, and so do brackets that are no link's.
   expect(words("see [1] on C# and a > b [tests]")).toBe("<p>see [1] on C# and a &gt; b <mark>tests</mark></p>");
 });

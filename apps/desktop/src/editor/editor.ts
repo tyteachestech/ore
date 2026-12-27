@@ -17,7 +17,7 @@ import { dragSelPlugin } from "./dragsel";
 import { focusSelectionPlugin } from "./focus-selection";
 import { htmlBreakSchema, remarkBreaks, tablePlugin, tableView } from "./tables";
 import { mathBlockSchema, mathInlineSchema, mathRule, remarkNoteMath } from "./math";
-import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, plainPasteKey, tickAsTyped, trapTab } from "./notion";
+import { autolink, emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, plainPasteKey, tickAsTyped, trapTab } from "./notion";
 
 const AS_TYPED = { spellcheck: "false", autocorrect: "off", autocapitalize: "off" };
 
@@ -53,6 +53,8 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     .use(tickedPlugin)
     .use(tablePlugin)
     .use(foldPlugin)
+    // Before every other Enter, which then splits the line it linked.
+    .use(autolink)
     .use(notionKeys)
     .use(plainPasteKey)
     // Before the presets' own rules, which would take a shortcut first and do it otherwise.

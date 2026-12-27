@@ -6,6 +6,7 @@ import { ArrowClockwise, CaretLeft, CaretRight, ArrowDown, ArrowUp, BookOpen, Ca
 import { chatGroups } from "./chat-groups";
 import { askAgain, flip, versionCount, versionShown, type Version } from "./chat-versions";
 import { WithMenu } from "./Menu";
+import { more } from "./more";
 import { citeJump, citeRuns, siteName } from "./cite-pills";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
@@ -1138,7 +1139,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       </div>
       <div className="tutor-foot">
         {at && (
-          <div className="tutor-mention" role="listbox" aria-label="Point the tutor at">
+          <div ref={more} className="tutor-mention" role="listbox" aria-label="Point the tutor at">
             {matches.length ? (
               matches.map((m, i) => (
                 <button
@@ -1498,7 +1499,7 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
                 e.preventDefault();
                 remove(sel);
               }} />
-            <Command.List>
+            <Command.List ref={more}>
               {failed && (
                 <>
                   <div className="tutor-chats-none" role="alert">Couldn’t read your chats: {failed}</div>

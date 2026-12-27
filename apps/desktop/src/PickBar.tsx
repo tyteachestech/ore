@@ -17,6 +17,8 @@ export function PickBar({ n, actions, onClear }: { n: number; actions: MenuActio
     <div className="pick-bar" role="toolbar" aria-label={`Actions for ${n} picked sources`} data-none={n ? undefined : true}>
       {/* The iPhone's Select starts with none picked (Mail): the bar says what a tap does. */}
       <span className="pick-n" aria-live="polite">{n ? `${n} picked` : "Tap sources to pick them"}</span>
+      {/* One group, so with no room beside the count (the iPhone's Larger Text) the actions go under it together. */}
+      <span className="pick-acts">
       {move && (
         <Hint text={move.label}>
           <button onClick={move.run}>
@@ -44,6 +46,7 @@ export function PickBar({ n, actions, onClear }: { n: number; actions: MenuActio
           <X size={16} aria-hidden="true" />
         </button>
       </Hint>
+      </span>
     </div>
   );
 }
