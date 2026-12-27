@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom";
 import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
-import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised, webAddress } from "./check.ts";
+import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised, unhyphened, webAddress } from "./check.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
@@ -432,10 +432,26 @@ function ownLinks(document: Document, url: string): Map<string, string> {
   return own;
 }
 
-/** A label only a screen reader says over a picture ("Image", Drupal's name for the field). Other words hidden so may be
- *  the only ones for what the page shows as a sign (a table's tick is "Yes"): they stay. */
+/** A label only a screen reader says over a picture ("Image", Drupal's name for the field), or a paragraph it is read that the
+ *  page shows again (Laws of UX's banner). Other words hidden so may be the only ones for what the page shows as a sign (a
+ *  table's tick is "Yes"): they stay. */
 function hiddenLabels(document: Document) {
-  for (const e of document.querySelectorAll(".visually-hidden, .sr-only")) if (/^\s*(?:image|photo|picture|figure|media|caption|body)s?:?\s*$/i.test(e.textContent ?? "")) e.remove();
+  const text = (e: Element) => (e.textContent ?? "").replace(/\s+/g, " ").trim();
+  for (const e of document.querySelectorAll(".visually-hidden, .sr-only")) {
+    const said = text(e);
+    if (/^(?:image|photo|picture|figure|media|caption|body)s?:?$/i.test(said) || (said.length > 80 && text(document.body).split(said).length > 2)) e.remove();
+  }
+}
+
+/** A "Further reading" list whose entries are headings that are links: the reader takes the link off a heading, so each is a line. */
+function furtherReading(document: Document) {
+  for (const h of document.querySelectorAll("h2, h3")) {
+    if (!/^\s*further reading\s*$/i.test(h.textContent ?? "")) continue;
+    for (const entry of h.parentElement!.querySelectorAll("h3, h4")) {
+      const a = entry.querySelector("a[href]");
+      if (a && a.textContent!.trim() === entry.textContent!.trim()) entry.replaceWith(Object.assign(document.createElement("p"), { innerHTML: a.outerHTML }));
+    }
+  }
 }
 
 /** A list in a data table's cell, which Markdown keeps on one line: its items with "; " between, not a run of dashes. */
@@ -1342,10 +1358,10 @@ const unheld = (md: string) => md.replace(new RegExp(`^${UNSHOWN}.*\\n*|${POINT}
 const noteBoxes = (md: string) =>
   md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|(?<=^|\n)((?:> ?)+)\[!([a-z]+)\][+-]? ?([^\n]*)/g, (all: string, _fence: string | undefined, quote: string | undefined, kind: string, name: string) =>
     quote ? `${quote}**${name.trim() || kind[0]!.toUpperCase() + kind.slice(1)}**\n${quote.trimEnd()}` : all);
-/** The title again as the first heading (an `<h2>`, or an `<h1>` under a note box): the source already says it. */
+/** The title again as the first heading (an `<h2>`, or an `<h1>` under a note box) or a line of its own: the source already says it. */
 const titleOnce = (md: string, title: string) => {
   const words = (t: string) => t.replace(/\]\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
-  return md.replace(/^((?:>[^\n]*\n|\n)*)#{1,6} ([^\n]+)\n+/, (all, over: string, head: string) => (words(head) && words(head) === words(title) ? over : all));
+  return md.replace(/^((?:>[^\n]*\n|\n)*)(?:#{1,6} |(?!.*!\[))([^\n]+)\n+/, (all, over: string, head: string) => (words(head) && words(head) === words(title) ? over : all));
 };
 /** The speaker's name as a heading over the title's (Hamming's talk): the author, when the text says it is "by" them. */
 const nameOverTitle = (md: string, title: string) => {
@@ -1822,7 +1838,7 @@ export async function htmlToDoc(html: string, url: string, min = 200): Promise<W
   // `<image src>` is an `<img>` to every browser (a post of 37 drawings came in with none).
   // An attribute's name is read in any case by a browser, and only in small letters by the parser: a page from the nineties
   // (`<IMG SRC=…>`, `<A HREF=…>`) came in with no picture and no link.
-  html = flattenRuby(whole(html)).replace(/<[a-z][\w-]*\s(?:"[^"<]*"|'[^'<]*'|[^"'<>])*>/gi, (tag) => (/\s[A-Z][A-Za-z-]*\s*=/.test(tag) ? tag.replace(/"[^"]*"|'[^']*'|(?<=\s)[A-Z][A-Za-z-]*(?=\s*=)/g, (m) => (/^["']/.test(m) ? m : m.toLowerCase())) : tag)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
+  html = flattenRuby(whole(unhyphened(html))).replace(/<[a-z][\w-]*\s(?:"[^"<]*"|'[^'<]*'|[^"'<>])*>/gi, (tag) => (/\s[A-Z][A-Za-z-]*\s*=/.test(tag) ? tag.replace(/"[^"]*"|'[^']*'|(?<=\s)[A-Z][A-Za-z-]*(?=\s*=)/g, (m) => (/^["']/.test(m) ? m : m.toLowerCase())) : tag)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
   const d = await readHtml(html.replaceAll(ZWJ, HELD_ZWJ), url, min);
   const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ);
   return { ...d, title: back(d.title)!, author: back(d.author), markdown: frameLinks(back(d.markdown)!) };
@@ -2244,6 +2260,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     footnoteLists(document as unknown as Document);
     const own = ownLinks(document as unknown as Document, url);
     hiddenLabels(document as unknown as Document);
+    furtherReading(document as unknown as Document);
     letteredLists(document as unknown as Document);
     cellLists(document as unknown as Document);
     crossRefs(document as unknown as Document);

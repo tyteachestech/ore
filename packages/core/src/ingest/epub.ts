@@ -4,7 +4,7 @@ import { DOMParser, parseHTML } from "linkedom";
 import { posix } from "node:path";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
-import { authorList, cleanDate, cleanTitle } from "./check.ts";
+import { authorList, cleanDate, cleanTitle, unhyphened } from "./check.ts";
 import { BACK_START, FRONT_END, backPages, frontPages, pageKind, type PageFacts } from "./front-matter.ts";
 import { BLOCK, headingPlaces, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
 import { drawnMath, picturedMath } from "./mathml.ts";
@@ -507,7 +507,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   const read = (p: string) => {
     const f = files[p];
     if (!f) throw new Error(`EPUB is missing ${p}`);
-    return strFromU8(f);
+    return unhyphened(strFromU8(f));
   };
   const opfPath = read("META-INF/container.xml").match(/full-path="([^"]+)"/)?.[1];
   if (!opfPath) throw new Error("EPUB container.xml has no rootfile");

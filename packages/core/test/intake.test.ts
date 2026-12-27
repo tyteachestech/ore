@@ -1120,7 +1120,52 @@ describe("import coverage: web pages", () => {
     expect(body).not.toMatch(/Download PDF|Version 1|latest preprint/);
   });
 
-  test("F2197: a table of one column (the Feynman Lectures' summary) reads as its lines, not one run of words", async () => {
+  test("soft hyphens are out of a web page's and a book's text, headings, links and title, so a search finds the whole word", async () => {
+  // practicaltypography.com sets one at every syllable; the browser shows it only where a line breaks.
+  const body = (say: string) => `<h1>Pro${say}fes${say}sional type</h1><p>${"Read this twice before you set a page. ".repeat(8)}</p><h2 id="mar">Page mar${say}gins</h2><p>A typog${say}ra${say}pher starts with <a href="#mar">page mar${say}gins</a>.</p>`;
+  for (const say of ["\u00ad", "&shy;", "&#173;", "&#xAD;"]) {
+    const d = await htmlToDoc(`<html><head><title>Pro${say}fes${say}sional type</title></head><body><article>${body(say)}</article></body></html>`, "https://example.org/type");
+    expect(d.title).toBe("Professional type");
+    expect(d.markdown).toContain("## Page margins");
+    expect(d.markdown).toContain("A typographer starts with [page margins](#page-margins).");
+  }
+  const book = epubToDoc(zipSync({
+    "META-INF/container.xml": strToU8('<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+    "book.opf": strToU8('<package><metadata><title>Type</title></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>'),
+    "a.xhtml": strToU8(`<html><body>${body("\u00ad")}</body></html>`),
+  }));
+  expect(book.body).toContain("Page margins");
+  expect(book.body).toContain("A typographer starts with");
+  expect(book.body).not.toContain("\u00ad");
+});
+
+test("a page whose first line is its title again, in plain words, starts at its text", async () => {
+  // practicaltypography.com: `<topic class="small">Typography in ten minutes</topic>`.
+  const text = `<p>${"This is a bold claim, but I stand behind it. ".repeat(8)}</p>`;
+  const d = await htmlToDoc(`<html><head><title>Type in ten minutes</title></head><body><main><topic class="small">Type in ten minutes</topic>${text}<p>Type in ten minutes</p>${text}</main></body></html>`, "https://example.org/ten");
+  expect(d.markdown).toStartWith("This is a bold claim");
+  expect(d.markdown.match(/^Type in ten minutes$/gm)).toHaveLength(1);
+});
+
+test("a site whose name ends in x.com keeps its pictures, and its Further reading keeps its links", async () => {
+  // lawsofux.com: the extractor took every picture's address for a post on x.com and wrote nothing.
+  const d = await htmlToDoc(`<html><head><title>The law of doors</title></head><body><main><h1>The law of doors</h1>
+    <section><h2 id="examples">Examples</h2><div><p><img src="/doors/push.jpg" width="1920" height="1080" alt="A door with a plate"></p><p>${"A plate says push and a handle says pull, so a door with the wrong one stops people. ".repeat(8)}</p></div></section>
+    <section><h2 id="further-reading">Further Reading</h2><div><article class="slat"><h3><a href="https://example.org/plates">Plates and handles</a></h3><p>A design group</p></article><article class="slat"><h3><a href="/articles/signs/">Signs that lie</a></h3><p>The same author</p></article></div></section></main></body></html>`, "https://lawsofdoorux.com/doors/");
+  expect(d.markdown).toContain("![A door with a plate](https://lawsofdoorux.com/doors/push.jpg)");
+  expect(d.markdown).toContain("## Further Reading\n\n[Plates and handles](https://example.org/plates)\n\nA design group\n\n[Signs that lie](https://lawsofdoorux.com/articles/signs/)");
+});
+
+test("a paragraph a page repeats for a screen reader comes in once; other hidden words stay", async () => {
+  const first = "Every time you open a door you learn how it works, and that takes a little of the attention you came with.";
+  const d = await htmlToDoc(`<html><head><title>Doors and attention</title></head><body><main><div class="banner"><h1>Doors and attention</h1><p class="banner__desc visually-hidden">${first}</p></div>
+    <p>${first.replace("attention", "<a href='/a'>attention</a>")}</p><p>${"Each one asks for a push or a pull. ".repeat(8)}</p><p>A handle: <span class="visually-hidden">Yes</span></p></main></body></html>`, "https://example.org/attention");
+  expect(d.markdown.match(/Every time you open a door/g)).toHaveLength(1);
+  expect(d.markdown).toContain("[attention](https://example.org/a)");
+  expect(d.markdown).toContain("A handle: Yes");
+});
+
+test("F2197: a table of one column (the Feynman Lectures' summary) reads as its lines, not one run of words", async () => {
     const rows = ["Science:", "We are not concerned with where a new idea comes from.", "Atoms:", "Things are made of myriads of particles.", "They stick together in complicated patterns."];
     const page = `<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1><div class="table"><div class="caption">Summary: <span>Atoms in Motion</span></div><table class="summary"><tbody>${rows.map((r) => `<tr><td>${r}</td></tr>`).join("")}</tbody></table></div><p>This two-year course in physics is presented from the point of view that you, the reader, are going to be a physicist, and enough words follow to make this an article.</p></article></body></html>`;
     const md = (await htmlToDoc(page, "https://www.feynmanlectures.caltech.edu/I_01.html")).markdown;
