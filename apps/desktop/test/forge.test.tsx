@@ -267,7 +267,7 @@ test("a try with no plan yet reads as his own note on the passage, not the passa
 test("a try says what he wrote and when, wherever it is named: with a plan too, his note on the passage stays (month rehearsal)", async () => {
   const a = { id: "t", item: "s", exact: "Lynch asked the stakeholders.", start: 0, status: "open", rev: 1, marks: ["apply"] };
   const t = { ...a, passage_note: "Ask two people what they need", note: "Friday, when I start the deck" } as never;
-  const said = "Ask two people what they need · Friday, when I start the deck";
+  const said = "Friday, when I start the deck · Ask two people what they need";
   expect(tryLabel(t)).toBe(said);
   const { CollectedPanel } = await import("../src/Collected");
   const { Rehearsal } = await import("../src/Rehearsal");
@@ -293,7 +293,8 @@ test("a try says what he wrote and when, wherever it is named: with a plan too, 
     await act(async () => root.unmount());
     at.remove();
   }
-  // A Key point's note is about the point, not what he'll do.
+  // With a When of its own the plan says what; a Key point's note is about the point.
+  expect(tryLabel({ ...(t as object), when: "Friday", note: "Ask them first" } as never)).toBe("Ask them first");
   expect(tryLabel({ ...(t as object), marks: ["card", "apply"] } as never)).toBe("Friday, when I start the deck");
 });
 

@@ -1787,7 +1787,7 @@ describe("the mole's line on a use of a try (D324)", () => {
     expect(findAnnotation(lib, a.id).annotation.line).toBeUndefined();
   });
 
-  for (const [plan, said] of [[undefined, "Ask Sam about it"], ["On Friday", "Ask Sam about it · On Friday"]] as const) test(`a try whose plan he wrote as the highlight's note reaches the mole and the exercise writer with it${plan ? ", before a plan that only says when" : ""}`, async () => {
+  for (const [plan, said] of [[undefined, "Ask Sam about it"], ["On Friday", "On Friday · Ask Sam about it"]] as const) test(`a try whose plan he wrote as the highlight's note reaches the mole and the exercise writer with it${plan ? ", after a plan that only says when" : ""}`, async () => {
     const lib = await tempLibrary();
     const src = await addText(lib, TEXT, { skills: ["storytelling"] });
     const item = findItem(lib, src.meta.id);

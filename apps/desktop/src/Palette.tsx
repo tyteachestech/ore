@@ -930,7 +930,7 @@ export function snippet(text: string, query: string): ReactNode {
     .replace(/\s*\[\^[^[\]\s…]*(?:\]|(?=…$))|(?<=^…)\d+\]/g, "")
     .replace(/```[\w-]*|`|\*\*/g, "")
     .replace(/(?<=^|[\s(…"“])\*(?=[\p{L}\p{N}[])|(?<=[\p{L}\p{N}\].,!?])\*(?=$|[\s).,;:!?…"”])/gu, "")
-    .replace(/^(…?)[ \t]*(?:#{1,6}|>)(?:[ \t]+|(?=…?$))/gm, "$1")
+    .replace(/^(…?)[ \t]*(?:#{1,6}|>|[*+-] \[[ xX]\])(?:[ \t]+|(?=…?$))/gm, "$1")
     .replace(/\s+/g, " ")
     .replace(/^[#>*\-\s]+/, "");
   // A mark the import escaped is the word's own, and an escaped bracket is never the search's.
