@@ -27,3 +27,10 @@ test("a number in a table cell never breaks at its minus sign, and words in one 
   expect(html).toContain('<td dir="auto" class="number">(3.09E-04)</td>');
   expect(html).toContain('<td dir="auto">well-known 2-step way</td>');
 });
+
+test("a dash typed as -- never breaks over a line's end, in a talk's text and in a long book's (month rehearsal, maker M12)", () => {
+  const full = (md: string) => renderToStaticMarkup(<ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={[rehypeAutoDir]}>{md}</ReactMarkdown>);
+  expect(full("such a talk-- way *too heavy--the* crime")).toBe('<p dir="auto">such a talk<span class="dash">--</span> way <em>too heavy<span class="dash">--</span>the</em> crime</p>');
+  expect(full("run `a--b` now")).toBe('<p dir="auto">run <code>a--b</code> now</p>');
+  expect(prose("such a talk-- way too heavy")).toBeNull();
+});
