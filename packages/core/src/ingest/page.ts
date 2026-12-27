@@ -32,7 +32,7 @@ export function embeddedVideo(html: string): string | undefined {
 
 /** The page's own captions of the video it plays (the `<track>` in MIT OpenCourseWare's player for it, never another
  *  player's), for when the video's site won't give its. */
-async function pageCaptions(html: string, page: string, video: string): Promise<YoutubeDoc | undefined> {
+async function pageCaptions(html: string, page: string, video: string): Promise<(YoutubeDoc & { fromPage: true }) | undefined> {
   const player = html.match(/<(video(?:-js)?)(?=[\s>])[\s\S]*?<\/\1\s*>/gi)?.find((v) => v.includes(youtubeId(video)!));
   // English first, then the one the player starts with.
   const rank = (t: string) => (/\bsrclang=["']?en/i.test(t) ? 0 : /\sdefault\b/i.test(t) ? 1 : 2);
@@ -42,7 +42,7 @@ async function pageCaptions(html: string, page: string, video: string): Promise<
     if (!at || !/^https?:$/.test(at.protocol)) continue;
     const vtt = await fetch(at.href).then((r) => r.ok ? r.text() : "").catch(() => "");
     const body = /^\uFEFF?WEBVTT/.test(vtt) ? vttToBody(vtt) : "";
-    if (body.trim()) return { title: "", url: video, vtt, body };
+    if (body.trim()) return { fromPage: true, title: "", url: video, vtt, body };
   }
   return undefined;
 }
@@ -81,7 +81,8 @@ export async function pageDraft(html: string, url: string, opts: { title?: strin
   // A lesson's own video is heard when it has no captions; a video the page only embeds is not (D122).
   const y = link ? await fetchYoutube(link, { listen: !!required }).catch(async (e) => (await pageCaptions(html, url, link)) ?? (required ? Promise.reject(e) : null)) : null;
   const title = opts.title ?? w?.title ?? url;
-  if (y && (!w || !hasText(w.markdown))) return { type: "youtube", title, url: y.url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };
+  // Even a short page is the source when it supplied the transcript. Keep it for reimport and for adding the same link again.
+  if (y && (!w || (!("fromPage" in y) && !hasText(w.markdown)))) return { type: "youtube", title, url: y.url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };
   const article = { type: "article" as const, title, url, author: w!.author, published: w!.published, body: w!.markdown, source: { ext: "html", data: html }, ...(w!.chat ? { chat: w!.chat } : {}), ...(w!.assets ? { assets: w!.assets } : {}) };
   if (!y) return article;
   return { ...article, video: y.url, transcript: y.vtt, body: withTranscript(dropTitle(w!.markdown, title), y.body) };

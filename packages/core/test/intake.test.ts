@@ -1246,6 +1246,19 @@ describe("import coverage: web pages", () => {
       expect(body).toContain("record the curve of each line");
       expect(body).toContain("[Video](https://www.youtube.com/embed/oreKiteLine)");
       expect(body).not.toContain("Video unavailable");
+      // Even a short page is the source when it supplies the captions. Re-adding it finds that source.
+      const short = web("kite-short.html"), pull = "https://ocw.mit.edu/courses/kites/pages/pull/";
+      serve({ [pull]: { body: short, type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": { body: captions, type: "text/vtt" } });
+      const lib = await tempLibrary();
+      const lecture = await addSource(lib, pull);
+      expect(lecture.meta).toMatchObject({ type: "article", url: pull, title: "The pull of a line", author: "Kite Lab", published: "2026-10-21", video: "https://www.youtube.com/watch?v=oreKiteLine" });
+      expect(lecture.body).toContain("[00:19] A line sags before it pulls.");
+      expect(lecture.body).toContain("## Before the flight");
+      expect(lecture.body).toContain("Tie a spring scale");
+      expect(lecture.body).toContain("record the largest pull.");
+      expect(readFileSync(join(lecture.dir, "source.html"), "utf8")).toBe(short);
+      expect(readFileSync(join(lecture.dir, "transcript.vtt"), "utf8")).toBe(captions);
+      expect((await addSource(lib, pull)).meta.id).toBe(lecture.meta.id);
       // Another player's captions are not this video's.
       const other = `<video src="/tour.mp4"><track kind="captions" src="/courses/kites/lines.vtt"></video>`;
       serve({ [link]: { body: html.replace(/<video.*<\/video>/, other), type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": { body: captions, type: "text/vtt" } });
@@ -1278,6 +1291,14 @@ describe("import coverage: web pages", () => {
     expect((await episode(html.replace("2026-10-21", "last month"))).published).toBeUndefined();
     const button = html.match(/<a .*?<\/a>/)![0];
     const page = (buttons: string) => html.replace(button, buttons);
+    serve({
+      "https://show.test/65": { body: html, type: HTML },
+      "https://show.test/65/transcript": { body: html, type: HTML },
+      "https://show.test/about": { body: page(""), type: HTML },
+    });
+    expect(await peekLink("https://show.test/65")).toEqual({ title: "Repairing the sundial", author: "Workshop Radio", type: "article" });
+    expect(await peekLink("https://show.test/65/transcript")).toHaveProperty("refused");
+    expect(await peekLink("https://show.test/about")).toHaveProperty("refused");
     expect(pageAudio(page(button), "https://show.test/65")).toBe("https://media.transistor.test/5/one.mp3?download=true&src=site");
     expect(pageAudio(page(button), "https://show.test/65/transcript")).toBeUndefined();
     expect(pageAudio(page(""), "https://show.test/about")).toBeUndefined();

@@ -66,6 +66,10 @@ export const CASES: { name: string; add: string; serve?: Record<string, [string,
     "https://ocw.mit.edu/courses/kites/pages/lines/": ["web/kite-lines.html", HTML],
     "https://ocw.mit.edu/courses/kites/lines.vtt": ["video/kite-lines.vtt", "text/vtt"],
   } },
+  { name: "web-kite-short", add: "https://ocw.mit.edu/courses/kites/pages/pull/", serve: {
+    "https://ocw.mit.edu/courses/kites/pages/pull/": ["web/kite-short.html", HTML],
+    "https://ocw.mit.edu/courses/kites/lines.vtt": ["video/kite-lines.vtt", "text/vtt"],
+  } },
   { name: "podcast-transistor", add: "https://show.test/65", serve: {
     "https://show.test/65": ["audio/transistor.html", HTML],
     "https://media.transistor.test/5/one.mp3?download=true&src=site": ["audio/sundial.wav", "audio/wav"],

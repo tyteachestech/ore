@@ -940,7 +940,9 @@ export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   // A page that is a video with a few lines about it comes in as the video, by the add's own measure of a few (page.ts).
   const { embeddedVideo, hasText } = await import("./page.ts");
   if (!hasText(w.markdown) && (w.lessonVideo ?? embeddedVideo(html))) return { title: w.title, author: w.author, type: "youtube" };
-  // An episode's page reads as an article here: only its title and author are shown, as for an episode link.
+  // An episode can have just a title and a download button. Its length is the recording's.
+  if (why && (await import("./audio.ts")).pageAudio(html, at))
+    return { title: (await import("./web.ts")).episodeHeading(html, at, w.title), author: w.author, type: "article" };
   return why ? { refused: why } : { title: w.title, author: w.author, words: listedWords(w.markdown), type: "article" };
 }
 
