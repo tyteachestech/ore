@@ -7,7 +7,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { prose, rehypeAutoDir } from "./prose";
+import { prose, rehypeAutoDir, textOf } from "./prose";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeMath, remarkPlugins, spoken } from "./math-md";
 import { withImages } from "./md-images";
@@ -168,6 +168,8 @@ const components: Components = {
   },
   table: ({ children }) => <DocTable>{children}</DocTable>,
   th: ({ children, style }) => <ColumnHead style={style}>{children}</ColumnHead>,
+  // A cell that holds a sentence keeps a width it can be read at (styles.css, .words).
+  td: ({ node, className, ...rest }) => <td {...rest} className={node && textOf(node).length > 30 ? "words" : className} />,
   // A run of notes (`rehypeNotes`) folds under one row. Any other section is GFM's own "Footnotes", for a note set
   // inside a quote or a list, and stays as it is.
   section: ({ node: _, className, children, ...rest }) => (className === "note-run" ? <Folded name="Notes" notes>{children}</Folded> : <section className={className} {...rest}>{children}</section>),
@@ -546,6 +548,12 @@ function ColumnHead({ children, style }: { children?: ReactNode; style?: CSSProp
       )}
     </th>
   );
+}
+
+/** The author's hint: a list of names cut at the end of its line is read whole here. */
+function EditAuthor({ name, of }: { name: string; of: RefObject<HTMLElement | null> }) {
+  const cut = !!of.current && of.current.scrollWidth > of.current.clientWidth;
+  return cut ? <span className="hint-who"><span>{name}</span><span>Edit author</span></span> : <>Edit author</>;
 }
 
 /** A notebook cell's output (D199): folded until he has guessed it, the same step as a prequestion (D18).
@@ -1034,7 +1042,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const authorRef = useRef<HTMLButtonElement>(null);
   const askedRename = useRef(p.renameSource);
   useEffect(() => {
-    if (p.renameSource !== askedRename.current) setRenaming(true);
+    if (p.renameSource !== askedRename.current) editHead(setRenaming);
     askedRename.current = p.renameSource;
   }, [p.renameSource]);
   const keys = useKeymap();
@@ -2415,7 +2423,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** The popup's centre across the page, kept inside it. */
   function leftFor(x: number, box: DOMRect) {
-    const half = 230; // half the widest popup (a long note's, .popup.wide), plus room
+    // Half the widest popup (a long note's, .popup.wide), plus room; on a page narrower than that, its middle,
+    // where a popup is as wide as the page lets it be (styles.css, .popup).
+    const half = Math.min(230, box.width / 2);
     // The phone page starts at x=0 and carries the popup as it slides back from the note.
     // Subtracting its moving left edge here leaves the popup off screen when the slide ends.
     return PHONE ? innerWidth / 2 : Math.min(Math.max(x - box.left, half), box.width - half);
@@ -3256,7 +3266,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       }
       if (doc && !popup && !inField && !inNote && (is(e, "rename") || is(e, "archive") || (is(e, "pin") && !doc.archived_at))) {
         e.preventDefault();
-        if (is(e, "rename")) setRenaming(true);
+        if (is(e, "rename")) editHead(setRenaming);
         else if (is(e, "pin")) pinRef.current();
         else p.onArchive(doc);
         return;
@@ -3670,6 +3680,33 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     origin.current = null;
     setBackTo(null);
     publishPlaces();
+    el.focus({ preventScroll: true });
+  };
+  // Rename and Edit author from the menu or a key, down the page: their field is in the head, so the head comes into
+  // view (it opened off the screen with the whole title selected, and the next key replaced it unseen). Esc or Enter
+  // goes back to where he was; a click away leaves him where he clicked, with the chip to go back.
+  const headFrom = useRef<{ place: ReturnType<typeof placeHeld>; trip: boolean } | null>(null);
+  const editHead = (set: (on: boolean) => void) => {
+    const el = scrollRef.current, text = docEl.current ?? drawing.current;
+    if (el && text && el.scrollTop > 0) {
+      headFrom.current = { place: placeHeld(el, text), trip: way.current.going };
+      leave(true);
+      el.scrollTop = 0;
+    }
+    set(true);
+  };
+  const closeHead = (set: (on: boolean) => void, byKey: boolean) => {
+    const from = headFrom.current, el = scrollRef.current;
+    headFrom.current = null;
+    if (!from || !byKey || !el) return set(false);
+    flushSync(() => set(false)); // the title is back at its own height before his place under it is found
+    from.place.put();
+    if (from.trip) wayPut();
+    else {
+      way.current.take(el.scrollTop, performance.now());
+      origin.current = null;
+      setBackTo(null);
+    }
     el.focus({ preventScroll: true });
   };
   // Not on the iPhone, whose AI runs on the Mac for now: Remind me could only fail there. Not over Back to current.
@@ -4242,8 +4279,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     ? []
     : [
         ...(doc.preview ? [{ id: "keep", label: "Keep as source", run: keepPost }] : []),
-        { id: "rename", label: "Rename…", hint: label(keys.rename), run: () => setRenaming(true) },
-        { id: "author", label: doc.author ? "Edit author…" : "Add author…", run: () => setAuthoring(true) },
+        { id: "rename", label: "Rename…", hint: label(keys.rename), run: () => editHead(setRenaming) },
+        { id: "author", label: doc.author ? "Edit author…" : "Add author…", run: () => editHead(setAuthoring) },
         ...(doc.archived_at ? [] : [{ id: "pin", label: doc.pinned_at ? "Unpin" : "Pin to top", hint: label(keys.pin), run: pin }]),
         ...group([
         ...(doc.status === "done"
@@ -4613,7 +4650,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             {doc.thumbnail && (doc.type === "pdf" || doc.type === "epub" || (!doc.transcript && !!doc.owed?.length)) && <Thumb item={doc} className="doc-thumb" />}
             {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} />}
             {renaming ? (
-              <TitleField className="title-edit" value={doc.title} onSave={(t) => sourceList.retitle(doc.id, doc.title, t)} onClose={() => setRenaming(false)} />
+              <TitleField className="title-edit" value={doc.title} onSave={(t) => sourceList.retitle(doc.id, doc.title, t)} onClose={(byKey) => closeHead(setRenaming, byKey)} />
             ) : (
               <WithMenu actions={PHONE ? [] : shownActions}>
                 {/* One click renames it in place, as the skill page's name does (Notion's page title);
@@ -4633,14 +4670,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <div className="chips">
                 {/* Who, when and its skills wrap as one group, so the original link after them starts flush when it drops to a line of its own. */}
                 <span className="byline">
+                  {(!PHONE || doc.author || authoring || published) && <span className="who">
                   {authoring ? (
-                    <TitleField className="author-edit" label="Author" placeholder="Author" value={doc.author ?? ""} fit onSave={(a) => reauthor(doc.id, doc.author, a.replace(/\s+/g, " ").trim() || undefined)} onClose={() => setAuthoring(false)} />
+                    <TitleField className="author-edit" label="Author" placeholder="Author" value={doc.author ?? ""} fit onSave={(a) => reauthor(doc.id, doc.author, a.replace(/\s+/g, " ").trim() || undefined)} onClose={(byKey) => closeHead(setAuthoring, byKey)} />
                   ) : (
                     doc.author ?
                     (PHONE ? (
                       <span className="by">{doc.author}</span>
                     ) : (
-                      <Hint text="Edit author">
+                      <Hint text={<EditAuthor name={doc.author} of={authorRef} />}>
                         <button className="by" ref={authorRef} onClick={() => setAuthoring(true)}>
                           {doc.author}
                         </button>
@@ -4657,6 +4695,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                     )
                   )}
                   {published && <span className="when">{published}</span>}
+                  </span>}
                   {PHONE ? (
                     doc.skills.map((s) => <SkillChip key={s} skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)
                   ) : suggested && !doc.skills.length ? null : (
