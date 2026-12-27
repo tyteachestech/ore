@@ -1,3 +1,5 @@
+import { ABBREV } from "../../../packages/core/src/note-parts";
+
 // A highlight's edges snap to whole words, as Kindle and Apple Books do: nobody means half a word, and a
 // key point or card quoted from it should read cleanly. A start inside a word goes back to where the word
 // begins; an end inside a word goes on to where it ends, taking the sentence's closing punctuation (and a
@@ -92,10 +94,6 @@ export function snapRange(r: Range): Range {
 
 
 const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
-/** A break the system puts after an abbreviation goes on (it already does before a lowercase word or a
- *  number): an initial or a run of them (J. R., U.S.), or a title, a reference or a month before a name
- *  or a number. "etc." is left out, as it often ends a sentence. */
-const ABBREV = /(?:^|[\s(\[“"'])(?:\p{Lu}|(?:\p{L}\.)+\p{L}|Mr|Mrs|Ms|Mx|Dr|Prof|Sr|Jr|St|Mt|Gen|Gov|Col|Capt|Lt|Sgt|Rev|Hon|Pres|Sen|Rep|No|Nos|Vol|Fig|Figs|Eq|Ch|Sec|pp?|vs|al|Inc|Ltd|Co|Corp|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.\s*$/u;
 
 /** The span of `text` from `a` to `z` with the spaces at either end left out, as a range; null if nothing is left. */
 function trimmed(at: Map<Text, number>, text: string, a: number, z: number): Range | null {

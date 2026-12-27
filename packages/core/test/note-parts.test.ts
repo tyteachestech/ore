@@ -61,3 +61,16 @@ test("a dig kept in the note is no part to recall: its heading is a date, and it
     ["Digging in", ["Mine."]],
   ]);
 });
+
+// Month rehearsal: a paragraph was one line, so "Nothing central left out" was said of one with half its ideas missing.
+test("a paragraph is its sentences, each a line he can have left out", () => {
+  const said = "Separate what someone saw from what they concluded. **A word that shifts breaks it.** Dr. Hume, e.g. Book 1, weighs it (see p. 4). Is it likely? I don't know, etc. and so on.";
+  expect(noteParts(`## Clear thinking\n\n${said}\n\n| Term. | Use. |\n`)[0]!.lines).toEqual([
+    "Separate what someone saw from what they concluded.",
+    "**A word that shifts breaks it.**",
+    "Dr. Hume, e.g. Book 1, weighs it (see p. 4).",
+    "Is it likely?",
+    "I don't know, etc. and so on.",
+    "| Term. | Use. |",
+  ]);
+});
