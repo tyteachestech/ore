@@ -2669,6 +2669,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const tmp = hl.standIn();
     ranges.current.set(tmp, range);
     vein(range, intent);
+    if (way.current.looking && !lookedUp) {
+      way.current.marked(scrollRef.current?.scrollTop ?? 0);
+      savePlace.current();
+    }
     let moveRange: ((on: boolean) => void) | undefined;
     hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact, prefix: "", suffix: "", start, end: start + exact.length, status: "open", ...(lookedUp && { looked_up: true }) }, {
       moved: (on) => moveRange?.(on),

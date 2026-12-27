@@ -200,3 +200,24 @@ test("a jump to look something up is told from one to a section he picks, and en
   t.glide(9000);
   expect([t.w.going, t.w.looking]).toEqual([true, false]);
 });
+
+test("a highlight made after he scrolls on from what he looked up makes that his place, and one made on what he looked up doesn't", () => {
+  const s = reader();
+  s.read(1200);
+  s.jump(9000, true);
+  s.rest();
+  s.w.marked(s.top);
+  expect(s.w.looking).toBe(true);
+  s.glide(9300);
+  s.rest();
+  s.w.marked(s.top);
+  expect(s.w.looking).toBe(true);
+  // One quick scroll back up, past where he was, to the section he goes on with.
+  s.glide(4000);
+  s.rest();
+  expect(s.w.looking).toBe(true);
+  s.w.marked(s.top);
+  expect(s.w.looking).toBe(false);
+  // The way back stays offered.
+  expect(s.w.from).toBe(1200);
+});
