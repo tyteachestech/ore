@@ -686,12 +686,11 @@ async function readme(url: string, { owner, repo, file: one }: { owner: string; 
     if (!res?.ok) continue;
     if (GH_MARKUP.test(raw)) {
       const at = raw.split("/").slice(5);
-      const path = at.at(-1)!;
       // A branch's name may hold a slash: GitHub knows the file only under the whole name.
       let page: Response | null = null;
       for (let n = 1; n < at.length && (n === 1 || page?.status === 404); n++)
-        page = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${at.slice(n).join("/")}?ref=${at.slice(0, n).join("/")}`, { headers: { "user-agent": UA, accept: "application/vnd.github.html+json" } }).catch(() => null);
-      if (!page?.ok) throw new Error(`Ore reads ${basename(path!)} as GitHub shows it, and GitHub didn’t answer just now. Try again in an hour, or open it in your browser and ${FROM_TAB}.`);
+        page = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${at.slice(n).join("/")}?ref=${at.slice(0, n).join("/").replace(/[+&]/g, encodeURIComponent)}`, { headers: { "user-agent": UA, accept: "application/vnd.github.html+json" } }).catch(() => null);
+      if (!page?.ok) throw new Error(`Ore reads ${basename(raw)} as GitHub shows it, and GitHub didn’t answer just now. Try again in an hour, or open it in your browser and ${FROM_TAB}.`);
       const html = absoluteTags(await page.text(), raw).replace(/<div class="highlight highlight-source-(\w+)[^>]*>\s*<pre[^>]*>([\s\S]*?)<\/pre>/g, '<div><pre><code class="language-$1">$2</code></pre>');
       const d = await (await import("./web.ts")).htmlToDoc(html, raw);
       return { type: "article", title: d.title === raw ? `${owner}/${repo}` : d.title, author: d.author ?? owner, url, body: d.markdown, source: { ext: "html", data: html } };

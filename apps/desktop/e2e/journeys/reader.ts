@@ -801,19 +801,28 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
     await until("the link goes to its chapter once the book is whole", () => inView("quokkaberry").catch(() => false));
     await page.locator(".way-back").click();
-    // Unless he went elsewhere meanwhile.
-    await page.waitForTimeout(400);
-    await page.getByRole("button", { name: /^All sources/ }).click();
-    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
-    await openSource(page, "A long book in slabs");
-    await page.locator(".doc a", { hasText: "on to the fiftieth" }).click();
-    await page.locator("nav.outline").hover();
-    await page.locator(".outline-panel button").filter({ hasText: /^Chapter 3$/ }).click();
-    await page.mouse.move(640, 400);
-    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
-    await page.locator(".reader-scroll[data-whole]").waitFor();
-    await page.waitForTimeout(400);
-    if (await inView("quokkaberry").catch(() => false)) throw new Error("a link clicked earlier took him away from the chapter he chose since");
+    // Unless he went elsewhere meanwhile, by the outline or by Find.
+    for (const by of ["Find", "the outline"]) {
+      await page.waitForTimeout(400);
+      await page.getByRole("button", { name: /^All sources/ }).click();
+      await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
+      await openSource(page, "A long book in slabs");
+      await page.locator(".doc a", { hasText: "on to the fiftieth" }).click();
+      if (by === "Find") {
+        await page.keyboard.press("Meta+f");
+        await page.getByLabel(/^Find in/).fill("opening line");
+        await page.locator(".find-count", { hasText: "1/1" }).waitFor();
+        await page.keyboard.press("Escape");
+      } else {
+        await page.locator("nav.outline").hover();
+        await page.locator(".outline-panel button").filter({ hasText: /^Chapter 3$/ }).click();
+        await page.mouse.move(640, 400);
+      }
+      await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
+      await page.locator(".reader-scroll[data-whole]").waitFor();
+      await page.waitForTimeout(400);
+      if (await inView("quokkaberry").catch(() => false)) throw new Error(`a link clicked earlier took him away from the place he chose since by ${by}`);
+    }
     await page.locator(".way-back").click();
     // Find for words in text not drawn yet: it goes to the match when its text arrives, without another key.
     await page.waitForTimeout(400);

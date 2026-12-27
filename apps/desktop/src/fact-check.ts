@@ -119,8 +119,8 @@ export const exactOnly = (answer: string): boolean =>
 /** An answer that says it in a sentence round its code or formula ("`('North',)`: the comma makes it a tuple") is
  *  nobody's to type as written: the grader reads it like any other prose (D388). */
 export const asWritten = (answer: string): boolean => {
-  // A shell's variables ("$BASE" "$HEAD") are no formula between dollar signs.
-  const prose = answer.replace(/`[^`]*`|\$\$[^$]*\$\$|\$(?=\S)[^$]*(?<=\S)\$(?![\p{L}\p{N}_@{(])/gu, " ");
+  // A shell's variables ("$BASE" "$HEAD", "$?") are no formula between dollar signs.
+  const prose = answer.replace(/`[^`]*`|\$\$[^$]*\$\$|\$(?=\S)[^$]*(?<=\S)\$(?![\p{L}\p{N}_@{(]|[?!*#]["'])/gu, " ");
   return exactOnly(answer) && (exactOnly(prose) || norm(prose).split(" ").length <= 3);
 };
 

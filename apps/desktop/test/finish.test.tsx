@@ -207,6 +207,12 @@ test("a finish partway, before its questions are made, saves where he stopped fo
     await click("Skip");
   }, 1200);
   expect(calls.find((a) => a[0] === "scope")).toEqual(["scope", "finish-no-questions", "--reached=1200", "--no-ai"]);
+  // Read on to the end since: the finish covers all of it, so where he stopped goes.
+  calls.length = 0;
+  await finish({ id: "finish-read-on", title: "Tides", body, reached: 1200, skills: [], prequestions: [] } as unknown as Doc, (args) => (calls.push(args), { prequestions: [], annotations: [] }), async ({ click }) => {
+    await click("Skip");
+  });
+  expect(calls.find((a) => a[0] === "scope")).toEqual(["scope", "finish-read-on", "--no-ai"]);
 });
 
 test("a finish begun on the iPhone covers what he read there, though the Mac's own place is half way", async () => {

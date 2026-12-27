@@ -3895,8 +3895,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const e = early.current;
     early.current = null;
     if (ready && e && !window.getSelection()?.isCollapsed) onMouseUp(e);
-    if (ready) earlyLink.current?.();
-    earlyLink.current = null;
+    const go = earlyLink.current;
+    dropEarlyLink();
+    if (ready) go?.();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // iPhone: a selection made with the touch handles fires no mouseup, so once it settles the four
@@ -4143,9 +4144,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
 
   const showNote = (mark: Element, tapped = false) => {
-    // A long book still being drawn: its own note may not be there yet, and an earlier chapter's has the same number.
-    const note = noteFor(mark);
-    if (!docEl.current && !(note && mark.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING)) return void (tapped && (earlyLink.current = () => showNote(mark)));
+    if (tapped) dropEarlyLink();
+    // A long book still being drawn: its own note may not be there yet, and another chapter's has the same number.
+    if (!docEl.current) return void (tapped && (earlyLink.current = () => showNote(mark)));
     const text = noteText(mark);
     if (!text) return;
     const r = mark.getBoundingClientRect();
@@ -4656,6 +4657,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           onClose={closeFind}
           onJump={() => {
             if (words) following.current = false;
+            dropEarlyLink();
             // A search result's own words, not a Find he typed here.
             if (!findMarked.current) markPlace(hasPlace() && !!find.query && !!p.jumpTo?.startsWith(`find:${find.query}`));
             findMarked.current = true;

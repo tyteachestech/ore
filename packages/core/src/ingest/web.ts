@@ -7,7 +7,7 @@ import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised, webAddress } from "./check.ts";
-import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
+import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
 import { drawnMath, joinMatrixTables, mathSpan, picturedMath, spacedMath } from "./mathml.ts";
@@ -1983,11 +1983,11 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // An empty ad slot's label, and a Drupal page's side box of nothing but a heading and links to other pages ("Other Articles").
     for (const e of document.querySelectorAll("div, p")) if (!e.children.length && /^\s*advertisements?\s*$/i.test(e.textContent ?? "")) e.remove();
     for (const e of document.querySelectorAll(".block-layout-builder")) {
-      const links = Array.from(e.querySelectorAll("a[href]"));
-      if (!links.length || !e.querySelector("h2, h3") || e.querySelector("img, svg, iframe, video, audio") || links.some((a) => /\.(?!html?\b|php\b|aspx?\b)[a-z]\w{1,4}(?:[?#]|$)/i.test(a.getAttribute("href")!.replace(/^\w+:\/\/[^/]*/, "")))) continue;
+      // A lesson's own part may be a heading and a link too (its worksheet, its recording): the heading says which it is.
+      if (!e.querySelector("a[href]") || !/^\s*(?:(?:other|more|related|recent|latest|popular|similar)\s+(?:articles?|posts?|stories|news|pages?|content)|get updates)\b/i.test(e.querySelector("h2, h3")?.textContent ?? "")) continue;
       const own = e.cloneNode(true) as unknown as Element;
       for (const x of own.querySelectorAll("a[href], h2, h3")) x.remove();
-      if ( !/[\p{L}\d]/u.test(own.textContent ?? "") && (e.textContent ?? "").replace(/\s+/g, " ").length < 200) e.remove();
+      if (!/[\p{L}\d]/u.test(own.textContent ?? "") && (e.textContent ?? "").replace(/\s+/g, " ").length < 200) e.remove();
     }
     // On a WordPress site built with Elementor a post is one box, and what its theme sets after it is the site's ("Like
     // this article?", its logo); its hidden pop-ups, a page of testimonials, outweighed the post.
@@ -2129,16 +2129,16 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const text = titleOnce(sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math)))))), title);
     const drawn = drawnMath(boldHeads(text));
     const slugs = headingSlugs(drawn);
-    const away = new Map<string, string>();
     const { body, ids } = lineLinks(placeLinks(drawn, (id) => {
-      const place = places.get(id) ?? headingSlug(id);
-      if (own.has(id)) away.set(place, own.get(id)!);
+      let place = places.get(id) ?? headingSlug(id);
       // The page's menu had a heading of the same words, and this is the one left.
       const only = place.replace(/-\d+$/, "");
-      return !slugs.includes(place) && slugs.filter((s) => s === only).length === 1 ? only : place;
+      if (!slugs.includes(place) && slugs.filter((s) => s === only).length === 1) place = only;
+      // A place the article left out (a comment) opens on the page itself.
+      return own.has(id) && !(place.startsWith("ORELINE") ? drawn.includes(place) : lands(slugs, place)) ? own.get(id) : place;
     }), (n) => heads[n]);
     // A list that starts past 1 (`numberedReferences`) has nothing to say of the numbers before it.
-    const markdown = liveLinks(body, ids, away).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
+    const markdown = liveLinks(body, ids).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));

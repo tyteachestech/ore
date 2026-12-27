@@ -184,8 +184,9 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
     const next = input.next?.trim() || undefined;
     if (input.undo) {
       const last = status === "open" && !annotation.reflection ? annotation.uses?.at(-1) : undefined;
+      // His note on the passage was the plan, unless he had written one, which a try he keeps going with still holds.
       const tried = last
-        ? save({ status: "done", note: last.plan === plannedText(withMarkText(annotation, "apply", "")) ? undefined : last.plan, reflection: last.reflection, line: last.line, done_at: last.ts, uses: annotation.uses!.slice(0, -1) })
+        ? save({ status: "done", note: plan !== last.plan && last.plan === plannedText(withMarkText(annotation, "apply", "")) ? undefined : last.plan, reflection: last.reflection, line: last.line, done_at: last.ts, uses: annotation.uses!.slice(0, -1) })
         : save({ status: "open", reflection: undefined, line: undefined, done_at: undefined });
       return { tried, item, card: false };
     }

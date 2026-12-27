@@ -111,10 +111,10 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   const meta = coreProps(files);
   const named = document.querySelector("p.title");
   const math = (i: string) => maths[Number(i)]?.tex ?? "";
-  // Without the mark of a note on it, and a formula in it as its TeX: that line then stays, with both as they are.
+  // Without the mark of a note on it or a chart in it, and a formula as its TeX: that line then stays, with all as they are.
   const words = named?.cloneNode(true) as Element | undefined;
   for (const mark of words?.querySelectorAll("sup:has(a)") ?? []) mark.remove();
-  const title = meta.title ?? cleanTitle(words?.textContent?.replace(/ORE0MATH(\d+)ORE0/g, (_, i: string) => math(i)).trim());
+  const title = meta.title ?? cleanTitle(words?.textContent?.replace(/ORE0MATH(\d+)ORE0/g, (_, i: string) => math(i)).replace(/ORE0CHART\d+ORE0/g, "").trim());
   if (named && named === document.body.firstElementChild && named.textContent?.trim() === title && !named.querySelector("img, a[href]")) named.remove();
   const drawn = await Promise.all(charts.map((path) => officeChart(files[path] ? strFromU8(files[path]) : "")));
   for (const { asset } of drawn) if (asset) assets.set(asset.name, asset);

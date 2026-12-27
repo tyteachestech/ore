@@ -39,6 +39,12 @@ test("a round he closes keeps the note he read as its plan, and Undo gives the t
   expect(findAnnotation(lib, a.id).annotation.uses).toMatchObject([{ plan: "Pause before the demo", reflection: "Worked" }]);
   await markTried(lib, a.id, { undo: true });
   expect(listTries(lib)[0]).toMatchObject({ passage_note: "Pause before the demo", note: undefined, status: "done", reflection: "Worked" });
+  // A plan he wrote in the note's own words is still his plan.
+  await markTried(lib, a.id, { undo: true });
+  reviseAnnotation(item, findAnnotation(lib, a.id).annotation, { note: "Pause before the demo" }, "apply");
+  await markTried(lib, a.id, { reflection: "Worked", again: true });
+  await markTried(lib, a.id, { undo: true });
+  expect(listTries(lib)[0]).toMatchObject({ note: "Pause before the demo", status: "done" });
 });
 
 test("one passage can have an answered question and an open plan, preserving answers and uses when both are hidden", async () => {

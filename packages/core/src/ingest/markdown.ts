@@ -144,18 +144,17 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
 }
 /** Each heading of a text, as a `#` link names it. */
 export const headingSlugs = (body: string) => [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingSlug(m[1]!.replace(/\]\(#[^)\s]*\)/g, "")));
+/** Whether a `#` link has a heading to land on: the second of the same words is "words-1". */
+export const lands = (slugs: string[], id: string) => {
+  const m = /^(.+)-(\d+)$/.exec(id);
+  return slugs.includes(id) || (!!m && slugs.filter((s) => s === m[1]).length > Number(m[2]));
+};
 /** A text with each `#` link that has no heading to land on (a book's page was left out: a cover, a notes page
  *  emptied when its notes moved under their chapters) back to plain words. Read as the Reader reads one
- *  (`headingFor`, apps/desktop/src/heading-link.ts). A link to one of `lines` (`lineLinks`) stays, and one
- *  to a place in `away` opens the address it has there. */
-export function liveLinks(body: string, lines?: Set<string>, away?: Map<string, string>): string {
+ *  (`headingFor`, apps/desktop/src/heading-link.ts). A link to one of `lines` (`lineLinks`) stays. */
+export function liveLinks(body: string, lines?: Set<string>): string {
   const slugs = headingSlugs(body);
-  const lands = (id: string) => {
-    if (slugs.includes(id) || lines?.has(id)) return true;
-    const m = /^(.+)-(\d+)$/.exec(id);
-    return !!m && slugs.filter((s) => s === m[1]).length > Number(m[2]);
-  };
-  return placeLinks(body, (id) => (lands(id) ? id : away?.get(id)));
+  return placeLinks(body, (id) => (lines?.has(id) || lands(slugs, id) ? id : undefined));
 }
 
 /** Blocks a link can't cross in Markdown. */

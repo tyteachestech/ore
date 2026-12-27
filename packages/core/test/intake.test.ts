@@ -660,6 +660,12 @@ describe("import coverage: web pages", () => {
       "https://api.github.com/repos/acme/harbour/contents/docs/a.rst?ref=feature/x": { body: `<div><article><h1>Tides</h1>${words}</article></div>`, type: HTML },
     });
     expect((await addSource(await tempLibrary(), "https://github.com/acme/harbour/blob/feature/x/docs/a.rst")).meta.title).toBe("Tides");
+    // A plus or an ampersand in the name is the name's own.
+    serve({
+      "https://raw.githubusercontent.com/acme/harbour/release/c++/a.rst": { body: "Tides\n=====\n", type: "text/plain" },
+      "https://api.github.com/repos/acme/harbour/contents/a.rst?ref=release/c%2B%2B": { body: `<div><article><h1>Tides</h1>${words}</article></div>`, type: HTML },
+    });
+    expect((await addSource(await tempLibrary(), "https://github.com/acme/harbour/blob/release/c++/a.rst")).meta.title).toBe("Tides");
   });
 
   test("a Markdown heading that names tags in code keeps them in the title", async () => {
@@ -852,12 +858,14 @@ describe("import coverage: web pages", () => {
     expect(md).not.toMatch(/Get Updates|Other Articles|^Advertisement$/m);
     expect(md).toContain("An advertisement is a claim.");
     // A block of the course's own: a drawing that links to its large copy, a part's heading, a file to work with.
-    const own = `<html><head><title>Cells</title></head><body><main>${block(words)}${block(`<h2>Cross section</h2><a href="full.png"><img src="diagram.png" alt="Cell membrane"/></a>`)}${block(`<h2>Example solutions</h2>`)}${block(words)}${block(`<h2>Data</h2><p><a href="/files/counts.xlsx">Workbook</a></p>`)}${block(words)}</main></body></html>`;
+    const own = `<html><head><title>Cells</title></head><body><main>${block(words)}${block(`<h2>Cross section</h2><a href="full.png"><img src="diagram.png" alt="Cell membrane"/></a>`)}${block(`<h2>Example solutions</h2>`)}${block(words)}${block(`<h2>Data</h2><p><a href="/files/counts.xlsx">Workbook</a></p>`)}${block(words)}${block(`<h2>Lab exercise</h2><p><a download="lab.xlsx" href="/download/123">Lab sheet</a></p>`)}${block(words)}${block(`<h2>Lab recordings</h2><p><a href="https://www.youtube.com/watch?v=abc">Watch it done</a></p>`)}${block(words)}</main></body></html>`;
     const kept = (await htmlToDoc(own, "https://example.org/cells")).markdown;
     expect(kept).toContain("## Cross section");
     expect(kept).toContain("![Cell membrane]");
     expect(kept).toContain("## Example solutions");
     expect(kept).toContain("[Workbook](https://example.org/files/counts.xlsx)");
+    expect(kept).toContain("## Lab exercise\n\n[Lab sheet](https://example.org/download/123)");
+    expect(kept).toContain("## Lab recordings\n\n[Watch it done](https://www.youtube.com/watch?v=abc)");
   });
 
   test("a link to a table on the page, written with the page's own address, stays in the source, and a list in a table's cell reads as one line", async () => {
@@ -875,6 +883,9 @@ describe("import coverage: web pages", () => {
     const md = (await htmlToDoc(page, "https://example.org/a")).markdown;
     expect(md).toContain("See the [comments](https://example.org/a#comments).");
     expect(md).toContain("| Amylase | Mostly one; two; in water |");
+    // Two comments under one heading outside the article: each link keeps its own.
+    const talk = `<html><head><title>Sugars</title></head><body><article><h1>Sugars</h1>${words}<p>Asked <a href="https://example.org/a#comment-105">here</a>, answered <a href="https://example.org/a#comment-206">there</a>.</p>${words}</article><section class="comments"><h2>Discussion</h2><div class="comment" id="comment-105"><p>Why?</p></div><div class="comment" id="comment-206"><p>Because.</p></div></section></body></html>`;
+    expect((await htmlToDoc(talk, "https://example.org/a")).markdown).toContain("Asked [here](https://example.org/a#comment-105), answered [there](https://example.org/a#comment-206).");
   });
 
   test("a post that writes its pictures as <image src> keeps them, and one drawn in an SVG stays the drawing's", async () => {
@@ -1896,6 +1907,12 @@ describe("import coverage: files", () => {
     expect(note.title).toBe("My paper");
     expect(note.body).toStartWith("My paper");
     expect(note.body).toContain("With thanks to the keeper.");
+    // A chart set in the title's line stays there, and is no part of the name.
+    src["word/_rels/document.xml.rels"] = strToU8(strFromU8(src["word/_rels/document.xml.rels"]!).replace("</Relationships>", '<Relationship Id="rId77" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/></Relationships>'));
+    src["word/charts/chart1.xml"] = unzipSync(readFileSync(file("charts.xlsx")))["xl/charts/chart1.xml"]!;
+    const chart = await named(`<w:r><w:t xml:space="preserve">Seasonal growth </w:t></w:r><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId77"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`);
+    expect(chart.title).toBe("Seasonal growth");
+    expect(chart.body).toMatch(/^Seasonal growth !\[Pots by month\]\(assets\/\w+\.svg\)/);
   });
 
   test("PowerPoint: each slide's title, text and speaker notes, in order", async () => {
@@ -2401,10 +2418,16 @@ describe("import coverage: files", () => {
     const { body } = await pdfToDoc(drawn([17, 42, 86, 25].map((n, i): Drawn[] => [...dusk(7), [8, `Answer: ${n}`], [8, `Figure ${i + 1}. Source: Census 2010.`]])));
     expect(body.match(/Answer: \d+/g)).toEqual(["Answer: 17", "Answer: 42", "Answer: 86", "Answer: 25"]);
     expect(body.match(/Figure \d\. Source: Census 2010\./g)).toHaveLength(4);
+    // A sign, a count of the text's own and a long line's last word tell these apart.
+    const model = "The boats were counted at dusk by two keepers who did not speak to each other, from the pier and from the tower, and any night on which their counts were apart by more than two was counted again by a third, for Model";
+    const feet = (await pdfToDoc(drawn([-17, 17, -17, 17].map((n, i): Drawn[] => [...dusk(7), [8, `Answer: ${n}`], [8, `Trial ${i + 1}`], [4, `${model} ${"ABCD"[i]}`]])))).body;
+    expect(feet.match(/Answer: -?17/g)).toEqual(["Answer: -17", "Answer: 17", "Answer: -17", "Answer: 17"]);
+    expect(feet.match(/Trial \d/g)).toEqual(["Trial 1", "Trial 2", "Trial 3", "Trial 4"]);
+    expect(feet.match(/for Model [A-D]/g)).toHaveLength(4);
   });
 
   test("PDF: a section's number and one small word is a heading, and an amount off a chart is none", async () => {
-    const { body } = await pdfToDoc(drawn([[...dusk(4), [16, "2. methods", { down: 40 }], ...dusk(6), [16, "104 kcals", { down: 40 }], ...dusk(4)]]));
+    const { body } = await pdfToDoc(drawn([[...dusk(4), [16, "2. methods", { down: 40 }], ...dusk(6), [16, "104 kcals", { down: 40 }], ...dusk(6), [16, "90 kcals", { down: 40 }], ...dusk(4)]]));
     expect(body.match(/^#.*$/gm)).toEqual(["## 2. methods"]);
   });
 
@@ -4583,6 +4606,8 @@ describe("import coverage: text recognition", () => {
     try {
       process.env.ORE_OCR = "/nowhere";
       expect(await second()).toBe(`${PAGE_UNREAD}\n\n\`\`\`\nfor boat in harbour:\n    count(boat)\n\`\`\`\n\nHarbour picture by Ada Marsh, all rights reserved.\n\nReject the null.\n`);
+      const heads = ["CONFIDENCE INTERVALS", "Example (continued)", "Use 95% confidence."];
+      expect((await pdfToDoc(drawn([dusk(9), [garbled, garbled, garbled, ...heads.map((t): Drawn => [12, t, { down: 70 }])]]))).body).toEndWith(`${PAGE_UNREAD}\n\n${heads.join("\n\n")}\n`);
       process.env.ORE_OCR = helper(file("screenshot.ocr.json"), 2);
       expect(await second()).toMatch(/^## The testing effect\n\nRetrieving a memory[^`]*$/);
       // Read off the picture, the code had lost its lines.
@@ -4591,6 +4616,12 @@ describe("import coverage: text recognition", () => {
       writeFileSync(read, JSON.stringify({ pages: [{ lines: [line("A loop reads every boat in turn, one after the other.", 0.8), line("for boat in harbour:", 0.6), line("count(boat)", 0.56), line("It ends when the harbour is empty.", 0.3)] }] }));
       process.env.ORE_OCR = helper(read, 2);
       expect(await second()).toBe("A loop reads every boat in turn, one after the other.\n\n```\nfor boat in harbour:\n    count(boat)\n```\n\nIt ends when the harbour is empty.\n");
+      // Two examples of the same words, each with its own indent.
+      const code = (t: string, x: number, down = 12): Drawn => [10, t, { font: "Courier", down, x }];
+      const two = drawn([dusk(4), [garbled, garbled, garbled, code("if ready:", 72, 40), code("start()", 96), code("log()", 96), [10, "What changes if we move the log call outside?", { down: 40 }], code("if ready:", 72, 40), code("start()", 96), code("log()", 72)]]);
+      const flat = (y: number) => ["if ready:", "start()", "log()"].map((t, i) => line(t, y - i * 0.04));
+      writeFileSync(read, JSON.stringify({ pages: [{ lines: [...flat(0.8), line("What changes if we move the log call outside?", 0.6), ...flat(0.4)] }] }));
+      expect((await pdfToDoc(two)).body.split("<!-- page 2 -->\n\n")[1]).toBe("```\nif ready:\n    start()\n    log()\n```\n\nWhat changes if we move the log call outside?\n\n```\nif ready:\n    start()\nlog()\n```\n");
     } finally {
       process.env.ORE_OCR = ocr;
     }
