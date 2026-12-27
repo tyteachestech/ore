@@ -1198,6 +1198,19 @@ test("an episode's page on a show's own Transistor site is that episode; its tra
   expect(pageAudio(page(button + button.replace("/5/one", "/6/two")), "https://show.test/episodes")).toBeUndefined();
 });
 
+test("a lowered or raised piece with no letters of its own keeps its place as a formula, and Wikipedia's page after a citation is raised", async () => {
+  const p = (s: string) => `<p>${s} and enough words around it that the page reads as an article, not a fragment of one.</p>`;
+  const page = `<html><head><title>Medians</title></head><body><article><h1>Medians</h1>${[
+    "The 0.5 quantile<sub>0.5</sub> is 0.73",
+    "The difference β<sub>Short:Medium0.5</sub> is 0.28",
+    "So it was in their behavior.<sup id=\"cite_ref-1\" class=\"reference\"><a href=\"#cite_note-1\">[1]</a></sup><sup class=\"reference nowrap\"><span title=\"Page: 1956\">: 177–178</span></sup> Then",
+  ].map(p).join("")}<ol class="references"><li id="cite_note-1">The study itself, long enough to be read as one.</li></ol></article></body></html>`;
+  const md = (await htmlToDoc(page, "https://example.org/medians")).markdown;
+  expect(md).toContain("The 0.5 quantile$${}_{\\text{0.5}}$$ is 0.73");
+  expect(md).toContain("The difference β$${}_{\\text{Short:Medium0.5}}$$ is 0.28");
+  expect(md).toContain("behavior.[^1]˸ ¹⁷⁷⁻¹⁷⁸ Then");
+});
+
 test("F2197: a table of one column (the Feynman Lectures' summary) reads as its lines, not one run of words", async () => {
     const rows = ["Science:", "We are not concerned with where a new idea comes from.", "Atoms:", "Things are made of myriads of particles.", "They stick together in complicated patterns."];
     const page = `<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1><div class="table"><div class="caption">Summary: <span>Atoms in Motion</span></div><table class="summary"><tbody>${rows.map((r) => `<tr><td>${r}</td></tr>`).join("")}</tbody></table></div><p>This two-year course in physics is presented from the point of view that you, the reader, are going to be a physicist, and enough words follow to make this an article.</p></article></body></html>`;

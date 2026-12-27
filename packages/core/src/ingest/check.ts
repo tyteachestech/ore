@@ -131,8 +131,9 @@ export function outsideCode(md: string, change: (text: string) => string): strin
   return out + change(md.slice(at));
 }
 
-const SET = "0123456789+−–-=()abcdefghijklmnopqrstuvwxyz";
-const RAISED = { sup: "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖ ʳˢᵗᵘᵛʷˣʸᶻ", sub: "₀₁₂₃₄₅₆₇₈₉₊₋₋₋₌₍₎ₐ   ₑ  ₕᵢⱼₖₗₘₙₒₚ ᵣₛₜᵤᵥ ₓ  " };
+// The colon is Wikipedia's, before the page it cites ("³⁶˸¹⁹⁵⁶").
+const SET = "0123456789+−–-=():abcdefghijklmnopqrstuvwxyz";
+const RAISED = { sup: "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁻⁼⁽⁾˸ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖ ʳˢᵗᵘᵛʷˣʸᶻ", sub: "₀₁₂₃₄₅₆₇₈₉₊₋₋₋₌₍₎ ₐ   ₑ  ₕᵢⱼₖₗₘₙₒₚ ᵣₛₜᵤᵥ ₓ  " };
 /** A short power or index in the letters that are set raised or lowered; none when one of its characters has none. */
 export function raised(kind: "sup" | "sub", text: string): string | undefined {
   // The numbers of several notes ("12,13") stay apart.

@@ -1794,7 +1794,7 @@ function raisedText(doc: Document) {
     }
     const kind = el.tagName.toLowerCase() as "sup" | "sub";
     // A power no letters are raised for, on a number or a variable (2<sup>n log n + O(1)</sup>), says it is one.
-    const power = kind === "sup" && /(?:^|[^\p{L}])\p{L}$|[\d)\]]$/u.test(before) && /[\p{L}\d]/u.test(t) && !/^(?:TM|SM|MD|\W*\[.*\]\W*)$/.test(t);
+    const power = kind === "sup" && !t.startsWith(":") && /(?:^|[^\p{L}])\p{L}$|[\d)\]]$/u.test(before) && /[\p{L}\d]/u.test(t) && !/^(?:TM|SM|MD|\W*\[.*\]\W*)$/.test(t);
     // So is a variable's index with no lowered letter (x<sub>N</sub>), which read "xN".
     const index = kind === "sub" && /(?:^|[^\p{L}])\p{L}$/u.test(before) && /^[\p{L}\d]+$/u.test(t);
     const lowered = raised(kind, t);
@@ -1813,6 +1813,8 @@ function raisedText(doc: Document) {
     }
     const mapped = lowered ?? (power || index ? `${power ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : undefined);
     if (mapped) el.replaceWith(doc.createTextNode(mapped));
+    // What has no such letters (the median in quantile<sub>0.5</sub>) is a formula too: the reader draws no HTML, so it read "quantile0.5".
+    else if (!held && /\S$/.test(before) && /^[\p{L}\d .,:;/+–−-]+$/u.test(t) && (kind === "sub" || /\d/.test(t))) el.replaceWith(mathSpan(doc, `{}${kind === "sub" ? "_" : "^"}{\\text{${t}}}`, false));
   }
 }
 
