@@ -127,6 +127,13 @@ test("a move while a long text is still being drawn, and a glance at a feed post
   keepSpot("a", at("3:0 w", 0.3), false);
   await sendPlaces();
   expect([get("place"), sent.length]).toEqual(["3:0 w", 0]);
+  // Drawn at last, with him still there: a move, on a first opening too.
+  w.localStorage.clear();
+  standAt("a", 0, null);
+  keepSpot("a", at("s40.2:0 w", null));
+  keepSpot("a", at("s40.2:0 w", 0.6));
+  await sendPlaces();
+  expect(sent.length).toBe(1);
 });
 
 test("an older place never takes the turn of a newer one the page refused", () => {

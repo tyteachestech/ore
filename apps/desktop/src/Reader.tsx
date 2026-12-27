@@ -658,7 +658,7 @@ type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElem
 /** The document body, rendered in slices so a 100k-word book stays responsive while it mounts. With a
  *  video card, the transcript before VIDEO_END goes in the card and the page's text follows it. */
 /** `place`: where he left this text (`placeAt`); `onPlaced` once the page is there, before the rest is drawn. */
-const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place: left, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: (hold: () => void) => void; onDrawn?: (el: HTMLElement) => void }) {
+const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place: left, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: (hold: () => void, scroll: HTMLElement, doc: HTMLElement) => void; onDrawn?: (el: HTMLElement) => void }) {
   // A book's front matter (its title page, copyright, contents) folds under one row, shut, so it opens on its text;
   // the publisher's last pages (also by, about the author) fold the same way under the text.
   // Drawing another slice must not scan the entire book again for the two fold markers.
@@ -710,7 +710,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     const doc = ref.current;
     if (!place || slabOfPlace(place) === null || !scroll || !doc || !toPlace(scroll, doc, place)) return;
     const { hold, stop } = heldUntilMoved(scroll, doc, () => toPlace(scroll, doc, place));
-    onPlaced?.(hold);
+    onPlaced?.(hold, scroll, doc);
     return stop;
   }, []);
   useEffect(() => {
@@ -1581,19 +1581,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const holdPlaced = useRef(() => {});
   const stopHold = useRef(() => {});
   useEffect(() => () => stopHold.current(), []);
-  const onPlaced = useCallback((hold: () => void) => {
+  const onPlaced = useCallback((hold: () => void, scroll: HTMLElement, doc: HTMLElement) => {
     placed.current = placeKey;
     holdPlaced.current = hold;
-    stand();
+    stand(scroll, doc); // `scrollRef` is not set yet
   }, [placeKey]);
   /** To the passage; `y` down the page (1: a place from his other device, so its share of this page) when the text has none such. */
   const goTo = (el: HTMLElement, text: HTMLElement | null, place: string | null | undefined, y: number, pos: number) => {
     if (!(text && place && toPlace(el, text, place))) el.scrollTop = y > 1 ? y : pos * (el.scrollHeight - el.clientHeight);
   };
-  const stand = () => {
-    const el = scrollRef.current, text = el?.querySelector<HTMLElement>("article.doc");
-    if (el && text) standAt(p.id, el.scrollTop, placeAt(el, text));
-  };
+  const stand = (el: HTMLElement, text: HTMLElement | null) => standAt(p.id, el.scrollTop, text && placeAt(el, text));
   const onReady = useCallback((el: HTMLElement) => {
     docEl.current = el;
     idx.current = indexText(el);
@@ -1678,7 +1675,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // Nor when he has moved while a long text was being drawn (a scroll, a jump): he is where he means to be.
     if (y > 0 && placed.current !== placeKey && scrollRef.current.scrollTop < 1) {
       goTo(scrollRef.current, docEl.current, load(placeKey), y, Number(load(`ore.pos.${p.id}`)));
-      stand();
+      stand(scrollRef.current, docEl.current);
     }
     // Opened on a passage (a search result, an exercise's quote): his own place is where the chip goes back to.
     way.current = wayBack(() => scrollRef.current?.clientHeight ?? 0);
@@ -3485,7 +3482,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // He read on in this source on his other device while it stood open here: the page goes there, with the way back
   // offered. Not while he does something with what is on it now, or came for a passage: then as he leaves the source.
   const busy = useRef((): boolean => false);
-  busy.current = () => !!scrollTimer.current || way.current.looking || shelved() || !!popup || !getSelection()?.isCollapsed ||
+  busy.current = () => !!scrollTimer.current || way.current.looking || find.open || shelved() || !!popup || !getSelection()?.isCollapsed ||
     player.playing || !!listen?.playing || !!document.activeElement?.closest("input, textarea, [contenteditable=true]");
   useEffect(() => {
     const came = (e: Event) => {
@@ -3496,7 +3493,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       way.current.take(el.scrollTop, performance.now()); // back to here, not to where an earlier trip began
       markPlace();
       goTo(el, text, at.place, 1, at.pos);
-      stand();
+      stand(el, text);
     };
     addEventListener(PLACE_CAME, came);
     return () => (removeEventListener(PLACE_CAME, came), takeRefused(p.id));

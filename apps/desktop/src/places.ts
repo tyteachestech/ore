@@ -43,7 +43,7 @@ export function keepSpot(id: string, at: { scroll: number; place: string | null;
   save(k.scroll, String(Math.round(at.scroll)));
   // None above the first line: he is back at the top, not where he was before.
   save(k.place, at.place ?? "");
-  if (at.pos === null) return;
+  if (at.pos === null) return void stood.set(id, was);
   save(k.pos, at.pos.toFixed(3));
   if (!shared) return;
   const now = spot(at.scroll, at.place);

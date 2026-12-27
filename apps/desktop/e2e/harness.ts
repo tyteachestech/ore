@@ -100,9 +100,11 @@ async function app(): Promise<() => void> {
  *  `worst…` or `…-worst` start from the realistic worst case (seed-worst.ts), as `/break-ui` found it. */
 const seedOf = (file: string) => (process.env.ORE_E2E_SEED === "intl" || /(^|-)intl$/.test(file) ? "seed-intl.ts" : /(^|-)worst(-|$)/.test(file) ? "seed-worst.ts" : "seed.ts");
 
+/** The library this run made for the file under way, the only one it may clear: LIB can be one it was given. */
+let made = "";
 async function library(file: string): Promise<() => Promise<void>> {
   if (process.env.E2E_URL) return async () => {};
-  const lib = (LIB = mkdtempSync(join(tmpdir(), "ore-e2e-")));
+  const lib = (made = LIB = mkdtempSync(join(tmpdir(), "ore-e2e-")));
   await $`bun ${join(MOCK, seedOf(file))} ${lib}`.quiet();
   // The PDF page reader (D125, D346) stands in as a script that writes its saved reading of tables.pdf.
   const paddle = join(lib, ".ore", "paddle");
@@ -119,6 +121,7 @@ async function library(file: string): Promise<() => Promise<void>> {
     throw new Error(`the bridge did not answer on port ${BRIDGE} within 30 s: is the port taken? ORE_E2E_MOCK_PORT picks another`);
   }
   return async () => {
+    made = "";
     bridge.kill();
     await bridge.exited;
     // As far as it goes: a background `ore enrich` an add started may still be writing its log there.
@@ -1302,7 +1305,7 @@ export async function run() {
       const t0 = Date.now();
       try {
         // Where he stopped is kept in the library too (packages/core/src/places.ts): a source opens at its top again.
-        if (LIB) rmSync(join(LIB, "reading"), { recursive: true, force: true });
+        if (made) rmSync(join(made, "reading"), { recursive: true, force: true });
         page = await open(url, engine);
         shut = 0;
         if (MIDDAY_OFFSET !== null && !zoned.has(engine)) {
