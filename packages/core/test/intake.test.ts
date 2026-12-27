@@ -726,6 +726,39 @@ describe("import coverage: web pages", () => {
     expect((await htmlToDoc(page("Another headline"), "https://example.org/11-lessons")).title).toBe("Ada Marsh - 11 lessons from the harbour's keeper");
   });
 
+  test("a Jupyter Book chapter comes in whole: the tables its page fills in by script, its numbered headings, its title and authors", async () => {
+    // MyST's markup, in both ways it sends the page's data (coder2 M22): "Loading..." stood for each table, and the
+    // extractor took it for the end of the article.
+    const words = "The keeper draws a sample of the boats again and again, and each sample says something of the harbour.";
+    const cell = (id: string, code: string, out: string) => `<div class="myst-jp-nb-block relative group/block"><div class="relative myst-code"><div class="block myst-code-body hljs"><pre><code class="language-python">${code}</code></pre></div></div><div data-name="outputs-container" data-mdast-node-id="${id}" class="not-prose relative">${out}</div></div>`;
+    const waits = `<div><div class="p-2.5">Loading...</div></div>`;
+    const html = (rows: string) => `<table border="1" class="dataframe"><thead><tr><th>Boat</th><th>Crew</th></tr></thead><tbody>${rows}</tbody></table>`;
+    const outputs = (id: string, content: object) => ({ type: "outputs", id, children: [{ type: "output", jupyter_data: { output_type: "execute_result", data: { "text/html": content, "text/plain": { content: "Boat | Crew" } } } }] });
+    const page = { frontmatter: { title: "The Harbour", authors: [{ name: "Ada Marsh" }, { name: "Tomas Reed" }] }, mdast: { type: "root", children: [outputs("a", { content: html("<tr><td>Tern</td><td>4</td></tr>") }), outputs("b", { path: "/build/chart.html" }), outputs("c", { content: html("<tr><td>Gull</td><td>7</td></tr>") })] } };
+    const old = `window.__remixContext = ${JSON.stringify({ state: { loaderData: { "routes/$": { page } } } })};`;
+    // React Router's: every value once in one list, an object's keys and values as places in it.
+    const flat: unknown[] = [];
+    const add = (v: unknown): number => {
+      const at = flat.push(null) - 1;
+      flat[at] = Array.isArray(v) ? v.map(add) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [`_${add(k)}`, add(x)])) : v;
+      return at;
+    };
+    add({ loaderData: { "routes/$": { page, actionData: undefined } } });
+    const now = `window.__reactRouterContext.streamController.enqueue(${JSON.stringify(`${JSON.stringify(flat)}\n`)});`;
+    for (const data of [old, now]) {
+      const d = await htmlToDoc(`<html><head><title>The Harbour - Boats and Counting</title><meta name="generator" content="mystmd"></head><body><main class="article-grid"><article class="article content"><div id="skip-to-frontmatter" class="myst-fm-block"><h1 class="myst-fm-block-title"><span class="myst-fm-block-enumerator mr-3">13.2 </span>The Harbour</h1></div>
+        <div><p>${words}</p><p>${words}</p><h2 id="one"><span class="mr-3 select-none">13.2.1</span><span class="heading-text">Boats in the Harbour</span></h2><p>${words}</p></div>
+        ${cell("a", "boats.show(1)", waits)}<div><p>First, ${words}</p></div>${cell("b", "chart", waits)}<div><p>Then, ${words}</p></div>${cell("c", "boats", waits)}${cell("d", "boats.num_rows", waits)}<div><h2><span class="mr-3 select-none">13.2.2</span><span class="heading-text">The Last Part</span></h2><p>At last, ${words}</p></div></article></main><script>${data}</script></body></html>`, "https://example.org/chapters/2/harbour");
+      expect([d.title, d.author]).toEqual(["The Harbour", "Ada Marsh and Tomas Reed"]);
+      expect(d.markdown).toContain("## 13.2.1 Boats in the Harbour");
+      expect(d.markdown).toMatch(/\| Boat \| Crew \|\n\| --- \| --- \|\n\| Tern \| 4 \|\n\nFirst, /);
+      expect(d.markdown).toContain("[This output is on the page.](https://example.org/build/chart.html)\n\nThen, ");
+      expect(d.markdown).toContain("| Gull | 7 |");
+      expect(d.markdown).toContain("## 13.2.2 The Last Part\n\nAt last, ");
+      expect(d.markdown).not.toContain("Loading");
+    }
+  });
+
   test("an address written out in a page's words keeps its underscores, so its link leads there", async () => {
     // The reader makes a link of a plain address as it stands: "Jeffreys\\_prior" was no article (coder2 M21).
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(6);

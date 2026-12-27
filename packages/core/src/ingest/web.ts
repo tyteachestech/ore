@@ -690,9 +690,9 @@ function headingNumbers(doc: Document): void {
   for (const h of Array.from(doc.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
     const tag = h.firstElementChild;
     const next = tag?.nextSibling;
-    if (!tag || !next || next.nodeType !== 3 || !/^\p{L}/u.test(next.textContent ?? "")) continue;
+    if (!tag || !next || !/^\p{L}/u.test(next.textContent ?? "")) continue;
     const number = (tag.textContent ?? "").trim();
-    if (/^\d+(?:[.–-]\d+)*\.?$/.test(number) && (h.textContent ?? "").trimStart().startsWith(number)) next.textContent = ` ${next.textContent}`;
+    if (/^\d+(?:[.–-]\d+)*\.?$/.test(number) && (h.textContent ?? "").trimStart().startsWith(number)) tag.after(" ");
   }
 }
 
@@ -739,6 +739,48 @@ function distillFront(doc: Document): { author?: string; published?: string } {
   } catch {
     return {};
   }
+}
+
+/** A Jupyter Book's page (MyST). A table its code printed stands in it as "Loading..." until a script fills it in from the
+ *  data sent beside the page, and the extractor took the first one for the end of the chapter. Returns its authors. */
+function mystPage(doc: Document): string | undefined {
+  if (!doc.querySelector('meta[name="generator"][content="mystmd"]')) return undefined;
+  // The chapter's number in its title ("13.2 The Bootstrap").
+  for (const n of doc.querySelectorAll(".myst-fm-block-enumerator")) n.remove();
+  type Html = { content?: string; path?: string };
+  const printed = new Map<string, Html[]>();
+  let authors: string[] = [];
+  const look = (v: any): void => {
+    if (!v || typeof v !== "object") return;
+    if (v.type === "outputs") printed.set(v.id, (v.children ?? []).flatMap((o: any) => o?.jupyter_data?.data?.["text/html"] ?? []));
+    if (v.mdast && Array.isArray(v.frontmatter?.authors)) authors = v.frontmatter.authors.map((a: any) => a?.name).filter((n: unknown) => typeof n === "string");
+    for (const x of Object.values(v)) look(x);
+  };
+  for (const { textContent } of doc.querySelectorAll("script")) {
+    try {
+      const plain = textContent?.match(/^window\.__remixContext = (\{.*\});/s)?.[1];
+      if (plain) look(JSON.parse(plain));
+      // React Router's way since: each value once in a list, an object's keys and values as places in it.
+      const sent = textContent?.match(/\.streamController\.enqueue\((".*")\);?\s*$/s)?.[1];
+      const list: any[] = sent ? JSON.parse(JSON.parse(sent).split("\n")[0]) : [];
+      const at = (i: number): any => {
+        const v = list[i];
+        if (Array.isArray(v)) return typeof v[0] === "string" ? undefined : v.map(at);
+        return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [list[+k.slice(1)], at(x as number)])) : v;
+      };
+      if (list.length) look(at(0));
+    } catch { /* another script's data */ }
+  }
+  for (const box of doc.querySelectorAll('[data-name="outputs-container"]')) {
+    const html = printed.get(box.getAttribute("data-mdast-node-id") ?? "") ?? [];
+    const waits = Array.from(box.querySelectorAll("div")).filter((d) => !d.children.length && d.textContent!.trim() === "Loading...");
+    waits.forEach((wait, i) => {
+      const { content, path } = (waits.length === html.length && html[i]) || {};
+      if (content) wait.innerHTML = content;
+      else if (path) wait.replaceChildren(Object.assign(doc.createElement("a"), { href: path, textContent: "This output is on the page." }));
+    });
+  }
+  return cleanAuthor(byline(authors));
 }
 
 /** A LaTeXML paper's citation that says something ("Huang et al. (2022b)", "Thorne and Vlachos [57]") keeps its words,
@@ -1945,8 +1987,11 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // A printed book's page numbers set in its text (Project Gutenberg's `<span class="pagenum">{ix}</span>`): they
     // read as words mid-sentence and, where a chapter starts a page, as its heading.
     for (const n of document.querySelectorAll(".pagenum, .pageno, .page-number")) if (/^[[{(]?\s*(?:p(?:age|g)?\.?\s*)?[\divxlc]+\s*[\]})]?$/i.test(n.textContent?.trim() ?? "")) n.remove();
-    // What stands in for a part still loading (a video's player) says "Loading" to a screen reader.
+    const book = mystPage(document as unknown as Document);
+    // What stands in for a part still loading (a video's player) says "Loading" to a screen reader; shown as words, the
+    // extractor takes it for the end of the article.
     for (const x of document.querySelectorAll('[aria-busy="true"] [role="status"]')) x.remove();
+    for (const x of document.querySelectorAll("div, p, span")) if (!x.children.length && /^\s*loading(?:\.{3}|…)\s*$/i.test(x.textContent ?? "")) x.remove();
     videoLinks(document as unknown as Document, url);
     videoCards(document as unknown as Document);
     embeddedTweets(document as unknown as Document);
@@ -2032,7 +2077,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const front = distillFront(document as unknown as Document);
     // A Wikipedia article is as old as its last edit, not as its first line ("Mar 7, 2001").
     const edited = document.querySelector('meta[name="generator"][content^="MediaWiki"]') ? cleanDate(html.match(/"dateModified":"([^"]+)"/)?.[1]) : undefined;
-    const paper = paperAuthors(document as unknown as Document) ?? front.author ?? journal?.author;
+    const paper = paperAuthors(document as unknown as Document) ?? front.author ?? journal?.author ?? book;
     // Its authors are the source's; their block says each one's affiliation and email again, a screen of them.
     if (paper) document.querySelector(".ltx_authors")?.remove();
     // linkedom's window is the real one where there is one (the iPhone's web view), and its
