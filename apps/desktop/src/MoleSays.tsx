@@ -8,10 +8,10 @@ const TYPE_MS = 28;
 export const HOLD_MS = 2600;
 
 /** The mole's speech box (D245): a hairline outlined box (D266). His lines, one at a time, typed out letter by
- *  letter in the mono with his block cursor (D186) at the words' end; a full line holds, then the next is typed.
+ *  letter in the mono with a caret (D186) at the words' end; a full line holds, then the next is typed.
  *  The pointer or the keyboard on the box holds the line. The whole line is in the page from its first letter
  *  (the letters to come are only unseen), so it never rewraps and a reader hears it whole. Under Reduce Motion
- *  a line stands at once and the block doesn't blink. Words only: no icon leads a line (Tyler, 2026-11-14). Children: a small action.
+ *  a line stands at once and the caret doesn't blink. Words only: no icon leads a line (Tyler, 2026-11-14). Children: a small action.
  *  `blip`: his letters tick as they are typed, a soft one every third, as a game's text box does (the end screen, when he says nothing aloud). */
 export function MoleSays({ lines, run = true, blip, className = "", children }: { lines: { text: string; hint?: string }[]; run?: boolean; blip?: boolean; className?: string; children?: React.ReactNode }) {
   const [at, setAt] = useState(0);

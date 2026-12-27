@@ -23,15 +23,15 @@ const clamp = (n: number) => Math.max(0, Math.min(1, n));
 /** How far each state is cut: 0 a pebble, 1 a gem. */
 const FORM: Record<GemKind, number> = { rough: 0, ready: 0.55, cut: 1, dull: 1, empty: 1 };
 
-/** The facets of a stone `cut` that far, under a light standing at `lx` (-0.5: up and to the left). */
-function facets(cut: number, lx = -0.5) {
+/** The facets of a stone `cut` that far, under a light standing at `lx` (-0.5: up and to the left), `hue`% its own colour. */
+export function facets(cut: number, lx = -0.5, hue = mix(62, 100, cut)) {
   const at = (i: number): P => [+mix(ROUGH[i]![0], CUT[i]![0], cut).toFixed(2), +mix(ROUGH[i]![1], CUT[i]![1], cut).toFixed(2)];
   const len = Math.hypot(lx, -0.6, 0.75);
   return FACETS.map(([a, b, c, nx, ny, nz], i) => {
     let lit = (nx * lx + ny * -0.6 + nz * 0.75) / len;
     if (i > 4) lit = 0.12 + lit * 0.85;
     lit = mix(0.36 + lit * 0.2, lit, cut);
-    const base = cut < 1 ? `color-mix(in srgb, ${C} ${Math.round(mix(62, 100, cut))}%, #85858c)` : C;
+    const base = hue < 100 ? `color-mix(in srgb, ${C} ${Math.round(hue)}%, #85858c)` : C;
     const tone = lit < 0.45 ? `color-mix(in srgb, ${base} ${Math.round(mix(52, 100, clamp(lit / 0.45)))}%, #000)` : `color-mix(in srgb, #fff ${Math.round(((lit - 0.45) / 0.55) ** 1.5 * 72)}%, ${base})`;
     return <path key={i} d={`M${at(a)}L${at(b)}L${at(c)}Z`} fill={tone} stroke={tone} />;
   });
@@ -110,18 +110,18 @@ export function levelWords(k: Pick<Strength, "solid" | "ready" | "level" | "next
   return `${c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `Level ${k.level}`} · ${line}`;
 }
 
-/** The gem being cut toward the next level: a ring of dots lights as solid memories grow, and dimmer dots
- *  after them show what today's nearly cut cards would add. When they would finish the level, the gem swells
+/** The gem being cut toward the next level: a ring fills as solid memories grow, and a fainter stretch
+ *  after it shows what today's nearly cut cards would add. When they would finish the level, the gem swells
  *  and settles.
  *  `badge` puts the level on the ring (the skill page); Home leaves it to the hover. */
-/** How far the level is, for a ring of dots: the share lit, and the dimmer dots today's nearly cut gems would add. */
+/** How far the level is, for a ring: the share lit, and the fainter stretch today's nearly cut gems would add. */
 export function levelRing(k: Pick<Strength, "solid" | "ready_today" | "level" | "next_level_at">): { share: number; ghost: number; finishes: boolean } {
   const share = levelProgress(k).share;
   const span = Math.max(1, k.next_level_at - 5 * k.level ** 2);
   return { share, ghost: Math.min(1 - share, k.ready_today / span), finishes: k.ready_today > 0 && share + k.ready_today / span >= 1 };
 }
 
-/** `ring={false}` leaves the dots out where the skill's icon already wears them (the skill page, D370). */
+/** `ring={false}` leaves the ring out where the skill's icon already wears them (the skill page, D370). */
 export function GemRing({ k, size = 52, badge, ring = true }: { k: Pick<Strength, "solid" | "ready_today" | "level" | "next_level_at">; size?: number; badge?: boolean; ring?: boolean }) {
   const { share, ghost, finishes } = levelRing(k);
   return (

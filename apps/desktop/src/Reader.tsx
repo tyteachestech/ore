@@ -4539,7 +4539,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <Hint text={listen.playing ? "Pause" : "Play"} keys="play">
                 {/* Reading aloud is running: the lamp (D263), its ring following each word as it is spoken. */}
                 <button className={`ctl${listen.playing ? " lamp" : ""}`} aria-label={listen.playing ? "Pause" : "Play"} onClick={togglePause}>
-                  {listen.playing && <LampRing size={26} level={() => 0.35 + 0.65 * glow("listen")} />}
+                  {listen.playing && <LampRing level={() => 0.35 + 0.65 * glow("listen")} />}
                   {listen.playing ? <Pause size={15} weight="fill" /> : <Play size={15} weight="fill" />}
                 </button>
               </Hint>

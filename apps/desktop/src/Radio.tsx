@@ -1,52 +1,38 @@
 import * as Popover from "@radix-ui/react-popover";
-import { useRef, useState } from "react";
-import { bigScreen, CHANNEL_ICON, CHANNELS, clock, grid, paint, paintIcon, powerDown, text, textWidth, type ChannelId, type Grid } from "./ambience-art";
+import { useEffect, useRef, useState } from "react";
 import { channelName, level, toggle, useAmbience } from "./ambience";
+import { CHANNEL_ICON, CHANNELS, clock, type ChannelId } from "./channels";
 import { Hint } from "./Hint";
 import { Volume } from "./icons";
-import { AMBER, ring, useCanvas } from "./Lamp";
+import { LampRing } from "./Lamp";
 
 /* The ambience radio (D254): a round button at the bottom left, the mole's twin at the bottom right (D160). Off until
-   he picks a channel. While one plays, its icon glows amber in the button and a ring of dots breathes with the sound;
-   hovering shows the channel and how long it has played. A click opens the big screen over five pads, one per channel.
-   Desktop only. Motion stops when Reduce Motion is on, and nothing draws while the window is hidden. */
+   he picks a channel. While one plays, its icon is lit in the button inside a ring that breathes with the sound;
+   hovering says the channel and how long it has played. A click opens five pads, one per channel, under that same line.
+   Desktop only. */
 
-const now = () => performance.now() / 1000;
-
-const COLS = 59, ROWS = 22, S = 5;
-
-function Screen({ open }: { open: boolean }) {
-  const { playing, since, missing, loading } = useAmbience();
-  const g = useRef<Grid>(grid(COLS, ROWS));
-  // Moving to another channel is not switching off: it loads with the old picture held.
-  const on = playing ?? loading;
-  const off = useRef<{ from: Float32Array; at: number } | null>(null);
-  const held = useRef(new Float32Array(COLS * ROWS));
-  const was = useRef(on);
-  if (was.current !== on) {
-    // Switching off (not to another channel) plays the power-down from what was on screen.
-    off.current = was.current && !on ? { from: g.current.lit.slice(), at: now() } : null;
-    was.current = on;
-  }
-  const lastMissing = !playing && !loading && missing.length ? missing[missing.length - 1] : null;
-  const ref = useCanvas(open, COLS * S, ROWS * S, (ctx, t) => {
-    const s = g.current;
-    s.clear();
-    if (playing) bigScreen(s, playing, t, now() - since, level());
-    else if (loading) s.lit.set(held.current);
-    else if (off.current && powerDown(s, off.current.from, now() - off.current.at)) {}
-    else {
-      off.current = null;
-      if (lastMissing) { text(s, "NO FILE", 1, 1, 0.6); text(s, CHANNELS.find((c) => c.id === lastMissing)!.screen, 1, 10, 0.35); }
-      // Standby: one dot breathing in the corner says the radio is on hand, and off.
-      s.set(COLS - 2, ROWS - 2, 0.25 + 0.2 * Math.sin(t * 2.1));
-    }
-    if (playing) held.current.set(s.lit);
-    paint(ctx, s, S, AMBER);
-  });
-  const label = playing ? `${channelName(playing)} playing, ${clock(now() - since)}` : lastMissing ? `${channelName(lastMissing)} has no sound file` : "Nothing playing";
-  return <canvas ref={ref} className="radio-screen" style={{ width: COLS * S, height: ROWS * S }} role="img" aria-label={label} />;
+function Clock({ since }: { since: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return <span className="radio-clock">{clock(performance.now() / 1000 - since)}</span>;
 }
+
+/** What plays and for how long, or which channel has no sound file. */
+function Now() {
+  const { playing, since, loading, missing } = useAmbience();
+  const none = !playing && !loading ? missing.at(-1) : undefined;
+  return (
+    <div className="radio-now">
+      <span role="status">{playing ?? loading ? channelName((playing ?? loading)!) : none ? `${channelName(none)} has no sound file` : "Ambience"}</span>
+      {playing && <Clock since={since} />}
+    </div>
+  );
+}
+
+const Icon = ({ id, size }: { id: ChannelId; size: number }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><path d={CHANNEL_ICON[id]} fillRule="evenodd" /></svg>;
 
 function Pads() {
   const { playing, loading, missing } = useAmbience();
@@ -67,7 +53,7 @@ function Pads() {
               else if (e.key === "ArrowLeft") { e.preventDefault(); move(i - 1); }
             }}
           >
-            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d={CHANNEL_ICON[ch.id]} fillRule="evenodd" /></svg>
+            <Icon id={ch.id} size={24} />
           </button>
         </Hint>
       ))}
@@ -75,55 +61,21 @@ function Pads() {
   );
 }
 
-const ORB = 52;
-/** Idle, the button is a plain speaker: no canvas, so it costs nothing at launch. */
-function Orb({ playing }: { playing: ChannelId | null }) {
-  if (!playing) return <Volume className="radio-orb-art" />;
-  return <OrbPlaying playing={playing} />;
-}
-function OrbPlaying({ playing }: { playing: ChannelId }) {
-  const lv = useRef(0);
-  const ref = useCanvas(true, ORB, ORB, (ctx, t) => {
-    const c = ORB / 2;
-    lv.current += (level() - lv.current) * 0.2;
-    ctx.clearRect(0, 0, ORB, ORB);
-    paintIcon(ctx, playing, c, t, AMBER);
-    ring(ctx, c, 21, 24, lv.current, t);
-  });
-  return <canvas ref={ref} className="radio-orb-art" style={{ width: ORB, height: ORB }} aria-hidden="true" />;
-}
-
-/** The name and clock that slide out beside the button on hover while a channel plays. */
-function Tag({ playing, since }: { playing: ChannelId; since: number }) {
-  const ch = CHANNELS.find((c) => c.id === playing)!, cols = textWidth(ch.screen) + 3 + textWidth("00:00"), s = 2.4;
-  const g = useRef(grid(cols, 7));
-  const ref = useCanvas(true, cols * s, 7 * s, (ctx) => {
-    g.current.clear();
-    const x = text(g.current, ch.screen, 0, 0);
-    text(g.current, clock(now() - since), x + 2, 0, 0.45);
-    paint(ctx, g.current, s, AMBER, 0);
-  });
-  return <span className="radio-tag" aria-hidden="true"><canvas ref={ref} style={{ width: cols * s, height: 7 * s }} /></span>;
-}
-
 export function Radio({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { playing, since, loading } = useAmbience();
-  const [hover, setHover] = useState(false);
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
-      <Hint text="Ambience" keys="ambience" side="top">
+      <Hint text={playing ? <>{channelName(playing)} <Clock since={since} /></> : "Ambience"} keys="ambience" side="top">
         <Popover.Trigger asChild>
           <button
             className={`radio-orb${playing ? " playing" : ""}`}
             aria-label={playing ? `Ambience: ${channelName(playing)} playing` : "Ambience"}
-            onPointerEnter={() => setHover(true)}
-            onPointerLeave={() => setHover(false)}
           >
-            <Orb playing={playing ?? loading} />
+            {playing ?? loading ? <Icon id={(playing ?? loading)!} size={24} /> : <Volume />}
+            {playing && <LampRing level={level} />}
           </button>
         </Popover.Trigger>
       </Hint>
-      {playing && hover && !open && <Tag playing={playing} since={since} />}
       <Popover.Portal>
         <Popover.Content
           className="popover radio"
@@ -144,7 +96,7 @@ export function Radio({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
             if (n >= 1 && n <= CHANNELS.length && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); void toggle(CHANNELS[n - 1]!.id); }
           }}
         >
-          <Screen open={open} />
+          <Now />
           <Pads />
         </Popover.Content>
       </Popover.Portal>

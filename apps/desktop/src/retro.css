@@ -185,6 +185,8 @@
 
 /* Primary buttons: one flat ink-coloured button to a view, in the labels' face. */
 .pill-btn, .home .pill-btn.home-go, .empty-start .pill-btn.home-go, .review-pick .pill-btn.home-go, .quiz .pill-btn.quiz-go, .review .pill-btn.quiz-go { background: var(--paper); color: var(--ink); box-shadow: none; border-radius: 10px; font-family: var(--label); font-weight: 500; }
+/* Finish with nothing written: moving on without it is no better than writing it, so neither way out is the main one. */
+.quiz .pill-btn.quiz-go.quiet { background: var(--bg-hover); color: var(--text); }
 /* The focus ring is `paper` too, so inside a paper button it can't be seen: it sits outside, on the page (F189). */
 .pill-btn:focus-visible { outline-offset: 2px; }
 
@@ -461,8 +463,8 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 
 /* Review: one question on an open page, and a well to write in. */
 .review-bar.answer-bar { background: none; }
-.review-card :is(.quiz-answer-line, .quiz-answer), .review-card .field { border-color: transparent; background: var(--field); border-radius: 12px; }
-.review-card :is(.quiz-answer-line, .quiz-answer, .field):focus { border-color: transparent; box-shadow: 0 0 0 1px var(--hair), /* edge: focus */ 0 0 0 4px color-mix(in srgb, var(--text) 5%, transparent); }
+:is(.review-card, .quiz) :is(.quiz-answer-line, .quiz-answer, .quiz-leave), .review-card .field { border-color: transparent; background: var(--field); border-radius: 12px; }
+:is(.review-card, .quiz) :is(.quiz-answer-line, .quiz-answer, .quiz-leave, .field):focus { border-color: transparent; box-shadow: 0 0 0 1px var(--hair), /* edge: focus */ 0 0 0 4px color-mix(in srgb, var(--text) 5%, transparent); }
 :root:not(.phone) .review-card .quiz-answer-line { padding-inline: 16px; }
 .answer-row .quiz-sure { background: var(--bg-raised); border-radius: 12px; }
 

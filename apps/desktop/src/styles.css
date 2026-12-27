@@ -16,9 +16,7 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1); /* moments only */
   --mole-room: 84px; /* the tutor's mole and its margins (D160) */
-  --lamp: #ffb224; /* the mole's lamp (D238), lit on the ambience radio (D254) */
-  --lcd: #15110a; /* the radio's screen glass */
-  --lcd-edge: #2e2414;
+  --lamp: light-dark(#b45f00, #ffb224); /* something is running now: the radio, Listen (D254, D263) */
 
   /* Skill colors (skills.yaml `color`) */
   --seam: #ffb000; /* the gold rim of a won-back gem (D197, D236), the one colour a gem carries beside its skill's */
@@ -1249,10 +1247,10 @@ body.resizing iframe { pointer-events: none; }
 .listen-bar { display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 999px; background: var(--bg-raised); box-shadow: var(--float); }
 .listen-bar .ctl { height: 26px; min-width: 26px; border-radius: 999px; }
 .listen-bar .ctl.rate { border-color: transparent; }
-/* Reading aloud is running: the lamp (D263). The button's icon turns amber inside a ring of dots that follows each
+/* Reading aloud is running: the lamp (D263). The button's icon turns amber inside a ring that follows each
    word; paused, it is the plain grey control again. */
 .listen-bar .ctl.lamp, .listen-bar .ctl.lamp:hover:not(:disabled) { position: relative; color: var(--lamp); }
-.lamp-ring { position: absolute; inset: 0; margin: auto; pointer-events: none; }
+.lamp-ring { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--lamp); /* edge: running */ pointer-events: none; }
 .intent.remove, .intent.icon { flex: 0 0 26px; }
 @media (hover: hover) { .intent.icon:hover { color: var(--text); } }
 /* Look Up (D83): the dictionary entry in the popup's place, Books' definition card. */
@@ -1932,9 +1930,8 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .try-check { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 4px; border: 1.5px solid var(--muted); /* edge: check */ color: var(--apply-solid); }
 .try-check:hover { border-color: var(--apply-solid); /* edge: check */ background: var(--bg-hover); }
 .try-check:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
-.stone { flex: none; color: var(--apply-solid); }
-.stone { overflow: visible; }
-.stone[data-waiting] { color: var(--muted); opacity: 0.6; }
+.stone { flex: none; color: var(--apply-solid); --skill: currentColor; overflow: visible; }
+.stone[data-waiting] { opacity: 0.6; }
 /* A use strikes the stone (a moment, D185): it jolts back to size on the spring and throws four sparks. */
 .stone .struck { transform-box: fill-box; transform-origin: center; animation: stone-strike var(--t-moment) var(--ease-spring); }
 .stone .spark { opacity: 0; animation: stone-spark var(--t-moment) var(--ease-out); }
@@ -2193,6 +2190,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .phone .quiz { left: 8px; right: 8px; width: auto; }
 .quiz-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .quiz-steps { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.quiz-steps[hidden] { visibility: hidden; }
 .quiz-steps span { height: 6px; border-radius: 4px; background: var(--bg-active); }
 .quiz-steps span.now { background: color-mix(in srgb, var(--c-green) 45%, var(--bg-active)); }
 .quiz-steps span.done { background: var(--c-green); }
@@ -2224,7 +2222,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-grow { flex: 1; min-height: 16px; }
 .quiz-grow + .quiz-sub { margin-bottom: 12px; }
 /* Done and its like stay in sight at the panel's foot, over what is longer than it. */
-.quiz-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; position: sticky; bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; background: var(--bg-raised); }
+.quiz-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; position: sticky; bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; background: var(--bg-float); }
 /* With the keyboard up the room is the field's. */
 .phone .quiz:has(:is(input, textarea):focus) .quiz-foot { position: static; }
 .quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: var(--on-hue); }
@@ -2509,7 +2507,7 @@ button.home-plan:hover { color: var(--text); }
 .home-short:hover { background: var(--bg-hover); }
 .home-short:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .home-h { margin: 26px 0 10px; color: var(--faint); font-size: 12px; font-weight: 500; }
-.home-skill { display: flex; gap: 10px; background: var(--bg-card); text-align: left; color: var(--text); min-width: 0; }
+.home-skill { position: relative; display: flex; gap: 10px; background: var(--bg-card); text-align: left; color: var(--text); min-width: 0; }
 .home-skill:hover { background: var(--bg-hover); }
 /* The name is the tile's control; its focus ring is drawn on the whole tile (retro.css). */
 .home-open { text-align: left; }
@@ -2536,8 +2534,9 @@ button.home-plan:hover { color: var(--text); }
 .home-read { position: relative; }
 .home-read .more { position: absolute; width: 24px; height: 24px; border-radius: 6px; display: none; place-items: center; color: var(--faint); }
 .home-read .more { right: 12px; top: 50%; transform: translateY(-50%); }
-/* A tile keeps its ⋯'s room, so a long name never shifts when it shows. */
-.home-skill .more { flex: none; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); visibility: hidden; }
+/* A skill's ⋯ takes the place of its gems near cut while the pointer is on the row, so the name has the rest of the width. */
+.home-skill .more { position: absolute; right: 8px; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); visibility: hidden; }
+:root:not(.phone) .home-skill:is(:hover, :has(.more:is(:focus-visible, [aria-expanded="true"]))) .near-goal { visibility: hidden; }
 /* Hover reveals are the Mac's: on the phone a hover that shows or hides something turns the first tap into a hover (F54). */
 :root:not(.phone) .home-skill:hover .more, .home-skill .more:focus-visible, .home-skill .more[aria-expanded="true"] { visibility: visible; }
 .home-skill .more:hover, .home-skill .more[aria-expanded="true"] { color: var(--text); background: var(--bg-active); }
@@ -2847,16 +2846,15 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .says-about { margin: 6px 14px 0; font: 400 13px/1.4 var(--font); color: var(--faint); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .ahead .day-dot, .end-mole { transition: none; } }
 /* The mole's speech box (D245, `MoleSays`; its look D266, the Rive cart ending's box): a hairline
-   outline on the page's own ground, 6px corners, no fill and no tail, 10px more on the right for his block; the mono, typed out a letter at a time; his
-   block (D186) rides the last letter and blinks once the line is whole. The letters to come hold their place unseen. */
+   outline on the page's own ground, 6px corners, no fill and no tail, a little more on the right for his caret; the mono, typed out a letter at a time; his
+   caret (D186) rides the last letter and blinks once the line is whole. The letters to come hold their place unseen. */
 .says { position: relative; box-sizing: border-box; padding: 6px 20px 6px 10px; border: 1px solid transparent; background: var(--bg-raised); border-radius: 6px; background: var(--bg); text-align: left; }
 .says-line { margin: 0; font: 400 13px/1.5 var(--mono); letter-spacing: 0.01em; color: var(--text); overflow-wrap: anywhere; }
 .says-line:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 .says-rest { visibility: hidden; }
 .says-block { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: -0.12em; }
-.says-block::after { content: ""; position: absolute; left: 2px; top: 0; width: 0.55em; height: 100%; background: var(--text); }
-.says:not([data-typing]) .says-block::after { animation: block-blink 1s steps(1) infinite; }
-@media (prefers-reduced-motion: reduce) { .says:not([data-typing]) .says-block::after { animation: none; } }
+.says-block::after { position: absolute; left: 0; top: 0; height: 100%; }
+.says[data-typing] .says-block::after { animation: none; }
 .review-end .quiz-faint { margin: 10px 0 0; }
 /* Done stays in sight when the end screen runs longer than the window (three skill rows in a 1280×800 one): the
    foot holds to the window's foot and the rows scroll under it. The phone lays its own foot out below. */
@@ -4097,8 +4095,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-bubble:hover { background: var(--bg-hover); }
 .tutor-bubble:active { transform: scale(0.96); }
 .tutor-bubble:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* The ambience radio (D254): the mole's twin at the bottom left, its big screen an amber dot LCD (the mole's lamp
-   colour, D238) over five pads. The screen is a device, so it stays dark in every theme. */
+/* The ambience radio (D254): the mole's twin at the bottom left; it opens five pads under the line that says
+   what plays. */
 .radio-orb {
   position: fixed; left: 16px; bottom: 16px; z-index: 6;
   width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
@@ -4109,41 +4107,32 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .radio-orb:hover { background: var(--bg-hover); color: var(--muted); }
 .radio-orb:active { transform: scale(0.96); }
 .radio-orb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.radio-orb-art { display: block; fill: currentColor; }
-.radio-tag {
-  position: fixed; left: 78px; bottom: 29px; z-index: 6; padding: 5px 8px; border-radius: 8px; pointer-events: none;
-  background: var(--lcd); box-shadow: 0 0 0 1px var(--lcd-edge), var(--float); /* edge: device */ animation: radio-tag var(--t-2) var(--ease-out);
-}
-.radio-tag canvas { display: block; }
+.radio-orb svg { display: block; fill: currentColor; }
+.radio-orb.playing, .radio-orb.playing:hover { color: var(--lamp); }
+.radio-clock { font-variant-numeric: tabular-nums; color: var(--muted); }
 /* A source in a narrow window with the sidebar folded: the reading column starts at the window's edge, so the
    radio's corner is over the first letters of its lines (F450). There it sits small in the top bar, after Forward. */
 @media (max-width: 1040px) {
   :root:has(.app.collapsed .reader) .radio-orb { left: 170px; top: calc(var(--bar) - 1px); bottom: auto; transform: scale(0.5); transform-origin: 0 0; background: none; box-shadow: none; }
   :root:has(.app.collapsed .reader) .radio-orb:hover { background: var(--bg-hover); }
   .app.collapsed .reader-tools { gap: 3px; } /* room for it at the smallest window */
-  :root:has(.app.collapsed .reader) svg.radio-orb-art { transform: scale(2); } /* as big as Back and Forward beside it */
+  :root:has(.app.collapsed .reader) .radio-orb svg { transform: scale(2); } /* as big as Back and Forward beside it */
   :root:has(.app.collapsed .reader) .radio-orb:active { transform: scale(0.48); }
-  :root:has(.app.collapsed .reader) .radio-tag { left: 202px; top: calc(var(--bar) + 2px); bottom: auto; }
 }
-@keyframes radio-tag { from { opacity: 0; transform: translateX(-6px); } }
-.popover.radio { width: 320px; padding: 12px; }
-.radio-screen { display: block; width: 100% !important; height: auto !important; aspect-ratio: 295 / 110; border-radius: 8px; background: var(--lcd); box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--lcd-edge); /* edge: device */ }
-.radio-pads { display: flex; gap: 8px; margin-top: 10px; }
-.radio-pad {
-  position: relative; flex: 1; aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; color: var(--faint);
-  background: var(--bg-hover); box-shadow: 0 2px 0 var(--bg-side); transition: transform var(--t-1) var(--ease-out), color var(--t-2);
-}
+.popover.radio { width: 288px; padding: 12px; }
+.radio-now { display: flex; justify-content: space-between; gap: 8px; padding: 0 4px; font-size: 13px; font-weight: 500; line-height: 20px; }
+.radio-now .radio-clock { font-weight: 400; }
+.radio-pads { display: flex; gap: 6px; margin-top: 10px; }
+.radio-pad { flex: 1; aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; color: var(--muted); background: var(--bg-hover); transition: transform var(--t-1) var(--ease-out), color var(--t-2), background-color var(--t-2); }
 .radio-pad svg { fill: currentColor; }
-.radio-pad:hover { color: var(--muted); }
-.radio-pad:active { transform: translateY(2px) scale(0.96); box-shadow: none; }
+.radio-pad:hover { color: var(--text); }
+.radio-pad:active { transform: scale(0.96); }
 .radio-pad:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.radio-pad.on, .radio-pad.loading { color: var(--lamp); background: color-mix(in srgb, var(--lamp) 10%, var(--bg-hover)); }
-.radio-pad.on svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lamp) 60%, transparent)); }
-.radio-pad.on::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--lamp); }
-.radio-pad.loading svg { animation: radio-wait 1s steps(2) infinite; }
+.radio-pad.on, .radio-pad.loading { color: var(--lamp); background: color-mix(in srgb, var(--lamp) 14%, transparent); }
+.radio-pad.loading svg { animation: radio-wait 1.2s ease-in-out infinite; }
 @keyframes radio-wait { 50% { opacity: 0.4; } }
 .radio-pad.missing { color: color-mix(in srgb, var(--faint) 45%, transparent); }
-@media (prefers-reduced-motion: reduce) { .radio-tag, .radio-pad.loading svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .radio-pad.loading svg { animation: none; } }
 .app:has(.quiz) .tutor-bubble:not(.review *) { display: none; }
 /* The mole's marks: eye glints white, eyes black, and his two colours, the pink nose and the amber lamp. */
 .mole-glint { fill: var(--text); }
@@ -4247,16 +4236,12 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-perch { display: flex; align-items: flex-end; gap: 8px; margin-bottom: -6px; padding-left: 12px; }
 .tutor-mole { flex: none; }
 .tutor-mole .mole { display: block; }
-.tutor .working { gap: 0; }
-.tutor .working .matrix { display: none; }
-.tutor .ask-text.typing > p:last-child::after, .tutor .ask-text.typing > :is(ul, ol):last-child > li:last-child::after, .tutor .ask-text.typing .working::after, .tutor .ask-line:has(.field:placeholder-shown)::before { content: ""; display: inline-block; flex: none; width: 0.55em; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: var(--text); animation: block-blink 1s steps(1) infinite; }
-.tutor .ask-line:has(.field:placeholder-shown)::before { position: absolute; left: 11px; top: 10px; margin: 0; width: 8px; height: 16px; pointer-events: none; }
-.tutor .ask-line:has(.field:placeholder-shown:not(:focus))::before { background: var(--faint); animation: none; }
-.tutor .ask-input .field:placeholder-shown { padding-left: 28px; caret-color: transparent; }
-@keyframes block-blink { 50% { opacity: 0; } }
-/* While letters are being typed the block holds still, as a terminal's does; it blinks again when the words wait (D321). */
+/* The caret at the end of what he is still writing. */
+.tutor .ask-text.typing > p:last-child::after, .tutor .ask-text.typing > :is(ul, ol):last-child > li:last-child::after, .says-block::after { content: ""; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; border-radius: 999px; background: var(--text); animation: caret 1.1s ease-in-out infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+/* While letters arrive it holds still, as any text caret does; it blinks again when the words wait (D321). */
 .tutor .ask-text.typing.moving > p:last-child::after, .tutor .ask-text.typing.moving > :is(ul, ol):last-child > li:last-child::after { animation: none; }
-@media (prefers-reduced-motion: reduce) { .tutor .ask-text.typing ::after, .tutor .ask-line::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tutor .ask-text.typing ::after, .says-block::after { animation: none !important; } }
 .tutor-at { color: var(--accent); }
 /* The @ list (Claude's and ChatGPT's @): above the field, the same rows as every menu. */
 .tutor-mention { position: absolute; left: 12px; right: 12px; bottom: calc(100% - 4px); z-index: 7; max-height: 280px; overflow-y: auto; padding: 4px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--float); }
@@ -4741,9 +4726,10 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 
 /* The skill page on the Mac (D437): the note is the page. */
 .mac .skill-hero { display: grid; grid-template-columns: var(--cols); justify-content: center; align-items: start; gap: 0; padding: 22px 40px 28px; }
-.mac .skill-hero > .skill-badge { grid-column: 1; }
-.mac.solo .skill-hero > .skill-badge { justify-self: end; margin-right: 14px; }
-.mac .skill-main { grid-column: 3; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+/* The icon starts where the note under it does (D-new-quiet-look). */
+.mac .skill-hero > .skill-badge { grid-area: 1 / 1; }
+.mac.solo .skill-hero > .skill-badge { grid-column: 2; }
+.mac .skill-main { grid-column: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .mac .skill-bar > .icon-btn:last-child { margin-right: -6px; }
 .mac .skill-bar .view-menu { flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
 .mac .skill-bar .view-menu:hover { background: var(--bg-hover); color: var(--text); }
@@ -4767,8 +4753,8 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-col.side.skill-rail-lists .question-quote { padding-left: 9px; padding-right: 12px; }
 .mac .skill-col.side.skill-rail-lists .question:has(.q-lead) .question-quote { padding-right: 32px; }
 .mac .skill-goal > span { display: inline; white-space: normal; text-wrap: pretty; }
-.skill-page.mac.solo { --cols: minmax(78px, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
-.mac .skill-hero > .skill-head-main { grid-column: 3 / -1; min-width: 0; display: flex; align-items: flex-start; gap: 24px; }
+.skill-page.mac.solo { --cols: minmax(0, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
+.mac .skill-hero > .skill-head-main { grid-area: 1 / 1 / auto / -1; margin-left: 78px; min-width: 0; display: flex; align-items: flex-start; gap: 24px; }
 .mac.solo .skill-hero > .skill-head-main { grid-column: 2; }
 .mac .skill-head-main > .skill-title { flex: 1 1 0; min-width: 0; }
 .mac.solo .skill-main { width: 100%; grid-column: 2; max-width: none; }
@@ -4783,11 +4769,11 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-goal:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .mac .skill-goal-row .pill-btn { vertical-align: 1px; }
 .mac .skill-col.note-page .note-editor :is(h1, h2, h3) { scroll-margin-top: 0; }
-.skill-page.mac { --note: 640px; --cols: 64px 14px minmax(0, var(--note)) var(--gut) var(--rail); --rail: clamp(240px, calc(23vw - 32px), 300px); --gut: clamp(40px, calc(9vw - 60px), 72px); }
+.skill-page.mac { --note: 640px; --cols: minmax(0, var(--note)) var(--gut) var(--rail); --rail: clamp(240px, calc(23vw - 32px), 300px); --gut: clamp(40px, calc(9vw - 60px), 72px); }
 .mac .skill-bar { flex: none; display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 5; box-sizing: border-box; margin-top: -6px; padding-top: 6px; height: 48px; padding-bottom: 10px; margin-bottom: -10px; }
 .mac .skill-main > .skill-col { overflow-y: auto; padding-bottom: var(--mole-room); flex: none; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-top: 26px; min-height: var(--col-min, 0px); }
 .mac .skill-main > .skill-col.skill-sources { padding-top: 22px; }
-.mac .skill-rail { grid-column: 5; min-height: 0; display: flex; flex-direction: column; position: sticky; top: 6px; align-self: start; height: var(--rail-h, 400px); margin-top: -2px; }
+.mac .skill-rail { grid-column: 3; min-height: 0; display: flex; flex-direction: column; position: sticky; top: 6px; align-self: start; height: var(--rail-h, 400px); margin-top: -2px; }
 .mac.solo .skill-rail { position: fixed; z-index: 60; top: 44px; right: 12px; width: 340px; border-radius: 12px; background: var(--bg-float); box-shadow: var(--float); padding: 12px 16px 12px 12px; height: auto; bottom: auto; max-height: calc(100vh - 56px); }
 .mac .skill-goal { flex: 0 1 auto; align-items: flex-start; display: inline; padding: 3px 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-left: 0; cursor: default; }
 .mac .skill-rail .q-check { translate: 3px -3px; }
@@ -4817,7 +4803,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac.solo .skill-rail .skill-rail-lists:last-child { padding-bottom: 0; }
 .mac .skill-rail .skill-rail-lists { gap: 20px; padding-inline: 16px; margin-inline: -16px; flex: 0 1 auto; min-height: 120px; padding-bottom: 0; -webkit-mask-image: none; mask-image: none; overscroll-behavior: auto; }
 @media (max-width: 880px) {
-  .skill-page.mac.solo { --cols: minmax(78px, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
   .mac .skill-bar:has(.head-search) .skill-tabs { display: none; }
   .mac .skill-bar:has(.head-search) .head-search { flex: 1; }
   .mac .skill-bar:has(.head-search) .fold-fill { display: none; }
@@ -5014,7 +4999,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .part-compare li + li { margin-top: 6px; }
 .part-compare li.left-out { border-radius: 4px; background: color-mix(in srgb, var(--skill, var(--accent)) 26%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--skill, var(--accent)) 26%, transparent); }
 .part-recall .part-verdict { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
-.mac .skill-main.recall-main { grid-column: 3 / -1; }
+.mac .skill-main.recall-main { grid-column: 1 / -1; }
 .mac.solo .skill-main.recall-main { grid-column: 2; }
 .part-acts .btn.ghost { background: none; color: var(--muted); }
 .part-acts .btn.ghost:hover { background: var(--bg-hover); color: var(--text); }

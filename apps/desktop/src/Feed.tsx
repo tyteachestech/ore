@@ -535,7 +535,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   return (
     <>
       <div className="list-bar">
-        <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} onPick={() => listRef.current && focusQuietly(listRef.current)} check={checking ? undefined : () => void check()} />
+        {(!!feeds.length || view === "later" || data?.posts.some((p) => p.later)) && <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} onPick={() => listRef.current && focusQuietly(listRef.current)} check={checking ? undefined : () => void check()} />}
         {checking && !!shown.length && <Working label="Checking…" />}
       </div>
       {checkError && (

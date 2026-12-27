@@ -511,7 +511,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
               </button>
             )}
             <Hint text={recall.trim() ? "Save to your source note and continue" : "Skip the recall"} keys="finish" side="top">
-              <button className="pill-btn quiz-go" onClick={primary} disabled={busy}>
+              <button className={`pill-btn quiz-go${recall.trim() ? "" : " quiet"}`} onClick={primary} disabled={busy}>
                 {saving ? <Working label={leave.trim() ? "Leaving that out…" : scoped && finding ? "Finding the key points…" : "Saving…"} /> : recall.trim() ? "Continue" : n ? "Skip to questions" : "Skip"}
               </button>
             </Hint>
@@ -780,7 +780,8 @@ function QuizPanel({ segments, onClose, panelRef, children }: { segments: string
   return (
     <section className="quiz" aria-label="Quiz" ref={panelRef} tabIndex={-1}>
       <div className="quiz-head">
-        <div className="quiz-steps" role="img" aria-label={stepLabel(segments)}>
+        {/* One step has no way to go: only the close button stands there. */}
+        <div className="quiz-steps" role="img" aria-label={stepLabel(segments)} hidden={segments.length < 2}>
           {segments.map((s, i) => (
             <span key={i} className={s} />
           ))}

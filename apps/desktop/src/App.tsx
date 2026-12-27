@@ -31,7 +31,7 @@ import { useGlide } from "./glide";
 import { lift } from "./carry";
 import { morph } from "./morph";
 import { FullText } from "./full-text";
-import { CHANNELS } from "./ambience-art";
+import { CHANNELS } from "./channels";
 import { stop as stopAmbience, toggle as playAmbience, ambienceState } from "./ambience";
 import { Reader, type PracticeRef } from "./Reader";
 import { settleNote, setSidebarShown, useSideWidth, type SideTab } from "./Notes";
