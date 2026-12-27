@@ -134,13 +134,35 @@ journey("review: a session's end places what came back on the days ahead, then t
   await back();
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Set back whatever happens, or every journey after a failure here would run with Reduce Motion on.
+  // A day most of the session comes back on, and a skill with no colour and a longer name that cut nine gems.
+  const path = /\/ore$/, skill = "self-regulation-motivation", name = "Self-Regulation & Motivation";
+  await page.route(path, async (route) => {
+    const args = route.request().postDataJSON().args as string[];
+    if (args[0] !== "session" || args[1] !== "end") return route.fallback();
+    const response = await route.fetch(), ended = await response.json();
+    const due = new Date(Date.now() + 15 * 86_400_000).toISOString();
+    await route.fulfill({ response, json: { ...ended, ahead: Array(13).fill({ due, skill }), cut: Array(9).fill(skill), grades: [], polished: [] } });
+  });
   try {
     await finish();
+    // Month rehearsal, maker M13, M14 and M29.
+    const drawn = await page.evaluate(() => {
+      const row = document.querySelector<HTMLElement>(".end-won li")!, title = row.querySelector(".end-won-name")!;
+      row.parentElement!.style.width = "342px"; // the iPhone's
+      const green = getComputedStyle(document.querySelector(".review")!).getPropertyValue("--skill").trim();
+      return {
+        name: title.textContent, cut: title.scrollWidth > title.clientWidth,
+        places: new Set([...document.querySelectorAll(".ahead .day-dot")].map((d) => d.getAttribute("cy"))).size,
+        green: [".ahead .day-dot", ".end-won li", ".end-won .skill-icon", ".end-won .gem"].filter((q) => getComputedStyle(document.querySelector(q)!).getPropertyValue("--skill").trim() === green),
+      };
+    });
+    if (drawn.name !== name || drawn.cut || drawn.places !== 13 || drawn.green.length) throw new Error(`the end of a big session in a skill without a colour: ${JSON.stringify(drawn)}`);
     const still = await look();
     if (still.waits || !still.dots) throw new Error(`Reduce Motion: ${JSON.stringify(still)}`);
     // The ring lights a frame after the screen is up (Ring.tsx), and a second session only adds minutes (F2395).
     await until("the ring is lit at least as far", async () => (await look()).lit <= after.lit);
   } finally {
+    await page.unroute(path);
     await page.emulateMedia({ reducedMotion: null });
   }
   await back();

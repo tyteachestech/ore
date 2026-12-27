@@ -2848,11 +2848,13 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .ahead .day-dot { opacity: 0; transform: translateY(-16px); transition: opacity var(--t-3) var(--ease-out) var(--after), transform var(--t-4) var(--ease-out) var(--after); }
 .ahead[data-go] .day-dot { opacity: 1; transform: none; }
 /* What became solid, a row for each skill: its gems are cut where they stand. */
+/* Review's own green is not a skill's: one without a colour is as grey here as on Home. */
+:is(.review, .review-pick) :is(.skill-icon, .pick-gems, .review-memory, .review-moment, .ahead .day-dot, .end-won li):not([data-color]) { --skill: initial; }
 .end-won { list-style: none; display: grid; gap: 4px; margin: 24px 0 0; padding: 0; }
-.end-won li { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
-.end-won-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.end-won li { display: flex; flex-wrap: wrap; /* its gems go under a name that needs the row */ align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
+.end-won-name { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .end-won-level { flex: none; color: color-mix(in srgb, var(--skill, var(--text)) var(--word), var(--text)); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.end-won-gems { flex: none; display: flex; align-items: center; gap: 4px; }
+.end-won-gems { flex: none; margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .end-won .end-won-more { min-height: 0; margin-top: 4px; color: var(--muted); font-size: 13px; }
 .end-won-gems > span { display: grid; }
 .end-won-gems b { margin-left: 4px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
