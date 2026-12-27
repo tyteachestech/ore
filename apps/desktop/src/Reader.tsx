@@ -5048,7 +5048,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                       <button className="pill-btn small" onClick={() => void endBlock(true)}>Done</button>
                     </Hint>
                     <Hint text={<>Back to the source <kbd>Esc</kbd></>}>
-                      <button className="quiz-ghost" onClick={() => void endBlock(false)}>Back to the source</button>
+                      <button className="quiz-ghost" onClick={() => (void endBlock(false), PHONE && p.onCloseSide())}>Back to the source</button>
                     </Hint>
                   </div>
                 )}

@@ -1530,6 +1530,11 @@ journey("phone: a chapter's recall is saved with a calm word that feedback comes
     await tap(page, page.locator(".phone-back:visible").first());
     await tap(page, page.getByRole("button", { name: /Recall this chapter/ }).first());
     await page.locator(".note-editor .ghost").first().waitFor();
+    // Back to the source is the book again, not the note without its prompts.
+    await tap(page, page.getByRole("button", { name: "Back to the source" }));
+    await until("Back to the source shows the source", async () => (await page.locator(".reader.noting").count()) === 0, 3000);
+    await tap(page, page.getByRole("button", { name: /Recall this chapter/ }).first());
+    await page.locator(".note-editor .ghost").first().waitFor();
     await page.keyboard.type("Recall beats rereading.");
     await tap(page, page.getByRole("button", { name: "Done", exact: true }));
     await said.getByText("Your recall is saved. Feedback comes when you open this on your Mac.").waitFor();
