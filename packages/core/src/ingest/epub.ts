@@ -6,7 +6,7 @@ import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { authorList, cleanDate, cleanTitle } from "./check.ts";
 import { BACK_START, FRONT_END, backPages, frontPages, pageKind, type PageFacts } from "./front-matter.ts";
-import { BLOCK, headingPlaces, joinHeads, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
+import { BLOCK, headingPlaces, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
 import { drawnMath, picturedMath } from "./mathml.ts";
 
 export interface EpubDoc {
@@ -368,6 +368,27 @@ function linkPlaces(docs: Map<string, Document>): string[] {
   return heads;
 }
 
+/** Lines a book ends one by one with `<br>` (Project Gutenberg's): a table typed with bars, dots and spaces is set in
+ *  letters of one width, or its columns ran together; a line set in from the edge (an outline's levels, a verse) keeps its
+ *  indent, as spaces the page shows. */
+function typedLines(page: Document) {
+  for (const p of Array.from(page.querySelectorAll("p"))) {
+    if (p.querySelectorAll("br").length < 2 || p.querySelector("img, svg, math")) continue;
+    const lines = Array.from(p.childNodes, (n) => (n.nodeName.toUpperCase() === "BR" ? "\u0001" : n.textContent!)).join("").split("\u0001").map((l) => l.replace(/^\n+|\s+$/g, "")).filter(Boolean);
+    const typed = lines.filter((l) => /\|| {3,}\S|\. \. \./.test(l.trim())).length;
+    if (typed > 1 && typed * 3 > lines.length) {
+      const pre = page.createElement("pre");
+      pre.textContent = lines.join("\n");
+      p.replaceWith(pre);
+      continue;
+    }
+    for (const span of p.querySelectorAll('span[style*="margin-left"]')) {
+      const em = Number(span.getAttribute("style")!.match(/margin-left:\s*([\d.]+)em/)?.[1]);
+      if (em > 0 && em < 20) span.prepend("\u2003".repeat(Math.ceil(em)));
+    }
+  }
+}
+
 /** A book that sets its chapter titles as styled paragraphs (`<p class="ct">Book 10</p>`), not headings,
  *  came in with no outline at all: 29 of 184 books in Tyler's library (corpus run 2026-11-28). The book's own
  *  table of contents names each title and where it is, so the line there that says that title becomes a
@@ -516,6 +537,8 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   for (const page of docs.values()) {
     picturedMath(page);
     joinHeads(page);
+    letteredLists(page);
+    typedLines(page);
   }
   // Project Gutenberg's licence, before the book and after it, is not the book (F2295: The
   // Elements of Style came in with 3,000 words of it). Its EPUBs mark both parts `pg-boilerplate`.
