@@ -131,6 +131,9 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
   if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
   if (/\]\(<?http:\/\//.test(body)) body = (await import("./markdown.ts")).unlinkFileNames(body);
   const title = one(data.title)?.trim() || email?.title || titleFromMarkdown(body, fallback);
+  // A logo and badges over the heading that is the title go under it too.
+  const over = body.match(new RegExp(`^((?:${PICTURE.source}|[\\s-])+)(# .+)\\n`, "i"));
+  if (over?.[2] === `# ${title}`) body = `${over[2]}\n\n${over[1]!.trim()}\n${body.slice(over[0].length)}`;
   // A logo in the heading goes under it: the reader leaves out a first heading that is the title, not one with more in it.
   if (body.startsWith(`# ${title} `)) body = body.replace(new RegExp(`^(# .*?)[ \\t]+((?:${PICTURE.source})[ \\t]*)\\n`, "i"), (all, head: string, logo: string) => (head === `# ${title}` ? `${head}\n\n${logo}\n` : all));
   return {

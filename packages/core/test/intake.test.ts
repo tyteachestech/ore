@@ -2887,6 +2887,9 @@ describe("import coverage: awkward files", () => {
     const logo = await addSource(await tempLibrary(), put("logo.md", '# Vega-Kiln <a href="https://kiln.example/"><img align="right" src="https://kiln.example/logo.png" height="50"></img></a>\n\nA library for charts.\n'));
     expect(logo.meta.title).toBe("Vega-Kiln");
     expect(logo.body).toStartWith("# Vega-Kiln\n\n[![](https://kiln.example/logo.png)](https://kiln.example/)\n\nA library");
+    // One whose logo and a line stand over the heading, as pandas's do (coder M25).
+    const over = await addSource(await tempLibrary(), put("over.md", '<picture align="center">\n  <source srcset="https://kiln.example/dark.svg">\n  <img alt="Kiln Logo" src="https://kiln.example/logo.png">\n</picture>\n\n-----------------\n\n# kiln: Tables for Potters\n\nA library for tables.\n'));
+    expect(over.body).toStartWith("# kiln: Tables for Potters\n\n![Kiln Logo](https://kiln.example/logo.png)\n\n-----------------\n\nA library");
   });
 
   // Project Gutenberg's Frankenstein came in as 78,000 words with no headings, licence and all (F1367).
