@@ -22,7 +22,7 @@ export function prose(md: string): ReactNode[] | null {
  *  says its own: Arabic and Hebrew read right to left, list numbers on the right, beside English ones (Codex sweep 4). */
 const AUTO_DIR = new Set(["p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th"]);
 type HastNode = { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: HastNode[] };
-const textOf = (n: HastNode): string => n.value ?? n.children?.map(textOf).join("") ?? "";
+export const textOf = (n: HastNode): string => n.value ?? n.children?.map(textOf).join("") ?? "";
 /** A cell that holds one number, "(3.09E-04)" or "2020-2025": kept on one line, or it breaks at its minus sign. */
 const NUMBER = /^[([<>≤≥~±+−-]*\d\S{0,15}$/;
 export const rehypeAutoDir = () => (tree: HastNode) => {

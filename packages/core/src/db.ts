@@ -187,8 +187,13 @@ function around(body: string, word: string): string | undefined {
   if (at < 0) return undefined;
   const from = Math.max(0, at - 30);
   const to = Math.min(body.length, at + word.length + 30);
-  return `${from ? "…" : ""}${body.slice(from, at)}[${word}]${body.slice(at + word.length, to)}${to < body.length ? "…" : ""}`.replace(/\s+/g, " ");
+  return `${from ? "…" : ""}${body.slice(from, at)}[${word}]${body.slice(at + word.length, to)}${to < body.length ? "…" : ""}`.replace(SPACES, oneSpace);
 }
+
+/** Runs of space as one, a line break kept as one: a mark that opens a line ("## ") is Markdown only there, and the app
+ *  takes it out of what it shows. FTS5's own snippets keep the breaks too. */
+const SPACES = /\s+/g;
+const oneSpace = (gap: string) => (gap.includes("\n") ? "\n" : " ");
 
 /** Longer than this, a row's snippet is cut here instead of by FTS5, whose snippet() reads the whole row around every
  *  match: ⌘K took 31 s over a 6 MB book and 0.6 s over a 6-hour transcript (F926). */
@@ -208,13 +213,15 @@ export function snippetIn(body: string, terms: string[]): string {
   const m = word.exec(folded);
   if (!m) return "";
   const from = Math.max(0, m.index - 120), to = Math.min(body.length, m.index + 300);
-  const head = body.slice(from, m.index).split(/\s+/);
-  const tail = body.slice(m.index, to).split(/\s+/).filter(Boolean);
+  // A word keeps the line break before it, if there was one.
+  const cut = (s: string) => s.replace(SPACES, oneSpace).split(/ |(?=\n)/);
+  const head = cut(body.slice(from, m.index));
+  const tail = cut(body.slice(m.index, to)).filter((w) => w.trim());
   // The first word of a cut is likely half a word; the last piece of `head` is what sits right before the match ("(").
-  const before = head.slice(from ? 1 : 0, -1).filter(Boolean);
+  const before = head.slice(from ? 1 : 0, -1).filter((w) => w.trim());
   const pre = before.slice(-4);
   const post = tail.slice(0, 12 - pre.length);
-  const text = [...pre, head.at(-1)! + post[0]!, ...post.slice(1)].join(" ");
+  const text = [...pre, head.at(-1)! + post[0]!, ...post.slice(1)].join(" ").replaceAll(" \n", "\n").trimStart();
   const fit = fold(text);
   word.lastIndex = 0; // matchAll starts where the exec above left it
   let marked = "", at = 0;

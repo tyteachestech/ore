@@ -432,7 +432,17 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   useEffect(() => s.aside(paused), [s, paused]);
   useEffect(() => {
     if (paused) return;
-    if (card && phase === "answer") (PHONE ? root.current : card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });
+    if (card && phase === "answer") {
+      const at = PHONE ? root.current : card.kind === "prompt" ? field.current : line.current;
+      at?.focus({ preventScroll: true });
+      // Under a question as tall as the window the box he types in opened half under the bar at the foot. It comes up
+      // as far as the question's first line, which he reads first, leaves it.
+      if (!PHONE) {
+        const q = root.current?.querySelector(".review-q"), body = at?.closest(".review-body");
+        at?.scrollIntoView({ block: "nearest" });
+        if (q && body && q.getBoundingClientRect().top < body.getBoundingClientRect().top) q.scrollIntoView({ block: "start" });
+      }
+    }
     if (phase === "checked") root.current?.focus({ preventScroll: true });
   }, [card, phase, paused]);
 
@@ -1280,7 +1290,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 )}
                 {sureMiss && <p className="quiz-sure-miss">You were sure about this one. Worth a careful look.</p>}
                 {passage && (
-                  <figure className="review-passage" data-bare={passageRepeats || undefined}>
+                  <figure className="review-passage" data-bare={passageRepeats || !passage.quotes.length || undefined}>
                     {passageRepeats ? null : passage.quotes.length > 1 ? (
                       <div className="review-quotes">
                         <Hint text="Previous passage" keys="passage-prev" side="top">
@@ -1595,6 +1605,13 @@ function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["the
     </section>
   );
 }
+
+/** "All caught up · today counts": where it takes two lines (the iPhone), the dot between them is not shown. */
+const EndTitle = ({ title }: { title: string }) => (
+  <span className="end-title">
+    {title.split(" · ").map((part, i) => <span key={part}>{i > 0 && <span className="dot"> · </span>}{part}</span>)}
+  </span>
+);
 
 /** The end of a session (D62): the ring fills by this session's minutes and bursts if it closed
  *  just now, a skill that went up a level says so, and the count is of memories kept, never a score. */
@@ -1976,7 +1993,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
             </div>
             {!spotlight && (
               <div className="end-summary">
-                <h2>{s.then_now ? "Then and now" : short || closed ? title : "Session complete"}</h2>
+                <h2>{s.then_now ? "Then and now" : short ? <EndTitle title={title} /> : closed ? title : "Session complete"}</h2>
                 <p>{s.reviews} {s.reviews === 1 ? "answer" : "answers"}{cutN > 0 && ` · ${cutN} ${cutN === 1 ? "gem" : "gems"}`}</p>
               </div>
             )}

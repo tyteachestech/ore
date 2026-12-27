@@ -7,7 +7,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { prose, rehypeAutoDir } from "./prose";
+import { prose, rehypeAutoDir, textOf } from "./prose";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeMath, remarkPlugins, spoken } from "./math-md";
 import { withImages } from "./md-images";
@@ -33,6 +33,7 @@ import { Thumb, thumbSrc } from "./Thumb";
 import { useNowPlaying } from "./now-playing";
 import { SkillIcon } from "./IconPicker";
 import { inTextField, is, isLoose, label, useKeymap } from "./keys";
+import { more } from "./more";
 import { wayBack } from "./way-back";
 import { Comeback } from "./Comeback";
 import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
@@ -45,7 +46,7 @@ import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, 
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
 import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
-import { askFirst, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { askFirst, closesOnly, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
 import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
 import { headingAt, sourceHeadings } from "./source-headings";
@@ -73,7 +74,7 @@ import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from ".
 import { clock, MAX_RATE, MIN_RATE, Speed, useAudio, useYouTube, VideoPlayer, type Parts, type Player } from "./Video";
 import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
-import { errorText, focusQuietly, kept, load, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
+import { errorText, focusQuietly, inQuotes, kept, load, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
 import { marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
@@ -167,6 +168,8 @@ const components: Components = {
   },
   table: ({ children }) => <DocTable>{children}</DocTable>,
   th: ({ children, style }) => <ColumnHead style={style}>{children}</ColumnHead>,
+  // A cell that holds a sentence keeps a width it can be read at (styles.css, .words).
+  td: ({ node, className, ...rest }) => <td {...rest} className={node && textOf(node).length > 30 ? "words" : className} />,
   // A run of notes (`rehypeNotes`) folds under one row. Any other section is GFM's own "Footnotes", for a note set
   // inside a quote or a list, and stays as it is.
   section: ({ node: _, className, children, ...rest }) => (className === "note-run" ? <Folded name="Notes" notes>{children}</Folded> : <section className={className} {...rest}>{children}</section>),
@@ -545,6 +548,12 @@ function ColumnHead({ children, style }: { children?: ReactNode; style?: CSSProp
       )}
     </th>
   );
+}
+
+/** The author's hint: a list of names cut at the end of its line is read whole here. */
+function EditAuthor({ name, of }: { name: string; of: RefObject<HTMLElement | null> }) {
+  const cut = !!of.current && of.current.scrollWidth > of.current.clientWidth;
+  return cut ? <span className="hint-who"><span>{name}</span><span>Edit author</span></span> : <>Edit author</>;
 }
 
 /** A notebook cell's output (D199): folded until he has guessed it, the same step as a prequestion (D18).
@@ -1033,7 +1042,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const authorRef = useRef<HTMLButtonElement>(null);
   const askedRename = useRef(p.renameSource);
   useEffect(() => {
-    if (p.renameSource !== askedRename.current) setRenaming(true);
+    if (p.renameSource !== askedRename.current) editHead(setRenaming);
     askedRename.current = p.renameSource;
   }, [p.renameSource]);
   const keys = useKeymap();
@@ -1072,7 +1081,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         p.onChanged();
       };
       const redo = async () => { await replay(true); markKept(); };
-      p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "made", undo, redo);
+      p.notify(`Kept ${inQuotes(doc?.title ?? "this post")} as a source`, "made", undo, redo);
     }, (e) => p.notify(errorText(e), "error"));
   };
   // D34.4: the finish step hides the text, highlights, notes and the source note.
@@ -2420,7 +2429,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** The popup's centre across the page, kept inside it. */
   function leftFor(x: number, box: DOMRect) {
-    const half = 230; // half the widest popup (a long note's, .popup.wide), plus room
+    // Half the widest popup (a long note's, .popup.wide), plus room; on a page narrower than that, its middle,
+    // where a popup is as wide as the page lets it be (styles.css, .popup).
+    const half = Math.min(230, box.width / 2);
     // The phone page starts at x=0 and carries the popup as it slides back from the note.
     // Subtracting its moving left edge here leaves the popup off screen when the slide ends.
     return PHONE ? innerWidth / 2 : Math.min(Math.max(x - box.left, half), box.width - half);
@@ -3266,7 +3277,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       }
       if (doc && !popup && !inField && !inNote && (is(e, "rename") || is(e, "archive") || (is(e, "pin") && !doc.archived_at))) {
         e.preventDefault();
-        if (is(e, "rename")) setRenaming(true);
+        if (is(e, "rename")) editHead(setRenaming);
         else if (is(e, "pin")) pinRef.current();
         else p.onArchive(doc);
         return;
@@ -3695,6 +3706,44 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     origin.current = null;
     setBackTo(null);
     publishPlaces();
+    el.focus({ preventScroll: true });
+  };
+  // Rename and Edit author from the menu or a key, down the page: their field is in the head, so the head comes into
+  // view (it opened off the screen with the whole title selected, and the next key replaced it unseen). Esc or Enter
+  // goes back to where he was; a click away leaves him where he clicked, with the chip to go back.
+  const headFrom = useRef<{ place: ReturnType<typeof placeHeld>; trip: boolean; looking: boolean; early: typeof earlyFrom.current } | null>(null);
+  const editHead = (set: (on: boolean) => void) => {
+    const el = scrollRef.current, text = docEl.current ?? drawing.current;
+    if (el && text && el.scrollTop > 0) {
+      headFrom.current = { place: placeHeld(el, text), trip: way.current.going, looking: way.current.looking, early: earlyFrom.current };
+      if (!docEl.current) earlyFrom.current = { was: earlyFrom.current?.was ?? headFrom.current.place, look: true }; // as markPlace
+      leave(true);
+      el.scrollTop = 0;
+    }
+    set(true);
+  };
+  // Under a title of many lines in a narrow pane the author's field is still out of view: to the middle, clear of the chip.
+  useLayoutEffect(() => {
+    const el = scrollRef.current, field = el?.querySelector(".title-edit, .author-edit");
+    if (!el || !field) return;
+    const f = field.getBoundingClientRect(), pane = el.getBoundingClientRect();
+    if (f.top < pane.top || f.bottom > pane.bottom) el.scrollTop += (f.top + f.bottom - pane.top - pane.bottom) / 2;
+  }, [renaming, authoring]);
+  const closeHead = (set: (on: boolean) => void, byKey: boolean) => {
+    const from = headFrom.current, el = scrollRef.current;
+    headFrom.current = null;
+    if (!from || !byKey || !el) return set(false);
+    flushSync(() => set(false)); // the title is back at its own height before his place under it is found
+    from.place.put();
+    if (!docEl.current) earlyFrom.current = from.early;
+    if (from.trip) {
+      way.current.resume(from.looking);
+      wayPut();
+    } else {
+      way.current.take(el.scrollTop, performance.now());
+      origin.current = null;
+      setBackTo(null);
+    }
     el.focus({ preventScroll: true });
   };
   // Not on the iPhone, whose AI runs on the Mac for now: Remind me could only fail there. Not over Back to current.
@@ -4169,7 +4218,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     p.notify(`Reimporting “${d.title}”…`, "progress");
     try {
       const r = await ore<{ changed: boolean; removed: unknown[]; unplaced?: unknown[]; step?: string }>("reimport", d.id);
-      if (!r.changed) return p.notify(`“${d.title}” is already up to date`);
+      if (!r.changed) return p.notify(`${inQuotes(d.title)} is already up to date`);
       const lost = lostText(r);
       reimported(d.id, lost ? `Reimported. ${lost}` : "Reimported with the latest text", r.step);
     } catch (e) {
@@ -4207,7 +4256,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const step = (flag: string) => () => ore("audiobook", d.id, flag).then(() => audiobookChanged(d.id));
       // Ended in its own toast, in place of the wait: Show opens the book again from wherever he went meanwhile.
       const show = () => p.onOpenLink({ kind: "item", id: d.id });
-      if (await addAudiobook(d.id, paths, progress)) p.notify(`“${d.title}” plays with its audiobook`, "info", replacing ? undefined : step("--remove"), replacing ? undefined : step("--restore"), show, false, AUDIOBOOK_SLOT);
+      if (await addAudiobook(d.id, paths, progress)) p.notify(`${inQuotes(d.title)} plays with its audiobook`, "info", replacing ? undefined : step("--remove"), replacing ? undefined : step("--restore"), show, false, AUDIOBOOK_SLOT);
     } catch (e) {
       p.notify(errorText(e), "error", undefined, undefined, undefined, false, AUDIOBOOK_SLOT);
     }
@@ -4272,8 +4321,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     ? []
     : [
         ...(doc.preview ? [{ id: "keep", label: "Keep as source", run: keepPost }] : []),
-        { id: "rename", label: "Rename…", hint: label(keys.rename), run: () => setRenaming(true) },
-        { id: "author", label: doc.author ? "Edit author…" : "Add author…", run: () => setAuthoring(true) },
+        { id: "rename", label: "Rename…", hint: label(keys.rename), run: () => editHead(setRenaming) },
+        { id: "author", label: doc.author ? "Edit author…" : "Add author…", run: () => editHead(setAuthoring) },
         ...(doc.archived_at ? [] : [{ id: "pin", label: doc.pinned_at ? "Unpin" : "Pin to top", hint: label(keys.pin), run: pin }]),
         ...group([
         ...(doc.status === "done"
@@ -4643,7 +4692,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             {doc.thumbnail && (doc.type === "pdf" || doc.type === "epub" || (!doc.transcript && !!doc.owed?.length)) && <Thumb item={doc} className="doc-thumb" />}
             {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} />}
             {renaming ? (
-              <TitleField className="title-edit" value={doc.title} onSave={(t) => sourceList.retitle(doc.id, doc.title, t)} onClose={() => setRenaming(false)} />
+              <TitleField className="title-edit" value={doc.title} onSave={(t) => sourceList.retitle(doc.id, doc.title, t)} onClose={(byKey) => closeHead(setRenaming, byKey)} />
             ) : (
               <WithMenu actions={PHONE ? [] : shownActions}>
                 {/* One click renames it in place, as the skill page's name does (Notion's page title);
@@ -4663,14 +4712,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <div className="chips">
                 {/* Who, when and its skills wrap as one group, so the original link after them starts flush when it drops to a line of its own. */}
                 <span className="byline">
+                  {(!PHONE || doc.author || authoring || published) && <span className="who">
                   {authoring ? (
-                    <TitleField className="author-edit" label="Author" placeholder="Author" value={doc.author ?? ""} fit onSave={(a) => reauthor(doc.id, doc.author, a.replace(/\s+/g, " ").trim() || undefined)} onClose={() => setAuthoring(false)} />
+                    <TitleField className="author-edit" label="Author" placeholder="Author" value={doc.author ?? ""} fit onSave={(a) => reauthor(doc.id, doc.author, a.replace(/\s+/g, " ").trim() || undefined)} onClose={(byKey) => closeHead(setAuthoring, byKey)} />
                   ) : (
                     doc.author ?
                     (PHONE ? (
                       <span className="by">{doc.author}</span>
                     ) : (
-                      <Hint text="Edit author">
+                      <Hint text={<EditAuthor name={doc.author} of={authorRef} />}>
                         <button className="by" ref={authorRef} onClick={() => setAuthoring(true)}>
                           {doc.author}
                         </button>
@@ -4687,6 +4737,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                     )
                   )}
                   {published && <span className="when">{published}</span>}
+                  </span>}
                   {PHONE ? (
                     doc.skills.map((s) => <SkillChip key={s} skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)
                   ) : suggested && !doc.skills.length ? null : (
@@ -4997,7 +5048,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </div>
       )}
       </div>
-      {/* The iPhone's Finish covers the page: there only the chip's end stuck out beside it. */}
+      {/* On the phone the recall's panel covers the whole source: only a scrap of this showed beside it. */}
       {closedBook && hidden && !PHONE && (
         <div className="hidden-chip">
           <EyeSlash size={15} aria-hidden="true" />
@@ -5497,7 +5548,7 @@ function CourseLine({ id, course, lessons, onOpen }: { id: string; course: NonNu
           </DropdownMenu.Trigger>
         </Hint>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content className="popover menu-list course-lessons" align="start" sideOffset={4} collisionPadding={8}>
+          <DropdownMenu.Content ref={more} className="popover menu-list course-lessons" align="start" sideOffset={4} collisionPadding={8} onPointerDownOutside={closesOnly}>
             {lessons.map((l) => (
               <DropdownMenu.Item key={l.id} className={`menu-item${l.id === id ? " here" : ""}`} onSelect={() => l.id !== id && onOpen(l.id)}>
                 <span className="part">{l.course!.part}</span>

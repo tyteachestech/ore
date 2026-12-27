@@ -427,7 +427,7 @@ export function Tools({ tries, onSub }: { tries: Tries; onSub: (s: Sub) => void 
 function Crumbs({ skill, here, onSub }: { skill: Skill; here: string; onSub: (s: Sub) => void }) {
   return (
     <nav className="crumbs" aria-label="Where you are">
-      <button onClick={() => onSub(null)}>{skill.name}</button>
+      <button onClick={() => onSub(null)}><span>{skill.name}</span></button>
       <CaretRight size={10} weight="bold" aria-hidden="true" />
       {here === "Forge" ? <span aria-current="page">Forge</span> : (
         <>

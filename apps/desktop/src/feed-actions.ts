@@ -3,7 +3,7 @@ import { store as windowStore, type Store } from "./store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allOrNone, change, type Change } from "./change";
 import { ore, rereadLocal, type FeedData } from "./ore";
-import { count, errorText, singleFlight, useLibraryChanges, type Notify } from "./util";
+import { count, errorText, inQuotes, singleFlight, useLibraryChanges, type Notify } from "./util";
 
 type Io<T> = {
   notify: Notify;
@@ -308,7 +308,7 @@ async function closeNow(previews: Map<string, string>, id: string, io: { notify:
     if (!(await io.settle(id))) return previews.set(id, title), false;
     const r = (await io.run("feed", "close", id)) as { result: string };
     if (r.result === "kept") {
-      io.notify(`Kept “${title}” in your library`);
+      io.notify(`Kept ${inQuotes(title)} in your library`);
       io.kept();
     }
     return true;
