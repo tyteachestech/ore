@@ -142,7 +142,7 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   await tap(page, page.locator(".phone-tools .collected-chip"));
   await tap(page, page.locator("aside.mynotes button").filter({ hasText: "after one week" }));
   await page.locator(".popup .field").waitFor();
-  await atRest(page.locator("aside.mynotes")); // Collected slides away as the popup opens: its field is off to the side only then (F-new-field-sweep-slide)
+  await atRest(page.locator("aside.mynotes")); // Collected slides away as the popup opens: its field is off to the side only then (F2924)
   note(...(await coveredFields(page, "highlight's note")));
   await esc();
   await tap(page, page.getByRole("button", { name: "Back" }));

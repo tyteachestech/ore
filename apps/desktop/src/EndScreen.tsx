@@ -73,7 +73,7 @@ const RING_MS = 1300;
 /** When the ahead line starts, the first gem is cut, and how far apart the gems follow. */
 const AHEAD_AT = 350, GEM_AT = 900, GEM_GAP = 160;
 
-/** The end of a session (D62, D-new-quiet-look "Look ahead"): the day's minutes, what came back to him, and the days
+/** The end of a session (D62, D467 "Look ahead"): the day's minutes, what came back to him, and the days
  *  ahead with each exercise on the one it returns; then what became solid, and the mole's one line. The count is of
  *  memories kept, never a score. */
 export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end: End; skills: Skill[]; quick?: boolean; onDone: () => void; onAgain: () => void; onDig?: (skill: string) => void }) {

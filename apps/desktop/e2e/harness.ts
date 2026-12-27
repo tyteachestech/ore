@@ -189,7 +189,7 @@ async function phoneApp(): Promise<string> {
 let shell: ReturnType<typeof serveShell> | undefined;
 export const phoneOnMacLibrary = (afterShell = "") => openPhone((shell ??= serveShell(() => LIB)).port!, afterShell);
 
-/** The device's own theme, which Ore follows (D-new-quiet-look). The Mac's journeys run light and the iPhone's dark, so
+/** The device's own theme, which Ore follows (D467). The Mac's journeys run light and the iPhone's dark, so
  *  each run reads the words' contrast in both; ORE_E2E_SCHEME=light|dark runs them all in one. */
 const scheme = (usual: "light" | "dark") => (process.env.ORE_E2E_SCHEME as "light" | "dark" | undefined) ?? usual;
 

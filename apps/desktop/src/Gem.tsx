@@ -58,7 +58,7 @@ const easeOut = (x: number) => 1 - (1 - x) ** 4;
 /** How long a stone takes to be cut, then how long the light takes to cross it. */
 export const CUT_MS = 720, LIGHT_MS = 1000;
 
-/** A stone being cut (D-new-quiet-look): its rough outline draws in to a gem's in one easy move, dipping a little as
+/** A stone being cut (D467): its rough outline draws in to a gem's in one easy move, dipping a little as
  *  it is worked, then light passes once across its faces. `go` starts it; with `still` it is simply cut. */
 export function Cutting({ go, still, size = 36, seam, polished }: { go: boolean; still?: boolean; size?: number; seam?: boolean; polished?: boolean }) {
   // Milliseconds since it began; Infinity once it is cut and lit.

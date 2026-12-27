@@ -6,7 +6,7 @@ This page is the short version, for people and for agents making something in Or
 
 ## Feel
 
-Learning makes people anxious, so Ore is calm first. Then satisfying, and a little playful in a grown-up way: subtle and mature, never loud (D-new-quiet-look). Premium here means restraint and precision, never decoration.
+Learning makes people anxious, so Ore is calm first. Then satisfying, and a little playful in a grown-up way: subtle and mature, never loud (D467). Premium here means restraint and precision, never decoration.
 
 ## Voice
 

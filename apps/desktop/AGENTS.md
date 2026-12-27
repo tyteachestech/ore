@@ -12,7 +12,7 @@ Read with the root `AGENTS.md`. These apply to every change to the app's screens
 - **Shortcuts.** A control whose action has a shortcut shows it on hover with `<Hint keys=…>` (`src/Hint.tsx`), never `title=`. A binding with no control goes in `NO_CONTROL` in `test/hints.test.ts`, with why.
 - **Style.** Read `docs/design/signature-style.md` (D129) and `DESIGN.md` (tokens, states, "Style rules", "Motion") before style work:
   - one level of boxes, with no line round a raised surface unless a line does a job space can't (D451);
-  - smooth, flat shapes in light and dark, never dots, gradients or a loud colour (D-new-quiet-look); look at both themes;
+  - smooth, flat shapes in light and dark, never dots, gradients or a loud colour (D467); look at both themes;
   - Geist for the interface (system font for notes), mono only for code and keys (D409), Charter for a source's text;
   - colour only for intents, skills, progress and focus (and the colours he picks for his note text);
   - one `paper` primary per view.

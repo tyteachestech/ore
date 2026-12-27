@@ -5,7 +5,7 @@ The current brief for Ore's look (thread "Find Ore's signature terminal style", 
 ## Tyler's brief
 Learning is anxiety-inducing, so the app feels calm, delightful and satisfying, and also cool and advanced, a feeling of progressing (hence the terminal vibe). Source the look from the best real products, never guesses.
 
-## The quiet look (2026-12-26, D-new-quiet-look): what the app wears now
+## The quiet look (2026-12-26, D467): what the app wears now
 
 Tyler: Ore "feels very dated". The goals he set: Dia, Ardia, Raycast, T3 Code, Duolingo and Grok; "smooth simple and cute", "bright", "smooth motions galor". Brilliant is "a bit dated looking", and he is "not sure i like the gradients". A first round of loud posters with a cartoon mole came back as "way more subtle and mature"; the quiet second round was "so much better", and he picked "Build all of it" from Ore's real screens.
 

@@ -19,7 +19,7 @@ journey("phone: Today still shows progress when the lists load before the goal (
   if (await status.isVisible()) throw new Error("Today still says it is opening after the goal arrived");
 }, "phone");
 
-journey("phone: Today's seven days fit without sideways scrolling at 320 pt, under Start review (F1319, D-new-quiet-look)", async (page) => {
+journey("phone: Today's seven days fit without sideways scrolling at 320 pt, under Start review (F1319, D467)", async (page) => {
   await page.locator(".home-goal .home-go").waitFor();
   const layout = await page.locator(".home-goal").evaluate((goal) => {
     const rect = (s: string) => goal.querySelector(s)!.getBoundingClientRect();

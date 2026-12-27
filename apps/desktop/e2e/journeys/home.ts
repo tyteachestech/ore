@@ -107,7 +107,7 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
   }
 }, "webkit");
 
-journey("Home: the ring, today's minutes and Start review stand on one line, the ring unframed (D417, D-new-quiet-look)", async (page) => {
+journey("Home: the ring, today's minutes and Start review stand on one line, the ring unframed (D417, D467)", async (page) => {
   await page.locator(".home-goal .home-go").waitFor();
   const look = await page.evaluate(() => {
     const css = (sel: string) => getComputedStyle(document.querySelector(sel)!);

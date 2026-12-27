@@ -559,7 +559,7 @@ journey("settle: closing a typed highlight lifts the popup away, pops its mark a
   await page.waitForTimeout(500); // the write lands before the next journey reads the library
 });
 
-journey("A source opened with the pointer carries its title from the row to the page and home again; the keyboard and Reduce Motion open it still (D-new-quiet-look)", async (page) => {
+journey("A source opened with the pointer carries its title from the row to the page and home again; the keyboard and Reduce Motion open it still (D467)", async (page) => {
   // Every move a title makes, by the element it is on.
   await page.evaluate(() => {
     const w = window as unknown as { __carried: string[] }, animate = Element.prototype.animate;

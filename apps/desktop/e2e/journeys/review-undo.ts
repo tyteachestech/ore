@@ -87,7 +87,7 @@ journey("review sounds: showing the answer ticks and a rating shines, ⌘Z is si
   }
 });
 
-journey("review: a session's end places what came back on the days ahead, then the mole speaks; Reduce Motion shows it all at once (D-new-quiet-look)", async (page) => {
+journey("review: a session's end places what came back on the days ahead, then the mole speaks; Reduce Motion shows it all at once (D467)", async (page) => {
   const doneButton = page.locator(".review-foot").getByRole("button", { name: "Done" });
   const q = page.locator(".review-q");
   const finish = async () => {

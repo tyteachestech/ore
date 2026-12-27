@@ -4,7 +4,7 @@ import { Letters } from "./Letters";
 import type { CardHistory } from "./ore";
 import { still } from "./still";
 
-/* The days ahead as a line of ticks, today at its left (D-new-quiet-look: "On the line" and "Look ahead"). A rating is
+/* The days ahead as a line of ticks, today at its left (D467: "On the line" and "Look ahead"). A rating is
    the day it brings an exercise back, so Review rates on it, and the end of a session shows where the exercises landed.
    Near days have more room than far ones (a log scale), and the ticks keep every day in its true place. */
 

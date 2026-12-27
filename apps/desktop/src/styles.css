@@ -2831,7 +2831,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .review-keys { flex: none; display: flex; justify-content: center; gap: 18px; height: 38px; align-items: center; background: var(--bg); color: var(--faint); font-size: 12px; }
 .review-keys kbd { margin-right: 4px; }
 .review-end { position: relative; display: flex; flex-direction: column; align-items: stretch; text-align: left; margin: 7vh auto 0; width: 100%; max-width: 480px; animation: card-in var(--t-4) ease-out both; }
-/* The end of a session (D-new-quiet-look, "Look ahead"): the day's ring and minutes, one line, and the days ahead. */
+/* The end of a session (D467, "Look ahead"): the day's ring and minutes, one line, and the days ahead. */
 .end-day { display: flex; align-items: center; gap: 16px; }
 .review-end h2 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .end-recall { margin: 14px 0 0; color: var(--muted); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
@@ -4512,7 +4512,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone [data-menu-row][data-state="open"] { background: var(--bg-hover); }
 @media (prefers-reduced-motion: reduce) { .phone :is(.sheet, .review-pick, .menu-sub), .phone .overlay:has(.sheet, .review-pick), :root.phone .popover.menu-list[data-state="open"] { animation: none; } }
 
-/* A source finished (D153, D-new-quiet-look): one ring opens off the badge in the skill's colour, once. */
+/* A source finished (D153, D467): one ring opens off the badge in the skill's colour, once. */
 .quiz-done-badge { position: relative; }
 .quiz-done-badge::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--skill, var(--c-green)); opacity: 0; pointer-events: none; animation: done-ring 900ms var(--ease-out) 160ms; }
 @keyframes done-ring { from { opacity: 0.5; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
@@ -4752,7 +4752,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 
 /* The skill page on the Mac (D437): the note is the page. */
 .mac .skill-hero { display: grid; grid-template-columns: var(--cols); justify-content: center; align-items: start; gap: 0; padding: 22px 40px 28px; }
-/* The icon starts where the note under it does (D-new-quiet-look). */
+/* The icon starts where the note under it does (D467). */
 .mac .skill-hero > .skill-badge { grid-area: 1 / 1; }
 .mac.solo .skill-hero > .skill-badge { grid-column: 2; }
 .mac .skill-main { grid-column: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }

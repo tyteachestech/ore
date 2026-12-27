@@ -2345,7 +2345,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
 
-  /** Ink (D-new-quiet-look, for D240's dots): a highlight's colour fills along its lines as one pen would, each line
+  /** Ink (D467, for D240's dots): a highlight's colour fills along its lines as one pen would, each line
    *  starting where the last ended; over a type it had (`from`), the new colour takes the old one's place. The real
    *  tint waits under an inert overlay until the stroke is done. */
   function ink(range: Range, intent: Intent, from?: Intent) {

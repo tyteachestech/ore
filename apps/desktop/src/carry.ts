@@ -1,4 +1,4 @@
-/* "Title carries" (D-new-quiet-look): a source opened with the pointer takes its title from the row he pressed to the
+/* "Title carries" (D467): a source opened with the pointer takes its title from the row he pressed to the
    head of its page, and Back takes it home, so he sees that the page is the row. The real title moves, never a copy:
    the page is there and works from the first frame. Not from the keyboard, under Reduce Motion, or on the iPhone,
    where the page itself slides in under his finger. */

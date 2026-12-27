@@ -16,7 +16,7 @@ test("goal minutes stay below the target until enough time has elapsed (F877)", 
 
 const arc = (html: string, name: string) => Number(html.match(new RegExp(`class="${name}"[^>]*stroke-dashoffset="([\\d.]+)"`))?.[1]);
 
-test("a ring is one smooth arc: how far he is, a paler arc for what today would add, and nothing at nothing (D-new-quiet-look)", () => {
+test("a ring is one smooth arc: how far he is, a paler arc for what today would add, and nothing at nothing (D467)", () => {
   const html = renderToStaticMarkup(<ProgressRing size={56} share={0.25} ghost={0.1} />);
   expect(html.match(/<circle/g)?.length).toBe(3); // the track, today's, his
   expect(arc(html, "on")).toBeCloseTo(0.75);
@@ -48,7 +48,7 @@ test("how far he has read is one line on the picture, as wide as his share, and 
   expect(line(-1)).toContain("--at:0");
 });
 
-test("a gem's shape says its state: a pebble, half cut, a cut gem of eight faces, an outline once missed (D-new-quiet-look)", () => {
+test("a gem's shape says its state: a pebble, half cut, a cut gem of eight faces, an outline once missed (D467)", () => {
   const draw = (kind: Parameters<typeof Gem>[0]["kind"], more = {}) => renderToStaticMarkup(<Gem kind={kind} {...more} />);
   const outline = (kind: Parameters<typeof Gem>[0]["kind"]) => [...draw(kind).matchAll(/ d="(M[^"]+Z)"/g)].map((m) => m[1]).join();
   const solid = ["rough", "ready", "cut"] as const;

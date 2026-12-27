@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 /** A wait the app is doing for him (Claude's and ChatGPT's status line, RareUI's inline AI status): a
- *  turning arc before the label, so it never looks frozen (D-new-quiet-look). `slow` is said once the wait passes
+ *  turning arc before the label, so it never looks frozen (D467). `slow` is said once the wait passes
  *  5 s, so a long one says how long it takes instead of leaving him to guess. Reduced motion keeps
  *  the arc still. */
 /** What a wait says under its label: nothing at first, how long it usually takes once it has run 5 s, and once it

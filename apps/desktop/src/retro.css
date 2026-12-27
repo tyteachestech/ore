@@ -1,4 +1,4 @@
-/* The look's tokens and its house rules (D-new-quiet-look): light and dark, neutral greys, Geist for the interface,
+/* The look's tokens and its house rules (D467): light and dark, neutral greys, Geist for the interface,
    flat colour that always means something, space instead of boxes. Reading stays in Charter and the system font.
    Loaded after styles.css, so equal selectors here win. */
 @font-face { font-family: "Geist"; src: url("./fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
@@ -13,7 +13,7 @@
 @font-face { font-family: "OpenTUI Mono"; src: url("./fonts/OpenTUIMono-Regular.woff2") format("woff2"); font-weight: 400 600; font-display: block; }
 @font-face { font-family: "OpenTUI Mono"; src: url("./fonts/OpenTUIMono-Bold.woff2") format("woff2"); font-weight: 700 900; font-display: block; }
 
-/* Light and dark (D-new-quiet-look, Tyler 2026-12-26: "bright", then "way more subtle and mature"): the whole app in either, as the
+/* Light and dark (D467, Tyler 2026-12-26: "bright", then "way more subtle and mature"): the whole app in either, as the
    device is or as he picks (theme.ts); a source's page can be the other one (reading.ts), so both sets also stand on it.
    Neutral greys with no cast, one ink-coloured button, three levels of text. A hue only means something: an intent, a
    skill, progress; each is flat, one lightness to a set so none shouts over another. */
@@ -278,7 +278,7 @@
 
 .home-week { position: relative; }
 
-/* Ink (D-new-quiet-look, Reader.tsx `ink`): a highlight's colour fills along its lines as a pen would, over a type's
+/* Ink (D467, Reader.tsx `ink`): a highlight's colour fills along its lines as a pen would, over a type's
    old colour if it had one. Unhurried (Tyler, 2026-11-25: slower). */
 .page:has(> .ink) { isolation: isolate; }
 .ink { position: absolute; inset: 0; z-index: -1; pointer-events: none; } /* under the words, as the tint is */
