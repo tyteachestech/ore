@@ -559,6 +559,40 @@ journey("settle: closing a typed highlight lifts the popup away, pops its mark a
   await page.waitForTimeout(500); // the write lands before the next journey reads the library
 });
 
+journey("A source opened with the pointer carries its title from the row to the page and home again; the keyboard and Reduce Motion open it still (D-new-quiet-look)", async (page) => {
+  // Every move a title makes, by the element it is on.
+  await page.evaluate(() => {
+    const w = window as unknown as { __carried: string[] }, animate = Element.prototype.animate;
+    w.__carried = [];
+    Element.prototype.animate = function (...a) {
+      if (this.matches(".doc-head h1, .row .title")) w.__carried.push(this.matches("h1") ? "page" : "row");
+      return animate.apply(this, a);
+    };
+  });
+  const moves = () => page.evaluate(() => (window as unknown as { __carried: string[] }).__carried.splice(0));
+  const title = page.locator(".row .title").filter({ hasText: TESTING });
+  const head = page.locator(".doc-head h1");
+  const home = async () => (await page.getByRole("button", { name: /^Back/ }).first().click(), title.waitFor());
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await title.click();
+  await head.waitFor();
+  if ((await moves())[0] !== "page") throw new Error("the title didn't travel to the page");
+  await until("the title rests at the head", () => head.evaluate((el) => !el.getAnimations().length));
+  await home();
+  await until("the title travels home to its row", async () => (await moves()).includes("row"));
+  await page.waitForTimeout(500); // the list draws its rows again as it settles, and each new one goes on from where the title was
+  await moves();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await title.click();
+  await head.waitFor();
+  await home();
+  await page.emulateMedia({ reducedMotion: null });
+  await page.keyboard.press("Meta+BracketRight"); // Forward, to the page he just left
+  await head.waitFor();
+  const still = await moves();
+  if (still.length) throw new Error(`the title moved where it should be still: ${still}`);
+});
+
 // F136
 journey("⌘K opens without the ambience channels; typing one's name finds it (D254)", async (page) => {
   await page.keyboard.press("Meta+KeyK");

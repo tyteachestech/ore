@@ -429,6 +429,37 @@ journey("Settings: enlarged to 200% the sections run across the top and no choic
   await page.keyboard.press("Escape");
 });
 
+journey("Settings: Appearance turns the app light or dark at once, a relaunch keeps it, and Auto goes with the device", async (page) => {
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const shown = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, ground: getComputedStyle(document.body).backgroundColor }));
+  const pick = async (name: string) => {
+    await page.keyboard.press("Meta+Comma");
+    await settings.waitFor();
+    await settings.getByRole("tab", { name: "General" }).click();
+    await settings.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name }).click();
+    await page.keyboard.press("Escape");
+    await settings.waitFor({ state: "detached" });
+  };
+  const device = await page.evaluate(() => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  await pick("Light");
+  const light = await shown();
+  await pick("Dark");
+  const dark = await shown();
+  if (light.theme !== "light" || dark.theme !== "dark" || light.ground === dark.ground) throw new Error(`the app stayed as it was: ${JSON.stringify({ light, dark })}`);
+  await page.reload();
+  await loaded(page);
+  if ((await shown()).theme !== "dark") throw new Error("a relaunch lost the look he picked");
+  await pick("Auto");
+  try {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await until(`Auto turns ${colorScheme} with the device`, async () => (await shown()).theme === colorScheme);
+    }
+  } finally {
+    await page.emulateMedia({ colorScheme: device as "light" | "dark" });
+  }
+});
+
 journey("Settings: the reading sample follows each choice as it is made (D312)", async (page) => {
   const settings = page.getByRole("dialog", { name: "Settings" });
   await page.keyboard.press("Meta+Comma");
