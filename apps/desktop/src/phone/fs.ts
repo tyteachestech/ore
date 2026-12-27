@@ -2,6 +2,7 @@ import { Away, Changed, type Files, type State } from "../../../../packages/core
 import { openStore, stored } from "./device-store";
 import { isUlid } from "../../../../packages/core/src/ids";
 import { FRESH_MS, listed, PICTURE, recentScan } from "./scan-files";
+import { answered, NoAnswer } from "./single-flight";
 
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
 // synchronous file API, so the library's text files live in memory. On the phone they come from the app's
@@ -208,6 +209,30 @@ export type Scan = { files: Stamped[]; other?: string[]; blocked?: string[]; blo
 export type FirstScan = Scan & { startedAt: number };
 export type LibraryMode = { local: boolean; syncing: boolean; relative?: string | null };
 let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
+/** Longer than any one read or write of this phone's own folder takes, an hour's audio included. */
+const ANSWER_S = 60;
+/** Every ask to write has a higher number than the last, across a reload of the page too. The shell refuses one older
+ *  than it has seen (lib.rs `in_turn`), so a write that arrives late never lands over a newer one. */
+let turn = 0;
+const nextTurn = () => (turn = Math.max(turn + 1, Date.now()));
+/** The shell's folder commands, each given a time to answer. iOS can lose an answer while it suspends the app, and every
+ *  save, command and sync after it waited on that one until Ore was closed. Asked once more: a read, a whole-file write or a
+ *  publish done twice changes nothing. */
+const heard = (invoke: Invoke): Invoke => async <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => {
+  const ask = () => {
+    const sent = args instanceof Uint8Array
+      ? invoke<T>(cmd, args, { headers: { ...options?.headers, "x-turn": String(nextTurn()) } })
+      : invoke<T>(cmd, cmd === "library_apply" || cmd === "library_publish" ? { ...args, turn: nextTurn() } : args, options);
+    return answered(Promise.resolve(sent), ANSWER_S, "This iPhone didn’t answer. Ore tries again in a moment.");
+  };
+  return ask().catch((e) => {
+    if (!(e instanceof NoAnswer)) throw e;
+    return ask();
+  });
+};
+/** Shares whole in their staging folder. A retry publishes that one: its publish may have gone through unanswered, and
+ *  staged again it would look like another share for the same place. */
+const staged = new WeakSet<Op & object>();
 /** Each file's native stamp as last read or written, to tell what the Mac changed since. */
 const known = new Map<string, string>();
 /** Files still awaiting a successful read, by stamp and number of null replies. A failed read may pass on the next
@@ -227,6 +252,10 @@ const sent = new Set<string>();
  *  flush has taken it, or a retry would put back an older write over a newer one that went through. */
 const sentBy = new Map<string, number>();
 let flushes = 0;
+/** What a failed save left in `unsent`, for the next save to run ahead of its own writes. One that was already waiting
+ *  takes only what touches the same paths: a folder's delete tried again after a note was written into that folder would
+ *  take the note with it, but a rating waiting behind a picture that won't save still lands. */
+const retries = new Set<string>();
 // The shell can lose an entire subtree, including names we have never seen on this launch.
 // Keep the readable pages. Neither a missing entry nor a stale one can authorize a write.
 let blocked: string[] = [];
@@ -257,6 +286,7 @@ function queue(p: string, op: Op) {
   // The newest write of a path goes to the end of the line. Left in an older write's place, a file put back after
   // its folder's delete was sent before that delete, and the folder lost it.
   unsent.delete(rel(p));
+  retries.delete(rel(p));
   unsent.set(rel(p), op);
   writes++;
   timer ??= setTimeout(flush, 0);
@@ -269,14 +299,23 @@ export function flush(): Promise<void> {
   clearTimeout(timer);
   timer = undefined;
   if (publishing && unsent.size) return publishing.then((saved) => saved ? flush() : undefined);
-  const ops = [...unsent].filter(([r, op]) => op !== null || known.has(r) || sent.has(r));
-  unsent.clear();
-  if (!ops.length || !disk) return sending;
+  let ops = [...unsent].filter(([r, op]) => !retries.has(r) && (op !== null || known.has(r) || sent.has(r)));
+  for (const r of unsent.keys()) if (!retries.has(r)) unsent.delete(r);
+  if (!(ops.length || retries.size) || !disk) return sending;
   inFlight += ops.length;
   const n = ++flushes;
   for (const [r] of ops) sent.add(r), sentBy.set(r, n);
   const { root, invoke } = disk;
+  const before = new Set(retries);
+  const publishes = [...unsent, ...ops].some(([, op]) => op && "publish" in op);
   const saving = sending.then(async () => {
+    // What touches a write taken is taken too, in the order made: a delete never goes again without the notes saved after it.
+    const waiting = [...unsent].filter(([r]) => retries.has(r)), take = new Set(before), now = ops.map(([r]) => r).concat([...before]);
+    for (const o of now) for (const [r] of waiting) if (!take.has(r) && (o === r || o.startsWith(r + "/") || r.startsWith(o + "/"))) take.add(r), now.push(r);
+    const owed = waiting.filter(([r]) => take.has(r));
+    for (const [r] of owed) unsent.delete(r), retries.delete(r), sentBy.set(r, n);
+    inFlight += owed.length;
+    ops = [...owed, ...ops];
     const published = new Set<string>();
     try {
       const stamps: Stamped[] = [];
@@ -294,20 +333,23 @@ export function flush(): Promise<void> {
       const written: [string, Write][] = [];
       for (const [r, op] of ops) {
         if (op && "publish" in op) {
-          // Stage even the binary writes on disk. Do not remove the inbox
-          // original until the shell has published the complete folder.
+          for (const [suffix, entry] of op.entries) written.push([op.publish + suffix, entry]);
           await send();
-          const start = stamps.length;
-          for (const [suffix, entry] of op.entries) {
-            if ("text" in entry) batch.push([r + suffix, entry.text, false]);
-            else await writeBytes(r + suffix, entry.bytes);
-            written.push([op.publish + suffix, entry]);
+          if (!staged.has(op)) {
+            // Stage even the binary writes on disk. Do not remove the inbox
+            // original until the shell has published the complete folder.
+            const start = stamps.length;
+            for (const [suffix, entry] of op.entries) {
+              if ("text" in entry) batch.push([r + suffix, entry.text, false]);
+              else await writeBytes(r + suffix, entry.bytes);
+            }
+            await send();
+            for (const stamp of stamps.slice(start)) stamp[0] = op.publish + stamp[0].slice(r.length);
+            staged.add(op);
           }
-          await send();
           await invoke("library_publish", { root, stage: r, target: op.publish });
           published.add(r);
           unpublished.delete(op.publish);
-          for (const stamp of stamps.slice(start)) stamp[0] = op.publish + stamp[0].slice(r.length);
         } else {
           if (!op || "text" in op) batch.push([r, op?.text ?? null, false]);
           else await writeBytes(r, op.bytes);
@@ -336,6 +378,7 @@ export function flush(): Promise<void> {
       // A newer write to the same path still wins, even if already sent.
       const retry = ops.filter(([r]) => !published.has(r) && !unsent.has(r) && sentBy.get(r) === n);
       unsent = new Map([...retry, ...unsent]);
+      for (const [r] of retry) retries.add(r);
       lastError = String(e);
       dispatchEvent(new CustomEvent("ore:save-failed", { detail: String(e) }));
       return false;
@@ -343,7 +386,7 @@ export function flush(): Promise<void> {
       inFlight -= ops.length;
     }
   });
-  if (ops.some(([, op]) => op && "publish" in op)) publishing = saving;
+  if (publishes) publishing = saving;
   sending = saving.then(() => { if (publishing === saving) publishing = undefined; });
   return sending;
 }
@@ -379,7 +422,7 @@ export const mountingDisk = () => !!mounting;
 export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }, listing?: Promise<FirstScan>) {
   const { local, syncing } = mode;
   const key = folderKey(root, mode);
-  const here = disk = { root, key, prefix, invoke, local, syncing };
+  const here = disk = { root, key, prefix, invoke: heard(invoke), local, syncing };
   // Restore downloaded posts alongside the scan. Only a Feed command needs to wait for this.
   // Each native folder has its own key. A missing device store is a cold cache.
   chain = openStore("ore-phone-feeds").then(async (store) => {
@@ -397,7 +440,7 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, mo
   // ages it from the scan request, even when React started after that request.
   const startedAt = Date.now();
   const opening = mounting = (async () => {
-    const scan = listing ? await listing : { ...await invoke<Scan>("library_scan", { root }), startedAt };
+    const scan = listing ? await listing : { ...await here.invoke<Scan>("library_scan", { root }), startedAt };
     // Another launch attempt may already be using a newer listing.
     if (disk !== here) return;
     reconcileListing(scan);
