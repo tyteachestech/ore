@@ -451,10 +451,11 @@ function dropRunning(pages: Line[][], body: number, typical: number, again = fal
   // in step with the rows under it, comes back on every page too.
   const spots = (l: Line, n: number) => {
     const words = same(l).replace(/\bpage (?:\d+|[ivxlc]+)\b/gi, " ");
-    const counted = !/ .* /.test(words) ? words : words.replace(/^\d{1,4}(?= (?!\p{Ll})\p{L})|(?<!\b(?:answers?|solutions?|figure|table|exercise|example|problem|question)\b.*)(?<=\p{L} )\d{1,4}$/iu, (d) => `#${Number(d) - n}`);
+    const from = (d: string) => `#${Number(d) - n}`;
+    const counted = words.replace(/^\d{1,4}(?= (?!\p{Ll})\p{L})/u, from).replace(/(?<!\b(?:answers?|solutions?|figure|table|exercise|example|problem|question)\b.*)(?<= .*\p{L} )\d{1,4}$/iu, from);
     return [...new Set([words, counted])].map((w) => `${w.replace(/(?![-−](?<!\S.)\d)[^\p{L}\d#]/gu, " ").replace(/ +/g, " ").trim().replace(/^(.+?)(?: \1)+$/, "$1")}|${Math.round(l.y)}`);
   };
-  const edges = pages.map((p, n) => p.filter((l) => l.size && l.size <= body * 0.85 && !isBlock(l.text) && l.text.length <= 200 && /\p{L}.*\||^\d+\|/u.test(spots(l, n)[0]!) && (l.y >= top(p)!.y - body * 3 || l.y <= bottom(p)!.y + 2)));
+  const edges = pages.map((p, n) => p.filter((l) => l.size && l.size <= body * 0.85 && !isBlock(l.text) && /\p{L}.*\||^\d+\|/u.test(spots(l, n)[0]!) && (l.y >= top(p)!.y - body * 3 || l.y <= bottom(p)!.y + 2)));
   const at = count(edges.flatMap((p, n) => [...new Set(p.flatMap((l) => spots(l, n)))]));
   const back = (l: Line, n: number) => Math.max(...spots(l, n).map((k) => at.get(k) ?? 0));
   const rows = count(edges.flatMap((p, n) => p.filter((l) => !/\bpage (?:\d|[ivxlc]+\b)/i.test(same(l)) && pages[n]!.some((k) => k.size === l.size && Math.abs(k.y - l.y) <= l.size * 2 && back(k, n) !== back(l, n))).flatMap((l) => spots(l, n))));
@@ -574,7 +575,7 @@ function headAt(lines: Line[], i: number, body: number): { text: string; end: nu
   while (end < lines.length && !point(lines[end]!) && lines[end]!.y <= lines[end - 1]!.y + 2 && (l.head ? lines[end]!.head === l.head : lines[end]!.size === l.size && (l.size >= body * 1.15 || lines[end]!.font === l.font))) end++;
   const text = lines.slice(i, end).map((x) => plain(x.text)).reduce((a, t) => a + lineBreakSpace(a, t) + t).replace(/^[.,;:]+\s+/, "");
   // "TIP": the word of an icon beside the text, in the IRS's guides. "104 kcals": an amount off a chart.
-  if (text.length > 150 || !/\p{L}{3}/u.test(text) || text === "TIP" || /^\d[\d.,]*(?:(?<=\d{2}) )?\p{Ll}+$/u.test(text)) return null;
+  if (text.length > 150 || !/\p{L}{3}/u.test(text) || text === "TIP" || /^(?!1?\d )\d[\d.,]*(?:(?<=\d{2}) )?\p{Ll}+$/u.test(text)) return null;
   // "CHAPTER 1" over the chapter's name is a label, not a heading of its own.
   const next = lines[end];
   // One set only a little larger over a line as large is no heading but a list's: a guide's authors and where they work.
@@ -1579,7 +1580,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
       const words = (recognized && codeBack(recognized[i]!.trim(), unread[page - 1] ? (pages[page - 1]!.match(/^```[\s\S]*?^```$/gm) ?? []) : [])) || PAGE_UNREAD;
       // Beside letters with no names stand its pictures and, unread, its code, headings and whole sentences: what is left of a formula
       // or a table without them says something else ("∑ (observed[i] predicted[i])", its minus and square gone).
-      const whole = (b: string) => b.startsWith("![](") || (words === PAGE_UNREAD && (b.startsWith("```") ? /\p{L}{3}/u.test(b.slice(3)) : (/^(?:#{1,6} )?[*_]*\p{Lu}(?:[\p{L}\d\s,'’%-]|\(\p{L}{4,}\))*[.:!?]?[*_]*$/u.test(b) && /\p{Ll}|\p{L}{4}/u.test(b)) || (b.match(/\p{L}{2,}/gu)?.length ?? 0) >= 4));
+      const whole = (b: string) => b.startsWith("![](") || (words === PAGE_UNREAD && (b.startsWith("```") ? /\p{L}{3}/u.test(b.slice(3)) : (/^(?:#{1,6} )?[*_]*\p{Lu}[\p{L}\d\s,'’%-]*(?:(?<=\p{L}{3}) \(\p{L}{4,}\))?[.:!?]?[*_]*$/u.test(b) && /\p{Ll}|\p{L}{4}/u.test(b)) || (b.match(/\p{L}{2,}/gu)?.length ?? 0) >= 4));
       const own = unread[page - 1] ? pages[page - 1]!.match(/^```[\s\S]*?^```$|^.+(?:\n.+)*/gm)?.filter(whole).join("\n\n") : pages[page - 1];
       pages[page - 1] = [words, own].filter(Boolean).join("\n\n");
     });

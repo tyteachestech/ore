@@ -1984,6 +1984,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     for (const e of document.querySelectorAll("div, p")) if (!e.children.length && /^\s*advertisements?\s*$/i.test(e.textContent ?? "")) e.remove();
     for (const e of document.querySelectorAll(".block-layout-builder")) {
       // A lesson's own part may be a heading and a link too (its worksheet, its recording): the heading says which it is.
+      if (e.querySelector("img, svg, iframe, video, audio") || Array.from(e.querySelectorAll("a[href]")).some((a) => /\.(?!html?\b|php\b|aspx?\b)[a-z]\w{1,4}(?:[?#]|$)/i.test(a.getAttribute("href")!.replace(/^\w+:\/\/[^/]*/, "")))) continue;
       if (!e.querySelector("a[href]") || !/^\s*(?:(?:other|more|related|recent|latest|popular|similar)\s+(?:articles?|posts?|stories|news|pages?|content)|get updates)\b/i.test(e.querySelector("h2, h3")?.textContent ?? "")) continue;
       const own = e.cloneNode(true) as unknown as Element;
       for (const x of own.querySelectorAll("a[href], h2, h3")) x.remove();

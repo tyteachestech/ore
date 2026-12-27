@@ -858,13 +858,14 @@ describe("import coverage: web pages", () => {
     expect(md).not.toMatch(/Get Updates|Other Articles|^Advertisement$/m);
     expect(md).toContain("An advertisement is a claim.");
     // A block of the course's own: a drawing that links to its large copy, a part's heading, a file to work with.
-    const own = `<html><head><title>Cells</title></head><body><main>${block(words)}${block(`<h2>Cross section</h2><a href="full.png"><img src="diagram.png" alt="Cell membrane"/></a>`)}${block(`<h2>Example solutions</h2>`)}${block(words)}${block(`<h2>Data</h2><p><a href="/files/counts.xlsx">Workbook</a></p>`)}${block(words)}${block(`<h2>Lab exercise</h2><p><a download="lab.xlsx" href="/download/123">Lab sheet</a></p>`)}${block(words)}${block(`<h2>Lab recordings</h2><p><a href="https://www.youtube.com/watch?v=abc">Watch it done</a></p>`)}${block(words)}</main></body></html>`;
+    const own = `<html><head><title>Cells</title></head><body><main>${block(words)}${block(`<h2>Cross section</h2><a href="full.png"><img src="diagram.png" alt="Cell membrane"/></a>`)}${block(`<h2>Example solutions</h2>`)}${block(words)}${block(`<h2>Data</h2><p><a href="/files/counts.xlsx">Workbook</a></p>`)}${block(words)}${block(`<h2>Lab exercise</h2><p><a download="lab.xlsx" href="/download/123">Lab sheet</a></p>`)}${block(words)}${block(`<h2>Other content</h2><p><a href="/files/reef.pdf">Reefs</a></p>`)}${block(words)}${block(`<h2>Lab recordings</h2><p><a href="https://www.youtube.com/watch?v=abc">Watch it done</a></p>`)}${block(words)}</main></body></html>`;
     const kept = (await htmlToDoc(own, "https://example.org/cells")).markdown;
     expect(kept).toContain("## Cross section");
     expect(kept).toContain("![Cell membrane]");
     expect(kept).toContain("## Example solutions");
     expect(kept).toContain("[Workbook](https://example.org/files/counts.xlsx)");
     expect(kept).toContain("## Lab exercise\n\n[Lab sheet](https://example.org/download/123)");
+    expect(kept).toContain("[Reefs](https://example.org/files/reef.pdf)");
     expect(kept).toContain("## Lab recordings\n\n[Watch it done](https://www.youtube.com/watch?v=abc)");
   });
 
@@ -2424,11 +2425,16 @@ describe("import coverage: files", () => {
     expect(feet.match(/Answer: -?17/g)).toEqual(["Answer: -17", "Answer: 17", "Answer: -17", "Answer: 17"]);
     expect(feet.match(/Trial \d/g)).toEqual(["Trial 1", "Trial 2", "Trial 3", "Trial 4"]);
     expect(feet.match(/for Model [A-D]/g)).toHaveLength(4);
+    // A page's number before one word, and a long notice the same on every page, are the page's own.
+    const own = (await pdfToDoc(drawn([12, 13, 14, 15].map((n): Drawn[] => [[8, `${n} Preface`, { down: 0 }], ...dusk(7), [4, `${model} A`]])))).body;
+    expect(own).not.toMatch(/Preface|for Model/);
   });
 
   test("PDF: a section's number and one small word is a heading, and an amount off a chart is none", async () => {
     const { body } = await pdfToDoc(drawn([[...dusk(4), [16, "2. methods", { down: 40 }], ...dusk(6), [16, "104 kcals", { down: 40 }], ...dusk(6), [16, "90 kcals", { down: 40 }], ...dusk(4)]]));
     expect(body.match(/^#.*$/gm)).toEqual(["## 2. methods"]);
+    const late = await pdfToDoc(drawn([[...dusk(4), [16, "9 results", { down: 40 }], ...dusk(6), [16, "10 discussion", { down: 40 }], ...dusk(6)]]));
+    expect(late.body.match(/^#.*$/gm)).toEqual(["## 9 results", "## 10 discussion"]);
   });
 
   test("PDF: a reference's small raised number, just outside its column, stays with it", async () => {
@@ -4608,6 +4614,7 @@ describe("import coverage: text recognition", () => {
       expect(await second()).toBe(`${PAGE_UNREAD}\n\n\`\`\`\nfor boat in harbour:\n    count(boat)\n\`\`\`\n\nHarbour picture by Ada Marsh, all rights reserved.\n\nReject the null.\n`);
       const heads = ["CONFIDENCE INTERVALS", "Example (continued)", "Use 95% confidence."];
       expect((await pdfToDoc(drawn([dusk(9), [garbled, garbled, garbled, ...heads.map((t): Drawn => [12, t, { down: 70 }])]]))).body).toEndWith(`${PAGE_UNREAD}\n\n${heads.join("\n\n")}\n`);
+      expect((await pdfToDoc(drawn([dusk(9), [garbled, garbled, garbled, [12, "P(disease) P(positive)", { down: 70 }]]]))).body).toEndWith(`${PAGE_UNREAD}\n`);
       process.env.ORE_OCR = helper(file("screenshot.ocr.json"), 2);
       expect(await second()).toMatch(/^## The testing effect\n\nRetrieving a memory[^`]*$/);
       // Read off the picture, the code had lost its lines.
