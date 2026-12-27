@@ -8,7 +8,7 @@ import { askAgain, flip, versionCount, versionShown, type Version } from "./chat
 import { WithMenu } from "./Menu";
 import { more } from "./more";
 import { citeJump, citeRuns, siteName } from "./cite-pills";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -32,8 +32,7 @@ import { readingAt, readingNear } from "./Outline";
 import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
 import { glow, pulse } from "./Lamp";
-import { HOVER, MOVES, Mole, hoverMove, type Mood } from "./Mole";
-import { still } from "./still";
+import { Mole, type Mood } from "./Mole";
 
 /** How lately the reply being written gained words: the mole's lamp follows it (the lamp, D263). */
 const writing = () => glow("tutor", 900);
@@ -268,6 +267,7 @@ export function useTutorChat(notify: Notify) {
   /** A turn's change, in the chat on screen or, once he has moved on, in its own saved chat. */
   const patch = (chat: string, id: string, p: Partial<TutorTurn>, title?: string) => {
     if (metaNow.current?.id === chat) {
+      if (p.partial !== undefined) pulse("tutor"); // Only words in this chat wake its lamp (D263).
       update((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t)));
       if (title) setMeta({ id: chat, title });
       if (!("partial" in p && p.partial !== undefined) && !p.searching && !p.searched && !p.looking) save();
@@ -309,7 +309,6 @@ export function useTutorChat(notify: Notify) {
     const stop = await listen<{ stream?: string; reply?: string; searching?: boolean; looking?: { sections: string[]; library: boolean }; ai?: TutorTurn["ai"] }>("ore-progress", ({ payload: p }) => {
       // Who is answering, said first: a reply stopped part way is saved with it (F186).
       if (p.stream === t.id && mine() && p.ai) return void answering.current.set(t.id, p.ai);
-      if (p.stream === t.id && mine() && p.reply !== undefined) pulse("tutor"); // words arriving: the mole's lamp follows them (D263)
       // It stopped to open a section or search his library first: the wait names it.
       if (p.stream === t.id && mine() && p.looking) return patch(chat, t.id, { looking: p.looking.sections.length ? `Reading ${p.looking.sections[0]}${p.looking.sections.length > 1 ? ` and ${p.looking.sections.length - 1} more` : ""}…` : "Searching your library…" });
       if (p.stream === t.id && mine()) patch(chat, t.id, p.reply !== undefined ? { partial: p.reply } : p.searching ? { searching: true } : { searching: false, searched: true, looking: undefined });
@@ -670,7 +669,8 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
     if (el) end.current = el.scrollTop = el.scrollHeight;
     setBelow(false);
   };
-  const busy = turns.some((t) => t.reply === undefined && !t.error);
+  const pending = turns.find((t) => t.reply === undefined && !t.error);
+  const busy = pending !== undefined;
   /** His last message while he edits it (D201): the text in its field. */
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const lastTurn = turns[turns.length - 1];
@@ -778,17 +778,12 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
     else if (el.scrollHeight > end.current + 1) setBelow(true); // grew below him, not a change higher up (+ Card)
   }, [turns, steady.shown]);
 
-  // The reply he was waiting for lands in the chat he is looking at: the mole hops for it (a jolt for an error).
-  // Followed by its turn, so opening another chat mid-reply, or a turn that is taken away, is not a landing.
-  const [landed, setLanded] = useState<{ id: string; failed: boolean } | null>(null);
-  const pending = turns.find((t) => t.reply === undefined && !t.error)?.id;
-  const waited = useRef(pending);
-  useEffect(() => {
-    const t = turns.find((x) => x.id === waited.current);
-    if (t && t.id !== pending && !t.stopped) setLanded({ id: t.id, failed: !!t.error });
-    waited.current = pending;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending]);
+  // React only to the version he watched finish here. Stop and changing chats end the wait.
+  const [waited, setWaited] = useState<{ id: string; version: number }>();
+  const landed = !busy && waited ? turns.find((t) => t.id === waited.id && versionShown(t) === waited.version && !t.stopped) : undefined;
+  const watched = pending ?? landed;
+  const turnId = watched?.id, version = watched ? versionShown(watched) : 0;
+  useEffect(() => setWaited(turnId ? { id: turnId, version } : undefined), [turnId, version]);
   // ⌘. stops the reply, from anywhere in the app while the chat is open (the Mac's own cancel key).
   useEffect(() => {
     if (!busy) return;
@@ -1165,7 +1160,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
         {/* The one mole (D186): it peeks over the field's edge, wonders while a reply is written and hops when one lands;
             the newest bubble's tail points down at it. */}
         <div className="tutor-perch">
-          <span className="tutor-mole"><Mole bare size={36} mood={busy ? "thinking" : landed ? (landed.failed ? "surprised" : "happy") : "idle"} cue={landed?.id} signal={writing} /></span>
+          <span className="tutor-mole"><Mole bare playful size={36} mood={busy ? "thinking" : landed ? (landed.error ? "surprised" : "happy") : "idle"} cue={turnId} signal={writing} /></span>
         </div>
         {/* What he pointed the chat at is a row of chips inside the field, over his words (Notion, Fabric; D328).
             A press on the row's bare edge goes to the words, as a field's padding does. */}
@@ -1617,27 +1612,15 @@ const FileIcon = ({ kind }: { kind: ChatFile["kind"] }) => (kind === "image" ? <
 /** The mole comes out of its hole once a launch, not each time the tutor closes (⌘J is a 100-times-a-day key). */
 let peeked = false;
 
-/** In Review (D363) the same button opens the chat about the exercise: `wave` is his one paw up
+/** In Review (D363) the same button opens the chat about the exercise: `wave` is his greeting
  *  after a miss, `name` and `keys` say what the click does there. */
 export function TutorBubble({ onOpen, said = null, failed = false, thinking = false, onHush, wave = false, name = "Tutor", label = "Open the tutor", keys = "tutor" }: { onOpen: () => void; said?: string | null; failed?: boolean; thinking?: boolean; onHush?: () => void; wave?: boolean; name?: string; label?: string; keys?: KeyId }) {
   const [look, setLook] = useState(false);
   // Out of its hole once a launch; thinking while a reply is written; a hop when one lands, a jolt for an error.
   const [first, setFirst] = useState<Mood>(() => (peeked ? "idle" : ((peeked = true), "peek")));
-  // The mouse landing on him while he rests: one friendly move, never the one before, and no new one until it is over (D320).
-  const [hover, setHover] = useState<{ move: (typeof HOVER)[number]; n: number } | null>(null);
-  const play = useRef({ last: null as Mood | null, n: 0, until: first === "peek" ? performance.now() + MOVES.peek.end! : 0, timer: 0 });
-  useEffect(() => () => clearTimeout(play.current.timer), []);
-  const greet = (e: ReactPointerEvent) => {
-    const p = play.current, now = performance.now();
-    if (e.pointerType !== "mouse" || thinking || said || now < p.until || still()) return;
-    const move = hoverMove(p.last, Math.random()), ms = MOVES[move].end!;
-    Object.assign(p, { last: move, n: p.n + 1, until: now + ms + 300 });
-    setFirst("idle");
-    setHover({ move, n: p.n });
-    clearTimeout(p.timer);
-    p.timer = window.setTimeout(() => setHover(null), ms);
-  };
-  const mood: Mood = thinking ? "thinking" : said ? (failed ? "surprised" : "happy") : (hover?.move ?? (wave ? "wave" : first));
+  // A reply or a Review invitation supersedes the entrance. Dismissing it should not play the entrance again.
+  useEffect(() => { if (thinking || said || wave) setFirst("idle"); }, [thinking, said, wave]);
+  const mood: Mood = thinking ? "thinking" : said ? (failed ? "surprised" : "happy") : wave ? "wave" : first;
   const mole = useRef<HTMLButtonElement>(null);
   return (
     <>
@@ -1663,12 +1646,10 @@ export function TutorBubble({ onOpen, said = null, failed = false, thinking = fa
           className="tutor-bubble"
           aria-label={label}
           onClick={onOpen}
-          onPointerEnter={(e) => (setLook(true), greet(e))}
-          onPointerLeave={() => setLook(false)}
           onFocus={() => setLook(true)}
           onBlur={() => setLook(false)}
         >
-          <Mole mood={mood} cue={said ?? hover?.n} look={look || !!said} signal={writing} />
+          <Mole mood={mood} cue={said} look={look} playful={!said && !thinking && !wave} signal={writing} />
         </button>
       </Hint>
     </>

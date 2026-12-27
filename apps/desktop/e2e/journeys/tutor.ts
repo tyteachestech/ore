@@ -63,7 +63,12 @@ journey("tutor mole: the mouse landing on him gets a friendly move that ends, th
   if (seen[0] === seen[1] || seen[1] === seen[2]) throw new Error(`the same move twice running: ${seen.join(", ")}`);
   // The click still opens the tutor.
   await button.click();
-  await page.getByLabel("Message the tutor").waitFor();
+  const field = page.getByLabel("Message the tutor");
+  await field.fill("Why");
+  await page.locator(".tutor-mole .mole").click();
+  await page.keyboard.type("?");
+  if (await field.inputValue() !== "Why?") throw new Error("a tap on the miner took focus from the draft");
+  await field.fill("");
   await page.keyboard.press("Escape");
 });
 
@@ -766,6 +771,8 @@ journey("tutor stop and copy: the send button stops a reply (⌘. too), words wr
     await page.keyboard.press("Meta+.");
     await tutor.getByText("Stopped", { exact: true }).waitFor();
     await tutor.getByText("Half a thought", { exact: true }).waitFor();
+    const mood = await tutor.locator(".tutor-mole .mole").getAttribute("data-mood");
+    if (mood !== "idle") throw new Error(`the miner replayed a previous reply after Stop: ${mood}`);
     // Saved with who wrote it, as a whole reply is (F186).
     await until("the stopped reply is saved with its AI stamp", async () => {
       const chats = (await ore("chat")) as { id: string }[];
@@ -1520,12 +1527,15 @@ journey("tutor versions: Try another reply keeps the first under ‹ 1 / 2 ›, 
   const pager = tutor.locator(".ask-versions");
   if (await pager.count()) throw new Error("one reply shows a pager");
   // Another reply: the first is kept, the new one shows.
+  await page.emulateMedia({ reducedMotion: "reduce" }); // Hold his reaction until the version changes.
   let sent = asked();
   await tutor.getByRole("button", { name: "Try another reply" }).click();
   if (!(await sent).postData()!.includes('"Why does this work?"')) throw new Error("Try another reply sent another message");
   await pager.getByText("2 / 2").waitFor();
   await pager.getByRole("button", { name: "Previous version" }).click();
   await pager.getByText("1 / 2").waitFor();
+  if (await tutor.locator(".tutor-mole .mole").getAttribute("data-mood") !== "idle") throw new Error("a previous version got the new reply's reaction");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   if (!(await pager.getByRole("button", { name: "Previous version" }).isDisabled())) throw new Error("Previous is live on the first version");
   // Edit: his message in a field, Esc leaves it, Enter sends the new words as a third version.
   await tutor.locator(".ask-me").hover();
@@ -2010,6 +2020,7 @@ journey("tutor: a message waiting on a reply stays with its chat when he leaves 
     await page.locator(".tutor-chats [cmdk-item]", { hasText: "Beta question" }).first().click();
     await tutor.getByText("Reply to Beta question").waitFor();
     if (await waiting.count()) throw new Error("the waiting message followed him into another chat");
+    if (await tutor.locator(".tutor-mole .mole").getAttribute("data-mood") !== "idle") throw new Error("switching chats celebrated the old reply again");
     release!();
     await until("the waiting message is asked once its reply lands", async () => asked.includes("Alpha follow-up"), 6000);
     await until("it is saved in its own chat, with its reply", async () => {

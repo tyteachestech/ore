@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { glow, pulse } from "../src/Lamp";
-import { MOVES, REST, advance, puppet, start } from "../src/Mole";
-import { fineDots } from "../src/mole-fine";
+import { glow, onPulse, pulse } from "../src/Lamp";
+import { MOVES, advance, puppet, start } from "../src/mole-motion";
+import { REST, drawing } from "../src/mole-shape";
 
-// The lamp (D263): a running thing's dots follow something real, and are dark when nothing runs.
+// The lamp (D263) follows real work and goes dark when nothing runs.
 
 test("lamp: a pulse lights it and it fades to nothing between pulses", () => {
   expect(glow("never")).toBe(0);
@@ -21,15 +21,37 @@ test("lamp: the mole's lamp is lit only while he thinks, in motion and still", (
   expect(MOVES.thinking.still.glow).toBeGreaterThan(0);
   for (const [mood, m] of Object.entries(MOVES)) if (mood !== "thinking") expect([mood, m.to?.glow ?? 0, m.still?.glow ?? 0]).toEqual([mood, 0, 0]);
   const s = puppet();
-  start(s, "thinking", 0);
-  for (let t = 16; t < 1500; t += 16) advance(s, t, 0.016);
+  start(s, "thinking");
+  advance(s, 1500);
   expect(s.v.glow).toBeGreaterThan(0.3);
 });
 
-test("lamp: lit, the mole's lamp draws more amber dots, and none of them move the rest of him", () => {
-  const amber = (g: number) => fineDots({ ...REST, glow: g }).filter((d) => d[3] === "lamp");
-  const off = amber(0), on = amber(1);
-  expect(on.length).toBe(off.length + 5);
-  const others = (g: number) => fineDots({ ...REST, glow: g }).filter((d) => d[3] !== "lamp");
-  expect(others(1)).toEqual(others(0));
+test("lamp: real words wake just the listening miner and brighten only his lens", () => {
+  const s = puppet();
+  start(s, "thinking");
+  expect(advance(s, 5000)).toBe(false);
+  const quiet = drawing(s.v);
+  const off = onPulse("words", () => advance(s, 350, 1));
+  pulse("listen");
+  expect(drawing(s.v)).toEqual(quiet);
+  pulse("words");
+  const bright = drawing(s.v);
+  expect(bright.lamp).toBeGreaterThan(quiet.lamp);
+  expect(bright).toEqual({ ...quiet, lamp: bright.lamp });
+  off();
+  advance(s, 2000);
+  pulse("words");
+  expect(drawing(s.v)).toEqual(quiet);
+});
+
+test("lamp: the first words after resuming a still reply never restart the glance", () => {
+  const s = puppet();
+  start(s, "thinking", true);
+  const held = drawing(s.v);
+  advance(s, 1200, 1); // The second glance would be underway.
+  const bright = drawing(s.v);
+  expect(bright.lamp).toBeGreaterThan(held.lamp);
+  expect(bright).toEqual({ ...held, lamp: bright.lamp });
+  expect(advance(s, 2000)).toBe(false);
+  expect(drawing(s.v)).toEqual(held);
 });

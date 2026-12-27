@@ -53,13 +53,13 @@ const IconGrid = () => (
   </div>
 );
 
-const MOODS: Exclude<Mood, "idle">[] = ["happy", "curious", "proud", "laugh", "wave", "wink", "sleepy", "surprised"];
+const MOODS: Exclude<Mood, "idle">[] = ["thinking", "happy", "tip", "curious", "proud", "laugh", "wink", "surprised"];
 function MoleShow() {
   const [mood, setMood] = useState<Mood>("peek");
   const [cue, setCue] = useState(0);
   return (
     <div className="ds-row">
-      <Mole size={96} mood={mood} cue={cue} bare />
+      <Mole size={96} mood={mood} cue={cue} bare playful />
       <div className="ds-row ds-tight">
         {MOODS.map((m) => <button key={m} className="settings-btn" onClick={() => (setMood(m), setCue((c) => c + 1))}>{m[0]!.toUpperCase() + m.slice(1)}</button>)}
       </div>

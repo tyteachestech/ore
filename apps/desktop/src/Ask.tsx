@@ -325,7 +325,7 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
         </div>
         <div className="tutor-foot">
           <div className="tutor-perch">
-            <span className="tutor-mole"><Mole bare size={36} mood={busy ? "thinking" : "idle"} /></span>
+            <span className="tutor-mole"><Mole bare playful size={36} mood={busy ? "thinking" : "idle"} /></span>
           </div>
           {composer}
         </div>
