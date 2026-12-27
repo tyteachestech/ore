@@ -43,6 +43,8 @@ This is an example to test. Ore’s [generated library](../../apps/desktop/scrip
 | **Practice reaches my work.** | The learner spots a situation where the idea fits, chooses a move, tries it and adjusts. The app lets them say “Not yet” and move on. |
 | **It feels at home on both devices.** | Keyboard, focus and undo behave predictably on Mac. Touch, gestures, text size, VoiceOver and haptics work on iPhone. The page stays calm while content loads. Every control serves a learning task. |
 
+The check behind each promise, and when it last passed: [what Ore promises](../reviews/promises.md).
+
 ## Proposed way to judge progress
 
 **Ask once a week outside the app, “What did you do differently this week because of something you learned in Ore?”** Start with the learner’s own words before opening any history. Pick the skill in advance so we also see weeks where nothing happened.

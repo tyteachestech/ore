@@ -71,3 +71,13 @@ One row per promise a learner would notice broken, under the five in the [North 
 | Large text, VoiceOver and an outside keyboard work on a real iPhone. | — | never |
 | The iPhone app syncs, imports and shares on a real iPhone. | — | never as a full pass |
 | It looks right and feels calm. | — | only Tyler can tell |
+
+## Would these checks notice? (2026-12-27)
+
+Bugs were planted on purpose in throwaway copies of `04b64fb85`, to see which ones the suite lets through. Nothing planted was committed. It found no bug in Ore, only gaps in its checks.
+
+- **By hand:** 118 realistic bugs in saving, sync, highlights, scheduling and grading. 106 were caught, 11 were missed and 1 did no harm. Each of the 11 now fails a check: a half-written file sent to other devices, another library's sync history followed, saves that skip the library's lock (3), a lock taken from its owner, a finished source finished again, a highlight moved to a longer line, an old set of FSRS weights, a grade with a key point missing, a check landing on a changed answer.
+- **By machine:** 3,156 small changes to the code (a condition flipped, a line left out) in 21 files, some files sampled. 2,314 were caught. The other 842 were read through by file, not all rerun: each had only 8 seconds of tests, so the full suite catches more of them. The ones that could lose work or show something wrong got a check. The rest change wording, speed, a threshold by a hair, or nothing.
+- **Not covered:** the screens themselves, imports, the iPhone's Swift code and the Mac's Rust code.
+
+To do it again after a big change to one of these files, plant by hand first: what it missed was the more serious. The machine's changes came from StrykerJS's instrumenter (Apache-2.0), which is not a dependency. It has no Bun runner, so a small script switched one change on at a time. An instrumented file runs up to 14 times slower, which fails tests that have a time limit.
