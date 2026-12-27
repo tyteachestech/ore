@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { still } from "./SideCursor";
+import { still } from "./still";
 
 /* The lamp (D263): how a thing that is running right now says so. Its dots turn amber and breathe in place with a
    real signal; off, it is grey and still. The radio's button (Radio.tsx) follows the sound's level; a thing with no

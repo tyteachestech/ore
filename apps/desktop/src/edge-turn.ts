@@ -1,5 +1,5 @@
 import { cssMs } from "./glide";
-import { still } from "./SideCursor";
+import { still } from "./still";
 
 /** A highlight carried past the screen's edge (Books, Kindle): a selection or a highlight's edge held at the
  *  bottom of the text for a moment turns to the next screen of it, and at the top to the one before, so a

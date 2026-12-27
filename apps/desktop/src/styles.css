@@ -1883,12 +1883,10 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 /* A ring (Ring.tsx): one smooth arc over a pale track, from 12 o'clock. */
 .dot-ring { display: block; transform: rotate(-90deg); overflow: visible; --ring: var(--skill, var(--accent)); }
 .dot-ring circle { fill: none; stroke: var(--track); stroke-linecap: round; transition: stroke-dashoffset var(--t-moment) var(--ease-out); }
-.dot-ring[data-step] circle { transition-duration: var(--t-1); }
 .dot-ring circle:is(.on, .soon) { stroke: var(--ring); }
 .dot-ring circle.soon { opacity: 0.32; }
 .dot-ring circle.on.old { stroke: color-mix(in oklab, var(--ring) 45%, var(--bg)); }
 /* Minutes past the goal: a second lap in a deeper tone, so where it stops is plain. */
-.dot-ring circle.over { stroke: color-mix(in oklab, var(--ring), var(--text) 45%); }
 .dot-ring circle[data-none] { visibility: hidden; }
 .ring .dot-ring { --ring: var(--c-green); }
 .dot-bar { display: block; height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
@@ -2138,7 +2136,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .phone .clear-filters { position: relative; }
 .phone .clear-filters::after { content: ""; position: absolute; inset: -15px -6px; }
 /* The phone's review history: the line is a 44 pt tap that lists each review's rating and date (Codex UX sweep 9). */
-.timeline-tap { display: block; width: 100%; min-height: 44px; padding: 18px 0; margin: -18px 0; background: none; border: 0; }
+.timeline-tap { display: block; width: 100%; text-align: left; min-height: 44px; padding: 18px 0; margin: -18px 0; background: none; border: 0; }
 .timeline-list { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 /* The Dig's Close, Cancel and Done are 44 pt taps on the phone (Codex UX sweep 8). */
 .phone .skill-recall-close { width: 44px; height: 44px; margin: -9px -9px -9px auto; }
@@ -2614,19 +2612,6 @@ button.home-plan:hover { color: var(--text); }
 
 /* The goal ring (D60, D62). */
 .ring { position: relative; flex: none; }
-.ring-burst { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-green) 55%, transparent); animation: ring-burst 700ms ease-out 550ms 1 both; }
-@keyframes ring-burst { from { transform: scale(0.9); opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-green) 55%, transparent); } to { transform: scale(1.25); opacity: 0; box-shadow: 0 0 0 14px transparent; } }
-/* The glint (D257, after Magic UI's shiny text): a light that crosses a dot drawing once, at a moment that was
-   earned. Each dot lights and swells in its turn, `--i` beats after the first; nothing is laid over them. Never a loop. */
-.glint circle { transform-box: fill-box; transform-origin: center; animation: glint var(--t-4) var(--ease-out) calc(var(--glint-at, 0ms) + var(--i, 0) * var(--glint-gap, 40ms)); }
-.ring.glint { --glint-at: 550ms; --glint-gap: 24ms; }
-.review-end.carted .ring.glint { --glint-at: 0ms; }
-@keyframes glint { 35% { fill: #fff; transform: scale(1.25); } }
-/* With the goal closing, the same light crosses the field of dots behind the emblem, once. */
-.end-emblem[data-glint]::after { content: ""; position: absolute; inset: -48px 0 -72px; z-index: -1; pointer-events: none; background-image: radial-gradient(circle, color-mix(in oklab, var(--c-green) 70%, var(--text)) 1.3px, transparent 1.8px); background-size: 9px 9px; background-position: center; -webkit-mask-image: linear-gradient(115deg, transparent 42%, #000 50%, transparent 58%), radial-gradient(closest-side, #000, transparent); mask-image: linear-gradient(115deg, transparent 42%, #000 50%, transparent 58%), radial-gradient(closest-side, #000, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; -webkit-mask-size: 300% 100%, auto; mask-size: 300% 100%, auto; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: 100% 0, 0 0; mask-position: 100% 0, 0 0; opacity: 0; animation: glint-field 1100ms var(--ease-in-out) var(--glint-at, 550ms); }
-.review-end.carted .end-emblem[data-glint]::after { --glint-at: 0ms; }
-@keyframes glint-field { from { opacity: 1; -webkit-mask-position: 100% 0, 0 0; mask-position: 100% 0, 0 0; } to { opacity: 1; -webkit-mask-position: 0% 0, 0 0; mask-position: 0% 0, 0 0; } }
-@media (prefers-reduced-motion: reduce) { .glint circle, .end-emblem[data-glint]::after { animation: none; } }
 /* A to-do ticked: its box glows once and settles. */
 .note-editor li.ticked::before { animation: ticked 900ms var(--ease-out); }
 @keyframes ticked { 25% { transform: scale(1.18); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--accent) 70%, transparent); } }
@@ -2737,9 +2722,7 @@ button.home-plan:hover { color: var(--text); }
 .review-calibration-row { display: grid; grid-template-columns: 64px auto 36px; align-items: center; gap: 10px; padding: 2px 6px; border-radius: 6px; outline: none; }
 .review-calibration-row:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
 .review-calibration-name { text-align: right; }
-.review-calibration-bar { display: flex; gap: 2px; }
-.review-calibration-bar i { width: 6px; height: 6px; border-radius: 50%; background: var(--bg-active); }
-.review-calibration-bar i[data-on] { background: var(--muted); }
+.review-calibration-bar { width: 96px; height: 4px; border-radius: 999px; background: linear-gradient(to right, var(--muted) calc(var(--at) * 100%), var(--bg-active) 0); }
 .review-calibration-pct { font-variant-numeric: tabular-nums; text-align: left; }
 .review-original { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
 .review-original summary { cursor: default; list-style: none; padding: 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 6px; }
@@ -2768,7 +2751,17 @@ button.home-plan:hover { color: var(--text); }
   /* Beside the exercise, unless the mole's chat holds that side: then it is back in the column. */
   .review:not(:has(.review-chat)) .review-passage { position: absolute; top: 32px; left: calc(100% + 32px); width: 300px; margin: 0; animation: card-in var(--t-3) ease-out both; }
 }
-.review-rate { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 22px; }
+/* The four ratings on the days they would bring the exercise back (DayLine.tsx): together the buttons cover the line,
+   each over the ticks nearest its own day, its name under them. */
+.review-rate { position: relative; height: 84px; margin-top: 22px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.day-line { display: block; position: absolute; left: 0; top: 12px; overflow: visible; pointer-events: none; }
+.day-tick { stroke: var(--faint); stroke-width: 2; stroke-linecap: round; opacity: 0.55; }
+.day-tick[data-key] { stroke: var(--muted); opacity: 0.9; }
+.day-dot { fill: var(--skill, var(--text)); }
+.day-label { position: absolute; left: 0; top: -2px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
+.letters { display: inline-flex; white-space: pre; }
+.letters > [data-new] { animation: letter-in var(--t-3) var(--ease-out) backwards; }
+@keyframes letter-in { from { opacity: 0; transform: translateY(0.35em); filter: blur(2px); } }
 /* On the Mac the rating is the bottom bar once the answer is shown (D364, in place of D314's sticky
    row): it stays in view under a long answer and nothing loading above it can move it (F865). The bar keeps the
    page's side padding so the four sit under the exercise's column. In a window too narrow for the card to clear
@@ -2807,21 +2800,12 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Under 840px the centred column would start under the radio, whatever room the mole takes on the right,
    so there the page and the bar start to the radio's right. */
 @media (max-width: 840px) { :where(:root:not(.phone)) :is(.review-body, .review-bar):not(.quick *) { padding-left: 76px; } }
-.review-rate button {
-  height: 44px; border-radius: 12px; font: 700 14px var(--round); background: var(--bg-raised);
-   box-shadow: 0 3px 0 var(--border); transition: background-color var(--t-2);
-}
-.review-rate button:hover:not(:disabled) { background: var(--bg-hover); }
-.review-rate button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
-.review-rate button:focus-visible { outline: none; box-shadow: 0 3px 0 var(--border), 0 0 0 2px var(--focus); }
-.review-rate button.suggested:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.review-rate button:disabled { opacity: 0.5; }
-.review-rate .rate-1 { --rate: var(--c-red); }
-.review-rate .rate-2 { --rate: var(--c-orange); }
-.review-rate .rate-3 { --rate: var(--c-green); }
-.review-rate .rate-4 { --rate: var(--c-blue); }
-.review-rate button { color: color-mix(in srgb, var(--rate) 70%, var(--text)); }
-.review-rate button.suggested:hover:not(:disabled) { background: var(--rate); filter: brightness(1.08); }
+.review-rate button { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: none; font: 500 13px/20px var(--font); color: var(--muted); }
+.review-rate button > span { position: absolute; bottom: 0; left: var(--at); transform: translateX(-50%); padding: 0 6px; border-radius: 6px; transition: color var(--t-1) ease; }
+.review-rate button[data-on] { color: var(--text); }
+.review-rate button:focus-visible { outline: none; }
+.review-rate button:focus-visible > span { box-shadow: 0 0 0 2px var(--focus); }
+.review-rate button[data-armed] > span { background: var(--text); color: var(--bg); }
 .review-tools { display: flex; justify-content: flex-end; gap: 2px; margin-top: 10px; }
 .review-tools button { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
 .review-tools button:hover, .review-tools button:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
@@ -2829,170 +2813,39 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .review-edit .quiz-label:first-child { margin-top: 0; }
 .review-keys { flex: none; display: flex; justify-content: center; gap: 18px; height: 38px; align-items: center; background: var(--bg); color: var(--faint); font-size: 12px; }
 .review-keys kbd { margin-right: 4px; }
-.review-end { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 4vh auto 0; max-width: 420px; animation: card-in var(--t-4) ease-out both; }
-/* The mole stands on the ring: its row of dirt just above the ring, clear of its fill (D169). */
-.review-mole { display: block; line-height: 0; margin-bottom: 2px; width: 96px; height: calc(96px * 18 / 22); }
-/* The cart's tip (D190): a layer as wide as the window over the end screen, so the cart crosses it on a rail just
-   over the ring. Its ore is the ring's own dot, in size and colour; a rough stone is the gem it becomes. */
-.review-end.carted { position: relative; }
-.cart-tip { position: absolute; top: 0; bottom: 0; z-index: 1; pointer-events: none; overflow-x: clip; }
-.cart-rail { position: absolute; left: 0; right: 0; height: 2px; background: var(--bg-active); }
-.cart { position: absolute; display: block; overflow: visible; will-change: transform; }
-.cart-bucket, .cart-wheel { transform-box: fill-box; }
-.cart-wheel { transform-origin: center; }
-.cart-W { fill: var(--text); }
-.cart-H, .cart-M, .cart-D { fill: color-mix(in oklab, var(--text) 62%, var(--bg)); }
-.cart-ore-in { fill: var(--c-green); }
-.cart-lip { fill: none; }
-.cart-ore, .cart-rough { position: absolute; left: 0; top: 0; will-change: transform; }
-.cart-ore { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--c-green); }
-.cart-ore.rich { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--ore-rich); }
-.cart-ore-in.rich { fill: var(--ore-rich); }
-.cart-rough { margin: -9px 0 0 -9px; line-height: 0; }
-/* The mole asleep on the load (D255). Its wrapper's own point is the middle of his body: the foot of the head's box. */
-/* The ground he falls into: a clip set as he falls, so his body goes under the dirt line. */
-.cart-ground { position: absolute; inset: 0; }
-.cart-mole { position: absolute; left: 0; top: 0; width: 96px; height: calc(96px * 18 / 22); margin: calc(-96px * 18 / 22) 0 0 -48px; transform-origin: 50% 100%; line-height: 0; will-change: transform; }
-.cart-mole-body { display: block; width: 100%; height: 100%; will-change: transform; filter: url(#cart-solid); }
-.cart-bucket { filter: url(#cart-solid-fine); }
-.cart-solid-fill { flood-color: var(--bg); }
-.cart-dirt { position: absolute; left: 0; top: 0; margin: -4px 0 0 -4px; border-radius: 50%; background: color-mix(in oklab, var(--text) 78%, var(--bg)); will-change: transform; }
-.cart-zzz { position: absolute; left: -30px; top: -110px; width: 110px; height: 86px; overflow: visible; fill: var(--muted); }
-.cart-zzz g { animation: cart-zzz 1400ms infinite both; }
-.cart-zzz g:nth-child(2) { animation-delay: 250ms; }
-.cart-zzz g:nth-child(3) { animation-delay: 500ms; }
-@keyframes cart-zzz { 0% { opacity: 0; transform: translate(-1px, 2px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(2px, -3px); } }
-.review-end.carted .dot-ring circle { transition: none !important; }
-.review-end.carted .ring-burst { animation-delay: 0ms; }
-.review-cut > span[data-wait] { visibility: hidden; animation: none; }
-.review-end h2 { font-family: var(--round); margin: 22px 0 0; font-size: 24px; }
-/* The end screen's emblem (D242): the mole on the ring, the session's gems inside it, on a faint field of dots that
-   is brightest behind it. */
-.review-end { position: relative; z-index: 0; }
-.end-emblem { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; }
-.end-emblem::before { content: ""; position: absolute; inset: -48px 0 -72px; z-index: -1; pointer-events: none; background-image: radial-gradient(circle, color-mix(in oklab, var(--text) 16%, transparent) 1.1px, transparent 1.6px); background-size: 9px 9px; background-position: center; -webkit-mask-image: radial-gradient(closest-side, #000, transparent); mask-image: radial-gradient(closest-side, #000, transparent); }
-.end-ring { position: relative; display: grid; place-items: center; }
-.end-ring > * { grid-area: 1 / 1; }
-/* What stands in the ring: the day's minutes in its dots, over "min". */
-.end-lap { display: flex; flex-direction: column; align-items: center; font: 400 12px/1 var(--mono); color: var(--muted); animation: end-lap-in var(--t-4) var(--ease-out); }
-.end-lap-n { display: block; color: var(--text); }
-.end-lap-min { margin-top: 12px; }
-@keyframes end-lap-in { from { opacity: 0; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { .end-lap { animation: none; } }
-/* Under the ring: the skills the session fed, a row each (`SkillRows`). */
-.end-skills { display: flex; flex-direction: column; width: min(100%, 350px); min-height: calc(var(--seen, 3) * 60px); margin: 20px auto 0; }
-.end-skills-track { display: flex; flex-direction: column; min-width: 0; }
-/* More than three: a window three medals wide that the row rolls through, its edges fading out. */
-/* The next line shows its top through the fade at the foot: there is more, and it is coming. */
-.end-skills[data-rolls] { height: calc(var(--seen, 3) * 60px + 14px); overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 26px), transparent); }
-.end-skills[data-rolls] .end-skills-track { transition: transform var(--t-moment) var(--ease-in-out); }
-.end-skills[data-rolls] .end-skills-track[data-jump] { transition: none; }
-
-.end-skills[data-wait] { visibility: hidden; }
-/* A medal: the skill's icon in the ring of its level. Its place is held until it comes out. */
-.end-medal { display: flex; align-items: center; gap: 14px; flex: none; height: 52px; margin-bottom: 8px; padding-bottom: 6px; box-sizing: border-box; min-width: 0; color: var(--skill, var(--text)); animation: end-medal-in var(--t-3) var(--ease-out) both; }
-
-/* The one that went up a level stands a size larger, for as long as the screen is up. */
-
-.end-medal[data-wait] { visibility: hidden; animation: none; }
-@keyframes end-medal-in { from { opacity: 0.4; } }
-/* A skill's turn in the big ring: the ring is the skill's, its icon and level in the middle. */
-.end-ring > .ring, .end-ring > .review-cut > b { transition: opacity var(--t-3) var(--ease-out); }
-.end-ring[data-staged] > .ring, .end-ring[data-staged] > .review-cut > b { opacity: 0; }
-.review-cut > span[data-off] { opacity: 0; }
-.review-cut > span[data-gone] { visibility: hidden; }
-.review-cut > span { transition: opacity var(--t-2) var(--ease-out); }
-.end-stage { position: relative; display: grid; place-items: center; color: var(--skill, var(--text)); pointer-events: none; animation: end-stage-in var(--t-3) var(--ease-spring) both; }
-.end-stage > * { grid-area: 1 / 1; }
-.end-stage[data-leaving] { animation: end-stage-out var(--t-4) var(--ease-in-out) both; }
-@keyframes end-stage-in { from { transform: scale(0.9); opacity: 0.6; } }
-@keyframes end-stage-out { 85% { opacity: 1; } to { transform: translate(var(--dx, 0), var(--dy, 150px)) scale(0.19); opacity: 0.6; } }
-.end-stage-ring[data-beat] { animation: end-ring-beat var(--t-4) var(--ease-spring); }
-.end-stage-mid { display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0.35; transition: opacity var(--t-3) var(--ease-out); }
-.end-stage-ring[data-beat] ~ .end-stage-mid { opacity: 1; }
-.end-stage-mid > .skill-icon.glyph { width: 88px; height: 88px; -webkit-mask-size: 88px; mask-size: 88px; }
-.end-stage-mid > .skill-icon.dot { width: 28px; height: 28px; }
-.end-stage-mid > b { min-width: 40px; height: 40px; padding: 0 12px; border-radius: 999px; display: grid; place-items: center; font: 800 24px/1 var(--round); font-variant-numeric: tabular-nums; color: var(--text); border: 1px solid transparent; background: var(--bg-active); }
-.end-stage-mid > b[data-flip] { color: var(--bg); background: var(--skill, var(--text)); border-color: transparent; animation: end-stage-flip 700ms var(--ease-spring); }
-@keyframes end-stage-flip { from { transform: scale(0.3); } 40% { transform: scale(2); } }
-.end-stage-burst { position: absolute; inset: 0; pointer-events: none; }
-.end-stage-burst i { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--skill, var(--text)); animation: end-stage-throw 900ms var(--ease-out) both; --r: 101px; --far: 120px; }
-@keyframes end-stage-throw { from { opacity: 1; transform: rotate(var(--a)) translateY(calc(-1 * var(--r))); } 60% { opacity: 1; } to { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--r) - var(--far))) scale(0.5); } }
-.end-stage[data-up] .end-stage-ring { animation: end-stage-swell 700ms var(--ease-spring); }
-@keyframes end-stage-swell { 35% { transform: scale(1.22); } }
-.end-stage-pop { position: fixed; z-index: 5; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--skill, var(--text)); pointer-events: none; }
-.end-medal-ring { position: relative; flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; }
-.end-medal-core { width: 44px; height: 44px; }
-.end-skills ~ .end-tally { margin-top: 12px; }
-.end-emblem ~ .end-skills ~ .review-foot { margin-top: 24px; }
-.end-medal-core > .skill-icon.glyph { width: 22px; height: 22px; -webkit-mask-size: 22px; mask-size: 22px; }
-.end-medal-core > .skill-icon.dot { width: 10px; height: 10px; }
-.end-medal-core[data-beat] { animation: end-ring-beat var(--t-4) var(--ease-spring); }
-@keyframes end-ring-beat { 35% { transform: scale(1.16); } }
-.end-medal-ring .gem-ring-lv { color: var(--text); font-size: 11px; bottom: -6px; }
-.end-medal-ring .gem-ring-lv[data-flip] { color: var(--bg); background: var(--skill, var(--text)); border-color: transparent; }
-.end-medal-fliers { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
-.end-medal-fliers > span { position: absolute; display: grid; place-items: center; visibility: hidden; }
-/* Under a medal: what today added. Before today's part of its ring is dim, today's bright. */
-.end-medal-pips { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 3px; }
-.end-medal-pips > span { display: grid; place-items: center; animation: end-stone-in var(--t-4) var(--ease-spring); }
-@keyframes end-stone-in { from { transform: scale(1.3); } }
-.end-medal-pips > [data-wait] { visibility: hidden; animation: none; }
-.end-medal-pips .gem[data-kind="rough"] { opacity: 1; filter: brightness(1.5); }
-.end-medal-name[data-long] { -webkit-line-clamp: 3; font-size: 14px; line-height: 1.2; }
-
-.end-medal .dot-ring .on:not(.fresh) { opacity: 0.4; }
-.end-medal .dot-ring .fresh, .end-stage .dot-ring .fresh { fill: color-mix(in oklab, var(--ring), white 35%); }
-.end-stage .dot-ring .on:not(.fresh) { opacity: 0.55; }
-
-.end-medal-name { flex: 1; font-family: var(--font); min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: left; text-wrap: balance; font-size: 16px; font-weight: 500; line-height: 1.25; color: var(--text); }
-@media (prefers-reduced-motion: reduce) { .end-medal, .end-medal *, .end-stage, .end-stage * { animation: none !important; transition: none; } .end-stage-burst { display: none; } }
-/* The row of results (D252): three at most, no frames; a number in the ring's dots over what it counts.
-   Each lands in hard steps, one after another, then is still. */
-.end-tally { list-style: none; display: flex; justify-content: center; gap: 16px; margin: 20px 0 0; padding: 0; }
-.end-tally li { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; width: min(140px, calc((100vw - 48px) / 3)); text-align: center; overflow-wrap: break-word; font: 400 12px/1.3 var(--label); color: var(--muted); border-radius: 6px; animation: end-tally-in var(--t-4) steps(4, end) both; }
-.end-tally li[data-wait] { visibility: hidden; animation: none; }
-.end-tally li:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
-.end-tally b { display: grid; place-items: center; height: 28px; }
-/* The final number alone sizes the box; the running one lies over it from its left edge, so a value on the way that
-   is a dot wider than the last (a "10" on the way to "11", boxed to its dots) never moves the row. */
-.count-up { display: inline-grid; position: relative; }
-.count-up > .dot-number { position: absolute; left: 0; top: 0; }
-.count-size { visibility: hidden; }
-.end-tally-pair { display: flex; align-items: center; justify-content: center; gap: 10px; height: 48px; }
-.end-tally-mark { display: grid; place-items: center; flex: none; color: var(--text); }
-@keyframes end-tally-in { from { opacity: 0; transform: translateY(-10px); } }
-.end-tally-label { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-@media (max-width: 480px) { .end-tally { gap: 8px; } }
-/* The marks' loops (D260), each the way the thing itself would move, for as long as the end screen is
-   open: the calendar's added days light one by one.
-   A dot's turn is `--at`, its resting light `--o` (EndMark.tsx). Endless loops keep their own time (D185). */
-.end-mark circle { transform-box: fill-box; transform-origin: center; }
-.end-tally li:not([data-wait]) .end-mark[data-kind="calendar"] circle[data-turn] { animation: end-day 4000ms var(--ease-out) var(--at) infinite backwards; }
-@keyframes end-day { 0% { transform: scale(0.45); opacity: 0.5; } 6% { transform: scale(1.35); opacity: 1; } 12%, 100% { transform: scale(1); opacity: var(--o); } }
-@media (prefers-reduced-motion: reduce) { .end-tally li, .end-tally .end-mark circle { animation: none !important; } }
-.end-ring > .review-cut { position: relative; flex-wrap: wrap; align-items: center; max-width: 160px; gap: 6px 8px; margin: 0; }
-/* The mole comes up out of a mound of dirt that stands just clear of the ring: its bonus dots are bigger (Tyler, 2026-11-14, D274). */
-.end-emblem .review-mole { position: relative; z-index: 1; margin-bottom: 4px; }
-/* The mound, in front of him: it heaps up from its foot as he comes up, or as he lands in it off the cart. */
-.mole-mound { position: absolute; left: 0; bottom: 0; transform-origin: 50% 100%; animation: mound-in var(--t-moment) var(--ease-spring) both; }
-.mole-mound .back { fill: var(--bg); }
-.mole-mound .lit { fill: color-mix(in srgb, var(--text) 52%, var(--bg)); }
-.mole-mound .earth { fill: color-mix(in srgb, var(--text) 30%, var(--bg)); }
-.mole-mound .deep { fill: color-mix(in srgb, var(--text) 14%, var(--bg)); }
-@keyframes mound-in { from { transform: scale(0.7, 0); } }
-@media (prefers-reduced-motion: reduce) { .mole-mound { animation: none; } }
-/* Two groups: what the session won, then what comes next. */
-.end-emblem ~ .review-try { margin-top: 40px; }
-.end-emblem ~ .review-dig ~ .review-foot { margin-top: 12px; }
-.end-emblem ~ .review-foot { margin-top: 40px; }
-/* The mole speaks (D243) from his speech box (D245), right of his head; it grows out of him once. */
-.says.end-says { position: absolute; left: calc(50% + 62px); top: 12px; z-index: 2; width: max-content; max-width: min(248px, calc(50vw - 78px)); transform-origin: 0 50%; animation: end-says var(--t-4) var(--ease-out); }
-/* Its tail (Tyler, 2026-11-20: "a little arrow ... like an actual dialogue box rn its not clear its him talking"):
-   a corner of the box's own hairline, pointing at him. */
-.says.end-says::after { content: ""; position: absolute; left: -5px; top: 13px; width: 8px; height: 8px; box-sizing: border-box; background: var(--bg); border: solid var(--border); border-width: 0 0 1px 1px; transform: rotate(45deg); }
-@keyframes end-says { from { opacity: 0; transform: translateX(-6px) scale(0.96); } }
-@media (prefers-reduced-motion: reduce) { .says.end-says { animation: none; } }
+.review-end { position: relative; display: flex; flex-direction: column; align-items: stretch; text-align: left; margin: 7vh auto 0; width: 100%; max-width: 480px; animation: card-in var(--t-4) ease-out both; }
+/* The end of a session (D-new-quiet-look, "Look ahead"): the day's ring and minutes, one line, and the days ahead. */
+.end-day { display: flex; align-items: center; gap: 16px; }
+.review-end h2 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.end-recall { margin: 14px 0 0; color: var(--muted); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+.end-recall b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.end-line { margin: 20px 0 0; color: var(--text); font-size: 15px; }
+.ahead { margin: 20px 0 0; }
+.ahead .day-line { position: static; display: block; }
+.ahead-ends { display: flex; justify-content: space-between; margin-top: 4px; color: var(--faint); font-size: 12px; }
+.ahead .day-dot { opacity: 0; transform: translateY(-16px); transition: opacity var(--t-3) var(--ease-out) var(--after), transform var(--t-4) var(--ease-out) var(--after); }
+.ahead[data-go] .day-dot { opacity: 1; transform: none; }
+/* What became solid, a row for each skill: its gems are cut where they stand. */
+.end-won { list-style: none; display: grid; gap: 4px; margin: 24px 0 0; padding: 0; }
+.end-won li { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
+.end-won-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.end-won-level { flex: none; color: var(--skill, var(--text)); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.end-won-gems { flex: none; display: flex; align-items: center; gap: 4px; }
+.end-won-gems > span { display: grid; }
+.end-won-gems b { margin-left: 4px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* The mole and his one line, last. Their room is held from the start, so nothing moves when he comes. */
+.end-mole { display: flex; align-items: center; gap: 16px; margin: 28px 0 0; transition: opacity var(--t-4) var(--ease-out), transform var(--t-4) var(--ease-out); }
+.end-mole[data-waits] { opacity: 0; transform: translateY(8px); }
+.end-mole > svg { flex: none; }
+.end-mole-says { min-width: 0; }
+.says.end-says { width: fit-content; max-width: 100%; padding: 8px 14px; border: 0; border-radius: 12px; background: var(--bg-raised); }
+/* Its tail (Tyler, 2026-11-20: "a little arrow ... like an actual dialogue box rn its not clear its him talking"). */
+.says.end-says::after { content: ""; position: absolute; left: -4px; top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
+.end-says .says-line { position: relative; z-index: 1; font: 400 15px/1.4 var(--font); letter-spacing: normal; }
+.end-says .says-block { display: none; }
+/* The exercise a long gap is about, under his words, three lines at most. */
+.says-about { margin: 6px 14px 0; font: 400 13px/1.4 var(--font); color: var(--faint); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .ahead .day-dot, .end-mole { transition: none; } }
 /* The mole's speech box (D245, `MoleSays`; its look D266, the Rive cart ending's box): a hairline
    outline on the page's own ground, 6px corners, no fill and no tail, 10px more on the right for his block; the mono, typed out a letter at a time; his
    block (D186) rides the last letter and blinks once the line is whole. The letters to come hold their place unseen. */
@@ -3004,18 +2857,6 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .says-block::after { content: ""; position: absolute; left: 2px; top: 0; width: 0.55em; height: 100%; background: var(--text); }
 .says:not([data-typing]) .says-block::after { animation: block-blink 1s steps(1) infinite; }
 @media (prefers-reduced-motion: reduce) { .says:not([data-typing]) .says-block::after { animation: none; } }
-/* The end screen's lines (D241): one place; the line showing rolls up and out as the next rolls up into it. */
-.end-lines { display: grid; place-items: center; width: 100%; margin: 10px 0 0; min-height: 36px; overflow: hidden; }
-.end-lines > div { grid-area: 1 / 1; display: grid; place-items: center; opacity: 0; }
-/* Keyframes, not transitions: a line always comes from below, even the one that just left by the top (two lines). */
-.end-lines > div[data-at="on"] { opacity: 1; animation: end-line-in var(--t-4) var(--ease-out) both; }
-.end-lines > div[data-at="was"] { animation: end-line-out var(--t-4) var(--ease-out) both; }
-@keyframes end-line-in { from { opacity: 0; transform: translateY(100%); } }
-@keyframes end-line-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-100%); } }
-.end-lines > div > * { margin: 0; animation: none; }
-.review-kept { margin: 10px 0 0; font-size: 16px; color: var(--muted); }
-.review-kept b { font-family: var(--round); color: var(--text); font-size: 24px; font-variant-numeric: tabular-nums; }
-.review-rescued { margin: 6px 0 0; color: color-mix(in srgb, var(--c-green) 70%, var(--text)); }
 .review-end .quiz-faint { margin: 10px 0 0; }
 /* Done stays in sight when the end screen runs longer than the window (three skill rows in a 1280×800 one): the
    foot holds to the window's foot and the rows scroll under it. The phone lays its own foot out below. */
@@ -3032,18 +2873,8 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .review-dig .review-try-from { flex: none; white-space: pre; }
 .review-dig .review-try-from::before { content: " · "; }
 .review-try-from { color: var(--faint); font-size: 12px; }
-.review-cut { display: flex; align-items: flex-start; justify-content: center; gap: 10px; margin: 16px 0 2px; }
-.review-cut > span { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; animation: gem-in var(--t-4) var(--ease-spring) both; }
-.review-cut b { font-family: var(--round); font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; animation: pop var(--t-4) var(--ease-out) 700ms both; }
-/* A stone the cart dropped is cut in place (Cutting, D239): it arrives by landing, so it has no entrance of its own. */
-.review-cut > span[data-stone] { animation: none; }
-.review-cut b[data-gone] { visibility: hidden; }
 .gem-cutting { position: relative; display: inline-grid; place-items: center; }
 .gem-cutting > span { display: block; transform-origin: 50% 85%; will-change: transform; }
-.gem-cutting[data-cutting] .gem { opacity: 1; }
-.gem-cutting > i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: color-mix(in oklab, var(--skill, var(--accent)), white 40%); pointer-events: none; animation: gem-burst var(--t-moment) var(--ease-out) both; }
-@keyframes gem-burst { from { transform: none; opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(0.5); opacity: 0; } }
-@keyframes gem-in { from { opacity: 0; transform: translateY(8px) scale(0.7) rotate(-10deg); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
 
 /* Ask about this (D61): a short thread under the card, ChatGPT-style, with one input. */
@@ -3781,96 +3612,10 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .review-body:has(> .review-end) { padding-top: 8px; }
 .phone .review-end { min-height: 100%; margin: 0 auto; }
 .phone .review-end > :first-child { margin-top: auto; }
-.phone .review-end .end-emblem { padding-top: 72px; }
-.phone .says.end-says { left: 50%; top: auto; bottom: calc(100% - 64px); max-width: 100%; transform: translateX(-50%); transform-origin: 50% 100%; text-align: center; padding: 8px 14px; animation-name: end-says-phone; }
-.phone .says.end-says::after { left: calc(50% - 4px); top: auto; bottom: -5px; border-width: 0 1px 1px 0; }
-.phone .says.end-says .says-line { font-size: 15px; text-wrap: balance; }
-.phone .says.end-says .says-block { display: none; }
-@keyframes end-says-phone { from { opacity: 0; transform: translate(-50%, 6px) scale(0.96); } }
-.phone .end-skills { width: 100%; }
-/* The results stand in equal columns as wide as the rows over them and Done under them, so the pair is even about
-   the screen's middle whatever each one's words (two tiles of unlike width, centred as a group, leaned left). */
-.phone .end-tally { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: 100%; margin-top: 24px; }
-.phone .end-tally li { width: auto; }
-/* The full receipt gives the answer comparison the width of a short paragraph.
-   Leave the mole over the ring so the cart still tips into it. */
-.review-end[data-ending] { max-width: 520px; }
-.review-end[data-ending="daily"] .end-emblem {
-  display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
-  grid-template-rows: minmax(84px, auto) auto;
-  column-gap: 20px;
-  padding-top: 0;
-}
-[data-ending="daily"] .end-emblem::before { content: none; }
-[data-ending="daily"] .review-mole { grid-area: 1 / 1; justify-self: center; align-self: end; }
-[data-ending="daily"] .end-ring { grid-area: 2 / 1; }
-[data-ending="daily"] .end-lap-n .dot-number { width: auto; max-width: 84px; height: 31px; }
-[data-ending="daily"] .end-lap-min { margin-top: 6px; }
-[data-ending="daily"] .end-stage-mid { scale: 0.53; position: absolute; }
-[data-ending="daily"] .end-ring > .review-cut { position: absolute; width: 160px; scale: 0.5; }
-.review-end[data-ending="daily"] .says.end-says {
-  grid-area: 1 / 2;
-  position: relative;
-  inset: auto;
-  width: fit-content;
-  max-width: 100%;
-  padding: 6px 16px 6px 10px;
-  background: var(--bg-raised);
-  text-align: left;
-  transform: none;
-  animation: none;
-}
-.review-end[data-ending="daily"] .says.end-says::after { left: -5px; top: calc(50% - 4px); bottom: auto; background: var(--bg-raised); border: 0; }
-.review-end[data-ending="daily"] .says-line { color: var(--muted); font: 400 15px/1.4 var(--font); letter-spacing: normal; }
-/* The exercise a long gap is about, under his words, three lines at most. It holds its place, unseen, until he has said
-   the line; the whole box does until he speaks. */
-.says-about { margin: 4px 0 2px; font: 400 13px/1.4 var(--font); color: var(--faint); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
-.says[data-typing] .says-about, .says[data-unsaid] { visibility: hidden; }
-.end-summary { grid-area: 2 / 2; text-align: left; overflow-wrap: anywhere; }
-.end-summary h2 { margin: 0; font: 650 24px/1.15 var(--font); letter-spacing: -0.025em; text-wrap: balance; }
-/* Each part starts with room for the dot, hung outside the line: at a line's start the dot is outside the box, cut. */
-.end-summary h2:has(.end-title) { overflow-x: clip; }
-.end-title { display: flex; flex-wrap: wrap; margin-left: -0.8em; }
-.end-title > :first-child { margin-left: 0.8em; }
-.end-title .dot { display: inline-block; width: 0.8em; text-align: center; white-space: nowrap; }
-.end-summary p { margin: 7px 0 0; font: 400 15px/1.4 var(--font); color: var(--muted); }
-[data-ending] .then-now { margin: 28px 0 12px; }
-[data-ending] .then-now-q { font-size: 20px; letter-spacing: -0.015em; }
-[data-ending] .then-now dl { font-size: 16px; }
-[data-ending] .then-now dt { font: 550 14px/1.7 var(--font); }
-:root:not(.phone) .review-end[data-ending] .review-foot { justify-content: flex-end; }
-.phone .end-summary h2 { font-size: 20px; }
-.phone .review-end[data-ending="daily"] .end-emblem { column-gap: 12px; }
-
-/* A level earned in this session turns on the miner's lamp. A static pool of
-   light also works with Reduce Motion. The mole names the skill and level. */
-/* It is drawn with the field of dots, whose mask fades it out before the box ends: on the emblem itself it was cut
-   in a straight line at the top. */
-[data-ending="spotlight"] .end-emblem::before {
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--c-orange) 33%, transparent) 1px, transparent 1.5px), radial-gradient(ellipse 50% 60% at 50% 36%, color-mix(in srgb, var(--c-orange) 30%, transparent), transparent);
-  background-size: 9px 9px, 100% 100%;
-}
-[data-ending="spotlight"] .end-ring > .review-cut { scale: 0.78; }
-[data-ending="spotlight"] .end-lap-n .dot-number { width: auto; max-width: 132px; height: 46px; }
-[data-ending="spotlight"] .end-stage-mid { scale: 0.8; }
-.review-end[data-ending="spotlight"] .end-emblem { padding-top: 0; }
-[data-ending="spotlight"] .end-emblem:not(:has(.end-says)) .review-mole { margin-top: 55px; }
-.review-end[data-ending="spotlight"] .says.end-says {
-  position: relative;
-  inset: auto;
-  width: auto;
-  max-width: 100%;
-  padding: 8px 16px;
-  background: var(--bg-raised);
-  margin-bottom: 12px;
-  transform: none;
-  animation: none;
-  text-align: center;
-  order: -1;
-}
-.review-end[data-ending="spotlight"] .says.end-says::after { left: calc(50% - 4px); top: auto; bottom: -5px; background: var(--bg-raised); border: 0; }
-.review-end[data-ending="spotlight"] .says-line { font: 600 20px/1.25 var(--label); letter-spacing: -0.01em; text-wrap: balance; }
+.phone .review-end { max-width: none; }
+.phone .review-end h2 { font-size: 30px; }
+.phone .end-recall { font-size: 17px; }
+.phone .end-won-name { font-size: 16px; }
 
 .phone .review-end .quiz-faint { margin-top: 24px; }
 .phone .review-end .review-foot { flex-direction: column-reverse; align-self: stretch; gap: 12px; margin-top: auto; padding-top: 32px; }
@@ -4611,24 +4356,17 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* Timeline.tsx (D149): a card's reviews on a line above the ratings. A hairline, 8px dots in the rating's
    colour at their time to scale, and a hollow dot where the rating under the pointer puts the next one.
    Nothing moves: it shows on every card. */
-.timeline { position: relative; height: 10px; margin: 22px 4px 0; }
-.timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 1px; background: var(--border); /* edge: content */ }
-.timeline i { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--rate); }
-.timeline .next { background: var(--bg); box-shadow: inset 0 0 0 2px var(--rate); }
+.timeline { display: inline-flex; align-items: center; gap: 4px; }
+.timeline i { width: 6px; height: 6px; border-radius: 50%; background: var(--rate); }
 .timeline .rate-1 { --rate: var(--c-red); }
 .timeline .rate-2 { --rate: var(--c-orange); }
 .timeline .rate-3 { --rate: var(--c-green); }
 .timeline .rate-4 { --rate: var(--c-blue); }
 /* The exercise's gem beside its reviews (D237): one line, the gem on the timeline's midline. */
 .review-memory { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
-.review-memory .timeline { flex: 1; margin-top: 0; }
-/* Its width holds while the pointer crosses the ratings, so the line never changes length under the dots. */
-.timeline-next { flex: none; min-width: 17ch; text-align: right; color: var(--faint); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .review-gem { flex: none; display: inline-grid; border-radius: 4px; }
 .review-gem:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* A rating waiting for its second press. */
-.review-rate button[data-armed] { box-shadow: 0 3px 0 var(--border), 0 0 0 2px var(--rate); }
-.review-rate button[data-armed]:focus-visible { box-shadow: 0 3px 0 var(--border), 0 0 0 2px var(--rate), 0 0 0 4px var(--focus); }
 .review-guard { margin: 10px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
 /* The moment after a rating that changed the gem: it sits over the next card and never holds it back. */
 /* D271: the reward after a rating is a chip in the head bar: the gem, then the days it added in
@@ -4636,8 +4374,6 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .review-moment { position: absolute; z-index: 5; left: 50%; top: 6px; display: flex; align-items: center; gap: 10px; height: 40px; width: max-content; max-width: calc(100% - 32px); padding: 0 16px 0 12px; box-shadow: var(--float); border-radius: 999px; background: var(--bg-raised, var(--bg)); translate: -50% 0; overflow: hidden; animation: moment-drop var(--t-4) var(--ease-out) both, moment-leave var(--t-3) var(--ease-out) 3.7s forwards; pointer-events: none; }
 .review-moment[data-tone="miss"] { animation-delay: 0s, 5.7s; }
 .moment-days { display: flex; align-items: center; gap: 6px; color: var(--muted); font: 500 12px/14px var(--mono); }
-.moment-days .dot-number { flex: none; }
-.moment-days .dot-number circle { fill: var(--text); }
 .moment-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
 .review-moment[data-days] .moment-why::before { content: "· "; }
 /* The quick quiz and the iPhone have no room beside the buttons for more than the gem and its days. */

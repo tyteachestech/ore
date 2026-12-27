@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Hint } from "./Hint";
 import { layer } from "./sfx";
-import { still } from "./SideCursor";
+import { still } from "./still";
 
 /** One letter of the mole's speech, and how long a full line holds before the next. */
 const TYPE_MS = 28;

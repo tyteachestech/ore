@@ -196,6 +196,21 @@ export function sessionMissed(lib: Library, id: string): { card: string; questio
   });
 }
 
+/** When each exercise reviewed in session `id` comes back, and its first skill, soonest first: the end screen puts them on
+ *  the days ahead. A retired or deleted one comes back no more, so it has no day. */
+export function sessionAhead(lib: Library, id: string): { due: string; skill: string }[] {
+  const last = new Map<string, string>();
+  for (const x of readReviews(lib)) if (x.session === id) last.set(x.card, x.state_after.due);
+  return [...last].flatMap(([card, due]) => {
+    try {
+      const { state, skills } = findCard(lib, card).meta;
+      return state === "retired" ? [] : [{ due, skill: skills[0] ?? "" }];
+    } catch {
+      return [];
+    }
+  }).sort((x, y) => Date.parse(x.due) - Date.parse(y.due));
+}
+
 function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, items?: ReturnType<typeof sessionQueue>["items"]): EndReceipt {
   if (!id) throw new Error("no open session (ore session start)");
   if (!readSessions(lib).some((r) => r.type === "start" && r.id === id)) throw new Error(`no session ${id}`);

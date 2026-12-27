@@ -1,51 +1,52 @@
 import { describe, expect, test } from "bun:test";
-import { inWords, layout } from "../src/Timeline";
+import { daysTo, dayName, dayX, placeDays, tickDays } from "../src/DayLine";
 
 const DAY = 86_400_000;
-const T0 = Date.parse("2026-10-01T12:00:00.000Z");
-const at = (d: number) => new Date(T0 + d * DAY).toISOString();
+const local = (d: number, h: number, m = 0) => new Date(2026, 9, d, h, m).getTime();
 
-describe("review timeline (D149)", () => {
-  test("the first review sits at 0, the next due at 100, the rest at their time to scale", () => {
-    const { dots, nextX } = layout([{ ts: at(0), rating: 3 }, { ts: at(2), rating: 1 }, { ts: at(5), rating: 3 }], at(10));
-    expect(dots.map((d) => d.x)).toEqual([0, 20, 50]);
-    expect(nextX).toBe(100);
-    expect(dots.map((d) => d.rating)).toEqual([3, 1, 3]);
+describe("the days ahead on a line", () => {
+  test("days are counted on his calendar, not in spans of 24 hours (F182)", () => {
+    expect(daysTo(new Date(local(22, 9, 55)).toISOString(), local(21, 22, 55))).toBe(1);
+    expect(daysTo(new Date(local(23, 8)).toISOString(), local(21, 20))).toBe(2);
+    expect(daysTo(new Date(local(21, 21)).toISOString(), local(21, 8))).toBe(0);
+    expect(daysTo(new Date(local(20, 21)).toISOString(), local(21, 8))).toBe(0); // overdue is today
   });
 
-  test("a next due before the last review (a lapse due in minutes) still draws inside the line", () => {
-    const { dots, nextX } = layout([{ ts: at(0), rating: 3 }, { ts: at(4), rating: 1 }], new Date(T0 + 4 * DAY + 600_000).toISOString());
-    expect(nextX).toBeGreaterThanOrEqual(dots.at(-1)!.x);
-    expect(nextX).toBeLessThanOrEqual(100);
+  test("a day is named as he would say it, and a far one by its month and year", () => {
+    const now = local(21, 12), name = (d: number) => dayName(new Date(now + d * DAY).toISOString(), now);
+    expect(name(0)).toBe("today");
+    expect(name(1)).toBe("tomorrow");
+    expect(name(9)).toMatch(/Fri/);
+    expect(name(400)).toMatch(/2027/);
   });
 
-  test("the line ends at the furthest rating's due, so a softer rating's dot sits short of the end", () => {
-    const { nextX } = layout([{ ts: at(0), rating: 3 }], at(2), at(10));
-    expect(nextX).toBe(20);
+  test("near days have more room than far ones, and the line runs from today to its end", () => {
+    const [a, b, c, d] = placeDays([0, 3, 9, 30], 30, 600);
+    expect([a, d]).toEqual([0, 600]);
+    expect(b! / 3).toBeGreaterThan((d! - c!) / 21);
   });
 
-  test("with no reviews the next due is the only dot, at the right", () => {
-    expect(layout([], at(3))).toEqual({ dots: [], nextX: 100 });
+  test("ratings on one day, or crowded at either end, keep room for their names", () => {
+    for (const days of [[0, 0, 0, 4], [0, 1, 1, 2], [0, 300, 310, 320], [1, 1, 1, 1]]) {
+      const xs = placeDays(days, Math.max(1, days[3]!), 340, 68);
+      for (let i = 1; i < 4; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(67.9);
+      expect(xs[0]!).toBeGreaterThanOrEqual(0);
+      expect(xs[3]!).toBeLessThanOrEqual(340);
+    }
   });
 
-  test("the next review in words", () => {
-    expect(inWords(at(0), T0)).toBe("later today");
-    expect(inWords(at(1), T0)).toBe("tomorrow");
-    expect(inWords(at(12), T0)).toBe("in 12 days");
-    expect(inWords(at(95), T0)).toBe("in 3 months");
-    expect(inWords(at(800), T0)).toBe("in 2 years");
+  test("a day between two ratings stands between them, in order", () => {
+    const days = [0, 1, 1, 9], xs = placeDays(days, 9, 340, 68);
+    const at = [0, 1, 2, 5, 9].map((d) => dayX(d, days, xs));
+    expect(at[0]).toBe(0);
+    expect(at.at(-1)).toBe(340);
+    for (let i = 1; i < at.length; i++) expect(at[i]!).toBeGreaterThan(at[i - 1]!);
+    expect(at[2]!).toBeGreaterThan(xs[2]!); // the day after the later of the two that share a day
   });
 
-  test("today and tomorrow are the days on his calendar, not 24-hour spans (F182)", () => {
-    const local = (d: number, h: number, m = 0) => new Date(2027, 3, d, h, m).getTime();
-    expect(inWords(new Date(local(22, 9, 55)).toISOString(), local(21, 22, 55))).toBe("tomorrow");
-    expect(inWords(new Date(local(23, 8)).toISOString(), local(21, 20))).toBe("in 2 days");
-    expect(inWords(new Date(local(21, 21)).toISOString(), local(21, 8))).toBe("later today");
-  });
-
-  test("one month and one year are said in the singular", () => {
-    expect(inWords(at(35), T0)).toBe("in 1 month");
-    expect(inWords(at(400), T0)).toBe("in 1 year");
+  test("a tick a day for a month, then a month, then a year", () => {
+    expect(tickDays(3)).toEqual([0, 1, 2, 3]);
+    expect(tickDays(90)).toEqual([...Array.from({ length: 31 }, (_, i) => i), 60, 90]);
+    expect(tickDays(800).length).toBeLessThan(45);
   });
 });
-

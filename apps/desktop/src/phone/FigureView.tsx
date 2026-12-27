@@ -4,7 +4,7 @@
 // on the phone a drag on the picture is the finger's, so that stays on the Mac.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { still } from "../SideCursor";
+import { still } from "../still";
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
 
 export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from: DOMRect; onClose: () => void }) {

@@ -33,7 +33,7 @@ import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
 import { glow, pulse } from "./Lamp";
 import { HOVER, MOVES, Mole, hoverMove, type Mood } from "./Mole";
-import { still } from "./SideCursor";
+import { still } from "./still";
 
 /** How lately the reply being written gained words: the mole's lamp follows it (the lamp, D263). */
 const writing = () => glow("tutor", 900);

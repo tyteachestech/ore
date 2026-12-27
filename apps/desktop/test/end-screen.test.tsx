@@ -693,27 +693,6 @@ test("on the full end screen the mole never says a number the row under the ring
   expect(endSays({ ...base, closed: true, session: session({ longest_days: 18, then_now: { then_ts: new Date(Date.now() - 28 * 864e5).toISOString() } }) })[0]!.rare?.kind).toBe("then");
 });
 
-// F134
-test("the memory line ends by saying in words when the next review falls for the rating in hand", async () => {
-  const { Timeline } = await import("../src/Timeline");
-  // Days are counted on the calendar, so the dates sit at noon: a minute past now is tomorrow in the day's last
-  // minute, and "21 days" read 22 on a run at 23:59 (F398).
-  const noon = new Date().setHours(12, 0, 0, 0);
-  const at = (days: number) => new Date(noon + days * 864e5).toISOString();
-  const history = { reviews: [{ ts: at(-9), rating: 3 }], next: { 1: at(0), 2: at(4), 3: at(21), 4: at(40) } } as never;
-  const body = document.createElement("div");
-  document.body.appendChild(body);
-  const root = createRoot(body);
-  const said = async (rating: 1 | 2 | 3 | 4) => {
-    await act(async () => root.render(<TooltipProvider><Timeline history={history} rating={rating} /></TooltipProvider>));
-    const el = body.querySelector(".timeline-next")!;
-    return [el.textContent, el.getAttribute("aria-hidden")];
-  };
-  expect(await said(3)).toEqual(["next in 21 days", "true"]);
-  expect(await said(4)).toEqual(["next in 1 month", "true"]);
-  await act(async () => (root.unmount(), body.remove()));
-});
-
 // Tyler, 2026-11-19, of the try line: "i cant tell if its telling me what to do or something i already did", then
 // "run it" to taking it off: the end screen closes the session, and a try has its own place on the skill page.
 test("the end screen has no try line, even with a try open", async () => {

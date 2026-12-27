@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { levelProgress, type Strength } from "./ore";
-import { cssMs } from "./glide";
 import { DotRing } from "./Ring";
 
 // Gems (D90): shape tells the state. A memory is a pebble in the skill's colour, greyed (`--skill`, set by `data-color`
@@ -39,15 +38,15 @@ function facets(cut: number, lx = -0.5) {
 }
 const edge = `M${[0, 1, 3, 4, 7].map((i) => CUT[i]).join("L")}Z`;
 
-/** `breathe`: a nearly cut gem due today swells and settles slowly; one due later sits still. `fuse` and `band`
- *  are for a gem caught mid-cut (`Cutting`): how far it is cut, and where the light is on it. A missed gem keeps its
+/** `breathe`: a nearly cut gem due today swells and settles slowly; one due later sits still. `cut` and `light`
+ *  are for a gem caught mid-cut (`Cutting`): how far it is cut, and how far the light has gone across it. A missed gem keeps its
  *  outline and its colour, hollow until he wins it back. */
-export function Gem({ kind, size = 16, breathe, seam, polished, fuse, band }: { kind: GemKind; size?: number; breathe?: boolean; seam?: boolean; polished?: boolean; fuse?: number; band?: number }) {
+export function Gem({ kind, size = 16, breathe, seam, polished, cut, light }: { kind: GemKind; size?: number; breathe?: boolean; seam?: boolean; polished?: boolean; cut?: number; light?: number }) {
   const hollow = kind === "dull" || kind === "empty";
   return (
     <svg className="gem" data-kind={kind} data-breathe={breathe || undefined} width={size} height={size} viewBox="1 1 22 22" aria-hidden="true">
       <g strokeLinejoin="round" strokeWidth={0.5}>
-        {hollow ? <path className="gem-hollow" d={edge} style={{ "--gem": kind === "empty" ? "var(--faint)" : C } as React.CSSProperties} /> : facets(fuse ?? FORM[kind], band === undefined ? undefined : -1.7 + (clamp(band / 27) * 3.2))}
+        {hollow ? <path className="gem-hollow" d={edge} style={{ "--gem": kind === "empty" ? "var(--faint)" : C } as React.CSSProperties} /> : facets(cut ?? FORM[kind], light === undefined ? undefined : -0.5 + Math.sin(clamp(light) * 2 * Math.PI) * 1.6)}
         {seam && (kind === "cut" || kind === "dull") && <path className="gem-seam" d={edge} />}
       </g>
       {kind === "cut" && polished && <path className="gem-sparkle" d="M20.4 1.2 21 3.6 23 4.2 21 4.8 20.4 7.2 19.8 4.8 17.8 4.2 19.8 3.6Z" />}
@@ -55,49 +54,33 @@ export function Gem({ kind, size = 16, breathe, seam, polished, fuse, band }: { 
   );
 }
 
-const BURST = Array.from({ length: 8 }, (_, i) => i * (Math.PI / 4) + 0.4);
-const easeOut = (x: number) => 1 - (1 - x) ** 3;
+const easeOut = (x: number) => 1 - (1 - x) ** 4;
+/** How long a stone takes to be cut, then how long the light takes to cross it. */
+export const CUT_MS = 720, LIGHT_MS = 1000;
 
-/** A stone being cut, at a session's end (D239, the look of D236 in motion): loose dots while it moves, solid
- *  pixels at rest. The rough stone lands with a squash, its dots swell as it grows to a gem's size, then they take
- *  the gem's outline and fuse into pixels with a pop, a ring of loose dots flies off it and a light runs across
- *  its faces. `go` starts it (the stone has landed); with `still` it is simply cut. Times are the motion tokens. */
+/** A stone being cut (D-new-quiet-look): its rough outline draws in to a gem's in one easy move, dipping a little as
+ *  it is worked, then light passes once across its faces. `go` starts it; with `still` it is simply cut. */
 export function Cutting({ go, still, size = 36, seam, polished }: { go: boolean; still?: boolean; size?: number; seam?: boolean; polished?: boolean }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const times = useRef({ land: 150, swell: 300, fuse: 600 });
-  // Milliseconds since it landed; Infinity once it is cut.
+  // Milliseconds since it began; Infinity once it is cut and lit.
   const [at, setAt] = useState(still ? Infinity : 0);
   useEffect(() => {
     if (!go || still) return;
-    const css = getComputedStyle(box.current!), ms = (name: string, or: number) => cssMs(css.getPropertyValue(name)) || or;
-    const d = (times.current = { land: ms("--t-2", 150), swell: ms("--t-4", 300), fuse: ms("--t-moment", 600) });
     const t0 = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
-      const t = now - t0;
-      if (t >= d.land + d.swell + d.fuse) return setAt(Infinity);
+      const t = Math.max(0, now - t0);
+      if (t >= CUT_MS + LIGHT_MS) return setAt(Infinity);
       setAt(t);
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
   }, [go, still]);
-  if (at === Infinity) return <span className="gem-cutting" ref={box}><Gem kind="cut" size={size} seam={seam} polished={polished} /></span>;
-  const { land, swell, fuse } = times.current;
-  // Landing: half a gem's size, as it flew, squashed against the ground it hit.
-  const hit = Math.sin(Math.min(1, at / land) * Math.PI) * 0.16;
-  const k = easeOut(Math.max(0, Math.min(1, (at - land) / swell)));
-  const q = Math.max(0, (at - land - swell) / fuse);
-  const cutNow = at >= land + swell;
-  const pop = cutNow ? 1 + 0.22 * Math.sin(Math.min(1, q * 2) * Math.PI) * (1 - q) : 0.5 + 0.5 * k;
+  if (at === Infinity) return <span className="gem-cutting"><Gem kind="cut" size={size} seam={seam} polished={polished} /></span>;
+  const p = Math.min(1, at / CUT_MS), light = (at - CUT_MS) / LIGHT_MS;
   return (
-    <span className="gem-cutting" ref={box} data-cutting>
-      <span style={{ transform: `scale(${pop * (1 + hit)}, ${pop * (1 - hit)})` }}>
-        {cutNow ? (
-          <Gem kind="cut" size={size} seam={seam} fuse={Math.min(1, 0.55 + 0.45 * easeOut(Math.min(1, q * 2.5)))} band={q > 0.35 ? ((q - 0.35) / 0.65) * 30 - 3 : undefined} />
-        ) : (
-          <Gem kind="rough" size={size} fuse={0.55 * k} />
-        )}
+    <span className="gem-cutting" data-cutting>
+      <span style={{ transform: `scale(${(1 - 0.045 * Math.sin(p * Math.PI)).toFixed(3)})` }}>
+        <Gem kind="cut" size={size} seam={seam} cut={easeOut(p)} light={light > 0 ? light : undefined} />
       </span>
-      {cutNow && BURST.map((a, i) => <i key={i} style={{ "--x": `${Math.cos(a) * size * 1.3}px`, "--y": `${Math.sin(a) * size * 1.05}px` } as React.CSSProperties} />)}
     </span>
   );
 }

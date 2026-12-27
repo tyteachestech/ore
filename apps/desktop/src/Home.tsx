@@ -487,7 +487,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
           <div className="home-goal">
             <div className="home-goal-text">
               <div className="home-progress" style={{ "--digits": elapsed.length } as CSSProperties}>
-                <Ring value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} size={72} label={null} />
+                <Ring value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} size={44} label={null} />
                 <h1 aria-label={`${elapsed === "<1" ? "Less than 1" : elapsed} of ${today.goal_minutes} minutes today`}>
                   <span aria-hidden="true">
                     <Roll id="goal" value={elapsed} /> <span className="goal-of">of {today.goal_minutes} min</span>

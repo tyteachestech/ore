@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
   checkAiModel, bestFirst, prequestionEvidence,
-  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixPending, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
+  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixPending, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionAhead, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, gradeReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type SearchHit, type Variant,
 } from "@ore/core";
 import { retryResult, startCatchUp, startRemix, studyResult } from "./background.ts";
@@ -100,10 +100,10 @@ export type DueRow = ReturnType<typeof dueJson>;
 /** `ore stats --skill`: a skill's row with its strength and its solid memories at each of the last 12 week ends. */
 export type SkillStatsRow = NonNullable<ReturnType<typeof skillReport>>;
 /** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69),
- *  and what he missed in it, for the end screen's list (D373). */
+ *  what he missed in it, for the end screen's list (D373), and the day each exercise comes back. */
 const sessionEndJson = (lib: Library, r: EndReceipt) => {
   const cal = (r.reviews ?? 0) > 0 && firstEndThisWeek(lib) ? calibration(readReviews(lib)) : null;
-  return { ...r, calibration: cal?.sure_right != null ? cal : null, missed: sessionMissed(lib, r.id) };
+  return { ...r, calibration: cal?.sure_right != null ? cal : null, missed: sessionMissed(lib, r.id), ahead: sessionAhead(lib, r.id) };
 };
 export type SessionEnd = ReturnType<typeof sessionEndJson>;
 const pct = (x: number) => `${Math.round(x * 100)}%`;

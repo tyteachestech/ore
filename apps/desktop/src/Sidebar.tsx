@@ -15,7 +15,6 @@ import { Hint } from "./Hint";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
 import { SkillIcon } from "./IconPicker";
-import { useSideCursor } from "./SideCursor";
 import { ore, opt, type Skill } from "./ore";
 import { layoutOf, sidebarGroups, skillGroups, UNGROUPED, type SkillLayout } from "./Skills";
 import { errorText, inQuotes, load, save } from "./util";
@@ -295,7 +294,6 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
 
   const nav = useRef<HTMLElement>(null);
   const none = noSkill && !home && !feed && !skill;
-  const cursor = useSideCursor(nav, home ? "home" : feed ? "feed" : skill ?? (none ? "none" : "all"));
   const roving = useRoving(nav);
   const shortcut = label(useKeymap().palette);
   useEffect(() => (nav.current ? watchMore(nav.current) : undefined), []);
@@ -304,7 +302,6 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
     <WithMenu actions={spaceMenu}>
     <nav
       ref={nav}
-      onPointerDown={cursor.onPointerDown}
       onFocus={roving.onFocus}
       onKeyDown={roving.onKeyDown}
       className={`sidebar${peek ? " peek" : ""}${within ? " within" : ""}${active !== null ? " sorting" : ""}`}
@@ -313,7 +310,6 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
       onMouseEnter={peek ? () => onPointer(true) : undefined}
       onMouseLeave={peek ? () => onPointer(false) : undefined}
     >
-      {cursor.arrow}
       <Hint text="Search sources or run a command" keys="palette" side="right" through>
         <button className="side-main side-search" onClick={(e) => {
           // WebKit doesn't focus a clicked button. Give Esc an opener to come back to.

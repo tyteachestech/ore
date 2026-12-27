@@ -3,7 +3,7 @@ import { keepKeysIn } from "./keys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Hint } from "./Hint";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
-import { still } from "./SideCursor";
+import { still } from "./still";
 import { KeepIcon, AskIcon, KeyPointIcon, TryIcon, CaretRight, Plus, Stack } from "./icons";
 import { INTENTS, PHONE, type Annotation, type Intent } from "./ore";
 import { codeOf, passagesIn } from "./text";

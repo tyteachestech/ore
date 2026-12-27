@@ -1,53 +1,46 @@
-import { motionMs } from "./glide";
 import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, ChatCircleDots, Check, Circle, Clock, PencilSimple, ThumbsDown, Trash, X } from "./icons";
 import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
-import { Children, useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, type MutableRefObject } from "react";
 import { flushSync } from "react-dom";
 import { Grow } from "./Grow";
 import { reviewChecks, suggestedRating } from "./review-checks";
 import { Ask, type useAskChats } from "./Ask";
-import { Cutting, Gem } from "./Gem";
-import { EndMark } from "./EndMark";
-import { Mole, Mound } from "./Mole";
+import { EndScreen, SURE } from "./EndScreen";
+import { Gem } from "./Gem";
+import { Mole } from "./Mole";
 import { TutorBubble } from "./Tutor";
-import { CartTip, oreFor } from "./CartTip";
-import { layer, sfx, type Sound } from "./sfx";
-import { still } from "./SideCursor";
+import { sfx } from "./sfx";
+import { still } from "./still";
 import { addsNothing } from "./adds-nothing";
-import { Hint, onlyMoved } from "./Hint";
+import { Hint } from "./Hint";
 import { askFirst, MoreButton } from "./Menu";
 import { inTextField, is, label, reviewDigit, useKeymap, type KeyId } from "./keys";
 import { keydownFor } from "./menubar";
 import { ownsUndo } from "./history";
 import { change } from "./change";
-import { nothingDue, ReviewSession, variantOpt, type End, type KeepGoing } from "./review-session";
-import { cardQuotes, ore, opt, PHONE, rereadLocal, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type ReviewProgress } from "./ore";
+import { nothingDue, ReviewSession, variantOpt, type KeepGoing } from "./review-session";
+import { cardQuotes, ore, opt, PHONE, rereadLocal, type Annotation, type CardFull, type CardGem, type Grade, type Skill } from "./ore";
 import { tick } from "./phone/haptics";
-import { Stone } from "./Forge";
 import { ReviewCheckIn } from "./ReviewCheckIn";
-import { endMood, endSays, endTiles, endVoice, levelUps, recallLine, weeksAgo, type Tile } from "./end-says";
-import { HOLD_MS, MoleSays } from "./MoleSays";
-import { DotNumber, minutes, minutesText, Ring, ringDots } from "./Ring";
-import { endPlan, type EndProg, LapCentre, lapPlan, lapTickUp, levelAt, SkillRows, SkillStage, overDots, Sparkles, useLap } from "./Lap";
+import { MoleSays } from "./MoleSays";
+import { minutes, Ring } from "./Ring";
 import { SkillChip } from "./Skills";
 import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { useLate, Working } from "./Working";
+import { LAND_MS, RATINGS, RateLine } from "./DayLine";
 import { Timeline } from "./Timeline";
 import { ExerciseText, Formulas } from "./ExerciseText";
 import { spoken } from "./math-md";
 import { daysSince, MOMENT_MOOD, momentFor, type Moment } from "./moment";
 import { Trap } from "./Trap";
-import { waiting } from "./Home";
 import { stampBefore } from "./transcript";
 import { passagesIn } from "./text";
 import { Evidence } from "./Evidence";
 import { Occluded } from "./Occluded";
 import { cue, cueLevels, cueSource } from "./cue";
 
-const SURE = ["Guess", "Think so", "Sure"] as const;
 const KEY_POINTS_CHANGED = "The key points changed.";
-const RATINGS = ["Again", "Hard", "Good", "Easy"] as const;
 /** How long after the first press of a guarded rating the second one starts to count: past a double click. */
 const GUARD_MS = 500;
 /** The exercise's gem in words, for its hover. */
@@ -58,8 +51,6 @@ const GEM_SAYS: Record<CardGem["kind"], string> = {
   cut: "Cut: you'd still recall this three weeks from now",
   dull: "Missed since it was cut: recall it to win it back",
 };
-/** Cut gems drawn on the end screen; the rest show as "+N". */
-const CUT_SHOWN = 8;
 /** The mole's short session after days away (D365). */
 const TWO_MINUTES_MS = 120_000;
 type Phase = "answer" | "checked" | "edit";
@@ -70,7 +61,6 @@ type Shown = {
   card: CardFull; phase: "answer" | "checked"; answer: string; skippedFact?: string; conf?: number; inHead: boolean; cued: number; tried: boolean; firstTry: string; grade: Grade | null; read: Grade | null; marks: (boolean | undefined)[] | null;
   remark: boolean; gradeError: string | null; passage: Passage | null; quoteAt: number; passageGone: string | null; asking: boolean;
 };
-type Rating = 1 | 2 | 3 | 4;
 type EarlierAnswer = { text: string; conf?: number; at: number };
 /** `firstTry`: what a Fact's first Check missed with, while its second try is open (D372). */
 type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer; firstTry?: string };
@@ -636,8 +626,36 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // A rating waits only for what the marks say now: when they change, it stops waiting.
   useEffect(() => setGuard(undefined), [suggested]);
 
+  // A rating is seen to land on its day before the next exercise takes its place. It is recorded as it lands, or at once
+  // when he presses anything, looks away or closes Review.
+  const [landed, setLanded] = useState<number>();
+  const landing = useRef<(() => void) | null>(null);
+  const land = (rating: number, record: () => void) => {
+    if (still()) return record();
+    const go = () => {
+      if (landing.current !== go) return;
+      landing.current = null;
+      clearTimeout(id);
+      record();
+      setLanded(undefined);
+    };
+    const id = setTimeout(go, LAND_MS);
+    landing.current = go;
+    setLanded(rating);
+  };
+  useEffect(() => {
+    if (!landed) return;
+    // A second press on the line is a double click, not a hurry.
+    const now = (e: Event) => void (!(e.target instanceof Element && e.target.closest(".review-rate")) && landing.current?.());
+    window.addEventListener("pointerdown", now, true);
+    window.addEventListener("pagehide", now);
+    document.addEventListener("visibilitychange", now);
+    return () => (window.removeEventListener("pointerdown", now, true), window.removeEventListener("pagehide", now), document.removeEventListener("visibilitychange", now));
+  }, [landed]);
+  useEffect(() => () => landing.current?.(), []);
+
   const rate = (rating: number) => {
-    if (!card || phase !== "checked" || s.busy) return;
+    if (!card || phase !== "checked" || s.busy || landing.current) return;
     // D237: his rating is the one recorded (D21), but Good or Easy over a miss, by his own marks, takes a second
     // press, so a slip of the finger can't turn a gem that should come loose into a cut one.
     // The second press is a decision, so one that lands within the first's double click doesn't count. With nothing
@@ -648,7 +666,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     }
     const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: s.longestGap });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
-    void s.rate({
+    land(rating, () => void s.rate({
       card, rating, conf, answer, grade: grade ?? read, late: card.kind === "prompt" && !marks ? checking.current?.then((g) => (checks.fits(g, card.rubric.length) ? g : null)) : null, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
       noteSeen: !moment,
       gap: rating > 1 ? daysSince(card.history, Date.now()) : 0,
@@ -659,7 +677,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         drafts.delete(card.id);
         checkedKept.delete(card.id);
       },
-    });
+    }));
   };
 
   /** What he has on screen, for ⌘Z after a Later. An Explain answer still being checked comes back to check
@@ -803,6 +821,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   useImperativeHandle(leave, () => () => s.finish(false), [s]);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
+    if (landing.current) {
+      landing.current();
+      if (e.key !== "Escape" && !e.metaKey) return e.preventDefault();
+    }
     const was = lastKey.current;
     if (!e.repeat) lastKey.current = e.key;
     // WebKit can clear isComposing on the confirmation key; 229 still belongs to the IME.
@@ -907,10 +929,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (e.repeat || (e.key === was && Date.now() - shownAnswerAt.current < 300)) return;
     if (digit !== null) {
       e.preventDefault();
-      void rate(digit);
+      rate(digit);
     } else if (plain && e.key === "Enter" && suggested && onSurface) {
       e.preventDefault();
-      void rate(suggested);
+      rate(suggested);
     } else if (is(e, "edit-card")) {
       e.preventDefault();
       edit();
@@ -943,16 +965,15 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // shown, on the Mac and the iPhone (D364, F887): nothing that loads above them, the passage first, can move them.
   const rateRow = phase === "checked" && card && entry && !end && (
     <>
-      <div className="review-rate" role="group" aria-label="How well did you remember it?" onMouseLeave={() => setPreview(undefined)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPreview(undefined)}>
-        {RATINGS.map((r, i) => (
+      <RateLine key={card.id} next={card.history?.next ?? null} at={landed ?? preview ?? suggested ?? 3} landed={landed} color={skillOf(entry.skills[0] ?? "").color} onAim={setPreview} onPick={rate}>
+        {(place) => RATINGS.map((r, i) => (
           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
-            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-armed={guard === i + 1 || undefined} disabled={busy} onClick={() => void rate(i + 1)} onPointerMove={(e) => (onlyMoved(e), e.defaultPrevented || setPreview(i + 1))} onFocus={() => setPreview(i + 1)}>
-              <span className="rate-dot" aria-hidden="true" />
-              {r}
+            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-on={i + 1 === (landed ?? preview ?? suggested ?? 3) || undefined} data-armed={guard === i + 1 || undefined} disabled={busy} style={place(i)} onClick={() => rate(i + 1)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPreview(i + 1)}>
+              <span>{r}</span>
             </button>
           </Hint>
         ))}
-      </div>
+      </RateLine>
       {guard !== undefined && (
         <p className="review-guard" role="status">
           {marks?.some((m) => m === false) ? missedOf(marks) : "This one is down as a miss."} Press {RATINGS[guard - 1]} again to keep it.
@@ -1028,8 +1049,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
             </span>
             {moment.days > 0 && (
               <b className="moment-days">
-                <DotNumber value={`+${moment.days}`} height={18} />
-                <span className="sr-only">+{moment.days}</span> {moment.days === 1 ? "day" : "days"}
+                +{moment.days} {moment.days === 1 ? "day" : "days"}
               </b>
             )}
             <span className="moment-why">{moment.line}</span>
@@ -1326,7 +1346,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   </figure>
                 )}
 
-                {/* Its reviews so far and where the rating under the pointer puts the next (D149); a card never reviewed has nothing to show. */}
+                {/* How it has gone so far (D149); one never reviewed has nothing to show. */}
                 {card.history && card.history.reviews.length > 0 && (
                   <div className="review-memory" data-color={skillOf(entry.skills[0] ?? "").color}>
                     {/* D237: the exercise's own gem, as it is before this rating. */}
@@ -1335,7 +1355,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                         <span className="review-gem" tabIndex={0} aria-label={GEM_SAYS[gemShown]}><Gem kind={gemShown} size={18} seam={card.history.gem.seam} polished={card.history.gem.polished} /></span>
                       </Hint>
                     )}
-                    <Timeline history={card.history} rating={(preview ?? suggested ?? 3) as Rating} />
+                    <Timeline history={card.history} />
                   </div>
                 )}
                 {/* Its passage lands above this row and would move it from under a press (F2404): shown once that has settled. */}
@@ -1479,607 +1499,6 @@ export function EditCard({ draft, setDraft, points, ok, busy, onSave, onCancel }
 
 /** What the mole says when the day's goal closes mid-session (D246). */
 const GOAL_SAID = [{ text: "Goal met. The rest is extra." }];
-
-/** The end screen's lines (D241): one place, one line at a time. Each rolls up into it, holds, and rolls on up
- *  as the next arrives, round and round; the pointer or the keyboard on a line holds it. Every line is in the
- *  page throughout, so a single line just sits there, and under Reduce Motion they are a plain list. */
-function EndLines({ run, children }: { run: boolean; children: React.ReactNode }) {
-  const lines = Children.toArray(children);
-  const [at, setAt] = useState(0);
-  // The pointer and the keyboard each hold it on their own: leaving with one never lets go for the other.
-  const [over, setOver] = useState(false);
-  const [within, setWithin] = useState(false);
-  const held = over || within;
-  const flat = still();
-  useEffect(() => {
-    if (flat || !run || held || lines.length < 2) return;
-    const id = setInterval(() => setAt((i) => i + 1), HOLD_MS);
-    return () => clearInterval(id);
-  }, [flat, run, held, lines.length]);
-  if (flat || lines.length < 2) return <>{lines}</>;
-  const on = at % lines.length, was = at ? (at - 1) % lines.length : -1;
-  return (
-    <div className="end-lines" onMouseEnter={() => setOver(true)} onMouseLeave={() => setOver(false)} onFocus={() => setWithin(true)} onBlur={() => setWithin(false)}>
-      {lines.map((line, i) => (
-        <div key={i} data-at={i === on ? "on" : i === was ? "was" : undefined} inert={i !== on}>{line}</div>
-      ))}
-    </div>
-  );
-}
-
-/** A result's number in the ring's dots, running up from nothing once `go` (D252); whole at once under Reduce Motion. */
-/** A result's number `k` of the way up (0 to 1): its sign and unit stay, the digits run. */
-export function countText(value: string, k: number) {
-  const m = /^(\D*)(\d+(?:\.(\d+))?)$/.exec(value);
-  // A frame's clock can read just before the count began (F413): never below nothing, a "-0" a dot wider.
-  return m ? `${m[1]}${(Number(m[2]) * Math.min(1, Math.max(0, k))).toFixed(m[3]?.length ?? 0)}` : value;
-}
-function CountUp({ value, go }: { value: string; go: boolean }) {
-  const [k, setK] = useState(still() ? 1 : 0);
-  useEffect(() => {
-    if (!go || still()) return;
-    const ms = motionMs("--t-moment", 600), t0 = performance.now();
-    let frame = requestAnimationFrame(function step(now) {
-      const x = Math.min(1, (now - t0) / ms);
-      setK(1 - (1 - x) ** 3);
-      if (x < 1) frame = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [go]);
-  return (
-    // The final number holds the room from the start, so a count that gains a digit never shifts the row.
-    <span className="count-up">
-      <span className="count-size"><DotNumber value={value} height={28} trim /></span>
-      <DotNumber value={countText(value, k)} height={28} glint={go && k >= 1} trim />
-    </span>
-  );
-}
-
-/** The end screen's run of notes, in semitones above the recall's shine: a skill's row each (three at most), then a
- *  result each, climbing a major scale so the screen ends higher than it began. */
-const END_NOTES = [0, 2, 4, 7, 9];
-/** How long after one result the next lands. */
-const TALLY_GAP_MS = 320;
-/** How often, when the cart comes, the mole is asleep on it. */
-const NAP_SHARE = 2 / 3;
-
-/** The end screen's row of results (D252, after Duolingo's lesson-complete row): two at most, each a
- *  mark beside a number in dots (D259) over what it counts, landing one after another once `go`, then still. The number's text
- *  is in the page throughout for a reader. */
-function Tally({ tiles, go, onDone }: { tiles: Tile[]; go: boolean; onDone: () => void }) {
-  const [n, setN] = useState(still() ? tiles.length : 0);
-  const done = useRef(onDone);
-  done.current = onDone;
-  useEffect(() => {
-    if (!go) return;
-    if (n >= tiles.length) return done.current();
-    const id = setTimeout(() => {
-      // A result lands with a tick, and its count ends on a shine, each a step above the one before (END_NOTES).
-      if (!still()) (layer("tap", { up: 7, level: 0.5 }), layer("right", { up: END_NOTES[3 + n] ?? 12, after: 0.6, level: 0.4 }));
-      setN((x) => x + 1);
-    }, n ? TALLY_GAP_MS : 0);
-    return () => clearTimeout(id);
-  }, [go, n, tiles.length]);
-  if (!tiles.length) return null;
-  return (
-    <ul className="end-tally">
-      {tiles.map((t, i) => {
-        const mark = t.key === "kept" ? null : <EndMark kind="calendar" />;
-        const li = (
-          <li key={t.key} data-key={t.key} data-wait={i >= n || undefined} tabIndex={t.hint ? 0 : undefined}>
-            <span className="end-tally-pair">
-              {mark && <span className="end-tally-mark" aria-hidden="true">{mark}</span>}
-              <b><CountUp value={t.value} go={go && i < n} /><span className="sr-only">{t.value}</span></b>
-            </span>
-            <span className="end-tally-label">{t.label}</span>
-          </li>
-        );
-        return t.hint ? <Hint key={t.key} text={t.hint}>{li}</Hint> : li;
-      })}
-    </ul>
-  );
-}
-
-/** D248: show the milestone first. Both answers can be long, so reading them is a choice. */
-function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["then_now"]>; showInterval: boolean }) {
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <section className="then-now" aria-label="Then and now" data-expanded={expanded || undefined}>
-      {showInterval && <p className="then-now-interval">{recallLine(pair.then_ts)}</p>}
-      <p className="then-now-q"><ExerciseText text={pair.question.replace(/_{4,}/g, "____")} inline /></p>
-      <button type="button" className="quiz-ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        {expanded ? "Hide answers" : "Compare answers"}
-      </button>
-      {expanded && (
-        <dl>
-          <dt>{weeksAgo(pair.then_ts)} ago</dt>
-          <dd data-then>{pair.then}</dd>
-          <dt>Today</dt>
-          <dd>{pair.now}</dd>
-        </dl>
-      )}
-    </section>
-  );
-}
-
-/** "All caught up · today counts": where it takes two lines (the iPhone), the dot between them is not shown. */
-const EndTitle = ({ title }: { title: string }) => (
-  <span className="end-title">
-    {title.split(" · ").map((part, i) => <span key={part}>{i > 0 && <span className="dot"> · </span>}{part}</span>)}
-  </span>
-);
-
-/** The end of a session (D62): the ring fills by this session's minutes and bursts if it closed
- *  just now, a skill that went up a level says so, and the count is of memories kept, never a score. */
-export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end: End; skills: Skill[]; quick?: boolean; onDone: () => void; onAgain: () => void; onDig?: (skill: string) => void }) {
-  // The screen opens at its top, with Done holding the keys: on a short phone it is taller than the window, and the
-  // scroll the last exercise left (its rating buttons at the foot) and a plain autoFocus on Done opened it past the
-  // goal line and the mole (Codex UX sweep).
-  const done = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const body = done.current?.closest(".review-body");
-    if (body) body.scrollTop = 0;
-    done.current?.focus({ preventScroll: true });
-  }, []);
-  const { session: s, today: t, before: b } = end;
-  // D373: what he missed this session, each with its answer, behind a quiet count beside Done.
-  const missed = s.missed ?? [];
-  const [missedOpen, setMissedOpen] = useState(false);
-  const missedLink = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(false);
-  const missedList = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!missedOpen) {
-      // Back puts the keys where he was.
-      if (wasOpen.current) missedLink.current?.focus({ preventScroll: true });
-      return;
-    }
-    wasOpen.current = true;
-    const body = done.current?.closest(".review-body");
-    if (body) body.scrollTop = 0;
-    // The count he pressed is gone: the list takes the keys, so arrows scroll it and ↵ is not Done by accident.
-    missedList.current?.focus({ preventScroll: true });
-    const on = (e: KeyboardEvent) => e.key === "Escape" && setMissedOpen(false);
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, [missedOpen]);
-  const part = (x: ReviewProgress | null) => (!x ? 0 : x.met ? 1 : x.goal_ms ? x.active_ms / x.goal_ms : 0);
-  const closed = t.met && !!b && !b.met;
-  // Caught up short of the goal still counts (D60), but it isn't the goal being met.
-  const short = t.counts && t.caught_up && t.active_ms < t.goal_ms;
-  // The quick quiz's title says what happened, never a cheer (Tyler 2026-11-14).
-  const title = short ? "All caught up · today counts" : closed ? "Goal met" : `${s.reviews} answered`;
-  const ups = levelUps(s, t, b);
-  // D190: the cart tips this session's ore into the ring, once, when there is something to tip: ring dots this
-  // session lit, or gems it cut. Not in the quick quiz, on the phone, or under Reduce Motion.
-  const [host, setHost] = useState<HTMLDivElement | null>(null);
-  // Where its foot is, told to the toasts (Toast.tsx), which stand clear of it: the foot follows the ending as it
-  // fills, so no fixed place is clear of Done (real-use round 17: a toast still up covered it, and held under the pointer).
-  useEffect(() => {
-    if (!host) return;
-    const tell = (gone?: boolean) => {
-      const f = gone ? null : host.querySelector(".review-foot")?.getBoundingClientRect();
-      window.dispatchEvent(new window.CustomEvent("ore:end-foot", { detail: f ? { top: f.top, bottom: f.bottom } : null }));
-    };
-    const say = () => tell();
-    const seen = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(say);
-    seen?.observe(host);
-    // The foot moves with a scroll too (it leaves its stuck place at the end; on the iPhone it scrolls with the
-    // page), and its first place is read while the ending still slides in.
-    window.addEventListener("resize", say);
-    window.addEventListener("scroll", say, { capture: true, passive: true });
-    host.addEventListener("animationend", say);
-    say();
-    return () => (seen?.disconnect(), window.removeEventListener("resize", say), window.removeEventListener("scroll", say, { capture: true }), host.removeEventListener("animationend", say), tell(true));
-  }, [host]);
-  // A device can sync a level while this session is open. Only light the lamp for
-  // a skill this session actually contributed a gem to.
-  const spotlight = !quick && s.kept > 0 && ups.length > 0;
-  const ringSize = spotlight ? 192 : 128;
-  const shown = (s.cut ?? []).slice(0, CUT_SHOWN);
-  const [pour] = useState(() => {
-    const dots = oreFor(part(b), part(t), ringDots(ringSize));
-    return !quick && !PHONE && !document.hidden && !still() && (dots.length > 0 || shown.length > 0) ? dots : null;
-  });
-  // D255: two endings in three with a cart, the mole rides it in asleep and falls out onto the ring; else he comes up out of the ground.
-  const [nap] = useState(() => !!pour && Math.random() < NAP_SHARE);
-  // cart: rolling and pouring · poured: the ring is full · leaving: the cart starts off, and the mole comes up unless he is riding it (then when he has fallen) · done: the cart has gone.
-  const [stage, setStage] = useState<"cart" | "poured" | "leaving" | "done">(pour ? "cart" : "done");
-  const [landed, setLanded] = useState(pour ? 0 : shown.length);
-  // He comes up out of the ground first, with or without a cart before it, and after falling off the cart into his hole too (D255: `hole` while he is on it, `pop` once he has gone down) (under Reduce Motion he is just there, at rest: pleased, or plain after a session of misses).
-  const [settled, setSettled] = useState(still);
-  const [fell, setFell] = useState(false);
-  // The mole reacts to the day 560ms after it comes up (its rise), whatever the cart does after that; after a fall, once he has popped back up.
-  const up = stage === "leaving" || stage === "done";
-  // After a fall the wait starts when he has gone down his hole: an empty beat, then up he pops, and only then does he speak.
-  const risen = nap ? fell : up;
-  useEffect(() => {
-    if (!risen) return;
-    const id = setTimeout(() => setSettled(true), nap ? 1000 : 560);
-    return () => clearTimeout(id);
-  }, [risen]);
-  const full = stage !== "cart";
-  // The end screen's sounds: the cart rolling in, the jingle as the ring fills, and the mole's pop as he comes up (260ms into his rise).
-  // Over them, a layer for each thing that lands (D336): a minute counted, a skill's row, a result, his letters.
-  // Each once: an effect can run again for the same moment (React's strict mode runs a mount's twice).
-  const played = useRef(new Set<Sound>());
-  const once = (id: Sound, after = 0) => void (!played.current.has(id) && (played.current.add(id), sfx(id, { after })));
-  useEffect(() => void (pour && once("cart")), []);
-  useEffect(() => void (full && once("done")), [full]);
-  useEffect(() => void (risen && !quick && !still() && once("pop", 0.26)), [risen]);
-  // D197: a cut gem that was won back has a gold rim; a gem passed on a new case this session shows polished.
-  const cutN = s.cut?.length ?? 0;
-  const mendedN = (s.grades ?? []).filter((g) => g === "mended").length;
-  const polishedN = (s.polished?.length ?? 0) + (s.grades ?? []).filter((g) => g === "polished").length;
-  // `old`: a gem that was cut before this session and polished in it; it shows once the cart has poured.
-  const gems = [...shown.map((skill, i) => ({ skill, seam: s.grades?.[i] === "mended", polished: s.grades?.[i] === "polished", old: false })), ...(s.polished ?? []).slice(0, CUT_SHOWN - shown.length).map((skill) => ({ skill, seam: false, polished: true, old: true }))];
-  const more = cutN + (s.polished?.length ?? 0) - gems.length;
-  // What leaves the ring for the skills' rows: every memory kept, as a stone or as the gem it became.
-  const [rowPlan] = useState(() => (quick ? endPlan([], [], [], []) : endPlan(s.cut ?? [], s.kept_skills ?? [], b?.skills ?? t.skills, t.skills)));
-  const fliers = rowPlan.fliers;
-  // The end's own order (`SkillStage`, `SkillRows`): null before it starts, a row of the plan while that skill has
-  // the big ring, -3 between turns (the ring stays put away), -2 while the stones fly, -1 when it is over.
-  const [onStage, setOnStage] = useState<number | null>(still() || quick ? -1 : null);
-  const [leaving, setLeaving] = useState<{ dx: number; dy: number } | null>(null);
-  // The gems that have left the ring, by their place in it: kept here too, so one drawn again stays gone.
-  const [goneGems, setGoneGems] = useState<number[]>([]);
-  const [prog, setProg] = useState<EndProg>(() => {
-    const over = still() || !!quick;
-    return { cut: rowPlan.rows.map((r) => (over ? r.cut : 0)), stone: rowPlan.rows.map(() => 0), shown: rowPlan.rows.map(() => over), done: over };
-  });
-  const staged = onStage !== null && onStage >= 0 ? rowPlan.rows[onStage] : undefined;
-  const t0 = t;
-  // D242: the gems land inside the ring, sized to fit it.
-  const gemSize = quick ? 36 : gems.length <= 3 ? 56 : gems.length <= 6 ? 48 : 32;
-  const cluster = gems.length > 0 && (
-        <p className="review-cut" aria-label={[cutN && `${cutN} became solid`, mendedN && `${mendedN} won back`, polishedN && `${polishedN} polished`].filter(Boolean).join(", ")}>
-          {gems.map((g, i) => {
-            const sk = skills.find((x) => x.id === g.skill);
-            return (
-              // With the cart, a gem is cut the moment its rough stone lands; its place is kept until then. A gem cut before today and polished now shows once the cart has poured.
-              <Hint key={i} text={`${sk ? `${sk.name} · ` : ""}${g.polished ? "Polished: you passed it as a remix" : g.seam ? "Won back: you missed it once and cut it again" : "Cut: you'd still recall it three weeks from now"}`}>
-                <span data-color={sk?.color} data-fly={!g.old || undefined} data-i={i} data-gone={goneGems.includes(i) ? "" : undefined} data-skill={g.skill} data-off={(staged && staged.skill !== g.skill) || undefined} data-stone={(pour && !g.old) || undefined} data-wait={(g.old ? stage === "cart" : i >= landed) || undefined} style={{ animationDelay: pour ? "0ms" : `${500 + i * 90}ms` }}>
-                  {/* With the cart, the stone that lands is cut where it stands: its dots fuse into pixels (D239). */}
-                  {pour && !g.old ? <Cutting go={i < landed} size={gemSize} seam={g.seam} polished={g.polished} /> : <Gem kind="cut" size={gemSize} seam={g.seam} polished={g.polished} />}
-                </span>
-              </Hint>
-            );
-          })}
-          {more > 0 && landed >= shown.length && <b data-gone={(shown.length > 0 && (onStage !== null)) || undefined}>+{more}</b>}
-        </p>
-  );
-  // The quick quiz says the count in a line of its own; the full end screen has it in the row of results.
-  const kept = s.kept > 0 && (
-    <p className="review-kept">
-      <b>{s.kept}</b> {s.kept === 1 ? "memory" : "memories"} kept
-    </p>
-  );
-  // The results land, then the mole says his line.
-  const [tallied, setTallied] = useState(false);
-  const [roll] = useState(Math.random);
-  const skill = (id: string) => skills.find((x) => x.id === id);
-  const named = ups.map((k) => ({ skill: k.skill, name: skill(k.skill)?.name ?? k.skill, level: k.level }));
-  const said = endSays({
-    session: s, today: t, closed, short, roll, ups: named, plain: quick, napped: nap, row: !quick,
-    minutesLeft: !t.met && t.counts ? minutesText(Math.max(0, t.goal_ms - t.active_ms)) : null,
-  });
-  const tiles = endTiles({ session: s });
-  // The skills' rows land first, one at a time, and the row of results after them.
-  const [rowsIn, setRowsIn] = useState(false);
-  // His pose is for the line he says (D258).
-  // He says a word aloud as he takes it, on the few days that earn one (D330); the quick quiz has no mole.
-  const aloud = quick ? null : endVoice(said[0], { session: s, closed, napped: nap });
-  // His box comes up as he starts to speak, never before (Tyler, 2026-11-20: "the text box pops up for a long
-  // time before he speaks"): once he has settled and the results are in. His voice goes with it.
-  const speaks = settled && stage === "done" && (tallied || tiles.length === 0);
-  useEffect(() => void (speaks && aloud && once(aloud, 0.1)), [speaks]);
-  const cheering = !!staged && prog.cut[onStage!]! > 0 && levelAt(staged, prog.cut[onStage!]!, false, b?.skills ?? t.skills, t.skills).up;
-  const mood = nap && !fell ? "hole" : !settled ? (nap ? "pop" : "peek") : cheering ? "cheer" : endMood(said[0], { session: s, closed, napped: nap, still: still() });
-  // D274: the full end screen's ring holds the day's minutes, and minutes past the goal go round again.
-  // Gems the session cut are cut in the ring first (D239), then make way for the minutes; they wait for the
-  // last stone, and a beat more so each cut is seen. Then the count has no room to run up to the goal, so it
-  // starts there.
-  const calm = still();
-  const [away, setAway] = useState(calm || !!quick || gems.length === 0 && fliers.length === 0);
-  // The gems cut in the ring leave it one at a time, each for the row of the skill it belongs to, where it is one
-  // step to that skill's next level. The rows come in first, as the skills stood before the session.
-  useEffect(() => {
-    if (calm || quick || !fliers.length || !full || landed < shown.length) return;
-    const id = setTimeout(() => setRowsIn(true), pour ? 500 : 1100 + gems.length * 90);
-    return () => clearTimeout(id);
-  }, [full, landed]);
-  useEffect(() => {
-    if (!rowsIn || onStage === -1 || !host) return;
-    const ids: ReturnType<typeof setTimeout>[] = [];
-    const at = (ms: number, f: () => void) => void ids.push(setTimeout(f, ms));
-    const bump = (key: "cut" | "stone", row: number) => setProg((p) => ({ ...p, [key]: p[key].map((n, i) => (i === row ? n + 1 : n)) }));
-    // A copy of flier `i` goes from `from` to the point `to`, over an arc, and is taken in there.
-    const fly = (i: number, row: number, from: DOMRect, to: { x: number; y: number }, opts: { big: number; seen: boolean; ms: number; end?: number }, land: () => void) => {
-      const slot = host.querySelector<HTMLElement>(`[data-slot="${i}"]`), medal = host.querySelector<HTMLElement>(`.end-medal-ring[data-row="${row}"]`);
-      if (!slot || !medal) return land();
-      // A medal the row is not showing now takes its stone unseen.
-      const view = host.querySelector(".end-skills")!.getBoundingClientRect(), mr = medal.getBoundingClientRect();
-      // A line the list is not showing now takes its stone unseen; a gem bound for one leaves the ring all the
-      // same, down to the foot of the list where its line will roll in.
-      if (mr.bottom < view.top + 8 || mr.bottom > view.bottom) {
-        if (!opts.seen) return land();
-        to = { x: view.right - 40, y: view.bottom - 6 };
-        opts = { ...opts, end: undefined };
-      }
-      const w = slot.querySelector("svg")!.getBoundingClientRect().width || 24;
-      const dx = from.left + from.width / 2 - to.x, dy = from.top + from.height / 2 - to.y;
-      const ghost = slot.cloneNode(true) as HTMLElement;
-      ghost.removeAttribute("data-slot");
-      Object.assign(ghost.style, { position: "fixed", left: `${to.x - w / 2}px`, top: `${to.y - w / 2}px`, width: `${w}px`, height: `${w}px`, zIndex: "5", pointerEvents: "none", visibility: "visible", display: "grid", placeItems: "center" });
-      // The gem's colours come from its skill's colour, which the copy has to carry out of the medal.
-      ghost.dataset.color = medal.closest<HTMLElement>("[data-color]")?.dataset.color ?? "";
-      // Beside the end screen, not in it: the screen's own entrance leaves a transform on it, which would
-      // move a fixed box off its mark; and under the page's body it would sit beneath the review.
-      (host.parentElement ?? host).append(ghost);
-      ghost.animate([
-        { transform: `translate(${dx}px, ${dy}px) scale(${opts.seen ? opts.big : 0.3})`, opacity: opts.seen ? 1 : 0 },
-        { transform: `translate(${dx * 0.6}px, ${dy * 0.75 - 26}px) scale(${opts.big * 1.15})`, opacity: 1, offset: 0.35 },
-        { transform: "translate(0, 0) scale(1)", opacity: 1, offset: 0.88 },
-        // One that lands on its own place in a line ends at that place's size and is swapped for it; one that
-        // lands on a ring is taken in.
-        opts.end ? { transform: `translate(0, 0) scale(${opts.end})`, opacity: 1 } : { transform: "translate(0, 0) scale(0.3)", opacity: 0 },
-      ], { duration: opts.ms, easing: "cubic-bezier(0.5, 0, 0.25, 1)" }).onfinish = () => (ghost.remove(), land());
-    };
-    // A gem of this skill still in the ring.
-    const gemOf = (skill: string) => [...host.querySelectorAll<HTMLElement>(".review-cut > span[data-fly]:not([data-gone])")].find((x) => x.dataset.skill === skill) ?? null;
-    const take = (src: HTMLElement) => (src.setAttribute("data-gone", ""), setGoneGems((g) => [...g, Number(src.dataset.i)]));
-    const was = b?.skills ?? t0.skills;
-    let t = 150;
-    // A skill that won a gem has its turn in the big ring: it comes up, its gems go to the rim one on another's
-    // heels, it is held a beat (longer for a new level) and goes down to its medal. So the wait grows with the
-    // skills that won, not with the gems.
-    rowPlan.rows.forEach((r, row) => {
-      const cuts = r.slots.filter((k) => k === "cut").length, levelUp = ups.some((k) => k.skill === r.skill);
-      if (!cuts || !r.solo) return;
-      at(t, () => (setLeaving(null), setOnStage(row)));
-      t += 200;
-      for (let d = 0; d < cuts; d++) {
-        at(t + d * 90, () => {
-          const src = gemOf(r.skill), ring = host.querySelector(".end-stage-ring");
-          if (!src || !ring) return bump("cut", row);
-          // It lands where the ring will be lit next: the end of the skill's share with this gem in.
-          const z = ring.getBoundingClientRect(), a = Math.min(1, levelAt(r, d + 1, false, was, t0.skills).share) * 2 * Math.PI - Math.PI / 2;
-          const from = src.getBoundingClientRect();
-          take(src);
-          const to = { x: z.left + z.width / 2 + 0.43 * z.width * Math.cos(a), y: z.top + z.height / 2 + 0.43 * z.height * Math.sin(a) };
-          fly(r.first + d, row, from, to, { big: from.width / 28, seen: true, ms: 420 }, () => {
-            // Where it lands, the rim answers: a dot of the skill's colour opens and fades.
-            const pop = document.createElement("i");
-            pop.className = "end-stage-pop";
-            pop.dataset.color = skills.find((x) => x.id === r.skill)?.color ?? "";
-            Object.assign(pop.style, { left: `${to.x}px`, top: `${to.y}px` });
-            (host.parentElement ?? host).append(pop);
-            pop.animate([{ transform: "scale(0.6)", opacity: 1 }, { transform: "scale(3.2)", opacity: 0 }], { duration: 420, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" }).onfinish = () => pop.remove();
-            layer("right", { up: END_NOTES[Math.min(d, END_NOTES.length - 1)] ?? 0, level: 0.6 });
-            // Its last gem stands for every gem the skill cut, also the ones past the five a line draws.
-            if (d === cuts - 1) setProg((p) => ({ ...p, cut: p.cut.map((n, i) => (i === row ? r.cut : n)) }));
-            else bump("cut", row);
-            if (d === cuts - 1 && levelUp) layer("goal", { after: 0.05, level: 0.6 });
-          });
-        });
-      }
-      t += (cuts - 1) * 90 + 420 + (levelUp ? (t < 1000 ? 650 : 380) : 200);
-      // It goes down to its own medal's place, in one move.
-      at(t, () => {
-        const m = host.querySelector(`.end-medal-ring[data-row="${row}"]`)?.getBoundingClientRect(), z = host.querySelector(".end-stage")?.getBoundingClientRect();
-        setLeaving(m && z ? { dx: m.left + m.width / 2 - (z.left + z.width / 2), dy: m.top + m.height / 2 - (z.top + z.height / 2) } : { dx: 0, dy: 150 });
-        // Its line is there to meet it: the name and today's gems come in as it leaves, the medal as it lands.
-        setProg((p) => ({ ...p, shown: p.shown.map((x, i) => x || i === row), landing: row }));
-      });
-      t += 300;
-      at(t, () => (setProg((p) => ({ ...p, landing: undefined })), setOnStage(-3)));
-    });
-    // Then every medal is out, and the rough stones go to them in one volley from the ring's middle.
-    at(t, () => (setOnStage(-2), setProg((p) => ({ ...p, shown: p.shown.map(() => true) }))));
-    t += 120;
-    // The volley is over in the same time however many stones it has.
-    const gap = Math.min(40, 520 / Math.max(1, rowPlan.rows.reduce((n, r) => n + r.slots.filter((k) => !(k === "cut" && r.solo)).length, 0)));
-    let stones = 0;
-    // The gems still in the ring leave first, then the stones from its middle, so the ring is soon free.
-    const volley = rowPlan.rows.flatMap((r, row) => r.slots.map((kind, d) => ({ r, row, kind, d }))).filter((x) => !(x.kind === "cut" && x.r.solo)).sort((x, y) => Number(y.kind === "cut") - Number(x.kind === "cut"));
-    const gemsOut = volley.filter((x) => x.kind === "cut").length;
-    volley.forEach(({ r, row, kind, d }) => {
-      at(t + stones++ * gap, () => {
-        // A gem of a skill that had no turn of its own goes from where it was cut straight to its medal.
-        const src = kind === "cut" ? gemOf(r.skill) : null;
-        if (kind === "cut") {
-          const pip = host.querySelector(`[data-pip="${row}-${d}"]`), m = pip?.getBoundingClientRect();
-          if (!m) return bump("cut", row);
-          // A gem the ring had no room to show comes from its middle, as the stones do.
-          const c = host.querySelector(".end-ring")?.getBoundingClientRect();
-          const from = src ? src.getBoundingClientRect() : c ? new DOMRect(c.left + c.width / 2 - 14, c.top + c.height / 2 - 14, 28, 28) : null;
-          if (!from) return bump("cut", row);
-          if (src) take(src);
-          return fly(r.first + d, row, from, { x: m.left + m.width / 2, y: m.top + m.height / 2 }, { big: from.width / 28, seen: !!src, ms: 480, end: 20 / 28 }, () => (pip?.removeAttribute("data-wait"), layer("right", { up: END_NOTES[Math.min(row, END_NOTES.length - 1)] ?? 0, level: 0.5 }), bump("cut", row)));
-        }
-        const medal = host.querySelector(`[data-pip="${row}-${d}"]`), ring = host.querySelector(".end-ring");
-        if (!medal || !ring) return bump("stone", row);
-        const z = medal.getBoundingClientRect(), c = ring.getBoundingClientRect();
-        fly(r.first + d, row, new DOMRect(c.left + c.width / 2 - 10 + (d % 3 - 1) * 14, c.top + c.height / 2 - 10, 20, 20), { x: z.left + z.width / 2, y: z.top + z.height / 2 }, { big: 1.6, seen: false, ms: 420, end: 17 / 24 }, () => {
-          // Its place is lit here and now, not when the screen next draws: a busy screen left a gap between the
-          // flying stone going and its place showing.
-          medal.removeAttribute("data-wait");
-          bump("stone", row);
-          layer("tap", { up: END_NOTES[Math.min(row, END_NOTES.length - 1)] ?? 0, level: 0.3 });
-        });
-      });
-    });
-    // The ring is free for the minutes as soon as the last gem has left it, while the stones are still in the air.
-    const cleared = t + gemsOut * gap + (stones ? 160 : 0);
-    t += stones ? (stones - 1) * gap + 480 : 0;
-    // A gem still in the ring (one the ring had no room to show until others left) goes down to the list too,
-    // so none is left behind to vanish.
-    at(cleared - 140, () => host.querySelectorAll<HTMLElement>(".review-cut > span[data-fly]:not([data-gone]):not([data-swept])").forEach((src, n) => {
-      const view = host.querySelector(".end-skills")?.getBoundingClientRect();
-      if (!view) return;
-      const a = src.getBoundingClientRect();
-      src.setAttribute("data-swept", "");
-      src.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${view.right - 40 - (a.left + a.width / 2)}px, ${view.bottom - 6 - (a.top + a.height / 2)}px) scale(0.4)`, opacity: 0 }], { duration: 320, delay: n * 40, easing: "cubic-bezier(0.5, 0, 0.25, 1)", fill: "forwards" });
-    }));
-    t += stones ? 60 : 0;
-    at(cleared + 100, () => setOnStage(-1));
-    at(t, () => setProg((p) => ({ ...p, done: true })));
-    return () => ids.forEach(clearTimeout);
-  }, [rowsIn, host]);
-  useEffect(() => {
-    if (away || !full || landed < shown.length || (fliers.length > 0 && onStage !== -1)) return;
-    const id = setTimeout(() => setAway(true), fliers.length ? 0 : pour ? 1100 : 1400 + gems.length * 90);
-    return () => clearTimeout(id);
-  }, [away, full, landed, onStage]);
-  const [plan] = useState(() => {
-    const p = lapPlan(b, t);
-    // With no gem held in the ring the count has its whole run.
-    return away || gems.length === 0 ? p : { ...p, from: Math.max(p.from, Math.min(p.to, p.goal || p.to)) };
-  });
-  const lap = useLap(plan, !quick && full && away);
-  const counted = lap.min === plan.to;
-  // Under a minute today: the ring keeps the dot any progress lights and the count says "<1", as Home does.
-  const under = plan.to === 0 && t.active_ms > 0;
-  // The count crosses the goal on screen: then the dots it throws are the moment, and the burst stays out of it.
-  const crossing = !calm && plan.goal > 0 && plan.from < plan.goal && plan.to >= plan.goal;
-  const over = quick ? 0 : overDots(plan.goal ? lap.min - plan.goal : 0, plan.goal, ringDots(ringSize));
-  const goalLabel = `${minutes(t.active_ms, plan.goal ? t.goal_ms : 0)} of ${t.goal_minutes} minutes today`;
-  const ring = quick
-    ? <Ring value={part(full ? t : b)} from={part(b)} met={full ? t.met : !!b?.met} burst={closed && full} size={72} label={goalLabel} />
-    : (
-      // The ring follows the count, minute by minute; crossing the goal in the count is the moment (the dots it throws), so the burst is for a goal the count never crossed.
-      <Ring step={away && plan.goal > 0} value={!full ? part(b) : !away || !plan.goal || under ? part(t) : lap.min / plan.goal} from={part(b)} met={!full ? !!b?.met : !away || counted ? t.met : false} burst={closed && full && !crossing} over={over} hit={lap.hit} size={ringSize} label={goalLabel}>
-        {counted && <Sparkles over={over} n={ringDots(ringSize)} />}
-      </Ring>
-    );
-  const rowed = counted && full && away;
-  // Each minute the count takes ticks, a little higher each time, up to an octave.
-  useEffect(() => void (!quick && !calm && full && away && lap.min > plan.from && layer("tap", { up: lapTickUp(plan, lap.min), level: 0.35 })), [lap.min]);
-  // "Caught up" never hides the new cards the daily limits hold back (D65).
-  const held = t.caught_up && t.new_waiting > 0 && <p className="quiz-faint">{waiting(t)}</p>;
-  // Put the two answers before the numbers. The quick quiz keeps its compact list first.
-  const lines = quick ? said : said.slice(0, 1);
-  const about = lines[0]?.question && <p className="says-about"><ExerciseText text={lines[0].question.replace(/_{4,}/g, "____")} inline /></p>;
-  const comparison = s.then_now && <ThenNow key={s.id} pair={s.then_now} showInterval={!lines.some((l) => l.rare?.kind === "then")} />;
-  return (
-    <div className={`review-end${pour ? " carted" : ""}`} role="status" ref={setHost} data-ending={quick ? undefined : spotlight ? "spotlight" : "daily"} data-missed={missedOpen || undefined}>
-      {pour && stage !== "done" && host && (
-        <CartTip host={host} mole={nap} onFell={() => setFell(true)} lit={pour} rich={rescuedWorthSaying(s) ? s.rescued : 0} stones={shown.map((id) => skills.find((x) => x.id === id)?.color)} onStone={(i) => setLanded((n) => Math.max(n, i + 1))} onPoured={() => setStage((x) => (x === "cart" ? "poured" : x))} onLeave={() => setStage("leaving")} onDone={() => (setLanded(shown.length), setStage("done"))} />
-      )}
-      {quick ? (
-        <>
-          {ring}
-          <h2>{title}</h2>
-          {held}
-          {cluster}
-        </>
-      ) : (
-        <>
-          {/* D242: one emblem. The mole (D169) stands on the ring, and what the session won sits inside it. */}
-          <div className="end-emblem" data-glint={(closed && full) || undefined}>
-            <span className="review-mole">{up && <Mole bare size={96} mood={mood} />}{up && <Mound />}</span>
-            {/* D243, D252: the mole says one line, the rarest true thing or his verdict; the numbers are the row's. */}
-            {speaks && <MoleSays className="end-says" lines={lines} blip={!aloud}>{about}</MoleSays>}
-            {/* A box that names an exercise is taller than the mole: its room is kept, so nothing under it moves when he speaks. */}
-            {!speaks && about && <div className="says end-says" data-unsaid aria-hidden="true"><p className="says-line">{lines[0]!.text}<i className="says-block" /></p>{about}</div>}
-            <div className="end-ring" data-staged={!!staged || onStage === -3 || undefined}>
-              {ring}
-              {away ? <LapCentre min={lap.min} under={under} today={end.turned} /> : cluster}
-              {staged && <SkillStage key={staged.skill} row={staged} here={prog.cut[onStage!]!} leaving={leaving} size={ringSize} was={b?.skills ?? t.skills} now={t.skills} skills={skills} />}
-            </div>
-            {!spotlight && (
-              <div className="end-summary">
-                <h2>{s.then_now ? "Then and now" : short ? <EndTitle title={title} /> : closed ? title : "Session complete"}</h2>
-                <p>{s.reviews} {s.reviews === 1 ? "answer" : "answers"}{cutN > 0 && ` · ${cutN} ${cutN === 1 ? "gem" : "gems"}`}</p>
-              </div>
-            )}
-          </div>
-          {comparison}
-          <SkillRows plan={rowPlan} prog={prog} was={b?.skills ?? t.skills} now={t.skills} skills={skills} run={calm || rowsIn} />
-          <Tally tiles={tiles} go={rowed} onDone={() => setTallied(true)} />
-          {held}
-        </>
-      )}
-      {/* The quick quiz has no mole: it lists what the session won, one line at a time (D241). */}
-      {quick && (
-        <EndLines run={stage === "done"}>
-          {kept}
-          {lines.filter((l) => !l.verdict || s.kept === 0).map((l) => <p key={l.text} className={l.verdict ? "review-kept" : "review-rescued"}>{l.text}</p>)}
-        </EndLines>
-      )}
-      {quick && comparison}
-      {/* D165: how often he is right at each of his three taps, so he sees whether they mean anything, not only whether Sure is too sure. */}
-      {s.calibration && (
-        <div className="review-calibration" role="group" aria-label="When you say">
-          <span className="review-calibration-label">When you say</span>
-          {s.calibration.levels.filter((l) => l.right !== null).map((l) => (
-            <Hint key={l.confidence} text={`Right ${Math.round(l.right! * l.n)} of ${l.n} Explain answers in the last 12 weeks`}>
-              <span className="review-calibration-row" tabIndex={0} aria-label={`${SURE[l.confidence - 1]}: right ${Math.round(l.right! * 100)}%`}>
-                <span className="review-calibration-name">{SURE[l.confidence - 1]}</span>
-                <span className="review-calibration-bar" aria-hidden="true">
-                  {Array.from({ length: 10 }, (_, i) => <i key={i} data-on={i < Math.round(l.right! * 10) || undefined} />)}
-                </span>
-                <span className="review-calibration-pct">{Math.round(l.right! * 100)}%</span>
-              </span>
-            </Hint>
-          ))}
-        </div>
-      )}
-      {/* D325: a skill ready to be explained whole, from memory. One line, never owed: a click opens its Dig. */}
-      {end.dig && onDig && (
-        <Hint text="Explain the whole skill from memory · about 4 minutes">
-          <button className="review-try review-dig" onClick={() => onDig(end.dig!.skill)}>
-            <Stone size={16} uses={2} />
-            <span>
-              <span className="review-try-plan">{end.dig.goal}</span>
-              <span className="review-try-from">Dig · {skills.find((x) => x.id === end.dig!.skill)?.name}</span>
-            </span>
-          </button>
-        </Hint>
-      )}
-      {/* The day's screen stays as it was behind the list (hidden, not unmounted: nothing plays twice). */}
-      {missedOpen && (
-        <section className="end-missed" aria-label="Missed today" tabIndex={-1} ref={missedList}>
-          <p className="quiz-kicker">Missed today</p>
-          <ul>
-            {missed.map((m) => (
-              <li key={m.card}>
-                <span className="end-missed-q"><ExerciseText text={m.question} inline /></span>
-                <span className="end-missed-a"><ExerciseText text={m.answer} inline /></span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <div className="review-foot center">
-        {missedOpen ? (
-          <Hint text={<>Back <kbd>Esc</kbd></>}>
-            <button className="quiz-ghost" onClick={() => setMissedOpen(false)}>
-              Back
-            </button>
-          </Hint>
-        ) : missed.length > 0 && stage === "done" && (
-          <Hint text="What you missed, with the answers">
-            <button ref={missedLink} className="quiz-ghost end-missed-open" onClick={() => setMissedOpen(true)}>
-              {missed.length} missed
-            </button>
-          </Hint>
-        )}
-        {!missedOpen && t.due > 0 && (
-          <button className="quiz-ghost" onClick={onAgain}>
-            Keep going
-          </button>
-        )}
-        <Hint text={<>Done <kbd>↵</kbd></>}>
-          <button ref={done} className="pill-btn quiz-go" onClick={onDone}>
-            Done
-          </button>
-        </Hint>
-      </div>
-    </div>
-  );
-}
-
 
 export function Review(props: Parameters<typeof Session>[0]) {
   const session = <Session {...props} />;

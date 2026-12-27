@@ -174,7 +174,7 @@
 
 /* Soft corners (D184, Tyler's pick B, 2026-11-10): round dots sit in round-cornered things. Rows 8, controls 6,
    chips 4, what floats 12, what he reads or writes in Review 10. */
-.row, .home-read, .side-item, .pick-row, [cmdk-item], .quiz-sure button, .review-rate button { border-radius: 8px; }
+.row, .home-read, .side-item, .pick-row, [cmdk-item], .quiz-sure button { border-radius: 8px; }
 .icon-button, .icon-btn, .field, .quiz-stepper, .pick-box, .thumb, .settings-tab, .settings-btn { border-radius: 6px; }
 .panel, .popover, .popover.menu, .popup, .quiz, .settings-sheet { border-radius: 12px; }
 .toast, .mynotes-text, .review-passage, .quiz-answer, .quiz-leave, .quiz-verdict, .skill-badge { border-radius: 10px; }
@@ -194,8 +194,7 @@
 .list:focus-visible .row.on { box-shadow: inset 2px 0 0 var(--paper), inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent); /* edge: focus */ }
 
 /* Review: what he picked is inverted, in the main button's ink. */
-.review-rate button, .quiz-sure button { font-family: var(--label); font-weight: 500; }
-.review-rate button.suggested, .review-rate button.suggested:hover:not(:disabled),
+.quiz-sure button { font-family: var(--label); font-weight: 500; }
 .quiz-sure button[aria-checked="true"] { background: var(--paper); color: var(--ink); box-shadow: none; }
 .pick-row[aria-checked="true"] .pick-box { background: var(--paper); color: var(--ink); box-shadow: none; }
 
@@ -374,10 +373,7 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 /* Review's four ratings (D452): each carries a dot in its own colour and its name in plain text, so
    red, orange, green and blue mark which is which without colouring the words; the suggested one is still the
    filled one. */
-.review-rate button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--text); }
 /* At the largest text four across hold a name up to this size, clear of each button's edges. */
-.phone .review-rate button { gap: 6px; font-size: min(calc(14px * var(--type, 1)), 4.4vw); }
-.review-rate .rate-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rate); }
 
 /* Roomier (D453): the Mac's rows get about a seventh more height, the measure the shadcn trial read
    better at. The sidebar's rows, Home's reading and skill rows, and the air inside a raised group. */
@@ -452,8 +448,8 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) .tutor:not(.float) { background: none; border-left: 0; }
 
 /* Everything he presses gives a little, and lets go smoothly. */
-:is(.pill-btn, .icon-btn, .icon-button, .settings-btn, .home-short, .review-rate button, .quiz-sure button) { transition: transform var(--t-2) var(--ease-out), background-color var(--t-2) ease, color var(--t-2) ease, opacity var(--t-2) ease; }
-:is(.pill-btn, .home-short, .review-rate button, .quiz-sure button):active:not(:disabled) { transform: scale(0.97); }
+:is(.pill-btn, .icon-btn, .icon-button, .settings-btn, .home-short, .quiz-sure button) { transition: transform var(--t-2) var(--ease-out), background-color var(--t-2) ease, color var(--t-2) ease, opacity var(--t-2) ease; }
+:is(.pill-btn, .home-short, .quiz-sure button):active:not(:disabled) { transform: scale(0.97); }
 
 /* A wait (Working.tsx): a short arc going round. */
 .waiting { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; animation: waiting var(--t-spin) linear infinite; }
@@ -462,16 +458,13 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 @media (prefers-reduced-motion: reduce) { .waiting { animation: none; } }
 
 /* Counts sit in the interface's own face, their digits one width. */
-:is(.home-solid, .hero-strength .home-solid, .near-goal, .strength-line, .row .count, .side-item .count, .gem-ring-lv, .review-kept b, .review-cut b) { font-family: var(--font); font-variant-numeric: tabular-nums; font-weight: 500; }
+:is(.home-solid, .hero-strength .home-solid, .near-goal, .strength-line, .row .count, .side-item .count, .gem-ring-lv) { font-family: var(--font); font-variant-numeric: tabular-nums; font-weight: 500; }
 
 /* Review: one question on an open page, and a well to write in. */
 .review-bar.answer-bar { background: none; }
 .review-card :is(.quiz-answer-line, .quiz-answer), .review-card .field { border-color: transparent; background: var(--field); border-radius: 12px; }
 .review-card :is(.quiz-answer-line, .quiz-answer, .field):focus { border-color: transparent; box-shadow: 0 0 0 1px var(--hair), /* edge: focus */ 0 0 0 4px color-mix(in srgb, var(--text) 5%, transparent); }
 :root:not(.phone) .review-card .quiz-answer-line { padding-inline: 16px; }
-.review-rate button, .review-rate button:is(:active, :focus-visible):not(:disabled) { box-shadow: none; }
-.review-rate button { height: 46px; border-radius: 12px; }
-.review-rate button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .answer-row .quiz-sure { background: var(--bg-raised); border-radius: 12px; }
 
 /* With no picture to lie on, how far he is is a plain line under the icon. */

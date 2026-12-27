@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { still } from "./SideCursor";
+import { still } from "./still";
 
 /** The last value each number showed, so one that changed while he was away (minutes after a review,
  *  a gem made solid) rolls from what he last saw when he comes back. Lives as long as the window. */
