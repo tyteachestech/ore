@@ -264,20 +264,23 @@ function footnoteLists(document: Document) {
 }
 
 /** The Linus Pauling Institute's marks: one link around several ("(16, 17)", "(34-36)") becomes a mark for each, set
- *  against its word, and the first entry's, which lead to the heading, lead to the entry. */
+ *  against its word, and the first entry's, which lead to the heading, lead to the entry. Only where every link into
+ *  the list is one. */
 function eachMark(links: Element[], items: Element[], head: Element): Element[] {
   const place = new Map([...head.querySelectorAll("a[name], a[id]")].map((a) => [a.id || a.getAttribute("name")!, 0]));
   items.forEach((li, i) => {
     li.id ||= li.querySelector("a[name]")?.getAttribute("name") ?? `entry-${i + 1}`;
     place.set(li.id, i);
   });
+  const to = (a: Element) => a.getAttribute("href")!.slice(1);
+  const said = (a: Element) => (a.textContent!.trim().match(/^[[(]?(\d{1,4}(?:\s*[,–-]\s*\d{1,4})*)[\])]?$/)?.[1] ?? "").split(",").flatMap((run) => {
+    const [from = 0, last = from] = run.split(/[–-]/).map(Number);
+    return Array.from({ length: Math.max(0, Math.min(last, items.length) - from + 1) }, (_, i) => from + i);
+  });
+  if (links.some((a) => items.some((li) => li.contains(a)) || (items[place.get(to(a))!]?.id === to(a) && said(a)[0] !== place.get(to(a))! + 1))) return links;
   return links.flatMap((a) => {
-    const said = a.textContent!.trim().match(/^[[(]?(\d{1,4}(?:\s*[,–-]\s*\d{1,4})*)[\])]?$/)?.[1];
-    const numbers = (said ?? "").split(",").flatMap((run) => {
-      const [from = 0, to = from] = run.split(/[–-]/).map(Number);
-      return Array.from({ length: Math.max(0, Math.min(to, items.length) - from + 1) }, (_, i) => from + i);
-    });
-    if (!said || numbers[0] !== place.get(a.getAttribute("href")!.slice(1))! + 1) return [a];
+    const numbers = said(a);
+    if (!numbers.length || numbers[0] !== place.get(to(a))! + 1) return [a];
     const marks = numbers.map((n) => {
       const mark = head.ownerDocument.createElement("a");
       mark.setAttribute("href", `#${items[n - 1]!.id}`);
