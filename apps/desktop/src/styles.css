@@ -3963,6 +3963,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.forge-door, button.try-stone, .tool-btn, .crumbs button, .forge-pick, .forge .more)::after { content: ""; position: absolute; inset: -13px; }
 /* No hover on a phone: a row's actions always show. */
 .phone :is(.phone-skill, .phone-skill-sheet) .forge-row :is(.forge-pick, .more) { visibility: visible; }
+/* The scrollbar can cover the outer part of Add and the try’s menu while the page moves. */
+.phone :is(.phone-skill, .phone-skill-sheet) :is(.forge-head, .forge-row) { padding-right: 10px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .forge-head .icon-btn { width: 44px; height: 44px; margin: -9px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .forge { padding: 8px 0 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.try-line, .forge-open, .try-passage, .try-go, .plan-line) { min-height: 44px; }
