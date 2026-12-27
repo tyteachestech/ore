@@ -1,0 +1,170 @@
+// The Mac's Home, sidebar and lists on the worst-case library (scripts/mock/seed-worst.ts): what a long name, a short
+// one beside it, or an empty list did to them (`/break-ui`, 2026-12-27). One journey a screen; each measures what is
+// drawn: boxes that don't meet, edges that are level, words that are whole.
+import type { Locator, Page } from "playwright";
+import { journey, ore, until } from "../harness";
+
+const box = async (l: Locator) => {
+  const b = (await l.first().boundingBox())!;
+  return { ...b, right: b.x + b.width, bottom: b.y + b.height };
+};
+/** Every finding of one screen at once, so a red run says all that is wrong. */
+const none = (wrong: string[]) => { if (wrong.length) throw new Error(wrong.join("; ")); };
+const width = async (page: Page, w: number, h = 800) => {
+  await page.setViewportSize({ width: w, height: h });
+  await page.waitForTimeout(300); // the panes measure themselves
+};
+const AUTHOR = "بودكاست التعلّم";
+
+journey("worst case: Home's skill groups are level and evenly spaced, two minutes stands beside Start review, and a gem's hint opens alone", async (page) => {
+  const wrong: string[] = [];
+  const letter = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "Q")!;
+  await ore("edit", letter.id, "--author", AUTHOR);
+  // Groups of two, two and four: WebKit breaks the columns between them where it kept the last one's margin.
+  await ore("skills", "set", "machine-learning", "--collection", "Life");
+  await page.reload();
+  await page.locator(".home-short").waitFor();
+  const by = page.locator(".home-by", { hasText: AUTHOR });
+  await by.waitFor();
+
+  // An author written right to left: the dot stands before the name, as before any other.
+  const gap = await by.evaluate((el) => {
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    return words.getBoundingClientRect().left - el.previousElementSibling!.getBoundingClientRect().right;
+  });
+  if (gap < 9) wrong.push(`${gap}px stand between an Arabic author and what is before it`);
+
+  const groups = () => page.locator(".home-skill-col > div").evaluateAll((all) => all.map((g) => {
+    const r = g.getBoundingClientRect();
+    return { name: g.querySelector("h2")!.textContent!, left: Math.round(r.left), top: Math.round(r.top), head: Math.round(g.querySelector("h2")!.getBoundingClientRect().top), over: Math.round(g.querySelector("h2")!.getBoundingClientRect().top - r.top) };
+  }));
+  for (const w of [1280, 720]) {
+    await width(page, w);
+    const [go, short] = [await box(page.locator(".home-go")), await box(page.locator(".home-short"))];
+    if (Math.abs(go.y - short.y) > 1 || short.x < go.right) wrong.push(`at ${w} "2 minutes" is not beside Start review`);
+    const all = await groups();
+    const columns = [...new Set(all.map((g) => g.left))].map((left) => Math.min(...all.filter((g) => g.left === left).map((g) => g.head)));
+    if (columns.length !== (w > 760 ? 2 : 1)) wrong.push(`at ${w} the skills stand in ${columns.length} columns`);
+    if (Math.max(...columns) - Math.min(...columns) > 1) wrong.push(`at ${w} the columns start at ${columns}`);
+    if (new Set(all.map((g) => g.over)).size > 1) wrong.push(`at ${w} the room over each heading differs: ${all.map((g) => `${g.name} ${g.over}`)}`);
+  }
+
+  await width(page, 1280);
+  const tile = page.locator(".home-skill", { hasText: "Machine Learning" });
+  await tile.scrollIntoViewIfNeeded();
+  await tile.locator(".home-open").hover();
+  await page.locator(".skill-fan").waitFor();
+  await tile.locator(".home-level").hover();
+  await page.locator(".hint").waitFor();
+  await page.waitForTimeout(400); // past the fan's own delay
+  if (await page.locator(".skill-fan").count()) wrong.push("the due questions stay open under the gem's hint");
+  await page.mouse.move(2, 2);
+  await page.locator(".skill-fan, .hint").first().waitFor({ state: "detached" });
+  await tile.locator(".home-open").focus();
+  for (let i = 0; i < 3 && !(await tile.locator(".home-level").evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await page.waitForTimeout(800); // both hints' delays
+  if (await page.locator(".skill-fan").count()) wrong.push("the due questions open on the focused gem ring");
+  none(wrong);
+});
+
+journey("worst case: a long collection's name ends before its arrow, ⋯ and + when the keyboard is on it", async (page) => {
+  const head = page.locator(".side-head", { hasText: "Continuing professional" });
+  await head.waitFor();
+  await page.keyboard.press("Tab"); // the keyboard is in use, so focus shows
+  await head.locator(".side-label").focus();
+  await until("its ⋯ and + show", async () => (await head.locator(".side-head-tools").evaluate((e) => getComputedStyle(e).opacity)) === "1");
+  const [name, caret, tools] = [await box(head.locator(".side-label-text")), await box(head.locator(".caret")), await box(head.locator(".side-head-tools"))];
+  if (name.right > caret.x + 1 || caret.right > tools.x + 1) throw new Error(`the name ends at ${name.right}, its arrow stands from ${caret.x} to ${caret.right}, its buttons from ${tools.x}`);
+});
+
+journey("worst case: All sources keeps a one-letter skill's name, its place while renaming, one bar, and an empty list on the page", async (page) => {
+  const wrong: string[] = [];
+  const rows = page.locator(".list .row");
+  const sources = async () => { await page.keyboard.press("Meta+1"); await rows.first().waitFor(); };
+  await sources();
+  await width(page, 720);
+  const c = page.locator(".list .row").first().locator(".chip", { hasText: /^C$/ }).locator(".chip-name");
+  const cut = await c.evaluate((e) => e.scrollWidth - e.clientWidth);
+  if (cut > 0) wrong.push(`at 720 the skill "C" is cut by ${cut}px`);
+  await width(page, 1280);
+
+  // Rename… swaps the title alone: the row and the ones under it stay where they are.
+  const row = page.locator(".list .row").filter({ has: page.locator(".title", { hasText: /^Q$/ }) });
+  const id = (await row.getAttribute("id"))!;
+  const under = page.locator(`[id="${id}"] ~ .row, .row`).filter({ hasText: "Untitled" }).first();
+  const [was, next] = [await box(row), await box(under)];
+  await row.locator(".title").click({ button: "right", position: { x: 4, y: 8 } });
+  await page.getByRole("menuitem", { name: "Rename…" }).click();
+  await page.locator(".row-rename").waitFor();
+  const [now, after] = [await box(page.locator(`[id="${id}"]`)), await box(under)];
+  if (Math.abs(now.height - was.height) > 1 || Math.abs(after.y - next.y) > 1) wrong.push(`renaming takes the row from ${was.height} to ${now.height}px and moves the next by ${after.y - next.y}px`);
+  await page.keyboard.press("Escape");
+
+  // A list with an Archived tab, narrowed to No skill: Row details stays on the tabs' line.
+  const spare = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "Notes 1")!;
+  await ore("archive", spare.id);
+  await page.reload();
+  await page.locator(".side-item", { hasText: "No skill" }).first().click();
+  await page.locator(".source-bar", { hasText: "Archived" }).locator(".filter-tag").waitFor();
+  for (const w of [1512, 1280, 900]) {
+    await width(page, w);
+    const [tabs, search, details] = [await box(page.locator(".source-bar .head-tabs")), await box(page.locator(".source-bar .filter")), await box(page.locator(".source-bar .view-menu"))];
+    if (details.y > tabs.bottom || search.y > tabs.bottom || details.x < search.right || search.x < tabs.right) wrong.push(`at ${w} the bar breaks: tabs to ${tabs.right}, search ${search.x} to ${search.right}, Row details at ${details.x}, ${details.y}`);
+  }
+  await width(page, 1280);
+
+  // A list with nothing in it says so in the middle of the page, never in a box at its corner.
+  await page.getByLabel("Search sources").fill("zzzzqq");
+  const said = page.locator(".list .empty-state", { hasText: "Nothing in To read" });
+  await said.waitFor();
+  const [list, words] = [await box(page.locator(".list")), await box(said)];
+  if (Math.abs(words.x + words.width / 2 - (list.x + list.width / 2)) > 8 || words.y - list.y < 60) wrong.push(`the empty list's words stand at ${words.x}, ${words.y - list.y}px down a list ${list.width}px wide`);
+  none(wrong);
+});
+
+journey("worst case: in a small window a post's title keeps the room, whatever its publication is called", async (page) => {
+  const day = new Date(Date.now() - 864e5).toUTCString();
+  const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>The Proceedings of the International Society for the Learning Sciences</title><link>http://localhost/</link><item><title>Why the second try matters more</title><link>http://localhost/second.html</link><pubDate>${day}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
+  const feed = `http://localhost:${server.port}/feed.xml`;
+  try {
+    await ore("feed", "follow", feed);
+    await page.getByRole("button", { name: /^Feed/ }).click();
+    const title = page.locator(".row.post", { hasText: "Why the second try" }).locator(".title");
+    await title.waitFor();
+    await width(page, 720);
+    const [wide, height] = await title.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight]);
+    if (wide! > 1 || height! > 1) throw new Error(`the title is cut: ${wide}px across, ${height}px down`);
+  } finally {
+    await ore("feed", "unfollow", feed).catch(() => {});
+    server.stop(true);
+  }
+});
+
+journey("worst case: a skill's floating side panel scrolls to its end, and its level stays on one line beside every kind of gem", async (page) => {
+  const wrong: string[] = [];
+  // Every state a gem can be in, so the level has the least room it ever gets.
+  await page.route(/\/ore$/, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "stats") return route.fallback();
+    const response = await route.fetch();
+    const json = ((await response.json()) as { strength: object }[]).map((s) => ({ ...s, strength: { ...s.strength, solid: 19, polished: 2, mended: 3, ready: 3, win_back: 1, growing: 9, new: 4, level: 2, next_level_at: 45 } }));
+    await route.fulfill({ response, json });
+  });
+  await page.locator(".side-main", { hasText: "Machine Learning" }).first().click();
+  const level = page.locator(".skill-strength-line .lv", { hasText: "Level 2" });
+  for (const w of [1280, 1728]) {
+    await width(page, w);
+    await level.waitFor();
+    const lines = await level.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+    if (lines > 1) wrong.push(`at ${w} the level takes ${lines} lines`);
+  }
+  await width(page, 900, 700);
+  await page.locator(".skill-rail-toggle").click();
+  const lists = page.locator(".solo .skill-rail-lists"), last = lists.locator(".fold").last();
+  await last.waitFor();
+  const at = await box(lists);
+  await page.mouse.move(at.x + at.width / 2, at.y + 100);
+  await page.mouse.wheel(0, 4000);
+  await until("the panel's last section comes into it", async () => (await box(last)).bottom <= (await box(page.locator(".solo .skill-rail"))).bottom, 3000).catch(async () => wrong.push(`the panel does not scroll: its last section ends at ${(await box(last)).bottom}, the panel at ${(await box(page.locator(".solo .skill-rail"))).bottom}`));
+  none(wrong);
+});
