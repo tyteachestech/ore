@@ -674,7 +674,7 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
   await until("Esc leaves", async () => (await page.keyboard.press("Escape"), (await page.locator(".review").count()) === 0));
 });
 
-journey("what a rating won shows as a chip in the head bar, its days in dots (F140)", async (page) => {
+journey("what a rating won shows as a chip in the head bar (F140)", async (page) => {
   await cutGem(page, 61, 80);
   try {
     await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 3, gaps: [], feedback: "", covered: [true, true] } }));

@@ -347,7 +347,7 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     const hex = page.locator(".draw-colour input");
     await until("the custom colour picker takes the caret", async () => hex.evaluate((e) => e === document.activeElement));
     await hex.fill("7048e8");
-    await until("a typed hex restyles the box as the canvas shows it", async () => (await rect.getAttribute("stroke")) === (process.env.ORE_E2E_SCHEME === "dark" ? "#af8dff" : "#7048e8"));
+    await until("a typed hex restyles the box as the canvas shows it", async () => (await rect.getAttribute("stroke")) === "light-dark(#7048e8, #af8dff)");
     await page.keyboard.press("Escape");
     await until("Esc closes only the colour picker", async () => (await page.locator(".draw-colour").count()) === 0 && (await page.locator(".diagram").count()) === 1);
     await until("the custom swatch shows the colour in use", async () => (await quick.locator(".draw-custom").first().getAttribute("aria-pressed")) === "true");

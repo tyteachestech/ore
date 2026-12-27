@@ -16,11 +16,12 @@ const write = (path: string, text: string) => {
 };
 
 const styles = readFileSync(join(src, "styles.css"), "utf8"), retro = readFileSync(join(src, "retro.css"), "utf8");
-// A token's value as the app resolves it: retro.css (the look, D129) is loaded after styles.css.
-const value = (name: string) => {
-  const hit = [retro, styles].map((css) => css.match(new RegExp(`^\\s*--${name}:\\s*([^;]+);`, "m"))?.[1]).find(Boolean);
+// A token's value as the app resolves it in the dark, whose set stands first: retro.css is loaded after styles.css.
+const value = (name: string): string => {
+  const hit = [retro, styles].map((css) => css.match(new RegExp(`(?:^|[\\s;{])--${name}:\\s*([^;]+);`, "m"))?.[1]).find(Boolean)?.trim();
   if (!hit) throw new Error(`no --${name} in the stylesheets`);
-  return hit.trim();
+  const other = hit.match(/^var\(--([\w-]+)\)$/)?.[1];
+  return other ? value(other) : hit;
 };
 const tokens = (list: [string, string][]) => list.map(([name, usage]) => ({ name, value: value(name), usage }));
 const fixed = (list: [string, string, string][]) => list.map(([name, v, usage]) => ({ name, value: v, usage }));
@@ -32,7 +33,7 @@ const tokensJson = {
   color: {
     themes: [{ id: "dark", name: "Dark" }],
     tokens: tokens([
-      ["bg", "The page, the sidebar and the reader: a soft neutral charcoal with no blue or violet cast."],
+      ["bg", "The page and the reader: neutral, with no cast."],
       ["bg-raised", "What floats: menus, popovers, panels, the mole's and the radio's buttons."],
       ["bg-hover", "A hovered row or control. Hover changes the fill, never the border."],
       ["bg-active", "A selected row, a chat bubble, the hairline's twin."],
@@ -62,8 +63,6 @@ const tokensJson = {
       ["c-pink", "Skill colour."],
       ["c-gray", "A skill with no colour."],
       ["lamp", "The lamp: something is running right now (the radio playing). The mole's helmet lamp."],
-      ["lcd", "The radio's screen glass. Dark in every theme: it is a device."],
-      ["lcd-edge", "The edge of the radio's screen."],
       ["seam", "The gold rim of a gem won back. The one colour a gem carries beside its skill's."],
     ]),
   },
@@ -77,12 +76,10 @@ const tokensJson = {
       { family: "Geist Mono", file: "fonts/GeistMono-Medium.woff2", weight: "500 900" },
       { family: "OpenTUI Mono", file: "fonts/OpenTUIMono-Regular.woff2", weight: "400 600" },
       { family: "OpenTUI Mono", file: "fonts/OpenTUIMono-Bold.woff2", weight: "700 900" },
-      { family: "Geist Pixel Circle", file: "fonts/GeistPixel-Circle.woff2", weight: "400 900" },
     ],
     families: {
       sans: "Geist, -apple-system, system-ui, sans-serif",
       mono: '"OpenTUI Mono", "Geist Mono", ui-monospace, Menlo, monospace',
-      dot: '"Geist Pixel Circle", "OpenTUI Mono", monospace',
       source: 'Charter, "Bitstream Charter", "New York", ui-serif, Georgia, serif',
     },
     groups: [
@@ -93,14 +90,14 @@ const tokensJson = {
         { name: "dialog-title", fontSize: "20px", lineHeight: 1.3, fontWeight: 600, sample: "What to review", usage: "A dialog's title." },
         { name: "page-title", fontSize: "28px", lineHeight: 1.2, fontWeight: 700, sample: "Learning science", usage: "A page's title." },
       ] },
-      { name: "Labels", family: "mono", styles: [
-        { name: "caption", fontSize: "11px", lineHeight: 1.45, fontWeight: 400, letterSpacing: "0.04em", sample: "Article · 12 min", usage: "Metadata and counts." },
-        { name: "label", fontSize: "12px", lineHeight: 1.45, fontWeight: 400, letterSpacing: "0.06em", sample: "Continue reading", usage: "Sentence-case labels, four words at most. The main button." },
-        { name: "section", fontSize: "16px", lineHeight: 1.3, fontWeight: 400, sample: "To read", usage: "A page section's name, over its hairline." },
+      { name: "Labels", family: "sans", styles: [
+        { name: "caption", fontSize: "11px", lineHeight: 1.45, fontWeight: 400, sample: "Article · 12 min", usage: "Metadata and counts." },
+        { name: "label", fontSize: "12px", lineHeight: 1.45, fontWeight: 500, sample: "Continue reading", usage: "Sentence-case labels, four words at most." },
+        { name: "section", fontSize: "13px", lineHeight: 1.3, fontWeight: 600, sample: "To read", usage: "A page section's name, in muted." },
         { name: "number", fontSize: "24px", lineHeight: 1.2, fontWeight: 400, sample: "42", usage: "Big numbers that are not the hero." },
       ] },
-      { name: "Dots", family: "dot", styles: [
-        { name: "hero-number", fontSize: "40px", lineHeight: 1, fontWeight: 400, sample: "18", usage: "A screen's one hero number. Never under 24px: a dot face is unreadable small." },
+      { name: "Hero", family: "sans", styles: [
+        { name: "hero-number", fontSize: "40px", lineHeight: 1, fontWeight: 600, sample: "18", usage: "A screen's one hero number." },
       ] },
       { name: "Reading", family: "source", styles: [
         { name: "reading", fontSize: "17px", lineHeight: 1.6, fontWeight: 400, sample: "Retrieval practice strengthens memory more than rereading does.", usage: "A source's own text, about 66 characters a line." },
@@ -109,7 +106,7 @@ const tokensJson = {
     ],
   },
   spacing: { tokens: fixed([
-    ["grid", "4px", "Everything aligns to this."],
+    ["grid", "2px", "Everything aligns to this."],
     ["gap", "8px", "Between controls in a row."],
     ["section-gap", "36px", "Between a page's sections."],
     ["row", "40px", "A list row's height."],
@@ -131,7 +128,7 @@ const tokensJson = {
     ["t-3", "What opens: menus, toasts, popups."],
     ["t-4", "What slides in: panels, sheets."],
     ["t-moment", "A moment: a ring filling, a gem cut, a session's end."],
-    ["stagger", "Between the dots of a ring or bar as they light."],
+    ["stagger", "Between things that arrive one after another."],
   ]) },
   easing: { tokens: tokens([
     ["ease-out", "The default: anything entering or leaving."],
@@ -161,57 +158,54 @@ body { padding: 20px 24px; }
 .ds-row.ds-tight { gap: 8px; align-items: center; }
 .ds-stack { display: grid; gap: 16px; }
 .ds-cell { display: grid; justify-items: center; gap: 10px; margin: 0; }
-.ds-cell figcaption { font: 11px var(--mono); letter-spacing: 0.04em; color: var(--faint); }
+.ds-cell figcaption { font: 11px Geist, sans-serif; color: var(--faint); }
 .ds-art { display: grid; place-items: center; min-height: 36px; }
 .ds-icons { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); }
 .ds-icons span, .ds-ink { display: inline-flex; color: var(--text); }
 .ds-icons span { color: inherit; }
-.ds-hero { font: 40px/1 var(--dot); color: var(--text); }
+.ds-hero { font: 600 40px/1 Geist, sans-serif; color: var(--text); }
 .ds-bar { --fill: var(--paper); }
 .ds-orb { position: static; }
 .ds-rate { margin: 0; width: 320px; }
 .ds-row .intent { white-space: nowrap; }
 `);
-for (const f of ["Geist-Regular", "Geist-Medium", "Geist-SemiBold", "Geist-Bold", "GeistMono-Regular", "GeistMono-Medium", "OpenTUIMono-Regular", "OpenTUIMono-Bold", "GeistPixel-Circle"]) cpSync(join(src, "fonts", `${f}.woff2`), join(out, "project/fonts", `${f}.woff2`));
+for (const f of ["Geist-Regular", "Geist-Medium", "Geist-SemiBold", "Geist-Bold", "GeistMono-Regular", "GeistMono-Medium", "OpenTUIMono-Regular", "OpenTUIMono-Bold"]) cpSync(join(src, "fonts", `${f}.woff2`), join(out, "project/fonts", `${f}.woff2`));
 for (const f of ["OFL-Geist.txt", "OpenTUIMono-OFL.txt"]) cpSync(join(src, "fonts", f), join(out, "project/fonts", f));
 
 // One preview per thing: [folder, show.tsx name, group, height, subtitle, guidelines].
 const previews: [string, string, string, number, string, string][] = [
-  ["Gem", "gems", "Dots", 130, "A memory, from rough stone to cut gem", "A gem is one memory, drawn as dots that fuse into pixels as it gets stronger.\n\n- Loose dots need work; solid pixels hold. A rock becomes a gem's outline at its first cut and keeps it.\n- Its colour is its skill's. The only other colour is the gold rim of one won back (`seam`).\n- No gem glows: no shadow, no blur. A polished gem gets a small plus-shaped sparkle.\n- 10 by 8 cells under 22px, 14 by 11 from there up."],
-  ["Progress", "progress", "Dots", 150, "Rings, bars and numbers in dots", "Progress is drawn one dot per step.\n\n- Any progress lights one dot; only a finished ring lights them all.\n- Green (`c-green`) is the day's goal; a skill's ring takes the skill's colour; how far he has read is `paper`.\n- A screen has one hero number, in Geist Pixel Circle at 40px. Counts in rows stay in the mono.\n- Dots light `stagger` apart, never all at once."],
-  ["Icons", "icons", "Dots", 230, "Every icon is a 16-grid sprite of round dots", "One icon set: MingCute's shapes redrawn on a 16 grid, every pixel a round dot 0.38 of a cell wide.\n\n- Drawn at 20px where 16 is asked, centred by their ink on the label's capitals.\n- `muted` by default; a selected icon shows by its row, never a second drawing.\n- Colour only for the four highlight types.\n- Never an emoji, a smooth glyph or another icon library beside them."],
-  ["Lamp", "lamp", "Motion", 150, "Something is running right now", "The lamp is how a thing that is running says so: its dots turn amber and breathe in place.\n\n- It follows a real signal (the sound's level, each word the voice speaks, words arriving in a reply), so it reads as alive, never as a timer.\n- Three places: the radio playing, Listen reading aloud, the mole's helmet lamp while the tutor writes.\n- Dots swell and brighten where they stand. Nothing travels.\n- Off, it is grey and perfectly still: light means on.\n- Small and at the edge of the screen. It goes still under Reduce Motion, and should if it ever pulls his eye from reading.\n- Amber (`lamp`) means running now. It never means progress (green) or a reward (the glint)."],
+  ["Gem", "gems", "Progress", 130, "A memory, from pebble to cut gem", "A gem is one memory, eight flat facets that take shape as it gets stronger.\n\n- A greyed pebble is growing, a half-shaped one is a good answer from cut, a gem is solid, a hollow one was missed.\n- Its colour is its skill's. The only other colour is the gold rim of one won back; a polished one has a sparkle.\n- No glow, no gradient."],
+  ["Progress", "progress", "Progress", 150, "Rings and bars", "Progress is one smooth arc or bar.\n\n- Any progress shows; only a finished ring closes.\n- Green (`c-green`) is the day's goal; a skill's ring takes the skill's colour; how far he has read is `paper`.\n- One hero number to a screen."],
+  ["Icons", "icons", "Icons", 230, "MingCute, line and solid", "One icon set: MingCute.\n\n- Line for what a control does, solid in one flat colour for what a thing is.\n- Drawn at 20px where 16 is asked, centred on the label's capitals.\n- `muted` by default. No emoji beside it."],
+  ["Lamp", "lamp", "Motion", 150, "Something is running right now", "The lamp is how a thing that is running says so: it turns amber and brightens in place.\n\n- It follows a real signal (the sound's level, each word the voice speaks, words arriving in a reply), so it reads as alive, never as a timer.\n- Three places: the radio playing, Listen reading aloud, the mole's helmet lamp while the tutor writes.\n- It brightens where it stands. Nothing travels.\n- Off, it is grey and perfectly still: light means on.\n- Small and at the edge of the screen. It goes still under Reduce Motion, and should if it ever pulls his eye from reading.\n- Amber (`lamp`) means running now. It never means progress (green) or a reward."],
   ["Mole", "mole", "Mascot", 150, "The tutor. Press a mood", "The tutor is a miner mole: one traced drawing of about 580 dots, the same at every size.\n\n- He reacts once to what just happened, then rests. He blinks and glances at rest.\n- Greys only, plus his pink nose and amber lamp.\n- An open eye always keeps its white glint.\n- A miss gets a set jaw, never a sad face. He never nags."],
-  ["Controls", "controls", "Controls", 220, "The four kinds of button", "Four buttons cover the app.\n\n- **Main action**: one per view, `paper` with ink text in the mono, 6px corners. Never a pill.\n- **Any other button**: 26px, a hairline edge, no fill, sans 12px.\n- **A choice of a few**: one segmented control everywhere. The picked option is a raised grey key; only its icon carries colour.\n- **An answer**: a button with a 3px lip it drops into when pressed."],
+  ["Controls", "controls", "Controls", 220, "The four kinds of button", "Four buttons cover the app.\n\n- **Main action**: one per view, `paper` with `ink` text. Never a pill.\n- **Any other button**: 26px, a flat `key` fill, 12px.\n- **A choice of a few**: one segmented control everywhere. The picked option is a raised grey key; only its icon carries colour.\n- **An answer**: a flat button that gives a little when pressed."],
 ];
 for (const [folder, name, group, height, subtitle, guide] of previews) {
   write(`components/${folder}/preview.html`, `<!-- @dsCard group="${group}" height=${height} subtitle="${subtitle}" -->\n<div id="r"></div>\n<script>Ore.show("${name}", document.getElementById("r"));</script>\n`);
   write(`components/${folder}/README.md`, `# ${folder}\n\n${guide}\n`);
 }
 
-// The cover: the app icon and the name over the palette's blocks and a dot grid. The icon is the page's own
+// The cover: the app icon and the name over the palette's blocks. The icon is the page's own
 // upload of src-tauri/icons/icon.png (Logos); upload it again and change this id if the icon is redrawn.
 const ICON = "/_blob/310cbe6f56d1f15a6a5958a31cdd1408";
-const dotGrid = Array.from({ length: 5 }, (_, y) => Array.from({ length: 15 }, (_, x) => `<circle cx="${232 + x * 16}" cy="${24 + y * 16}" r="1.5"/>`).join("")).join("");
 write("components/Cover/preview.html", `<!-- @dsCard height=300 -->
 <style>
   html, body { margin: 0; padding: 0; background: var(--bg); }
   .c { position: relative; width: 960px; height: 300px; overflow: hidden; }
   .c svg { position: absolute; left: 480px; top: 0; }
-  .q { fill: var(--question-solid); } .a { fill: var(--apply-solid); } .k { fill: var(--keep-solid); } .cd { fill: var(--card-solid); } .l { fill: var(--lamp); } .p { fill: var(--bg-raised); } .dot { fill: var(--faint); }
+  .q { fill: var(--question-solid); } .a { fill: var(--apply-solid); } .k { fill: var(--keep-solid); } .cd { fill: var(--card-solid); } .l { fill: var(--lamp); } .p { fill: var(--bg-raised); }
   .t { position: absolute; left: 48px; bottom: 44px; max-width: 400px; }
   .t h1 { margin: 0; font: 600 64px/1 Geist, sans-serif; color: var(--text); letter-spacing: -.03em; }
-  .t p { margin: 12px 0 0; font: 13px/18px var(--mono); color: var(--muted); }
+  .t p { margin: 12px 0 0; font: 13px/18px Geist, sans-serif; color: var(--muted); }
   .icon { position: absolute; left: 40px; top: 28px; width: 72px; height: 72px; }
 </style>
 <div class="c">
   <svg width="480" height="300" viewBox="0 0 480 300" aria-hidden="true">
     <!-- blocks: bg-raised 264x300 slab; question-solid 160x112, apply-solid 112x64, card-solid 64x112, keep-solid 64x64, lamp disc r 20; corners radius-panel (12)
-         arrangement: one tall slab bleeding off top and bottom, the four highlight colours stacked against it, the lamp a single lit dot
-         pattern: a dot grid at 16px (4 x grid): "round dots are the signature"
+         arrangement: one tall slab bleeding off top and bottom, the four highlight colours stacked against it, the lamp a single lit disc
          steps: 16 / 24 / 64; radius-panel -->
     <rect class="p" x="216" y="0" width="264" height="300"/>
-    <g class="dot">${dotGrid}</g>
     <rect class="q" x="56" y="72" width="160" height="112" rx="12"/>
     <rect class="a" x="104" y="196" width="112" height="64" rx="12"/>
     <rect class="cd" x="240" y="136" width="64" height="112" rx="12"/>
@@ -219,7 +213,7 @@ write("components/Cover/preview.html", `<!-- @dsCard height=300 -->
     <circle class="l" cx="420" cy="156" r="20"/>
   </svg>
   <img class="icon" src="${ICON}" alt="Ore's app icon: a pickaxe in dots">
-  <div class="t"><h1>Ore</h1><p>Calm learning, drawn in dots.</p></div>
+  <div class="t"><h1>Ore</h1><p>Calm learning, made to stick.</p></div>
 </div>
 `);
 console.log(`design system written to ${join(out, "project")}`);
