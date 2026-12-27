@@ -184,6 +184,9 @@ function emphasis(s: string): string {
     .replace(new RegExp(`${I_}${B_}(\\s*)${B}${I}`, "g"), "$1")
     .replace(new RegExp(`${B_}(\\s*)${B}`, "g"), "$1")
     .replace(new RegExp(`${I_}(\\s*)${I}`, "g"), "$1")
+    // Markdown shows its stars where one stands between a sign and a letter ("**Coefficient (**β"): the sign goes outside.
+    .replace(/(\s*[^\s\p{L}\p{N}\uE000-\uE011`$]+)([\uE001\uE003]+)(?=[\p{L}\p{N}])/gu, "$2$1")
+    .replace(/(?<=[\p{L}\p{N}])([\uE000\uE002]+)([^\s\p{L}\p{N}\uE000-\uE011`$]+\s*)/gu, "$2$1")
     .replace(new RegExp(`${B}(\\s*)${B_}|${I}(\\s*)${I_}`, "g"), "$1$2")
     .replace(/[\uE000\uE001]/g, "**")
     .replace(/[\uE002\uE003]/g, "*");
@@ -202,8 +205,11 @@ function splitMargins(items: Item[], body: number): { items: Item[]; notes: stri
   const right = Math.max(...lines.map((i) => i.end));
   // The page's foot, below the column, is no note beside it.
   const foot = Math.min(...lines.map((i) => i.y)) - body * 2;
+  // Nor is its head, small print that goes on over the column: a journal's name, then "5 of 31" at the right.
+  const top = Math.max(...items.filter((i) => i.str.trim()).map((i) => i.y)) - 1;
+  const head = items.some((i) => i.y > top && i.str.trim() && i.size < body * 0.9 && i.end > left && i.x < right) ? top : Infinity;
   // A small number right before the column is a reference's own.
-  const beside = (i: Item) => !!i.str.trim() && !i.mono && i.size < body * 0.9 && i.y > foot && ((i.end <= left - 2 && !(left - i.end < body && /^\d{1,3}$/.test(i.str.trim()))) || i.x >= right + 2);
+  const beside = (i: Item) => !!i.str.trim() && !i.mono && i.size < body * 0.9 && i.y > foot && i.y < head && ((i.end <= left - 2 && !(left - i.end < body && /^\d{1,3}$/.test(i.str.trim()))) || i.x >= right + 2);
   // A note's lines follow each other a line apart on one side; a gap or the other side starts the next.
   const groups: Item[][] = [];
   let last: Item | undefined;
@@ -623,6 +629,32 @@ interface Para {
   box?: Box;
 }
 
+/** Text no sentence ends on: a small word ("Plihal and"), or inside a bracket ("(Corvalan et al.,"). */
+const UNFINISHED = / (?:and|or|the|an?|of|in|to|with|by|for|from|that|which)$|\([^()]*$/;
+/** Where a line would end had its next line's first word followed on it. */
+const reach = (l: Line, next: Line) => l.end + l.size * 0.25 + (plain(next.text).match(/^\S+/)?.[0].length ?? 0) * ((next.end - next.x) / Math.max(1, plain(next.text).length));
+/** How far right the text around each line runs, in its column and size: the farthest end that its lines broken in
+ *  the middle of a sentence, whose next word didn't fit, allow. */
+function edges(lines: Line[]): Map<Line, number> {
+  const columns: Line[][] = [];
+  lines.forEach((l, i) => (i && lines[i - 1]!.y > l.y && columns.at(-1)!.some((o) => o.end > l.x && l.end > o.x) ? columns.at(-1)!.push(l) : columns.push([l])));
+  return new Map(columns.flatMap((column) => [...new Set(column.map((l) => l.size))].flatMap((size) => {
+    const same = column.filter((l) => l.size === size);
+    const wraps = same.filter((_, i) => same[i + 1] && /^\p{Ll}/u.test(plain(same[i + 1]!.text)));
+    if (wraps.length < 3) return [];
+    const limit = wraps.map((l) => reach(l, same[same.indexOf(l) + 1]!)).sort((a, b) => a - b)[Math.floor(wraps.length / 5)]!;
+    const edge = Math.max(0, ...same.map((l) => l.end).filter((end) => end <= limit));
+    // Not a table's cell, with another beside it, or a name in the margin of what it says.
+    return same.filter((l) => l.x > Math.min(...wraps.map((w) => w.x)) - size * 4 && !column.some((o) => o.x > l.end && Math.abs(o.y - l.y) < 2)).map((l): [Line, number] => [l, edge]);
+  })));
+}
+
+/** A table's row: four cells or more, half of them numbers, signs or a letter, with no sentence's or reference's commas. */
+const tableRow = (l: Line) => {
+  const cells = plain(l.text).trim().split(/\s+/);
+  return cells.length >= 4 && !cells.some((c) => /[,;]$/.test(c)) && cells.filter((c) => !/\p{L}{2}/u.test(c)).length * 2 >= cells.length;
+};
+
 /** A term in bold that opens its paragraph: "**Concept map**—", "**Note:**". */
 const RUN_IN = /^\uE000\p{Lu}[^\uE001]{2,60}(?:[:.—–] ?\uE001|\uE001 ?[:.—–])/u;
 // Join lines into paragraphs: a vertical gap clearly larger than the document's
@@ -649,6 +681,9 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
   let start = 0;
   circles(lines);
   const numbered = numberedItems(lines);
+  const edge = edges(lines);
+  /** The open paragraph is set narrower than the text around it (beside a picture, in a table's cell). */
+  let narrow = false;
   lines.forEach((l, i) => {
     if (skip > i) return;
     const gap = i === 0 ? 0 : lines[i - 1]!.y - l.y;
@@ -728,6 +763,12 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
     const label = !!before && para === before.text && LABELLED.test(para) && !/^[\uE000\uE002]/.test(l.text) && plain(para).length < 60 && /\p{L}{3}/u.test(para) && !/[,;]$/.test(plain(para)) && !/^\p{Ll}/u.test(line);
     // So does a line that opens with a term in bold ("**Concept map**—"), after a sentence's end.
     const term = !!para && item === null && RUN_IN.test(l.text) && entry(before!) && !CAPTION.test(plain(para));
+    // A line the next word would have fitted on was ended on purpose: a laid-out argument's premises, one to a line, a
+    // short heading over its text. Prose never leaves that room before its last line.
+    const room = !!para && gap > l.size * 0.5 && reach(before!, l) < (edge.get(before!) ?? 0) - l.size && before!.size === l.size;
+    if (room && /^\p{Ll}/u.test(line)) narrow = true;
+    const ends = room && !narrow && /^(?:["“‘(]|\d+\.\d[\d.]*\s+)?\p{Lu}/u.test(line) && !/[,;‐-]$|[ .]\p{Lu}\.$/u.test(plain(para)) && !UNFINISHED.test(plain(para)) && !(RUN_IN.test(l.text) && CAPTION.test(plain(para)));
+    const row = !!para && item === null && gap > l.size * 0.5 && tableRow(l) && tableRow(before!);
     if (gap < 0) list = [];
     while (bullet && list.length && l.x < list.at(-1)! + 4) list.pop();
     const text = !bullet || number ? l.text : "- " + l.text.replace(dash ? /^([\uE000-\uE005]*)[-‐]\s+/ : MARKED_BULLET, "$1");
@@ -739,7 +780,7 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
       item = l.x + 4;
       return;
     }
-    if (i > 0 && (gap > far || gap < 0 || l.beside || bullet || note || ended || indent || hung || label || term)) {
+    if (i > 0 && (gap > far || gap < 0 || l.beside || bullet || note || ended || indent || hung || label || term || ends || row)) {
       push();
       if (!bullet) item = ended || gap > far || gap < 0 ? null : item;
       if (!bullet) list = [];
@@ -747,6 +788,7 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
     if (bullet) list = [l.x];
     // The lines under a number set flush with it are its own too.
     if (bullet) item = number && !(after && after.x > l.x + 4) ? null : l.x + 4;
+    if (!para) narrow = false;
     if (!para) [inNote, start, aside, jump, box] = [note, l.x, !!body && Math.abs(l.size - body) > body * 0.1, i === 0 || gap < 0 || gap > typical * 4, { l: l.x, r: l.end, t: l.y + l.size, b: l.y }];
     else if (Math.abs(l.x - start) <= 2 && Math.abs(before!.x - start) <= 2 && !entry(before!)) start = -1; // a sentence going on at the margin: prose
     para = para ? join(para, text, words) : text;
@@ -885,14 +927,22 @@ function footnotes(paras: Para[][]): (text: string, page: number) => string {
   };
 }
 
-/** The size most of the text is set in, each full page counting once: a guide's five pages of small references outweighed its text. */
-function bodySize(pages: Item[][]): number {
+/** The size most of the text is set in, each full page counting once: a guide's five pages of small references outweighed
+ *  its text. Only whole lines count, where there are some: a review's twelve pages of tables did too (month 4, MDPI). */
+function bodySize(pages: Item[][], least = 30): number {
   const share = new Map<number, number>();
   for (const page of pages) {
-    const all = page.reduce((n, i) => n + (i.size ? i.str.trim().length : 0), 0);
-    for (const i of page) if (i.size) share.set(i.size, (share.get(i.size) ?? 0) + i.str.trim().length / Math.max(all, 1000));
+    const runs: { n: number; last: Item }[] = [];
+    for (const i of page.filter((i) => i.size && i.str.trim())) {
+      const run = runs.at(-1);
+      const on = run && i.size === run.last.size && Math.abs(i.y - run.last.y) < 1 && Math.abs(i.x - run.last.end) < i.size;
+      if (on) Object.assign(run, { n: run.n + i.str.trim().length, last: i });
+      else runs.push({ n: i.str.trim().length, last: i });
+    }
+    const all = runs.reduce((n, r) => n + r.n, 0);
+    for (const { n, last } of runs) if (n >= least) share.set(last.size, (share.get(last.size) ?? 0) + n / Math.max(all, 1000));
   }
-  return [...share].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+  return [...share].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (least ? bodySize(pages, 0) : 0);
 }
 
 /** A chapter opener's label above its name ("CHAPTER 1" over "INTRODUCTION"). */
@@ -1589,10 +1639,10 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   // A paragraph that runs on in the next column or page, or below a picture, ends where it starts: past the notes,
   // captions and pull quotes between, which the file may draw anywhere.
   let open: { page: number; at: number } | undefined;
-  /** The text goes on: after a word no sentence ends with ("Plihal and" "Born") or inside a bracket ("(Corvalan et al.,"), in lower case, or after a hyphen that stands in such words elsewhere ("non-" "Euclidean"), not a table's "Variables" after "fac-". */
+  /** The text goes on: after words no sentence ends on, in lower case or a bracket, or after a hyphen that stands in such words elsewhere ("non-" "Euclidean"), not a table's "Variables" after "fac-". */
   const goesOn = (from: string, p: Para) => {
     const broken = from.match(/[\p{L}\d]+-$/u)?.[0].toLowerCase();
-    return / (?:and|or|the|an?|of|in|to|with|by|for|from|that|which)$|\([^()]*,$/.test(from) || /^(?:\p{Ll}{2}|a\s)/u.test(plain(p.text)) || (!!broken && (/^\p{Ll}/u.test(plain(p.text)) || (/^[\p{L}\d]/u.test(p.text) && [...words].some((w) => w.startsWith(broken)))));
+    return (UNFINISHED.test(from) && /\p{L}/u.test(p.text)) || /^(?:\(?\p{Ll}{2}|\((?!Continued)\p{Lu}\p{Ll}|a\s)/u.test(plain(p.text)) || (!!broken && (/^\p{Ll}/u.test(plain(p.text)) || (/^[\p{L}\d]/u.test(p.text) && [...words].some((w) => w.startsWith(broken)))));
   };
   /** A table's cells, up to the caption that may follow in the same lines: numbers and names, no sentence's commas, few plain words. */
   const cells = (t: string) => {

@@ -4,7 +4,7 @@ type: pdf
 title: The Persian Wars — World History textbook excerpt
 author: Nadejda Williams
 captured_at: <time>
-text_sha256: 153e144df784e6f062a54cfa4a56843912e59b0a76411a854eda47e2f4c1a488
+text_sha256: 8804f85e5d77385b99c6923ff3f2237a2dceebe0efd38f23f30e7df86c16ef52
 status: inbox
 skills: []
 topics: []
@@ -19,7 +19,11 @@ Despite casting their net far and wide in founding colonies, the Greeks seem to 
 
 Cyrus’ **Achaemenid Empire** bordered the area of Asia Minor that had been previously colonized by the Greeks. This expansion of the Persian Empire brought the Persians into direct conflict with the Greeks and became the origin of the Greco-Persian Wars, the greatest military conflict the Greek world had known up until that point.
 
-Over the second half of the sixth century, the Persians had taken over the region of Asia Minor, also known as Ionia, installing as rulers of these Greek city-states tyrants loyal to Persia. In 499 BCE, however, the Greek city-states in Asia Minor joined forces to rebel against the Persian rule. Athens and Eretria sent military support for this Ionian Revolt, and the rebelling forces marched on the Persian capital of Sardis and burned it in 498 BCE, before the revolt was finally subdued by the Persians in 493 BCE. Seeking revenge on Athens and Eretria, the Persian king **Darius** launched an expedition in 490 BCE. Darius’ forces captured Eretria in mid-summer, destroyed the city, and enslaved its inhabitants. Sailing a short distance across the bay, the Persian army then landed at Marathon. The worried Athenians sent a plea for help to Sparta. The Spartans, in the middle of a religious festival, refused to help. So, on September 12, 490 BCE, the Athenians, with only a small force of Plataeans helping, faced the much larger Persian army in the **Battle of Marathon**. The decisive Athenian victory showed the superiority of the Greek hoplite phalanx and marked the
+Over the second half of the sixth century, the Persians had taken over the region of Asia Minor, also known as Ionia, installing as rulers of these Greek city-states tyrants loyal to Persia. In 499 BCE, however, the Greek city-states in Asia Minor joined forces to rebel against the Persian rule. Athens and Eretria sent military support for this Ionian Revolt, and the rebelling forces marched on the Persian capital of Sardis and burned it in 498 BCE, before the revolt was finally subdued by the Persians in 493 BCE.
+
+Seeking revenge on Athens and Eretria, the Persian king **Darius** launched an expedition in 490 BCE.
+
+Darius’ forces captured Eretria in mid-summer, destroyed the city, and enslaved its inhabitants. Sailing a short distance across the bay, the Persian army then landed at Marathon. The worried Athenians sent a plea for help to Sparta. The Spartans, in the middle of a religious festival, refused to help. So, on September 12, 490 BCE, the Athenians, with only a small force of Plataeans helping, faced the much larger Persian army in the **Battle of Marathon**. The decisive Athenian victory showed the superiority of the Greek hoplite phalanx and marked the
 
 Page | 194
 

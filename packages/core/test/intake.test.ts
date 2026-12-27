@@ -2337,6 +2337,44 @@ describe("import coverage: files", () => {
     expect(body).toMatch(/The gap is ?\(1 − a\) = 0 \+ b < \ufffd ?and the spread is ?τ/);
   });
 
+  // Month rehearsal, a philosophy student: an MIT handout's 25 arguments were "(22) If P then Q P Q", premises and conclusion in one line.
+  test("PDF: a line ended short of the text's edge stands alone: a laid-out argument's premises, a short heading, a table's rows", async () => {
+    const prose = (n: number): Drawn[] => Array.from({ length: n }, () => [10, "and writes the number on the board by the door, where the crews can read it at night,"]);
+    const argument = ["(1) If the bell rings then the boats are out", "The bell rings", "The boats are out"].map((words, i): Drawn => [10, words, { x: i ? 108 : 90 }]);
+    const beside = ["The keeper counts the", "boats. Every crew of the", "Harbour School is there"].map((words, i): Drawn => [10, words, { down: i ? 12 : 30 }]);
+    const rows = ["Night one 12 14 9", "Night two 11 15 8"].map((words, i): Drawn => [10, words, { down: i ? 12 : 30 }]);
+    const { body } = await pdfToDoc(drawn([[...prose(8), ...argument, [10, "Here the keeper looks at the bell and the boats on every night of the year, by the"], ...prose(2), ...beside, [10, "and so on."], [10, "Counting the boats", { down: 30 }], [10, "The keeper counts the boats at dusk, when the last of the crews has come in"], ...prose(2), ...rows]]));
+    expect(body).toContain("\n\n(1) If the bell rings then the boats are out\n\nThe bell rings\n\nThe boats are out\n\nHere the keeper looks");
+    expect(body).toContain("The keeper counts the boats. Every crew of the Harbour School is there and so on."); // set narrow, not ended early
+    expect(body).toContain("\n\nCounting the boats\n\nThe keeper counts the boats at dusk");
+    expect(body).toContain("Night one 12 14 9\n\nNight two 11 15 8");
+  });
+
+  // The same rehearsal, a physiotherapist: MDPI's review of 22 pages, half of them tables in small type, had its licence box
+  // among the authors, "3.5" and "3.5.1" in one line, and stars in a table's head.
+  test("PDF: a review that is half small tables is read by its text's size: the box in the margin, the running head, the sections", async () => {
+    const text = (n: number, first = 12): Drawn[] => Array.from({ length: n }, (_, i): Drawn => [10, i ? "and writes the number on the board by the door, where all can read it," : "The keeper counts the boats at dusk, when the last of them is in,", { x: 167, down: i ? 12 : first }]);
+    const box = ["Citation: Bell, A.; Reyes, T.", "What a tide table leaves out.", "Licensee Harbour School, Lisbon."].map((words, i): Drawn => [7, words, { x: 36, down: i ? 12 : 100 }]);
+    const cells = Array.from({ length: 240 }, (_, i): Drawn => [8, `Crew ${i}, night ${i % 7}`, { x: 72 + (i % 5) * 95, down: i % 5 ? 0 : i ? 13 : 40 }]);
+    const head = (n: number): Drawn[] => [[8, "J. Tide. Res. 2021, 10, 3836", { x: 36 }], [8, `${n} of 9`, { x: 440, down: 0 }]];
+    const { body } = await pdfToDoc(drawn([[[18, "What a tide table leaves out", { x: 36 }], [10, "Ada Bell, Tomas Reyes and the crews of the coast", { x: 36, down: 20 }], ...box, ...Array.from({ length: 9 }, (_, i): Drawn => [8, `${i + 1} Harbour School, Quay Street, 1000 Lisbon, and every crew of the coast`, { x: 167, down: i ? 14 : -100 }]), ...text(3)],
+      [...head(2), ...text(20, 40)], [...head(3), [10, "3.5. Boats and Bells", { x: 167, down: 40 }], [10, "3.5.1. The Bells", { x: 167, down: 13 }], ...text(20)], ...[4, 5, 6, 7, 8, 9].map((n) => [...head(n), ...cells])]));
+    expect(body).not.toMatch(/J\. Tide\. Res|\d of 9/);
+    expect(body.split("<!-- page 2")[0]).toContain("\n\nCitation: Bell, A.; Reyes, T. What a tide table leaves out. Licensee Harbour School, Lisbon.\n");
+    expect(body).toContain("3.5. Boats and Bells\n\n3.5.1. The Bells\n\nThe keeper");
+  });
+
+  test("PDF: a bold run's stars never show: a sign at its edge beside a letter goes outside it", async () => {
+    const { body } = await pdfToDoc(drawn([[...dusk(2), [10, "Coefficient (", { font: "Helvetica-Bold", down: 30 }], [10, "b or B), the boats of the coast", { x: 130, down: 0 }], ...dusk(2)]]));
+    expect(body).toMatch(/\*\*Coefficient\*\* \(b or B\)/);
+  });
+
+  test("PDF: a sentence goes on over the page's margin notes where the next page opens with its bracket", async () => {
+    const page = (first: string): Drawn[] => [[10, first, { x: 220 }], ...Array.from({ length: 10 }, (): Drawn => [10, "and writes the number on the board by the door, where all may read it,", { x: 220 }]), [10, "which has an effect on the boats", { x: 220 }]];
+    const { body } = await pdfToDoc(drawn([[...page("The keeper counts the boats at dusk, when the last of them is in,"), [7, "Reviewed by Ada Bell, Harbour School", { down: 0, x: 40 }]], page("(Bell et al., 1999; Reyes, 2008), on the crews and on their bells, as the")]));
+    expect(body).toContain("which has an effect on the boats (Bell et al., 1999; Reyes, 2008), on the crews");
+  });
+
   // Real-use month: a paper's page began with its reviewers, out of the margin, before its title.
   test("PDF: a page's margin notes come after its text, though its foot was read first", async () => {
     const text = Array.from({ length: 12 }, (_, i): Drawn => [10, `Line ${i + 1} of the abstract, with words enough to be the text of a page.`, { x: 220 }]);
