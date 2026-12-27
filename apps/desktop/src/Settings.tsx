@@ -18,6 +18,7 @@ import { change, valueChange } from "./change";
 import { ore, opt, PHONE, type SyncHistory, type SyncStatus } from "./ore";
 import { cloud } from "./cloud";
 import { MoreButton } from "./Menu";
+import { more } from "./more";
 import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
 import { TablesSetting } from "./Tables";
 import { setTray, trayOn } from "./quick";
@@ -1150,6 +1151,8 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
   };
   /** Enter or Esc already settled it: the blur their focus move causes saves nothing more. */
   const settled = useRef(false);
+  /** A plan longer than its field ends in …, and the pointer resting on it reads the rest. */
+  const [cut, setCut] = useState(false);
   // Leaving the field hands focus to the sheet, not the page under it, so the next Esc closes Settings.
   // On the iPhone there is no sheet: the keyboard goes, as Return does in iOS Settings.
   const done = (field: HTMLElement) => {
@@ -1160,36 +1163,39 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
   return (
     <span className="settings-plan">
       After
-      <input
-        className="field"
-        aria-label="After what do you review?"
-        placeholder="my morning coffee"
-        maxLength={80}
-        value={text}
-        onChange={(e) => ((kept.current = e.target.value), setText(e.target.value))}
-        // Clicking away saves it, as Enter does (D211).
-        onFocus={() => (settled.current = false)}
-        onBlur={() => {
-          if (settled.current) return;
-          if (!document.hasFocus()) return;
-          commit();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
+      <Hint text={text} off={!cut}>
+        <input
+          className="field"
+          onPointerEnter={(e) => setCut(e.currentTarget.scrollWidth > e.currentTarget.clientWidth)}
+          aria-label="After what do you review?"
+          placeholder="my morning coffee"
+          maxLength={80}
+          value={text}
+          onChange={(e) => ((kept.current = e.target.value), setText(e.target.value))}
+          // Clicking away saves it, as Enter does (D211).
+          onFocus={() => (settled.current = false)}
+          onBlur={() => {
+            if (settled.current) return;
+            if (!document.hasFocus()) return;
             commit();
-            settled.current = true;
-            done(e.currentTarget);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            kept.current = null;
-            setText(plan);
-            settled.current = true;
-            done(e.currentTarget);
-          }
-        }}
-      />
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit();
+              settled.current = true;
+              done(e.currentTarget);
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              kept.current = null;
+              setText(plan);
+              settled.current = true;
+              done(e.currentTarget);
+            }
+          }}
+        />
+      </Hint>
       , I review.
     </span>
   );
@@ -1256,9 +1262,14 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   // until then they sat on the page: an Esc pressed in that gap closed Settings with nothing focused for the whole
   // of its closing (F1295). Not when he pressed elsewhere: that has the keys already.
   const content = useCallback((el: HTMLDivElement | null) => {
-    // Only once it is shut: in development React also calls this with null as an open menu first draws.
-    if (!el && list.current?.dataset.state === "closed" && list.current.contains(document.activeElement)) button.current?.focus({ preventScroll: true });
     list.current = el;
+    const stop = more(el);
+    return () => {
+      // Only once it is shut: in development React also takes the ref away as an open menu first draws.
+      if (el?.dataset.state === "closed" && el.contains(document.activeElement)) button.current?.focus({ preventScroll: true });
+      list.current = null;
+      stop?.();
+    };
   }, []);
   // Rows that arrive under an open menu (the models, asked when Settings opens) redraw the row he was on: the
   // keys go back to the current choice, where they fell to the page and ↑ ↓ did nothing (F1112).
