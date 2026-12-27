@@ -819,5 +819,5 @@ function headingBefore(body: string, at: number, title: string): string | undefi
   const words = /^(?!\s*$|#|<!--).+$/m.exec(body)?.index ?? 0;
   const all = [...body.slice(words, at).matchAll(/^#{1,4}[ \t]+.+$/gm)].map((m) => passageText(m[0])).filter((h) => h !== title.trim());
   const h = all[all.length - 1];
-  return h ? `“${h}”` : undefined;
+  return h ? `where you stopped in “${h}”` : undefined;
 }

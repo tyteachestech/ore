@@ -197,7 +197,7 @@ test("a heading over the source's first words is never the place he read to", as
   // The source's own title over it is no text he read.
   const titled = `# Lecture 1\n\n## Abstract\n\n${more}\n\n## Greedy algorithms\n\n${more}`;
   expect(await said("finish-titled", titled.indexOf("## Greedy") - 40, titled)).toBe("Everything, in your own words.");
-  expect(await said("finish-second-heading", body.indexOf("## Greedy") + 40)).toBe("Everything up to “Greedy algorithms”, in your own words.");
+  expect(await said("finish-second-heading", body.indexOf("## Greedy") + 40)).toBe("Everything up to where you stopped in “Greedy algorithms”, in your own words.");
 });
 
 // Its key points came once the questions were up (Go on), so it wasn't left out: the source's end is not his miss.
