@@ -1006,8 +1006,11 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.getByText("You left out that recall beats rereading.").waitFor();
-    await page.waitForTimeout(300);
-    if (!(await page.locator(".chapter-fb").evaluate((el) => el.getBoundingClientRect().top >= innerHeight))) throw new Error("the feedback he did not ask for moved his note");
+    // The feedback can arrive before the note. An empty editor leaves it at the top even with no scroll.
+    await field.getByText("Earlier line 30.").waitFor();
+    const quiet = page.locator(".chapter-fb");
+    await atRest(quiet);
+    if (!(await quiet.evaluate((el) => el.getBoundingClientRect().top >= innerHeight && el.closest(".mynotes-text")!.scrollTop === 0))) throw new Error("the feedback he did not ask for moved his note");
     // The panel is one recall's: feedback that comes once he has closed it, or started another, stays out of it.
     await ore("recall", made.id, "--chapter=1", "--undo");
     await ore("recall", made.id, "--chapter=1", "--heading=Part 1", "--text=Spacing.");
