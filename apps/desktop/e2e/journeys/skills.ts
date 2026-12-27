@@ -518,7 +518,7 @@ journey("skill recall: a warm-up saved to the skill note is a step, so ⌘Z take
     await dialog.waitFor({ state: "detached" });
     const note = async () => ((await ore("notes", `--skill=${k.id}`)) as { text: string }).text;
     await until("the recall is in the note", async () => (await note()).includes("with the grain"));
-    // Under what it is about: Ten minutes asked him to recall a part called "Recall" (F-new-warm-up-heading).
+    // Under what it is about: Ten minutes asked him to recall a part called "Recall" (F2897).
     if (!(await note()).startsWith("## Whittling\n")) throw new Error(`the recall is headed ${(await note()).split("\n")[0]}`);
     // Out of the note, onto the page: a click on the name opens it for a rename, and Esc puts focus back on the name.
     await page.locator(".skill-page h1.skill-name button").click();

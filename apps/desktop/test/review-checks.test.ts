@@ -112,7 +112,7 @@ test("Explain accepts only the latest grade for exactly the current key points",
   expect(await earlier).toBeUndefined();
 });
 
-test("a check that failed says why, without a next step of its own (F-new-check-failed-twice)", async () => {
+test("a check that failed says why, without a next step of its own (F2890)", async () => {
   const checks = reviewChecks(() => {});
   const said = async (e: Error) => (await checks.explain(3, async () => { throw e; }))?.error;
   expect(await said(new Error("claude returned invalid grade output twice: evidence needs exactly 3 entries"))).toBe("Couldn’t check this one. Got an unexpected reply.");

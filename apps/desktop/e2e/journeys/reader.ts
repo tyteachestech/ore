@@ -737,7 +737,7 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     if ((await page.locator(".doc").evaluate((el) => (el as HTMLElement).innerText.includes("quokkaberry")))) throw new Error("a parked slab's text is on the page");
     if (!(await tinted()).length) throw new Error("the highlight was dropped when its slab was parked");
     await page.locator("nav.outline").hover();
-    // Two chapters that differ in their last word read the same, cut at one width (F-new-outline-cut).
+    // Two chapters that differ in their last word read the same, cut at one width (F2899).
     if (await page.locator(".outline-panel button", { hasText: "change of pitch" }).evaluate((b) => b.scrollWidth > b.clientWidth)) throw new Error("the outline cuts a chapter's name short with room beside it");
     await page.locator(".outline-panel button").filter({ hasText: /^Chapter 50$/ }).click();
     await until("the outline brings a parked chapter into view", () => inView("quokkaberry"));
@@ -792,7 +792,7 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     // The jump made before the book was whole still has its way back, to the top he came from.
     await page.locator(".way-back").click();
     await until("Back to where you were goes to the top he jumped from", async () => (await page.locator(".reader-scroll").evaluate((el) => el.scrollTop)) < 50);
-    // A link into text not drawn yet goes there when the book is whole: the click did nothing (F-new-early-link).
+    // A link into text not drawn yet goes there when the book is whole: the click did nothing (F2893).
     await page.waitForTimeout(400);
     await page.getByRole("button", { name: /^All sources/ }).click();
     await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
@@ -1030,7 +1030,7 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await openSource(page, "A book in two chapters");
     await page.getByText("Yesterday's reply.").waitFor();
     await page.getByRole("button", { name: "Dismiss the feedback" }).click();
-    // The × is a small one, and what it took was gone for good (F-new-feedback-undo).
+    // The × is a small one, and what it took was gone for good (F2896).
     await page.locator(".toast", { hasText: "Feedback dismissed" }).getByRole("button", { name: /^Undo/ }).click();
     await page.getByText("Yesterday's reply.").waitFor();
     if (await page.evaluate((id) => localStorage.getItem(`ore.recall-dismissed.${id}`), made.id)) throw new Error("Undo left the feedback dismissed for the next time he opens the source");
@@ -1847,7 +1847,7 @@ journey("Reader: a formula, a line of code and a table wider than the column fad
     return el.querySelector(".tag, .katex-tag")!.getBoundingClientRect().left - right;
   });
   if (!(clear > 20)) throw new Error(`the number of a highlighted formula stands ${clear}px after it`);
-  // Lines set together get no number the text doesn't have: on the iPhone it lay over the formula (F-new-lines-numbered).
+  // Lines set together get no number the text doesn't have: on the iPhone it lay over the formula (F2892).
   if (await formula.nth(2).locator(".eqn-num").first().evaluate((el) => getComputedStyle(el, "::before").content !== "none")) throw new Error("a formula of two lines is numbered");
   // A wide table fades until its last column shows: it was unseen.
   const table = page.locator(".doc table");
