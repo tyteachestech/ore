@@ -3,7 +3,7 @@ import { keydownHandler, keymap } from "@milkdown/kit/prose/keymap";
 import { lift, setBlockType } from "@milkdown/kit/prose/commands";
 import { Fragment, Slice, type Node as PMNode, type ResolvedPos } from "@milkdown/kit/prose/model";
 import { splitListItem } from "@milkdown/kit/prose/schema-list";
-import { type Command, type EditorState, NodeSelection, Plugin, TextSelection } from "@milkdown/kit/prose/state";
+import { type Command, type EditorState, NodeSelection, Plugin, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $inputRule, $prose } from "@milkdown/kit/utils";
 import { blockAt, kindOf, turnAtCaret, type Kind } from "./blockops";
@@ -80,20 +80,56 @@ const toggleRule = $inputRule(
     }),
 );
 
-/** A web address typed then a space (or a stop) becomes a link, as Notion and every Mac text field do. */
-const autolinkRule = $inputRule(
-  () =>
-    new InputRule(/(?:^|\s)(https?:\/\/[^\s<>]*[^\s<>.,;:!?)\]'"])([.,;:!?)]*\s)$/, (state, m, start, end) => {
-      const $s = state.doc.resolve(start);
-      const link = state.schema.marks.link;
-      if (!link || $s.parent.type.spec.code) return null;
-      // A stop or bracket after the address stays out of the link.
-      const to = end - (m[2]!.length - 1);
-      const from = to - m[1]!.length;
-      if (state.doc.rangeHasMark(from, to, link)) return null;
-      return state.tr.addMark(from, to, link.create({ href: m[1] })).insertText(m[2]!.slice(-1), end).removeStoredMark(link);
-    }),
-);
+/** A web address at the end of a line, after a space or on its own; a stop or bracket after it stays out of the link. */
+const ADDRESS = /(?:^|\s)(https?:\/\/[^\s<>\ufffc]*[^\s<>\ufffc.,;:!?)\]'"])([.,;:!?)]*\s?)$/;
+
+/** Links the web address that ends just before `pos`: false when there is none, or it already is a link. The words
+ *  are read from the document `tr` has made, never counted from what was typed, which may be a letter or a whole line. */
+function linkAddress(tr: Transaction, pos: number): boolean {
+  const $p = tr.doc.resolve(pos);
+  const link = $p.doc.type.schema.marks.link;
+  const m = !$p.parent.isTextblock || $p.parent.type.spec.code ? null : ADDRESS.exec($p.parent.textBetween(0, $p.parentOffset, undefined, "\ufffc"));
+  if (!m || !link) return false;
+  const to = pos - m[2]!.length;
+  const from = to - m[1]!.length;
+  if (tr.doc.rangeHasMark(from, to, link)) return false;
+  tr.addMark(from, to, link.create({ href: m[1] })).removeStoredMark(link);
+  return true;
+}
+
+/** A web address typed then a space or Enter becomes a link, as Notion and every Mac text field do. A plugin and not
+ *  an input rule: a rule is told only where its match would start, so an address that came in one go with its space
+ *  (dictation, a text replacement) linked the words before it, and one Enter ended lost that Enter. */
+export const autolink = $prose(() => {
+  const plugin: Plugin = new Plugin({
+    // As the input rules do, so ⌘Z right after takes back the link and leaves the words (`undoInputRule`).
+    isInputRules: true,
+    state: { init: () => null, apply: (tr, was) => tr.getMeta(plugin) ?? (tr.selectionSet || tr.docChanged ? null : was) },
+    props: {
+      handleTextInput(view, from, to, text) {
+        if (view.composing || !/\s$/.test(text)) return false;
+        const tr = view.state.tr.insertText(text, from, to);
+        if (!linkAddress(tr, from + text.length)) return false;
+        view.dispatch(tr.setMeta(plugin, { transform: tr, from, to, text }));
+        return true;
+      },
+      // The link first, then Enter does what it does there.
+      handleKeyDown(view, e) {
+        const tr = view.state.tr;
+        if (e.key === "Enter" && !view.composing && view.state.selection.empty && linkAddress(tr, view.state.selection.from)) view.dispatch(tr);
+        return false;
+      },
+      // Text a composition wrote (dictation, an accent) never comes through `handleTextInput`.
+      handleDOMEvents: {
+        compositionend: (view) => void setTimeout(() => {
+          const { selection: s, tr } = view.state;
+          if (!view.isDestroyed && s.empty && /\s$/.test(s.$from.parent.textBetween(0, s.$from.parentOffset)) && linkAddress(tr, s.from)) view.dispatch(tr);
+        }),
+      },
+    },
+  });
+  return plugin;
+});
 
 /** `a.` and `i.` then a space make a numbered list, as Notion's `1.` does, on a line of its own or a list item's.
  *  Markdown has only numbers, so the list reads 1, 2, 3. */
@@ -107,7 +143,6 @@ export const notionRules = [
   listRule(/^```([a-z]*)\s$/, () => "code", (m) => ({ language: m[1] ?? "" })),
   quoteRule,
   toggleRule,
-  autolinkRule,
 ].flat();
 
 /** The caret at the start of its line, nothing selected. */

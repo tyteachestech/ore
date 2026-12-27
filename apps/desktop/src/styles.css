@@ -307,6 +307,8 @@ img.thumb { filter: brightness(0.86); }
 .row:is(:hover, .on, .sel) .kind-line { color: var(--muted); }
 .row .row-q { flex: none; align-self: center; display: inline-flex; color: var(--question-solid); }
 .hint-q { display: flex; flex-direction: column; gap: 2px; }
+.hint-who { display: flex; flex-direction: column; gap: 4px; line-height: 1.45; }
+.hint-who > :last-child { color: var(--faint); }
 .hint-q span::before { content: "? "; color: var(--question-solid); }
 .row-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .row .row-line .title { flex: 0 1 auto; }
@@ -742,6 +744,10 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .doc-head .by, .doc-opening .by { color: var(--text); font-size: 13px; margin-right: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-head button.by { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; cursor: text; }
 .doc-head button.by:hover { color: var(--text); }
+/* The names give way to the date beside them, so its dot never starts a line. */
+.doc-head .who { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.doc-head .who > .by { min-width: 0; }
+.doc-head .who > .when { flex: none; }
 .doc-head .by-add { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; margin-right: 8px; color: var(--faint); cursor: text; }
 /* In no skill, a faint "Skill" where its skills go: the same blank field as Author beside it, and it opens the picker. */
 .doc-head .chips-blank { font-size: 13px; margin-right: 4px; color: var(--faint); }
@@ -826,6 +832,8 @@ img.doc-thumb { cursor: zoom-in; }
 /* The question marks hang in the margin, in the column the highlight marks use, so the questions' text lines up
    with the article's (Matter's hanging marks). */
 .preq-head, .front-head { margin-left: -22px; }
+/* With no caret to hang there, its words start where the title's do. */
+.preq-head.failed { margin-left: -4px; }
 .preq-q { margin-left: -34px; width: calc(100% + 40px); }
 .preq .preq-input { width: 100%; margin-left: 0; padding: 4px 8px; border: 1px solid transparent; }
 .preq .preq-input:focus-visible { border-color: var(--focus); box-shadow: none; }
@@ -943,6 +951,8 @@ img.doc-thumb { cursor: zoom-in; }
    Sticky cells are drawn opaque, and their rules as shadows, since a collapsed border scrolls away under them. */
 .doc table { border-collapse: separate; border-spacing: 0; font-size: 0.92em; display: block; overflow: auto; max-height: 70vh; overscroll-behavior: auto; }
 .doc th, .doc td { border: 0; box-shadow: inset -1px -1px 0 var(--border); padding: 4px 8px; background: var(--bg); }
+/* In a table of many columns, which scrolls sideways anyway, a sentence was squeezed to a word a line. */
+.doc tr > :first-child:nth-last-child(n + 5) ~ .words, .doc tr > .words:first-child:nth-last-child(n + 5) { min-width: 22ch; }
 .doc tr > :first-child { box-shadow: inset 1px 0 0 var(--border), inset -1px -1px 0 var(--border); }
 .doc table tr:first-child > * { box-shadow: inset 0 1px 0 var(--border), inset -1px -1px 0 var(--border); }
 .doc table tr:first-child > :first-child { box-shadow: inset 1px 1px 0 var(--border), inset -1px -1px 0 var(--border); }
@@ -1085,11 +1095,12 @@ img.doc-thumb { cursor: zoom-in; }
 /* Types over the note on the left, the tools in a thin column at the right (D112): the note keeps the width. */
 .popup {
   position: absolute; z-index: 10;
-  display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; column-gap: 6px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; column-gap: 6px;
   background: var(--bg-raised); box-shadow: var(--float);
   box-shadow: var(--float);
   user-select: none; -webkit-user-select: none; cursor: default;
 }
+.popup { max-width: calc(100% - 16px); } /* whole on a page narrower than it (Reader's leftFor centres it there) */
 .popup.wide { width: 440px; }
 .popup.in-margin { position: fixed; }
 .popup.in-margin::before { content: ""; position: absolute; left: -8px; top: var(--pointer); transform: translateY(-50%); width: 9px; height: 16px; background: inherit; clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
@@ -1405,7 +1416,8 @@ body.resizing iframe { pointer-events: none; }
 
 /* Source note (D44): the right half of a split screen, resized by dragging its left edge. */
 /* Top right of the reader pane, in the title bar: beside the source note when it is open. */
-.reader-tools { position: absolute; top: calc(7px - var(--titlebar)); right: 12px; z-index: 6; display: flex; align-items: center; gap: 6px; }
+/* In line with the sidebar button, Back and Forward: the pane they hang from starts 8px under the title bar (D448). */
+.reader-tools { position: absolute; top: calc(-2px - var(--titlebar)); right: 12px; z-index: 6; display: flex; align-items: center; gap: 6px; }
 /* Find in the source (⌘F, Find.tsx): the Claude app's find bar, top right of the source under the title bar. */
 .find-bar {
   position: absolute; top: 8px; right: 16px; z-index: 7; display: flex; align-items: center; gap: 2px;
@@ -2232,6 +2244,8 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-kicker { color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; margin: 14px 0 8px; }
 .quiz-head + .quiz-kicker { margin-top: 0; }
 .quiz-q { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 650; user-select: text; -webkit-user-select: text; }
+/* A long title says enough in two lines: it pushed the box he answers in under the buttons at the foot. */
+.quiz-q.recall { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .quiz-sub { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
 .quiz-before { color: var(--text-read); }
 .quiz-answer { margin-top: 16px; width: 100%; min-height: 140px; max-height: 50vh; padding: 10px 12px; font-size: 15px; line-height: 1.5; border-radius: 10px; }
@@ -2284,7 +2298,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-verdict.part .quiz-badge { background: var(--c-orange); color: #2a1a0b; }
 .quiz-sure-miss { margin: 10px 0 0; color: color-mix(in srgb, var(--c-orange) 75%, white); font-size: 13px; }
 .quiz-mini { margin-top: 16px; color: var(--faint); font-size: 12px; }
-.quiz-yours { margin: 6px 0 0; white-space: pre-wrap; user-select: text; -webkit-user-select: text; max-height: 9em; overflow-y: auto; }
+.quiz-yours { margin: 6px 0 0; white-space: pre-wrap; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .quiz-evidence { background: none; color: var(--text); text-decoration: underline 2px var(--c-green); text-underline-offset: 3px; }
 .quiz-points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .quiz-points li { display: flex; align-items: flex-start; gap: 4px; border-radius: 8px; }
@@ -2514,10 +2528,12 @@ button.home-plan:hover { color: var(--text); }
 .pick-choice { display: flex; flex: 1; min-width: 0; align-self: stretch; align-items: center; gap: inherit; }
 .pick-icon { flex: none; display: grid; place-items: center; width: 20px; font-size: 16px; }
 .pick-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-/* Two fixed columns, so the gems and their numbers line up down the list whatever each row holds (F439). */
-.pick-gems { flex: none; display: grid; grid-template-columns: repeat(2, calc(22px + 2ch)); gap: 14px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* Fixed columns, so the gems and their numbers line up down the list whatever each row holds (F439): two only while
+   both kinds are in the list, or an empty one takes its room from every name. */
+.pick-gems { flex: none; display: grid; grid-template-columns: calc(22px + 3ch); gap: 14px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .pick-gems > span { display: inline-flex; align-items: center; gap: 6px; }
-.pick-gems > .loose { grid-column: 2; }
+.pick-list:has(.near):has(.loose) .pick-gems { grid-template-columns: repeat(2, calc(22px + 2ch)); }
+.pick-list:has(.near) .pick-gems > .loose { grid-column: 2; }
 .pick-row[aria-checked="false"] .name, .pick-row[aria-checked="false"] .pick-icon { opacity: 0.55; }
 .pick-box {
   flex: none; display: grid; place-items: center; width: 24px; height: 22px; border-radius: 8px; margin-bottom: 2px;
@@ -2684,7 +2700,9 @@ button.home-plan:hover { color: var(--text); }
 .phone .review-body > .err { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: var(--text); font-size: calc(17px * var(--type, 1)); }
 .phone .review-body > .err .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 .review-q { font-family: var(--round); margin: 0; font-size: 24px; line-height: 1.35; font-weight: 650; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
-.review-card .quiz-answer { min-height: 160px; }
+.review-card .quiz-answer { min-height: 160px; scroll-margin-block: 16px; }
+/* A short window keeps a long question and the box under it both in view; the box grows as he writes. */
+@media (max-height: 760px) { :where(:root:not(.phone)) .review-card .quiz-answer { min-height: 88px; } }
 .review-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 18px; }
 .review-foot.center { justify-content: center; }
 .review .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
@@ -3854,6 +3872,11 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .says[data-typing] .says-about, .says[data-unsaid] { visibility: hidden; }
 .end-summary { grid-area: 2 / 2; text-align: left; overflow-wrap: anywhere; }
 .end-summary h2 { margin: 0; font: 650 24px/1.15 var(--font); letter-spacing: -0.025em; text-wrap: balance; }
+/* Each part starts with room for the dot, hung outside the line: at a line's start the dot is outside the box, cut. */
+.end-summary h2:has(.end-title) { overflow-x: clip; }
+.end-title { display: flex; flex-wrap: wrap; margin-left: -0.8em; }
+.end-title > :first-child { margin-left: 0.8em; }
+.end-title .dot { display: inline-block; width: 0.8em; text-align: center; white-space: nowrap; }
 .end-summary p { margin: 7px 0 0; font: 400 15px/1.4 var(--font); color: var(--muted); }
 [data-ending] .then-now { margin: 28px 0 12px; }
 [data-ending] .then-now-q { font-size: 20px; letter-spacing: -0.015em; }
@@ -5014,6 +5037,9 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .popup .intents .intent { padding: 0 4px; height: 30px; background: var(--bg-hover); color: var(--muted); }
 .popup .intents .intent.on { color: var(--text); background: var(--tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 46%, transparent); }
 .popup .intents .intent:not(.on) .mark-tick { visibility: hidden; }
+/* On a page too narrow for all of it the tick goes before a word does: the fill and its edge say it is on. */
+:root:not(.phone) .popup .intents { container-type: inline-size; }
+@container (max-width: 320px) { :root:not(.phone) .popup .intents .mark-tick { display: none; } }
 .popup .intents .intent:focus-visible { outline-offset: 1px; }
 .phone .popup .intents .intent { gap: 3px; }
 

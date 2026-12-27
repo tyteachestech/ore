@@ -502,6 +502,7 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) .main > .reader > .mynotes > .divider { left: -8px; width: 8px; }
 /* The docked tutor sits on the window itself, as the sidebar does: the card beside it is the edge between them. */
 :root:not(.phone) .tutor:not(.float) { background: none; border-left: 0; }
-/* A light page is one light card, its toolbar's strip the card's top. */
+/* A light page is one light card, its toolbar's strip the card's top: the tools stand in that strip's middle. */
+:root[data-page="light"]:not(.phone) .main > .reader .reader-tools { top: calc(7px - var(--titlebar)); }
 :root[data-page="light"]:not(.phone) .main > .reader > .reader-pane { border-radius: 0 0 10px 10px; }
 :root[data-page="light"]:not(.phone) .main > .reader > .reader-pane::before { border-radius: 10px 10px 0 0; }

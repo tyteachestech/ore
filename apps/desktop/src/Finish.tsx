@@ -487,7 +487,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
       {step === 0 && (
         <>
           <div className="quiz-kicker">Recall</div>
-          <h2 className="quiz-q">What do you remember from “{doc.title}”?</h2>
+          <h2 className="quiz-q recall">What do you remember from “{doc.title}”?</h2>
           <p className="quiz-sub">{upTo ? `Everything up to ${upTo}, in your own words.` : "Everything, in your own words."}</p>
           <Grow ref={field} className="field quiz-answer tall" aria-label="Free recall" value={recall} onChange={(e) => setRecall(e.target.value)} readOnly={busy} placeholder="In your own words…" />
           {qs.length > 0 && (
