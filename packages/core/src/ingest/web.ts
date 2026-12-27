@@ -302,17 +302,17 @@ function footnoteLists(document: Document) {
   }
 }
 
-/** The Linus Pauling Institute's marks: one link around several ("(16, 17)", "(34-36)") becomes a mark for each, set
- *  against its word, and the first entry's, which lead to the heading, lead to the entry. Only where every link into
- *  the list is one. */
-function eachMark(links: Element[], items: Element[], head: Element): Element[] {
-  const place = new Map([...head.querySelectorAll("a[name], a[id]")].map((a) => [a.id || a.getAttribute("name")!, 0]));
+/** One link around several marks (the Linus Pauling Institute's "(16, 17)", "(34-36)"; the BMJ's journals on PubMed Central,
+ *  "1–5", "12 13") becomes a mark for each, set against its word, and the first entry's, which lead to the heading, lead to
+ *  the entry. Only where every link into the list is one. */
+function eachMark(links: Element[], items: Element[], head: Element | null): Element[] {
+  const place = new Map([...(head?.querySelectorAll("a[name], a[id]") ?? [])].map((a) => [a.id || a.getAttribute("name")!, 0]));
   items.forEach((li, i) => {
     li.id ||= li.querySelector("a[name]")?.getAttribute("name") ?? `entry-${i + 1}`;
     place.set(li.id, i);
   });
   const to = (a: Element) => a.getAttribute("href")!.slice(1);
-  const said = (a: Element) => (a.textContent!.trim().match(/^[[(]?(\d{1,4}(?:\s*[,–-]\s*\d{1,4})*)[\])]?$/)?.[1] ?? "").split(",").flatMap((run) => {
+  const said = (a: Element) => (a.textContent!.trim().match(/^[[(]?(\d{1,4}(?:(?:\s*[,–-]\s*|\s+)\d{1,4})*)[\])]?$/)?.[1] ?? "").replace(/\s*([,–-])\s*/g, "$1").split(/[,\s]/).flatMap((run) => {
     const [from = 0, last = from] = run.split(/[–-]/).map(Number);
     return Array.from({ length: Math.max(0, Math.min(last, items.length) - from + 1) }, (_, i) => from + i);
   });
@@ -321,7 +321,7 @@ function eachMark(links: Element[], items: Element[], head: Element): Element[] 
     const numbers = said(a);
     if (!numbers.length || numbers[0] !== place.get(to(a))! + 1) return [a];
     const marks = numbers.map((n) => {
-      const mark = head.ownerDocument.createElement("a");
+      const mark = a.ownerDocument.createElement("a");
       mark.setAttribute("href", `#${items[n - 1]!.id}`);
       mark.textContent = String(n);
       return mark;
@@ -343,10 +343,8 @@ function numberedReferences(document: Document) {
   for (const list of Array.from(document.querySelectorAll('ol[class*="ref"], ul[class*="ref"], ol'))) {
     const items = Array.from(list.children).filter((li) => li.tagName === "LI");
     const head = list.previousElementSibling;
-    if (!/ref/.test(list.className)) {
-      if (!/^references$/i.test(head?.textContent?.trim() ?? "")) continue;
-      links = eachMark(links, items, head!);
-    }
+    if (!/ref/.test(list.className) && !/^references$/i.test(head?.textContent?.trim() ?? "")) continue;
+    links = eachMark(links, items, head);
     const entry = new Map(items.flatMap((li, i) => [li, ...li.querySelectorAll("a[id]")].map((e): [string, number] => [`#${e.id}`, i])));
     const marks = links.filter((a) => entry.has(a.getAttribute("href")!));
     const said = (a: Element) => Number(a.textContent!.trim().match(/^\[?(\d{1,4})\]?$/)?.[1]);

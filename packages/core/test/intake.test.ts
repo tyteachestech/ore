@@ -1044,6 +1044,19 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("\n[^6]: Vale S. Dusks. 1960");
   });
 
+  test("a paper on PubMed Central whose marks name several references in one link keeps every reference and its number", async () => {
+    // A BMJ journal's: "1–3" and "5 6" are one link each, so 34 of a paper's 67 references were lost and the rest renumbered.
+    const words = "The boats came home before dusk, and the harbour master wrote each of them down with the hour and the state of the tide.";
+    const mark = (n: number, said: string) => `<a href="#R${n}" class="usa-link" aria-describedby="R${n}"><sup>${said}</sup></a>`;
+    const page = `<html><head><title>Tides</title></head><body><main id="main-content"><article><section class="body main-article-body"><section id="s1"><h2 class="pmc_sec_title">Background</h2>
+      <p>${words} Rest takes months.${mark(1, "1–3")} ${words}</p><p>Most were small.${mark(5, "5 6")} One was not,${mark(4, "4")} and two were late.${mark(1, "1–3 6")} ${words}</p></section>
+      <section id="ref-list1" class="ref-list"><h2 class="pmc_sec_title">References</h2><section id="ref-list1_sec2"><ul class="ref-list font-sm">${["Dahl", "Okoro", "Ionescu", "Quill", "Vale", "Marsh"].map((who, i) => `<li id="R${i + 1}"> <span class="label">${i + 1}.</span><cite>${who} M. Harbours. 19${i}0</cite></li>`).join("")}</ul></section></section></section></article></main></body></html>`;
+    const md = (await htmlToDoc(page, "https://pmc.ncbi.nlm.nih.gov/articles/PMC2/")).markdown;
+    expect(md).toContain("Rest takes months.[^1][^2][^3] The boats");
+    expect(md).toContain("Most were small.[^5][^6] One was not,[^4] and two were late.[^1][^2][^3][^6]");
+    for (const [i, who] of ["Dahl", "Okoro", "Ionescu", "Quill", "Vale", "Marsh"].entries()) expect(md).toContain(`\n[^${i + 1}]: ${who} M. Harbours. 19${i}0`);
+  });
+
   test("F2197: a table of one column (the Feynman Lectures' summary) reads as its lines, not one run of words", async () => {
     const rows = ["Science:", "We are not concerned with where a new idea comes from.", "Atoms:", "Things are made of myriads of particles.", "They stick together in complicated patterns."];
     const page = `<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1><div class="table"><div class="caption">Summary: <span>Atoms in Motion</span></div><table class="summary"><tbody>${rows.map((r) => `<tr><td>${r}</td></tr>`).join("")}</tbody></table></div><p>This two-year course in physics is presented from the point of view that you, the reader, are going to be a physicist, and enough words follow to make this an article.</p></article></body></html>`;
