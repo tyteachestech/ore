@@ -1464,6 +1464,21 @@ fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace("When does it pay off?", 
     await checkPrequestion(lib, id, 1);
     expect(findItem(lib, id).meta.prequestions![0]!.check).toMatchObject({ covered: [false, false] });
   });
+
+  test("a check never lands on an answer he changed while it ran", async () => {
+    const { lib, id } = await quizItem();
+    await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: m.prequestions!.map((p) => ({ ...p, points: [{ text: "A", evidence: [] }, { text: "B", evidence: [] }] })) }));
+    await setPrequestionAttempt(lib, id, 1, { after: "it strengthens memory" });
+    fakeClaude([{ covered: [true, true] }]);
+    writeFileSync(join(binDir, "while.js"), `require("child_process").execFileSync("bun", [${JSON.stringify(join(import.meta.dir, "../../cli/src/ore.ts"))}, "prequestion", ${JSON.stringify(id)}, "1", "--after", "no idea"], { env: { ...process.env, ORE_LIBRARY: ${JSON.stringify(lib.root)}, ORE_NO_ENRICH: "1" } });`);
+    try {
+      await expect(checkPrequestion(lib, id, 1)).rejects.toThrow("the answer changed while checking");
+    } finally {
+      rmSync(join(binDir, "while.js"), { force: true });
+    }
+    expect(findItem(lib, id).meta.prequestions![0]).toMatchObject({ after: "no idea" });
+    expect(findItem(lib, id).meta.prequestions![0]!.check).toBeUndefined();
+  });
 });
 
 describe("side quests: a term he doesn't know", () => {

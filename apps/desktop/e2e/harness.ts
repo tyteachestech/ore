@@ -483,8 +483,9 @@ export const TESTING = "The Testing Effect: Why Retrieval Beats Rereading";
 export const AGENTS = "Building Effective Agents";
 
 /** Opens a source from All sources, by its title. */
-export async function openSource(page: Page, title: string) {
+export async function openSource(page: Page, title: string, tab?: "Done") {
   await page.getByRole("button", { name: /^All sources/ }).click();
+  if (tab) await page.getByRole("tab", { name: tab }).click();
   // Once its row has stopped moving, as he sees it: the list reads itself again and the source just read moves up,
   // and a click begun before that landed on whatever row had moved under it (CI, WebKit). The move waits for the
   // last source's `opened` write and the list's read after it (558 ms on a slow runner, F2227), so

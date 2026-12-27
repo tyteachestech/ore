@@ -4,11 +4,10 @@ import { isDrafting, tellUndrafted } from "./drafting";
 import { addedAgain, courseAdded, importHistory } from "./import-actions";
 import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
-import { Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
+import { AskIcon, ReadIcon, Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, SidebarSimple, X } from "./icons";
 import { ThumbLine } from "./Ring";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { HeadTabs, type HeadTab } from "./HeadTabs";
-import { PixelBook } from "./PixelIcon";
 import { DndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
 import { pointer, RowSensor, skillUnder } from "./drag";
 import { blankStart, dragRows, type RowPick } from "./marquee";
@@ -115,7 +114,7 @@ const added = (iso: string) => {
  *  there is any. */
 function ViewMenu({ status, archived, go }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void }) {
   const views: HeadTab<Tab>[] = [
-    { id: "toread", label: "To read", icon: PixelBook, tone: "read", keys: "go-toread" },
+    { id: "toread", label: "To read", icon: ReadIcon, tone: "read", keys: "go-toread" },
     { id: "done", label: "Done", icon: Check, tone: "done", keys: "go-done" },
     ...(archived || status === "archived" ? [{ id: "archived" as Tab, label: "Archived", icon: Archive, tone: "archived" }] : []),
   ];
@@ -2096,7 +2095,7 @@ export function App() {
         {onSkillPage && mayAnswer.has(r.id) && (
           <Hint text={<span className="hint-q">{mayAnswer.get(r.id)!.map((t, i) => <span key={i}>{t}</span>)}</span>} side="top">
             <span className="row-q" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
-              <QuestionMark size={16} aria-hidden="true" />
+              <AskIcon size={16} aria-hidden="true" />
             </span>
           </Hint>
         )}

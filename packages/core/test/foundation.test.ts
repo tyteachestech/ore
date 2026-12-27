@@ -47,6 +47,12 @@ describe("frontmatter round-trip", () => {
   test("a card reads back as written, or the write says why it can't", () => {
     const c = { question: "Which is it?\nA --- B", answer: "Use this.\n\n## Why\nBecause.", rubric: ["one", "two"] };
     expect(parseCardBody(renderCardBody(c))).toEqual(c);
+    // A Fact: no rubric, so a list in its answer stays its answer, to the last line of a file with no newline at its end.
+    const fact = { question: "Which two?", answer: "Both:\n\n- spacing\n- retrieval", rubric: [] };
+    expect(parseCardBody(renderCardBody(fact))).toEqual(fact);
+    expect(parseCardBody(renderCardBody(fact).trimEnd())).toEqual(fact);
+    for (const answer of ["", " \n"]) expect(() => renderCardBody({ ...c, answer })).toThrow("needs an answer");
+    expect(() => parseCardBody("Which?\n---\n\n")).toThrow("answer is empty");
     expect(() => renderCardBody({ ...c, question: "Which?\n---\nA or B" })).toThrow("line of just “---”");
     expect(() => renderCardBody({ ...c, answer: "A\n## Rubric\nB" })).toThrow("“## Rubric” line");
   });

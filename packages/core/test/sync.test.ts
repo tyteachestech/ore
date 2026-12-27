@@ -1,7 +1,7 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, jest, test } from "bun:test";
 import * as fc from "fast-check";
-import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
@@ -190,6 +190,17 @@ describe("merging two edits", () => {
     expect(m("x.json", '{"o":{"a":1,"b":2}}', '{"o":{"a":1,"b":2},"c":1}', '{"o":{"b":2,"a":1}}').conflict).toBe(false);
   });
 
+  test("JSON: the same change on both is no conflict; what one removed stays gone; an object against a value, a list and a damaged file never stop the merge", () => {
+    const json = (base: string, mine: string, theirs: string) => m("x.json", base, mine, theirs);
+    expect(json('{"a":1}', '{"a":2}', '{"a":2, "b":1}')).toEqual({ text: '{"a":2,"b":1}', conflict: false });
+    expect(json('{"o":{"a":1,"b":2}}', '{"o":{"b":2,"a":1}}', "{}")).toEqual({ text: "{}", conflict: false });
+    for (const o of ['{"a":1,"b":3}', '{"a":1,"b":2,"c":3}']) expect(json('{"o":{"a":1,"b":2}}', `{"o":${o}}`, "{}")).toEqual({ text: `{"o":${o}}`, conflict: true });
+    expect(json('{"p":1}', '{"p":{"x":1}}', '{"p":2}')).toEqual({ text: '{"p":{"x":1}}', conflict: true });
+    expect(json('{"p":1}', '{"p":2}', '{"p":null}')).toEqual({ text: '{"p":2}', conflict: true });
+    expect(json("[1]", "[1,2]", "[0]").text).toBe("[1,2]");
+    expect(json('{"a":1}', '{"a":2', '{"a":3}')).toEqual({ text: '{"a":2', conflict: true });
+  });
+
   test("YAML: the same key added at the end on both is a conflict, never the key twice", () => {
     expect(m("skills.yaml", "x: 1", "x: 1\nai: codex", "x: 1\nai: claude")).toEqual({ text: "x: 1\nai: codex", conflict: true });
   });
@@ -203,6 +214,9 @@ describe("merging two edits", () => {
   test("a picture changed on both: this device's stays, said as a conflict", () => {
     const r = merge("p.png", new Uint8Array([0, 1]), new Uint8Array([0, 2]), new Uint8Array([0, 3]));
     expect(r).toEqual({ bytes: new Uint8Array([0, 2]), conflict: true });
+    // Also when only one of the three is a picture: words are never merged into its bytes.
+    const [picture, words, more] = [new Uint8Array([0, 2]), enc.encode("words"), enc.encode("more words")];
+    for (const [base, mine, theirs] of [[picture, words, more], [words, picture, more], [words, more, picture]] as const) expect(merge("p.png", base, mine, theirs)).toEqual({ bytes: mine, conflict: true });
   });
 });
 
@@ -259,6 +273,22 @@ describe("devices in step", () => {
     expect(await recoverNote(mac!.d, own[0]!.blob)).toBe("a79");
     // A sync that ends whole says when; one that left something waiting doesn't move it.
     expect(mac!.d.state.lastComplete).toBeGreaterThan(0);
+  });
+
+  test("a note another device rewrote or deleted keeps the version it replaced in Note history here", async () => {
+    const s = standIn();
+    const path = "items/2026/a/notes.md";
+    const [mac, phone] = await devices(2, s.remote, [{ [path]: "first" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    phone!.map.set(path, enc.encode("second"));
+    await sync(phone!.d);
+    await sync(mac!.d);
+    phone!.map.delete(path);
+    await sync(phone!.d);
+    await sync(mac!.d);
+    const kept = await Promise.all(mac!.d.state.notes!.map((n) => recoverNote(mac!.d, n.blob)));
+    expect(kept).toEqual(["second", "first"]);
   });
 
   test("the same review records in reverse order converge without publishing another version", async () => {
@@ -950,8 +980,22 @@ test("a conflict keeps the other note accessible after restart, without saving i
   expect(await recoverNote({ ...b!.d, state }, v.blob)).toBe("first edit");
   expect(b!.text()[path]).toBe("second edit");
   await expect(recoverNote(b!.d, "unknown")).rejects.toThrow(/available/);
+  const elsewhere = { ...state, notes: [{ ...v, path: "skills/other/notes.md" }] };
+  await expect(recoverNote({ ...b!.d, state: elsewhere }, v.blob)).rejects.toThrow(/different note/);
   s.blobs.delete(v.blob);
   await expect(recoverNote(b!.d, v.blob)).rejects.toThrow();
+});
+
+test("a sync history with any part of it damaged is refused, never followed", () => {
+  const file = { path: "items/a/notes.md", version: 3, hash: "h", blob: "b" };
+  const good = { seq: 4, files: { a: file, gone: { ...file, hash: null, blob: null } } };
+  const read = (state: unknown) => checkedState(state as ReturnType<typeof emptyState>);
+  expect(read(good)).toEqual(good);
+  const entries = [null, { ...file, path: 7 }, { ...file, version: 1.5 }, { ...file, hash: undefined }, { ...file, blob: 2 }];
+  for (const bad of [null, {}, { ...good, files: null }, { ...good, files: "" }, { ...good, files: [] }, { ...good, seq: -1 }, { ...good, seq: "4" },
+    ...entries.map((entry) => ({ ...good, files: { a: file, b: entry } }))]) {
+    expect(() => read(bad), JSON.stringify(bad)).toThrow(/read sync history/);
+  }
 });
 
 test("one busy note cannot evict another note’s only conflict from Note history (F1303)", async () => {

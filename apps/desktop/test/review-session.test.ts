@@ -270,6 +270,43 @@ test("a practice miss keeps its single retry when the scheduler returns it as a 
   stop();
 });
 
+test("an exercise rated on another device leaves the session, in practice too; the one he has started stays in front", async () => {
+  const t = await open({ begin: false, slow: ["due"] });
+  t.s.source = "I";
+  const stop = t.s.begin();
+  await tick();
+  t.waiting[0]!.land([]);
+  await tick();
+  t.waiting[1]!.land([due("a"), due("b"), due("c")]);
+  await tick();
+  t.s.practise();
+  const available = t.s.availableExercises();
+  t.waiting[2]!.land([]);
+  await tick();
+  const later = "2026-11-29T00:00:00Z"; // a and b were rated on the iPhone
+  t.waiting[3]!.land([due("a", { due: later }), due("b", { due: later }), due("c")]);
+  const left = await available;
+  expect(left).toEqual(new Set(["c"]));
+  t.s.stillDue(left, true, true);
+  expect(t.ids()).toEqual(["a", "c"]);
+  t.s.stillDue(left, true, false);
+  expect(t.ids()).toEqual(["c"]);
+  stop();
+});
+
+test("a goal and a limit on new exercises changed while a session is open count from then on; the exercise on screen stays", async () => {
+  const fresh = (id: string) => due(id, { due: undefined });
+  const t = await open({ queue: [fresh("a"), fresh("b"), due("c"), due("miss", { due: undefined, relearn: true }), fresh("d")], today: today({ active_ms: 300_000 }) });
+  expect(t.s.start).toMatchObject({ goal_ms: 600_000, met: false });
+  const saved = today({ goal_minutes: 5, goal_ms: 300_000, active_ms: 300_000 });
+  t.route((args, canned) => Promise.resolve(args[0] === "today" ? saved : args[0] === "due" ? [due("c"), fresh("d")] : canned()));
+  t.s.settingsChanged();
+  await tick();
+  expect(t.s.start).toMatchObject({ goal_minutes: 5, goal_ms: 300_000, met: true });
+  expect(t.ids()).toEqual(["a", "c", "miss", "d"]);
+  t.stop();
+});
+
 test("a rating given before the session has started waits for it, so it never goes in unnamed", async () => {
   const t = await open({ slow: ["session"], begin: false });
   t.s.begin();

@@ -121,6 +121,17 @@ describe("questions → answers and sources (D75)", () => {
     await expect(answerQuestion(lib, q.id, {})).rejects.toThrow(/nothing to do/);
   });
 
+  test("open questions come first, then the newest asked; answering one moves it below the open ones", async () => {
+    const lib = await tempLibrary();
+    const ask = async (text: string) => (await addSnippet(lib, { text, intent: "question" })).annotation.id;
+    const ids = [await ask("Why space practice?"), await ask("Why mix topics?"), await ask("Why test yourself?"), await ask("Why sleep on it?")];
+    const listed = () => listQuestions(lib).map((q) => ids.indexOf(q.id));
+    expect(listed()).toEqual([3, 2, 1, 0]);
+    await answerQuestion(lib, ids[3]!, { done: true });
+    await answerQuestion(lib, ids[1]!, { done: true });
+    expect(listed()).toEqual([2, 0, 3, 1]);
+  });
+
   test("a source lists questions of its skills, asked in it, or matched to it; Not answered here drops a match", async () => {
     const lib = await tempLibrary();
     const { annotation: mine } = await addSnippet(lib, { text: "How long should the gap be?", intent: "question", skills: ["learning"] });

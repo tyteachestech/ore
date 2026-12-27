@@ -1,10 +1,9 @@
 import { hasMark } from "../../../packages/core/src/marks";
 import { passageText, stopsPartway } from "../../../packages/core/src/text-map";
-import { CaretDown, CaretUp, Check, Circle, CircleHalf, MagnifyingGlass, X } from "./icons";
+import { KeyPointIcon, KeyPointOff, CaretDown, CaretUp, Check, Circle, CircleHalf, MagnifyingGlass, X } from "./icons";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Grow } from "./Grow";
-import { PixelGem } from "./PixelIcon";
 import { draftExercises, drafting } from "./drafting";
 import { ExerciseText } from "./ExerciseText";
 import { spoken } from "./math-md";
@@ -761,7 +760,7 @@ function Stepper({ at, total, go, keyPoint }: { at: number; total: number; go: (
       {keyPoint && (
         <Hint text={keyPoint.on ? "Key point · click to unmark" : "Add as a key point"} side="top">
           <button className={`quiz-key${keyPoint.on ? " on" : ""}`} aria-pressed={keyPoint.on} aria-label="Key point" onClick={keyPoint.toggle}>
-            <PixelGem size={12} weight={keyPoint.on ? undefined : "regular"} />
+            {keyPoint.on ? <KeyPointIcon size={12} /> : <KeyPointOff size={12} />}
           </button>
         </Hint>
       )}
