@@ -199,7 +199,7 @@ const taskOf = (id: string): typeof TASKS[number] => {
   if (["review", "review-skill", "tutor", "tutor-new"].includes(id)) return "Practice";
   if (["add", "file", "add-tab", "feed-check"].includes(id)) return "Capture";
   if (id.startsWith("go-") || ["home", "all", "back"].includes(id)) return "Go to";
-  if (["ambience", "ambience-stop", "sidebar", "settings", "shortcuts", "bigger", "smaller", "size-default"].includes(id) || /^(chips|width|page|font|spacing|detail):/.test(id)) return "Preferences";
+  if (["ambience", "ambience-stop", "sidebar", "settings", "shortcuts", "bigger", "smaller", "size-default"].includes(id) || /^(theme|chips|width|page|font|spacing|detail):/.test(id)) return "Preferences";
   if (id.startsWith("skill-") || ["new-skill", "edit-skill", "delete-skill", "new-collection", "filter"].includes(id)) return "Organize";
   return "This source";
 };

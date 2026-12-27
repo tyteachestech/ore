@@ -776,7 +776,15 @@ fn main() {
             }
         })
         // Images in notes (D38) load from the library through the asset protocol; nothing else on disk does.
-        .setup(|app| Ok(app.asset_protocol_scope().allow_directory(library(), true)?))
+        .setup(|app| {
+            // The ground under the page until its first frame: the config's dark one, or the light look's grey.
+            if let Some(w) = app.get_webview_window("main") {
+                if matches!(w.theme(), Ok(tauri::Theme::Light)) {
+                    let _ = w.set_background_color(Some(tauri::webview::Color(241, 241, 243, 255)));
+                }
+            }
+            Ok(app.asset_protocol_scope().allow_directory(library(), true)?)
+        })
         // Closing the main window hides it, as in Mail or Safari: the app keeps running so the quiz
         // shortcut works, and the Dock icon brings the window back. ⌘Q quits.
         // The quick quiz is never closed either (File ▸ Close Window, ⌘W, reaches it while it is the key

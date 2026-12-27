@@ -1,10 +1,9 @@
-// The reading page's Auto on the iPhone (D311): Ore's window is held dark (tauri.conf.json
-// "theme"), so the web view can't see the iPhone's Light or Dark mode; Appearance.swift reads it from the screen.
+// Light and dark on the iPhone (D311): the look sets the window's own style, for the clock, the keyboard and iOS's
+// sheets, so the web view can't see which mode the iPhone is in; Appearance.swift reads it from the screen.
 // Asked at launch, on each return to the app and every two seconds while Ore shows (iOS switches at sunset, or from
-// Control Center, with Ore open; once a minute left the page a minute behind, F410). And while a
-// light page shows, the status bar's clock turns dark, to be read over it.
+// Control Center, with Ore open; once a minute left the page a minute behind, F410).
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { setSystemDark } from "../reading";
+import { onTheme, setSystemDark, themeShown } from "../theme";
 
 /** `call`: the app's commands (a test passes its own). Returns how to stop following: the app never does, a test
  * must, or its question fires inside whichever test runs next (F886). */
@@ -18,6 +17,8 @@ export function followAppearance(call: typeof invoke = invoke, inApp = isTauri()
     void call<boolean>("bold_text").then((b) => document.documentElement.style.setProperty("--bold", b ? "1" : "0"), () => {});
   };
   ask();
+  appBars();
+  const themed = onTheme(appBars);
   // Back from the Settings app, iOS's first answer is still the old Bold Text (Codex verify 2026-11-20): ask again a moment later.
   let again: ReturnType<typeof setTimeout> | undefined;
   const back = () => {
@@ -28,13 +29,17 @@ export function followAppearance(call: typeof invoke = invoke, inApp = isTauri()
   document.addEventListener("visibilitychange", back);
   const every = setInterval(() => document.visibilityState === "visible" && light(), 2000);
   return () => {
+    themed();
     document.removeEventListener("visibilitychange", back);
     clearTimeout(again);
     clearInterval(every);
   };
 }
 
-/** The status bar's text for what is under it: dark over a light page. */
+/** The window's style, and so its clock, for what is under it: dark text over a light page. */
 export function lightBars(light: boolean): void {
   if (isTauri()) void invoke("light_bars", { light }).catch(() => {});
 }
+
+/** As the app itself is, wherever no page of its own is up. */
+export const appBars = () => lightBars(themeShown() === "light");

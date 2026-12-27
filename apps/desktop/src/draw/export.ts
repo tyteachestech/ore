@@ -4,21 +4,23 @@ import { renderToStaticMarkup } from "react-dom/server";
 import geist from "../fonts/Geist-Regular.woff2?url";
 import geistMono from "../fonts/GeistMono-Regular.woff2?url";
 import { boundsOf, type El, type Els } from "./model";
-import { Defs, Elements } from "./render";
+import { themeShown } from "../theme";
+import { Defs, Elements, GROUND } from "./render";
 
 type Files = Record<string, { dataURL?: string }>;
 const PAD = 16;
 
-/** The scene drawn on the dark page, cropped to its content. `background` paints the page colour. */
+/** The scene cropped to its content, in the colours of the page it lands on. `background` paints that page too, as the
+ *  app shows it, for a picture that stands alone. */
 export function svgMarkup(els: Els, files: Files, opts: { background?: boolean; fonts?: string } = {}): string {
   const b = boundsOf(els) ?? { x: 0, y: 0, w: 0, h: 0 };
   const [x, y, w, h] = [b.x - PAD, b.y - PAD, b.w + PAD * 2, b.h + PAD * 2];
   return renderToStaticMarkup(
     createElement(
       "svg",
-      { xmlns: "http://www.w3.org/2000/svg", viewBox: `${x} ${y} ${w} ${h}`, width: w, height: h, style: { "--draw-ground": "#141413" } as never },
+      { xmlns: "http://www.w3.org/2000/svg", viewBox: `${x} ${y} ${w} ${h}`, width: w, height: h, style: { "--draw-ground": opts.background ? GROUND : "var(--bg)", ...(opts.background && { colorScheme: themeShown() }) } as never },
       opts.fonts ? createElement("style", null, opts.fonts) : null,
-      opts.background ? createElement("rect", { x, y, width: w, height: h, fill: "#141413" }) : null,
+      opts.background ? createElement("rect", { x, y, width: w, height: h, fill: GROUND }) : null,
       createElement(Defs, { els }),
       createElement(Elements, { els: els as El[], files }),
     ),

@@ -432,7 +432,6 @@ img.thumb { filter: brightness(0.86); }
 .panel {
   width: min(640px, 90vw);
   max-height: 100%;
-  background: var(--bg-raised);
   border-radius: 12px;
   box-shadow: var(--float);
   overflow: hidden auto;
@@ -3347,10 +3346,11 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Ore Cloud's account (cloud.ts). Apple's Sign in with Apple button, by its HIG: the white style for a dark page, its
    logo and words in black, the system font at 43% of the button's height, no smaller than 140 by 30, nothing of
    Ore's own drawn on it (no key lip). */
-.apple-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.3em; min-width: 140px; height: 30px; padding: 0 12px; border-radius: 6px; background: #fff; color: #000; font: 500 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; white-space: nowrap; }
+.apple-btn { --apple: #fff; --on-apple: #000; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.3em; min-width: 140px; height: 30px; padding: 0 12px; border-radius: 6px; background: var(--apple); color: var(--on-apple); font: 500 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; white-space: nowrap; }
+[data-theme="light"] .apple-btn { --apple: #000; --on-apple: #fff; }
 .apple-btn svg { flex: none; width: 1em; height: 1em; margin-top: -0.14em; }
-@media (hover: hover) { .apple-btn:hover:not(:disabled) { background: #e9e9ea; } }
-.apple-btn:active:not(:disabled) { background: #d4d4d6; }
+@media (hover: hover) { .apple-btn:hover:not(:disabled) { background: color-mix(in oklab, var(--apple) 90%, var(--on-apple)); } }
+.apple-btn:active:not(:disabled) { background: color-mix(in oklab, var(--apple) 82%, var(--on-apple)); }
 .apple-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
 .apple-btn:disabled { opacity: 0.5; }
 .cloud-error { margin: 0; font-size: 12px; line-height: 1.4; scroll-margin-block: 12px; }
@@ -4687,11 +4687,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .preview:focus-visible { outline: none; }
 .preview:focus-visible > span:first-child { box-shadow: 0 0 0 2px var(--focus), 0 0 0 4px var(--bg); }
 .preview-page { gap: 4px; align-content: center; padding: 0 12px; }
-.preview-page[data-page="dark"] { background: #131315; }
-.preview-page[data-page="light"] { background: #ffffff; }
-.preview-page i { width: 100%; height: 2px; border-radius: 999px; background: var(--muted); }
+.preview > .preview-page[data-page="dark"] { background: #131315; }
+.preview > .preview-page[data-page="light"] { background: #ffffff; }
+.preview > .preview-page[data-page="auto"] { background: linear-gradient(90deg, #ffffff 50%, #131315 50%); }
+.preview-page i { width: 100%; height: 2px; border-radius: 999px; background: #8c8c95; }
 .preview-page i:last-child { width: 60%; justify-self: start; }
-.preview-page[data-page="light"] i { background: #8c8c95; }
 .preview-font { background: var(--bg); font-size: 20px; line-height: 1; color: var(--text); }
 .preview-font[data-font="charter"] { font-family: var(--font-serif); }
 .preview-font[data-font="geist"] { font-family: "Geist", var(--font); }

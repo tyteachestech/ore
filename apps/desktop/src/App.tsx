@@ -73,6 +73,7 @@ import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedLis
 import { keepInSync } from "./sync";
 import { count, errorText, focusQuietly, inOrder, inQuotes, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
+import { setTheme, THEMES, useTheme } from "./theme";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
 
 // dnd-kit rebuilds the listeners for every source when this object changes. Moving the
@@ -341,6 +342,7 @@ export function App() {
     return t === "questions" || t === "original" ? t : "note";
   });
   const { width, size, page, font, spacing } = useReading();
+  const theme = useTheme();
   const keys = useKeymap();
   /** Files dragged over the window: their kinds, and the skill they would go to (null: no skill). */
   const [dropping, setDropping] = useState<{ kinds: (FileKind | null)[]; skill: string | null } | null>(null);
@@ -1942,6 +1944,7 @@ export function App() {
         ]
       : []),
     // Display settings last: ⌘K ↵ on an empty query does the likely thing, never flips a setting (2026-11-08).
+    ...THEMES.filter((t) => t.id !== theme).map((t) => ({ id: `theme:${t.id}`, label: `Appearance: ${t.label}`, keywords: ["theme", "light", "dark", "mode"], run: () => setTheme(t.id) })),
     ...CHIP_LOOKS.filter((l) => l.id !== chipLook()).map((l) => ({ id: `chips:${l.id}`, label: `Skill tags: ${l.label}`, keywords: ["chips", "pills", "compact"], run: () => setChipLook(l.id) })),
     ...(openId && !finishing ? WIDTHS.filter((w) => w.id !== width).map((w) => ({ id: `width:${w.id}`, label: `Reading width: ${w.label}`, keywords: ["column", "measure"], run: () => setWidth(w.id) })) : []),
     ...(openId && !finishing

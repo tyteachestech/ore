@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { MATH, wordMap } from "../../../packages/core/src/text-map";
 import { rectOf, reveal, slabOf } from "./slabs";
 import { indexText, skeletonOffset } from "./text";
+import { offered, onTheme, themeShown } from "./theme";
 import { load, save } from "./util";
 
 /** How the reading page looks (Apple Books, Readwise Reader): column width, text size and a light or
@@ -14,13 +15,11 @@ export const WIDTHS = [
 export type Width = (typeof WIDTHS)[number]["id"];
 
 const PHONE = import.meta.env?.VITE_PHONE === "1";
-/** The reading page (D26). On the phone, Auto follows the iPhone's Light or Dark mode, and is where it starts
- *  (D311: dark text on a light page reads better by day, a dark page is kinder at night).
- *  The Mac's window is always dark, so it offers no Auto. */
+/** The reading page (D26): as the rest of Ore, or always light or dark (a light page in a dark app, as Books has it). */
 export const PAGES = [
-  ...(PHONE ? [{ id: "auto", label: "Auto" } as const] : []),
-  { id: "dark", label: "Dark" },
+  { id: "auto", label: "As Ore" },
   { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
 ] as const;
 export type Page = "auto" | "dark" | "light";
 
@@ -62,17 +61,17 @@ const storedSize = Number(load("ore.size"));
 let state: State = {
   width: pick("ore.width", WIDTHS, "medium"),
   size: (SIZES as readonly number[]).includes(storedSize) ? storedSize : DEFAULT_SIZE,
-  page: pick("ore.page", PAGES, PHONE ? "auto" : "dark"),
+  page: pick("ore.page", PAGES, "auto"),
   font: pick("ore.font", FONTS, "charter"),
   spacing: pick("ore.spacing", SPACINGS, "normal"),
 };
+// The Mac's page was dark unless he made it light, and saved so with any other change: not a pick of dark over light.
+if (!PHONE && !offered && state.page === "dark") save("ore.page", (state.page = "auto"));
 const listeners = new Set<() => void>();
 const places = new Set<() => () => void>();
 
-/** Whether the device is in Dark mode, for Auto: the phone asks iOS (phone/appearance.ts). */
-let systemDark = true;
 /** The page as drawn: Auto resolved to Dark or Light. */
-export const pageShown = (): "dark" | "light" => (state.page === "auto" ? (systemDark ? "dark" : "light") : state.page);
+export const pageShown = (): "dark" | "light" => (state.page === "auto" ? themeShown() : state.page);
 
 function paint() {
   root.dataset.width = state.width;
@@ -101,12 +100,7 @@ export const setWidth = (width: Width) => set({ width });
 export const setSize = (size: number) => set({ size });
 export const setPage = (page: Page) => set({ page });
 export const setFont = (font: Font) => set({ font });
-/** iOS's mode came in or changed: Auto repaints, keeping the passage in view. */
-export function setSystemDark(dark: boolean) {
-  if (dark === systemDark) return;
-  systemDark = dark;
-  set({});
-}
+onTheme(() => set({}));
 export const setSpacing = (spacing: Spacing) => set({ spacing });
 export const bigger = () => set({ size: stepSize(state.size, 1) });
 export const smaller = () => set({ size: stepSize(state.size, -1) });

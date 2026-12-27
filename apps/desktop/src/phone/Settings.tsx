@@ -5,7 +5,7 @@ import * as Switch from "@radix-ui/react-switch";
 import { useEffect, useRef, useState } from "react";
 import { PHONE_SETTINGS, searchSettings, settingId, type SettingItem } from "../settings-search";
 import { MagnifyingGlass, X } from "../icons";
-import { CloudAccount, goalOptions, Group, newOptions, PlanField, REMINDER_TEXT, Row, Seg, VOICE_TEXT } from "../Settings";
+import { AppearanceRow, CloudAccount, goalOptions, Group, newOptions, PlanField, REMINDER_TEXT, Row, Seg, VOICE_TEXT } from "../Settings";
 import { setSounds, setVoice, useSounds, useVoice } from "../sfx";
 import { change, valueChange } from "../change";
 import { ore, opt } from "../ore";
@@ -172,6 +172,9 @@ export function PhoneSettings({ reload, notify, switching }: { switching: boolea
           </Group>
         </>
       )}
+      <Group>
+        <AppearanceRow />
+      </Group>
       <Group title="Sound">
         <Row title="Sound effects" text="A short sound when you show an answer, rate it, reach your goal and finish." htmlFor="sounds">
           <PhoneSwitch id="sounds" checked={sounds} onCheckedChange={setSounds} />
