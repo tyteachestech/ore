@@ -1,5 +1,5 @@
 import type { Item } from "./ore";
-import { errorText, load, save, wakeOpenScreens, type Notify } from "./util";
+import { errorText, inQuotes, load, save, wakeOpenScreens, type Notify } from "./util";
 // The sources whose exercises are being drafted right now, after Finish (it can take a minute or two, with him
 // already elsewhere). Review this source asks it, so "nothing is due" is never said of a source whose exercises
 // are on their way (the newcomer of the 2026-11-25 simulated learner run looked for them for 82 s).
@@ -27,7 +27,7 @@ type Sources = Map<string, string>;
  *  them all, so a second failure never hides the first one's way back. */
 const undrafted: Sources = new Map();
 let reason = "";
-const named = (titles: string[]) => (titles.length === 1 ? `xercises for “${titles[0]}”` : `xercises for ${titles.length} sources`);
+const named = (titles: string[]) => (titles.length === 1 ? `xercises for ${inQuotes(titles[0]!)}` : `xercises for ${titles.length} sources`);
 function sayUndrafted(ore: Ore, notify: Notify) {
   notify(`E${named([...undrafted.values()])} weren’t drafted: ${reason}`, "error", undefined, undefined, () => void redraft([...undrafted], ore, notify), true, "drafting");
 }
@@ -57,7 +57,7 @@ async function draft(id: string, title: string, ore: Ore, notify: Notify, back: 
   undrafted.delete(id);
   // A run with something to draft from that drafted nothing: say so, and what gives it something.
   const none = !!r && !r.skipped && !r.cards?.length;
-  if (none) void back.then(() => notify(`No exercises came from “${title}”: mark a Key point to draft some.`, "info", undefined, undefined, undefined, false, "drafting"));
+  if (none) void back.then(() => notify(`No exercises came from ${inQuotes(title)}: mark a Key point to draft some.`, "info", undefined, undefined, undefined, false, "drafting"));
   else wakeOpenScreens(); // Home counts what starts tomorrow
   return !none;
 }

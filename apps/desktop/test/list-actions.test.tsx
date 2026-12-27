@@ -583,3 +583,26 @@ test("the Reader files and renames its open source through the same code: no tit
   await tick();
   expect(doc.title).toBe("A");
 });
+
+test("a long title is cut inside a toast's message, so what the message is for is always read", async () => {
+  const title = "The effects of distributed practice and retrieval difficulty on the long-term retention of conceptual knowledge";
+  const stats = { id: "stats", name: "Statistics" } as Skill;
+  const cut = "“The effects of distributed practice and retrieval…”";
+  const d = await device({ items: [item("a", { title })], skills: [stats, { id: "long", name: title } as Skill] });
+  await act(async () => void d.sources().moveTo(d.state.items[0]!, "done"));
+  await tick();
+  expect(d.t.history.undoName).toBe(`Moved ${cut} to Done`);
+  await act(async () => void d.sources().fileUnder(d.state.items[0]!, stats));
+  await tick();
+  expect(d.t.history.undoName).toBe(`Filed ${cut} under Statistics`);
+  await act(async () => void d.sources().setImportance(d.state.items[0]!, "P1"));
+  await tick();
+  expect(d.t.history.undoName).toEndWith("retrieval…: Focus");
+  await act(async () => void d.skills().move(d.state.skills[1]!, "Craft"));
+  await tick();
+  expect(d.t.history.undoName).toBe(`Moved ${cut} to Craft`);
+  // A title that fits is left whole, and an emoji is never cut in half.
+  await act(async () => void d.sources().moveTo(item("b", { title: "🧠".repeat(50) }), "done"));
+  await tick();
+  expect(d.t.history.undoName).toBe(`Moved “${"🧠".repeat(50)}” to Done`);
+});

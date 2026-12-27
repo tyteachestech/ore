@@ -157,9 +157,12 @@
 .source-bar .head-tab-name > * { padding-left: 6px; opacity: 1; }
 .source-bar .head-tab:not(.on) .head-tab-name > * { font-weight: 500; color: var(--muted); }
 .source-bar .head-tab.on .head-tab-name > * { color: var(--text); }
+/* The search gives way before the tabs and Row details do: they keep one line down to 630px, with an Archived tab too. */
+.source-bar .filter { flex: 1 1 200px; min-width: 0; max-width: min(320px, 40%); }
+.source-bar .filter.filtered { max-width: min(480px, 55%); }
 .source-bar .view-menu { flex: none; margin-left: 0; padding-inline: 6px; color: var(--muted); font-size: 13px; }
 @container sources (max-width: 630px) {
-  .source-bar .filter { order: 1; width: 100%; margin-left: 0; }
+  .source-bar .filter, .source-bar .filter.filtered { order: 1; flex-basis: 100%; max-width: none; margin-left: 0; }
   .source-bar .view-menu { margin-left: auto; }
 }
 /* The grow is for a click (the tab list carries data-grow from a pointer press); keys switch at once. */
@@ -400,7 +403,7 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 /* Raised groups (D451): things that belong together sit on one surface a step above the
    page, with no line round it, and groups are set apart by the page showing between them. A row inside
    lights a step above its group. Mac first; the surface is a fill, never an edge (D368 stands). */
-:root:not(.phone) :is(.home-today, .home-cont, .home-skill-col > div, .mac .skill-rail .skill-card, .main .list > div) { background: var(--bg-raised); border-radius: 12px; --bg-hover: #1e1e21; --bg-active: #232326; }
+:root:not(.phone) :is(.home-today, .home-cont, .home-skill-col > div, .mac .skill-rail .skill-card, .main .list > [role="grid"]) { background: var(--bg-raised); border-radius: 12px; --bg-hover: #1e1e21; --bg-active: #232326; }
 :root:not(.phone) .home-today { padding: 20px 24px; }
 :root:not(.phone) .home-cont { padding: 12px 16px 10px; }
 :root:not(.phone) .home-cols, :root:not(.phone) .home-skill-col { margin-top: 12px; }
@@ -409,7 +412,7 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) .home-skill-col > div:only-child { margin-bottom: 0; }
 .mac .skill-rail .skill-card { margin: 0 -16px; padding: 12px 16px 14px; }
 .mac .skill-rail .skill-rail-lists { gap: 12px; }
-:root:not(.phone) .main .list > div { padding: 6px; margin: 0 -6px; } /* the rows keep their line under the bar */
+:root:not(.phone) .main .list > [role="grid"] { padding: 6px; margin: 0 -6px; } /* the rows keep their line under the bar */
 /* The iPhone's Today: the same groups, as iOS draws an inset grouped list. */
 .phone :is(.home-today, .home-cont, .home-skill-col > div) { background: var(--bg-raised); border-radius: 12px; padding: 12px 14px; --bg-hover: #1e1e21; --bg-active: #232326; }
 .phone .home-cols, .phone .home-skill-col { margin-top: 12px; }
@@ -431,12 +434,14 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) .home-skill { height: 44px; }
 :root:not(.phone) .home-today { padding: 24px 28px; }
 :root:not(.phone) :is(.home-cont, .home-skill-col > div) { padding: 16px 20px 14px; }
-:root:not(.phone) .home-cols, :root:not(.phone) .home-skill-col { margin-top: 16px; }
-:root:not(.phone) .home-skill-col { column-gap: 16px; }
-/* The gap goes above a group, not below it: WebKit stops balancing Home's two columns when a group that may not
-   break carries a margin below it, and stood every collection in the left one (a margin at a column's top is dropped). */
-:root:not(.phone) .home-skill-col > div { margin-bottom: 0; }
-:root:not(.phone) .home-skill-col > div + div { margin-top: 16px; }
+:root:not(.phone) .home-cols { margin-top: 16px; }
+:root:not(.phone) .home-skill-col { margin-top: 0; column-gap: 16px; }
+/* The gap is room at the top of every group's own box, the first too, with the raised surface drawn under it: a margin
+   below a group that may not break stops WebKit balancing the two columns (every collection stood in the left one), and
+   one above it is sometimes kept at the top of a column, which then starts lower than the other.
+   (`.home-cols` in the selector to win over the raised groups' rule above.) */
+:root:not(.phone) .home .home-cols .home-skill-col > div { position: relative; z-index: 0; margin-bottom: 0; padding-top: 32px; background: none; }
+:root:not(.phone) .home-skill-col > div::before { content: ""; position: absolute; inset: 16px 0 0; z-index: -1; border-radius: 12px; background: var(--bg-raised); }
 
 /* The iPhone's lists, Skills, Settings and a skill's Trying now on the same raised groups as its Today
    (D451 on the iPhone, D454): a group's label inside it, 12px of page between groups, the rows a step

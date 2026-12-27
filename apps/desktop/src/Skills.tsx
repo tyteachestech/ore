@@ -11,7 +11,7 @@ import { focusFilter, IconPicker, SkillIcon, Swatches } from "./IconPicker";
 import { change, valueChange } from "./change";
 import { settleOpenNotes } from "./open-notes";
 import { ore, opt, type Skill, type SkillColor } from "./ore";
-import { count, load, save, settleFocus, usable, useFocusWhileMounted, type Notify } from "./util";
+import { count, inQuotes, load, save, settleFocus, usable, useFocusWhileMounted, type Notify } from "./util";
 
 /** How skill tags show in lists (Settings → General): icon and name, or the icon alone for a small
  *  screen or less to read; the name is then said on hover and to VoiceOver. */
@@ -274,7 +274,7 @@ export function SkillName({ skill, as: Tag = "h1", editing = false, inputRef, co
     // One slot: a failed write's error takes the place of this toast.
     const ok = await change(notify, valueChange({
       field: `skill ${skill.id} name`, before: skill.name, after: v,
-      message: `Renamed “${skill.name}” to “${v}”`,
+      message: `Renamed ${inQuotes(skill.name)} to ${inQuotes(v)}`,
       key: `skill ${skill.id}`,
       slot: `rename-${skill.id}`,
       write: (name) => ore("skills", "set", skill.id, opt("name", name)).then(onRenamed),

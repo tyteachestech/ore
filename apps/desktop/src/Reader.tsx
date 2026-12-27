@@ -73,7 +73,7 @@ import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from ".
 import { clock, MAX_RATE, MIN_RATE, Speed, useAudio, useYouTube, VideoPlayer, type Parts, type Player } from "./Video";
 import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
-import { errorText, focusQuietly, kept, load, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
+import { errorText, focusQuietly, inQuotes, kept, load, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
 import { marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
@@ -1072,7 +1072,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         p.onChanged();
       };
       const redo = async () => { await replay(true); markKept(); };
-      p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "made", undo, redo);
+      p.notify(`Kept ${inQuotes(doc?.title ?? "this post")} as a source`, "made", undo, redo);
     }, (e) => p.notify(errorText(e), "error"));
   };
   // D34.4: the finish step hides the text, highlights, notes and the source note.
@@ -4138,7 +4138,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     p.notify(`Reimporting “${d.title}”…`, "progress");
     try {
       const r = await ore<{ changed: boolean; removed: unknown[]; unplaced?: unknown[]; step?: string }>("reimport", d.id);
-      if (!r.changed) return p.notify(`“${d.title}” is already up to date`);
+      if (!r.changed) return p.notify(`${inQuotes(d.title)} is already up to date`);
       const lost = lostText(r);
       reimported(d.id, lost ? `Reimported. ${lost}` : "Reimported with the latest text", r.step);
     } catch (e) {
@@ -4176,7 +4176,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const step = (flag: string) => () => ore("audiobook", d.id, flag).then(() => audiobookChanged(d.id));
       // Ended in its own toast, in place of the wait: Show opens the book again from wherever he went meanwhile.
       const show = () => p.onOpenLink({ kind: "item", id: d.id });
-      if (await addAudiobook(d.id, paths, progress)) p.notify(`“${d.title}” plays with its audiobook`, "info", replacing ? undefined : step("--remove"), replacing ? undefined : step("--restore"), show, false, AUDIOBOOK_SLOT);
+      if (await addAudiobook(d.id, paths, progress)) p.notify(`${inQuotes(d.title)} plays with its audiobook`, "info", replacing ? undefined : step("--remove"), replacing ? undefined : step("--restore"), show, false, AUDIOBOOK_SLOT);
     } catch (e) {
       p.notify(errorText(e), "error", undefined, undefined, undefined, false, AUDIOBOOK_SLOT);
     }

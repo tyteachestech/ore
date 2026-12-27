@@ -4,7 +4,7 @@ import { SavedPin } from "./source-rows";
 import { opt, pinBetween, type CardSkills, type Doc, type Item, type PinChange, type Priority, type Skill } from "./ore";
 import { layoutOf, skillGroups, unfile, type SkillLayout } from "./Skills";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
-import { count } from "./util";
+import { brief, count, inQuotes } from "./util";
 
 // What the lists of sources and skills do, once for the Mac (App.tsx) and the iPhone (phone/PhoneApp.tsx): archive,
 // restore, move, file, pin, rename, importance, several at once, and the skills' layout. Each device keeps only how
@@ -83,7 +83,7 @@ export function sourceActions(env: SourceLists) {
   /** Moves a source between To read and Done, with Undo (the finish step stays the way to finish one). */
   const moveTo = (item: Item, to: Item["status"]) =>
     change({
-      message: to === "done" ? `Moved “${item.title}” to Done` : `Moved “${item.title}” to To read`,
+      message: `Moved ${inQuotes(item.title)} to ${to === "done" ? "Done" : "To read"}`,
       key: item.id,
       // At once, so a swiped row doesn't come back to its old section while the write runs.
       show: (on) => patch(item.id, (i) => ({ ...i, status: on ? to : item.status })),
@@ -136,7 +136,7 @@ export function sourceActions(env: SourceLists) {
   const retitle = (id: string, before: string, typed: string) => {
     const t = typed.trim();
     if (!t || t === before) return Promise.resolve(true);
-    const title = keepNewer(async () => (await ore<Doc>("show", id)).title, (to: string) => ore("edit", id, "--title", to), (now) => `Left as “${now}”: it was renamed since`);
+    const title = keepNewer(async () => (await ore<Doc>("show", id)).title, (to: string) => ore("edit", id, "--title", to), (now) => `Left as ${inQuotes(now)}: it was renamed since`);
     return change(valueChange({
       message: `Renamed to “${t}”`, kind: "quiet", key: id, field: `source ${id} title`, before, after: t,
       show: (shown) => patch(id, (i) => ({ ...i, title: title.newer() ?? shown })),
@@ -151,7 +151,7 @@ export function sourceActions(env: SourceLists) {
     // Undo and Redo leave an importance set outside since (a restore from the library's history), as a title's do.
     const level = keepNewer(async () => (await ore<Doc>("show", item.id)).priority ?? "", (to: Priority | "") => ore("edit", item.id, opt("priority", to)), () => "Left as it is: its importance was changed since");
     return change(valueChange<Priority | "">({
-      message: `${item.title}: ${said}`,
+      message: `${brief(item.title)}: ${said}`,
       kind: "quiet", key: item.id,
       field: `source ${item.id} priority`, before, after: p,
       show: (priority) => patch(item.id, (i) => ({ ...i, priority: (level.newer() ?? priority) || undefined })),
@@ -169,7 +169,7 @@ export function sourceActions(env: SourceLists) {
     // Each exercise gets back its own skills, not every skill the source had (Codex sweep 3): the write says which.
     let cards: CardSkills | undefined;
     let refused = false;
-    const what = env.here ? "" : `“${item.title}” `;
+    const what = env.here ? "" : `${inQuotes(item.title)} `;
     return change({
       message: next.includes(changed.id) ? `Filed ${what}under ${changed.name}` : `Removed ${what}from ${changed.name}`,
       slot: `refile:${item.id}`,
@@ -383,7 +383,7 @@ export function skillActions(env: Lists) {
     const out = whole().map((g) => ({ ...g, skills: g.skills.filter((id) => id !== s.id) }));
     const into = out.find((g) => g.collection === collection);
     const next = into ? out.map((g) => (g === into ? { ...g, skills: [...g.skills, s.id] } : g)) : [...out, { collection, skills: [s.id] }];
-    return arrange(collection ? `Moved “${s.name}” to ${collection}` : `Moved “${s.name}” out of ${s.collection}`, next.filter((g) => g.skills.length));
+    return arrange(`Moved ${inQuotes(s.name)} ${collection ? `to ${collection}` : `out of ${s.collection}`}`, next.filter((g) => g.skills.length));
   };
   /** Removes a collection: its skills, the archived ones too, join the ones in none. */
   const deleteCollection = (collection: string) => {
@@ -403,7 +403,7 @@ export function skillActions(env: Lists) {
     // (F1011). Written in turn with the other layout writes (`key`).
     const name = (l: SkillLayout, on: boolean) => l.map((g) => (g.collection === (on ? from : v) ? { ...g, collection: on ? v : from } : g));
     return env.skillChange({
-      message: `Renamed collection “${from}” to “${v}”`,
+      message: `Renamed collection ${inQuotes(from)} to ${inQuotes(v)}`,
       key: "sidebar layout",
       show: (on) => env.setSkills((all) => all.map((s) => (s.collection === (on ? from : v) ? { ...s, collection: on ? v : from } : s))),
       write: async (on) => ore("skills", "arrange", JSON.stringify(name(layoutOf(skillGroups((await ore<Skill[] | undefined>("skills")) ?? env.skills)), on))),
