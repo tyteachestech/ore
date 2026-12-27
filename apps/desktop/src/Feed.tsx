@@ -16,6 +16,7 @@ import { Grow } from "./Grow";
 import { entries } from "./paste";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { more } from "./more";
 import { change } from "./change";
 import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedGroups, useFeedRead, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
@@ -630,7 +631,7 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
         <Popover.Content className="popover menu mute-words" aria-label={`Mute words in ${feed.title}`} side="bottom" align={align} sideOffset={4} collisionPadding={8} onKeyDown={keepKeysIn} onCloseAutoFocus={(e) => e.preventDefault()}>
           <Command label="Mute words" loop shouldFilter={false}>
             <Command.Input className="menu-input" placeholder="Mute a word or phrase…" value={query} onValueChange={setQuery} maxLength={80} autoFocus />
-            <Command.List>
+            <Command.List ref={more}>
               {typed && !has(typed) && (
                 <Command.Item value={`mute ${typed}`} onSelect={() => (onMute(typed, true), setQuery(""))}>
                   <span className="sub">Mute</span> <span className="menu-label">{typed}</span>

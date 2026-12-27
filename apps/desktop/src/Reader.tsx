@@ -34,6 +34,7 @@ import { Thumb, thumbSrc } from "./Thumb";
 import { useNowPlaying } from "./now-playing";
 import { SkillIcon } from "./IconPicker";
 import { inTextField, is, isLoose, label, useKeymap } from "./keys";
+import { more } from "./more";
 import { wayBack } from "./way-back";
 import { Comeback } from "./Comeback";
 import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
@@ -5466,7 +5467,7 @@ function CourseLine({ id, course, lessons, onOpen }: { id: string; course: NonNu
           </DropdownMenu.Trigger>
         </Hint>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content className="popover menu-list course-lessons" align="start" sideOffset={4} collisionPadding={8}>
+          <DropdownMenu.Content ref={more} className="popover menu-list course-lessons" align="start" sideOffset={4} collisionPadding={8}>
             {lessons.map((l) => (
               <DropdownMenu.Item key={l.id} className={`menu-item${l.id === id ? " here" : ""}`} onSelect={() => l.id !== id && onOpen(l.id)}>
                 <span className="part">{l.course!.part}</span>
