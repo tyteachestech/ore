@@ -1364,7 +1364,8 @@ export async function run() {
       // A call the app makes as a journey ends (Settings closing, the window taking focus back) was cut off by the
       // close, which WebKit reports as a page error "due to access control checks" (F749): the page closes once no
       // ore call has been in flight for 300 ms, or after three seconds whatever is left.
-      if (page && !dead) await calm(page);
+      // His place in a source goes out first, as he leaves the window: sent by the close, it landed in the next journey's library.
+      if (page && !dead) await page.evaluate(() => void dispatchEvent(new Event("blur"))).catch(() => {}), await calm(page);
       await page?.close();
     }
     await done();
