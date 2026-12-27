@@ -1378,7 +1378,8 @@ export async function run() {
 
 /** What a name or a text in another script, or one word wider than its column, breaks on the screen as it is now
  *  (the `intl` library's journeys): the window scrolling sideways, a pane that scrolls sideways and is not a table,
- *  code or a formula, text drawn outside the window, and text cut at its box's edge with no "…" to say so.
+ *  code or a formula, text drawn outside the window, text cut at its box's edge with no "…" to say so, and text drawn
+ *  on past the lines it is cut to.
  *  Throws naming each. `ORE_E2E_SHOTS=<folder>` also saves a picture of the screen, named `what`. */
 export async function layout(page: Page, what: string, allow: RegExp[] = []) {
   await page.waitForTimeout(250);
@@ -1400,6 +1401,8 @@ export async function layout(page: Page, what: string, allow: RegExp[] = []) {
         if (/auto|scroll/.test(s.overflowX)) out.push(`${name(el)} scrolls sideways by ${over}px`);
         else if (ownText(el) && /hidden|clip/.test(s.overflowX) && s.textOverflow !== "ellipsis" && !s.webkitLineClamp?.match(/\d/) && s.whiteSpace === "nowrap") out.push(`${name(el)} is cut with no “…”`);
       }
+      // Cut to so many lines, but the lines past the cut are still drawn, over what stands below (F-new-clamp-spill).
+      if (/\d/.test(s.webkitLineClamp) && s.overflowY === "visible" && el.scrollHeight > el.clientHeight + 2) out.push(`${name(el)} runs ${el.scrollHeight - el.clientHeight}px past its ${s.webkitLineClamp} lines`);
       if (!ownText(el)) continue;
       // Arabic or Hebrew set left to right: its full stop lands at the wrong end, and "…" cuts its first words.
       const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("");
