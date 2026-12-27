@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom";
 import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
-import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress } from "./check.ts";
+import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress } from "./check.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
@@ -1603,24 +1603,30 @@ async function niceGuideline(doc: Document, url: string): Promise<string | undef
   const now = chapters.findIndex((a) => a.getAttribute("aria-current") === "true");
   if (!/^https?:\/\/(?:www\.)?nice\.org\.uk\//.test(url) || now < 0 || !head) return undefined;
   const said = (e: Element) => e.textContent!.replace(/\s+/g, " ").trim();
+  const path = (href: string) => new URL(href, url).pathname.toLowerCase().replace(/\/$/, "");
   function chapter(d: Document | null, link: Element) {
     const text = d?.querySelector(".js-in-page-nav-target");
-    if (text) {
+    // An unavailable chapter can redirect back to the overview with HTTP 200.
+    const active = d?.querySelector('nav[aria-label="Chapters"] a[aria-current="true"][href]');
+    if (text && (!active || path(active.getAttribute("href")!) === path(link.getAttribute("href")!))) {
       // A successful response can be just the page frame and chapter title.
       const body = text.cloneNode(true) as Element;
       for (const e of body.querySelectorAll("h1,h2,h3,h4,h5,h6,script,style,template,nav")) e.remove();
       if (said(body) || body.querySelector("img[src],svg,math")) return text;
     }
-    throw new Error(`NICE didn’t send this guideline’s chapter “${said(link)}”, so Ore didn’t add the guideline without it. Try again in a minute, or add its PDF from ${url}.`);
+    throw new IncompletePage(`NICE didn’t send this guideline’s chapter “${said(link)}”, so Ore didn’t add the guideline without it. Try again in a minute, or add its PDF from ${url}.`);
   }
   const el = maker(doc);
   const article = el("article");
   const name = said(head) + (now ? `: ${said(chapters[now]!)}` : "");
-  article.append(el("h1", name), ...(now ? [] : [el("h2", said(chapters[0]!))]), chapter(doc, chapters[now]!));
+  article.append(el("h1", name), ...(now ? [] : [el("h2", said(chapters[0]!))]), chapter(doc, chapters.find((a) => path(a.getAttribute("href")!) === path(url)) ?? chapters[now]!));
   if (!now) for (const page of await Promise.all(chapters.slice(1).map(async (a) => {
     const at = new URL(a.getAttribute("href")!, url).href;
-    const res = await fetch(at, { headers: { "user-agent": "Mozilla/5.0 (Macintosh)" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
-    return chapter(res?.ok ? parseHTML(await res.text()).document as unknown as Document : null, a).innerHTML;
+    const html = await fetch(at, { headers: { "user-agent": "Mozilla/5.0 (Macintosh)" }, signal: AbortSignal.timeout(15000) })
+      .then((r) => r.ok ? r.text() : "").catch(() => "");
+    const d = html ? parseHTML(html).document as unknown as Document : null;
+    if (d && SOFT_HYPHEN.test(html)) removeSoftHyphens(d);
+    return chapter(d, a).innerHTML;
   }))) article.insertAdjacentHTML("beforeend", page);
   // A link to a place in another chapter is one to a place here.
   for (const a of article.querySelectorAll('a[href*="/chapter/"]')) {
@@ -2429,6 +2435,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   } catch {
     // fall through to Readability
   }
+  // The raw page behind a rebuilt article may hold only an overview or a collapsed paper.
+  if (rebuilt) throw new IncompletePage(`Ore couldn’t read this ${guideline ? "NICE guideline" : "Research Square preprint"} in full. Try again or add its PDF from ${url}.`);
   if (sequence) throw new Error("This course tab couldn’t be read. Open the lesson and add it from your browser.");
   let named: ReturnType<typeof names> | undefined;
   const r = (() => {

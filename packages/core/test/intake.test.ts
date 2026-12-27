@@ -1110,12 +1110,29 @@ describe("import coverage: web pages", () => {
     // Never half a guideline: a chapter that doesn't come is named, with what to do.
     serve({ [`${at}`]: { body: overview, type: HTML }, [`${at}/chapter/Recommendations`]: { body: recommendations, type: HTML } });
     await expect(addSource(await tempLibrary(), at)).rejects.toThrow("NICE didn’t send this guideline’s chapter “Context”, so Ore didn’t add the guideline without it. Try again in a minute, or add its PDF from https://www.nice.org.uk/guidance/ng1.");
-    // A successful HTTP response can still have an empty content area or just its heading.
-    for (const empty of [" ", "<h2>Context</h2><p>&nbsp;</p>"]) {
-      const missing = `<html><body><div class="js-in-page-nav-target">${empty}</div></body></html>`;
+    // Even a 200 response may be a shell, just a heading, or a redirect back to the overview.
+    for (const missing of [overview, ...[" ", "<h2>Context</h2><p>&nbsp;</p>"].map((body) => `<html><body><div class="js-in-page-nav-target">${body}</div></body></html>`)]) {
       serve({ [at]: { body: overview, type: HTML }, [`${at}/chapter/Recommendations`]: { body: recommendations, type: HTML }, [`${at}/chapter/Context`]: { body: missing, type: HTML } });
       await expect(addSource(await tempLibrary(), at)).rejects.toThrow("NICE didn’t send this guideline’s chapter “Context”");
     }
+  });
+
+  test("adding the open NICE tab cannot save the overview after a chapter is refused", async () => {
+    const lib = await tempLibrary();
+    const url = "https://www.nice.org.uk/guidance/ng1";
+    serve({ [`${url}/chapter/Recommendations`]: { body: web("nice-recommendations.html"), type: HTML } });
+    const tab = { browser: "Safari", url, html: web("nice-overview.html"), text: "The keeper watches for fog across the harbour. ".repeat(16) };
+    await expect(addTab(lib, { tab })).rejects.toThrow("NICE didn’t send this guideline’s chapter “Context”");
+    expect(listItems(lib)).toHaveLength(0);
+  });
+
+  test("a NICE guideline below the text threshold never falls back to the overview alone", async () => {
+    const at = "https://www.nice.org.uk/guidance/ng1";
+    serve({
+      [`${at}/chapter/Recommendations`]: { body: web("nice-recommendations.html"), type: HTML },
+      [`${at}/chapter/Context`]: { body: web("nice-context.html"), type: HTML },
+    });
+    await expect(htmlToDoc(web("nice-overview.html"), at, 10_000)).rejects.toThrow("NICE guideline");
   });
 
   test("a Research Square preprint keeps its authors, its parts' headings and its figures at full size, without the site's notes", async () => {
@@ -1124,6 +1141,7 @@ describe("import coverage: web pages", () => {
     const figure = "https://assets-eu.researchsquare.com/files/rs-1/v1/0590.png";
     const page = web("research-square.html");
     serve({ [url]: { body: page, type: HTML }, [figure]: { body: readFileSync(file("saved-lesson/figure.png")), type: "binary/octet-stream" } });
+    await expect(htmlToDoc(page, url, 10_000)).rejects.toThrow("Research Square");
     const { meta, body } = await addSource(await tempLibrary(), url);
     expect(meta).toMatchObject({ title: "Sleep and the lamp", author: "Ada Marsh and Per Dahl", published: "2025-06-02" });
     expect(body).toContain("The watch started at midnight, two hours before the first boat left.");
@@ -1218,19 +1236,19 @@ describe("import coverage: web pages", () => {
     process.env.PATH = `${bin}:${path}`;
     try {
       const link = "https://ocw.mit.edu/courses/kites/pages/lines/";
-      const text = `<p>${"A kite line is a long thin sail, and the wind pulls on all of it at once. ".repeat(12)}</p>`;
-      const video = `<video data-setup='{"techOrder": ["youtube"], "sources": [{"type": "video/youtube", "src": "https://www.youtube.com/embed/oreKiteLine"}]}'><track kind="captions" src="/courses/kites/lines.vtt" srclang="en" default></video><div style="display:none"><iframe src="https://www.youtube.com/embed/oreKiteLine"></iframe></div>`;
-      const html = `<html><head><title>Kite lines</title></head><body><main><h1>Kite lines</h1>${video}<h2>Background</h2>${text}</main></body></html>`;
-      serve({ [link]: { body: html, type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": { body: "WEBVTT\n\n00:00:19.220 --> 00:00:23.840\nA line sags before it pulls.\n", type: "text/vtt" } });
+      const html = web("kite-lines.html");
+      const captions = readFileSync(join(FIX, "video/kite-lines.vtt"), "utf8");
+      serve({ [link]: { body: html, type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": { body: captions, type: "text/vtt" } });
       const { meta, body } = await addSource(await tempLibrary(), link);
       expect(meta).toMatchObject({ title: "Kite lines", video: "https://www.youtube.com/watch?v=oreKiteLine" });
       expect(body).toContain("## Video transcript\n\n[00:19] A line sags before it pulls.");
       expect(body).toContain("## Background");
+      expect(body).toContain("record the curve of each line");
       expect(body).toContain("[Video](https://www.youtube.com/embed/oreKiteLine)");
       expect(body).not.toContain("Video unavailable");
       // Another player's captions are not this video's.
       const other = `<video src="/tour.mp4"><track kind="captions" src="/courses/kites/lines.vtt"></video>`;
-      serve({ [link]: { body: html.replace(/<video.*<\/video>/, other), type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": { body: "WEBVTT\n\n00:00:19.220 --> 00:00:23.840\nA line sags before it pulls.\n", type: "text/vtt" } });
+      serve({ [link]: { body: html.replace(/<video.*<\/video>/, other), type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": { body: captions, type: "text/vtt" } });
       expect((await addSource(await tempLibrary(), link)).body).not.toContain("A line sags before it pulls.");
       // The page's own player, in a tag of its own name, without captions: the tour's are still not its.
       const lines = "https://ocw.mit.edu/courses/kites/lines.vtt", vtt = (words: string) => ({ body: `WEBVTT\n\n${words && `00:00:19.220 --> 00:00:23.840\n${words}\n`}`, type: "text/vtt" });
@@ -1244,14 +1262,19 @@ describe("import coverage: web pages", () => {
       expect((await addSource(await tempLibrary(), link)).body).toContain("[00:19] A line sags.");
       serve({ [link]: { body: tracks(["fr", "es"]), type: HTML }, ...said });
       expect((await addSource(await tempLibrary(), link)).body).toContain("[00:19] La cuerda cede.");
+      // A track can fail after the response headers have arrived.
+      const lost = new ReadableStream({ pull(controller) { controller.error(new Error("lost the caption stream")); } });
+      serve({ [link]: { body: tracks(["en", "es"]), type: HTML }, ...said, "https://ocw.mit.edu/courses/kites/en.vtt": { body: lost, type: "text/vtt" } });
+      expect((await addSource(await tempLibrary(), link)).body).toContain("[00:19] La cuerda cede.");
     } finally {
       process.env.PATH = path;
     }
   });
 
   test("an episode's page on a show's own Transistor site is that episode; its transcript's page and the show's other pages are not", () => {
-    const page = (button: string) => `<html><head><meta property="og:type" content="website"></head><body>${button}<span id="default-audio" data-default-audio-url="https://media.transistor.test/9/latest.mp3?src=site"></span></body></html>`;
-    const button = `<a href="https://media.transistor.test/5/one.mp3?download=true&amp;src=site" class="site-episode-download" title="Download Episode">Download</a>`;
+    const html = readFileSync(join(FIX, "audio/transistor.html"), "utf8");
+    const button = html.match(/<a .*?<\/a>/)![0];
+    const page = (buttons: string) => html.replace(button, buttons);
     expect(pageAudio(page(button), "https://show.test/65")).toBe("https://media.transistor.test/5/one.mp3?download=true&src=site");
     expect(pageAudio(page(button), "https://show.test/65/transcript")).toBeUndefined();
     expect(pageAudio(page(""), "https://show.test/about")).toBeUndefined();
@@ -1309,13 +1332,19 @@ describe("import coverage: web pages", () => {
   test("a Standard Ebooks book comes in from its page and from its download link, which answers with a page that sends on to the file", async () => {
     const page = "https://standardebooks.org/ebooks/ada-marsh/the-small-river";
     const link = `${page}/downloads/ada-marsh_the-small-river.epub`;
-    const thanks = `<!DOCTYPE html><html><head><title>Your Download Has Started!</title><meta http-equiv="refresh" content="0; url=/ebooks/ada-marsh/the-small-river/downloads/ada-marsh_the-small-river.epub?download-token=1" /></head><body><main><h1>Your Download Has Started!</h1><p>${"Help us make more books like this one. ".repeat(20)}</p></main></body></html>`;
-    serve({ [link]: { body: thanks, type: HTML }, [`${link}?download-token=1`]: { body: smallBook({ "a.xhtml": `<h2>The River</h2><p>${"The river is small and the bridge is old. ".repeat(12)}</p>` }), type: "application/epub+zip" } });
-    for (const asked of [link, page]) expect((await addSource(await tempLibrary(), asked)).meta).toMatchObject({ type: "epub", title: "A small book", url: asked });
+    const thanks = web("standard-download.html");
+    serve({ [link]: { body: thanks, type: HTML }, [`${link}?download-token=1`]: { body: readFileSync(file("small-river.epub")), type: "application/epub+zip" } });
+    for (const asked of [link, page]) {
+      const { meta, body } = await addSource(await tempLibrary(), asked);
+      expect(meta).toMatchObject({ type: "epub", title: "The Small River", author: "Ada Marsh", url: asked });
+      expect(body).toContain("The river is small and the bridge is old.");
+      expect(body).toContain("The new bridge opened the following spring.");
+      expect(body).not.toContain("Your Download Has Started");
+    }
   });
 
   test("a pasted email with only its Subject line is named by it, and its sign-off keeps its lines", async () => {
-    const { meta, body } = await addText(await tempLibrary(), "Subject: Re: moving the team to four days\n\nHi both,\n\nI would try it for one quarter and look at what we ship, not at how long we sit.\n\nBest,\nMarta\n");
+    const { meta, body } = await addText(await tempLibrary(), readFileSync(file("subject-only.txt"), "utf8"));
     expect(meta.title).toBe("moving the team to four days");
     expect(body.trim()).toStartWith("Hi both,");
     expect(body).toContain("Best,  \nMarta");

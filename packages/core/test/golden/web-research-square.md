@@ -6,7 +6,7 @@ url: https://www.researchsquare.com/article/rs-1/v1
 author: Ada Marsh and Per Dahl
 published: 2025-06-02
 captured_at: <time>
-text_sha256: 8cc47456ac5f8e3a811bb13bbdc81e504a4fe3ee9f8aac6b3ab2bd9f2bf47838
+text_sha256: 89f9e6553e766354e75b27bd0c75ec548c9bce2c2ce63cb0a625e477974ee118
 status: inbox
 skills: []
 topics: []
@@ -29,7 +29,7 @@ The watch started at midnight, two hours before the first boat left.
 
 ### Who took part
 
-The boats that left before dawn came home sooner, and the crews that slept least were the last to see the lamp.The boats that left before dawn came home sooner, and the crews that slept least were the last to see the lamp.The boats that left before dawn came home sooner, and the crews that slept least were the last to see the lamp.
+Twelve crews took part in the winter watch. Each boat carried two sailors who knew the channel. One kept a log of the crossing and the other looked for the lamp at the end of the pier. They traded places on the return journey. An observer on shore checked both entries against the harbour clock.
 
 ## Supplementary Files
 

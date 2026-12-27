@@ -294,8 +294,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const first = needsQuestions(item);
   const questions = first ? openQuestions(lib, item) : [];
   const questionIds = new Set(questions.map((q) => q.id));
-  const has = new Map(skillCards(allCards, item).map((c) => [c.question, c.meta.id]));
-  const told = { scope: finishScope(item), skill_cards: [...has.keys()] };
+  const exerciseIdByQuestion = new Map(skillCards(allCards, item).map((c) => [c.question, c.meta.id]));
+  const told = { scope: finishScope(item), skill_cards: [...exerciseIdByQuestion.keys()] };
   const read = passagesIn(item.body);
   const { data, ai, usage } = await runAgent(lib, {
     prompt: "enrich",
@@ -336,7 +336,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       const fromPreq = d.drafts.filter((x) => x.prequestion !== null);
       if (fromPreq.some((x) => x.from_notes || x.annotation !== null || x.kind !== "prompt")) return "prequestion drafts must be prompts with annotation null and from_notes false";
       const got = fromPreq.map((x) => x.prequestion!).sort((a, b) => a - b);
-      const strayAsked = d.already_asked.find((a) => !preqNs.includes(a.prequestion) || !has.has(a.exercise));
+      const strayAsked = d.already_asked.find((a) => !preqNs.includes(a.prequestion) || !exerciseIdByQuestion.has(a.exercise));
       if (strayAsked) return `already_asked: a number from prequestions_to_draft and a question copied exactly from skill_cards; got ${strayAsked.prequestion}, "${strayAsked.exercise}"`;
       const asked = new Set(d.already_asked.map((a) => a.prequestion));
       const due = preqNs.filter((n) => !asked.has(n) && (!optional.has(n) || got.includes(n)));
@@ -426,7 +426,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
         const match = data.already_asked.find((a) => a.prequestion === i + 1);
         if (match) {
           // A late match is neither a new exercise nor a reason to skip this part of the source.
-          const id = has.get(match.exercise)!;
+          const id = exerciseIdByQuestion.get(match.exercise)!;
           if (!existing.some((c) => c.meta.id === id && c.meta.state !== "retired" && c.question === match.exercise)) return asked_by ? pending : p;
           return { ...pending, asked_by: id, asked_hash: sha256(match.exercise), asked_ai: ai };
         }

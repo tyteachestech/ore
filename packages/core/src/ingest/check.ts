@@ -1,3 +1,6 @@
+/** The page is only part of the source. A browser's visible text would save the same incomplete copy. */
+export class IncompletePage extends Error {}
+
 // What comes back from a page is checked before it becomes a source: a bot check, a login wall or a
 // page with next to no text is refused with what to do next, never saved as if it were the content.
 // Metadata a page gets wrong (a sentence as the author, a list of dates) is left blank instead.

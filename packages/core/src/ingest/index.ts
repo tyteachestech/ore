@@ -20,7 +20,7 @@ import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, outsideCode, refusal, unanswered, wordCount } from "./check.ts";
+import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, IncompletePage, outsideCode, refusal, unanswered, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, isPlaylistUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -1044,6 +1044,7 @@ async function tabDraft(tab: Tab, host: string): Promise<NewItem> {
       const d = await fromBytes(new TextEncoder().encode(tab.html), "html", host, tab.url);
       if (d.type !== "article" || d.video || !tab.text || wordCount(d.body) >= wordCount(tab.text) / 3) return d;
     } catch (e) {
+      if (e instanceof IncompletePage) throw e;
       why = (e as Error).message;
     }
   }

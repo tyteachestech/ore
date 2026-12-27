@@ -2,7 +2,7 @@
 // two-line-long title, a wide table, a 380-letter question, a page as narrow as the window lets it be. Each journey is
 // one screen, and measures what he sees: what is whole, what lines up, what he can reach.
 import type { Page } from "playwright";
-import { journey, openSource, pointAt } from "../harness";
+import { atRest, journey, openSource, pointAt } from "../harness";
 import { box, dateBesideNames, down, PAPER, renameFrom } from "../worst";
 
 /** Where the text itself starts, not its box. */
@@ -75,6 +75,8 @@ journey("worst case: in a wide table a sentence keeps a width it can be read at,
   if (notes.lines > 3) throw new Error(`the table's Notes column is ${Math.round(notes.w)}px wide and ${notes.lines} lines deep (F2815)`);
   const head = page.locator(".preq-head.failed");
   await head.waitFor();
+  // The title itself travels from the row to the page (D467). Compare where it lands.
+  await atRest(page.locator(".doc-head h1"));
   const [words, title] = [await textLeft(page, ".preq-head.failed"), await textLeft(page, ".doc-head h1")];
   if (Math.abs(words - title) > 1) throw new Error(`“What do you already know?” starts ${Math.round(words - title)}px from the title's left edge (F2813)`);
 });
