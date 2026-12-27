@@ -23,9 +23,11 @@ export function prose(md: string): ReactNode[] | null {
 const AUTO_DIR = new Set(["p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th"]);
 type HastNode = { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: HastNode[] };
 const textOf = (n: HastNode): string => n.value ?? n.children?.map(textOf).join("") ?? "";
+/** A cell that holds one number, "(3.09E-04)" or "2020-2025": kept on one line, or it breaks at its minus sign. */
+const NUMBER = /^[([<>≤≥~±+−-]*\d\S{0,15}$/;
 export const rehypeAutoDir = () => (tree: HastNode) => {
   const walk = (n: HastNode) => {
-    if (n.type === "element" && AUTO_DIR.has(n.tagName!)) n.properties = { ...n.properties, dir: "auto" };
+    if (n.type === "element" && AUTO_DIR.has(n.tagName!)) n.properties = { ...n.properties, dir: "auto", ...(n.tagName === "td" && NUMBER.test(textOf(n).trim()) && { className: "number" }) };
     // A list's or quote's own `auto` would skip its items (each has its own), so it is set from its first letter.
     else if (n.type === "element" && (n.tagName === "ol" || n.tagName === "ul" || n.tagName === "blockquote"))
       n.properties = { ...n.properties, dir: /^[^\p{L}]*[\p{sc=Arabic}\p{sc=Hebrew}\p{sc=Syriac}\p{sc=Thaana}\p{sc=Nko}]/u.test(textOf(n)) ? "rtl" : "ltr" };
