@@ -1338,7 +1338,8 @@ describe("import coverage: web pages", () => {
       const later = addHighlight(full, { exact: "and we space the tests out over days", intent: "keep" });
       // Line 38 repeats the preceding cue. Even a clean cut just after spoken words (31)
       // is incomplete compared with the saved recording, regardless of timing or line endings.
-      const cuts = [through(38), through(31).replace("00:00:00.400", "00:00:00.410").replaceAll("\n", "\r\n"),
+      const retimed = (track: string) => track.replace("00:00:00.400", "00:00:00.410");
+      const cuts = [retimed(through(38).slice(0, -1)), through(38), retimed(through(31)).replaceAll("\n", "\r\n"),
         through(30), through(29) + "\n&#160;", through(29) + "\n&#xA0;"];
       for (const body of cuts) {
         const cut = { ...track, body };

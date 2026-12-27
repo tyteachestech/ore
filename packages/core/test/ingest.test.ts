@@ -3,7 +3,7 @@ import { strToU8, zipSync } from "fflate";
 import { writeFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addSnippet, addSource, addText } from "../src/ingest/index.ts";
-import { vttToBody, vttWords, youtubeId } from "../src/ingest/youtube.ts";
+import { cutsOffCaptions, vttToBody, vttWords, youtubeId } from "../src/ingest/youtube.ts";
 import { findItem, listItems, sourceFile } from "../src/items.ts";
 import { readAnnotations } from "../src/annotations.ts";
 import { sha256 } from "../src/fsutil.ts";
@@ -57,6 +57,15 @@ describe("ingest", () => {
     // An encoded letter or a word after the space still makes a complete last cue.
     expect(read(blank + "&#x4E00;")).toContain("First words.");
     expect(read(blank + "&#160;\nMore.")).toContain("More.");
+    // A provider can send new timings or headers. A partial repeat must still count as a cut.
+    const retimed = ROLLING_VTT.replace("00:00:00.320", "00:00:00.350").replace("Kind: captions\n", "");
+    expect(cutsOffCaptions(ROLLING_VTT, retimed)).toBe(false);
+    expect(cutsOffCaptions(ROLLING_VTT, retimed + "\n00:43.000 --> 00:44.000\nNext idea &amp; more.")).toBe(false);
+    const complete = read(retimed);
+    for (let i = 0; i < retimed.length; i++) {
+      const cut = retimed.slice(0, i), body = read(cut);
+      if (body && body !== complete) expect(cutsOffCaptions(ROLLING_VTT, cut)).toBe(true);
+    }
   });
 
   test("VTT rolling captions → de-duplicated paragraphs with [mm:ss]", () => {

@@ -147,15 +147,22 @@ export function vttWords(vtt: string): Word[] {
   return captionLines(cues(vtt)).flatMap((l) => l.words.map((w) => ({ t: (t = Math.max(t, w.t)), w: w.w })));
 }
 
-/** A good-looking last cue can be a repeat of the previous line, or the stream can end
- *  between cues. Compare the words that survive rolling and retiming. A cut inside an
- *  inline timestamp can leave markup on the last line, so check the raw prefix too. */
+/** A download can stop between complete cues. Compare the spoken words, so changes
+ *  to headers, timestamps or the way the captions roll don't hide a missing ending. */
 export function cutsOffCaptions(saved: string | undefined, incoming: string): boolean {
   if (!saved || saved === incoming) return false;
-  const speech = (vtt: string) => decodeCharacterReferences(vttWords(vtt).map(({ w }) => w).join(" "))
+  const old = cues(saved), next = cues(incoming);
+  const speech = (track: Cue[]) => decodeCharacterReferences(captionLines(track).map((l) => l.text).join(" "))
     .replace(/\p{Default_Ignorable_Code_Point}/gu, "").replace(/\s+/g, " ").trim();
-  const before = speech(saved), after = speech(incoming);
-  return before !== after && (before.startsWith(after) || saved.replace(/\r\n?/g, "\n").startsWith(incoming.replace(/\r\n?/g, "\n")));
+  const before = speech(old), after = speech(next);
+  if (before === after) return false;
+  if (before.startsWith(after)) return true;
+  // Half a repeated line looks like new speech. Compare the lines before deduplication
+  // too, without time tags, including one the download stopped in the middle of.
+  const lines = (track: Cue[]) => track.flatMap((c) => c.lines).map((l) => l.replace(/<[^>]*(?:>|$)/g, ""))
+    .join(" ").replace(/\s+/g, " ").trim();
+  const full = lines(old), part = lines(next);
+  return full.startsWith(part) && (full !== part || /<[^>]*$/.test(incoming));
 }
 
 export type Chapter = { start_time: number; title: string };
