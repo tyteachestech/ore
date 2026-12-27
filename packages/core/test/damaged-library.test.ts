@@ -48,6 +48,9 @@ describe("a damaged library", () => {
 
   test("a damaged fsrs-params.json falls back to the default weights", async () => {
     const lib = await tempLibrary();
+    // Cut off, or whole but with fewer weights than this FSRS has (an older version saved 19).
+    writeFileSync(paths.fsrsParams(lib), JSON.stringify({ w: Array(19).fill(1) }));
+    expect(loadParams(lib)).toBeUndefined();
     writeFileSync(paths.fsrsParams(lib), '{"w":[0.2,1.2,');
     expect(loadParams(lib)).toBeUndefined();
     const report = await doctor(lib);

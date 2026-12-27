@@ -206,6 +206,16 @@ test("a file iCloud took off the Mac's disk is still listed, and reading it wait
   await expect(files.read("items/n.md")).rejects.toBeInstanceOf(Away);
 });
 
+test("a write cut off midway (a power cut) leaves no file on the other devices", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ore-sync-folder-"));
+  homes.push(root);
+  await initLibrary(root, TYLER_SKILLS);
+  mkdirSync(join(root, "items"), { recursive: true });
+  writeFileSync(join(root, "items/n.md"), "his note");
+  writeFileSync(join(root, "items/.n.md.4242.1798300000000.tmp"), "his no");
+  expect((await folderFiles(openLibrary(root)).list()).filter((p) => p.startsWith("items/"))).toEqual(["items/n.md"]);
+});
+
 // F1645
 test("a linked folder cannot redirect a pulled write or hide a synced child as deleted", async () => {
   const a = await mac();
@@ -345,6 +355,17 @@ test("unreadable sync history on Mac stays intact and explains the pause (F1304)
   writeFileSync(state, "{");
   await expect(a.ore("sync", "history")).rejects.toThrow(/Couldn’t read sync history.*paused/);
   expect(readFileSync(state, "utf8")).toBe("{");
+});
+
+// Followed here, another library's history says every file it lists was deleted.
+test("a sync history of another library is refused, not followed, and stays as it was", async () => {
+  const a = await mac();
+  await a.ore("sync", "on");
+  const state = join(a.home, "sync-state.json");
+  const other = JSON.stringify({ library: "/elsewhere/Ore", state: { seq: 3, files: {} } });
+  writeFileSync(state, other);
+  await expect(a.ore("sync")).rejects.toThrow(/belongs to another library/);
+  expect(readFileSync(state, "utf8")).toBe(other);
 });
 
 // Offline (a lid opened on a train), the Mac's toast read "Ore Sync couldn’t sync: getaddrinfo ENOTFOUND

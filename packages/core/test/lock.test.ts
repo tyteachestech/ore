@@ -19,6 +19,14 @@ test("a paused live writer keeps its lock past one minute", async () => {
   });
 });
 
+test("a save that ends after its lock went to another leaves that one's lock alone", async () => {
+  const lib = await tempLibrary();
+  const path = join(lib.root, ".ore", "lock");
+  const other = JSON.stringify({ pid: process.pid, host: hostname(), token: "another save" });
+  await withLock(path, () => writeFileSync(path, other));
+  expect(readFileSync(path, "utf8")).toBe(other);
+});
+
 test("a lock from another host is never judged by a local pid, and goes stale only by age", async () => {
   const lib = await tempLibrary();
   const path = join(lib.root, ".ore", "lock");

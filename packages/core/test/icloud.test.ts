@@ -8,7 +8,7 @@ import { withIndex } from "../src/db.ts";
 import { doctor } from "../src/doctor.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { findItem, findItemDir, setItemPriority, updateItemMeta } from "../src/items.ts";
-import { addHighlight, annotationsPath, readAnnotations } from "../src/annotations.ts";
+import { addHighlight, annotationsPath, readAnnotations, reviseAnnotation } from "../src/annotations.ts";
 import { deviceLog } from "../src/fsutil.ts";
 import { paths } from "../src/library.ts";
 import { getNotes, setNotes } from "../src/notes.ts";
@@ -762,6 +762,18 @@ test("an offloaded highlight log cannot be replaced by a new first highlight", a
   expect(existsSync(path)).toBe(false);
   renameSync(holder, path);
   expect(readAnnotations(item).map((a) => a.id)).toContain(mark.id);
+});
+
+test("a highlight isn't written or changed while another device's highlights are still in iCloud", async () => {
+  const { item } = await library();
+  const mark = addHighlight(item, { exact: "Spacing beats massing.", intent: "keep", start: 0 });
+  const phones = annotationsPath(item.dir).replace(/\.jsonl$/, ".phone.jsonl");
+  writeFileSync(phones, readFileSync(deviceLog(annotationsPath(item.dir))));
+  const holder = evict(phones);
+  expect(() => addHighlight(item, { exact: "beats massing. Spacing", intent: "question", start: 8 })).toThrow(/iCloud/i);
+  expect(() => reviseAnnotation(item, mark, { note: "Why?" })).toThrow(/iCloud/i);
+  renameSync(holder, phones);
+  expect(reviseAnnotation(item, mark, { note: "Why?" }).note).toBe("Why?");
 });
 
 // Exercise the actual Darwin process policy during a CLI read. Never create, evict or download a real iCloud file.

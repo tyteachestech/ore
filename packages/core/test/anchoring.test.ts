@@ -218,6 +218,13 @@ describe("anchoring", () => {
     expect(same.slice(hit.start, hit.end)).toBe("So $$\\alpha$$ is larger.");
   });
 
+  test("by its words: nor is a longer line of the same words, when the text on both sides is another's", () => {
+    const line = (tex: string) => `The estimate $$${tex}$$ is larger than the true value here.`;
+    const old = `# Sizes\n\nThe first case is short. ${line("a")} It ends the first case.\n\nThe second is long and speaks of other things.\n`;
+    const now = `# Sizes\n\nThe second is long and speaks of other things. ${line("b")} More follows on another matter.\n`;
+    expect(wordAnchor(now, old)(selectorFor(old, line("a")))).toBeNull();
+  });
+
   test("by its words: a few words before a formula never land on others alike, however little stood around them", () => {
     const old = "The $$x$$ is always positive for large sample sizes when the curves meet.";
     const now = "Other domains have the same logic. The conclusion is easy to see.";
