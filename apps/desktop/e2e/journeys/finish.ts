@@ -507,6 +507,12 @@ journey("quiz check: one click makes a passage a key point, and marks a highligh
   // A chip shows only while its count is above 0.
   const count = async (kind: string) => Number((await page.locator(`.collected-chip.${kind}`).allInnerTexts())[0] ?? 0);
   const [card0, keep0] = [await count("card"), await count("keep")];
+  // Read to its end: the passages the quiz scrolls to are looked up, and his place stays (month rehearsal, coder M31).
+  const scroller = page.locator(".reader-scroll");
+  const place = () => page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("ore.pos."))?.[1]);
+  await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await until("his place at the end is kept", async () => Number(await place()) > 0.9);
+  const [end, left] = [await scroller.evaluate((el) => el.scrollTop), await place()];
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByRole("button", { name: "Skip to questions" }).click();
   await page.getByLabel("Your answer").fill("It feels familiar");
@@ -521,7 +527,11 @@ journey("quiz check: one click makes a passage a key point, and marks a highligh
   await until("the second passage is not a key point yet", async () => (await key.getAttribute("aria-pressed")) === "false");
   await key.click();
   await until("it shows as a key point", async () => (await key.getAttribute("aria-pressed")) === "true");
+  await until("the page is at the passage", async () => (await scroller.evaluate((el) => el.scrollTop)) < end - 100);
+  await page.waitForTimeout(500); // longer than a scroll waits to be kept
+  if ((await place()) !== left) throw new Error(`the quiz's passage became his place: ${left} to ${await place()}`);
   await page.getByRole("button", { name: "Close quiz" }).click();
+  await page.getByRole("button", { name: "Back to where you were" }).waitFor();
   // The highlight already there was marked, not doubled: one plain highlight fewer.
   await until("two more key points, one fewer plain highlight", async () => (await count("card")) === card0 + 2 && (await count("keep")) === keep0 - 1);
   await page.keyboard.press("Meta+z");

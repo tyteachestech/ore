@@ -6,7 +6,7 @@ import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { authorList, cleanDate, cleanTitle } from "./check.ts";
 import { BACK_START, FRONT_END, backPages, frontPages, pageKind, type PageFacts } from "./front-matter.ts";
-import { BLOCK, headingPlaces, joinHeads, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
+import { BLOCK, headingPlaces, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
 import { drawnMath, picturedMath } from "./mathml.ts";
 
 export interface EpubDoc {
@@ -46,9 +46,9 @@ const BACK = "data-ore-back";
 const EMPTIED = "data-ore-notes-taken";
 /** A note mark's words: a number or one of the marks books use for a few notes. */
 const MARK = /^\[?(?:\d{1,3}|[*†‡§])\]?$/;
-/** Or a letter or two, in brackets (Project Gutenberg's [A]) or raised, never a bare word's letter ("Part I", "a"):
+/** Or a letter or two, or a note put in later ("16A"), in brackets (Project Gutenberg's [A]) or raised, never a bare word's letter ("Part I", "exercise 16A"):
  *  the note must also link back to this very mark (F985). */
-const isMark = (a: Element, words = a.textContent?.trim() ?? "") => MARK.test(words) || /^\[[A-Za-z]{1,2}\]$/.test(words) || (/^[A-Za-z]{1,2}$/.test(words) && !!a.closest("sup"));
+const isMark = (a: Element, words = a.textContent?.trim() ?? "") => MARK.test(words) || /^\[(?:[A-Za-z]{1,2}|\d{1,3}[A-Z])\]$/.test(words) || (/^(?:[A-Za-z]{1,2}|\d{1,3}[A-Z])$/.test(words) && !!a.closest("sup"));
 
 /** The note a numbered link points at, when the book marks neither as a note (Calibre's and Kindle's conversions):
  *  the note links back to the mark, whose id sits on the link, on the <sup> or <span> around it, or on an empty
@@ -368,6 +368,31 @@ function linkPlaces(docs: Map<string, Document>): string[] {
   return heads;
 }
 
+/** Lines a book ends one by one with `<br>` (Project Gutenberg's): a table typed with bars, dots and spaces is set in
+ *  letters of one width, or its columns ran together; a line set in from the edge (an outline's levels, a verse) keeps its
+ *  indent, as spaces the page shows. */
+function typedLines(page: Document) {
+  for (const p of Array.from(page.querySelectorAll("p"))) {
+    if (p.querySelectorAll("br").length < 2 || p.querySelector("img, svg, math")) continue;
+    // Where the file's own line ends is no column, nor is an ellipsis; one with a note's mark or a link keeps those instead.
+    const words = p.cloneNode(true) as Element;
+    for (const br of Array.from(words.querySelectorAll("br"))) br.replaceWith("\u0001");
+    const lines = words.textContent!.replace(/(\S) *\n\s*(?=\S)/g, (all, end: string) => (end === "\u0001" ? all : `${end} `)).split("\u0001").map((l) => l.replace(/^\s*\n|\s+$/g, "")).filter(Boolean);
+    const typed = lines.filter((l) => /\|| {3,}\S|(?:\. ){4}/.test(l.trim())).length;
+    if (typed > 1 && typed * 3 > lines.length && !p.querySelector("a[href]")) {
+      const pre = page.createElement("pre");
+      pre.id = p.id;
+      pre.textContent = lines.join("\n");
+      p.replaceWith(pre);
+      continue;
+    }
+    for (const span of p.querySelectorAll('span[style*="margin-left"]')) {
+      const em = Number(span.getAttribute("style")!.match(/margin-left:\s*([\d.]+)em/)?.[1]);
+      if (em > 0 && em < 20) span.prepend("\u2003".repeat(Math.ceil(em)));
+    }
+  }
+}
+
 /** A book that sets its chapter titles as styled paragraphs (`<p class="ct">Book 10</p>`), not headings,
  *  came in with no outline at all: 29 of 184 books in Tyler's library (corpus run 2026-11-28). The book's own
  *  table of contents names each title and where it is, so the line there that says that title becomes a
@@ -516,6 +541,8 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   for (const page of docs.values()) {
     picturedMath(page);
     joinHeads(page);
+    letteredLists(page);
+    typedLines(page);
   }
   // Project Gutenberg's licence, before the book and after it, is not the book (F2295: The
   // Elements of Style came in with 3,000 words of it). Its EPUBs mark both parts `pg-boilerplate`.

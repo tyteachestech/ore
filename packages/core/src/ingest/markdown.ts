@@ -82,6 +82,8 @@ export function headingPlaces(page: Document, seen = new Map<string, number>()):
     if (!head || head === next) return head && { head, slug: slugs.get(head)! };
     const around = target.closest(LINE);
     const text = around && texts.includes(around) ? around : texts.find((b) => at.get(b)! >= t);
+    // A picture with no words: its caption, never the paragraph that happens to follow.
+    if (!target.textContent?.trim() && target.matches(":has(img, svg), img, svg") && !(text && (text.closest("figure")?.contains(target) || /^(?:fig|tab|image|diagram|photo|plate)/i.test(text.textContent!.trim())))) return { head, slug: slugs.get(head)! };
     return { head, slug: slugs.get(head)!, line: text?.closest("table, pre, h1, h2, h3, h4, h5, h6") ? undefined : text };
   };
 }
@@ -104,6 +106,8 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
   // The text's lines as the Reader has them, paragraphs and list items; "" stands for a heading or a table.
   const texts: string[] = [];
   const marked = new Map<number, number>();
+  const named = new Map<number, string | undefined>();
+  const seen = new Map<string, number>();
   let fence = "";
   let inside = false;
   for (const line of body.split("\n")) {
@@ -119,14 +123,24 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
     else if (!inside || /^[\s>]*(?:[-*+]|\d+\.)\s/.test(line)) texts.push(passageText(line.replace(/^\[\^([^\]]+)\]: /, "$1 ").replaceAll(MARK, "").split(/\$\$|\[\^/)[0]!) || " ");
     inside = !alone;
     for (const m of line.matchAll(MARK)) if (!line.slice(0, m.index).endsWith("(#")) marked.set(Number(m[1]), texts.length - 1);
+    // A bold line that became a heading since it was marked (`boldHeads`).
+    const [, head, n] = /^#{1,6} (.+?) *(?:ORELINE(\d+)ORELINE)?$/.exec(line) ?? [];
+    if (head) {
+      const slug = headingSlug(head);
+      const nth = seen.get(slug) ?? 0;
+      seen.set(slug, nth + 1);
+      if (n) named.set(Number(n), nth ? `${slug}-${nth}` : slug);
+    }
   }
   const starts = texts.map(lineStart);
-  const named = new Map<number, string | undefined>();
+  const slugs = new Set(headingSlugs(body.replaceAll(MARK, "")));
   const name = (n: number) => {
     let i = marked.get(n) ?? -1;
     while (texts[i] && !/\p{L}{3}/u.test(texts[i]!)) i--;
     if (!texts[i]) return head(n);
     const id = headingSlug(texts[i]!.split(/\s+/).slice(0, 8).join(" "));
+    // A heading of the same words ("Example") is where that would lead.
+    if (slugs.has(id)) return head(n);
     // How many lines down to it start so.
     const want = lineStart(id);
     const nth = starts.slice(0, i + 1).filter((t) => t.startsWith(want)).length;
@@ -140,7 +154,7 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
     if (!named.has(+n)) named.set(+n, name(+n));
     return named.get(+n);
   });
-  return { body: linked.replaceAll(MARK, ""), ids };
+  return { body: linked.replace(/\n\nORELINE\d+ORELINE$/gm, "").replaceAll(MARK, ""), ids };
 }
 /** Each heading of a text, as a `#` link names it. */
 export const headingSlugs = (body: string) => [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingSlug(m[1]!.replace(/\]\(#[^)\s]*\)/g, "")));
@@ -157,6 +171,27 @@ export function liveLinks(body: string, lines?: Set<string>): string {
   return placeLinks(body, (id) => (lines?.has(id) || lands(slugs, id) ? id : undefined));
 }
 
+const letters = (n: number): string => (n > 26 ? letters(Math.floor((n - 1) / 26)) : "") + String.fromCharCode(97 + ((n - 1) % 26));
+const roman = (n: number) => ([[100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]] as const).reduce((s, [v, r]) => { for (; n >= v; n -= v) s += r; return s; }, "");
+/** A list counted in letters or Roman numerals keeps them, as Markdown counts only in numbers: "Panel B" and "part (c)" in
+ *  the text named nothing. */
+export function letteredLists(doc: Document) {
+  for (const list of Array.from(doc.querySelectorAll('ol[type="a"], ol[type="A"], ol[type="i"], ol[type="I"]'))) {
+    if (list.closest(".footnotes, .footnote, #footnotes")) continue;
+    const type = list.getAttribute("type")!;
+    const ul = doc.createElement("ul");
+    if (list.id) ul.id = list.id;
+    ul.append(...list.childNodes);
+    let n = Number(list.getAttribute("start")) || 1;
+    for (const li of ul.querySelectorAll(":scope > li")) {
+      const said = (/a/i.test(type) ? letters : roman)(n++);
+      const first = li.firstElementChild;
+      const at = first?.tagName === "P" && !first.previousSibling?.textContent?.trim() ? first : li;
+      at.prepend(`${/[AI]/.test(type) ? said.toUpperCase() : said}. `);
+    }
+    list.replaceWith(ul);
+  }
+}
 /** Blocks a link can't cross in Markdown. */
 export const LINKED = "p, div, h1, h2, h3, h4, h5, h6, ul, ol, li, dl, dt, dd, figure, figcaption, blockquote, section, article, header, footer";
 /** A link around whole blocks (a card: `<a><p>Title</p><p>By…</p></a>`) as a link on each block's words: around them

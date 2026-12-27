@@ -51,6 +51,14 @@ test("footnote markers link to their notes and back, in any slice", () => {
   expect(html.replace("a[^1] in code", "")).not.toContain("[^");
 });
 
+// Python's tutorial: "they share the same namespace!" and its note's mark both went, drawn as a missing picture.
+test("a footnote's mark right after an exclamation mark shows, and so does the exclamation mark", () => {
+  const html = renderToStaticMarkup(createElement(ReactMarkdown, { remarkPlugins: [remarkGfm] }, footnotes("The same namespace![^1] And one escaped\\![^1]\n\n[^1]: Except for one thing![^2]")));
+  expect(html).not.toContain("<img");
+  expect(html).toContain('namespace!<a href="#fn-1">^1</a> And one escaped!<a href="#fn-1">^1</a>');
+  expect(html).toContain('one thing!<a href="#fn-2">^2</a>');
+});
+
 test("the rendered text still lines up with the source, so highlights across a marker paint", () => {
   const root = render(footnotes(md));
   const strip = (s: string) => s.replace(/a\^1incodestays/, ""); // code text: same on both sides

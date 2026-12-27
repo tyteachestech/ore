@@ -619,7 +619,7 @@ function LibraryApp() {
     backToSourceNote.current = null;
     if (from && from.skill === skill) {
       setSkill(null);
-      open(from.source, undefined, true);
+      open(from.source, undefined, "link");
       setSide("note");
       return setNoting(true);
     }
@@ -644,6 +644,8 @@ function LibraryApp() {
   useNativeUndo(history, undo, redo);
   const actions = useRef([]);
   const [searching, setSearching] = useState(false);
+  /** The search the open source was picked from: Back returns to its results, as in Notes and Mail. */
+  const searched = useRef<{ q: string; unfolded: Set<string> } | null>(null);
   /** The Feed's Follow sheet: Add's sheet, taking one link to follow. */
   const [following, setFollowing] = useState<boolean | string>(false);
   const [waiting, setWaiting] = useState<Waiting[]>([]);
@@ -653,6 +655,7 @@ function LibraryApp() {
   const search = () => {
     // A pull can leave the name focused. Give it the same save on blur as a tap before removing the field.
     document.querySelector<HTMLInputElement>(".phone-new-skill input:focus")?.blur();
+    searched.current = null;
     flushSync(() => (setNaming(false), setSearching(true)));
   };
   const feedRefresh = useRef<(() => void) | null>(null);
@@ -935,8 +938,9 @@ function LibraryApp() {
   /** The source whose note a link to a skill left: that skill's Back opens it again, on its note (real-use round 13).
    *  Only that skill's: another one reached since has its own way back. */
   const backToSourceNote = useRef<{ source: string; skill: string } | null>(null);
-  const open = (id: string, at?: string, fromLink = false) => {
-    if (!fromLink) (backTo.current = []), (backToSourceNote.current = null);
+  const open = (id: string, at?: string, from?: "link" | "search") => {
+    if (from !== "link") (backTo.current = []), (backToSourceNote.current = null);
+    if (!from) searched.current = null;
     // A source he opens himself is never held back, the saved one included.
     setStartKnown(true);
     // As on the Mac: the same place asked for again is a new jump.
@@ -1004,7 +1008,9 @@ function LibraryApp() {
     const from = noting && openId && openId !== t.id ? openId : null;
     setNoting(false);
     if (t.kind === "item") {
-      open(t.id, t.highlight && `ann:${t.highlight}`, true);
+      // From a skill's note, with no source open: the last search didn't lead here.
+      if (!openId) searched.current = null;
+      open(t.id, t.highlight && `ann:${t.highlight}`, "link");
       if (from) backTo.current.push(from);
       if (note) (setSide("note"), setNoting(true));
     } else {
@@ -1020,9 +1026,10 @@ function LibraryApp() {
   const backFromSource = () => {
     const prev = backTo.current.pop();
     if (!prev) {
+      setSearching(!!searched.current);
       return setOpenId(null);
     }
-    open(prev, undefined, true);
+    open(prev, undefined, "link");
     setSide("note");
     setNoting(true);
   };
@@ -1649,7 +1656,8 @@ function LibraryApp() {
           skill={null}
           onSkill={(id) => setSkill(id)}
           onSkillNote={(id) => setSkill(id)}
-          onOpen={open}
+          onOpen={(id, at) => open(id, at, "search")}
+          left={searched}
           onLink={{
             follow: (url) => setFollowing(url),
             add: (url) => void ore("inbox", "--add", url).then(() => refresh().then(bringIn), (e) => notify(errorText(e), "error")),

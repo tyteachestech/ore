@@ -2,7 +2,7 @@ import { more } from "./more";
 import { fold as foldWords, matchSpans, nameRank, RANK, rankScore } from "./match";
 import { CaretRight, Folder, GraduationCap, X } from "./icons";
 import { Command } from "cmdk";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { SkillIcon } from "./IconPicker";
 import { isOther } from "../../../packages/core/src/collection-name";
 import { LABEL } from "./Collected";
@@ -55,6 +55,8 @@ type Props = {
    *  collection has no page of its own, so the sidebar is where it is). */
   onCollection?: (collection: string, rename: boolean) => void;
   onClose: () => void;
+  /** The search a row was picked from: this one opens on it again, for Back from the source (the phone). */
+  left?: RefObject<{ q: string; unfolded: Set<string> } | null>;
   /** The Search button in a peeked sidebar can disappear while the palette is open. */
   giveBack?: () => HTMLElement | null;
   /** Over Review (controls-08): leaves it as Esc does before an action runs, as if he had closed it first. */
@@ -267,8 +269,8 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, giveBack, leave }: Props) {
-  const [q, setQ] = useState("");
+export function Palette({ actions, recent, items, loading, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
+  const [q, setQ] = useState(left?.current?.q ?? "");
   const [page, setPage] = useState<Page | null>(null);
   const query = q.trim();
   const link = !page && onLink ? linkOf(q) : null;
@@ -306,7 +308,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   /** The sources listed by title for what is typed. */
   const titled = useRef<string[]>([]);
   /** The sources whose other matches in the text he unfolded. */
-  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  const [unfolded, setUnfolded] = useState<Set<string>>(left?.current?.unfolded ?? new Set());
   // A phone tap opens a result directly. Only draw the keyboard selection once he uses the arrows.
   const [arrowing, setArrowing] = useState(false);
   // Each search starts folded: one unfolded for other words is no reason to open it now.
@@ -367,7 +369,6 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         (rows) => {
           if (!live) return;
           setMatches(toHits(rows));
-          setUnfolded(new Set());
           setError(null);
         },
         (e) => {
@@ -653,6 +654,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const selected = groups.some((g) => g.rows.some((r) => r.value === picked)) ? picked : first;
 
   const run = async (f: () => void) => {
+    if (left) left.current = { q, unfolded };
     onClose();
     await leave?.();
     f();

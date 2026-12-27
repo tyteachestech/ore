@@ -542,7 +542,8 @@ export function SidePanel({ away, tab, onTab, onFold, original, tool, bar, bodyR
           {tool}
         </div>
         {bar}
-        <Tabs.Content ref={bodyRef} value={tab} className="mynotes-text" tabIndex={-1} onMouseDown={onBodyMouseDown}>
+        {/* A box for each tab: one shared by them opened Collected where the note was scrolled to. */}
+        <Tabs.Content key={tab} ref={bodyRef} value={tab} className="mynotes-text" tabIndex={-1} onMouseDown={onBodyMouseDown}>
           {children}
         </Tabs.Content>
       </Tabs.Root>

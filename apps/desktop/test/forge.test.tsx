@@ -26,11 +26,12 @@ const { TooltipProvider } = await import("@radix-ui/react-tooltip");
 const { useToast } = await import("../src/Toast");
 const { TryLine, tryLabel, TryPage, useTries } = await import("../src/Forge");
 
-async function editor() {
+async function editor(over: object = {}) {
   const id = crypto.randomUUID();
   const skill = { id: "learning", name: "Learning" } as Skill;
-  let plan = { id, item: "book", note: "Original", status: "open", active: true, point: true, rev: 1 };
+  let plan = { id, item: "book", note: "Original", status: "open", active: true, point: true, rev: 1, ...over };
   const writes: string[] = [];
+  const asked: string[] = [];
   const pending = new Map<string, Promise<void>>();
   const hold = (cmd: "try" | "tries") => {
     const { promise, resolve, reject } = Promise.withResolvers<void>();
@@ -59,6 +60,7 @@ async function editor() {
       writes.push(note);
       return plan = { ...plan, rev: plan.rev + 1, note };
     }
+    if (cmd === "tried") return asked.push(args.slice(1).join(" ")), { id, line: { text: "Pick one word to swap in." } };
     return [];
   } } });
   const host = document.createElement("div");
@@ -91,7 +93,8 @@ async function editor() {
     await act(async () => root.unmount());
     host.remove();
   };
-  return { open, close, hold, writes, type, save, field,
+  return { id, host, asked, open, close, hold, writes, type, save, field,
+    synced(over: object) { plan = { ...plan, rev: plan.rev + 1, ...over }; },
     elsewhere(note: string) { plan = { ...plan, rev: plan.rev + 1, note }; },
     undo: () => act(async () => toasts.undo()), redo: () => act(async () => toasts.redo()) };
 }
@@ -272,4 +275,24 @@ test("asked again about a try he wrote up, he sees what he wrote and can end it 
   expect(mine()).toBeUndefined();
   await act(async () => root.unmount());
   at.remove();
+});
+
+test("a use written up on the iPhone gets the mole's line when its try is opened on the Mac, asked for once", async () => {
+  const went = { ts: "2026-12-21", reflection: "I said 'so' about twenty times." };
+  const e = await editor({ uses: [went] });
+  try {
+    expect(e.asked).toEqual([`${e.id} --line`]);
+    expect(e.host.querySelector(".try-mole")?.textContent).toBe("Pick one word to swap in.");
+    await e.open();
+    expect(e.asked).toHaveLength(1);
+    // The next use, synced in while Ore stays open, gets its own.
+    e.synced({ uses: [{ ...went, line: { text: "Pick one word to swap in." } }, { ts: "2026-12-24", reflection: "Six times." }] });
+    await e.open();
+    expect(e.asked).toHaveLength(2);
+  } finally { await e.close(); }
+  for (const uses of [[{ ...went, line: { text: "Said already." } }], [{ ts: went.ts }]]) {
+    const said = await editor({ uses });
+    expect(said.asked).toEqual([]);
+    await said.close();
+  }
 });

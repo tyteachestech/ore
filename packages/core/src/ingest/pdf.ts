@@ -395,8 +395,9 @@ const BLANK = /^(?:(?:this page (?:is |was |has been )?)?intentionally left blan
  *  number): the first or last line of a page, set apart from the text, that is a page number, starts
  *  or ends with one, or comes back on other pages. One set larger than the text (a guide's "Solved
  *  VALUES GUIDE 7", its name in bold) is one only when it comes back on three pages or more: a
- *  heading alone at a page's foot is set large too. */
-function dropRunning(pages: Line[][], body: number, typical: number, again = false): Line[][] {
+ *  heading alone at a page's foot is set large too. One that stands in the middle of pages as well, or tops a
+ *  slide (`deck`), is a title, however often it comes back ("Weaknesses" of one method after another). */
+function dropRunning(pages: Line[][], body: number, typical: number, deck = false, again = false): Line[][] {
   // Numbers left out: the contents pages' foot has no page number, the others' do.
   const key = (l?: Line) => (l ? plain(l.text) : "").replace(/\d+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
   const count = (keys: string[]) => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
@@ -404,6 +405,8 @@ function dropRunning(pages: Line[][], body: number, typical: number, again = fal
   const bottom = (p: Line[]) => p.reduce<Line | undefined>((a, l) => (!a || l.y < a.y ? l : a), undefined);
   const heads = count(pages.map((p) => key(top(p))));
   const feet = count(pages.map((p) => key(bottom(p))));
+  const mids = count(pages.flatMap((p) => p.filter((l) => l !== top(p) && l.size > body * 1.1).map(key)));
+  const titled = (l: Line) => deck || (mids.get(key(l)) ?? 0) * 2 >= heads.get(key(l))!;
   const number = /^(?:page\s*)?\d{1,4}(?:\s*(?:of|\/)\s*\d+)?$/i;
   // A number that counts up with the pages is a page number, however near the text it stands.
   const ahead = (l: Line | undefined, n: number) => (l && number.test(plain(l.text)) ? String(Number(plain(l.text).match(/\d+/)) - n) : "");
@@ -455,7 +458,14 @@ function dropRunning(pages: Line[][], body: number, typical: number, again = fal
     const counted = words.replace(/^\d{1,4}(?= (?!\p{Ll})\p{L})/u, from).replace(/(?<!\b(?:answers?|solutions?|figure|table|exercise|example|problem|question)\b.*)(?<= .*\p{L} )\d{1,4}$/iu, from);
     return [...new Set([words, counted])].map((w) => `${w.replace(/(?![-−](?<!\S.)\d)[^\p{L}\d#]/gu, " ").replace(/ +/g, " ").trim().replace(/^(.+?)(?: \1)+$/, "$1")}|${Math.round(l.y)}`);
   };
-  const edges = pages.map((p, n) => p.filter((l) => l.size && l.size <= body * 0.85 && !isBlock(l.text) && /\p{L}.*\||^\d+\|/u.test(spots(l, n)[0]!) && (l.y >= top(p)!.y - body * 3 || l.y <= bottom(p)!.y + 2)));
+  // Slides printed two to a page have a foot each: the same small words twice on a page, set to the right, over the
+  // next slide's title or the page's number. At the left it is a problem's own line ("Round to two decimal places.").
+  const twice = count(pages.flatMap((p) => [...new Set(p.filter((l) => l.size && l.size <= body * 0.85 && l.x > Math.min(...p.map((o) => o.x)) + body * 8 && p.some((o) => l.y - o.y > body * 10 && o.size === l.size && same(o) === same(l))).map(same))]));
+  const slideFoot = (p: Line[], l: Line) => {
+    const next = (twice.get(same(l)) ?? 0) >= 3 ? p.reduce<Line | undefined>((a, o) => (o.y < l.y - 1 && (!a || o.y > a.y) ? o : a), undefined) : undefined;
+    return !!next && (next.size >= body * 1.15 || number.test(plain(next.text)));
+  };
+  const edges = pages.map((p, n) => p.filter((l) => l.size && l.size <= body * 0.85 && !isBlock(l.text) && /\p{L}.*\||^\d+\|/u.test(spots(l, n)[0]!) && (l.y >= top(p)!.y - body * 3 || l.y <= bottom(p)!.y + 2 || slideFoot(p, l))));
   const at = count(edges.flatMap((p, n) => [...new Set(p.flatMap((l) => spots(l, n)))]));
   const back = (l: Line, n: number) => Math.max(...spots(l, n).map((k) => at.get(k) ?? 0));
   const rows = count(edges.flatMap((p, n) => p.filter((l) => !/\bpage (?:\d|[ivxlc]+\b)/i.test(same(l)) && pages[n]!.some((k) => k.size === l.size && Math.abs(k.y - l.y) <= l.size * 2 && back(k, n) !== back(l, n))).flatMap((l) => spots(l, n))));
@@ -472,7 +482,7 @@ function dropRunning(pages: Line[][], body: number, typical: number, again = fal
     // line that comes back on three pages or more is one too: a journal's citation line with its page number.
     const running = (l: Line | undefined, gap: number, seen: Map<string, number>, at: RegExp) => {
       const back = seen.get(key(l)) ?? 0;
-      if (l && !isBlock(l.text) && t(l).length <= (back >= 3 ? 200 : 80) && (l.size <= body * 1.1 || back >= 3) && ((counting.get(ahead(l, n) || "-") ?? 0) >= 3 || (gap > typical * 1.5 && (again ? l.size <= body * 1.1 && paged(l, n).some((k) => own.get(k)! >= Math.max(3, pages.length / 5)) && !!key(l) : at.test(t(l)) || number.test(t(l)) || back > 1)))) drop.add(l);
+      if (l && !isBlock(l.text) && t(l).length <= (back >= 3 ? 200 : 80) && (l.size <= body * 1.1 || (back >= 3 && !(seen === heads && titled(l)))) && ((counting.get(ahead(l, n) || "-") ?? 0) >= 3 || (gap > typical * 1.5 && (again ? l.size <= body * 1.1 && paged(l, n).some((k) => own.get(k)! >= Math.max(3, pages.length / 5)) && !!key(l) : at.test(t(l)) || number.test(t(l)) || back > 1)))) drop.add(l);
     };
     if (byY.length > 1) running(byY[0], byY[0]!.y - byY[1]!.y, heads, folio);
     const rest = byY.filter((l) => !drop.has(l));
@@ -481,7 +491,7 @@ function dropRunning(pages: Line[][], body: number, typical: number, again = fal
   });
   // A printer's crop marks and file name stand over the page's own head, which comes back on many pages: a section's
   // "Exercises" on a few.
-  return again ? out : dropRunning(out, body, typical, true);
+  return again ? out : dropRunning(out, body, typical, deck, true);
 }
 
 // With the bullets of Word's symbol fonts, which read as private-use letters (Symbol's dot U+F0B7, Wingdings'
@@ -603,8 +613,8 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
   let inNote = false;
   let aside = false, jump = false;
   const push = () => {
-    // A sentence that starts with "#" or ">" (a comment or a prompt quoted in the text) is still a sentence.
-    if (para) out.push({ text: para.replace(/^([\uE000-\uE003]*)(#{1,6}\s|>)/, "$1\\$2"), note: inNote, aside, jump });
+    // A sentence that starts with "#" or ">" (a comment or a prompt quoted in the text) is still a sentence, a list's item too (">100 days").
+    if (para) out.push({ text: para.replace(/^( *(?:- |\(?\w{1,3}[.)] )?[\uE000-\uE003]*)(#{1,6}\s|>)/gm, "$1\\$2"), note: inNote, aside, jump });
     para = "";
     inNote = false;
   };
@@ -918,6 +928,8 @@ function byline(first: Line[], title: string): string[] {
   // Two or more names alone on the line under the title ("Ada Bell and Tomas Reyes") need no marks.
   const pair = plain(first[at]?.text ?? "").split(/, and |, | and /);
   if (pair.length > 1 && pair.every((n) => NAME.test(n))) return pair;
+  // One name with a degree after it ("James M. Shikany, DrPH"), where "Silver Spring, MD" is a place.
+  if (NAME.test(pair[0]!) && pair.length > 1 && pair.slice(1).every((d) => /^(?:Ph\.?D|Dr\.?P\.?H|M\.?D|Sc\.?D|Ed\.?D|M\.?P\.?H|M\.?Sc?|R\.?N|R\.?D)\.?$/.test(d)) && (/ \p{Lu}\. /u.test(pair[0]!) || !/^M[DS]$/.test(pair[1]!))) return pair.slice(0, 1);
   for (const [i, l] of first.slice(at, at + 8).entries()) {
     // A raised mark, already read as a footnote's, counts as one.
     text = `${text} ${plain(l.text.replace(/\uE010[^\uE011]*\uE011/g, "*"))}`.trim();
@@ -938,7 +950,10 @@ async function pdfMeta(doc: PdfDocument): Promise<{ title?: string; author?: str
   // The Info dictionary's Author, else the XMP creator list many publishers fill instead.
   const xmp = meta?.metadata?.get("dc:creator") as string | string[] | undefined;
   const author = info.Author?.trim() || [xmp ?? []].flat().map((a) => String(a).trim()).filter(Boolean).join(", ");
-  return { title: visible(info.Title ?? "").trim() || undefined, author: authorList([visible(author).replace(/\s+/g, " ")], { field: true }) };
+  // Printed to a file from Word or PowerPoint: a name in one word is the login of whoever printed it, unless page 1 says it too ("UNICEF").
+  const login = /^Microsoft \w+ - /.test(info.Title ?? "") && /^[\w.\\@-]+$/.test(author) &&
+    !(await doc.getPage(1).then((p) => p.getTextContent()).catch(() => null))?.items.some((i) => "str" in i && i.str.split(/[^\p{L}\p{N}]+/u).includes(author));
+  return { title: visible(info.Title ?? "").trim() || undefined, author: login ? undefined : authorList([visible(author).replace(/\s+/g, " ")], { field: true }) };
 }
 
 /** Opens a PDF quietly (pdf.js warns on stdout about any damage it works around), refusing one it
@@ -1499,7 +1514,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   const own = lineGap(raw, body);
   // A report set far apart, half of it tables and notes set close: its own step, or each of its lines stands alone.
   const typical = own < Infinity && own > step * 1.4 ? own : Math.min(step, own);
-  const lines = dropRunning(raw, body, step).map((page) => topDown(deck ? slideLines(page, body) : page, body, typical));
+  const lines = dropRunning(raw, body, step, deck).map((page) => topDown(deck ? slideLines(page, body) : page, body, typical));
   const words = wordsOf(lines);
   // A name in bold that comes back over the text, of words the text never writes small, is who speaks in an interview, no heading.
   const speakers = new Map<string, Line[]>();

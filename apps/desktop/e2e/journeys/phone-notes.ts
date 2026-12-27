@@ -1000,13 +1000,19 @@ journey("phone: a skill's note lists the notes that link to it under Linked from
   await page.locator(".phone-app").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first()).catch(() => {});
   await tap(page, page.locator(".phone-full .phone-back").first()).catch(() => {});
-  await phoneTab(page, "Skills");
-  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  // Found by Search, which Back from a source its note leads to is no way back to.
+  await tap(page, page.getByRole("button", { name: "Search" }));
+  const search = page.getByRole("dialog", { name: "Search" });
+  await search.locator("input").fill("Learning");
+  await tap(page, search.getByRole("option", { name: /^Learning/ }).first());
   const row = page.locator(".phone-skill-note .linked-from .backlink").filter({ hasText: AGENTS }).first();
   await row.waitFor({ timeout: 5000 }).catch(() => { throw new Error("the skill's note shows no Linked from row for the note that links to it"); });
   await tap(page, row);
   await page.locator(".reader.noting").waitFor({ timeout: 3000 });
   await page.locator(".mynotes").filter({ hasText: "Apply this in" }).waitFor();
+  await tap(page, page.locator(".phone-source .phone-back").first());
+  if (await page.locator(".phone-source").count()) await tap(page, page.locator(".phone-source .phone-back").first());
+  await until("Back is on the skill's page, with no search over it", async () => (await page.locator(".phone-skill").count()) === 1 && (await page.locator(".phone-source").count()) === 0 && (await search.count()) === 0, 3000);
 }, "phone");
 
 journey("phone: a part's notes sit under one shut Notes row a finger can hit; a tap on a mark shows its note where he reads (D386)", async (page) => {
@@ -1182,6 +1188,12 @@ journey("phone: the bin on a highlight that has a note asks first, and a shake b
   const sure = page.locator(".popup").getByRole("button", { name: "Remove it and its note" });
   await sure.waitFor();
   if (!(await field.count())) throw new Error("one tap on the bin removed a highlight that has a note");
+  // Closed without it, it asks anew: it stood armed at the next opening (month rehearsal 5, food M36).
+  await page.touchscreen.tap(195, 120);
+  await page.locator(".popup").waitFor({ state: "detached" });
+  await open();
+  await tap(page, page.locator(".popup").getByRole("button", { name: "Remove highlight" }));
+  await sure.waitFor();
   await tap(page, sure);
   await page.locator(".popup").waitFor({ state: "detached" });
   if (await page.locator(".toast").filter({ hasText: "removed" }).count()) throw new Error("a removal that worked raised a toast on the iPhone");

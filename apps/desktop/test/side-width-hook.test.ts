@@ -4,11 +4,13 @@ import { Window } from "happy-dom";
 // useSideWidth headless: the width he chose survives a window that shrinks and grows again, and a stored
 // width outside the bounds is clamped.
 const w = new Window({ width: 1280, height: 800 });
-for (const k of ["window", "document", "HTMLElement", "Node", "MutationObserver", "getComputedStyle", "navigator", "localStorage"] as const) {
+const g = globalThis as Record<string, unknown>;
+function lend(k: string) {
   const v = (w as unknown as Record<string, unknown>)[k];
-  (globalThis as Record<string, unknown>)[k] = typeof v === "function" && /^[a-z]/.test(k) ? (v as (...a: unknown[]) => unknown).bind(w) : v;
+  g[k] = typeof v === "function" && /^[a-z]/.test(k) ? (v as (...a: unknown[]) => unknown).bind(w) : v;
 }
-(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+for (const k of ["window", "document", "HTMLElement", "Node", "MutationObserver", "getComputedStyle", "navigator", "localStorage"] as const) lend(k);
+g.IS_REACT_ACT_ENVIRONMENT = true;
 
 const React = await import("react");
 const { act } = React;
@@ -70,4 +72,26 @@ test("a wider sidebar takes its extra room from a right-hand panel's max", async
   await act(async () => setSidebarShown(0));
   expect(note.width()).toBe(652);
   await note.unmount();
+});
+
+// Collected opened scrolled to where the note had been left: both tabs were one scrolling box (month rehearsal, speaker M19).
+test("Collected opens at its top, however far the source note was scrolled", async () => {
+  // Given back after: the note editor's own tests share this process, and wait on the real ones.
+  const more = ["requestAnimationFrame", "cancelAnimationFrame", "addEventListener", "removeEventListener", "ResizeObserver"];
+  const real = more.map((k) => g[k]);
+  more.forEach(lend);
+  const [{ SidePanel }, { HintProvider }] = await Promise.all([import("../src/Notes"), import("../src/Hint")]);
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at as unknown as Element);
+  const show = (tab: "note" | "questions") =>
+    act(async () => root.render(React.createElement(HintProvider, null, React.createElement(SidePanel, { tab, onTab: () => {}, children: tab } as unknown as Parameters<typeof SidePanel>[0]))));
+  const pane = () => at.querySelector<HTMLElement>(".mynotes-text")!;
+  await show("note");
+  pane().scrollTop = 1296;
+  await show("questions");
+  expect(pane().textContent).toBe("questions");
+  expect(pane().scrollTop).toBe(0);
+  await act(async () => root.unmount());
+  more.forEach((k, n) => (g[k] = real[n]));
 });

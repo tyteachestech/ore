@@ -115,6 +115,8 @@ export function askMole(id: string, then?: () => void) {
 }
 /** What he just said back, by try, until the library's own copy is read (the last use's line). */
 const moleSaid = new Map<string, string>();
+/** Uses (their try, and when) whose missing line was asked for as the try's page opened. */
+const owed = new Set<string>();
 
 /** Writes a use of a try: how it went, and whether it is his now or stays in the works. With its way back. */
 export const writeUse = (t: Pick<Try, "id">, text: string, mine: boolean) => ({
@@ -650,6 +652,14 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
   const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: planOf(t) || undefined, reflection: t.reflection, when: t.when, line: t.line }] : [])];
   const moleThinks = useThinking(t.id);
   const lineOf = (u: (typeof rounds)[number], i: number) => u.line?.text ?? (i === rounds.length - 1 && u.reflection && !moleThinks ? moleSaid.get(t.id) : undefined);
+  // Written up on the iPhone, whose AI asks for no line (D324), or its ask failed: the Mac asks as he opens it, once a run.
+  const last = rounds.at(-1);
+  const use = `${t.id} ${last?.ts}`;
+  useEffect(() => {
+    if (!last?.reflection || last.line || moleThinks || owed.has(use)) return;
+    owed.add(use);
+    askMole(t.id);
+  }, [use]);
   // He nods as a line lands while this page is open; the ones already there stand still.
   const thought = useRef(false);
   thought.current ||= moleThinks;

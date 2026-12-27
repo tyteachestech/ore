@@ -5,7 +5,7 @@ import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { locate } from "../anchoring.ts";
-import { eachMarker, markerNumbers } from "../markers.ts";
+import { eachMarker, inProse, markerNumbers } from "../markers.ts";
 import { AiStamp, findItem, listItems, wordCount, type Item } from "../items.ts";
 import { readAnnotations } from "../annotations.ts";
 import { blankProblem, cardTextProblem, ContentType, hideBlanks, listCards, writeNewCard, type Card } from "../cards.ts";
@@ -521,6 +521,10 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
           if (!page) return `${c.passage} is not a page your web search returned (it returned ${returned}): cite one of those, or a passage`;
           if (!mend(c, pageWords(page))) return `the quote "${c.quote}" is not in what the web search returned for ${page.url}: copy its exact words`;
         }
+        // A claim written as a link to its citation ("[the words][1]") is its words with the marker after them.
+        const unlink = (text: string) => inProse(text, (prose) => prose.replace(/(?<![\p{L}\p{N}_\]])\[([^[\]\n]*\p{L}[^[\]\n]*)\](?=\[\d+\])/gu, "$1 "));
+        d.reply = unlink(d.reply);
+        d.steps = d.steps.map(unlink);
         const keep = d.citations.map((c) => isWebUrl(c.passage) || mend(c, byId.get(c.passage)?.text));
         if (keep.includes(false)) {
           repaired.dropped += keep.filter((k) => !k).length;
