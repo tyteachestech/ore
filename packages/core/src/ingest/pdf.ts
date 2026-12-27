@@ -105,6 +105,21 @@ const visible = (s: string) => s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u00
 const TEX_SYMBOLS = "−·×∗÷⋄±∓⊕⊖⊗⊘⊙○∘•≍≡⊆⊇≤≥≼≽∼≈⊂⊃≪≫≺≻";
 const TEX_ITALIC = "\ufffdΔΘΛΞΠΣΥΦΨΩαβγδϵζηθικλμνξπρστυϕχ";
 
+/** Cambria Math's glyphs that no character names, by their number in the font: where a PDF made from Word gives only that,
+ *  it reads as the character of the same number, "(1 − α)" as "ሺ1 െ 𝛼ሻ" (arXiv 1907.00345). A run of glyphs each. */
+const CAMBRIA: [from: number, names: string][] = [
+  [0x5ec, "∫"], [0x723, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"], [0x7d9, "αβγδεζηθικλμνξοπρσςτυφχψω"],
+  [0xb34, "0123456789+−="], [0xbba, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"], [0xc08, "αβγδεζηθικλμνξοπρσςτυφχψω"],
+  [0xd24, "\u0305\u0305"], [0xd45, "+−±×·"], [0xd4c, "=≠≈<>≤≥"], [0xd5b, "{{{{}}}}[[[[]]]](((())))"], [0xda5, "√√√√√"], [0xdb1, "∫"],
+  [0xdcd, "∑"], [0xdd1, "∏"], [0xddc, "\u0302\u0302"], [0xde0, "\u0302\u0302\u0302"], [0xde8, "\u0303\u0303"], [0x1236, "\u0307"], [0x123a, "(){}[]()[]{}()[]{}()[]{}"],
+];
+/** The Symbol font's letters from U+F020 and signs from U+F0A1, which Word gives by its private numbers: "τ" is an empty box. */
+const SYMBOL: [from: number, names: string][] = [
+  [0xf020, " !∀#∃%&∋()∗+,−./0123456789:;<=>?≅ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ[∴]⊥_‾αβχδεφγηιϕκλμνοπθρστυϖωξψζ{|}∼"],
+  [0xf0a1, "ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…│─↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓◊⟨®©™∑"], [0xf0f1, "⟩∫"],
+];
+const named = (c: string, runs: [number, string][]) => runs.flatMap(([from, names]) => names[c.charCodeAt(0) - from] ?? [])[0];
+
 /** A page as it is shown: its box, and where a place in the file is on it. Slides are often stored on their side. */
 function upright(page: PDFPageProxy): { view: number[]; place: (at: number[]) => number[] } {
   if (!page.rotate) return { view: page.view, place: (at) => at };
@@ -125,10 +140,11 @@ function toItem(it: TextItem, font: (name: string) => string, place: (at: number
   // A letter TeX's fonts leave unnamed is marked as one, so "TD(λ)" with its λ lost never reads as "TD()".
   const tex = name.replace(/^[A-Z]{6}\+/, "");
   const symbols = /^(?:cmsy|txsy)|cm_maths_symbols/i.test(tex) ? TEX_SYMBOLS : /^cmmi/i.test(tex) ? TEX_ITALIC : /^cm(?:r|bx|ti)\d/i.test(tex) ? "" : undefined;
-  const raw = symbols === undefined ? it.str : it.str.replace(/[\0-\x08\x0b-\x1f]/g, (c) => symbols[c.charCodeAt(0)] || "\ufffd");
+  const word = /^cambria/i.test(tex) ? it.str.replace(/[\u0590-\u137f]/g, (c) => named(c, CAMBRIA) ?? "\ufffd") : /^symbol/i.test(tex) ? it.str.replace(/[\uf020-\uf0ff]/g, (c) => named(c, SYMBOL) ?? c) : it.str;
+  const raw = symbols === undefined ? word : it.str.replace(/[\0-\x08\x0b-\x1f]/g, (c) => symbols[c.charCodeAt(0)] || "\ufffd");
   // Wingdings draws a list's squares, arrows and ticks on letters: "§" there is a bullet, not a section sign.
   const str = /wingdings/i.test(name) && /^[§Øünqvlþ\uF06C\uF06E\uF071\uF075-\uF077\uF095-\uF0A2]$/.test(raw) ? "•" : visible(raw).replace(/[\uFB50-\uFDFF\uFE70-\uFEFE]+/g, (s) => s.normalize("NFKC"));
-  return { str, letters: it.str.trim().length, x, y, end: x + (it.width ?? 0) * (a < 0 ? -1 : 1), size, eol: it.hasEOL, font: name, ...faceOf(name) };
+  return { str, letters: it.str.trim().length, x, y, end: x + (it.width ?? 0) * (a < 0 ? -1 : 1), size, eol: it.hasEOL, font: name, ...(word !== it.str || /[\u{1d400}-\u{1d7ff}]/u.test(it.str) ? { math: true } : faceOf(name)) };
 }
 
 /** Math fonts set every variable in italic: that is notation, not emphasis. */
@@ -160,8 +176,9 @@ const plain = (s: string) => s.replace(/\uE010[^\uE011]*\uE011/g, "").replace(/[
 /** A paragraph's runs as Markdown: one run across a line break or a hyphen stays one. */
 function emphasis(s: string): string {
   return s
-    // A * printed inside a word ("F*ck") is the word's own: bare, it ended the italics around it. Code and formulas keep theirs.
-    .replace(new RegExp(`${C}[^${C_}]*${C_}|\\$(?!\\s)[^$]*(?<!\\s)\\$(?!\\d)|(?<=\\p{L})\\*+(?=\\p{L})`, "gu"), (m) => (m[0] === "*" ? m.replaceAll("*", "\\*") : m))
+    // A * printed inside a word ("F*ck") is the word's own: bare, it ended the italics around it. Two "~" ("y~N(0, 1), x~N(0, 2)")
+    // struck out what is between them. Code and formulas keep theirs, a web address its "/~name".
+    .replace(new RegExp(`${C}[^${C_}]*${C_}|\\$(?!\\s)[^$]*(?<!\\s)\\$(?!\\d)|(?<=\\p{L})\\*+(?=\\p{L})|(?<!/)(?:~(?=.*~)|(?<=~.*)~)`, "gu"), (m) => (/^[*~]/.test(m) ? m.replace(/./g, "\\$&") : m))
     .replace(new RegExp(`${C_}(\\s*)${C}`, "g"), "$1")
     .replace(/[\uE004\uE005]/g, "`")
     .replace(new RegExp(`${I_}${B_}(\\s*)${B}${I}`, "g"), "$1")
@@ -257,7 +274,7 @@ function pageLines(items: Item[], deck = false): Line[] {
   let last: Item | undefined;
   /** Where the line's last full-size text stands: a formula may start on a fraction's foot, over which a lowered 2 is not raised. */
   let base = 0;
-  for (const it of items) {
+  for (const [n, it] of items.entries()) {
     if (cur && last?.size && it.size && it.str.trim()) {
       const step = Math.abs(it.y - last.y);
       const box = deck && !it.math && !last.math && it.x > cur.end + it.size * 2 && (step > 0.5 || Math.abs(it.size - last.size) > 0.5 || it.mono !== last.mono);
@@ -298,7 +315,9 @@ function pageLines(items: Item[], deck = false): Line[] {
     }
     if (cur) cur.text += styled(it);
     if (cur?.code) cur.code.raw += it.str;
-    if (it.eol && cur) {
+    // A power drawn over the letter's own index ends no line, though the file steps back for it.
+    const next = items[n + 1];
+    if (it.eol && cur && !(it.math && next?.math && next.y > it.y && next.y - it.y < cur.size)) {
       lines.push(cur);
       cur = null;
     }
@@ -600,6 +619,8 @@ interface Para {
   note: boolean;
   aside?: boolean;
   jump?: boolean;
+  /** Where it stands on its page: from its first line to its last. */
+  box?: Box;
 }
 
 /** A term in bold that opens its paragraph: "**Concept map**—", "**Note:**". */
@@ -612,9 +633,10 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
   /** The open paragraph is a footnote: a sentence running onto the next page joins the one above them. */
   let inNote = false;
   let aside = false, jump = false;
+  let box: Box | undefined;
   const push = () => {
     // A sentence that starts with "#" or ">" (a comment or a prompt quoted in the text) is still a sentence, a list's item too (">100 days").
-    if (para) out.push({ text: para.replace(/^( *(?:- |\(?\w{1,3}[.)] )?[\uE000-\uE003]*)(#{1,6}\s|>)/gm, "$1\\$2"), note: inNote, aside, jump });
+    if (para) out.push({ text: para.replace(/^( *(?:- |\(?\w{1,3}[.)] )?[\uE000-\uE003]*)(#{1,6}\s|>)/gm, "$1\\$2"), note: inNote, aside, jump, box });
     para = "";
     inNote = false;
   };
@@ -725,9 +747,10 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
     if (bullet) list = [l.x];
     // The lines under a number set flush with it are its own too.
     if (bullet) item = number && !(after && after.x > l.x + 4) ? null : l.x + 4;
-    if (!para) [inNote, start, aside, jump] = [note, l.x, !!body && Math.abs(l.size - body) > body * 0.1, i === 0 || gap < 0 || gap > typical * 4];
+    if (!para) [inNote, start, aside, jump, box] = [note, l.x, !!body && Math.abs(l.size - body) > body * 0.1, i === 0 || gap < 0 || gap > typical * 4, { l: l.x, r: l.end, t: l.y + l.size, b: l.y }];
     else if (Math.abs(l.x - start) <= 2 && Math.abs(before!.x - start) <= 2 && !entry(before!)) start = -1; // a sentence going on at the margin: prose
     para = para ? join(para, text, words) : text;
+    box = { l: Math.min(box!.l, l.x), r: Math.max(box!.r, l.end), t: box!.t, b: l.y };
   });
   push();
   return out;
@@ -993,6 +1016,31 @@ function drawnLabels(page: Para[], pictures = false, scan = false): Para[] {
       out.push({ text: "[a table in a scan: its numbers may be misread. It is in the original]", note: false, aside: true }, ...run);
       i = end - 1;
     } else out.push(page[i]!);
+  }
+  return out;
+}
+
+/** The page's figures among its text: each over its caption, or under one printed over it; one with no caption by it
+ *  comes after the text. A page's figures all came last, so each stood over the next page's caption (month 4). */
+function withFigures(page: Para[], figures: (Para & { box: Box })[]): Para[] {
+  const out = [...page];
+  const near = (a: Box, b: Box) => a.l < b.r && b.l < a.r && Math.max(a.b - b.t, b.b - a.t) < 40;
+  const by = new Map<Para, Para>();
+  for (const f of figures) {
+    const all = page.filter((p) => p.box && CAPTION.test(plain(p.text)) && near(f.box, p.box));
+    const c = all.find((p) => p.box!.t < f.box.b + 10) ?? all[0];
+    if (c) by.set(f, c);
+  }
+  // A panel over another is that one's figure too.
+  for (const f of [...figures].reverse()) {
+    const next = by.has(f) ? undefined : figures.find((g) => by.has(g) && near(f.box, g.box));
+    if (next) by.set(f, by.get(next)!);
+  }
+  for (const f of figures) {
+    const c = by.get(f);
+    if (!c) out.push(f);
+    else if (f.box.b > c.box!.b) out.splice(out.indexOf(c), 0, f);
+    else out.splice(out.findLastIndex((p) => p === c || by.get(p) === c) + 1, 0, f);
   }
   return out;
 }
@@ -1451,7 +1499,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   const items: Item[][] = [];
   /** How many pages are wider than tall. */
   let wide = 0;
-  const figures: Asset[][] = [];
+  const figures: (Asset & { box: Box })[][] = [];
   const pageImages: boolean[] = [];
   const fields: string[][] = [];
   const seen = new Map<string, number>();
@@ -1463,7 +1511,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     const shown = upright(page);
     if (shown.view[2]! - shown.view[0]! > shown.view[3]! - shown.view[1]!) wide++;
     const read = await pageFigures(page, shown).catch(() => ({ figures: [], pageImage: false, unseen: new Set<string>(), unnamed: new Map<string, string>() }));
-    const figs = read.figures.map((f) => png(f.width, f.height, f.rgba)).map((d) => ({ name: assetName(d, "png"), data: d }));
+    const figs = read.figures.map((f) => ({ data: png(f.width, f.height, f.rgba), box: f.box })).map((f) => ({ name: assetName(f.data, "png"), ...f }));
     pageImages.push(read.pageImage);
     const font = (id: string) => {
       try {
@@ -1579,7 +1627,8 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   paras.forEach((page, i) => (paras[i] = drawnLabels(page, kept[i]!.length > 0, scans)));
   const shown = new Set(assets.map((a) => a.name));
   const notes = footnotes(paras);
-  const pages = paras.map((p, i) => [...p.map((x) => (isBlock(x.text) ? blocks[Number(x.text.slice(1, -1))]! : notes(x.text, i))), ...kept[i]!.map((a) => (shown.has(a.name) ? `![](assets/${a.name})` : PAST_FIGURES)), ...fields[i]!].join("\n\n"));
+  const image = (a: Asset & { box: Box }) => ({ text: `${BLOCK}${blocks.push(shown.has(a.name) ? `![](assets/${a.name})` : PAST_FIGURES) - 1}${BLOCK_}`, note: false, box: a.box });
+  const pages = paras.map((p, i) => [...withFigures(p, kept[i]!.map(image)).map((x) => (isBlock(x.text) ? blocks[Number(x.text.slice(1, -1))]! : notes(x.text, i))), ...fields[i]!].join("\n\n"));
   const text = pages.join("\n\n");
   // Letters and numbers only: a font pdf.js can't map leaves its punctuation, which is no text to read.
   // The form's answers aren't the page's own text: a scanned form is still a scan (code review).

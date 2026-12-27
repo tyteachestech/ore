@@ -2,7 +2,7 @@ import { zlibSync } from "fflate";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { PDFPageProxy } from "pdfjs-dist/types/src/display/api";
 
-// A PDF's figures (D122): the pictures its pages draw, saved as PNGs and shown after the page's text.
+// A PDF's figures (D122): the pictures its pages draw, saved as PNGs and shown by their captions, or after the page's text.
 // Pictures that touch are one figure (a diagram built of tiles, a grid of photos), drawn together.
 // Left out: icons and bullets (under 40 pt, unless strips of one picture), a page's own scan behind its text,
 // and anything on three or more pages (a logo, a header band). Figures drawn as vector paths (most
@@ -186,7 +186,7 @@ function draw(group: Placed[]) {
       }
     }
   }
-  return { width: W, height: H, rgba };
+  return { width: W, height: H, rgba, box: { l: x0, b: y1 - h, r: x0 + w, t: y1 } };
 }
 
 const CRC = new Uint32Array(256).map((_, n) => {

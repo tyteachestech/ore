@@ -1952,23 +1952,27 @@ describe("import coverage: junk is refused with the next step", () => {
 
 /** One line of a drawn PDF: its size, its words, and how far it starts below the line before (a line's step unless
  *  given), from what x, in which font. */
-type Drawn = [size: number, words: string, at?: { down?: number; x?: number; font?: "Helvetica" | "Helvetica-Bold" | "Wingdings" | "CMSY10" | "CMMI10" | "Times-Roman" | "Wingdings-Regular" | "Courier" | "Unnamed" }];
+type Drawn = [size: number, words: string, at?: { down?: number; x?: number; font?: "Helvetica" | "Helvetica-Bold" | "Wingdings" | "CMSY10" | "CMMI10" | "Times-Roman" | "Wingdings-Regular" | "Courier" | "Unnamed" | "Cambria" | "SymbolMT"; picture?: [number, number] }];
+const CAMBRIA: [string, string][] = [["(", "123A"], [")", "123B"], ["=", "0D4C"], ["-", "0D46"], ["+", "0D45"], ["<", "0D4F"], ["2", "0B36"], ["i", "0BDC"], ["#", "137E"]];
 /** A PDF of these lines, a list for each page, from the top down. A `down` of 0 is on the line before. `outline`: each
- *  page's entry in its bookmarks, or any page's (counted from 1). `sideways`: stored on their side and shown upright. */
+ *  page's entry in its bookmarks, or any page's (counted from 1). `sideways`: stored on their side and shown upright.
+ *  `picture`: one of this width and height in the words' place, its foot on their line. */
 function drawn(pages: Drawn[][], info: Record<string, string> = {}, outline: (string | [string, number])[] = [], sideways = false): Uint8Array {
-  const fonts = ["Helvetica", "Helvetica-Bold", "Wingdings", "CMSY10", "CMMI10", "Times-Roman", "Wingdings-Regular", "Courier", "Unnamed"];
-  const own = (f: string) => ["CMSY10", "CMMI10", "Wingdings-Regular", "Unnamed"].includes(f);
-  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + fonts.length + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`, ...fonts.map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} ${own(f) ? `/ToUnicode ${3 + fonts.length + pages.length * 2 + (f.startsWith("W") ? 1 : 0)} 0 R` : "/Encoding /WinAnsiEncoding"} >>`)];
+  const fonts = ["Helvetica", "Helvetica-Bold", "Wingdings", "CMSY10", "CMMI10", "Times-Roman", "Wingdings-Regular", "Courier", "Unnamed", "Cambria", "SymbolMT"];
+  const own = (f: string) => ["CMSY10", "CMMI10", "Wingdings-Regular", "Unnamed", "Cambria", "SymbolMT"].includes(f);
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + fonts.length + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`, ...fonts.map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} ${own(f) ? `/ToUnicode ${3 + fonts.length + pages.length * 2 + (/^[WS]/.test(f) ? 1 : f === "Cambria" ? 2 : 0)} 0 R` : "/Encoding /WinAnsiEncoding"} >>`)];
   for (const lines of pages) {
     let y = 740;
-    const text = (sideways ? "0 1 -1 0 792 0 cm\n" : "") + lines.map(([size, words, { down = size * 1.2, x = 72, font = "Helvetica" } = {}]) => `BT /F${fonts.indexOf(font) + 1} ${size} Tf ${x} ${(y -= down)} Td (${words.replace(/[()\\]/g, "\\$&").replace(/[^ -~]/g, (c) => `\\${c.charCodeAt(0).toString(8).padStart(3, "0")}`)}) Tj ET`).join("\n");
+    const text = (sideways ? "0 1 -1 0 792 0 cm\n" : "") + lines.map(([size, words, { down = size * 1.2, x = 72, font = "Helvetica", picture } = {}]) => picture ? `q ${picture[0]} 0 0 ${picture[1]} ${x} ${(y -= down)} cm BI /W 1 /H 1 /CS /G /BPC 8 ID ${words[0]} EI Q` : `BT /F${fonts.indexOf(font) + 1} ${size} Tf ${x} ${(y -= down)} Td (${words.replace(/[()\\]/g, "\\$&").replace(/[^ -~]/g, (c) => `\\${c.charCodeAt(0).toString(8).padStart(3, "0")}`)}) Tj ET`).join("\n");
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${sideways ? "792 612] /Rotate 90" : "612 792]"} /Resources << /Font << ${fonts.map((_, i) => `/F${i + 1} ${i + 3} 0 R`).join(" ")} >> >> /Contents ${objects.length + 2} 0 R >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
   }
   // TeX's symbol fonts, as its older PDFs name their minus sign (character 0), and a letter their own table can't name ("0" here).
   const cmap = "/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <00> <FF> <0000> endbfrange 1 beginbfchar <30> <0000> endbfchar endcmap end";
   // Word's bullets, as private-use letters: "l" is U+F06C.
   const marks = "/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <00> <FF> <F000> endbfrange endcmap end";
-  for (const table of [cmap, marks]) objects.push(`<< /Length ${table.length} >>\nstream\n${table}\nendstream`);
+  // Word's formula font, whose signs and small letters read as the characters of their glyphs' numbers.
+  const glyphs = `/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <00> <FF> <0000> endbfrange ${CAMBRIA.length} beginbfchar ${CAMBRIA.map(([c, glyph]) => `<${c.charCodeAt(0).toString(16)}> <${glyph}>`).join(" ")} endbfchar endcmap end`;
+  for (const table of [cmap, marks, glyphs]) objects.push(`<< /Length ${table.length} >>\nstream\n${table}\nendstream`);
   if (outline.length) {
     const top = objects.length + 1;
     objects[0] = `<< /Type /Catalog /Pages 2 0 R /Outlines ${top} 0 R >>`;
@@ -2311,6 +2315,26 @@ describe("import coverage: files", () => {
     const reference = await pdfToDoc(paper([[10, "By Ines Okafor"]], { Title: "What a tide table leaves out, by Ines Okafor; Harbour Quarterly Vol. 36, No. 1, Spring 2012, HQ " }));
     expect([reference.title, reference.author]).toEqual(["What a tide table leaves out", "Ines Okafor"]);
     expect((await pdfToDoc(paper([], { Title: "Harbours, by land and by sea" }))).title).toBe("Harbours, by land and by sea");
+  });
+
+  // Month rehearsal, a clinician: Frontiers prints a figure over its caption at a page's top, and every one of them came in
+  // after its page's text, right over the caption of the next.
+  test("PDF: a figure stands by its own caption, wherever its page draws it, and one with none after the text", async () => {
+    const page = (n: number, more: Drawn[] = []): Drawn[] => [[10, String(n), { picture: [300, 200], down: 230 }], [8, `FIGURE ${n} ${["Boats counted at dusk.", "Nights with no wind."][n - 1]}`, { down: 14 }], [10, DUSK, { down: 30 }], ...dusk(5), ...more];
+    // Its panels drawn one over the other, a caption printed over its picture, and a photo of nothing named.
+    const panels = ["a", "b"].map((c): Drawn => [10, c, { picture: [300, 80], down: 100 }]);
+    const { body } = await pdfToDoc(drawn([page(1), page(2, [[10, "p", { picture: [90, 90], down: 200 }]]), [...panels, [8, "Figure 3. Two panels, one count.", { down: 14 }], [10, DUSK, { down: 30 }], ...dusk(5)], [...dusk(6), [8, "Figure 4. The board by the door.", { down: 24 }], [10, "d", { picture: [300, 150], down: 160 }], [10, DUSK, { down: 60 }], ...dusk(5)]]));
+    const order = body.split("\n\n").flatMap((p) => p.match(/^(?:<!-- page|!\[\]|F\w+ \d|The keeper)/i)?.[0] ?? []);
+    expect(order).toEqual(["<!-- page", "![]", "FIGURE 1", "The keeper", "<!-- page", "![]", "FIGURE 2", "The keeper", "![]", "<!-- page", "![]", "![]", "Figure 3", "The keeper", "<!-- page", "The keeper", "Figure 4", "![]", "The keeper"]);
+  });
+
+  // Month rehearsal, a clinician: a paper written in Word had "=" as "ൌ", "(" as "ሺ" and σ² as "𝜎ଶ" on every page.
+  test("PDF: Word's formula font reads as its signs and letters, not as Indian script, and its powers stay on their line", async () => {
+    const cambria = (words: string, x: number, size = 10, down = 0): Drawn => [size, words, { x, down, font: "Cambria" }];
+    const { body } = await pdfToDoc(drawn([[...dusk(3), [10, "The boats are drawn as", { down: 40 }], cambria("y", 190), cambria("i", 195, 7, 2), cambria("~N(m, s", 198, 10, -2), cambria("2", 227, 7, -4), cambria("),", 231, 10, 4), [10, "the nights as", { x: 250, down: 0 }], cambria("x~N(0, 1)", 320),
+      [10, "The gap is", { down: 24 }], cambria("(1 - a) = 0 + b < #", 130), [10, "and the spread is", { x: 230, down: 0 }], [10, "t", { x: 320, down: 0, font: "SymbolMT" }], ...dusk(3)]]));
+    expect(body).toMatch(/drawn as ?yi ?\\~N\(m, s²\), ?the nights as ?x\\~N\(0, 1\)/);
+    expect(body).toMatch(/The gap is ?\(1 − a\) = 0 \+ b < \ufffd ?and the spread is ?τ/);
   });
 
   // Real-use month: a paper's page began with its reviewers, out of the margin, before its title.
@@ -6060,11 +6084,11 @@ describe("import coverage: figures and slide pictures", () => {
     expect(readFileSync(join(item.dir, again!.path))).toEqual(readFileSync(figure));
   });
 
-  test("PDF: figures after their page's text; touching panels are one, logos and icons left out", async () => {
+  test("PDF: figures over their captions; touching panels are one, logos and icons left out", async () => {
     const item = await addSource(await tempLibrary(), file("figures.pdf"));
     const pages = item.body.split(/<!-- page \d+ -->/).slice(1);
     expect(pages.map((p) => images(p).length)).toEqual([1, 1, 0]);
-    expect(pages[0]).toMatch(/Figure 1: Recall falls fast without review\.\n\n!\[\]\(assets\/[0-9a-f]{16}\.png\)/);
+    expect(pages[0]).toMatch(/!\[\]\(assets\/[0-9a-f]{16}\.png\)\n\nFigure 1: Recall falls fast without review\./);
     const two = readFileSync(join(item.dir, images(pages[1]!)[0]!.path));
     expect(two.subarray(1, 4).toString()).toBe("PNG");
     expect(two.readUInt32BE(16) / two.readUInt32BE(20)).toBeCloseTo(2, 1); // the two square panels side by side
