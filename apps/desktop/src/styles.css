@@ -5065,7 +5065,7 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 :root:not(.phone) :is(.review, .main > :is(.home, .skill-page, .list, .reader)) { transition: opacity var(--t-2) var(--ease-out); }
 @starting-style { :root:not([data-keys], .phone) :is(.review, .main > :is(.home, .skill-page, .list, .reader)) { opacity: 0.3; } }
 /* A source's title carries from its row to the page (carry.ts), and the rest comes in around it. */
-@starting-style { :root[data-carry] .main > .reader { opacity: 1; } }
+@starting-style { :root:not([data-keys])[data-carry] .main > .reader { opacity: 1; } }
 :root[data-carry] :is(.reader > :not(.reader-pane), .reader-pane > :not(.reader-scroll), .page > :not(header), .page > header > :not(h1)) { animation: carry-rest var(--t-4) var(--ease-out) backwards; }
 @keyframes carry-rest { from { opacity: 0; } }
 :root:not(.phone), :root:not(.phone) :is(body, .sidebar), :root:not(.phone) .sidebar::before { transition: background-color var(--t-4) var(--ease-out); }

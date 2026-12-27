@@ -31,7 +31,8 @@ describe("highlight intent colours", () => {
       pages++;
       expect(new Set(tints).size).toBe(4);
     }
-    expect(pages).toBe(2);
+    // The app in each theme, and the ink going onto each reading page.
+    expect(pages).toBe(4);
   });
 
   test("every intent has its highlight tint, popup switch and margin mark", () => {
