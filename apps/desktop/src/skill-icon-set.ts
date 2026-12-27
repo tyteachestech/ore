@@ -1,4 +1,4 @@
-// The skill icons (D157): a curated set of MingCute's solid icons, drawn as they come (D-new-solid-icons). Subjects a
+// The skill icons (D157): a curated set of MingCute's solid icons, drawn as they come (D466). Subjects a
 // skill is about, in the order the picker shows them unfiltered; the words after a name are what finds it: its synonyms and
 // the subjects someone studying it would type ("finance" finds the coin, "teacher" the blackboard), so a search never needs the icon's own name.
 // Add a subject here and look at it at 20px and 40px in the picker.

@@ -7,7 +7,7 @@ import { SKILL_ICON_SET, findSkillIcons } from "./skill-icon-set";
 import { load, pickWithArrows, save } from "./util";
 
 // A skill icon is "mc:<name>", one of the set in skill-icon-set.ts (D157): MingCute's solid drawing of it
-// (vite.config.ts, skillIcons; D-new-solid-icons), tinted with the skill colour (D36). The SVGs ship
+// (vite.config.ts, skillIcons; D466), tinted with the skill colour (D36). The SVGs ship
 // with the app, so the picker works offline. Anything else stored (an emoji from before D157, a hand edit) draws nothing.
 // A name the set lacks (an older set's, a hand edit) is one of those: its mask would load nothing and leave a hole (F441).
 const DRAWN = new Set(SKILL_ICON_SET.map(([name]) => name));

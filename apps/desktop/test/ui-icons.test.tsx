@@ -5,7 +5,7 @@ import { Arrow } from "../src/SideCursor";
 
 const all = Object.entries(icons).filter(([name]) => /^[A-Z]/.test(name)) as [string, icons.Icon][];
 
-// D409, D-new-solid-icons: every icon is one of MingCute's smooth drawings (line-icons.ts), none a grid of dots, all in one
+// D409, D466: every icon is one of MingCute's smooth drawings (line-icons.ts), none a grid of dots, all in one
 // frame, so any two line up. A name missing from line-icons.ts would draw an empty path.
 test("every icon draws smooth ink in the one frame", () => {
   expect(all.length).toBeGreaterThan(90);

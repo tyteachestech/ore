@@ -1,7 +1,7 @@
 import type { JSX, ReactNode, SVGProps } from "react";
 
 /* The app's icons, all MingCute's (Apache-2.0), drawn from line-icons.ts: line for a control, solid for what a thing is
-   (a highlight's type, a section, a radio channel; D-new-solid-icons). Line icons keep the names of the Phosphor icons
+   (a highlight's type, a section, a radio channel; D466). Line icons keep the names of the Phosphor icons
    they first replaced, so call sites keep theirs. A missing icon is a row in scripts/line-icons.ts. */
 type IconProps = Omit<SVGProps<SVGSVGElement>, "ref" | "children"> & { size?: number; weight?: string };
 export type Icon = (props: IconProps) => JSX.Element;
