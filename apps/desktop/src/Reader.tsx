@@ -980,6 +980,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The highlight whose bin he tapped once on the iPhone: one with a note asks first (D398). */
   const [sure, setSure] = useState<string | null>(null);
   const pickedId = popup?.id ?? null;
+  useEffect(() => setSure(null), [pickedId]);
   useEffect(() => {
     p.onPicked?.(pickedId ? annOf(pickedId)?.exact.replace(/\s+/g, " ").trim() || null : null);
     return () => p.onPicked?.(null);
