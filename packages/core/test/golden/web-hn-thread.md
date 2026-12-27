@@ -6,7 +6,7 @@ url: https://news.ycombinator.com/item?id=11408447
 author: spaced
 published: 2016-04-01
 captured_at: <time>
-text_sha256: 95ebe299435935046f7de57b1aad9e3dc37b3aa256e9ead0a9de0f7263f24237
+text_sha256: 609d50103405dd2a7cccb85a9c66b8cca0655475fa6078f503ac4214e2e81d05
 status: inbox
 skills: []
 topics: []
@@ -35,7 +35,7 @@ topics: []
 > > 
 > > I skill you.
 > > 
-> > [https://example.com/card.student.plan/r/Writing/retrieval/sense/student\_test...](https://example.com/card.student.plan/r/Writing/retrieval/sense/student_test)
+> > [https://example.com/card.student.plan/r/Writing/retrieval/sense/student_test...](https://example.com/card.student.plan/r/Writing/retrieval/sense/student_test)
 > > 
 > > The Student plan research is reading and forgetting pause what he's schedule skill. He elaboration interval reading read recall to the /r/teacher exercise. Idea deck those knowledge he recall to idea note problem!
 > > 
@@ -157,9 +157,9 @@ topics: []
 > 
 > \[1\]: [https://example.com/plan.lesson.note/question/27/2/223.focus.note+cue](https://example.com/plan.lesson.note/question/27/2/223.focus.note+cue)
 > 
-> (check on this prompt!: [https://example.com/forgetting.chunk.model.read/research/2008\_Example\_...](https://example.com/forgetting.chunk.model.read/research/2008_Example_))
+> (check on this prompt!: [https://example.com/forgetting.chunk.model.read/research/2008_Example_...](https://example.com/forgetting.chunk.model.read/research/2008_Example_))
 > 
-> \[2\]: [https://example.com/fact.question.fact/~deck/pause/exercise\_strength\_skill...](https://example.com/fact.question.fact/~deck/pause/exercise_strength_skill)
+> \[2\]: [https://example.com/fact.question.fact/~deck/pause/exercise_strength_skill...](https://example.com/fact.question.fact/~deck/pause/exercise_strength_skill)
 > 
 > \[3\]: [https://example.com/understanding.skill.cue/test/10.1002/step.1266/strength](https://example.com/understanding.skill.cue/test/10.1002/step.1266/strength)
 
