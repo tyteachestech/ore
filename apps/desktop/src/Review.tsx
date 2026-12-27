@@ -228,15 +228,16 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** When the answer showed: the same key again right after it is the confidence key pressed twice, not a rating.
    *  Another key is his rating, however fast (F1005: ⌘⌫ then 1 lost the 1). */
   const shownAnswerAt = useRef(0);
-  /** The second tap of a double tap, in the same place, lands on what the first put there: No idea where Good was showed
-   *  the next exercise's answer, and Done where Hard was closed the end screen. On the Mac, keys have their own guard
-   *  (`shownAnswerAt`). */
+  /** The second tap of a double tap or a double click, in the same place, lands on what the first put there: No idea
+   *  where Good was showed the next exercise's answer, and Done where Hard was closed the end screen. On the Mac the
+   *  click itself says it is a second one (`detail`); keys have their own guard (`shownAnswerAt`). */
   const swappedAt = useRef(-Infinity);
   const lastTap = useRef({ at: -Infinity, x: 0, y: 0 });
-  const oneTap = PHONE ? (e: React.MouseEvent) => {
+  const oneTap = (e: React.MouseEvent) => {
     const was = lastTap.current, now = (lastTap.current = { at: performance.now(), x: e.clientX, y: e.clientY });
-    if (now.at - was.at < 350 && swappedAt.current > was.at && Math.hypot(now.x - was.x, now.y - was.y) < 44) (e.preventDefault(), e.stopPropagation());
-  } : undefined;
+    const second = PHONE ? now.at - was.at < 350 && Math.hypot(now.x - was.x, now.y - was.y) < 44 : e.detail > 1;
+    if (second && swappedAt.current > was.at) (e.preventDefault(), e.stopPropagation());
+  };
   const lastKey = useRef("");
   const field = useRef<HTMLTextAreaElement>(null);
   const line = useRef<HTMLInputElement>(null);
