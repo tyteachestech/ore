@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { ownClock, atRest, doubleTap, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { ownClock, atRest, doubleTap, readerStill, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
 // F2059. The phone's commands share a runtime. Confirm
 // that a pending answer leaves the actual queue usable and the buttons reachable.
@@ -666,7 +666,7 @@ journey("phone: the reader's bars go as he scrolls down, stay away as he scrolls
     await until("the whole bar clears the bottom edge and the progress ring advances", async () =>
       await bar.evaluate((el) => el.getBoundingClientRect().top >= innerHeight) && Number(await remaining()) < start);
     await scroll(-200);
-    await Bun.sleep(400);
+    await readerStill(page);
     if (!(await hidden())) throw new Error("a scroll back up brought the bars over the text");
     // Tap a line already in view. pointAt scrolled a distant paragraph here immediately before the
     // tap, so the reader correctly treated it as a tap that stops scrolling (F748).

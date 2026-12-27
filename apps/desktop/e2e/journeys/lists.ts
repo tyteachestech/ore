@@ -1393,14 +1393,17 @@ journey("all sources: a search that matches nothing offers Clear the search, and
   await page.setViewportSize({ width: 1920, height: 900 });
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = page.locator("main .list .row").first();
+  // OnScreen replaces a lightweight row with its full controls after the list reads have
+  // finished. Measure both live elements in one layout pass, never a detached row handle.
+  await loaded(page, 20_000);
   await row.waitFor();
-  // The list's reads (ls, ls --archived) land after the first rows show and draw them anew: measured in between,
-  // the row was gone (null box, CI on #562).
-  await settled(page);
-  const box = (await row.boundingBox())!;
-  if (box.width > 1144) throw new Error(`a row is ${box.width}px wide on a 1920px window`);
-  const bar = (await page.locator("main .list-bar").boundingBox())!;
-  if (Math.abs(bar.x - (box.x + 12)) > 1) throw new Error(`the head starts at ${bar.x}, the rows' text column at ${box.x + 12}`);
+  const { x, width, barX } = await page.evaluate(() => {
+    const row = document.querySelector("main .list .row")!.getBoundingClientRect();
+    const bar = document.querySelector("main .list-bar")!.getBoundingClientRect();
+    return { x: row.x, width: row.width, barX: bar.x };
+  });
+  if (!width || width > 1144) throw new Error(`a row is ${width}px wide on a 1920px window`);
+  if (Math.abs(barX - (x + 12)) > 1) throw new Error(`the head starts at ${barX}, the rows' text column at ${x + 12}`);
   await page.keyboard.press("Meta+f");
   const search = page.getByRole("textbox", { name: "Search sources" });
   await until("⌘F puts the keys in the search", () => search.evaluate((el) => el === document.activeElement));

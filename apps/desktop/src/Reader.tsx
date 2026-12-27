@@ -2467,6 +2467,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const first = rects[0] ?? range.getBoundingClientRect();
     const box = page.getBoundingClientRect();
     const view = scrollRef.current ? band() : { top: 0, bottom: innerHeight };
+    if (PHONE) {
+      // The bars float over the scroller. A new Question field can push the next tap
+      // under Back, even when the popup still fits inside the scroller itself.
+      const bar = page.closest(".phone-source")?.querySelector(".phone-bar");
+      const tools = readerRef.current?.querySelector(".phone-tools");
+      if (bar) view.top = Math.max(view.top, bar.getBoundingClientRect().bottom);
+      if (tools) view.bottom = Math.min(view.bottom, tools.getBoundingClientRect().top);
+    }
     const height = popupRef.current?.offsetHeight ?? 80;
     const last = rects.at(-1) ?? first;
     const place = marginForHighlight(aim.up === false ? last : first, view, height);

@@ -1177,14 +1177,11 @@ export async function textFile(name: string, text: string) {
   return path;
 }
 
-/** A double tap on the iPhone reader's text. The Reader takes no tap within 150 ms of a scroll (a tap that stops a
- *  scroll is no tap), and a journey has just scrolled its paragraph into view, so this first waits, by the page's
- *  own clock, until the page has drawn and no scroll has come for 250 ms: a fixed wait counted here said nothing
- *  of when a busy page sent its scroll, and the first tap was thrown away (F856). Then both taps are sent at once,
- *  so the second never waits for the first's answer and the two stay inside the Reader's 350 ms. */
-export async function doubleTap(page: Page, x: number, y: number) {
+/** The iPhone reader ignores a tap within 150 ms of a scroll. A delay in the test doesn't
+ *  say when WebKit delivered that scroll (F856). Wait for the page itself to stop moving. */
+export async function readerStill(page: Page) {
   await page.evaluate(() => new Promise<void>((done) => {
-    // What the page saw of this double tap, for the failure's message: each scroll and touch, in ms from its start.
+    // What the page saw of the taps, for the failure's message: each scroll and touch, in ms from its start.
     const w = window as unknown as { __TAPS: string[]; __tapsOff?: () => void };
     w.__tapsOff?.();
     const t0 = performance.now();
@@ -1200,6 +1197,11 @@ export async function doubleTap(page: Page, x: number, y: number) {
     const frame = () => (performance.now() - last > 250 ? (seen.push(`still@${Math.round(performance.now() - t0)}`), done()) : requestAnimationFrame(frame));
     requestAnimationFrame(frame);
   }));
+}
+
+/** Send both taps together so the second never waits for the first's answer and stays inside 350 ms. */
+export async function doubleTap(page: Page, x: number, y: number) {
+  await readerStill(page);
   await Promise.all([page.touchscreen.tap(x, y), page.touchscreen.tap(x, y)]);
 }
 
@@ -1344,8 +1346,8 @@ export async function run() {
         // A page that has died says that, and is not waited for: its click only read "Timeout" (F2437).
         const calls = page && await Promise.race([Bun.sleep(5000).then(() => "the page stopped answering"), page.evaluate(() => {
           const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_LOG?: string[]; __TAPS?: string[]; __PRESSES?: string[] };
-          // A double tap's touches and the scrolls around them, in ms of the page's clock (`doubleTap`, F856).
-          return `ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}; last presses: ${JSON.stringify(w.__PRESSES ?? [])}${w.__TAPS ? `; last double tap: ${w.__TAPS.join(" ")}` : ""}`;
+          // Touches and the scrolls around them, in ms of the page's clock (`readerStill`, F856).
+          return `ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}; last presses: ${JSON.stringify(w.__PRESSES ?? [])}${w.__TAPS ? `; last taps: ${w.__TAPS.join(" ")}` : ""}`;
         }).catch((e: Error) => `the page is gone: ${e.message.split("\n")[0]}`)]);
         dead = !!calls?.startsWith("the page ");
         // The error's first two lines, then from Playwright's call log what it waited for and the end: what was

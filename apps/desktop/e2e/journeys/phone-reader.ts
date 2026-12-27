@@ -524,11 +524,21 @@ journey("phone: Question pressed on and off leaves the popup of a paragraph that
     await doubleTap(page, 180, 500);
     const popup = page.getByRole("dialog", { name: "Highlight" });
     await popup.waitFor();
+    const question = popup.getByRole("button", { name: /^Question/ });
     const tops: number[] = [];
     for (let n = 0; n < 4; n++) {
-      await page.waitForTimeout(400);
-      tops.push(Math.round((await popup.boundingBox())!.y));
-      await tap(page, popup.getByRole("button", { name: /^Question/ }));
+      await atRest(popup);
+      const top = await popup.evaluate((el) => {
+        const bar = el.closest(".phone-source")!.querySelector(".phone-bar")!.getBoundingClientRect();
+        const tools = el.closest(".reader")!.querySelector(".phone-tools")!.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        if (rect.bottom > tools.top + 1) throw new Error(`the popup ends at ${rect.bottom} behind the reading tools at ${tools.top}`);
+        if (rect.top < bar.bottom - 1) throw new Error(`the popup at ${rect.top} is under the bar ending at ${bar.bottom}`);
+        return Math.round(rect.top);
+      });
+      tops.push(top);
+      await tap(page, question);
+      await until("Question toggles without dismissing the popup", async () => await question.getAttribute("aria-pressed") === String(n % 2 === 0));
     }
     if (Math.max(...tops) - Math.min(...tops) > 60) throw new Error(`the popup's top as Question goes on and off: ${tops.join(", ")}`);
   });
