@@ -3944,7 +3944,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
   .phone :is(.phone-skill, .phone-skill-sheet) .strength-end { gap: 4px; font-size: 14px; }
   .phone :is(.phone-skill, .phone-skill-sheet) .strength-lv { margin-left: 4px; }
 }
-.phone :is(.phone-skill, .phone-skill-sheet) .skill-name-row .skill-importance { margin-left: auto; z-index: 1; /* its 44 pt of touch lies over the goal line's, which has the rest of its width */ }
+.phone :is(.phone-skill, .phone-skill-sheet) .skill-name-row .skill-importance { margin-left: auto; margin-right: 6px; /* keep the touch area clear of the scrollbar */ z-index: 1; /* its 44 pt of touch lies over the goal line's, which has the rest of its width */ }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-goal span { white-space: normal; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-col { padding-inline: 0; margin-inline: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) .phone-sources { padding: 0 6px; }

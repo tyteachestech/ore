@@ -332,6 +332,9 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
   const repeated = "Pulling information out of memory beats putting it back in.";
   await withParts(page, async () => {
     await openLearning(page);
+    // A note just long enough to scroll brings the scrollbar over the heading's right edge in Mac WebKit.
+    await page.locator(".phone-skill").evaluate((el) => el.scrollTop = 1);
+    await fits44(page, ".phone-skill .skill-importance", "Importance beside a scrolling note");
     const mark = page.getByRole("button", { name: "Recall Retrieval from memory" });
     await fits44(page, ".part-recall-mark", "Recall beside a heading");
     await tap(page, mark);
