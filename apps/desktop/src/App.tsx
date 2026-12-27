@@ -28,6 +28,7 @@ import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
 import { Radio } from "./Radio";
 import { PickBar } from "./PickBar";
 import { useGlide } from "./glide";
+import { lift } from "./carry";
 import { morph } from "./morph";
 import { FullText } from "./full-text";
 import { CHANNELS } from "./ambience-art";
@@ -458,6 +459,7 @@ export function App() {
   useEffect(() => keepInSync(() => (reload(), wakeScreens()), (text, kind) => notify(text, kind)), [notify, reload]);
 
   const openSource = useCallback((id: string, at?: string) => {
+    lift(id);
     // The same place asked for again (a citation or search match clicked twice) is a new jump: the Reader lands on a change.
     setJumpTo((was) => (at && was === at ? (requestAnimationFrame(() => setJumpTo(at)), undefined) : at));
     setCursor(id);
@@ -1100,6 +1102,8 @@ export function App() {
     if (v.openId && !(items ?? []).some((i) => i.id === v.openId)) return false;
     if (v.skill && !skills.some((s) => s.id === v.skill)) return false;
     if (by < 0 && v.place === "home" && !v.openId && !v.skill) comingBackHome();
+    if (openId && !v.openId) lift(openId, true);
+    else if (v.openId && v.openId !== openId) lift(v.openId);
     setJumpTo(undefined);
     setFinishing(false);
     setStatus(v.status);
@@ -2480,6 +2484,7 @@ export function App() {
             onOpenLink={openLink}
             onBack={() => {
               if (place === "home" && !skill) comingBackHome();
+              if (openId) lift(openId, true);
               setOpenId(null);
             }}
             // The Reader's changes are to the source it shows: its row alone is read again. Both whole lists, read

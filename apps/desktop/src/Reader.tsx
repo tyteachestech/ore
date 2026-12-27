@@ -1,4 +1,5 @@
 import { readerSource } from "./reader-source";
+import { land } from "./carry";
 import { sourceKeys, store as windowStore } from "./store";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
@@ -1706,6 +1707,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // (F962). The Mac only: the iPhone opens a source on a page of its own (Collected, a note)
   // that takes focus itself, and the text under it can't.
   const openingRef = useRef<HTMLDivElement>(null);
+  const titleRef = useCallback((el: HTMLElement | null) => land(p.id, el), [p.id]);
   useLayoutEffect(() => {
     if (!PHONE && (!document.activeElement || document.activeElement === document.body) && !document.querySelector('[aria-modal="true"]')) (doc && !error ? scrollRef.current : openingRef.current)?.focus({ preventScroll: true });
   }, [!doc, !!error]);
@@ -4382,7 +4384,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           <div className="page">
             {p.known && (
               <header className="doc-opening">
-                <h1>{p.known.title}</h1>
+                <h1 ref={titleRef}>{p.known.title}</h1>
                 {p.known.author && <div className="chips"><span className="byline"><span className="by">{p.known.author}</span></span></div>}
               </header>
             )}
@@ -4654,6 +4656,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 <h1
                   // By its own first letter, as each block of the text is: an Arabic or Hebrew title reads from the right.
                   dir="auto"
+                  ref={titleRef}
                   className={PHONE ? (wholeTitle ? "whole" : undefined) : "renamable"}
                   // On the phone a long title stops at four lines; a tap shows the rest, and another folds it.
                   onClick={() => (PHONE ? setWholeTitle((v) => !v) : getSelection()?.isCollapsed !== false && setRenaming(true))}
