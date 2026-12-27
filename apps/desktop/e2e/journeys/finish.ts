@@ -420,7 +420,7 @@ journey("finish: with the tutor open its first question has the room, and the he
   const tutor = page.locator("aside.tutor");
   await tutor.waitFor();
   await page.getByRole("button", { name: "Finish", exact: true }).click();
-  await page.getByText("Everything up to “2. Selectivity of memory”, in your own words.").waitFor();
+  await page.getByText("Everything up to where you stopped in “2. Selectivity of memory”, in your own words.").waitFor();
   await until("the tutor makes room", async () => (await tutor.count()) === 0, 3000);
   // What he highlighted further on, on the iPhone, he has read too: the drafting counts it so.
   const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "Stopped at a number")!;
@@ -428,7 +428,7 @@ journey("finish: with the tutor open its first question has the room, and the he
   await page.reload();
   await openSource(page, "Stopped at a number");
   await page.getByRole("button", { name: "Finish", exact: true }).click();
-  await page.getByText("Everything up to “Timing”, in your own words.").waitFor();
+  await page.getByText("Everything up to where you stopped in “Timing”, in your own words.").waitFor();
 });
 
 journey("finish: drafting that fails after Done stays in front of “Finished” until he acts on it", async (page) => {

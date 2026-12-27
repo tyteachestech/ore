@@ -3,6 +3,11 @@ import { flattenRuby, outsideCode } from "./check.ts";
 import { mathmlToTex } from "./mathml.ts";
 import { lineStart, passageText } from "../text-map.ts";
 
+// An address written out in the text is a link to the reader, just as it stands: "Jeffreys\_prior" led nowhere. On the
+// prototype, so Defuddle's own converter does it too.
+const escape = TurndownService.prototype.escape;
+TurndownService.prototype.escape = (text) => escape(text).replace(/https?:\/\/[^\s<>]+/g, (url) => url.replaceAll("\\_", "_"));
+
 // Plain HTML → Markdown (turndown, the converter Defuddle uses), without
 // Defuddle's article heuristics, which drop chapter headings and short chapters.
 export const td = new TurndownService({ headingStyle: "atx", bulletListMarker: "-", codeBlockStyle: "fenced", emDelimiter: "*" });
@@ -80,12 +85,12 @@ export function headingPlaces(page: Document, seen = new Map<string, number>()):
     return { head, slug: slugs.get(head)!, line: text?.closest("table, pre, h1, h2, h3, h4, h5, h6") ? undefined : text };
   };
 }
-/** A text's links to places in itself (`[words](#id)`), outside its code: each with the id `to` answers, or as its words. */
+/** A text's links to places in itself (`[words](#id)`), outside its code: each with the id or the address `to` answers, or as its words. */
 export const placeLinks = (body: string, to: (id: string) => string | undefined): string =>
   body.replace(/^[\s>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[\s>]*\1|`[^`\n]+`|(?<![!\\])\[((?:`[^`\n]*`|!\[[^\]\n]*\]\([^)\n]*\)|\\.|[^[\]\\\n`])+)\]\(#([^)\s]+)(?:\s+"(?:\\.|[^"\\])*")?\)/gm, (all, _, words: string | undefined, id: string) => {
     if (words === undefined) return all;
     const place = to(id);
-    return place ? `[${words}](#${place})` : words;
+    return place ? `[${words}](${/^https?:/.test(place) ? "" : "#"}${place})` : words;
   });
 /** Put at the end of a line a link lands on, until the text is whole and the line can be named. */
 export const lineMark = (n: number) => `ORELINE${n}ORELINE`;
@@ -139,17 +144,17 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
 }
 /** Each heading of a text, as a `#` link names it. */
 export const headingSlugs = (body: string) => [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingSlug(m[1]!.replace(/\]\(#[^)\s]*\)/g, "")));
+/** Whether a `#` link has a heading to land on: the second of the same words is "words-1". */
+export const lands = (slugs: string[], id: string) => {
+  const m = /^(.+)-(\d+)$/.exec(id);
+  return slugs.includes(id) || (!!m && slugs.filter((s) => s === m[1]).length > Number(m[2]));
+};
 /** A text with each `#` link that has no heading to land on (a book's page was left out: a cover, a notes page
  *  emptied when its notes moved under their chapters) back to plain words. Read as the Reader reads one
  *  (`headingFor`, apps/desktop/src/heading-link.ts). A link to one of `lines` (`lineLinks`) stays. */
 export function liveLinks(body: string, lines?: Set<string>): string {
   const slugs = headingSlugs(body);
-  const lands = (id: string) => {
-    if (slugs.includes(id) || lines?.has(id)) return true;
-    const m = /^(.+)-(\d+)$/.exec(id);
-    return !!m && slugs.filter((s) => s === m[1]).length > Number(m[2]);
-  };
-  return placeLinks(body, (id) => (lands(id) ? id : undefined));
+  return placeLinks(body, (id) => (lines?.has(id) || lands(slugs, id) ? id : undefined));
 }
 
 /** Blocks a link can't cross in Markdown. */
@@ -361,7 +366,7 @@ export function htmlToMarkdown(md: string): string {
   const pictures: string[] = [];
   const hold = (md: string) => `ORE0PICTURE${pictures.push(md) - 1}ORE0`;
   const held = outsideCode(md, (s) =>
-    s.replace(/<img\b[^>]*>/gi, (tag) => {
+    s.replace(/<img\b[^>]*>(?:\s*<\/img>)?/gi, (tag) => {
       const src = attr(tag, "src").replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
       return src ? hold(`![${attr(tag, "alt").replace(/[[\]\n]/g, " ")}](${src})`) : "";
     }).replace(/<picture\b[^>]*>([\s\S]*?)<\/picture>/gi, (_, inside: string) => inside.replace(/<source\b[^>]*>/gi, "").trim()),

@@ -32,6 +32,14 @@ function compare(a: QueueEntry, b: QueueEntry): number {
  *  confusables apart (D24). All of them at once made a session after days away one paper long. */
 const SIDE_BY_SIDE = 3;
 
+/** Puts the next new exercise after `out`: the first of `left`, or after that many of its topic the next of another. */
+export function addNew(out: QueueEntry[], left: QueueEntry[]): void {
+  const run = out.slice(-SIDE_BY_SIDE);
+  const topic = primaryTopic(left[0]!);
+  const full = run.length === SIDE_BY_SIDE && run.every((e) => primaryTopic(e) === topic);
+  out.push(...left.splice(full ? Math.max(0, left.findIndex((e) => primaryTopic(e) !== topic)) : 0, 1));
+}
+
 // What a block is made of: concepts of a topic (confusables adjacent, three
 // at a time), all definitions from one source item, or a single item.
 function blockKey(e: QueueEntry): string | undefined {

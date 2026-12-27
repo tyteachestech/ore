@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { exactOnly, factMatches, secondTry } from "../src/fact-check";
+import { asWritten, exactOnly, factMatches, secondTry } from "../src/fact-check";
 
 // D359: a Fact exercise is typed, and code says whether what he typed is the answer, so ↵ suggests
 // Good only when it is. It may say "no" to a right answer worded differently (he rates it himself then), but
@@ -125,6 +125,9 @@ test("a flipped sign, another operator between names, or a unit in another case 
   expect(factMatches("and or", "and/or")).toBe(true);
   expect(factMatches("in 44 bc", "In 44 BC")).toBe(true);
   for (const a of ["x / y", "mass * acceleration", "a × b", "n + k"]) expect(exactOnly(a)).toBe(true);
+  // A shell's variables are no formula between dollar signs: the command is still typed as written.
+  for (const a of ['git diff "$BASE" "$HEAD" -- apps/desktop/src', 'for file in "$@"; do wc -l "$file"; done', 'cp "$SRC" "$DST"', "$x$ and $y$", 'echo "Exit status for $cmd" "$?"', 'echo "The arguments to $0" "$*"']) expect(asWritten(a)).toBe(true);
+  expect(asWritten("The error falls by a factor of $\\sqrt{n}$ as the sample grows by $n$.")).toBe(false);
   for (const a of ["and/or", "and / or", "COVID-19", "5 km/h", "C++", "-5 °C", "the *in vivo* result"]) expect(exactOnly(a)).toBe(false);
   // Words joined by a slash or plus are prose the grader may read, but another operator there is still no match (code review).
   expect(factMatches("distance * time", "distance / time")).toBe(false);

@@ -51,3 +51,7 @@ test("a short word counts outside the title only as a whole word", () => {
 test("the title that is the query ranks first", () => {
   expect(ranked([{ t: "Habits of mind" }, { t: "Habits" }], "habits", (r) => [r.t]).map((r) => r.t)).toEqual(["Habits", "Habits of mind"]);
 });
+
+test("B12 as typed finds a title that writes B₁₂", () => {
+  expect(ranked(["Vitamin B₁₂", "Vitamin D"], "b12", (t) => [t])).toEqual(["Vitamin B₁₂"]);
+});

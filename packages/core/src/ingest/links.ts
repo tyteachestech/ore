@@ -8,7 +8,9 @@ export type Rewrite =
   /** Fetch this instead; `base` resolves the README's relative links and images. */
   | { kind: "fetch"; url: string; title?: string; author?: string; base?: string }
   /** A GitHub repo: its README, found through the API (raw guesses when that is refused). */
-  | { kind: "readme"; owner: string; repo: string };
+  | { kind: "readme"; owner: string; repo: string; /** This one, in a markup GitHub shows as a page. */ file?: string };
+/** Markup GitHub shows as a page, as it does Markdown: a README.rst read as its raw code ("|Logo|", ".. code:: python"). */
+export const GH_MARKUP = /\.(?:rst|adoc|asciidoc|org|textile|mediawiki|rdoc|creole)$/i;
 
 const GH_REPO = /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?(?:[?#].*)?$/;
 const GH_TREE = /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)\/tree\/[^?#]+$/;
@@ -29,7 +31,9 @@ const GUTENBERG = /^https?:\/\/(?:(?:www|m)\.)?gutenberg\.org\/ebooks\/(\d+)\/?(
 const GH_PAGES = new Set(["orgs", "topics", "settings", "marketplace", "explore", "features", "pricing", "sponsors", "collections", "trending"]);
 
 export function rewrite(url: string): Rewrite | null {
-  let m = url.match(GH_BLOB) ?? url.match(NBVIEWER) ?? url.match(COLAB);
+  let m = url.match(GH_BLOB);
+  if (m && GH_MARKUP.test(m[3]!)) return { kind: "readme", owner: m[1]!, repo: m[2]!, file: m[3]! };
+  m ??= url.match(NBVIEWER) ?? url.match(COLAB);
   if (m) {
     const raw = `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`;
     return { kind: "fetch", url: raw, author: m[1], base: raw };
@@ -59,15 +63,7 @@ export function spaceArticle(html: string, url: string): string | undefined {
 /** Relative links and images in Markdown made absolute against the file they came from: images
  *  from the raw file's folder, links to their page on GitHub. */
 export function absolutize(md: string, base: string): string {
-  const page = base.replace(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\//, "https://github.com/$1/$2/blob/");
-  const resolve = (href: string, against: string) => {
-    if (/^(?:[a-z][\w+.-]*:|#|\/\/)/i.test(href)) return href;
-    try {
-      return new URL(href, against).href;
-    } catch {
-      return href;
-    }
-  };
+  const page = pageOf(base);
   // Where each link's and picture's address stands, last first. Read from the text's own structure: a link may be
   // named by code ("[`api`](docs/api.md)") or by a picture.
   const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
@@ -84,9 +80,19 @@ export function absolutize(md: string, base: string): string {
   };
   walk(fromMarkdown(md));
   for (const { at, href, against } of found.sort((a, b) => b.at - a.at)) md = md.slice(0, at) + resolve(href, against) + md.slice(at + href.length);
-  return outsideCode(md, (text) =>
-    text
-      .replace(/(<img\b[^>]*\bsrc=["'])([^"']+)/gi, (_, pre, href) => pre + resolve(href, base))
-      .replace(/(<a\b[^>]*\bhref=["'])([^"']+)/gi, (_, pre, href) => pre + resolve(href, page)),
-  );
+  return outsideCode(md, (text) => absoluteTags(text, base));
 }
+const pageOf = (raw: string) => raw.replace(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\//, "https://github.com/$1/$2/blob/");
+const resolve = (href: string, against: string) => {
+  if (/^(?:[a-z][\w+.-]*:|#|\/\/)/i.test(href)) return href;
+  try {
+    return new URL(href, against).href;
+  } catch {
+    return href;
+  }
+};
+/** The same for a file's HTML. */
+export const absoluteTags = (html: string, base: string): string =>
+  html
+    .replace(/(<img\b[^>]*\bsrc=["'])([^"']+)/gi, (_, pre, href) => pre + resolve(href, base))
+    .replace(/(<a\b[^>]*\bhref=["'])([^"']+)/gi, (_, pre, href) => pre + resolve(href, pageOf(base)));
