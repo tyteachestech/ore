@@ -93,8 +93,8 @@ export function tryingNow(lib: Library, catalog?: TrySource[], pick?: string[]):
 export const reflections = (a: Annotation): string[] => [...(a.uses ?? []).map((u) => u.reflection), a.reflection].filter((r): r is string => !!r);
 
 export interface PlanInput {
-  /** Saved values of just the lines being edited, including empty ones. */
-  ifFields?: Pick<PlanInput, "plan" | "when" | "obstacle">;
+  /** The lines being edited, including empty ones, and optionally the state in which he edited them. */
+  ifFields?: Pick<PlanInput, "plan" | "when" | "obstacle"> & { status?: "open" | "done" };
   /** "I'll…": what he will do. Empty clears it, except on a try he typed, which is its plan. */
   plan?: string;
   /** "When…": the moment that cues it. Empty clears it. */
@@ -116,8 +116,10 @@ export async function planTry(lib: Library, ref: string, input: PlanInput): Prom
     if (before !== undefined) {
       const lines = (["plan", "when", "obstacle"] as const).filter(k => input[k] !== undefined);
       if (!before || typeof before !== "object" || input.pick || input.undoPick !== undefined ||
-        !lines.length || Object.keys(before).length !== lines.length || lines.some(k => typeof before[k] !== "string"))
+        !lines.length || Object.keys(before).filter(k => k !== "status").length !== lines.length || lines.some(k => typeof before[k] !== "string"))
         throw new Error("--if-fields needs the previous text of exactly the plan lines being edited.");
+      // Finishing on another device can leave the same words attached to a reflection.
+      if (before.status !== undefined && before.status !== markStatus(annotation, "apply")) throw new Error(PLAN_CHANGED);
       const saved = { plan: markText(annotation, "apply"), when: annotation.when ?? "", obstacle: annotation.obstacle ?? "" };
       if (lines.some(k => saved[k] !== before[k])) throw new Error(PLAN_CHANGED);
     }

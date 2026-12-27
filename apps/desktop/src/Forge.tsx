@@ -219,7 +219,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
       // Every write checks the lines it replaces, including the actual
       // predecessor of a queued edit.
       const write = async (patch: typeof p, inverse: typeof p) => {
-        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), opt("if-fields", JSON.stringify(inverse))).catch(e => {
+        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), opt("if-fields", JSON.stringify({ ...inverse, status: t.status }))).catch(e => {
           const message = errorText(e);
           throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
         });

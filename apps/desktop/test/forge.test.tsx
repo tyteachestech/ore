@@ -58,7 +58,10 @@ async function editor(over: object = {}) {
       if (other) throw `unknown option ${other}`;
       const expected = args.find(a => a.startsWith("--if-fields="))?.slice("--if-fields=".length);
       await next;
-      if (expected && JSON.parse(expected).plan !== plan.note) throw PLAN_CHANGED;
+      if (expected) {
+        const before = JSON.parse(expected);
+        if (before.plan !== plan.note || (before.status && before.status !== plan.status)) throw PLAN_CHANGED;
+      }
       writes.push(note);
       return plan = { ...plan, rev: plan.rev + 1, note };
     }
@@ -121,7 +124,9 @@ for (const action of ["undo", "redo"] as const) test(`a superseded plan ${action
   } finally { await e.close(); }
 });
 
-test("Save plan at the end of a rehearsal checks only the line he changed: the mole's reply meanwhile is no change to the plan (month rehearsal)", async () => {
+for (const completed of [false, true]) test(completed
+  ? "Save plan in a rehearsal refuses a try completed on the other device"
+  : "Save plan at the end of a rehearsal checks only the line he changed: the mole's reply meanwhile is no change to the plan (month rehearsal)", async () => {
   const e = await editor({ when: "Tuesday", uses: [{ ts: "2026-12-21", reflection: "It ran long." }] });
   const press = (text: string) => act(async () => [...e.host.querySelectorAll("button")].find((b) => b.textContent === text)!.click());
   const type = (nth: number, text: string) => act(async () => {
@@ -134,6 +139,13 @@ test("Save plan at the end of a rehearsal checks only the line he changed: the m
     for (const answer of ["The ask", "It fits", "The number", "Only the ask"]) (await type(0, answer), await press("Next"));
     e.synced({ uses: [{ ts: "2026-12-21", reflection: "It ran long.", line: { text: "Cut the middle." } }] });
     await type(1, "End with one ask");
+    if (completed) {
+      e.synced({ status: "done", reflection: "It went well." });
+      await press("Save plan");
+      expect(e.writes).toEqual([]);
+      expect(e.field().value).toBe("Original");
+      return;
+    }
     e.elsewhere("Start with the ask");
     await press("Save plan");
     expect([e.writes, e.host.querySelector(".rehearsal [role=alert] dd")?.textContent]).toEqual([[], "Start with the ask"]);

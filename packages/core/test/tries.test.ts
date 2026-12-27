@@ -259,6 +259,17 @@ test("a plan edit compares only the lines it changes after taking the write lock
   expect(listTries(lib)[0]?.when).toBeUndefined();
 });
 
+test("a rehearsal cannot rewrite a plan completed elsewhere even when its words still match", async () => {
+  const lib = await tempLibrary();
+  const { tried } = await addTry(lib, { skill: "learning", plan: "Sketch a diagram" });
+  await markTried(lib, tried.id, { reflection: "The drawing helped." });
+  const edit = { plan: "Write an essay", ifFields: { plan: "Sketch a diagram", status: "open" as const } };
+  await expect(planTry(lib, tried.id, edit)).rejects.toThrow(/plan changed/);
+  expect(listTries(lib)[0]).toMatchObject({ status: "done", note: "Sketch a diagram", reflection: "The drawing helped." });
+  await markTried(lib, tried.id, { undo: true });
+  expect((await planTry(lib, tried.id, edit)).tried.note).toBe("Write an essay");
+});
+
 test("Trying now links a shared plan to a visible skill and a typed plan directly to its Forge", async () => {
   const lib = await tempLibrary();
   const src = await addText(lib, ARTICLE, { skills: ["ai", "teaching"] });
