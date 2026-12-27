@@ -44,8 +44,8 @@ const BACK_TEXT = /^(?:go to note reference in text|back to (?:the )?(?:text|not
 /** Marks a note's link back to its mark, removed with the note's number; and a page its notes were taken from. */
 const BACK = "data-ore-back";
 const EMPTIED = "data-ore-notes-taken";
-/** A note mark's words: a number or one of the marks books use for a few notes. */
-const MARK = /^\[?(?:\d{1,3}|[*†‡§])\]?$/;
+/** A note mark's words: a number (one put in later is "16A") or one of the marks books use for a few notes. */
+const MARK = /^\[?(?:\d{1,3}[A-Z]?|[*†‡§])\]?$/;
 /** Or a letter or two, in brackets (Project Gutenberg's [A]) or raised, never a bare word's letter ("Part I", "a"):
  *  the note must also link back to this very mark (F985). */
 const isMark = (a: Element, words = a.textContent?.trim() ?? "") => MARK.test(words) || /^\[[A-Za-z]{1,2}\]$/.test(words) || (/^[A-Za-z]{1,2}$/.test(words) && !!a.closest("sup"));

@@ -2595,6 +2595,12 @@ describe("import coverage: files", () => {
     expect(guide.body.match(/^### .*$/gm)).toHaveLength(6);
   });
 
+  test("PDF: a list's item that starts with > keeps it", async () => {
+    // Slides on dietary recall: ">100 days may be needed" came in as "100 days may be needed", a grey quote.
+    const { body } = await pdfToDoc(drawn([[...dusk(4), [10, "- Two days are enough for a harbour.", { down: 24 }], [10, "- >100 days may be needed for a crew.", { down: 24 }], ...dusk(4, { down: 24 })]]));
+    expect(body).toContain("- Two days are enough for a harbour.\n\n- \\>100 days may be needed for a crew.\n");
+  });
+
   test("PDF: small print that starts with a number and a mark is no footnote", async () => {
     const { body } = await pdfToDoc(drawn([[...dusk(4), [10, "The keepers agreed on the count"], [6, "2", { down: -4, x: 214 }], ...dusk(4, { down: 16 }), [7, "2 ), as the board by the door has it.", { down: 60 }]]]));
     expect(body).not.toContain("[^2]");
@@ -4314,7 +4320,7 @@ FOOD           | A  | B<br/>\n\n_______________|____|___<br/>\n\n<i>Leaves:</i> 
     const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
     const mark = (n: string) => `<a id="mark${n}" href="#note${n}">[${n}]</a>`;
     const note = (n: string, text: string) => `<p><a id="note${n}" href="#mark${n}">[${n}]</a> ${text}</p>`;
-    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March${mark("A")} and edged in June.${mark("B")} Stones line them.${mark("C")}</p><div class="footnote">${note("A", "Or in a dry February.")}${note("B", "With a flat spade.")}</div><div class="footnote">${note("C", "From the quarry.")}<p>See note <a href="#noteA">[A]</a> for the month.</p></div><p>`));
+    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March${mark("A")} and edged in June.${mark("B")} Stones line them.${mark("16A")}</p><div class="footnote">${note("A", "Or in a dry February.")}${note("B", "With a flat spade.")}</div><div class="footnote">${note("16A", "From the quarry.")}<p>See note <a href="#noteA">[A]</a> for the month.</p></div><p>`));
     const { body } = epubToDoc(zipSync(files));
     const [, a, b, c] = /March\[\^(\d+)\] and edged in June\.\[\^(\d+)\] Stones line them\.\[\^(\d+)\]/.exec(body) ?? [];
     expect(body).toContain(`[^${a}]: Or in a dry February.\n`);

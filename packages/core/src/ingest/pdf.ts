@@ -613,8 +613,8 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
   let inNote = false;
   let aside = false, jump = false;
   const push = () => {
-    // A sentence that starts with "#" or ">" (a comment or a prompt quoted in the text) is still a sentence.
-    if (para) out.push({ text: para.replace(/^([\uE000-\uE003]*)(#{1,6}\s|>)/, "$1\\$2"), note: inNote, aside, jump });
+    // A sentence that starts with "#" or ">" (a comment or a prompt quoted in the text) is still a sentence, a list's item too (">100 days").
+    if (para) out.push({ text: para.replace(/^( *(?:- |\(?\w{1,3}[.)] )?[\uE000-\uE003]*)(#{1,6}\s|>)/gm, "$1\\$2"), note: inNote, aside, jump });
     para = "";
     inNote = false;
   };
