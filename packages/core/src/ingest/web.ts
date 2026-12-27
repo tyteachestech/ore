@@ -10,7 +10,7 @@ import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
-import { drawnMath, joinMatrixTables, mathSpan, picturedMath, spacedMath } from "./mathml.ts";
+import { drawnMath, joinMatrixTables, mathmlToTex, mathSpan, picturedMath, spacedMath, unknownTex } from "./mathml.ts";
 import { chatMarkdown, notionMarkdown } from "./rendered.ts";
 import { courseSequence } from "./sequence.ts";
 import { embeddedVideo } from "./page.ts";
@@ -905,8 +905,14 @@ function notesHead(md: string): string {
  *  (`\texttt{<API>}`), alone or in a line, the extractor takes for HTML and writes as code: held here too (`holdMath`). */
 function paperMath(doc: Document) {
   // On one line, without the `%` that ends a line of TeX: a row's cells and a sentence go on after it.
-  const texOf = (math: Element) =>
-    (math.querySelector('annotation[encoding="application/x-tex"]')?.textContent ?? (math.closest(".ltx_Math, .ltx_eqn_table") && math.getAttribute("alttext")) ?? "").replace(/(?<!\\)%[^\S\n]*\n\s*/g, "").replace(/\s+/g, " ").trim().replace(/^\\displaystyle(?![A-Za-z])\s*/, "");
+  const texOf = (math: Element) => {
+    const said = math.querySelector('annotation[encoding="application/x-tex"]');
+    const tex = said?.textContent ?? (math.closest(".ltx_Math, .ltx_eqn_table") && math.getAttribute("alttext")) ?? "";
+    // The author's own macros ("\Nor") are in the TeX as typed, and only the page's MathML has what they stand for.
+    const shown = unknownTex(tex) ? (math.cloneNode(true) as Element) : undefined;
+    shown?.querySelector("annotation")?.remove();
+    return ((shown && mathmlToTex(shown)) || tex).replace(/(?<!\\)%[^\S\n]*\n\s*/g, "").replace(/\s+/g, " ").trim().replace(/^\\displaystyle(?![A-Za-z])\s*/, "");
+  };
   // A display formula is on lines of its own (`putMath`).
   const held = (tex: string, display: boolean) => {
     const span = mathSpan(doc, tex, false);
@@ -957,7 +963,7 @@ function paperMath(doc: Document) {
     const cell = !!math.closest("td, th");
     // In a table left as HTML and in a long caption its letters were read, then its TeX ("λ o u t \\lambda_{out}"); a `$` or a
     // `<` in it ended it early.
-    if (tex && (cell || math.matches(".ltx_Math") || /<[!?/a-z]|\$/i.test(tex))) math.replaceWith(held(tex, math.getAttribute("display") === "block" && !cell));
+    if (tex && (cell || math.matches(".ltx_Math, .ltx_math_unparsed") || /<[!?/a-z]|\$/i.test(tex))) math.replaceWith(held(tex, math.getAttribute("display") === "block" && !cell));
   }
 }
 
@@ -2198,7 +2204,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const img = document.createElement("img");
       img.setAttribute("src", o.getAttribute("data")!);
       img.setAttribute("alt", (o.getAttribute("aria-label") ?? o.querySelector("img")?.getAttribute("alt") ?? o.textContent ?? "").trim());
-      for (const size of ["width", "height"]) if (o.hasAttribute(size)) img.setAttribute(size, o.getAttribute(size)!);
+      // One arXiv calls 1 by 1 is a figure it couldn't measure: it read as a tracking dot.
+      for (const size of ["width", "height"]) if (o.hasAttribute(size) && o.getAttribute(size) !== "1") img.setAttribute(size, o.getAttribute(size)!);
       o.replaceWith(img);
     }
     const { places, heads } = linkedPlaces(document as unknown as Document);

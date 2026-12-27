@@ -1057,6 +1057,21 @@ describe("import coverage: web pages", () => {
     for (const [i, who] of ["Dahl", "Okoro", "Ionescu", "Quill", "Vale", "Marsh"].entries()) expect(md).toContain(`\n[^${i + 1}]: ${who} M. Harbours. 19${i}0`);
   });
 
+  test("an arXiv paper's own commands read as the letters the page shows, and a figure it calls 1 by 1 is a figure", async () => {
+    const words = "The spread between studies says how far the next one may land from the average, and a reader wants both.";
+    const math = (tex: string, mathml: string, kind = "ltx_Math") => `<math class="${kind}" alttext="${tex}" display="inline"><semantics><mrow>${mathml}</mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math>`;
+    const normal = `<mi mathvariant="normal">N</mi><mo>⁡</mo><mrow><mo stretchy="false">(</mo><mi>μ</mi><mo>,</mo><msup><mi>τ</mi><mn>2</mn></msup><mo stretchy="false">)</mo></mrow>`;
+    const figure = (n: number, size: string) => `<figure id="S1.F${n}" class="ltx_figure"><object type="image/svg+xml" data="2401.1v1/plot-${n}.svg" class="ltx_graphics" ${size}></object><figcaption class="ltx_caption">Figure ${n}: How far they land.</figcaption></figure>`;
+    const page = `<html lang="en"><head><title>The next study</title></head><body><div class="ltx_page_content"><article class="ltx_document"><h1 class="ltx_title ltx_title_document">The next study</h1>
+      <section class="ltx_section"><h2 class="ltx_title ltx_title_section">1 Introduction</h2><p class="ltx_p">${words} It is ${math("\\Nor(\\mu,\\tau^{2})", normal)}, and ${math("\\frac{a}{b}", "<mfrac><mi>a</mi><mi>b</mi></mfrac>")} is as typed.</p>${figure(1, 'width="476" height="278"')}<p class="ltx_p">${words}</p>${figure(2, 'width="1" height="1"')}
+      <p class="ltx_p">${words} Draw ${math("\\Q^{\\prime}\\leftarrow 1", "<msup><mi>Q</mi><mo>′</mo></msup><mo>←</mo><mn>1</mn>", "ltx_math_unparsed")}.</p></section></article></div></body></html>`;
+    const md = (await htmlToDoc(page, "https://arxiv.org/html/2401.1v1")).markdown;
+    expect(md).toContain("It is $$N ( \\mu , \\tau^2 )$$, and $$\\frac{a}{b}$$ is as typed.");
+    expect(md).toContain("Draw $$Q^{\\prime} \\leftarrow 1$$.");
+    for (const [, tex] of md.matchAll(/\$\$(.+?)\$\$/g)) katex.renderToString(tex!, { throwOnError: true });
+    for (const n of [1, 2]) expect(md).toContain(`![](https://arxiv.org/html/2401.1v1/plot-${n}.svg)`);
+  });
+
   test("F2197: a table of one column (the Feynman Lectures' summary) reads as its lines, not one run of words", async () => {
     const rows = ["Science:", "We are not concerned with where a new idea comes from.", "Atoms:", "Things are made of myriads of particles.", "They stick together in complicated patterns."];
     const page = `<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1><div class="table"><div class="caption">Summary: <span>Atoms in Motion</span></div><table class="summary"><tbody>${rows.map((r) => `<tr><td>${r}</td></tr>`).join("")}</tbody></table></div><p>This two-year course in physics is presented from the point of view that you, the reader, are going to be a physicist, and enough words follow to make this an article.</p></article></body></html>`;
