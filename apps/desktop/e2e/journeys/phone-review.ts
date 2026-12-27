@@ -519,6 +519,11 @@ journey("phone: the end screen's count of misses is a 44 pt tap that lists each 
   await tap(page, back);
   await full.locator(".end-missed").waitFor({ state: "detached" });
   await open.waitFor();
+  // iOS drops the app overnight on this screen: that review is over, so it opens on Today, not in a new one.
+  await page.reload();
+  await page.getByRole("button", { name: "Start review" }).first().waitFor();
+  await page.waitForTimeout(400);
+  if (await full.count()) throw new Error("the app opened inside a new review after the last one had ended");
 }, "phone");
 
 journey("phone: finishing a source says its exercises are drafted on the Mac, not that they start tomorrow (Codex sweep 4)", async (page) => {
