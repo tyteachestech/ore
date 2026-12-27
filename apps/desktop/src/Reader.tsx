@@ -1482,7 +1482,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   const changes = useLibraryChanges();
   const filling = useFilling(p.id);
-  const [comeback, setComeback] = useState<{ to: number } | null>(null);
+  const [comeback, setComeback] = useState<{ to: number; from?: number } | null>(null);
   const [tries, setTries] = useState(0);
   const [readingSource] = useState(() => readerSource({
     // The note was requested alongside the source, so retry it after the same local scan.
@@ -3466,7 +3466,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
       keepSpot(p.id, { scroll: el.scrollTop, place, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
       noteReached();
-      if (comeback && Math.abs(Number(load(`ore.stopped.${p.id}`)) - comeback.to) > COMEBACK_READ_ON_CHARS) endComeback();
+      // Read on from where it opened: `to` is another screen's foot when he stopped on his other device.
+      if (comeback && Math.abs(Number(load(`ore.stopped.${p.id}`)) - (comeback.from ??= Number(load(`ore.stopped.${p.id}`)))) > COMEBACK_READ_ON_CHARS) endComeback();
     };
     scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
   };

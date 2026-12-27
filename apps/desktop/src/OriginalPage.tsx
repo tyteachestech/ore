@@ -97,7 +97,7 @@ export default function OriginalPage({ file, page, lit }: { file: string; page: 
         setDrawn(shown);
         setBroken(null);
       });
-    }).catch(() => !gone && setBroken(shown)).finally(settled);
+    }).catch(() => !gone && setBroken(shown)).finally(() => gone || settled()); // one given up is settled already, and its page may be drawing again
     return () => {
       gone = true;
       task?.cancel();

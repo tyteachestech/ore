@@ -1734,7 +1734,7 @@ journey("coming back after a week: the question stands at the window's foot at t
   await page.route(path, (route) => ((route.request().postDataJSON().args as string[])[0] === "recap" ? route.fulfill({ json: { recap: "Each part said one thing, and the last one said it again. ".repeat(9), ai: { vendor: "claude", model: "mock", prompt_version: "recap@1" } } }) : route.fallback()));
   const scroll = page.locator(".reader-scroll"), box = page.getByRole("dialog", { name: "Where you stopped" });
   /** Reads to `at`, leaves, and opens it ten days later. */
-  const comeBack = async (at: number) => {
+  const comeBack = async (at: number, stopped?: number) => {
     await openSource(page, title);
     await page.locator(".reader-scroll[data-whole]").waitFor();
     await scroll.evaluate((el, at) => (el.scrollTop = el.scrollHeight * at), at);
@@ -1742,6 +1742,7 @@ journey("coming back after a week: the question stands at the window's foot at t
     await page.getByRole("button", { name: /^All sources/ }).click();
     await settled(page);
     writeFileSync(doc, readFileSync(doc, "utf8").replace(/opened_at: .*/, `opened_at: ${new Date(Date.now() - 10 * 86_400_000).toISOString()}`));
+    if (stopped) await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [`ore.stopped.${made.id}`, String(stopped)]);
     await openSource(page, title);
     await box.waitFor();
   };
@@ -1763,6 +1764,11 @@ journey("coming back after a week: the question stands at the window's foot at t
     if (!(await box.count())) throw new Error("the question went after half a screen");
     await readOn(1);
     await until("he reads on and the question is gone", async () => !(await box.count()));
+    // Stopped on the iPhone, whose screen ends far above this window's: opening it here is no reading on.
+    await comeBack(0.5, 700);
+    await page.waitForTimeout(800);
+    if (!(await box.count())) throw new Error("the question went as the source opened");
+    await page.keyboard.press("Escape");
     await comeBack(0.3);
     await scroll.evaluate((el) => (el.scrollTop += el.clientHeight * 5));
     await page.getByRole("button", { name: "Back to where you were" }).waitFor();

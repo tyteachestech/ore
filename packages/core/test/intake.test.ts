@@ -1107,7 +1107,7 @@ describe("import coverage: web pages", () => {
     const part = (name: string, inside: string) => `<div class="tw-px-4"><div class="tw-flex"><button type="button"><div><h2>${name}</h2></div></button></div><div class="tw-pb-1">${inside}</div></div>`;
     const text = (inside: string) => `<div class="tw-text-base _fulltext-content"><span><div>${inside}</div></span></div>`;
     const figure = "https://assets-eu.researchsquare.com/files/rs-1/v1/0590.png";
-    const thumb = `<button type="button"><img alt="Figure 1" width="100" height="100" src="/_next/image?url=${encodeURIComponent(`${figure}?maxDims=150x150`)}&amp;w=256&amp;q=75"/><p>Figure 1</p></button>`;
+    const thumb = `<button type="button"><img alt="Figure 1" width="100" height="100" src="/_next/image?url=${encodeURIComponent(`${figure}?maxDims=150x150`)}&amp;w=256&amp;q=75"/><p>Figure 1</p></button><button><img alt="Figure 2" src="${figure}?maxDims=150x150"/></button>`;
     const site = `<div><a href="${url}.pdf">Download PDF</a><h3>Version 1</h3><span>posted</span><p>You are reading this latest preprint version</p></div>`;
     const page = `<html><head><title>Sleep and the lamp | Research Square</title><meta property="og:title" content="Sleep and the lamp"/><meta property="citation_author" content="Ada Marsh"/><meta property="citation_author" content="Per Dahl"/><meta name="citation_publication_date" content="2025-06-02"/></head><body><div id="__next">${site}<h1>Sleep and the lamp</h1>
       ${part("Abstract", text(`<p>${words}</p>`))}${part("Figures", `<div>${thumb}</div>`)}${part("Introduction", text(`<p>${words.repeat(3)}</p>`))}${part("Methods", text(`<h2>Who took part</h2><p>${words.repeat(3)}</p>`))}${part("Supplementary Files", `<ul><li><a href="https://assets-eu.researchsquare.com/files/rs-1/v1/cee5.docx">TableS1.docx</a></li></ul>`)}${site}</div></body></html>`;
@@ -1115,7 +1115,7 @@ describe("import coverage: web pages", () => {
     const { meta, body } = await addSource(await tempLibrary(), url);
     expect(meta).toMatchObject({ title: "Sleep and the lamp", author: "Ada Marsh and Per Dahl", published: "2025-06-02" });
     expect(body.match(/^#+ .+$/gm)).toEqual(["## Abstract", "## Figures", "## Introduction", "## Methods", "### Who took part", "## Supplementary Files"]);
-    expect(images(body).map((i) => i.alt)).toEqual(["Figure 1"]);
+    expect(images(body).map((i) => i.alt)).toEqual(["Figure 1", "Figure 2"]);
     expect(body).toContain("[TableS1.docx](");
     expect(body).not.toMatch(/Download PDF|Version 1|latest preprint/);
   });
@@ -1154,6 +1154,9 @@ describe("import coverage: web pages", () => {
       <section><h2 id="further-reading">Further Reading</h2><div><article class="slat"><h3><a href="https://example.org/plates">Plates and handles</a></h3><p>A design group</p></article><article class="slat"><h3><a href="/articles/signs/">Signs that lie</a></h3><p>The same author</p></article></div></section></main></body></html>`, "https://lawsofdoorux.com/doors/");
     expect(d.markdown).toContain("![A door with a plate](https://lawsofdoorux.com/doors/push.jpg)");
     expect(d.markdown).toContain("## Further Reading\n\n[Plates and handles](https://example.org/plates)\n\nA design group\n\n[Signs that lie](https://lawsofdoorux.com/articles/signs/)");
+    // An article's own headings, each a link to itself, stay headings beside such a list.
+    const own = await htmlToDoc(`<html><head><title>Doors</title></head><body><article><h1>Doors</h1>${["Push", "Pull"].map((n) => `<h3 id="${n}"><a href="#${n}">${n}</a></h3><p>${"A plate says push and a handle says pull. ".repeat(8)}</p>`).join("")}<h2>Further reading</h2><h3><a href="https://example.org/plates">Plates and handles</a></h3><h2>Notes</h2><h3><a href="https://example.org/me">About me</a></h3><p>I like doors.</p></article></body></html>`, "https://example.org/doors");
+    expect(own.markdown.match(/^#+ .+$/gm)).toEqual(["### Push", "### Pull", "## Further reading", "## Notes", "### About me"]);
   });
 
   test("a paragraph a page repeats for a screen reader comes in once; other hidden words stay", async () => {

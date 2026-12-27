@@ -408,7 +408,8 @@ function researchSquare(doc: Document): boolean {
     return part;
   });
   for (const img of doc.querySelectorAll('button > img[src*="maxDims"]')) {
-    const full = new URL(img.getAttribute("src")!, "https://www.researchsquare.com").searchParams.get("url")!.replace(/\?.*$/, "");
+    const src = img.getAttribute("src")!;
+    const full = (new URLSearchParams(src.split("?")[1]).get("url") ?? src).replace(/\?.*$/, "");
     const p = doc.createElement("p");
     p.append(Object.assign(doc.createElement("img"), { src: full, alt: img.getAttribute("alt") ?? "" }));
     img.parentElement!.replaceWith(p);
@@ -447,8 +448,10 @@ function hiddenLabels(document: Document) {
 function furtherReading(document: Document) {
   for (const h of document.querySelectorAll("h2, h3")) {
     if (!/^\s*further reading\s*$/i.test(h.textContent ?? "")) continue;
-    for (const entry of h.parentElement!.querySelectorAll("h3, h4")) {
-      const a = entry.querySelector("a[href]");
+    for (const entry of h.parentElement!.querySelectorAll("h2, h3, h4")) {
+      if (!(h.compareDocumentPosition(entry) & 4)) continue; // before it
+      if (entry.tagName <= h.tagName) break; // the next part
+      const a = entry.querySelector('a[href]:not([href^="#"])');
       if (a && a.textContent!.trim() === entry.textContent!.trim()) entry.replaceWith(Object.assign(document.createElement("p"), { innerHTML: a.outerHTML }));
     }
   }
