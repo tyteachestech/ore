@@ -1119,19 +1119,15 @@ describe("import coverage: web pages", () => {
   });
 
   test("a Research Square preprint keeps its authors, its parts' headings and its figures at full size, without the site's notes", async () => {
-    // Written for Ore, in the site's markup: every part folds under a button that holds its heading.
+    // Written for Ore. The introduction stays visible between two sections that fold under a button.
     const url = "https://www.researchsquare.com/article/rs-1/v1";
-    const words = "The boats that left before dawn came home sooner, and the crews that slept least were the last to see the lamp.";
-    const part = (name: string, inside: string) => `<div class="tw-px-4"><div class="tw-flex"><button type="button"><div><h2>${name}</h2></div></button></div><div class="tw-pb-1">${inside}</div></div>`;
-    const text = (inside: string) => `<div class="tw-text-base _fulltext-content"><span><div>${inside}</div></span></div>`;
     const figure = "https://assets-eu.researchsquare.com/files/rs-1/v1/0590.png";
-    const thumb = `<button type="button"><img alt="Figure 1" width="100" height="100" src="/_next/image?url=${encodeURIComponent(`${figure}?maxDims=150x150`)}&amp;w=256&amp;q=75"/><p>Figure 1</p></button><button><img alt="Figure 2" src="${figure}?maxDims=150x150"/></button>`;
-    const site = `<div><a href="${url}.pdf">Download PDF</a><h3>Version 1</h3><span>posted</span><p>You are reading this latest preprint version</p></div>`;
-    const page = `<html><head><title>Sleep and the lamp | Research Square</title><meta property="og:title" content="Sleep and the lamp"/><meta property="citation_author" content="Ada Marsh"/><meta property="citation_author" content="Per Dahl"/><meta name="citation_publication_date" content="2025-06-02"/></head><body><div id="__next">${site}<h1>Sleep and the lamp</h1>
-      ${part("Abstract", text(`<p>${words}</p>`))}${part("Figures", `<div>${thumb}</div>`)}${part("Introduction", text(`<p>${words.repeat(3)}</p>`))}${part("Methods", text(`<h2>Who took part</h2><p>${words.repeat(3)}</p>`))}${part("Supplementary Files", `<ul><li><a href="https://assets-eu.researchsquare.com/files/rs-1/v1/cee5.docx">TableS1.docx</a></li></ul>`)}${site}</div></body></html>`;
+    const page = web("research-square.html");
     serve({ [url]: { body: page, type: HTML }, [figure]: { body: readFileSync(file("saved-lesson/figure.png")), type: "binary/octet-stream" } });
     const { meta, body } = await addSource(await tempLibrary(), url);
     expect(meta).toMatchObject({ title: "Sleep and the lamp", author: "Ada Marsh and Per Dahl", published: "2025-06-02" });
+    expect(body).toContain("The watch started at midnight, two hours before the first boat left.");
+    expect(count(body, /The watch started/g)).toBe(1);
     expect(body.match(/^#+ .+$/gm)).toEqual(["## Abstract", "## Figures", "## Introduction", "## Methods", "### Who took part", "## Supplementary Files"]);
     expect(images(body).map((i) => i.alt)).toEqual(["Figure 1", "Figure 2"]);
     expect(body).toContain("[TableS1.docx](");

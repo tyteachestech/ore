@@ -405,12 +405,13 @@ function plos(document: Document) {
   }
 }
 
-/** A Research Square preprint: each part folds under a button that holds its heading, which went with the button; the site's
+/** A Research Square preprint: most parts fold under a button that holds its heading, which went with the button; the site's
  *  own notes stand before the first part and after the last, and its figures are 150 pixels wide, the full one beside it in
  *  the address. A part's own headings are as deep as the part's. Returns whether it was one. */
 function researchSquare(doc: Document): boolean {
   if (!doc.querySelector("._fulltext-content")) return false;
-  const parts = [...doc.querySelectorAll("button h2")].map((h) => {
+  const parts = new Set<Element>();
+  for (const h of doc.querySelectorAll("button h2")) {
     const bar = h.closest("button")!.parentElement!;
     const part = bar.parentElement!;
     for (const own of [...part.querySelectorAll("._fulltext-content :is(h2, h3, h4)")]) {
@@ -419,8 +420,8 @@ function researchSquare(doc: Document): boolean {
       own.replaceWith(under);
     }
     bar.replaceWith(h);
-    return part;
-  });
+    parts.add(part);
+  }
   for (const img of doc.querySelectorAll('button > img[src*="maxDims"]')) {
     const src = img.getAttribute("src")!;
     const full = (new URLSearchParams(src.split("?")[1]).get("url") ?? src).replace(/\?.*$/, "");
@@ -428,9 +429,15 @@ function researchSquare(doc: Document): boolean {
     p.append(Object.assign(doc.createElement("img"), { src: full, alt: img.getAttribute("alt") ?? "" }));
     img.parentElement!.replaceWith(p);
   }
-  if (!parts.length) return false;
+  if (!parts.size) return false;
   const article = doc.createElement("article");
-  article.append(...parts);
+  // Some sections stay open between the folding ones. Take both in page order,
+  // leaving the text and subheadings of a section already moved inside it.
+  for (const e of doc.body.querySelectorAll("*")) {
+    if (!(parts.has(e) || e.matches("._fulltext-content")) || article.contains(e)) continue;
+    if (!parts.has(e) && e.previousElementSibling?.matches("h2,h3,h4")) article.append(e.previousElementSibling);
+    article.append(e);
+  }
   doc.body.replaceChildren(article);
   return true;
 }
