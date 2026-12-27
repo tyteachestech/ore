@@ -36,6 +36,11 @@ const markOrNote = (a: Words, kind: "question" | "apply"): string =>
 export const askedText = (a: Words): string => markOrNote(a, "question");
 export const plannedText = (a: Words): string => markOrNote(a, "apply");
 
+/** What he means to do with a passage marked Try it, wherever a try is named or sent to the AI: his note on it, then his
+ *  plan. The plan alone may only say when ("Friday, when I start the deck"). A Key point's note is about the point. */
+export const triedText = (a: Words): string =>
+  [...new Set([hasMark(a, "card") ? "" : markText(a, "keep").trim(), markText(a, "apply").trim()])].filter(Boolean).join(" · ");
+
 export function markStatus(a: Marked & Pick<Annotation, "status" | "questionStatus" | "tryStatus">, kind: "question" | "apply"): AnnotationStatus {
   if (a.status === "deleted") return "deleted";
   if (!a.marks) return a.intent === kind ? a.status : "open";

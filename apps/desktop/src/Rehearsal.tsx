@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Hint } from "./Hint";
+import { planOf } from "./Forge";
 import { Grow } from "./Grow";
 import { keepKeysIn } from "./keys";
 import { PHONE, type Skill, type Try } from "./ore";
@@ -19,7 +20,7 @@ const fields = Object.keys(lines) as (keyof Plan)[];
 type Draft = { step: number; answers: string[]; original: Partial<Plan>; edit: Partial<Plan> };
 const practice = kept<Draft>("ore.try-rehearsals", 30 * 24 * 3600_000);
 export const hasRehearsal = (id: string) => !!practice.get(id);
-const planOf = (t: Try): Plan => ({ when: t.when ?? "", plan: t.note ?? "", obstacle: t.obstacle ?? "" });
+const linesOf = (t: Try): Plan => ({ when: t.when ?? "", plan: t.note ?? "", obstacle: t.obstacle ?? "" });
 
 // A rehearsal is a private draft. Only an explicit plan edit reaches the library.
 // No review rating, use, or reflection can come from this screen.
@@ -48,7 +49,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
     setFailed(false);
   }
 
-  const current = planOf(t);
+  const current = linesOf(t);
   const plan = { ...current, ...edit };
   const changed = fields.filter((key) => key in edit && plan[key].trim() !== original[key]?.trim());
   // Only a line he typed in here can clash: any other is shown as the plan has it now.
@@ -72,7 +73,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
     onClose();
   }
 
-  const idea = t.point ? t.note : passageText(t.exact, true) || t.note;
+  const idea = [planOf(t), t.point ? "" : passageText(t.exact, true)].filter(Boolean).join("\n\n");
   const prompts = [
     "What technique would you use? Recall it from memory.",
     "Check your answer against the idea. Why would it work here?",

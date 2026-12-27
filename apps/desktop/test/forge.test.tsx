@@ -62,6 +62,7 @@ async function editor(over: object = {}) {
       writes.push(note);
       return plan = { ...plan, rev: plan.rev + 1, note };
     }
+    if (cmd === "questions") return { questions: [], warning: null };
     if (cmd === "tried") return asked.push(args.slice(1).join(" ")), { id, line: { text: "Pick one word to swap in." } };
     return [];
   } } });
@@ -261,6 +262,39 @@ test("a try with no plan yet reads as his own note on the passage, not the passa
   expect(tryLabel(t)).toBe("Ask dad whether his multivitamin has iron");
   // A Key point's note is about the point, as the AI reads it.
   expect(tryLabel({ ...(t as object), marks: ["card", "apply"], passage_note: "What iron does" } as never)).toBe("Older adults should not take iron.");
+});
+
+test("a try says what he wrote and when, wherever it is named: with a plan too, his note on the passage stays (month rehearsal)", async () => {
+  const a = { id: "t", item: "s", exact: "Lynch asked the stakeholders.", start: 0, status: "open", rev: 1, marks: ["apply"] };
+  const t = { ...a, passage_note: "Ask two people what they need", note: "Friday, when I start the deck" } as never;
+  const said = "Ask two people what they need · Friday, when I start the deck";
+  expect(tryLabel(t)).toBe(said);
+  const { CollectedPanel } = await import("../src/Collected");
+  const { Rehearsal } = await import("../src/Rehearsal");
+  await (await editor()).close(); // its answers to the app's calls
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  try {
+    // Collected: the passage, with those words under it, as any highlight's note.
+    const raw = { ...a, note: "Ask two people what they need", plan: "Friday, when I start the deck" };
+    await act(async () => root.render(<TooltipProvider><CollectedPanel anns={[raw] as never} adding={null} addAsk={0} focusAdd={{ current: false }} body="Lynch asked the stakeholders." questions={{ item: "s", skills: [], quote: null, notify: () => () => {} } as never} kind={null} fit="all" onAdding={() => {}} onEdit={() => {}} onAdd={() => {}} onJump={() => {}} onAsk={() => {}} onKind={() => {}} /></TooltipProvider>));
+    expect([at.querySelector(".cp-text")?.textContent, at.querySelector(".cp-note")?.textContent]).toEqual(["Lynch asked the stakeholders.", said]);
+    // Rehearse checks his answer against it, beside the passage.
+    await act(async () => root.render(<TooltipProvider><Rehearsal skill={{ name: "Design" } as never} t={t} onPlan={async () => true} onClose={() => {}} /></TooltipProvider>));
+    const box = at.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(box, "Ask first");
+      box.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+    });
+    await act(async () => [...at.querySelectorAll("button")].find((b) => b.textContent === "Next")!.click());
+    expect(at.querySelector(".rehearsal-cue")?.textContent).toBe(`${said}\n\nLynch asked the stakeholders.`);
+  } finally {
+    await act(async () => root.unmount());
+    at.remove();
+  }
+  // A Key point's note is about the point, not what he'll do.
+  expect(tryLabel({ ...(t as object), marks: ["card", "apply"] } as never)).toBe("Friday, when I start the deck");
 });
 
 test("a try from a passage with a formula shows it drawn, and says it in words, on every screen that lists one (month rehearsal, book M42)", async () => {

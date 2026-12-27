@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { PICK_CHANGED, PLAN_CHANGED } from "../../../packages/core/src/marks";
+import { PICK_CHANGED, PLAN_CHANGED, triedText } from "../../../packages/core/src/marks";
 import { CaretRight, Plus, Target } from "./icons";
 import { Rehearsal, hasRehearsal } from "./Rehearsal";
 import { Grow } from "./Grow";
@@ -25,8 +25,8 @@ import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding
 /** Where the skill page is: itself, its Forge, or one try's page. */
 export type Sub = null | "forge" | `try:${string}`;
 
-/** What he'll do: his plan, else what he wrote on the passage, unless that is a Key point's note (core's `plannedText`). */
-export const planOf = (t: Try): string => t.note || (t.marks?.includes("card") ? "" : t.passage_note ?? "");
+/** What he'll do, in his words (core's `triedText`; a listed try's `note` is its plan). */
+export const planOf = (t: Try): string => triedText({ intent: "apply", marks: t.marks ?? ["apply"], note: t.passage_note, plan: t.note });
 /** A try in a line: what he'll do, else the passage he marked, its formulas drawn. */
 export const TryLine = ({ t }: { t: Try }) => <>{planOf(t) || <Formulas text={passageText(t.exact, true)} />}</>;
 /** The same where it is said and not drawn (a button's name). */
@@ -759,7 +759,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
             <Hint text="Open this passage">
               <button className="try-passage" data-find="" onClick={() => onPassage(t)}>
                 <span className="exact">“<Formulas text={passageText(t.exact, true)} />”</span>
-                {t.passage_note && planOf(t) !== t.passage_note && <span className="try-note">{t.passage_note}</span>}
+                {t.passage_note && t.marks?.includes("card") && <span className="try-note">{t.passage_note}</span>}
                 <small>{t.item_title}{t.section && t.section !== t.item_title ? ` › ${t.section}` : ""}</small>
               </button>
             </Hint>

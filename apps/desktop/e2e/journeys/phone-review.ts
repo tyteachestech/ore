@@ -48,7 +48,7 @@ journey("phone: the check-in before a session asks about what he is trying, its 
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const ask = page.locator(".checkin");
   await ask.waitFor();
-  const cue = await page.locator(".checkin-when").innerText();
+  const cue = await page.locator(".checkin-when").first().innerText();
   if (cue !== "When I finish explaining") throw new Error(`the check-in's cue reads "${cue}"`); // month rehearsal, mind M12
   const small = await page.locator(".review").evaluate((root) => [...root.querySelectorAll<HTMLElement>("button")].map((b) => ({ r: b.getBoundingClientRect(), name: b.getAttribute("aria-label") ?? b.textContent })).filter(({ r }) => r.width < 44 || r.height < 44).map(({ r, name }) => `${name} ${Math.round(r.width)}×${Math.round(r.height)}`));
   if (small.length) throw new Error(`taps under 44 pt at the check-in: ${small.join(", ")}`);

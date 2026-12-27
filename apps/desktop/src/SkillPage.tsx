@@ -29,7 +29,7 @@ import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
 import { errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
-import { Did, Forge, Tools, TryingNow, TryPage, TryLine, useTries, type Sub } from "./Forge";
+import { Did, Forge, planOf, Tools, TryingNow, TryPage, TryLine, useTries, type Sub } from "./Forge";
 import { afterStep, MINUTES, pickPart, planTen, type Ten, type TenStep } from "./ten-minutes";
 import { askable, markAsked, useAskable } from "./try-asked";
 import { passageText } from "./text";
@@ -559,6 +559,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
               <p className="eyebrow">{tenStep(ten, "try")} · Your try</p>
               <h2 id="part-recall-title"><TryLine t={nowTry} /></h2>
               {nowTry.when && <p className="quiet">{nowTry.when}</p>}
+              {!nowTry.point && planOf(nowTry) && <p className="quiet">“<Formulas text={passageText(nowTry.exact, true)} />”</p>}
               <p className="part-ask">Did you try it since last time? How did it go?</p>
               <Did
                 key={nowTry.id}

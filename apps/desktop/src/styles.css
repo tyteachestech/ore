@@ -2057,7 +2057,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .rehearsal > label { font-weight: 550; }
 .rehearsal > label .field { font-weight: 400; }
 .rehearsal :is(p, h1, dl, dd) { margin: 0; }
-.rehearsal-cue { color: var(--text-read); font-size: 17px; }
+.rehearsal-cue { color: var(--text-read); font-size: 17px; white-space: pre-line; }
 .rehearsal dl { display: grid; gap: 12px; }
 .rehearsal dt { color: var(--muted); font: 12px var(--label); margin-bottom: 4px; }
 .rehearsal dd { white-space: pre-wrap; color: var(--text-read); }
