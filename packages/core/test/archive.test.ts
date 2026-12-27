@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Database } from "bun:sqlite";
 import { openIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
-import { allItems, findItem, listItems, setItemArchived, setItemPinned } from "../src/items.ts";
+import { allItems, createItem, findItem, listItems, setItemArchived, setItemPinned } from "../src/items.ts";
 import { addSkill, loadSkills, removeSkill, restoreSkill } from "../src/skills.ts";
 import { getNotes, setNotes } from "../src/notes.ts";
 import { findCard, writeNewCard } from "../src/cards.ts";
@@ -101,6 +101,29 @@ describe("search in other scripts (Codex sweep 4)", () => {
     const items = (q: string) => [...new Set(search(lib, q))].sort();
     expect(items("άλφα")).toEqual([composed, decomposed].sort());
     expect(items("α\u0301λφα")).toEqual([composed, decomposed].sort());
+  });
+});
+
+describe("small raised and lowered digits", () => {
+  test("B12, T3 and m2 as he types them find B₁₂, T₃ and m² in a source's text and title, shown as written", async () => {
+    const lib = await tempLibrary();
+    const vitamins = (await addSnippet(lib, { text: "Vitamin B₁₂ is needed to make red blood cells." })).item.meta.id;
+    const thyroid = (await addSnippet(lib, { text: "The thyroid turns T₄ into T₃, using iodine." })).item.meta.id;
+    const area = (await createItem(lib, { type: "article", title: "Rooms of 20 m²", body: "How big is that?\n" })).meta.id;
+    const items = (q: string) => [...new Set(search(lib, q))];
+    expect(items("B12")).toEqual([vitamins]);
+    expect(items("vitamin b12")).toEqual([vitamins]);
+    const plain = (await addSnippet(lib, { text: "B12 written plainly." })).item.meta.id;
+    expect(items("B₁₂").sort()).toEqual([plain, vitamins].sort());
+    expect(items("T3")).toEqual([thyroid]);
+    expect(items("m2")).toEqual([area]);
+    const index = openIndex(lib);
+    try {
+      expect(index.search("vitamin b12")[0]!.snippet).toBe("[Vitamin] [B₁₂] is needed to make red blood cells.");
+      expect(index.search("b12", 20, false, undefined, undefined, { fold: true }).map((h) => h.item).sort()).toEqual([plain, vitamins].sort());
+    } finally {
+      index.close();
+    }
   });
 });
 
