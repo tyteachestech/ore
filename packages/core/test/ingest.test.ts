@@ -31,6 +31,12 @@ Next idea &amp; more.
 `;
 
 describe("ingest", () => {
+  test("a caption needs both times, even when a comment or an empty timestamp has the same arrow", () => {
+    const vtt = "WEBVTT\n\n<!-- Sign in -->\nSign in\n\n00:01.000 -->\nNot timed\n\n00:02.500 --> 00:05.000 align:start\nWatch here.\n";
+    expect(vttToBody(vtt)).toBe("[00:02] Watch here.\n");
+    expect(vttWords(vtt).map((w) => w.w)).toEqual(["Watch", "here."]);
+  });
+
   test("VTT rolling captions → de-duplicated paragraphs with [mm:ss]", () => {
     expect(vttToBody(ROLLING_VTT)).toBe("[00:00] Welcome to the talk about spaced repetition.\n\n[00:40] Next idea & more.\n");
   });

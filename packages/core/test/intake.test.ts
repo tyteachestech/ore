@@ -1306,7 +1306,7 @@ describe("import coverage: web pages", () => {
       serve({ [url]: page, "https://captions.test/kites.vtt": { body: "WEBVTT\n\n", type: "text/vtt" } });
       await expect(reimportSource(lib, id)).rejects.toThrow(/transcript/);
       expect(transcriptOf(findItem(lib, id))?.words.length).toBeGreaterThan(0);
-      serve({ [url]: page, "https://captions.test/kites.vtt": { body: "<html>Unavailable</html>", type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": track });
+      serve({ [url]: page, "https://captions.test/kites.vtt": { body: "<html><!-- sign-in -->\n<p>Sign in</p></html>", type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": track });
       const fallback = (await reimportSource(lib, id)).item;
       expect(fallback.body).toContain("A line sags before it pulls.");
       expect(transcriptOf(fallback)?.words.length).toBeGreaterThan(0);

@@ -49,13 +49,16 @@ type Cue = { start: number; end: number; lines: string[] };
 
 function cues(vtt: string): Cue[] {
   const out: Cue[] = [];
+  // An HTML comment also ends in "-->". Only a pair of timestamps introduces spoken words.
+  const time = (s: string) => /^\d+:[0-5]\d(?::[0-5]\d)?(?:\.\d+)?$/.test(s) ? seconds(s) : NaN;
   for (const block of vtt.replace(/\r\n/g, "\n").split(/\n\n+/)) {
     const lines = block.split("\n");
     const timing = lines.findIndex((l) => l.includes("-->"));
     if (timing === -1) continue;
     const [from, to] = lines[timing]!.split("-->");
-    const start = seconds(from!.trim());
-    out.push({ start, end: Math.max(start, seconds(to!.trim().split(/\s/)[0]!)), lines: lines.slice(timing + 1) });
+    const start = time(from!.trim()), end = time(to!.trim().split(/\s/)[0]!);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+    out.push({ start, end: Math.max(start, end), lines: lines.slice(timing + 1) });
   }
   return out;
 }
