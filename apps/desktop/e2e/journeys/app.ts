@@ -565,7 +565,8 @@ journey("A source opened with the pointer carries its title from the row to the 
     const w = window as unknown as { __carried: string[] }, animate = Element.prototype.animate;
     w.__carried = [];
     Element.prototype.animate = function (...a) {
-      if (this.matches(".doc-head h1, .row .title")) w.__carried.push(this.matches("h1") ? "page" : "row");
+      // The page's head stands before its text is read, and the title may be home there when the text comes slowly.
+      if (this.matches(".doc-opening h1, .doc-head h1, .row .title")) w.__carried.push(this.matches("h1") ? "page" : "row");
       return animate.apply(this, a);
     };
   });

@@ -53,6 +53,11 @@ test.each([false, true])("text and focus contrast on the page, controls and menu
   expect(low).toEqual([]);
 });
 
+test("words in a skill's colour take some of the text's, as pink alone is 4.2:1 on white; its icons and marks keep it whole", () => {
+  const bare = [...css.matchAll(/^([^\n{}]+)\{[^{}]*(?<![-\w])color: var\(--skill\b/gm)].map((m) => m[1]!.trim());
+  expect(bare.filter((s) => !/(?:svg|::marker)$/.test(s))).toEqual([]);
+});
+
 test("Reduce Transparency keeps recall answers and hidden passages behind an opaque surface", () => {
   const w = screen("prefers-reduced-transparency: reduce");
   const d = w.document;

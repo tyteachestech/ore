@@ -2848,7 +2848,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .end-won { list-style: none; display: grid; gap: 4px; margin: 24px 0 0; padding: 0; }
 .end-won li { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
 .end-won-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.end-won-level { flex: none; color: var(--skill, var(--text)); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.end-won-level { flex: none; color: color-mix(in srgb, var(--skill, var(--text)) var(--word), var(--text)); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .end-won-gems { flex: none; display: flex; align-items: center; gap: 4px; }
 .end-won .end-won-more { min-height: 0; margin-top: 4px; color: var(--muted); font-size: 13px; }
 .end-won-gems > span { display: grid; }
@@ -4925,7 +4925,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone-parts .skill-part { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0; text-align: left; font-size: 17px; color: var(--text); }
 .phone-parts .skill-part[data-depth="3"] { padding-left: 32px; }
 .phone-parts .skill-part .num { width: 18px; flex: none; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
-.phone-parts .skill-part[aria-current] { color: var(--skill, var(--accent)); font-weight: 600; }
+.phone-parts .skill-part[aria-current] { color: color-mix(in srgb, var(--skill, var(--accent)) var(--word), var(--text)); font-weight: 600; }
 
 .phone .phone-skill .skill-goal { font-size: 17px; line-height: 24px; color: var(--muted); }
 /* His try, as the Mac's side column draws it: the action whole on its lines, when he tries it under it. */
@@ -5010,7 +5010,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .part-recall { max-width: var(--note); padding-bottom: 48px; }
 .part-recall.compared { max-width: 960px; }
 .part-recall .skill-bar { margin-bottom: 20px; }
-.part-recall .eyebrow { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--skill, var(--accent)); }
+.part-recall .eyebrow { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: color-mix(in srgb, var(--skill, var(--accent)) var(--word), var(--text)); }
 .part-recall h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
 .part-recall > .quiet { margin: 0 0 16px; color: var(--muted); }
 .part-recall .field { width: 100%; min-height: 180px; max-height: 50vh; padding: 12px 14px; border-radius: 8px; line-height: 1.55; }

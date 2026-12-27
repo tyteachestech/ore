@@ -2375,9 +2375,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     inking.current.add(range);
     page.appendChild(el);
     setTimeout(() => {
-      el.remove();
       inking.current.delete(range);
-      setRepaint((n) => n + 1);
+      // The tint first, then the stroke over it goes: on a busy Mac the words stood bare in between.
+      flushSync(() => setRepaint((n) => n + 1));
+      el.remove();
     }, ms + 20);
   }
 

@@ -484,10 +484,15 @@ journey("phone: a double tap highlights the paragraph and opens it, a heading an
   await page.waitForTimeout(600);
   if ((await kept()).length !== before) throw new Error(`a double tap on a heading highlighted ${JSON.stringify(await kept())}`);
   const p = await at("familiarity is easily");
+  // As the ink's last stroke goes, its words have their tint: on a busy phone they stood bare until the next drawing.
+  await page.evaluate(() => {
+    const w = window as unknown as { __bare?: boolean }, tints = () => CSS.highlights.get("hl-keep")?.size ?? 0, before = tints();
+    new MutationObserver((ms) => ms.some((m) => [...m.removedNodes].some((n) => (n as Element).className === "ink")) && (w.__bare = tints() <= before)).observe(document.body, { childList: true, subtree: true });
+  });
   await twice(p);
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
   await until("the paragraph is highlighted", async () => (await kept()).some((t) => t.startsWith("Rereading, by contrast") && t.endsWith("weaker results.")));
-  await page.locator(".ink").waitFor({ state: "detached" }); // it joins the page's highlights once it is inked in
+  await until("the ink dries into the page's highlights with no bare moment", () => page.evaluate(() => (window as unknown as { __bare?: boolean }).__bare === false));
   const count = (await kept()).length;
   await twice(p);
   await page.waitForTimeout(600);
