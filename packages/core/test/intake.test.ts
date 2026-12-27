@@ -2798,7 +2798,7 @@ describe("import coverage: awkward files", () => {
     expect(item.body).toContain("# [Kiln](https://kiln.example/)");
     expect(item.body).toContain("This README was written for Ore's tests.");
     // One whose logo is written as HTML, its picture closed by a tag there is none of.
-    serve({ "https://kiln.example/logo.png": { body: "gone", type: "text/plain", status: 404 } });
+    serve({ "https://kiln.example/logo.png": { body: "gone", type: "text/plain" } });
     const logo = await addSource(await tempLibrary(), put("logo.md", '# Vega-Kiln <a href="https://kiln.example/"><img align="right" src="https://kiln.example/logo.png" height="50"></img></a>\n\nA library for charts.\n'));
     expect(logo.meta.title).toBe("Vega-Kiln");
     expect(logo.body).toStartWith("# Vega-Kiln\n\n[![](https://kiln.example/logo.png)](https://kiln.example/)\n\nA library");
