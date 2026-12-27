@@ -689,6 +689,8 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   const [fan, setFan] = useState<DueEntry[]>([]);
   const requested = useRef(false);
   const [showFan, setShowFan] = useState(false);
+  // On the gem ring its own hint speaks, so the questions wait: the two opened over each other.
+  const [onRing, setOnRing] = useState(false);
   const due = k?.due ?? 0;
   const tile = (
     <div {...trigger} className="home-skill" data-id={s.id} data-color={s.color} onClick={(e) => !(e.target as Element).closest("button, a, input") && onOpen()}>
@@ -700,7 +702,8 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
         {more}
       </span>
       <Hint text={k ? gemHint(k, p.line) : p.line}>
-        <span className="home-level" role="img" aria-label={k ? gemHint(k, p.line) : p.line} tabIndex={0}>
+        <span className="home-level" role="img" aria-label={k ? gemHint(k, p.line) : p.line} tabIndex={0}
+          onPointerEnter={() => setOnRing(true)} onPointerLeave={() => setOnRing(false)} onFocus={() => setOnRing(true)} onBlur={() => setOnRing(false)}>
           {k ? (
             <>
               <GemRing k={k} size={26} />
@@ -741,7 +744,7 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   return (
     <HoverCard.Root open={showFan} onOpenChange={preview} openDelay={300} closeDelay={150}>
       <HoverCard.Trigger asChild>{tile}</HoverCard.Trigger>
-      <HoverCard.Portal>
+      {!onRing && <HoverCard.Portal>
         <HoverCard.Content className="skill-fan" side="bottom" align="start" sideOffset={6} collisionPadding={8} aria-label={`Next due in ${s.name}`}>
           {fan.map((c, i) => (
             <button key={c.id} className="skill-fan-q" style={{ "--i": i } as CSSProperties} onClick={onStart}>
@@ -749,7 +752,7 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
             </button>
           ))}
         </HoverCard.Content>
-      </HoverCard.Portal>
+      </HoverCard.Portal>}
     </HoverCard.Root>
   );
 }

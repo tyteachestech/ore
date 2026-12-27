@@ -315,7 +315,8 @@ img.thumb { filter: brightness(0.86); }
 .row-line .course-next { max-width: none; flex: 0 1 auto; min-width: 0; }
 .row-line .by { flex: 0 1 auto; max-width: 24ch; min-width: 0; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-line .by.from-site { font-style: italic; }
-.row-line .chips-button + .course-next::before, .row-line .by + .chips-add + .course-next::before { content: "·"; margin-right: 6px; color: var(--faint); font-size: 12px; }
+.row-line :is(.chips-button, .by + .chips-add) + .course-next { position: relative; padding-left: 9px; }
+.row-line :is(.chips-button, .by + .chips-add) + .course-next::before { content: "·"; position: absolute; left: 0; color: var(--faint); font-size: 12px; }
 /* Chips that don't fit end in an ellipsis, each, never sliced at the row's edge. The chips hide their own overflow,
    never the rounded button around them: WebKit draws a masked icon's colour along a rounded clip's corner (F105). */
 .row-line .chips { flex-wrap: nowrap; min-width: 0; }
@@ -2452,11 +2453,10 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .home > section, .home-cols { max-width: 720px; margin: 0 auto; }
 .home-cols { margin-top: 28px; }
 .home-skill-col { margin-top: 28px; }
-.home-skill-col > div:first-child .home-h { margin-top: 0; }
+.home-skill-col > div .home-h { margin-top: 0; }
 @media (min-width: 761px) {
   :root:not(.phone) .home-skill-col { columns: 2; column-gap: 40px; }
   :root:not(.phone) .home-skill-col > div { break-inside: avoid; }
-  :root:not(.phone) .home-skill-col > div .home-h { margin-top: 0; padding-top: 0; }
   :root:not(.phone) .home-skill-col > div { margin-bottom: 26px; }
   /* One collection (or skills in none): its skills fill both columns instead of leaving the right one empty. The
      columns are inside its one box: set on the section, they cut the box in two, its heading alone on the left
@@ -2470,6 +2470,8 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 /* Start alongside today's minutes. The week follows the skills column, wrapping below the pair in a narrow window. */
 .home-goal, .home-goal-text { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
 .home-goal-text { flex: 1 1 320px; min-width: 0; }
+/* Back after days away, the ring takes a line of its own, so the two ways in stand side by side under it (D365). */
+:root:not(.phone) .home-goal-text:has(> .home-short) > .home-progress { flex-basis: 100%; justify-content: start; }
 .home-routine { width: 264px; max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 24px; }
 .home-routine .home-gear { grid-column: 2; grid-row: 1 / 3; }
 /* Leave the dots clear of both "<1" and a long session. The circle grows with the numeral in Dynamic Type. */
@@ -2594,7 +2596,9 @@ button.home-plan:hover { color: var(--text); }
 :root:not(.phone) .home-meta { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; height: 20px; overflow: hidden; color: var(--faint); font-size: 12px; white-space: nowrap; }
 :root:not(.phone) .home-read:is(:hover, .sel) .home-meta { color: var(--muted); }
 :root:not(.phone) .home-meta > span { display: block; flex: none; width: auto; max-width: min(100%, 28ch); line-height: 20px; overflow: hidden; text-overflow: ellipsis; text-align: left; visibility: visible; }
-.home-meta > span + span::before { content: "·"; margin: 0 6px; }
+/* The dot is placed, not typed before the words: in a name that runs right to left it went to the name's far side. */
+.home-meta > span + span { position: relative; padding-left: 15px; }
+.home-meta > span + span::before { content: "·"; position: absolute; left: 6px; }
 .home-meta > .home-new { color: var(--text); }
 :root:not(.phone) .home-meta > .chips-button { flex: none; max-width: calc(100% - 12px); margin-left: 12px; }
 :root:not(.phone) .home-meta > .chips-button:first-child { max-width: 100%; margin-left: 0; }
