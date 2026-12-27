@@ -2801,7 +2801,7 @@ describe("import coverage: awkward files", () => {
     serve({ "https://kiln.example/logo.png": { body: "gone", type: "text/plain", status: 404 } });
     const logo = await addSource(await tempLibrary(), put("logo.md", '# Vega-Kiln <a href="https://kiln.example/"><img align="right" src="https://kiln.example/logo.png" height="50"></img></a>\n\nA library for charts.\n'));
     expect(logo.meta.title).toBe("Vega-Kiln");
-    expect(logo.body).toStartWith("# Vega-Kiln [![](https://kiln.example/logo.png)](https://kiln.example/)\n");
+    expect(logo.body).toStartWith("# Vega-Kiln\n\n[![](https://kiln.example/logo.png)](https://kiln.example/)\n\nA library");
   });
 
   // Project Gutenberg's Frankenstein came in as 78,000 words with no headings, licence and all (F1367).
