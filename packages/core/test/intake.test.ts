@@ -2134,6 +2134,18 @@ describe("import coverage: files", () => {
     expect([at(0.05, 0.05), at(0.35, 0.35), at(0.65, 0.35), at(0.35, 0.65), at(0.65, 0.65)]).toEqual([blue, green, grey, red, black]);
   });
 
+  test("PDF: a picture stored as thin strips, one under the other, is one figure, and a thin rule beside a figure is none of it", async () => {
+    // FAO's report on ultra-processed foods: its three maps are 16 strips each, 14 points high, and none came in.
+    const grey = { width: 400, height: 1, kind: 2, data: new Uint8Array(1200).fill(128) };
+    const put = (at: number[]) => [[OPS.save, []], [OPS.transform, at], [OPS.paintInlineImageXObject, [grey]], [OPS.restore, []]] as const;
+    const figures = async (...at: number[][]) => {
+      const ops = at.flatMap(put);
+      return (await pageFigures({ view: [0, 0, 612, 792], getOperatorList: async () => ({ fnArray: ops.map(([f]) => f), argsArray: ops.map(([, a]) => a) }) } as never)).figures.map((f) => f.width / f.height);
+    };
+    expect(await figures(...Array.from({ length: 8 }, (_, i) => [400, 0, 0, 14, 72, 500 - i * 14]))).toEqual([expect.closeTo(400 / 112, 1)]);
+    expect(await figures([100, 0, 0, 100, 72, 300], [500, 0, 0, 2, 72, 403], [20, 0, 0, 20, 72, 600], [20, 0, 0, 20, 92, 600], [20, 0, 0, 20, 112, 600])).toEqual([1]);
+  });
+
   test("PDF: a slide stored on its side and shown upright keeps its pictures upright, in their own shape", async () => {
     // MIT 6.0002, lecture 1: a wide photo came in tall and squeezed.
     const photo = "q 200 0 0 100 72 300 cm BI /W 4 /H 2 /BPC 8 /CS /RGB /F /AHx ID ff0000 00ff00 0000ff 000000 808080 ffff00 00ffff ff00ff> EI Q\nendstream";

@@ -4,7 +4,7 @@ import type { PDFPageProxy } from "pdfjs-dist/types/src/display/api";
 
 // A PDF's figures (D122): the pictures its pages draw, saved as PNGs and shown after the page's text.
 // Pictures that touch are one figure (a diagram built of tiles, a grid of photos), drawn together.
-// Left out: icons and bullets (under 40 pt), a page's own scan behind its text (most of the page),
+// Left out: icons and bullets (under 40 pt, unless strips of one picture), a page's own scan behind its text,
 // and anything on three or more pages (a logo, a header band). Figures drawn as vector paths (most
 // charts in papers) aren't pictures, so they aren't kept yet.
 
@@ -21,11 +21,15 @@ interface Placed {
   pic: Picture;
   /** How it is set on the page: turned a quarter, or mirrored. */
   at: M;
+  /** How much of the page it covers: a scanner may store a page as strips or tiles. */
+  area: number;
 }
 
 const MIN_SIDE = 40;
 /** Pixels across a figure at most: the reader's column at 2×. */
 const MAX_WIDTH = 1400;
+
+const small = (group: Placed[]) => [0, 1].some((k) => Math.max(...group.map((p) => p.box[k + 2]!)) - Math.min(...group.map((p) => p.box[k]!)) < MIN_SIDE);
 
 const mul = (m: M, n: M): M => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 
@@ -42,8 +46,6 @@ export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; p
   const scanArea = (right - left) * (top - bottom) * 0.8;
   const placed: Placed[] = [];
   let pageImage = false;
-  /** How much of the page its pictures cover together: a scanner may store a page as strips or tiles. */
-  let covered = 0;
   let ctm: M = [1, 0, 0, 1, 0, 0];
   const stack: M[] = [];
   let maskDepth = 0;
@@ -95,20 +97,23 @@ export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; p
       const xs = [at[4], at[4] + at[0], at[4] + at[2], at[4] + at[0] + at[2]];
       const ys = [at[5], at[5] + at[1], at[5] + at[3], at[5] + at[1] + at[3]];
       const box: Placed["box"] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-      if (box[2] - box[0] < MIN_SIDE || box[3] - box[1] < MIN_SIDE) continue;
+      if (Math.max(box[2] - box[0], box[3] - box[1]) < MIN_SIDE) continue;
       const w = Math.max(0, Math.min(right, box[2]) - Math.max(left, box[0]));
       const h = Math.max(0, Math.min(top, box[3]) - Math.max(bottom, box[1]));
-      covered += w * h;
       if ((box[2] - box[0]) * (box[3] - box[1]) > scanArea) {
         if (w * h > scanArea) pageImage = true;
         continue; // the page's scan is not a figure
       }
-      placed.push({ box, pic, at });
+      placed.push({ box, pic, at, area: w * h });
     }
   }
+  // A thin picture is a rule, unless it is one strip of a picture.
+  const strips = groups(placed.filter((p) => small([p])), stacked).filter((g) => !small(g)).flat();
+  const kept = placed.filter((p) => !small([p]) || strips.includes(p));
+  const covered = kept.reduce((n, p) => n + p.area, 0);
   // `unseenText` looks half a point up and down, so what is drawn on the next point over is seen too.
   for (const s of seen) for (const d of [-1, 0, 1]) unseen.delete(s.replace(/-?\d+$/, (y) => String(Number(y) + d)));
-  return { figures: groups(placed).map(draw), pageImage: pageImage || covered > scanArea, unseen, unnamed };
+  return { figures: groups(kept).map(draw), pageImage: pageImage || covered > scanArea, unseen, unnamed };
 }
 
 function resolve(page: PDFPageProxy, name: unknown): Promise<Picture | null> {
@@ -123,12 +128,15 @@ function resolve(page: PDFPageProxy, name: unknown): Promise<Picture | null> {
   });
 }
 
+const near = (a: Placed, b: Placed, by = 6) => a.box[0] <= b.box[2] + by && b.box[0] <= a.box[2] + by && a.box[1] <= b.box[3] + by && b.box[1] <= a.box[3] + by;
+/** Strips of one picture: edge to edge, their ends level. */
+const stacked = (a: Placed, b: Placed) => near(a, b, 1) && [0, 1].some((k) => Math.abs(a.box[k]! - b.box[k]!) < 1 && Math.abs(a.box[k + 2]! - b.box[k + 2]!) < 1);
+
 /** Pictures whose boxes touch (within 6 pt), joined into one figure each, in reading order. */
-function groups(placed: Placed[]): Placed[][] {
-  const near = (a: Placed, b: Placed) => a.box[0] <= b.box[2] + 6 && b.box[0] <= a.box[2] + 6 && a.box[1] <= b.box[3] + 6 && b.box[1] <= a.box[3] + 6;
+function groups(placed: Placed[], touch: (a: Placed, b: Placed) => boolean = (a, b) => near(a, b)): Placed[][] {
   const out: Placed[][] = [];
   for (const p of placed) {
-    const hit = out.filter((g) => g.some((q) => near(p, q)));
+    const hit = out.filter((g) => g.some((q) => touch(p, q)));
     const merged = [p, ...hit.flat()];
     for (const g of hit) out.splice(out.indexOf(g), 1);
     out.push(merged);
