@@ -47,18 +47,29 @@ export function youtubeId(url: string | URL): string | null {
 
 type Cue = { start: number; end: number; lines: string[] };
 
-function cues(vtt: string): Cue[] {
+function cues(vtt: string, source: "file" | "download" = "file"): Cue[] {
   const out: Cue[] = [];
   // An HTML comment also ends in "-->". Only a pair of timestamps introduces spoken words.
   const time = (s: string) => /^\d+:[0-5]\d(?::[0-5]\d)?(?:\.\d+)?$/.test(s) ? seconds(s) : NaN;
-  for (const block of vtt.replace(/\r\n/g, "\n").split(/\n\n+/)) {
+  // Playing a saved file can still use its readable lines. A download may replace a whole transcript:
+  // one broken cue rejects the track so the page's own captions get their turn.
+  for (const block of vtt.replace(/\r\n?/g, "\n").split(/\n\n+/)) {
     const lines = block.split("\n");
     const timing = lines.findIndex((l) => l.includes("-->"));
-    if (timing === -1) continue;
+    if (timing === -1) {
+      if (source === "download" && block.trim() && !/^(?:WEBVTT|NOTE|STYLE|REGION)(?:\s|$)/.test(block.trim())) return [];
+      continue;
+    }
     const [from, to] = lines[timing]!.split("-->");
     const start = time(from!.trim()), end = time(to!.trim().split(/\s/)[0]!);
-    if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
-    out.push({ start, end: Math.max(start, end), lines: lines.slice(timing + 1) });
+    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+      if (source === "download") return [];
+      continue;
+    }
+    const payload = lines.slice(timing + 1);
+    // YouTube uses a single space to roll a caption away. No payload at all can be a truncated download.
+    if (source === "download" && (end < start || !payload.some(Boolean) || block.indexOf("-->") !== block.lastIndexOf("-->"))) return [];
+    out.push({ start, end: Math.max(start, end), lines: payload });
   }
   return out;
 }
@@ -84,14 +95,14 @@ function taggedWords(raw: string, start: number): Word[] | null {
 // it tops a cue that goes on to new lines. The same words heard again later are speech and stay.
 // Each kept line carries its words' start times: inline times when the captions have them,
 // otherwise the cue's duration spread over its characters.
-function captionLines(vtt: string): { t: number; text: string; words: Word[] }[] {
+function captionLines(track: Cue[]): { t: number; text: string; words: Word[] }[] {
   const out: { t: number; text: string; words: Word[] }[] = [];
   let last = "";
   let lastEnd = -Infinity;
   // A cue streamed captions send again at a segment's edge (TED's HLS): the same start and lines (deep import pass),
   // and for a cue of one line the same end too, often after a cue that starts later.
   const sent = new Set<string>();
-  for (const cue of cues(vtt)) {
+  for (const cue of track) {
     const fresh: { raw: string; text: string }[] = [];
     const texts = cue.lines.map(clean);
     const key = `${cue.start}${texts.length > 1 ? "" : `-${cue.end}`}\n${texts.join("\n")}`;
@@ -125,7 +136,7 @@ function captionLines(vtt: string): { t: number; text: string; words: Word[] }[]
 /** Every word of the transcript in body order (D49), with its start time in seconds, never decreasing. */
 export function vttWords(vtt: string): Word[] {
   let t = 0;
-  return captionLines(vtt).flatMap((l) => l.words.map((w) => ({ t: (t = Math.max(t, w.t)), w: w.w })));
+  return captionLines(cues(vtt)).flatMap((l) => l.words.map((w) => ({ t: (t = Math.max(t, w.t)), w: w.w })));
 }
 
 export type Chapter = { start_time: number; title: string };
@@ -134,8 +145,8 @@ export type Chapter = { start_time: number; title: string };
 // the reader's outline jumps through it; a paragraph never runs across one. A caption's line ends where the
 // screen does, so both go where a sentence starts: a chapter to the start nearest its time, within 10 s. Captions
 // with no full stops (YouTube's automatic ones) are cut at a line.
-export function vttToBody(vtt: string, chapters: Chapter[] = []): string {
-  const words = captionLines(vtt).flatMap((l) => l.words.map((w, i) => ({ ...w, line: i === 0 })));
+export function vttToBody(vtt: string, chapters: Chapter[] = [], source: "file" | "download" = "file"): string {
+  const words = captionLines(cues(vtt, source)).flatMap((l) => l.words.map((w, i) => ({ ...w, line: i === 0 })));
   const starts = words.map((w, i) => i > 0 && (/[.!?♪]["'”’)\]]*$/.test(words[i - 1]!.w) && !/^\p{Ll}/u.test(w.w)));
   if (starts.includes(true)) starts[0] = true;
   const heads = new Map<number, string[]>();
@@ -260,8 +271,8 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
   } else if (opts.listen) vtt = await listen(bin, info.webpage_url ?? url, info.language ?? scriptLanguage(info.title), opts.onProgress);
   else throw new Error("This video has no captions, so there’s no transcript to read. If you have one, paste it here instead.");
   // A 200 response can be an empty track or a sign-in page. The description alone is no transcript.
-  const transcript = vttToBody(vtt, info.chapters ?? []);
-  if (!transcript.trim()) throw new Error("The video’s transcript had no timed words. Try again later or paste the transcript instead.");
+  const transcript = vttToBody(vtt, info.chapters, "download");
+  if (!transcript.trim()) throw new Error("The video’s transcript is empty or damaged. Try again later or paste the transcript instead.");
   const d = info.upload_date;
   return {
     title: info.title,

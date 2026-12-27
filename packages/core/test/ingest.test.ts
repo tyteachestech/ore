@@ -37,6 +37,17 @@ describe("ingest", () => {
     expect(vttWords(vtt).map((w) => w.w)).toEqual(["Watch", "here."]);
   });
 
+  test("downloaded captions keep complete cues or refuse the whole track before reimport", () => {
+    const track = "WEBVTT\nKind: captions\n\nNOTE recorded outside\n\nSTYLE\n::cue { color: lime }\n\nREGION\nid:top\n\nintro\n00:00.100 --> 00:01.000 align:start\nFirst words.\n";
+    const read = (vtt: string) => vttToBody(vtt, [], "download").trim();
+    expect(read(track.replaceAll("\n", "\r\n"))).toBe("[00:00] First words.");
+    expect(read(ROLLING_VTT)).toBe(vttToBody(ROLLING_VTT).trim());
+    for (const broken of ["bad --> 00:04.000\nNext.", "00:02.000 --> bad\nNext.", "00:04.000 --> 00:03.000\nNext.", "00:02.000 -> 00:04.000\nNext.", "00:02.000 --> 00:04.000\n"]) {
+      expect(read(track + "\n" + broken)).toBe("");
+    }
+    expect(read(track + "00:02.000 --> 00:04.000\nWithout a cue break.")).toBe("");
+  });
+
   test("VTT rolling captions → de-duplicated paragraphs with [mm:ss]", () => {
     expect(vttToBody(ROLLING_VTT)).toBe("[00:00] Welcome to the talk about spaced repetition.\n\n[00:40] Next idea & more.\n");
   });

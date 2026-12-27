@@ -1310,6 +1310,18 @@ describe("import coverage: web pages", () => {
       const fallback = (await reimportSource(lib, id)).item;
       expect(fallback.body).toContain("A line sags before it pulls.");
       expect(transcriptOf(fallback)?.words.length).toBeGreaterThan(0);
+      // A readable first cue must not let a broken track displace his complete copy and its highlight.
+      const spoken = addHighlight(fallback, { exact: "A line sags before it pulls.", intent: "keep" });
+      const broken = { ...track, body: track.body.replace("sags", "snaps") + "\n\n00:00:26.000 --> broken\nThe rest of the lecture.\n" };
+      serve({ [url]: page, "https://captions.test/kites.vtt": broken, "https://ocw.mit.edu/courses/kites/lines.vtt": track });
+      const complete = await reimportSource(lib, id);
+      expect(complete.item.body).toContain("A line sags before it pulls.");
+      expect(complete.removed).toEqual([]);
+      serve({ [url]: page, "https://captions.test/kites.vtt": broken, "https://ocw.mit.edu/courses/kites/lines.vtt": broken });
+      await expect(reimportSource(lib, id)).rejects.toThrow(/transcript/);
+      expect(findItem(lib, id).body).toBe(complete.item.body);
+      expect(readFileSync(join(item.dir, "transcript.vtt"), "utf8")).toBe(track.body);
+      expect(readAnnotations(findItem(lib, id)).map((a) => a.id)).toContain(spoken.id);
       serve({ [url]: page, "https://captions.test/kites.vtt": { ...track, body: track.body.replace("sags", "bends") } });
       const again = (await reimportSource(lib, id)).item;
       expect(transcriptOf(again)?.video).toBe("oreKiteLine");

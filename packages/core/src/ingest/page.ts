@@ -44,7 +44,7 @@ async function pageCaptions(tracks: string[], page: string, video: string): Prom
     const at = URL.parse(t.match(/\bsrc=["']([^"']+)["']/i)?.[1]?.replaceAll("&amp;", "&") ?? "", page);
     if (!at || !/^https?:$/.test(at.protocol)) continue;
     const vtt = await fetch(at.href).then((r) => r.ok ? r.text() : "").catch(() => "");
-    const body = /^\uFEFF?WEBVTT/.test(vtt) ? vttToBody(vtt) : "";
+    const body = /^\uFEFF?WEBVTT/.test(vtt) ? vttToBody(vtt, [], "download") : "";
     if (body.trim()) return { title: "", url: video, vtt, body };
   }
   return undefined;
