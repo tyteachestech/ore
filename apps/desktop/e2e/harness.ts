@@ -96,8 +96,9 @@ async function app(): Promise<() => void> {
 /** The kept test library a file of journeys starts from (docs/guides/test-libraries.md): the seed, or for the two
  *  files about other languages (intl, phone-intl) the seed with those beside it. `ORE_E2E_SEED=intl` gives it to
  *  every file: not for CI (journeys that count rows fail), but the every-control sweep then sees each screen the
- *  journeys reach with those names in its lists (`ORE_E2E_SURVEY=<file>` collects what it finds). */
-const seedOf = (file: string) => (process.env.ORE_E2E_SEED === "intl" || /(^|-)intl$/.test(file) ? "seed-intl.ts" : "seed.ts");
+ *  journeys reach with those names in its lists (`ORE_E2E_SURVEY=<file>` collects what it finds). Files named
+ *  `worst…` or `…-worst` start from the realistic worst case (seed-worst.ts), as `/break-ui` found it. */
+const seedOf = (file: string) => (process.env.ORE_E2E_SEED === "intl" || /(^|-)intl$/.test(file) ? "seed-intl.ts" : /(^|-)worst(-|$)/.test(file) ? "seed-worst.ts" : "seed.ts");
 
 async function library(file: string): Promise<() => Promise<void>> {
   if (process.env.E2E_URL) return async () => {};
