@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { notebookToDoc } from "../src/ingest/notebook.ts";
 import { cleanAuthor, cleanDate, cleanTitle, elsewhere, forwardsTo, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
-import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
+import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, transcriptOf, undoPageText, undoReimport } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
 import { setChapterRecall } from "../src/notes.ts";
@@ -1281,6 +1281,38 @@ describe("import coverage: web pages", () => {
       expect((await addSource(await tempLibrary(), link)).body).toContain("[00:19] La cuerda cede.");
     } finally {
       process.env.PATH = path;
+    }
+  });
+
+  test("a short lecture keeps its page and playable transcript when YouTube recovers or both tracks fail on reimport", async () => {
+    const bin = mkdtempSync(join(tmpdir(), "ore-bin-")), player = join(bin, "yt-dlp");
+    writeFileSync(player, "#!/bin/sh\nexit 1\n");
+    chmodSync(player, 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      const lib = await tempLibrary(), url = "https://ocw.mit.edu/courses/kites/pages/pull/";
+      const page = { body: web("kite-short.html"), type: HTML };
+      const track = { body: readFileSync(join(FIX, "video/kite-lines.vtt"), "utf8"), type: "text/vtt" };
+      serve({ [url]: page, "https://ocw.mit.edu/courses/kites/lines.vtt": track });
+      const item = await addSource(lib, url), id = item.meta.id;
+      serve({ [url]: page });
+      await expect(reimportSource(lib, id)).rejects.toThrow(/transcript/);
+      expect(findItem(lib, id).body).toBe(item.body);
+      expect(transcriptOf(findItem(lib, id))?.video).toBe("oreKiteLine");
+      const info = { title: "Kites", webpage_url: item.meta.video, subtitles: { en: [{ ext: "vtt", url: "https://captions.test/kites.vtt" }] } };
+      writeFileSync(player, `#!/bin/sh\necho '${JSON.stringify(info)}'\n`);
+      serve({ [url]: page, "https://captions.test/kites.vtt": { ...track, body: track.body.replace("sags", "bends") } });
+      const again = (await reimportSource(lib, id)).item;
+      expect(transcriptOf(again)?.video).toBe("oreKiteLine");
+      expect(again.meta).toMatchObject({ type: "article", url, video: item.meta.video });
+      expect(again.body).toContain("A line bends before it pulls.");
+      expect(again.body).toContain("Tie a spring scale");
+      expect(readFileSync(join(item.dir, "source.html"), "utf8")).toBe(page.body);
+      expect(await peekLink(url)).toMatchObject({ type: "article", title: "The pull of a line" });
+    } finally {
+      process.env.PATH = path;
+      rmSync(bin, { recursive: true, force: true });
     }
   });
 

@@ -937,9 +937,12 @@ export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   // The paper behind its abstract's page is longer than the page.
   if ((await import("./web.ts")).abstractOf(html, at)) return { title: w.title, author: w.author, type: "article" };
   const why = refusal(w.title, w.markdown, host);
-  // A page that is a video with a few lines about it comes in as the video, by the add's own measure of a few (page.ts).
-  const { embeddedVideo, hasText } = await import("./page.ts");
-  if (!hasText(w.markdown) && (w.lessonVideo ?? embeddedVideo(html))) return { title: w.title, author: w.author, type: "youtube" };
+  // As in pageDraft, a short page with its own captions stays the source. A plain wrapper is the video.
+  if (!hasText(w.markdown)) {
+    const { embeddedVideo, pageTracks } = await import("./page.ts");
+    const video = w.lessonVideo ?? embeddedVideo(html);
+    if (video) return { title: w.title, author: w.author, type: pageTracks(html, video).length ? "article" : "youtube" };
+  }
   // An episode can have just a title and a download button. Its length is the recording's.
   if (why && (await import("./audio.ts")).pageAudio(html, at))
     return { title: (await import("./web.ts")).episodeHeading(html, at, w.title), author: w.author, type: "article" };
@@ -1450,6 +1453,9 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
     throw PASTE_STEP.test(e.message) ? new Error(e.message.replace(PASTE_STEP, " Its transcript is as it was.")) : e;
   });
   if (draft.owed?.length) throw new Error("This video’s transcript comes in through your Mac.");
+  // A transient failure on either site must not trade a playable page for just the text or just the video.
+  if (item.meta.video && !draft.video && existsSync(join(item.dir, "transcript.vtt")))
+    throw new Error("Couldn’t bring back the page with its video transcript. The source was left as it was. Try again later.");
   if (kept && !url && !pasted && kindOf(kept) === "html") {
     const path = join(item.dir, kept);
     draft.originalView = await savedHtmlView(decodeText(new Uint8Array(readFileSync(path))), path, decodeText, { keptIn: item.dir }).catch(() => undefined);
