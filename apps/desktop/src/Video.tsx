@@ -584,7 +584,7 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
             <button onClick={player.retry}>Try again</button>
           </div>
         ) : (
-          loading && <div className="video-error"><Working stage="read" label={book ? "Loading the audiobook…" : "Loading the recording…"} /></div>
+          loading && <div className="video-error"><Working label={book ? "Loading the audiobook…" : "Loading the recording…"} /></div>
         )
       ) : (
       <div className="video-frame">

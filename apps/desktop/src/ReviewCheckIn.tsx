@@ -75,7 +75,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
         <div className="review-body">
           {waiting ? (
             <div className="loading checkin-wait">
-              <Working stage="read" label="Checking your plans…" />
+              <Working label="Checking your plans…" />
               {later && <button className="settings-btn" onClick={pass}>Skip check-in</button>}
             </div>
           ) : (

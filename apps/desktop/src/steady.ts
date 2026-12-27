@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { still } from "./SideCursor";
+import { still } from "./still";
 
 /** Letters a second when the reply is not behind: about a fast reader's pace, so the words never outrun him. */
 export const BASE = 70;

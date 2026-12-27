@@ -4,7 +4,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleHalf } from "../icons";
 import { FONTS, PAGES, pageShown, setFont, setPage, setSpacing, setWidth, SIZES, SPACINGS, WIDTHS, bigger, smaller, useReading } from "../reading";
-import { lightBars } from "./appearance";
+import { themeShown } from "../theme";
+import { appBars, lightBars } from "./appearance";
 import { Trap } from "../Trap";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
 
@@ -36,16 +37,16 @@ export function ReadingLooks() {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  // A light page under the status bar takes a dark clock, until he swipes over to the note (dark) or leaves.
+  // The clock is drawn for the page under it, until he swipes over to the note (as the app is) or leaves.
   useEffect(() => {
     const reader = btn.current?.closest(".reader");
-    const sync = () => lightBars(pageShown() === "light" && !reader?.classList.contains("noting"));
+    const sync = () => lightBars((reader?.classList.contains("noting") ? themeShown() : pageShown()) === "light");
     sync();
     const watch = new MutationObserver(sync);
     if (reader) watch.observe(reader, { attributes: true, attributeFilter: ["class"] });
     return () => {
       watch.disconnect();
-      lightBars(false);
+      appBars();
     };
   }, [looks]);
   const close = () => setOpen(false);

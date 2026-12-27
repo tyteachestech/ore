@@ -26,6 +26,7 @@ import { ShortcutEditor } from "./Shortcuts";
 import { searchSettings, SECTION_LABELS, settingId, type SettingItem } from "./settings-search";
 import { CHIP_LOOKS, chipLook, setChipLook, type ChipLook } from "./Skills";
 import { errorText, inOrder, kept, load, pickWithArrows, save, useFocusWhileMounted, useLibraryChanges, useNarrow, type Notify } from "./util";
+import { setTheme, THEMES, useTheme, type Theme } from "./theme";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, SIZES, smaller, SPACINGS, useReading, WIDTHS, type Font, type Page, type Spacing, type Width } from "./reading";
 import * as RadioGroup from "@radix-ui/react-radio-group";
 
@@ -438,7 +439,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                 <Row title="Line spacing">
                   <Seg label="Line spacing" value={spacing} options={SPACINGS} onChange={(v) => setSpacing(v as Spacing)} />
                 </Row>
-                <Row title="Reading page" text="The rest of the app stays dark.">
+                <Row title="Reading page" text="A source’s page can be light in a dark app, or dark in a light one.">
                   <Previews label="Reading page" value={page} options={PAGES} onChange={(v) => setPage(v as Page)} render={(o) => <span className="preview-page" data-page={o.id}><i /><i /><i /></span>} />
                 </Row>
                 <Row title="Reading font">
@@ -496,6 +497,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
 
             <Tabs.Content value="general" tabIndex={-1}>
               <Group>
+                <AppearanceRow />
                 <Row title="Skill tags" text="How a source's skills show in lists. Icon only leaves more room for titles.">
                   <Seg label="Skill tags" value={chips} options={CHIP_LOOKS} onChange={(v) => { setChipLook(v as ChipLook); setChips(v as ChipLook); }} />
                 </Row>
@@ -883,7 +885,7 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
     }
   };
   const waiting = useLate(PHONE && !!job && !job.retry, 250);
-  const progress = waiting && job && <Working stage="write" label={job.step === "on" ? "Turning on Ore Sync…" : "Turning off Ore Sync…"} />;
+  const progress = waiting && job && <Working label={job.step === "on" ? "Turning on Ore Sync…" : "Turning off Ore Sync…"} />;
   const mac = async (step: SyncJob["step"]) => {
     if (busy || syncing || on === null) return;
     requestedCopy.current = step === "move";
@@ -1315,6 +1317,16 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
+  );
+}
+
+/** Light or dark for the whole app (theme.ts), on the Mac and the iPhone alike. */
+export function AppearanceRow() {
+  const theme = useTheme();
+  return (
+    <Row title="Appearance" text={`Auto follows ${PHONE ? "the iPhone" : "your Mac"}.`}>
+      <Previews label="Appearance" value={theme} options={THEMES} onChange={(v) => setTheme(v as Theme)} render={(o) => <span className="preview-page" data-page={o.id}><i /><i /><i /></span>} />
+    </Row>
   );
 }
 

@@ -5,7 +5,8 @@ import { STROKES,
   addChild, addMap, addMatrix, align, bounds, centre, DEFAULT_STYLE, distribute, duplicate, edgePoint, fitLink, flowDir, fromScene, growMatrix, labelOf,
   layoutMatrix, merge3, minLabelWidth, sameDrawing, syncAll, tidy, absPoints as absPointsOf, nearestIn, nextCell, parseMap, remove, reorder, resize, rotate, route, byId, setLabel, shape, snapBox, toScene, topAt, move, type El, type Scene,
 } from "../src/draw/model";
-import { dark } from "../src/draw/render";
+import { svgMarkup } from "../src/draw/export";
+import { onPage } from "../src/draw/render";
 
 const legacy = () => JSON.parse(readFileSync(join(import.meta.dir, "fixtures/excalidraw-0.18.excalidraw"), "utf8")) as Scene;
 const box = (x: number, y: number, w = 100, h = 60, type: "rectangle" | "ellipse" | "diamond" = "rectangle"): El => shape(type, { x, y, w, h }, DEFAULT_STYLE);
@@ -45,15 +46,17 @@ describe("diagram files (Excalidraw's format)", () => {
     void b;
   });
 
-  test("dark page colours: black ink is paper white, others follow Excalidraw's dark theme", () => {
-    expect(dark("#1e1e1e")).toBe("#f2f1ec");
-    expect(dark("transparent")).toBe("transparent");
-    expect(dark("#a5d8ff")).toMatch(/^#[0-9a-f]{6}$/);
-    // The presets are the note's text colours, read from styles.css so the two never drift apart.
-    // retro.css loads after styles.css and sets the palette the app shows, so its value is the one that counts.
-    const css = ["styles.css", "retro.css"].map((f) => readFileSync(join(import.meta.dir, "../src", f), "utf8")).join("\n");
-    const c = (n: string) => [...css.matchAll(new RegExp(`--c-${n}:\\s*(#[0-9a-f]{6})`, "g"))].at(-1)![1]!;
-    expect([STROKES[1], STROKES[2], STROKES[3], STROKES[4]].map((x) => dark(x!)!)).toEqual([c("red"), c("green"), c("blue"), c("orange")]);
+  test("on a light page the file's own colours, on a dark one Excalidraw's dark theme, black as the page's text", () => {
+    expect(onPage("#1e1e1e")).toBe("light-dark(#18181b, #f3f3f5)");
+    expect(onPage("transparent")).toBe("transparent");
+    expect(onPage("#a5d8ff")).toMatch(/^light-dark\(#a5d8ff, #[0-9a-f]{6}\)$/);
+    // The presets are the note's text colours, read from retro.css so the two never drift apart: its dark set, then its light.
+    const css = readFileSync(join(import.meta.dir, "../src/retro.css"), "utf8");
+    const c = (n: string) => {
+      const [dark, light] = [...css.matchAll(new RegExp(`--c-${n}:\\s*(#[0-9a-f]{6})`, "g"))].map((m) => m[1]);
+      return `light-dark(${light}, ${dark})`;
+    };
+    expect([STROKES[1], STROKES[2], STROKES[3], STROKES[4]].map((x) => onPage(x!))).toEqual([c("red"), c("green"), c("blue"), c("orange")]);
   });
 });
 
@@ -383,4 +386,14 @@ test("two windows on one shape: a resize here and a colour there are both kept, 
   expect(out[0]!.width).toBe(214);
   expect(out[0]!.strokeColor).toBe("#e03131");
   expect(merge3([a], [{ ...a, x: 5 }], [{ ...a, x: 9, y: 7 }])[0]).toMatchObject({ x: 5, y: 7 });
+});
+
+test("Copy as SVG writes plain colours, since other apps know neither the app's variables nor light-dark()", () => {
+  let els = [{ ...box(0, 0), backgroundColor: "#ffc9c9", fillStyle: "solid" } as El, box(300, 0)];
+  els = addChild(els, els[0]!, "right", DEFAULT_STYLE).els;
+  els = setLabel(els, els.find((e) => e.type === "arrow")!.id, "leads to", DEFAULT_STYLE);
+  expect(svgMarkup(els, {})).toContain("light-dark(");
+  const plain = svgMarkup(els, {}, { plain: true });
+  expect(plain).toContain("<rect");
+  expect(plain).not.toMatch(/light-dark\(|var\(/);
 });

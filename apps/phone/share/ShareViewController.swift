@@ -33,12 +33,13 @@ func groupDir() -> URL? {
 }
 
 /// `icon` is its icon as a PNG in base64, 60 px, black on clear, `color` its `#rrggbb`
-/// (apps/desktop/src/phone/share-skills.ts); an older app wrote neither.
+/// in Dark mode and `light` in Light (apps/desktop/src/phone/share-skills.ts); an older app wrote fewer.
 struct Skill: Decodable {
   let id: String
   let name: String
   let icon: String?
   let color: String?
+  let light: String?
 }
 
 /// A skill's icon as the app draws it, at 20 pt in this colour.
@@ -49,6 +50,18 @@ func skillIcon(_ png: String, _ color: UIColor) -> UIImage? {
 func hexColor(_ hex: String?) -> UIColor? {
   guard let hex, hex.count == 7, hex.hasPrefix("#"), let v = UInt32(hex.dropFirst(), radix: 16) else { return nil }
   return UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+}
+
+/// The skill's colour, as the app shows it in Light mode and in Dark.
+func skillColor(_ skill: Skill) -> UIColor? {
+  guard let dark = hexColor(skill.color) else { return nil }
+  let light = hexColor(skill.light) ?? dark
+  return UIColor { $0.userInterfaceStyle == .light ? light : dark }
+}
+
+/// A grey that is one shade in Light mode and another in Dark, as the app's own (retro.css).
+private func grey(light: CGFloat, dark: CGFloat) -> UIColor {
+  UIColor { UIColor(white: $0.userInterfaceStyle == .light ? light : dark, alpha: 1) }
 }
 
 @objc(ShareViewController)
@@ -67,21 +80,23 @@ class ShareViewController: UIViewController {
   private var fetching: LPMetadataProvider?
   private let chips = UIStackView()
 
-  private let paper = UIColor(white: 0.93, alpha: 1)
-  private let muted = UIColor(white: 0.62, alpha: 1)
-  private let line = UIColor(white: 0.24, alpha: 1)
+  private let ground = grey(light: 1, dark: 0.11)
+  private let paper = grey(light: 0.1, dark: 0.95)
+  private let ink = grey(light: 1, dark: 0.07)
+  private let muted = grey(light: 0.37, dark: 0.69)
+  private let line = grey(light: 0.88, dark: 0.24)
 
   override func viewDidLoad() {
     super.viewDidLoad()
     // iOS shows a share extension in its own sheet, so a see-through view left the sheet's grey above the card
-    view.backgroundColor = UIColor(white: 0.11, alpha: 1)
+    view.backgroundColor = ground
     view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(outside(_:))))
     // A swipe down anywhere closes it, as Done does (the sheet's own swipe can spring back).
     let down = UISwipeGestureRecognizer(target: self, action: #selector(finish))
     down.direction = .down
     view.addGestureRecognizer(down)
 
-    card.backgroundColor = UIColor(white: 0.11, alpha: 1)
+    card.backgroundColor = ground
     card.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(card)
 
@@ -107,7 +122,7 @@ class ShareViewController: UIViewController {
     open.title = "Open"
     open.cornerStyle = .capsule
     open.baseBackgroundColor = paper
-    open.baseForegroundColor = UIColor(white: 0.07, alpha: 1)
+    open.baseForegroundColor = ink
     open.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
       var a = a
       a.font = .preferredFont(forTextStyle: .headline)
@@ -381,10 +396,9 @@ class ShareViewController: UIViewController {
     conf.background.backgroundColor = on ? paper : .clear
     conf.background.strokeColor = on ? paper : line
     conf.background.strokeWidth = 1
-    let ink = UIColor(white: 0.07, alpha: 1)
     conf.baseForegroundColor = on ? ink : muted
     // Its icon in the skill's colour, as in the app's lists; in the chip's ink once picked, where a pastel would wash out.
-    if let png = shown[b.tag].icon { conf.image = skillIcon(png, on ? ink : hexColor(shown[b.tag].color) ?? muted) }
+    if let png = shown[b.tag].icon { conf.image = skillIcon(png, on ? ink : skillColor(shown[b.tag]) ?? muted) }
     b.configuration = conf
     if on { b.accessibilityTraits.insert(.selected) } else { b.accessibilityTraits.remove(.selected) }
   }

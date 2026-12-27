@@ -15,6 +15,7 @@ import { installGlide } from "./pill-glide";
 import { suppressPageMenu } from "./native-menu";
 import { typeWhereFocused } from "./typing";
 import { QuickQuiz } from "./QuickQuiz";
+import "./theme";
 import "./styles.css";
 import "./retro.css";
 

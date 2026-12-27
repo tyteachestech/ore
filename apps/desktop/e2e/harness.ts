@@ -189,11 +189,15 @@ async function phoneApp(): Promise<string> {
 let shell: ReturnType<typeof serveShell> | undefined;
 export const phoneOnMacLibrary = (afterShell = "") => openPhone((shell ??= serveShell(() => LIB)).port!, afterShell);
 
-/** The phone app as he holds it: WebKit at 390×844 with touch, dark (D78). Journeys tap with `tap()`, a real touch.
+/** The device's own theme, which Ore follows (D467). The Mac's journeys run light and the iPhone's dark, so
+ *  each run reads the words' contrast in both; ORE_E2E_SCHEME=light|dark runs them all in one. */
+const scheme = (usual: "light" | "dark") => (process.env.ORE_E2E_SCHEME as "light" | "dark" | undefined) ?? usual;
+
+/** The phone app as he holds it: WebKit at 390×844 with touch. Journeys tap with `tap()`, a real touch.
  *  `shellPort`: a stand-in for the shell's library commands, so the phone mounts a folder instead of the snapshot. */
 async function openPhone(shellPort?: number, afterShell = ""): Promise<Page> {
   const url = await phoneApp();
-  const page = await newMutedPage(await safariBrowser(), { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+  const page = await newMutedPage(await safariBrowser(), { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: scheme("dark") });
   page.setDefaultTimeout(8000);
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey, as `open` does: a page error on a phone page once came with no name (F86).
@@ -231,7 +235,7 @@ const CHECKED_IN = `try {
 
 async function open(url: string, engine: Engine): Promise<Page> {
   if (engine === "phone") return openPhone();
-  const page = await newMutedPage(engine === "webkit" ? await safariBrowser() : browser, { viewport: { width: 1280, height: 800 } });
+  const page = await newMutedPage(engine === "webkit" ? await safariBrowser() : browser, { viewport: { width: 1280, height: 800 }, colorScheme: scheme("light") });
   page.setDefaultTimeout(8000);
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey that opened the page, also when it comes as the page closes (a request still in flight).
@@ -789,8 +793,12 @@ export async function showAnswer(page: Page) {
   return (await isFact(page)) ? typeFact(page) : page.getByRole("button", { name: "No idea" }).click();
 }
 
+/** A rating is saved on its press and seen to land: until it has, the exercise on screen is still the one just rated. */
+export const ratingLanded = (page: Page) => page.locator(".review-rate[aria-busy]").waitFor({ state: "detached" });
+
 /** Shows the answer of the exercise on screen: No idea on an Explain one, its own answer typed on a Fact one. */
 export async function reveal(page: Page) {
+  await ratingLanded(page);
   // Brought back by ⌘Z as he answered it (his words and the check, F1020): it is revealed already.
   if (!(await page.getByLabel("Your answer").isVisible()) && (await page.getByRole("button", { name: "Good", exact: true }).isVisible()) && !(await page.getByRole("button", { name: "No idea" }).isVisible()) && !(await page.getByRole("radio", { name: "Think so" }).isVisible())) return;
   if (await isFact(page)) {

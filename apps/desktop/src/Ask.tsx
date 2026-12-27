@@ -6,7 +6,7 @@ import { useSteady } from "./steady";
 import { aiMath, reply as math, wholeFormulas } from "./math-md";
 import { Grow } from "./Grow";
 import { Hint } from "./Hint";
-import { still } from "./SideCursor";
+import { still } from "./still";
 import { listen } from "@tauri-apps/api/event";
 import { cancelOre, ore, oreJob, oreWith, opt, type CardFull, type AskReply, type SavedExerciseChat } from "./ore";
 import { is } from "./keys";

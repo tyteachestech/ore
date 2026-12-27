@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { highlights } from "../src/highlights";
+import { highlights, marksAfter, tintOf } from "../src/highlights";
 import type { Annotation } from "../src/ore";
 import type { Forget } from "../src/util";
 
@@ -670,4 +670,13 @@ test("undoing an extension by shortcut takes back its new Try it in the same ste
   await again;
   expect(t.hl.find("a")).toMatchObject({ exact: "one two", start: 0, end: 7, marks: ["card", "question", "apply"] });
   expect(ranges).toEqual([false, true]);
+});
+
+test("the colour a highlight changes from and to is the one on the page: several marks read as plain", () => {
+  const both = ann("a", { intent: "card", marks: ["card", "question"] }), one = ann("b", { intent: "card" });
+  const tints = (a: Annotation, ...to: Parameters<typeof marksAfter> extends [unknown, ...infer R] ? R : never) => [tintOf(a.marks ?? ["card"]), tintOf(marksAfter(a, ...to))];
+  expect(tints(both, "card", false)).toEqual(["keep", "question"]);
+  expect(tints(both, "apply", true)).toEqual(["keep", "keep"]);
+  expect(tints(one, "question", true)).toEqual(["card", "keep"]);
+  expect(tints(one, "keep", true)).toEqual(["card", "keep"]);
 });

@@ -178,7 +178,7 @@ const textImports: Plugin = {
 const SOUNDS = process.env.ORE_SOUNDS ?? join(homedir(), "Library/Application Support/Ore/sounds");
 // The `fx-` ones are Review's sounds and the `vo-` ones the mole's voice (src/sfx.ts): the iPhone build carries
 // those and leaves the radio's loops, which it has no player for.
-const FX_IDS = [...["tap", "right", "missed", "goal", "cart", "pop", "done"].map((id) => `fx-${id}`), ...["cheer", "happy", "proud", "surprised", "curious"].map((id) => `vo-${id}`)];
+const FX_IDS = [...["tap", "right", "missed", "goal", "done"].map((id) => `fx-${id}`), ...["cheer", "happy", "proud", "surprised", "curious"].map((id) => `vo-${id}`)];
 const SOUND_IDS = [...(PHONE ? [] : ["cave", "rain", "lamp", "deep", "focus"]), ...FX_IDS];
 const soundFile = (id: string) => join(SOUNDS, `${id}.mp3`);
 const ambienceSounds: Plugin = {

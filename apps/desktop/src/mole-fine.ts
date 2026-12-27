@@ -72,62 +72,8 @@ function settle(layers: Layers, floor: number): FineDot[] {
   return out;
 }
 
-const seg = (x: number, y: number, x1: number, y1: number, x2: number, y2: number, r: number) => {
-  const dx = x2 - x1, dy = y2 - y1, t = clamp(((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy));
-  return Math.hypot(x - x1 - dx * t, y - y1 - dy * t) - r;
-};
-const oval = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => (Math.hypot((x - cx) / rx, (y - cy) / ry) - 1) * Math.min(rx, ry);
-
-/** Asleep on his back, seen from the side (`s.side`): head to the left, belly up, lying along the foot of the box and
- *  about 12 rows out past each side of it. He is drawn standing in profile, facing right, in his own dots (x forward,
- *  y down from where the dirt would be), then laid back: the traced helmet tipped over his eyes, one lobe of the
- *  moustache draped on his chest, a paw behind his head, a belly like a hill and two feet with no legs. */
-function sideDots(s: State): FineDot[] {
-  const b = clamp(s.breath), layers: Layers = [], layer = () => { const l: Layers[number] = []; layers.push(l); return l; };
-  const BED = -11.5, MIDDLE = 1;
-  const lay = (x: number, y: number): [number, number] => [MID + (y - MIDDLE) * U, GROUND - 0.5 * U - (x - BED) * U + s.y];
-  const put = (l: Layers[number], x: number, y: number, r: number, tone: FineTone) => { const [X, Y] = lay(x, y); l.push([X, Y, r, tone, true]); };
-  const turn = (x: number, y: number, a: number, px: number, py: number): [number, number] => { const c = Math.cos(a), n = Math.sin(a); return [px + (x - px) * c - (y - py) * n, py + (x - px) * n + (y - py) * c]; };
-  // His nose in the air and the lobe off it, lifting on each breath out.
-  const face = layer(), NX = 13.6, NY = -8.2;
-  for (const p of NOSE) put(face, NX + p.x / U, NY + p.y / U + 10, p.r, "nose");
-  for (const p of SIDES[0]!.lobe) { const [x, y] = turn(p.x / U + 0.9 + 11.2, p.y / U + 10.4 - 6.6, 0.25 - s.puff * 0.3 - b * 0.12, 11.2, -6.6); put(face, x, y, p.r, p.tone); }
-  // The helmet, tipped forward over his eyes; its lamp rides round to the front.
-  const hat = layer(), TIP = 0.42;
-  for (const p of HELMET) { const [x, y] = turn(p.x / U + 1.5, p.y / U, TIP, 0, -10); put(hat, x, y, p.r, p.tone); }
-  for (const p of LAMP) { const [x, y] = turn(p.x / U + 7.5, p.y / U + 0.6, TIP, 0, -10); put(hat, x, y, p.r, p.tone); }
-  // Mega stout (Tyler, 2026-11-13: "no legs just feet", "mega stout so it's funny"): his belly is a hill higher
-  // than his nose, and two big flat feet stand on its far end like paddles, one behind the other, the near one bobbing (then "a bit
-  // less fat and feet bigger and flat").
-  const under = layer(), foot = clamp(s.legs) * 1.6;
-  const TONES: FineTone[] = ["fine-9", "fine-7", "fine-9", "fine-5", "fine-5", "fine-5", "fine-5", "fine-7"], d = new Array<number>(8).fill(0);
-  for (let j = -27; j <= 30; j++) for (let i = -14; i <= 28; i++) {
-    const x = i + 0.07, y = j - 0.02;
-    d[0] = seg(x, y, 0.5 + foot, 23.2, 10.5 + foot, 23.2, 2.7);                               // the near foot: big, flat, sole to the sky
-    d[1] = oval(x, y, 10.6 + b * 1.1, 9, 6.6, 8.4);                                         // the pale of his belly
-    d[2] = oval(x, y, -8, -18.5, 2.6, 3);                                                   // a paw behind his head
-    d[3] = seg(x, y, -2.5, 1.5, -9, -14.5, 2.6);                                            // and its arm
-    d[4] = oval(x, y, 10.6, -7.6, 3.6, 3.2);                                                // snout
-    d[5] = oval(x, y, 0, -10, 11.2, 11);                                                    // head
-    d[6] = oval(x, y, 2.8 + b * 0.5, 8.5, 14 + b * 0.9, 12.6);                              // the belly: a hill
-    d[7] = seg(x, y, 4.5, 24.6, 14, 24.6, 2.5);                                             // the far foot, behind it and a little higher
-    for (let n = 0; n < 8; n++) {
-      let tone: FineTone | undefined;
-      if (d[n]! < 0) tone = n === 6 && x < -5 ? "fine-4" : TONES[n];
-      // A dark dot where a part ends over the one below it.
-      else if (n !== 1 && n !== 4 && d[n]! < 0.8) for (let m = n + 1; m < 8; m++) if (d[m]! < -0.4) { tone = "fine-2"; break; }
-      if (tone) { put(under, x, y, 0.4 * U, tone); break; }
-    }
-  }
-  return settle(layers, Infinity);
-}
-
-/** Every dot of the fine mole in state `s`, in that space (x 0 to 22, the dirt along the foot of row 17).
- *  `s.whole` draws his whole body and no dirt (falling out of the cart): his feet reach 17 rows below the box.
- *  `s.side` draws him asleep in profile instead (`sideDots`). */
+/** Every dot of the fine mole in state `s`, in that space (x 0 to 22, the dirt along the foot of row 17). */
 export function fineDots(s: State): FineDot[] {
-  if (s.side > 0.5) return sideDots(s);
-  const body = s.whole > 0.5;
   // The head rides his height and a hop (`top` above its rest is a hop, below it a squat), and leans from the ground up.
   // The pleased and startled poses lower `top` (written for a dome that flattened); he keeps his head, so that part is taken back out.
   const wide = clamp(s.tall), arc = clamp(s.arc), shutBoth = 1 - clamp(s.open);
@@ -186,7 +132,7 @@ export function fineDots(s: State): FineDot[] {
   const star = clamp(s.star, 0, 1.08), blush = clamp(s.blush);
 
   const paws = layer();
-  if (!body) for (const { side, paw } of SIDES) {
+  for (const { side, paw } of SIDES) {
     const lift = side < 0 ? s.pawL : s.pawR;
     for (const p of paw) paws.push([MID + p.x, GROUND + p.y + s.y - lift, p.r, p.tone, true]);
   }
@@ -245,38 +191,11 @@ export function fineDots(s: State): FineDot[] {
     }
   }
   const fur = layer();
-  // Whole, the shadows his paws cast on his chest go with the paws.
-  for (const p of FUR) { const [x, y] = head(p); fur.push([x, y, p.r, body && p.y > -2.5 * U && p.tone < "fine-4" ? "fine-5" : p.tone, true]); }
+  for (const p of FUR) { const [x, y] = head(p); fur.push([x, y, p.r, p.tone, true]); }
   for (const p of GAP) { const [x, y] = head(p, fx, fy); fur.push([x, y, p.r, p.tone, true]); }
 
-  if (body) {
-    // Under his head, on the same pitch: belly, feet, legs, torso, then the arms behind it all. Units are his dots.
-    const b = clamp(s.breath), k = clamp(s.arms, 0, 2), under = layer();
-    // Arms: folded behind his head (0), flung out (1), straight up over it (2).
-    const mixed = (a: number, c: number, e: number) => (k <= 1 ? a + (c - a) * k : c + (e - c) * (k - 1));
-    const TONES: FineTone[] = ["fine-7", "fine-9", "fine-4", "fine-5", "fine-9", "fine-4"], d = [0, 0, 0, 0, 0, 0];
-    const ex = mixed(17.5, 16, 15), ey2 = mixed(-7, -3, -8), hx = mixed(11, 21, 17), hy = mixed(-17, -11, -20);
-    for (let j = -21; j <= 26; j++) for (let i = -24; i <= 24; i++) {
-      const x = i + 0.07, y = j - 0.02, ax = Math.abs(x);
-      const kick = clamp((x < 0 ? -1 : 1) * s.legs) * 2.2, fy = 23 - kick, lx = 6.4 + kick * 0.5;
-      d[0] = oval(ax, y, 0, 11, 7.6, 6.4 + b * 0.8);
-      d[1] = oval(ax, y, lx + 1.6, fy, 3.5, 2.3);
-      d[2] = seg(ax, y, 5, 16, lx, fy - 1.5, 2.9);
-      d[3] = Math.min(oval(ax, y, 0, 11.5, 13 + b * 0.6, 8.6 + b * 0.5), oval(ax, y, 0, 5, 11.6, 7));
-      d[4] = oval(ax, y, hx, hy, 3, 3);
-      d[5] = Math.min(seg(ax, y, 9.5, 2.5, ex, ey2, 2.5), seg(ax, y, ex, ey2, hx, hy, 2.3));
-      for (let n = 0; n < 6; n++) {
-        let tone: FineTone | undefined;
-        if (d[n]! < 0) tone = n === 3 && y > 16 ? "fine-4" : TONES[n];
-        // A dark dot where a part ends over the one below it.
-        else if (n && d[n]! < 0.8) for (let m = n + 1; m < 6; m++) if (d[m]! < -0.4) { tone = "fine-2"; break; }
-        if (tone) { under.push([MID + x * U, GROUND + y * U + s.y, 0.4 * U, tone, true]); break; }
-      }
-    }
-  }
-
-  const out = settle(layers, body ? Infinity : GROUND - 0.28);
+  const out = settle(layers, GROUND - 0.28);
   // The dirt swells where he comes up through it.
-  if (!body) for (let i = 0; i < 33; i++) out.push([(i + 0.5) * U, ROWS - 0.3, 0.42 * U * (1 + 0.22 * clamp(s.kick, -1, 1) * Math.exp(-(((i - 16) / 9) ** 2))), "dirt"]);
+  for (let i = 0; i < 33; i++) out.push([(i + 0.5) * U, ROWS - 0.3, 0.42 * U * (1 + 0.22 * clamp(s.kick, -1, 1) * Math.exp(-(((i - 16) / 9) ** 2))), "dirt"]);
   return out;
 }

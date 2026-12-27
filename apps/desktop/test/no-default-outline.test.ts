@@ -40,15 +40,17 @@ test("every 1px edge left names its job", () => {
 });
 
 // D448 (amends D369): a floating layer keeps its one deep shadow and gains the faint edge every raised
-// surface has, drawn in --hair and nothing stronger.
+// surface has.
 test("a floating layer has a shadow and only the faint raised edge", () => {
-  const float = [...retro.matchAll(/--float:\s*([^;]+);/g)].at(-1)?.[1] ?? "";
-  expect(float).toMatch(/^0 0 0 1px var\(--hair\), 0 16px 48px/);
-  expect(retro).toMatch(/--hair: rgba\(255, 255, 255, 0\.08\)/);
+  const floats = [...retro.matchAll(/--float:\s*([^;]+);/g)].map((m) => m[1]!);
+  // One soft shadow in the light, and in the dark, where a shadow hardly shows, a deeper one.
+  expect(floats.length).toBeGreaterThan(1);
+  for (const f of floats) expect(f).toMatch(/^0 0 0 1px (var\(--hair\)|rgba\([\d, ]+0\.0\d+\)), 0 \d+px \d+px/);
 });
 
-test("a button that does something is a key, not an outline", () => {
+test("a button that does something is a flat grey key, not an outline and with no lip", () => {
   const key = retro.match(/:is\(\.warm-start[^{]*\{([^}]*)\}/)?.[1] ?? "";
   expect(key).toMatch(/border: 0/);
-  expect(key).toMatch(/box-shadow: 0 3px 0 var\(--key-lip\)/);
+  expect(key).toMatch(/background: var\(--key\)/);
+  expect(key).toMatch(/box-shadow: none/);
 });

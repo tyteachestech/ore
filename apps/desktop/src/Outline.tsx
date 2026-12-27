@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { ask, drawn, rectOf, reveal } from "./slabs";
 import { sourceHeadings } from "./source-headings";
-import { Arrow, ARROW_H, playHop, still } from "./SideCursor";
 import { PHONE } from "./ore";
 import { Trap } from "./Trap";
 import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
@@ -208,26 +207,6 @@ export function Position(place: Place) {
       if (p && on && (on.offsetTop < p.scrollTop || on.offsetTop + on.offsetHeight > p.scrollTop + p.clientHeight)) p.scrollTop = on.offsetTop - (p.clientHeight - on.offsetHeight) / 2;
     });
 
-  // The sidebar's 8-bit arrow marks the current heading and hops when it changes (D113).
-  const lines = useRef<HTMLDivElement>(null);
-  const arrow = useRef<SVGSVGElement>(null);
-  const arrowY = useRef<number | null>(null);
-  const hop = useRef(0);
-  useLayoutEffect(() => {
-    const a = arrow.current;
-    const line = lines.current?.children[current] as HTMLElement | undefined;
-    if (!a) return;
-    a.style.visibility = line ? "" : "hidden";
-    if (!line) return void (arrowY.current = null);
-    const y = Math.round(line.offsetTop + line.offsetHeight / 2 - ARROW_H / 2);
-    const place = (v: number) => (a.style.transform = `translateY(${v}px)`);
-    if (arrowY.current === null || still()) {
-      clearTimeout(hop.current);
-      place(y);
-    } else if (arrowY.current !== y) playHop(place, arrowY.current, y, hop);
-    arrowY.current = y;
-  }, [current, headings]);
-
   // Hover opens it after a short wait, so a mouse passing to the scrollbar doesn't flash it (Home's skill card waits the same);
   // Tab opens it at once (:focus-within).
   const [hovered, setHovered] = useState(false);
@@ -267,12 +246,11 @@ export function Position(place: Place) {
       )}
       {headings.length > 1 && (
         <nav className={hovered ? "outline open" : "outline"} aria-label="Outline" onMouseEnter={enter} onMouseLeave={leave} onFocus={(e) => !hovered && !e.currentTarget.contains(e.relatedTarget) && reveal()}>
-          <div className="outline-lines" ref={lines} aria-hidden="true" style={{ "--n": headings.length } as CSSProperties}>
+          <div className="outline-lines" aria-hidden="true" style={{ "--n": headings.length } as CSSProperties}>
             {headings.map((h, i) => (
               <span key={i} className={i === current ? "on" : i < current ? "past" : undefined} style={{ width: 16 - (h.level - top) * 4 }} />
             ))}
           </div>
-          <Arrow ref={arrow} className="outline-cursor" />
           {/* One Tab stop, on the heading he is in; ↑ ↓ move between headings, Enter jumps, Esc goes back to the text
               (a macOS sidebar's outline). Tab onto it opens it, as hovering does. */}
           <div className="outline-panel" ref={panel} onKeyDown={onKey}>

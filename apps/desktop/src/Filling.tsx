@@ -23,7 +23,7 @@ export function FillingLine({ filling, row }: { filling: Filling; row?: boolean 
   const label = filling.label ?? "Transcribing";
   return (
     <span className={`filling${row ? " in-row" : ""}`}>
-      <Working label={label} stage={filling.label ? "work" : "write"}>
+      <Working label={label}>
         {!row && <span className="filling-keep">Keep Ore open to finish.</span>}
       </Working>
       {filling.done > 0 && (

@@ -7,6 +7,7 @@ import { Stale } from "./history";
 import { Hint } from "./Hint";
 import { SkillIcon } from "./IconPicker";
 import { keepKeysIn } from "./keys";
+import { facets } from "./Gem";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Mole } from "./Mole";
 import { change, valueChange, type Change } from "./change";
@@ -35,17 +36,12 @@ export const usesOf = (t: Try): number => (t.uses?.length ?? 0) + (t.status === 
 /** Uses before "It's mine" is offered on its own pages: this one would be the third. */
 const MINE_FROM = 2;
 
-/** The rock an idea is until it is his, drawn in the gem's loose dots (Gem.tsx, 10×8). */
-const ROCK = ["..........", "...HHH....", "..HWHHM...", ".HHHHMMMD.", "HHHMMMMDD.", ".MMMMMDDD.", "..MMDDDD..", "....DD...."];
-const DOT: Record<string, number> = { W: 0.5, H: 0.44, M: 0.36, D: 0.25 };
+/** Where a struck stone's sparks land, from its centre. */
+const SPARKS = [[-10, -8], [0, -11], [10, -8], [13, 1]] as const;
 
-/** Where a struck stone's sparks land, in its own cells from its centre. */
-const SPARKS = [[-5, -4], [0, -5.5], [5, -4], [6.5, 0.5]] as const;
-
-/** A try's stone. Waiting it is grey; the one in use is green and its dots swell with each use until they touch.
+/** A try's stone, a rough one (Gem.tsx) until it is his. Waiting it is grey; the one in use takes more of its green with each use.
  *  A use that lands while it is on screen strikes it (the moment of the apply half): it jolts and throws sparks. */
 export function Stone({ uses = 0, waiting = false, size = 14 }: { uses?: number; waiting?: boolean; size?: number }) {
-  const swell = Math.min(uses, MINE_FROM) / MINE_FROM;
   const [hits, setHits] = useState(0);
   const before = useRef(uses);
   useEffect(() => {
@@ -53,11 +49,11 @@ export function Stone({ uses = 0, waiting = false, size = 14 }: { uses?: number;
     before.current = uses;
   }, [uses]);
   return (
-    <svg className="stone" data-waiting={waiting || undefined} width={size * 1.25} height={size} viewBox="0 0 10 8" fill="currentColor" aria-hidden="true">
-      <g key={hits} className={hits ? "struck" : undefined}>
-        {ROCK.flatMap((row, y) => [...row].map((t, x) => (t === "." ? null : <circle key={`${x},${y}`} cx={x + 0.5} cy={y + 0.5} r={DOT[t]! + (0.5 - DOT[t]!) * swell} />)))}
+    <svg className="stone" data-waiting={waiting || undefined} width={size * 1.2} height={size} viewBox="2.4 4 19 15.8" aria-hidden="true">
+      <g key={hits} className={hits ? "struck" : undefined} strokeLinejoin="round" strokeWidth={0.5}>
+        {facets(0, undefined, waiting ? 0 : 60 + 40 * Math.min(1, uses / MINE_FROM))}
       </g>
-      {hits > 0 && SPARKS.map(([dx, dy], i) => <circle key={`${hits}-${i}`} className="spark" cx={5} cy={4} r={0.4} style={{ "--dx": `${dx}px`, "--dy": `${dy}px` } as CSSProperties} />)}
+      {hits > 0 && SPARKS.map(([dx, dy], i) => <circle key={`${hits}-${i}`} className="spark" fill="currentColor" cx={12} cy={11.8} r={0.8} style={{ "--dx": `${dx}px`, "--dy": `${dy}px` } as CSSProperties} />)}
     </svg>
   );
 }
@@ -272,11 +268,11 @@ function TechniqueStatus({ tries }: { tries: Tries }) {
           // Retry is part of recovering this edit. Don't blur and submit it.
           if (document.activeElement?.closest(".try-page .plan-line")) e.preventDefault();
         }}>
-        {tries.retrying ? <Working stage="read" label="Checking…" /> : "Try again"}
+        {tries.retrying ? <Working label="Checking…" /> : "Try again"}
       </button>
     </div>
   );
-  return waiting && late ? <p className="quiet"><Working stage="read" label="Loading techniques…" /></p> : null;
+  return waiting && late ? <p className="quiet"><Working label="Loading techniques…" /></p> : null;
 }
 
 /** Unsent "How did it go?" boxes, per try, kept when the box closes. */

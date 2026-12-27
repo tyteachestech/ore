@@ -21,8 +21,7 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "trafficLightPosition": { "x": 18, "y": 26 },
-        "theme": "Dark",
-        "backgroundColor": "#070708",
+        "backgroundColor": "#0a0a0c",
         "acceptFirstMouse": true
       },
       {
@@ -38,7 +37,6 @@
         "resizable": false,
         "skipTaskbar": true,
         "visibleOnAllWorkspaces": true,
-        "theme": "Dark",
         "acceptFirstMouse": true
       }
     ],

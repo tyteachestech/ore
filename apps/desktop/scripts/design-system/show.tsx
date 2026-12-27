@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { CHANNELS, paintIcon, type ChannelId } from "../../src/ambience-art";
-import { EndMark } from "../../src/EndMark";
+import { CHANNEL_ICON, CHANNELS } from "../../src/channels";
 import { Gem } from "../../src/Gem";
 import * as Icons from "../../src/icons";
 import { LampRing } from "../../src/Lamp";
 import { Mole, type Mood } from "../../src/Mole";
 import { AskIcon, KeepIcon, KeyPointIcon, TryIcon } from "../../src/icons";
-import { DotBar, DotNumber, DotRing } from "../../src/Ring";
+import { ProgressBar, ProgressRing } from "../../src/Ring";
 
 /* The design system page's live previews (docs/design/brand.md): each one mounts the app's own component with the
    app's own stylesheet, so the page can't drift from what is built. `build.ts` bundles this as `window.Ore`. */
@@ -34,11 +33,10 @@ const Gems = () => (
 const Progress = () => (
   <div className="ds-row">
     {[0, 0.3, 0.7, 1].map((s) => (
-      <Cell key={s} label={`${Math.round(s * 100)}%`}><span className="ring"><DotRing size={64} share={s} /></span></Cell>
+      <Cell key={s} label={`${Math.round(s * 100)}%`}><span className="ring"><ProgressRing size={64} share={s} /></span></Cell>
     ))}
-    <Cell label="Bar"><DotBar share={0.4} n={10} className="ds-bar" /></Cell>
+    <Cell label="Bar"><ProgressBar share={0.4} className="ds-bar" /></Cell>
     <Cell label="Hero number"><span className="ds-hero">18</span></Cell>
-    <Cell label="Result number"><span className="ds-ink"><DotNumber value={25} height={28} /></span></Cell>
   </div>
 );
 
@@ -69,53 +67,24 @@ function MoleShow() {
   );
 }
 
-/** The radio's button while a channel plays, as `OrbPlaying` in Radio.tsx draws it; the level here is a slow swell. */
-function orb(c: HTMLCanvasElement, id: ChannelId) {
-  const ORB = 52, AMBER = "255,178,36", dpr = Math.min(3, devicePixelRatio || 1);
-  c.width = ORB * dpr; c.height = ORB * dpr;
-  const ctx = c.getContext("2d")!;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let lv = 0;
-  const tick = () => {
-    const t = still ? 0 : performance.now() / 1000, mid = ORB / 2;
-    const level = 0.45 + 0.3 * Math.sin(t * 0.9) + 0.15 * Math.sin(t * 2.7);
-    lv += (level - lv) * 0.2;
-    ctx.clearRect(0, 0, ORB, ORB);
-    paintIcon(ctx, id, mid, t, AMBER);
-    for (let k = 0; k < 24; k++) {
-      const a = (k / 24) * Math.PI * 2 - Math.PI / 2, w = 0.5 + 0.5 * Math.sin(k * 1.7 + t * 3);
-      ctx.fillStyle = `rgba(${AMBER},${0.25 + 0.6 * lv * w})`;
-      ctx.beginPath(); ctx.arc(mid + Math.cos(a) * 21, mid + Math.sin(a) * 21, 1.1 + lv * 1.1 * w, 0, 7); ctx.fill();
-    }
-    if (!still && c.isConnected) requestAnimationFrame(tick);
-  };
-  tick();
-}
 const Lamp = () => (
   <div className="ds-row">
     <Cell label="Off">
-      <span className="radio-orb ds-orb"><Icons.Volume className="radio-orb-art" /></span>
+      <span className="radio-orb ds-orb"><Icons.Volume /></span>
     </Cell>
     {CHANNELS.map((ch) => (
       <Cell key={ch.id} label={ch.name}>
-        <span className="radio-orb playing ds-orb"><canvas className="radio-orb-art" style={{ width: 52, height: 52 }} ref={(c) => void (c && orb(c, ch.id))} /></span>
+        <span className="radio-orb playing ds-orb"><svg viewBox="0 0 24 24" width="24" height="24"><path d={CHANNEL_ICON[ch.id]} fillRule="evenodd" /></svg><LampRing level={beat} /></span>
       </Cell>
     ))}
     <Cell label="Reading aloud">
-      <span className="listen-bar"><button className="ctl lamp"><LampRing size={26} level={beat} /><Icons.Pause size={15} /></button></span>
+      <span className="listen-bar"><button className="ctl lamp"><LampRing level={beat} /><Icons.Pause size={15} /></button></span>
     </Cell>
     <Cell label="Tutor writing"><span className="tutor-bubble ds-orb"><Mole mood="thinking" signal={beat} /></span></Cell>
   </div>
 );
 /** A stand-in for words being spoken or written: a beat about three times a second, fading between. */
 const beat = () => 0.35 + 0.65 * Math.max(0, 1 - ((performance.now() % 340) / 340) * 1.4);
-
-const Marks = () => (
-  <ul className="end-tally ds-row">
-    {(["calendar"] as const).map((k) => <li key={k} className="ds-cell"><span className="ds-ink"><EndMark kind={k} size={48} /></span><figcaption>{k[0]!.toUpperCase() + k.slice(1)}</figcaption></li>)}
-  </ul>
-);
 
 function Controls() {
   const [on, setOn] = useState(1);
@@ -138,7 +107,7 @@ function Controls() {
   );
 }
 
-const SHOWS = { gems: Gems, progress: Progress, icons: IconGrid, mole: MoleShow, lamp: Lamp, marks: Marks, controls: Controls };
+const SHOWS = { gems: Gems, progress: Progress, icons: IconGrid, mole: MoleShow, lamp: Lamp, controls: Controls };
 
 (window as unknown as { Ore: unknown }).Ore = {
   show(name: keyof typeof SHOWS, el: HTMLElement) {

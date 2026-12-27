@@ -2,7 +2,11 @@
 // its icon as a picture, since the extension can read neither the app's icons nor SVG.
 import { iconUrl } from "../IconPicker";
 
-const COLORS: Record<string, string> = { gray: "#999999", red: "#fd7a74", orange: "#fd8a16", yellow: "#eabd1b", green: "#21e3ac", teal: "#20ddde", blue: "#2fb3fd", purple: "#b58ffd", pink: "#f86ec0" };
+/** Each skill colour in the dark and in the light (`--c-*` in retro.css): the card follows the iPhone's own. */
+const COLORS: Record<string, [dark: string, light: string]> = {
+  gray: ["#999999", "#73737c"], red: ["#f0655c", "#d9453d"], orange: ["#f0873c", "#dd6a1f"], yellow: ["#e5b030", "#b98000"], green: ["#2fb883", "#12915f"],
+  teal: ["#2ab3bd", "#0c8c98"], blue: ["#4c9bf5", "#2a7de1"], purple: ["#9a80ff", "#7a5af0"], pink: ["#ec5fa2", "#d6418a"],
+};
 
 /** An icon as a 60px PNG in base64 (20 pt on a 3× screen), black on clear: the card gives it its colour. */
 async function png(url: string): Promise<string> {
@@ -15,7 +19,7 @@ async function png(url: string): Promise<string> {
   return c.toDataURL("image/png").split(",")[1]!;
 }
 
-export type ShareSkill = { id: string; name: string; icon?: string; color?: string };
+export type ShareSkill = { id: string; name: string; icon?: string; color?: string; light?: string };
 
 /** A skill with no icon, or one the set no longer has, sends none; nor does one that can't be drawn just now. */
 export const shareList = (skills: { id: string; name: string; icon?: string; color?: string }[], draw = png): Promise<ShareSkill[]> =>
@@ -23,7 +27,7 @@ export const shareList = (skills: { id: string; name: string; icon?: string; col
     skills.map(async ({ id, name, icon, color }) => {
       const url = icon && iconUrl(icon)?.slice(4, -1);
       const pic = url ? await draw(url).catch(() => undefined) : undefined;
-      return { id, name, ...(pic ? { icon: pic } : {}), ...(color && COLORS[color] ? { color: COLORS[color] } : {}) };
+      return { id, name, ...(pic ? { icon: pic } : {}), ...(color && COLORS[color] ? { color: COLORS[color][0], light: COLORS[color][1] } : {}) };
     }),
   );
 

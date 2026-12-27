@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { atRest, ownClock, showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit } from "../harness";
+import { atRest, ownClock, showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, ratingLanded, reveal, startReview, until, openQuiz, emit } from "../harness";
 
 /** The library's review log as it is on disk, every device's file: what Later must leave as it was. */
 const reviewLog = () => {
@@ -81,9 +81,8 @@ journey("review: Later puts the exercise off to the end of the session with noth
     await reveal(page);
     await page.getByRole("button", { name: "Later", exact: true }).click();
     await doneButton.waitFor();
-    // The memories kept stand under the ring, skill by skill: a reader's line names them all.
-    const kept = [...((await page.locator(".end-skills .sr-only").textContent()) ?? "").matchAll(/(\d+) kept/g)].reduce((n, m) => n + Number(m[1]), 0);
-    if (kept !== total - 1) throw new Error(`the end screen counts ${kept} kept for ${total - 1} rated`);
+    const recalled = await page.locator(".end-recall").innerText();
+    if (!recalled.startsWith(total === 2 ? "You recalled it." : `You recalled all ${total - 1}.`)) throw new Error(`the end screen says “${recalled}” for ${total - 1} rated`);
     if (logged() !== total - 1) throw new Error(`${logged()} reviews logged for ${total - 1} rated`);
     const lines = reviewLog().slice(log.length).trim().split("\n").length;
     if (lines !== total - 1) throw new Error(`the review log gained ${lines} lines for ${total - 1} rated`);
@@ -352,7 +351,9 @@ journey("review: the quick quiz during a review keeps its own session; the card 
   const q = page.locator(".review-q");
   await reveal(page);
   await page.getByRole("button", { name: "Good", exact: true }).click();
-  await until("the next card shows", async () => main.rated.length === 1 && (await q.count()) > 0);
+  await until("the rating is saved", async () => main.rated.length === 1);
+  await ratingLanded(page);
+  await q.waitFor();
   const quiz = await openQuiz();
   const inQuiz = oreCalls(quiz);
   try {

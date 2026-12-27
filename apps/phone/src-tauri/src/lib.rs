@@ -826,6 +826,13 @@ pub fn run() {
         .setup(|app| {
             let _ = APP.set(app.handle().clone());
             hide_keyboard_accessory();
+            // The ground under the page until its first frame: the config's dark one, or white in Light mode.
+            #[cfg(target_os = "ios")]
+            if !unsafe { ore_system_dark() } {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.set_background_color(Some(tauri::webview::Color(255, 255, 255, 255)));
+                }
+            }
             // Ready for Ore Sync's silent push before the page is (Push.swift): a wake may be what launched the app.
             #[cfg(target_os = "ios")]
             unsafe {

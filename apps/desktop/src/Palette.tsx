@@ -182,7 +182,7 @@ function SourcePreview({ item, skills, hit, query }: { item: Item; skills: Skill
       <div className="preview-meta">{[kindLabel(kindOf(item)), skillNames(item, skills).join(", "), time?.padStart(5, "0")].filter(Boolean).join("  ·  ")}</div>
       {passage ? <div className="preview-text" dir="auto">{own ? snippet(own, query) : <Marked text={text} query={query} />}</div>
         : passage === null ? "Preview unavailable"
-        : waiting && <Working label="Loading preview…" stage="read" />}
+        : waiting && <Working label="Loading preview…" />}
     </aside>
   );
 }
@@ -199,7 +199,7 @@ const taskOf = (id: string): typeof TASKS[number] => {
   if (["review", "review-skill", "tutor", "tutor-new"].includes(id)) return "Practice";
   if (["add", "file", "add-tab", "feed-check"].includes(id)) return "Capture";
   if (id.startsWith("go-") || ["home", "all", "back"].includes(id)) return "Go to";
-  if (["ambience", "ambience-stop", "sidebar", "settings", "shortcuts", "bigger", "smaller", "size-default"].includes(id) || /^(chips|width|page|font|spacing|detail):/.test(id)) return "Preferences";
+  if (["ambience", "ambience-stop", "sidebar", "settings", "shortcuts", "bigger", "smaller", "size-default"].includes(id) || /^(theme|chips|width|page|font|spacing|detail):/.test(id)) return "Preferences";
   if (id.startsWith("skill-") || ["new-skill", "edit-skill", "delete-skill", "new-collection", "filter"].includes(id)) return "Organize";
   return "This source";
 };
@@ -667,7 +667,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const checking = retrying || (!!error && searching);
   const retryButton = (
     <button ref={retryRef} className="pill-btn" disabled={checking} aria-keyshortcuts={PHONE ? undefined : "Shift+Tab"} aria-label={checking ? "Checking…" : undefined} onClick={retry}>
-      {checking ? <Working stage="read" label="Checking…" /> : <>Try again{stepInto && <kbd aria-hidden="true">⇧Tab</kbd>}</>}
+      {checking ? <Working label="Checking…" /> : <>Try again{stepInto && <kbd aria-hidden="true">⇧Tab</kbd>}</>}
     </button>
   );
   const quick = groups.flatMap((g) => g.rows).slice(0, 9);

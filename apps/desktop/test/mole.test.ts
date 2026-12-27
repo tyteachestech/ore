@@ -69,8 +69,8 @@ test("traced: every frame of every move is whole, stays over the dirt, and no fr
       const d = fineDots(s);
       for (const [x, y, r, t] of d) {
         expect(Number.isFinite(x) && Number.isFinite(y) && r > 0 && r < 0.4).toBe(true);
-        // Nothing of him shows under the dirt line (drawn whole, there is no dirt).
-        if (t !== "dirt" && s.whole < 0.5 && s.side < 0.5) expect(y).toBeLessThan(ROWS - 0.5);
+        // Nothing of him shows under the dirt line.
+        if (t !== "dirt") expect(y).toBeLessThan(ROWS - 0.5);
       }
       // A part never pops in or out: what is drawn changes by a small share from one frame to the next.
       const now = ink(d);
@@ -78,7 +78,7 @@ test("traced: every frame of every move is whole, stays over the dirt, and no fr
       before = now;
     }
   }
-  // Every dot of every frame of 22 moves: the whole-body ones draw twice the dots.
+  // Every dot of every frame of every move.
 }, 20_000);
 
 test("traced: a blink shuts his eyes to a line, pleased swings the lobes wide, startled lifts the helmet off his brows", () => {
@@ -176,64 +176,9 @@ test("a mark that travels is put back at its start only once it has passed out o
   }
 });
 
-test("traced: out of the ground he has a whole body and no dirt; asleep his eyes are covered, falling they are wide", () => {
-  const low = (d: ReturnType<typeof fineDots>) => Math.max(...d.map(([, y]) => y));
-  const nap = fine(MOVES.nap.still), fall = fine(MOVES.fall.still);
-  for (const d of [nap, fall]) {
-    expect(d.some(([, , , t]) => t === "dirt")).toBe(false);
-    // His feet, well under where the dirt would be.
-    expect(low(d)).toBeGreaterThan(ROWS + 14);
-  }
-  expect(low(fine())).toBeLessThan(ROWS);
-  expect(ink(nap, "glint")).toBe(0);
-  expect(ink(fall, "glint")).toBeGreaterThan(0);
-  // Asleep his paws are behind his head; falling they are flung out past it.
-  const wide = (d: ReturnType<typeof fineDots>) => Math.max(...d.filter(([, , , t]) => t === "fine-9").map(([x]) => Math.abs(x - 11)));
-  expect(wide(fall)).toBeGreaterThan(wide(nap) + 3);
-  // Dropping feet first, what is loose is left behind over him: paws straight up, higher than flung out, helmet up off his brows.
-  const dive = fine(MOVES.dive.still), hatTop = (d: ReturnType<typeof fineDots>) => Math.min(...d.filter(([, , , t]) => t === "lamp").map(([, y]) => y));
-  const pawTop = (d: ReturnType<typeof fineDots>) => Math.min(...d.filter(([x, , , t]) => t === "fine-9" && Math.abs(x - 11) > 9).map(([, y]) => y));
-  expect(pawTop(dive)).toBeLessThan(pawTop(fall) - 3);
-  expect(hatTop(dive)).toBeLessThan(hatTop(fall) - 0.5);
-  // His belly rises as he breathes in.
-  expect(ink(fine({ ...MOVES.nap.still, breath: 1 }), "fine-7")).toBeGreaterThan(ink(nap, "fine-7"));
-});
-
-test("traced: asleep in profile he lies along the foot of the box, head to the left, and breathes", () => {
-  const d = fine(MOVES.doze.still), xs = d.map(([x]) => x), ys = d.map(([, y]) => y);
-  expect(d.some(([, , , t]) => t === "dirt" || t === "eye" || t === "glint")).toBe(false);
-  // Longer than he is tall, and nothing under the bed.
-  expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(30);
-  expect(Math.max(...ys)).toBeLessThan(ROWS);
-  expect(Math.min(...ys)).toBeGreaterThan(-7);
-  // Stout (Tyler, 2026-11-13): his belly is a hill higher than his nose, and he has feet but no legs: the white of
-  // his feet starts within five rows of his far end.
-  const nose = Math.min(...d.filter(([, , , t]) => t === "nose").map(([, y]) => y));
-  expect(Math.min(...ys)).toBeLessThan(nose - 1);
-  const feet = d.filter(([x, , , t]) => t === "fine-9" && x > COLS / 2 + 13);
-  expect(feet.length).toBeGreaterThan(40);
-  expect(Math.max(...xs) - Math.min(...feet.map(([x]) => x))).toBeLessThan(5.5);
-  // The lamp is at the head end, the feet at the other.
-  const lamp = d.filter(([, , , t]) => t === "lamp").map(([x]) => x);
-  expect(Math.max(...lamp)).toBeLessThan(COLS / 2 - 8);
-  // Breathing in, his belly rises.
-  const belly = (e: typeof d) => Math.min(...e.filter(([x]) => x > 13 && x < 17).map(([, y]) => y));
-  expect(belly(fine({ ...MOVES.doze.still, breath: 1 }))).toBeLessThan(belly(d) - 0.3);
-});
-
 test("traced: no dot of the helmet is alone a shade whiter than the dots round it", () => {
   const top = fine().filter(([, y, , t]) => t === "fine-9" && y < 8);
   for (const [x, y] of top) expect(top.some(([a, b]) => (a !== x || b !== y) && Math.hypot(a - x, b - y) < 1)).toBe(true);
-});
-
-test("waking from his sleep on the cart he is the front view from the first frame, never the sleeper stood on end (F154)", () => {
-  const s = puppet();
-  start(s, "doze", 0);
-  for (let t = 16; t < 2000; t += 16) advance(s, t, 0.016);
-  expect(s.v.side).toBeGreaterThan(0.5);
-  start(s, "fall", 2000);
-  expect(s.v.side).toBeLessThan(0.5);
-  expect(s.v.whole).toBeGreaterThan(0.5);
 });
 
 test("the pointer landing on him: any of twelve friendly moves, each one that ends, never the same twice running (D320)", () => {

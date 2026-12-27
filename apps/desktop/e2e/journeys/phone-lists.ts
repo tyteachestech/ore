@@ -19,17 +19,17 @@ journey("phone: Today still shows progress when the lists load before the goal (
   if (await status.isVisible()) throw new Error("Today still says it is opening after the goal arrived");
 }, "phone");
 
-journey("phone: Today's seven days fit without sideways scrolling at 320 pt (F1319, D417)", async (page) => {
+journey("phone: Today's seven days fit without sideways scrolling at 320 pt, under Start review (F1319, D467)", async (page) => {
   await page.locator(".home-goal .home-go").waitFor();
   const layout = await page.locator(".home-goal").evaluate((goal) => {
     const rect = (s: string) => goal.querySelector(s)!.getBoundingClientRect();
     const start = rect(".home-go"), ring = rect(".ring"), week = rect(".home-week");
     return {
-      beside: start.left > rect(".goal-of").right && start.top >= ring.top && start.bottom <= ring.bottom,
-      below: week.top > ring.bottom && week.width >= goal.clientWidth - 1,
+      start: start.top >= ring.bottom && start.width >= goal.clientWidth - 1,
+      week: week.top > start.bottom && week.width >= goal.clientWidth - 1,
     };
   });
-  if (!layout.beside || !layout.below) throw new Error(`Today at 390 pt: ${JSON.stringify(layout)}`);
+  if (!layout.start || !layout.week) throw new Error(`Today at 390 pt: ${JSON.stringify(layout)}`);
   await page.setViewportSize({ width: 320, height: 640 });
   for (const scale of [1, 1.647]) {
     await page.evaluate((s) => document.documentElement.style.setProperty("--type", String(s)), scale);
@@ -1335,45 +1335,6 @@ journey("phone: a skill's icon picker fits the screen, and its icons, colours, f
   // A tap on an icon picks it and puts the picker away.
   await tap(page, page.getByRole("button", { name: "flask", exact: true }));
   await picker.waitFor({ state: "detached" });
-}, "phone");
-
-journey("phone: Sources, Skills, Settings and a skill's Trying now sit on raised groups as Today does, rows on the group's own fill (D451)", async (page) => {
-  // Each group: the raised fill, round corners, page between it and the next, and a row that is not a strip of page across it.
-  const groups = (sel: string) => page.locator(sel).evaluateAll((els) => {
-    const raised = getComputedStyle(document.documentElement).getPropertyValue("--bg-raised").trim();
-    const probe = document.createElement("i");
-    probe.style.color = raised;
-    document.body.append(probe);
-    const fill = getComputedStyle(probe).color;
-    probe.remove();
-    return els.map((g, i) => {
-      const s = getComputedStyle(g), row = g.querySelector("li button");
-      const next = els[i + 1]?.getBoundingClientRect();
-      return [
-        s.backgroundColor !== fill && `group ${i} is ${s.backgroundColor}, not ${fill}`,
-        parseFloat(s.borderTopLeftRadius) < 10 && `group ${i} has square corners`,
-        next && next.top - g.getBoundingClientRect().bottom < 8 && `group ${i} touches the next`,
-        row && getComputedStyle(row).backgroundColor !== fill && `a row in group ${i} is ${getComputedStyle(row).backgroundColor}`,
-      ].filter(Boolean);
-    }).flat();
-  });
-  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
-  await page.locator(".phone-settings .settings-card").first().waitFor();
-  const bad = [...await groups(".phone-settings .settings-card")];
-  await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-settings").waitFor({ state: "detached" });
-  await phoneTab(page, "Sources");
-  await page.locator(".phone-root .phone-sources > section li button").first().waitFor();
-  bad.push(...await groups(".phone-root .phone-sources > section"));
-  await phoneTab(page, "Skills");
-  await page.locator(".phone-skills > section button").first().waitFor();
-  bad.push(...await groups(".phone-skills > section"));
-  const rows = await page.locator(".phone-skills > section button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-  if (rows.some((h) => h < 52)) bad.push(`a skill row is under Today's 52 pt: ${rows.join(", ")}`);
-  await tap(page, page.locator(".phone-skills > section button").first());
-  await page.locator(".phone-skill > .skill-page > .skill-card").waitFor();
-  bad.push(...await groups(".phone-skill > .skill-page > .skill-card"));
-  if (bad.length) throw new Error(bad.join("; "));
 }, "phone");
 
 journey("phone: a skill sheet's search opens as a 44 pt field across the head, clear of the grab, in Sources and Questions, and Close gives focus back to its button (F2290, F2291)", async (page) => {

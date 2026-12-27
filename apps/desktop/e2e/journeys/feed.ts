@@ -3,6 +3,19 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
+/** One feed followed while `run` goes. */
+async function withFeed(run: () => Promise<void>) {
+  const site = Bun.serve({ port: 0, fetch: () => new Response(`<rss version="2.0"><channel><title>One Feed</title><link>http://localhost/</link><item><title>One post</title><link>http://localhost/one</link></item></channel></rss>`) });
+  const url = `http://localhost:${site.port}/feed.xml`;
+  try {
+    await ore("feed", "follow", url);
+    await run();
+  } finally {
+    await ore("feed", "unfollow", url).catch(() => {});
+    await site.stop(true);
+  }
+}
+
 journey("Feed: ⌘-click and ⇧-click pick posts, ⋯ marks them all read at once, ⇧⌘U marks the selected one, Esc clears (F9)", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
   const item = (n: number) => `<item><title>Pick post ${n}</title><link>http://localhost/pick-${n}.html</link><pubDate>${day}</pubDate></item>`;
@@ -948,43 +961,49 @@ journey("feed: a slow first read says it is opening, and Try again says it is tr
 });
 
 journey("feed: Check for new posts is in the Feed's view menu, and a check that fails stays said with Try again (real-use rounds 8 to 13)", async (page) => {
-  type W = { __ORE_FAIL?: Record<string, string> };
-  await page.keyboard.press("Meta+1");
-  await page.keyboard.press("Meta+3");
-  const menu = page.locator(".list-bar .view-menu");
-  await menu.waitFor();
-  const calls = oreCalls(page);
-  try {
-    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { "feed --refresh": "The network is down." }));
-    await menu.click();
-    await page.getByRole("menuitem", { name: "Check for new posts" }).click();
-    const said = page.getByRole("alert").filter({ hasText: "Couldn’t check for new posts: The network is down." });
-    await said.waitFor();
-    // Said in the Feed until a check works, not in a toast that goes: the posts he has stay under it.
-    await page.waitForTimeout(600);
-    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
-    const before = calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length;
-    await said.getByRole("button", { name: "Try again" }).click();
-    await said.waitFor({ state: "detached" });
-    if (calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length !== before + 1) throw new Error("Try again did not check the feeds");
-  } finally {
-    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
-  }
+  // With no feed there is nothing to check, and no menu.
+  await withFeed(async () => {
+    type W = { __ORE_FAIL?: Record<string, string> };
+    await page.keyboard.press("Meta+1");
+    await page.keyboard.press("Meta+3");
+    const menu = page.locator(".list-bar .view-menu");
+    await menu.waitFor();
+    const calls = oreCalls(page);
+    try {
+      await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { "feed --refresh": "The network is down." }));
+      await menu.click();
+      await page.getByRole("menuitem", { name: "Check for new posts" }).click();
+      const said = page.getByRole("alert").filter({ hasText: "Couldn’t check for new posts: The network is down." });
+      await said.waitFor();
+      // Said in the Feed until a check works, not in a toast that goes: the posts he has stay under it.
+      await page.waitForTimeout(600);
+      await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+      const before = calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length;
+      await said.getByRole("button", { name: "Try again" }).click();
+      await said.waitFor({ state: "detached" });
+      if (calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length !== before + 1) throw new Error("Try again did not check the feeds");
+    } finally {
+      await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+    }
+  });
 });
 
 journey("feed: ⌘K finds the view menu's Check for new posts, and it checks the feeds (F1207)", async (page) => {
-  await page.keyboard.press("Meta+1");
-  await page.keyboard.press("Meta+3");
-  await page.locator(".list-bar .view-menu").waitFor();
-  const calls = oreCalls(page);
-  const checks = () => calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length;
-  await page.waitForTimeout(500);
-  const before = checks();
-  await page.keyboard.press("Meta+k");
-  await page.keyboard.type("Check for new posts");
-  await page.locator("[cmdk-item]", { hasText: "Check for new posts" }).first().waitFor();
-  await page.keyboard.press("Enter");
-  await until("Check for new posts from ⌘K checks the feeds", async () => checks() === before + 1);
+  // With no feed there is nothing to check, and no menu.
+  await withFeed(async () => {
+    await page.keyboard.press("Meta+1");
+    await page.keyboard.press("Meta+3");
+    await page.locator(".list-bar .view-menu").waitFor();
+    const calls = oreCalls(page);
+    const checks = () => calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length;
+    await page.waitForTimeout(500);
+    const before = checks();
+    await page.keyboard.press("Meta+k");
+    await page.keyboard.type("Check for new posts");
+    await page.locator("[cmdk-item]", { hasText: "Check for new posts" }).first().waitFor();
+    await page.keyboard.press("Enter");
+    await until("Check for new posts from ⌘K checks the feeds", async () => checks() === before + 1);
+  });
 });
 
 // F1622

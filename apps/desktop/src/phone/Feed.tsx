@@ -31,7 +31,7 @@ function PostRow({ post, withFeed, opening, menu, onOpen, onRead, onLater }: { p
           <span className="phone-title phone-lined">
             <span>{post.title}</span>
             {opening ? (
-              <small><Working label="Opening…" stage="read" /></small>
+              <small><Working label="Opening…" /></small>
             ) : (
               // A long feed name gives way; the day stays, since a feed is read by recency (as on the Mac's rows).
               (withFeed || day) && (
@@ -192,7 +192,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   return (
     <div className="phone-sources phone-feed" ref={page}>
       <div className="phone-list-head">
-        {checking && <Working label="Checking…" stage="search" />}
+        {checking && <Working label="Checking…" />}
         {/* In Later it stays, even with nothing left there: the way back to the other views, and where focus is. */}
         {(!!feeds.length || laterKept || view === "later") && <MoreButton label={`Feed view: ${viewName}`} className="phone-head-tool" icon={viewName} actions={viewMenu} />}
       </div>
@@ -200,11 +200,11 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
         <p className="phone-error" role="alert">
           {loadError}{" "}
           <button className="phone-back" aria-busy={trying} aria-label={trying && slowRetry ? "Trying again…" : undefined} onClick={() => void retryRead()}>
-            {trying && slowRetry ? <Working stage="read" label="Trying again…" /> : "Try again"}
+            {trying && slowRetry ? <Working label="Trying again…" /> : "Try again"}
           </button>
         </p>
       )}
-      {!data && !loadError && !checking && slowOpen && <p className="phone-empty"><Working stage="read" label="Opening your feeds…" /></p>}
+      {!data && !loadError && !checking && slowOpen && <p className="phone-empty"><Working label="Opening your feeds…" /></p>}
       {!data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
         <div className="phone-empty phone-feed-empty">
           <p>Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only one you highlight or write a note on is saved.</p>

@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "playwright";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { journey, keyboardUp, PHONE_LIB, phoneSource, phoneWith, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { atRest, journey, keyboardUp, PHONE_LIB, phoneSource, phoneWith, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
 journey("phone: in Settings each picked choice sits inside its frame, in the Mac's order (F377)", async (page) => {
   await phoneTab(page, "Today");
@@ -142,6 +142,7 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   await tap(page, page.locator(".phone-tools .collected-chip"));
   await tap(page, page.locator("aside.mynotes button").filter({ hasText: "after one week" }));
   await page.locator(".popup .field").waitFor();
+  await atRest(page.locator("aside.mynotes")); // Collected slides away as the popup opens: its field is off to the side only then (F2924)
   note(...(await coveredFields(page, "highlight's note")));
   await esc();
   await tap(page, page.getByRole("button", { name: "Back" }));

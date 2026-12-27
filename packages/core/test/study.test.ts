@@ -8,7 +8,7 @@ import { openIndex, rebuildIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { setItemStatus } from "../src/items.ts";
 import { lineId, readReviews, reviewHistory, reviewTimes } from "../src/reviews.ts";
-import { endSession, openSessionId, readSessions, reopenSession, sessionMissed, startSession } from "../src/sessions.ts";
+import { endSession, openSessionId, readSessions, reopenSession, sessionAhead, sessionMissed, startSession } from "../src/sessions.ts";
 import { paths } from "../src/library.ts";
 import { setReviewSettings } from "../src/skills.ts";
 import { dueQueue, libraryStats, gradeReview, recordReview, undoReview } from "../src/study.ts";
@@ -227,6 +227,22 @@ describe("review loop", () => {
     await undoReview(lib, a.meta.id, miss.ts);
     expect(sessionMissed(lib, s.id).map((m) => m.card)).toEqual([]);
     expect(sessionMissed(lib, "another")).toEqual([]);
+  });
+
+  test("the days ahead: each exercise of the session once, on the day its last rating brings it back, soonest first; a retired one has none", async () => {
+    const { lib, a, b } = await setup();
+    const s = await startSession(lib);
+    await recordReview(lib, b.meta.id, { rating: 1, confidence: 2 });
+    const good = await recordReview(lib, a.meta.id, { rating: 4, confidence: 3 });
+    await Bun.sleep(5);
+    const again = await recordReview(lib, b.meta.id, { rating: 2, confidence: 2 });
+    const day = (c: typeof a, r: typeof good) => ({ due: r.due_next, skill: c.meta.skills[0] ?? "" });
+    expect(Date.parse(again.due_next)).toBeLessThan(Date.parse(good.due_next));
+    expect(sessionAhead(lib, s.id)).toEqual([day(b, again), day(a, good)]);
+    expect(sessionAhead(lib, "another")).toEqual([]);
+    writeFileSync(b.path, readFileSync(b.path, "utf8").replace(/^state: .*$/m, "state: retired"));
+    expect(findCard(lib, b.meta.id).meta.state).toBe("retired");
+    expect(sessionAhead(lib, s.id)).toEqual([day(a, good)]);
   });
 
   test("a missed remix is listed in the words he saw, not the original's; a figure exercise is left out", async () => {

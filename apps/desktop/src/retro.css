@@ -1,7 +1,5 @@
-/* The Terminal look (D101, Tyler 2026-10-29, option A), softened (Tyler 2026-11-07, north stars opencode, Railway
-   and Charm): a matte neutral grey-black with no blue or violet cast, Geist for the interface, sentence-case
-   OpenTUI Mono labels (opencode's mono, OFL), square corners, cards drawn as hairline frames, flat light buttons,
-   jewel intents, 8-bit gems (Gem.tsx) and smooth icons (icons.tsx). Reading stays in Charter and the system font.
+/* The look's tokens and its house rules (D467): light and dark, neutral greys, Geist for the interface,
+   flat colour that always means something, space instead of boxes. Reading stays in Charter and the system font.
    Loaded after styles.css, so equal selectors here win. */
 @font-face { font-family: "Geist"; src: url("./fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
 @font-face { font-family: "Geist"; src: url("./fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; font-display: block; }
@@ -14,60 +12,70 @@
 /* OpenTUI Mono (Iosevka build, OFL, no reserved name): its Latin subset; anything outside it falls back to Geist Mono. */
 @font-face { font-family: "OpenTUI Mono"; src: url("./fonts/OpenTUIMono-Regular.woff2") format("woff2"); font-weight: 400 600; font-display: block; }
 @font-face { font-family: "OpenTUI Mono"; src: url("./fonts/OpenTUIMono-Bold.woff2") format("woff2"); font-weight: 700 900; font-display: block; }
-/* Geist Pixel Circle (OFL, Vercel): the dot face, for a screen's one hero number only (D183). */
-@font-face { font-family: "Geist Pixel Circle"; src: url("./fonts/GeistPixel-Circle.woff2") format("woff2"); font-weight: 400 900; font-display: block; }
 
-:root {
-  /* Near-black window, the work on a panel raised a step above it, three levels of text far apart (D448,
-     Tyler 2026-12-20: "as good as T3 Code, Linear and Raycast"; it replaces the one mid grey of every surface). */
-  --bg: #0f0f10;
-  --bg-side: #070708;
-  --bg-card: #0f0f10;
-  --bg-raised: #17171a;
-  --bg-hover: #19191b;
-  --bg-active: #1f1f22;
-  --border: #26262a;
+/* Light and dark (D467, Tyler 2026-12-26: "bright", then "way more subtle and mature"): the whole app in either, as the
+   device is or as he picks (theme.ts); a source's page can be the other one (reading.ts), so both sets also stand on it.
+   Neutral greys with no cast, one ink-coloured button, three levels of text. A hue only means something: an intent, a
+   skill, progress; each is flat, one lightness to a set so none shouts over another. */
+:root, :root[data-page="dark"] :is(.reader-pane, .settings-sample, .phone-source:not(:has(.reader.noting)) > .phone-bar, .phone-source .reader > .empty-state.err, .looks-sheet) {
+  color-scheme: dark;
+  --bg: #131315; --bg-side: #0a0a0c; --bg-card: #131315; --bg-raised: #1a1a1d; --bg-hover: #1e1e22; --bg-active: #28282d;
+  --bg-float: #222226; --float-hover: #2c2c31; --float-active: #35353b; --group-hover: #222226; --group-active: #2b2b30;
+  --border: #2a2a2f;
   --hair: rgba(255, 255, 255, 0.08); /* the faint edge where one surface is raised over another */
-  --text: #f4f4f5;
-  --text-read: #d6d6d9;
-  --muted: #b4b4bc;
-  --faint: #8a8a93; /* At least 4.5:1 even on --float-active, a picked row in a menu or sheet (F1579). */
-  --lift: none;
-  --paper: #f4f4f5; /* the flat light of buttons and an inverted selection */
-  --ink: #0f0f10;
-  --accent: #f4f4f5;
-  --focus: rgba(244, 244, 245, 0.45);
-  --halo: 0 0 0 3px rgba(244, 244, 245, 0.1);
-  /* Jewel intents and skills (Tyler 2026-12-07: "more vibrant"): each hue at the strongest chroma sRGB holds with its
-     lightness kept between 0.73 and 0.82 (OKLCH), so none shouts over another; every one is 6:1 or more on --bg.
-     Colour still only means something: an intent, a skill, progress. */
-  --keep-solid: #eabd1b;
-  --card-solid: #2fb3fd;
-  --question-solid: #b58ffd;
-  --apply-solid: #21e3ac;
-  --research-solid: #21e3ac;
-  --keep: rgba(240, 190, 30, 0.32);
-  --card: rgba(47, 179, 253, 0.3);
-  --question: rgba(181, 143, 253, 0.32);
-  --apply: rgba(33, 227, 172, 0.24);
-  --c-red: #fd7a74;
-  --c-orange: #fd8a16;
-  --c-yellow: #eabd1b;
-  --c-green: #21e3ac;
-  --c-teal: #20ddde;
-  --c-blue: #2fb3fd;
-  --c-purple: #b58ffd;
-  --c-pink: #f86ec0;
+  --float: 0 0 0 1px var(--hair), 0 12px 36px -8px rgba(0, 0, 0, 0.8), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --field: rgba(0, 0, 0, 0.22); /* a well he writes in */
+  --scrim: rgba(0, 0, 0, 0.5); /* the app behind a sheet or a panel */
+  --text: #f3f3f5; --text-read: #dcdce0; --muted: #b0b0b8;
+  --faint: #95959e; /* at least 4.5:1 even on --float-active, a picked row in a menu or sheet (F1579) */
+  --paper: #f3f3f5; --ink: #131315; /* the one filled button and an inverted pick, and the words on it */
+  --on-hue: #0d0d0f; /* words and ticks on a solid hue */
+  --accent: #f3f3f5; --focus: rgba(243, 243, 245, 0.5); --halo: 0 0 0 3px rgba(243, 243, 245, 0.1);
+  --key: #222226; --key-hover: #2a2a2f; --seg-on: #35353b; --track: #28282d;
+  --error: #ff7b7b;
+  --c-gray: #999999; --c-red: #f0655c; --c-orange: #f0873c; --c-yellow: #e5b030; --c-green: #2fb883; --c-teal: #2ab3bd; --c-blue: #4c9bf5; --c-purple: #9a80ff; --c-pink: #ec5fa2;
+  --keep-solid: #e5b030; --card-solid: #4c9bf5; --question-solid: #9a80ff; --apply-solid: #2fb883; --research-solid: #2fb883;
+  --word: 100%; /* how much of a hue its words keep, so they still read at 4.5:1 */
+  --code-keyword: var(--dark-code-keyword); --code-string: var(--dark-code-string); --code-number: var(--dark-code-number); --code-name: var(--dark-code-name);
+  --keep: var(--dark-keep); --card: var(--dark-card); --question: var(--dark-question); --apply: var(--dark-apply);
+}
+:root[data-theme="light"], :root[data-page="light"] :is(.reader-pane, .settings-sample, .phone-source:not(:has(.reader.noting)) > .phone-bar, .phone-source .reader > .empty-state.err, .looks-sheet) {
+  color-scheme: light;
+  --bg: #ffffff; --bg-side: #f1f1f3; --bg-card: #ffffff; --bg-raised: #f6f6f8; --bg-hover: #f3f3f5; --bg-active: #e8e8ec;
+  --bg-float: #ffffff; --float-hover: #f3f3f5; --float-active: #e8e8ec; --group-hover: #ededf0; --group-active: #e4e4e8;
+  --border: #e4e4e8;
+  --hair: rgba(24, 24, 27, 0.08);
+  --float: 0 0 0 1px rgba(24, 24, 27, 0.07), 0 8px 28px -8px rgba(24, 24, 27, 0.2), 0 2px 6px rgba(24, 24, 27, 0.06);
+  --field: rgba(20, 20, 30, 0.045);
+  --scrim: rgba(24, 24, 27, 0.28);
+  --text: #18181b; --text-read: #2b2b30; --muted: #5d5d66;
+  --faint: #61616a;
+  --paper: #18181b; --ink: #ffffff;
+  --on-hue: #ffffff;
+  --accent: #18181b; --focus: rgba(24, 24, 27, 0.5); --halo: 0 0 0 3px rgba(24, 24, 27, 0.08);
+  --key: #efeff2; --key-hover: #e6e6ea; --seg-on: #ffffff; --track: #e8e8ec;
+  --error: #bf312a;
+  --c-gray: #73737c; --c-red: #d9453d; --c-orange: #dd6a1f; --c-yellow: #b98000; --c-green: #12915f; --c-teal: #0c8c98; --c-blue: #2a7de1; --c-purple: #7a5af0; --c-pink: #d6418a;
+  --keep-solid: #b98000; --card-solid: #2a7de1; --question-solid: #7a5af0; --apply-solid: #12915f; --research-solid: #12915f;
+  --word: 68%;
+  --code-keyword: var(--light-code-keyword); --code-string: var(--light-code-string); --code-number: var(--light-code-number); --code-name: var(--light-code-name);
+  --keep: var(--light-keep); --card: var(--light-card); --question: var(--light-question); --apply: var(--light-apply);
+}
+:is(.reader-pane, .settings-sample, .phone-source:not(:has(.reader.noting)) > .phone-bar, .phone-source .reader > .empty-state.err, .looks-sheet) { background: var(--bg); color: var(--text); }
+:root {
+  /* Each set's highlight tints by name, for the page that is not the app's own (styles.css, ::highlight). */
+  --dark-text: #f3f3f5; --dark-muted: #b0b0b8; --dark-keep: rgba(229, 176, 48, 0.32); --dark-card: rgba(76, 155, 245, 0.32); --dark-question: rgba(154, 128, 255, 0.32); --dark-apply: rgba(47, 184, 131, 0.3);
+  --light-text: #18181b; --light-muted: #5d5d66; --light-keep: rgba(236, 178, 20, 0.3); --light-card: rgba(42, 125, 225, 0.2); --light-question: rgba(122, 90, 240, 0.2); --light-apply: rgba(18, 145, 95, 0.2);
+  --dark-code-keyword: #ec5fa2; --dark-code-string: #2ab3bd; --dark-code-number: #f0873c; --dark-code-name: #4c9bf5;
+  --light-code-keyword: color-mix(in srgb, #d6418a 68%, #18181b); --light-code-string: color-mix(in srgb, #0c8c98 68%, #18181b); --light-code-number: color-mix(in srgb, #dd6a1f 68%, #18181b); --light-code-name: color-mix(in srgb, #2a7de1 68%, #18181b);
   --font-read: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --font: "Geist", var(--font-read);
-  --mono: "OpenTUI Mono", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; /* numbers, code and keys only (D409) */
+  --mono: "OpenTUI Mono", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; /* code, keys and paths only (D409) */
   --label: var(--font); /* labels, section names and buttons speak in the interface's own face (D409) */
   --round: var(--font);
-  --dot: "Geist Pixel Circle", var(--mono); /* hero numbers: today's minutes on Home, a skill's cut gems (D183) */
-  --pixel: var(--mono); /* big numbers in the mono (round 3 kit); 8-bit stays for gems, icons, rings and bars */
   --radius: 8px; /* soft corners (D184): rows 8, controls 6, chips 4, floating things 12 */
 }
-::selection { background: rgba(244, 244, 245, 0.18); }
+::selection { background: color-mix(in srgb, var(--text) 17%, transparent); }
 .doc, .note-editor, .review-passage { font-family: var(--font-read); }
 /* The text he reads sits a step above the UI's reading grey: brighter than --text-read, short of the titles' white. */
 .doc { color: color-mix(in srgb, var(--text-read) 45%, var(--text)); }
@@ -79,17 +87,11 @@
 .doc-head h1, .doc-opening h1, .doc-head .title-edit { font-family: var(--font-serif); letter-spacing: 0; }
 /* Settings › Reading font (D151): Geist for the text and title instead of the serif. */
 :root[data-font="geist"] .doc, :root[data-font="geist"] .doc-head h1, :root[data-font="geist"] .doc-opening h1, :root[data-font="geist"] .doc-head .title-edit { font-family: "Geist", var(--font); }
-/* The open row's 8-bit menu arrow in the left gutter (SideCursor.tsx); quieter inside a source, as the row is. */
 .sidebar:not(.peek) { position: relative; }
-.side-cursor { position: absolute; top: 0; left: 1px; fill: var(--paper); pointer-events: none; z-index: 1; }
-.sidebar.within .side-cursor { fill: var(--muted); }
-.sidebar.sorting .side-cursor { visibility: hidden; }
-/* The reader's outline (D113): headings passed fill in, the current one is white with the arrow beside it. */
-.outline-lines span { border-radius: 0; transition: none; }
+/* The reader's outline (D113): headings passed fill in, the current one is in ink. */
+.outline-lines span { transition: none; }
 .outline-lines span.past { background: var(--faint); }
 .outline-lines span.on { background: var(--paper); }
-.outline-cursor { position: absolute; top: 0; left: -6px; fill: var(--paper); pointer-events: none; }
-.outline.open .outline-cursor, .outline:focus-within .outline-cursor { visibility: hidden !important; }
 
 /* One level of boxes at most (Tyler, 2026-10-30): page sections are a label set apart by space, never framed;
    what sits inside a section is never boxed either. Home's cards stay hairline frames: nothing inside them is. */
@@ -103,16 +105,19 @@
 .skill-page .skill-card .card-head { border-bottom: 0; margin-bottom: 8px; }
 /* The iPhone keeps the room the line took: a head's 44pt taps reach below it, clear of the first row only so. */
 :root.phone .skill-page .skill-card .card-head { margin-bottom: 15px; }
-.skill-page :is(.head-tab, .head-tab.on) { border-color: transparent; background: none; }
 .skill-page .head-tab.on .head-tab-btn { padding-left: 0; }
 
 /* Home is an open page (Style rules: one level of boxes): sections are a label set apart by space (D329), skills are rows. */
 .home-today, .home-cont, .home-skill { border-radius: 0; box-shadow: none; background: transparent; border: 0; }
-.home-today { padding: 16px 0 12px; }
-.home-cont { margin-top: 0; padding: 0; }
-.home-h, .home-cont .home-h { margin: 32px 0 6px; }
+.home-h, .home-cont .home-h { margin: 32px 0 4px; }
 .home-cont .home-h { margin-top: 0; }
-.home-read { margin: 0 -8px; padding: 0 8px; }
+.home-read { margin: 0 -12px; padding: 0 12px; }
+.home-read .title { font-size: 15px; letter-spacing: -0.01em; }
+:root:not(.phone) .main .list > div { padding: 0; }
+:root:not(.phone) .home { padding-top: 44px; }
+:root:not(.phone) :is(.home > section, .home-cols) { max-width: 640px; }
+:root:not(.phone) .home-cols { margin-top: 44px; }
+:root:not(.phone) .home-skill-col { margin-top: 12px; }
 .home-skills { display: flex; flex-direction: column; gap: 0; }
 .home-skill { flex-direction: row; align-items: center; height: var(--row); margin: 0 -8px; padding: 0 8px; }
 /* A row as a source row is: 8px corners, and keyboard focus the same 2px ring inside its edge (round 8, pick 6). */
@@ -126,19 +131,18 @@
 /* A page's section names are bigger and brighter than the sidebar's group labels (D226). */
 /* A section's name is quieter than what it names (D409): 13px semibold in muted, as Things and Linear set theirs. */
 .head-tab .head-tab-name > *, .home-h, .home-cont .home-h { font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
-.home-h, .home-cont .home-h { line-height: 30px; }
+.home-h, .home-cont .home-h { line-height: 30px; font-weight: 500; color: var(--faint); }
 
-/* Folder tabs (D226): a section's name is a tab drawn in the rule's own line, the rule broken under it. A
-   section's other views are their icons; the one he clicks grows out to its name. */
+/* A section's views (D226): the open one is named, the others are their icons; the one he clicks grows out to its name. */
 .skill-card .card-head, .list-bar { align-items: flex-end; padding-bottom: 0; }
 .skill-card .card-head > :not(.card-title, .fold-fill) { margin-bottom: 3px; }
 .card-title { align-self: flex-end; }
 .head-tabs { display: flex; align-items: flex-end; gap: 2px; }
 .head-tabs-list { display: contents; }
-.head-tab { display: flex; align-items: center; height: 34px; margin-bottom: -1px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; }
-.head-tab.on { border-color: var(--border); /* edge: tab */ background: var(--bg); padding-right: 4px; }
+.head-tab { display: flex; align-items: center; height: 34px; }
+.head-tab.on { padding-right: 4px; }
 .head-tabs, .head-tab.on { flex: none; } /* the search gives way in a narrow window, never the open tab's name */
-.head-tab-btn { display: flex; align-items: center; height: 100%; padding: 0 7px; border-radius: 8px 8px 0 0; color: var(--faint); }
+.head-tab-btn { display: flex; align-items: center; height: 100%; padding: 0 7px; border-radius: 8px; color: var(--faint); }
 .head-tab.on .head-tab-btn { padding: 0 8px 0 10px; cursor: default; }
 .head-tab:not(.on) .head-tab-btn:hover { background: var(--bg-hover); }
 .head-tab:not(.on) .card-icon { opacity: 0.6; }
@@ -149,14 +153,14 @@
 .head-tab.on .head-tab-name > * { padding-left: 8px; opacity: 1; }
 [data-tone="done"] .card-icon { color: var(--c-green); }
 [data-tone="archived"] .card-icon { color: var(--muted); }
-.list-bar { margin: 0 max(22px, calc((100% - 880px) / 2)) 6px; padding: 6px 0 0; border-bottom: 1px solid var(--border); /* edge: shelf */ }
+.list-bar { margin: 0 max(22px, calc((100% - 880px) / 2)) 6px; padding: 6px 0 0; }
 .list-bar > :not(.head-tabs) { margin-bottom: 4px; }
 /* All sources has space to name the reading lists. The check by itself looked like Finish. */
 .source-bar { container: sources / inline-size; flex-wrap: wrap; row-gap: 8px; }
 .source-bar .head-tab-name { grid-template-columns: 1fr; }
 .source-bar .head-tab-name > * { padding-left: 6px; opacity: 1; }
 .source-bar .head-tab:not(.on) .head-tab-name > * { font-weight: 500; color: var(--muted); }
-.source-bar .head-tab.on .head-tab-name > * { color: var(--text); }
+.source-bar .head-tab.on .head-tab-name > * { color: var(--text); font-weight: 600; }
 /* The search gives way before the tabs and Row details do: they keep one line down to 630px, with an Archived tab too. */
 .source-bar .filter { flex: 1 1 200px; min-width: 0; max-width: min(320px, 40%); }
 .source-bar .filter.filtered { max-width: min(480px, 55%); }
@@ -172,48 +176,35 @@
 }
 .card-title .card-icon { margin-right: 2px; }
 .skill-page .row .kind, .row .kind-line { font-family: var(--label); font-size: 12px; }
-.row .count, .side-item .count, .gem-ring-lv { font-family: var(--mono); font-size: 11px; }
 
-/* Big numbers in pixel type. */
-.home-solid, .hero-strength .home-solid, .review-kept b, .review-cut b { font-family: var(--pixel); font-weight: 400; }
-.home-goal .goal-of { font-family: var(--font); }
-/* The hero number is the one place a dot face is big enough to read (D183): 40px, never below 24. */
-.home-progress, .strength-big { font-family: var(--dot); font-weight: 400; font-size: 40px; line-height: 1; }
-/* Numbers drawn in the ring's own dots (`DotNumber`, D242): the end screen's row of results (D252). */
-.dot-number { display: block; }
-.dot-number circle { fill: var(--text); }
 
-/* Soft corners (D184, Tyler's pick B, 2026-11-10): round dots sit in round-cornered things. Rows 8, controls 6,
+/* Soft corners (D184, Tyler's pick B, 2026-11-10). Rows 8, controls 6,
    chips 4, what floats 12, what he reads or writes in Review 10. */
-.row, .home-read, .side-item, .pick-row, [cmdk-item], .quiz-sure button, .review-rate button { border-radius: 8px; }
+.row, .home-read, .side-item, .pick-row, [cmdk-item], .quiz-sure button { border-radius: 8px; }
 .icon-button, .icon-btn, .field, .quiz-stepper, .pick-box, .thumb, .settings-tab, .settings-btn { border-radius: 6px; }
 .panel, .popover, .popover.menu, .popup, .quiz, .settings-sheet { border-radius: 12px; }
 .toast, .mynotes-text, .review-passage, .quiz-answer, .quiz-leave, .quiz-verdict, .skill-badge { border-radius: 10px; }
+.home-read .thumb, .home-read .thumb-at { border-radius: 8px; overflow: hidden; }
 .gem-ring-lv { border-radius: 999px; }
 /* On the phone a reading row is a full-width line with a hairline under it (iOS list), so it keeps straight ends. */
 .phone .home-read { border-radius: 0; }
 
-/* Primary buttons: flat paper white, same face as the labels. */
-.pill-btn, .home .pill-btn.home-go, .empty-start .pill-btn.home-go, .review-pick .pill-btn.home-go, .quiz .pill-btn.quiz-go, .review .pill-btn.quiz-go { background: var(--paper); color: var(--ink); box-shadow: none; border-radius: 6px; font-family: var(--label); font-weight: 600; }
-.pill-btn:active:not(:disabled) { box-shadow: none; }
+/* Primary buttons: one flat ink-coloured button to a view, in the labels' face. */
+.pill-btn, .home .pill-btn.home-go, .empty-start .pill-btn.home-go, .review-pick .pill-btn.home-go, .quiz .pill-btn.quiz-go, .review .pill-btn.quiz-go { background: var(--paper); color: var(--ink); box-shadow: none; border-radius: 10px; font-family: var(--label); font-weight: 500; }
+/* Finish with nothing written: moving on without it is no better than writing it, so neither way out is the main one. */
+.quiz .pill-btn.quiz-go.quiet { background: var(--bg-hover); color: var(--text); }
 /* The focus ring is `paper` too, so inside a paper button it can't be seen: it sits outside, on the page (F189). */
 .pill-btn:focus-visible { outline-offset: 2px; }
 
-/* Bars are a row of dots (D184, `DotBar` in Ring.tsx): small and grey on the track, full size where it is filled. */
-.dot-bar { display: flex; align-items: center; gap: 2px; height: 6px; border-radius: 0; background: none; overflow: visible; --fill: var(--c-green); }
-.dot-bar i { flex: none; width: 4px; height: 4px; border-radius: 50%; background: color-mix(in oklab, var(--bg-active), var(--text) 10%); transform: scale(0.65); }
-.dot-bar i.on { background: var(--fill); transform: none; }
-.gem-ring-lv { font-weight: 400; }
 
-/* Selection in lists: neutral grey with a white bar on the left edge. */
+/* Selection in lists: a grey fill with an ink bar on the left edge. */
 .row.on, .row.sel { box-shadow: inset 2px 0 0 var(--paper); }
-.list:focus-visible .row.on { box-shadow: inset 2px 0 0 var(--paper), inset 0 0 0 1px rgba(255, 255, 255, 0.28); /* edge: focus */ }
+.list:focus-visible .row.on { box-shadow: inset 2px 0 0 var(--paper), inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent); /* edge: focus */ }
 
-/* Review: what he picked is inverted, paper white with ink text (Playdate), on a hard 3px lip. */
-.review-rate button, .quiz-sure button { font-family: var(--label); font-weight: 500; }
-.review-rate button.suggested, .review-rate button.suggested:hover:not(:disabled),
-.quiz-sure button[aria-checked="true"] { background: var(--paper); color: var(--ink); border-color: transparent; box-shadow: 0 3px 0 #6c6c74; filter: none; }
-.pick-row[aria-checked="true"] .pick-box { background: var(--paper); color: var(--ink); box-shadow: 0 2px 0 #6c6c74; }
+/* Review: what he picked is inverted, in the main button's ink. */
+.quiz-sure button { font-family: var(--label); font-weight: 500; }
+.quiz-sure button[aria-checked="true"] { background: var(--paper); color: var(--ink); box-shadow: none; }
+.pick-row[aria-checked="true"] .pick-box { background: var(--paper); color: var(--ink); box-shadow: none; }
 
 /* The skill badge: a matte tile in the skill's colour, no outline (Tyler, 2026-10-29), soft corners (D184). */
 .skill-badge, .skill-badge.tinted { box-shadow: none; }
@@ -246,25 +237,21 @@
 .toast-mark.ok { color: var(--c-green); }
 .toast-mark.bad { color: var(--error); }
 .toast-mark { flex: none; display: block; }
-/* Working.tsx: the 5×5 dot matrix before a wait's label, its pattern per stage (D146). */
-.matrix { flex: none; fill: currentColor; }
-.matrix .dim { opacity: 0.4; }
-.matrix .off { opacity: 0.12; }
 @media (prefers-reduced-motion: reduce) {
   .toasts .toast { transition: none; animation: none; }
 }
 
-/* Big pixel numbers roll digit by digit in four hard frames when they change (D113, Roll.tsx). */
+/* A big number's changed digits roll into place (Roll.tsx). */
 .roll-slot { display: inline-grid; overflow: hidden; vertical-align: bottom; }
-.roll-slot > span { grid-area: 1 / 1; animation: 112ms steps(4, end) both; }
+.roll-slot > span { grid-area: 1 / 1; animation: var(--t-3) var(--ease-out) both; }
 .roll.up .roll-was { animation-name: roll-out-up; }
 .roll.up .roll-now { animation-name: roll-in-up; }
 .roll.down .roll-was { animation-name: roll-out-down; }
 .roll.down .roll-now { animation-name: roll-in-down; }
-@keyframes roll-out-up { to { transform: translateY(-100%); } }
-@keyframes roll-in-up { from { transform: translateY(100%); } }
-@keyframes roll-out-down { to { transform: translateY(100%); } }
-@keyframes roll-in-down { from { transform: translateY(-100%); } }
+@keyframes roll-out-up { to { transform: translateY(-100%); opacity: 0; } }
+@keyframes roll-in-up { from { transform: translateY(100%); opacity: 0; } }
+@keyframes roll-out-down { to { transform: translateY(100%); opacity: 0; } }
+@keyframes roll-in-down { from { transform: translateY(-100%); opacity: 0; } }
 
 /* The highlight popup (Tyler's pick E of five structures, 2026-11-08, after round 3's grey key): the types are one
    segmented control (shadcn Tabs, as the reader's side panel) over the note: a filled track, the
@@ -282,49 +269,39 @@
    STANDARDS); `translate` and `scale` compose with the inline positioning transforms. */
 .popup.leaving { pointer-events: none; transition: opacity var(--t-2) var(--ease-out), translate var(--t-2) var(--ease-out), scale var(--t-2) var(--ease-out); }
 .popup.leaving.gone { opacity: 0; translate: 0 -6px; scale: 0.97; }
-.mark-icon.settle { animation: settle-pop 300ms steps(3, jump-end); }
-@keyframes settle-pop { 0% { scale: 0.6; } 50% { scale: 1.25; } 100% { scale: 1; } }
+.mark-icon.settle { animation: settle-pop var(--t-4) var(--ease-in-out); }
+@keyframes settle-pop { 45% { scale: 1.18; } }
 .settle-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; animation: settle-glow 700ms var(--ease-out); --glow: var(--keep); }
 .settle-glow.card { --glow: var(--card); } .settle-glow.question { --glow: var(--question); } .settle-glow.apply { --glow: var(--apply); }
 .settle-glow i { position: absolute; background: var(--glow); border-radius: 2px; }
 @keyframes settle-glow { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
 
 .home-week { position: relative; }
-.home-week::before { content: ""; position: absolute; left: 4px; right: 4px; top: 5px; height: 2px; background: var(--bg-active); }
-.home-day i { position: relative; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 2px var(--bg-active); }
-.home-day.met i { background: var(--c-green); box-shadow: none; }
-/* Reviewed, under the goal: half the dot, so showing up shows (D362). */
-.home-day.short i { background: linear-gradient(90deg, var(--c-green) 50%, var(--bg) 50%); box-shadow: inset 0 0 0 2px var(--c-green); }
-.home-day.today i { outline: none; box-shadow: inset 0 0 0 2px var(--muted); }
-.home-day.off i { background: var(--bg); box-shadow: inset 0 0 0 2px var(--border); }
 
-/* The vein (D240): a new highlight's colour arrives as dots that sweep along each line, swell and join into the
-   tint, unhurried (Tyler, 2026-11-25: slower). `--vein-r` is a dot's radius; past 4.4px the dots of a 6px grid have joined and the line is its tint. */
-@property --vein-r { syntax: "<length>"; inherits: false; initial-value: 4.4px; }
-.vein { position: absolute; inset: 0; pointer-events: none; --tint: var(--keep); }
-.vein.card { --tint: var(--card); } .vein.question { --tint: var(--question); } .vein.apply { --tint: var(--apply); }
-.vein i { position: absolute; background: radial-gradient(circle, var(--tint) var(--vein-r), transparent calc(var(--vein-r) + 0.6px)) 0 50% / 6px 6px; animation: vein-sweep var(--t-moment) var(--ease-out) both, vein-swell var(--t-moment) var(--ease-in-out) both; animation-delay: calc(var(--i, 0) * 6 * var(--stagger)); }
-@keyframes vein-sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes vein-swell { from { --vein-r: 1.2px; } 40% { --vein-r: 2.1px; } to { --vein-r: 4.4px; } }
-/* A Key point's ore (D240): loose dots that lift off the words and gather where its margin mark lands. */
-.vein-ore { position: absolute; inset: 0; pointer-events: none; }
-.vein-ore i { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: color-mix(in oklab, var(--card-solid), white 30%); will-change: transform; }
-.mark-icon.gather { animation: vein-land var(--t-4) var(--ease-spring) var(--land, 0ms) both; }
-@keyframes vein-land { from { opacity: 0; scale: 0.3; } to { opacity: 0.75; scale: 1; } }
+/* Ink (D467, Reader.tsx `ink`): a highlight's colour fills along its lines as a pen would, over a type's
+   old colour if it had one. Unhurried (Tyler, 2026-11-25: slower). */
+.page:has(> .ink) { isolation: isolate; }
+.ink { position: absolute; inset: 0; z-index: -1; pointer-events: none; } /* under the words, as the tint is */
+.ink i { position: absolute; --tint: var(--keep); background: var(--tint); animation: ink-in linear both; }
+.ink i.old { animation-name: ink-out; }
+.ink .card { --tint: var(--card); } .ink .question { --tint: var(--question); } .ink .apply { --tint: var(--apply); }
+.ink[dir="rtl"] i { transform: scaleX(-1); }
+@keyframes ink-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes ink-out { from { clip-path: inset(0); } to { clip-path: inset(0 0 0 100%); } }
+:root[data-page="light"] .reader-pane .ink { --keep: var(--light-keep); --card: var(--light-card); --question: var(--light-question); --apply: var(--light-apply); }
+:root[data-page="dark"] .reader-pane .ink { --keep: var(--dark-keep); --card: var(--dark-card); --question: var(--dark-question); --apply: var(--dark-apply); }
 
 /* No thin outline by default (D368, Tyler 2026-11-28: a 1px edge on everything is the
    first tell of machine-made design). A shape comes from its fill, its space or a lip; a line is drawn only
    where it does a job (D329's list, a field's focus).
-   A button that does something is a key: the fill of a key cap on a hard lip it drops into when pressed, the
-   small brother of Review's rating keys. A chip or a picker is the same fill with no lip. */
-:root { --key: #1f1f23; --key-hover: #26262b; --key-lip: #000; --bg-float: #17171a; --float-hover: #1d1d20; --float-active: #222225; --float: 0 0 0 1px var(--hair), 0 16px 48px rgba(0, 0, 0, 0.6); }
+   A button that does something is a soft fill that gives a little under the press, as the filled one does. */
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button) {
-  border: 0; background: var(--key); color: var(--text); font-family: var(--label); box-shadow: 0 3px 0 var(--key-lip); transform: translateY(-1px);
+  border: 0; background: var(--key); color: var(--text); font-family: var(--label); box-shadow: none;
 }
 @media (hover: hover) { :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):hover:not(:disabled) { background: var(--key-hover); } }
-:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
-:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):focus-visible { outline: none; box-shadow: 0 3px 0 var(--key-lip), 0 0 0 2px var(--focus); }
-:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):disabled { color: var(--faint); box-shadow: 0 3px 0 var(--key-lip); }
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):active:not(:disabled) { transform: scale(0.97); }
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):disabled { color: var(--faint); }
 :is(.select-button, .ask-starters button, .tutor-acts button) { border: 0; background: var(--bg-active); }
 @media (hover: hover) { :is(.select-button, .ask-starters button, .tutor-acts button):hover:not(:disabled) { background: var(--key-hover); } }
 .delete-choice label { border: 0; background: var(--bg-hover); }
@@ -333,34 +310,18 @@
    (D369, Tyler's pick 2A of three, 2026-11-28: the menu had a border, a ring and a shadow all
    saying "I float"). Rows inside light one step brighter so they still show on the brighter fill. */
 :is(.popover, .panel, .reading-for-card, .pick-bar, .touch-highlight, .phone-tools, .tutor-mention) { border: 0; }
-.popover, .reading-for-card, .tutor-mention, .popup, .toast, .tip, .hint, .note-menu, .quiz, .collected, .back-current, .outline-panel, .side-taken, .tutor-down, .tutor-sel, .skill-fan, .review-moment, .draw-quick, .draw-find, .listen-bar, .settings-sheet { background: var(--bg-float); --bg-hover: var(--float-hover); --bg-active: var(--float-active); }
+.panel, .popover, .reading-for-card, .tutor-mention, .popup, .toast, .tip, .hint, .note-menu, .quiz, .collected, .back-current, .outline-panel, .side-taken, .tutor-down, .tutor-sel, .skill-fan, .review-moment, .draw-quick, .draw-find, .listen-bar, .settings-sheet { background: var(--bg-float); --bg-hover: var(--float-hover); --bg-active: var(--float-active); }
 
 /* Increase Contrast: keep the same neutral surfaces and intent colours. Labels, pane boundaries and
-   keyboard focus need to stand out even on a menu's brighter rows. The reading page can be light by itself. */
+   keyboard focus need to stand out even on a menu's brighter rows. */
 @media (prefers-contrast: more) {
-  :root {
-    --text: #ffffff;
-    --text-read: #efefed;
-    --muted: #dadad8;
-    --faint: #c8c8c6;
-    --border: #868684;
-    --focus: #ffffff;
-    --bg-hover: #303030;
-    --bg-active: #404040;
-    --float-hover: #363636;
-    --float-active: #424242;
+  :root, :root[data-page="dark"] :is(.reader-pane, .settings-sample, .phone-source:not(:has(.reader.noting)) > .phone-bar, .phone-source .reader > .empty-state.err, .looks-sheet) {
+    --text: #ffffff; --text-read: #efeff1; --muted: #dadade; --faint: #c8c8cd; --border: #86868c; --focus: #ffffff;
+    --bg-hover: #303034; --bg-active: #404045; --float-hover: #36363b; --float-active: #424248;
   }
-  :root[data-page="light"] .reader-pane,
-  :root[data-page="light"] .settings-sample,
-  :root[data-page="light"].phone .phone-source:not(:has(.reader.noting)) > .phone-bar,
-  :root[data-page="light"].phone .phone-source .reader > .empty-state.err,
-  :root[data-page="light"].phone .looks-sheet {
-    --text: #000000;
-    --text-read: #17181b;
-    --muted: #303238;
-    --faint: #42444a;
-    --border: #75777c;
-    --focus: var(--accent);
+  :root[data-theme="light"], :root[data-page="light"] :is(.reader-pane, .settings-sample, .phone-source:not(:has(.reader.noting)) > .phone-bar, .phone-source .reader > .empty-state.err, .looks-sheet) {
+    --text: #000000; --text-read: #18181b; --muted: #303036; --faint: #42424a; --border: #75757d; --focus: #000000;
+    --bg-hover: #f3f3f5; --bg-active: #e4e4e8; --float-hover: #f3f3f5; --float-active: #e4e4e8;
   }
 }
 
@@ -369,7 +330,7 @@
    ring at the right, so the icon there stands bare. */
 .skill-badge, .skill-badge.tinted { background: none; width: 64px; height: 64px; border-radius: 50%; position: relative; }
 .skill-hero .skill-badge { margin-top: 0; }
-.skill-badge > .dot-ring { position: absolute; inset: 0; --ring: var(--skill, var(--text)); }
+.skill-badge > .progress-ring { position: absolute; inset: 0; --ring: var(--skill, var(--text)); }
 .skill-badge .initial { font-size: 22px; }
 .home-skill .mark.tile { background: none; }
 .gem-ring[data-bare] .gem-ring-lv { border: 0; background: var(--bg-active); }
@@ -385,8 +346,8 @@
 .found { border-left: 0; padding-left: 0; gap: 12px; }
 .quiz-yours { border-left: 0; padding-left: 0; font-family: var(--font-read); color: var(--text-read); }
 
-/* The Mac's work stands on a panel raised over a near-black window (D448; T3 Code, Linear and Raycast
-   draw it this way): the sidebar is the window itself, the panel a step lighter with round corners and a faint edge.
+/* The Mac's work stands on a panel raised over the window (D448; T3 Code, Linear and Raycast
+   draw it this way): the sidebar is the window itself, the panel a step brighter with round corners and a faint edge.
    The edge is the one line this look adds: it is drawn only where one surface is raised over another (the panel, a
    floating layer, a field, a key cap), never round a thing that lies flat on its surface. */
 /* Not the quick quiz: its window is see-through round one card (styles.css, `html.quiz-window`). */
@@ -395,7 +356,7 @@
 :root.phone, .quick { --bg-side: var(--bg); }
 :root:not(.phone) .app > .main {
   margin: 8px 8px 8px 0; height: calc(100% - 16px);
-  background: var(--bg); border-radius: 10px; box-shadow: 0 0 0 1px var(--hair); /* edge: raised */ overflow: clip;
+  background: var(--bg); border-radius: 12px; box-shadow: 0 0 0 1px var(--hair); /* edge: raised */ overflow: clip;
 }
 :root:not(.phone) .app.collapsed > .main { margin-left: 8px; }
 kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge: raised */ }
@@ -403,63 +364,47 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 /* Raised groups (D451): things that belong together sit on one surface a step above the
    page, with no line round it, and groups are set apart by the page showing between them. A row inside
    lights a step above its group. Mac first; the surface is a fill, never an edge (D368 stands). */
-:root:not(.phone) :is(.home-today, .home-cont, .home-skill-col > div, .mac .skill-rail .skill-card, .main .list > [role="grid"]) { background: var(--bg-raised); border-radius: 12px; --bg-hover: #1e1e21; --bg-active: #232326; }
-:root:not(.phone) .home-today { padding: 20px 24px; }
-:root:not(.phone) .home-cont { padding: 12px 16px 10px; }
-:root:not(.phone) .home-cols, :root:not(.phone) .home-skill-col { margin-top: 12px; }
-:root:not(.phone) .home-skill-col { column-gap: 12px; }
-:root:not(.phone) .home-skill-col > div { padding: 12px 16px 10px; margin-bottom: 12px; }
-:root:not(.phone) .home-skill-col > div:only-child { margin-bottom: 0; }
+:root:not(.phone) .mac .skill-rail .skill-card { background: var(--bg-raised); border-radius: 12px; --bg-hover: var(--group-hover); --bg-active: var(--group-active); }
 .mac .skill-rail .skill-card { margin: 0 -16px; padding: 12px 16px 14px; }
 .mac .skill-rail .skill-rail-lists { gap: 12px; }
-:root:not(.phone) .main .list > [role="grid"] { padding: 6px; margin: 0 -6px; } /* the rows keep their line under the bar */
-/* The iPhone's Today: the same groups, as iOS draws an inset grouped list. */
-.phone :is(.home-today, .home-cont, .home-skill-col > div) { background: var(--bg-raised); border-radius: 12px; padding: 12px 14px; --bg-hover: #1e1e21; --bg-active: #232326; }
-.phone .home-cols, .phone .home-skill-col { margin-top: 12px; }
-.phone .home-skill-col > div + div { margin-top: 12px; }
+/* The iPhone's Today: the same groups. */
+.phone .home-cols { margin-top: 36px; }
+.phone .home-skill-col { margin-top: 28px; }
+.phone .home-skill-col > div + div { margin-top: 24px; }
+.phone .home { padding-inline: 20px; }
+.phone .home-goal-text { justify-content: flex-start; }
+.phone .home-goal-text > .home-go { flex: 1 1 100%; height: 48px; font-size: calc(16px * var(--type, 1)); border-radius: 14px; }
 .phone :is(.home-cont, .home-skill-col > div) .home-h { margin-top: 0; }
 .phone .home-skill-col > div { padding-bottom: 4px; }
 
 /* Review's four ratings (D452): each carries a dot in its own colour and its name in plain text, so
    red, orange, green and blue mark which is which without colouring the words; the suggested one is still the
    filled one. */
-.review-rate button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--text); }
 /* At the largest text four across hold a name up to this size, clear of each button's edges. */
-.phone .review-rate button { gap: 6px; font-size: min(calc(14px * var(--type, 1)), 4.4vw); }
-.review-rate .rate-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rate); }
-.review-rate button.suggested .rate-dot { background: color-mix(in srgb, var(--rate) 78%, #000); }
 
 /* Roomier (D453): the Mac's rows get about a seventh more height, the measure the shadcn trial read
    better at. The sidebar's rows, Home's reading and skill rows, and the air inside a raised group. */
 :root:not(.phone) .side-main { height: 32px; }
 :root:not(.phone) .home-read { min-height: 76px; }
 :root:not(.phone) .home-skill { height: 44px; }
-:root:not(.phone) .home-today { padding: 24px 28px; }
-:root:not(.phone) :is(.home-cont, .home-skill-col > div) { padding: 16px 20px 14px; }
-:root:not(.phone) .home-cols { margin-top: 16px; }
-:root:not(.phone) .home-skill-col { margin-top: 0; column-gap: 16px; }
-/* The gap is room at the top of every group's own box, the first too, with the raised surface drawn under it: a margin
-   below a group that may not break stops WebKit balancing the two columns (every collection stood in the left one), and
-   one above it is sometimes kept at the top of a column, which then starts lower than the other.
-   (`.home-cols` in the selector to win over the raised groups' rule above.) */
-:root:not(.phone) .home .home-cols .home-skill-col > div { position: relative; z-index: 0; margin-bottom: 0; padding-top: 32px; background: none; }
-:root:not(.phone) .home-skill-col > div::before { content: ""; position: absolute; inset: 16px 0 0; z-index: -1; border-radius: 12px; background: var(--bg-raised); }
+/* The gap is room at the top of every group's own box, the first too: a margin below a group that may not break stops
+   WebKit balancing the two columns (every collection stood in the left one), and one above it is sometimes kept at the
+   top of a column, which then starts lower than the other. */
+:root:not(.phone) .home .home-cols .home-skill-col > div { margin-bottom: 0; padding-top: 28px; }
 
 /* The iPhone's lists, Skills, Settings and a skill's Trying now on the same raised groups as its Today
    (D451 on the iPhone, D454): a group's label inside it, 12px of page between groups, the rows a step
    above the group when pressed. A sheet is a floating layer already, so the lists in one stay on it. */
-.phone :is(.phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul), .phone-skills > section, .phone-settings .settings-card, .phone-skill > .skill-page > .skill-card) { background: var(--bg-raised); border-radius: 12px; --bg-hover: #1e1e21; --bg-active: #232326; }
-.phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul) { margin-top: 12px; padding: 12px 14px 4px; }
+.phone :is(.phone-settings .settings-card, .phone-skill > .skill-page > .skill-card) { background: var(--bg-raised); border-radius: 12px; --bg-hover: var(--group-hover); --bg-active: var(--group-active); }
+.phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul) { margin-top: 12px; padding: 12px 4px 4px; }
 .phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > ul { padding-top: 4px; }
 .phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > section > h2 { margin: 0 0 2px; }
-.phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul) li button:not(:active) { background: var(--bg-raised); }
 /* Skills: a collection's name heads its group and keeps its 44pt hold inside it; a skill row is Today's 52pt. */
-.phone .phone-skills > section { margin-top: 12px; padding: 12px 6px 6px; }
-.phone .phone-skills > section.bare { padding-top: 6px; }
+.phone .phone-skills > section { margin-top: 24px; }
 /* Its label sits as Today's and Sources' do; the hold's 44 pt reach up over the page between groups, never a row. */
-.phone .phone-skills > section > h2 { margin: 0 8px 2px; }
-.phone .phone-skills > section > h2[tabindex]::after { inset: -24px -8px -4px; }
-.phone .phone-skills > section button { min-height: 52px; }
+.phone .phone-skills > section > h2 { margin: 0 4px 2px; line-height: 18px; }
+.phone .phone-skills > section > h2[tabindex]::after { inset: -24px -8px -2px; }
+.phone .phone-skills > section button { position: relative; min-height: 52px; } /* over the heading's letters: Arabic and Japanese ones reach below their line */
 .phone .phone-skills > :not(section) { width: calc(100% + 16px); margin: 12px -8px 0; } /* its icon stands at the groups' edge */
 .phone .phone-settings .settings-group > h2 { margin: 0 0 6px 14px; }
 .phone .phone-skill > .skill-page > .skill-card { padding: 4px 14px 12px; }
@@ -473,39 +418,63 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
    the open skill's row is raised in the page's own material, the window takes that skill's colour, and the
    Reader's page and side panel are two cards on it. A source beside the Feed's list, and one that failed to open,
    stay on the one panel. */
-:root:not(.phone) { --raise: 0 0 0 1px var(--hair), 0 8px 30px rgba(0, 0, 0, 0.4); }
-:root[data-frame]:not(.phone) { --bg-side: color-mix(in srgb, var(--frame) 13%, #070708); }
-/* Fills on the window (the sidebar, the buttons along its top, the docked tutor) are light over it, so they sit
-   right on any skill's colour. Over a light page the Reader's tools are on the page's own strip. */
+:root:not(.phone) { --raise: 0 0 0 1px var(--hair); }
+:root[data-frame]:not(.phone) { --bg-side: color-mix(in oklab, var(--frame) 11%, #0a0a0c); }
+:root[data-frame][data-theme="light"]:not(.phone) { --bg-side: color-mix(in oklab, var(--frame) 5%, #f1f1f3); }
+/* Fills on the window (the sidebar, the buttons along its top, the docked tutor, the Reader's tools) are its own words'
+   colour thinned, so they sit right on any skill's colour. */
 @media not (prefers-contrast: more) {
-  :root:not(.phone) :is(.sidebar, .side-toggle, .panel-toggle, .nav-arrows, .tutor:not(.float)), :root:not(.phone, [data-page="light"]) .reader-tools { --bg-hover: rgba(255, 255, 255, 0.07); --bg-active: rgba(255, 255, 255, 0.11); }
+  :root:not(.phone) :is(.sidebar, .side-toggle, .panel-toggle, .nav-arrows, .tutor:not(.float), .reader-tools) { --bg-hover: color-mix(in srgb, var(--text) 7%, transparent); --bg-active: color-mix(in srgb, var(--text) 11%, transparent); }
   /* Faint text keeps 4.5:1 on the lightest of the nine colours, a fill under it too. */
   :root[data-frame]:not(.phone) :is(.sidebar, .tutor) { --faint: #a0a0a8; }
+  :root[data-frame][data-theme="light"]:not(.phone) :is(.sidebar, .tutor) { --faint: #62626b; }
 }
 :root { --tile-on: rgba(255, 255, 255, 0.16); }
+:root[data-theme="light"] { --tile-on: #ffffff; }
 @media (prefers-contrast: more) { :root { --tile-on: rgba(255, 255, 255, 0.36); } }
 :root:not(.phone) .side-search { margin-bottom: 6px; }
 .side-places { display: flex; gap: 6px; margin: 0 4px 10px; }
 :root .side-places .side-tile { flex: 1; min-width: 0; height: 40px; padding: 0; justify-content: center; border-radius: 10px; }
 :root .side-places .side-tile:not(.drop-on) { background: var(--bg-hover); }
 :root .side-places .side-tile:not(.drop-on):hover { background: var(--bg-active); }
-:root:not(.phone) .sidebar .side-places .side-tile.on:not(.drop-on) { background: var(--tile-on); }
+:root:not(.phone) .sidebar .side-places .side-tile.on:not(.drop-on) { background: var(--tile-on); box-shadow: 0 0 0 1px var(--hair); /* edge: raised */ }
 .side-tile .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :root:not(.phone) :is(.side-item:not(.side-tile) > .side-main, .side-item.side-main:not(.side-tile)) { height: 34px; }
-:root:not(.phone) .side-item:not(.side-tile) { border-radius: 10px; margin-bottom: 2px; }
-:root:not(.phone) .side-item.on:not(.side-tile, .drop-on, .slot) { background: var(--bg-raised); box-shadow: 0 0 0 1px var(--hair), 0 2px 10px rgba(0, 0, 0, 0.55); /* edge: raised */ }
-:root:not(.phone) .side-item.on[data-color]:not(.drop-on, .slot) { background: var(--bg); }
-:root:not(.phone) .sidebar.within .side-item.on:not(.side-tile, .drop-on, .slot, .side-lifted) { background: rgba(0, 0, 0, 0.3); box-shadow: 0 0 0 1px var(--hair); /* edge: raised */ }
+:root:not(.phone) .side-item:not(.side-tile) { border-radius: 8px; margin-bottom: 2px; }
+:root:not(.phone) .side-item.on:not(.side-tile, .drop-on, .slot) { background: var(--bg); box-shadow: 0 0 0 1px var(--hair); /* edge: raised */ }
+:root:not(.phone) .sidebar.within .side-item.on:not(.side-tile, .drop-on, .slot, .side-lifted) { background: color-mix(in srgb, var(--bg) 70%, transparent); }
 
 :root:not(.phone) .app > .main:has(> .reader > .reader-pane) { background: none; box-shadow: none; overflow: visible; }
 :root:not(.phone) .main > .reader { gap: 8px; }
-:root:not(.phone) .main > .reader > :is(.reader-pane, .mynotes) { background: var(--bg); border-radius: 10px; box-shadow: var(--raise); }
-:root:not(.phone) .main > .reader :is(.reader-scroll, .mynotes-text) { border-radius: 10px; }
+:root:not(.phone) .main > .reader > :is(.reader-pane, .mynotes) { background: var(--bg); border-radius: 12px; box-shadow: var(--raise); }
+:root:not(.phone) .main > .reader :is(.reader-scroll, .mynotes-text) { border-radius: 12px; }
 :root:not(.phone) .main > .reader > .mynotes { border-left: 0; }
 /* The page between the cards is the handle that resizes them. */
 :root:not(.phone) .main > .reader > .mynotes > .divider { left: -8px; width: 8px; }
 /* The docked tutor sits on the window itself, as the sidebar does: the card beside it is the edge between them. */
 :root:not(.phone) .tutor:not(.float) { background: none; border-left: 0; }
-/* A light page is one light card, its toolbar's strip the card's top. */
-:root[data-page="light"]:not(.phone) .main > .reader > .reader-pane { border-radius: 0 0 10px 10px; }
-:root[data-page="light"]:not(.phone) .main > .reader > .reader-pane::before { border-radius: 10px 10px 0 0; }
+
+/* Everything he presses gives a little, and lets go smoothly. */
+:is(.pill-btn, .icon-btn, .icon-button, .settings-btn, .home-short, .quiz-sure button) { transition: transform var(--t-2) var(--ease-out), background-color var(--t-2) ease, color var(--t-2) ease, opacity var(--t-2) ease; }
+:is(.pill-btn, .home-short, .quiz-sure button):active:not(:disabled) { transform: scale(0.97); }
+
+/* A wait (Working.tsx): a short arc going round. */
+.waiting { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; animation: waiting var(--t-spin) linear infinite; }
+.waiting circle { opacity: 0.18; }
+@keyframes waiting { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .waiting { animation: none; } }
+
+/* Counts sit in the interface's own face, their digits one width. */
+:is(.home-solid, .hero-strength .home-solid, .near-goal, .strength-line, .row .count, .side-item .count, .gem-ring-lv) { font-family: var(--font); font-variant-numeric: tabular-nums; font-weight: 500; }
+
+/* Review: one question on an open page, and a well to write in. */
+.review-bar.answer-bar { background: none; }
+:is(.review-card, .quiz) :is(.quiz-answer-line, .quiz-answer, .quiz-leave), .review-card .field { border-color: transparent; background: var(--field); border-radius: 12px; }
+:is(.review-card, .quiz) :is(.quiz-answer-line, .quiz-answer, .quiz-leave, .field):focus { border-color: transparent; box-shadow: 0 0 0 1px var(--hair), /* edge: focus */ 0 0 0 4px color-mix(in srgb, var(--text) 5%, transparent); }
+:root:not(.phone) .review-card .quiz-answer-line { padding-inline: 16px; }
+.answer-row .quiz-sure { background: var(--bg-raised); border-radius: 12px; }
+
+/* With no picture to lie on, how far he is is a plain line under the icon. */
+.thumb-at:has(.thumb.none) .thumb-line { height: 2px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.thumb-at:has(.thumb.none) .thumb-line::before { background: none; }
+.thumb-at:has(.thumb.none) .thumb-line::after { background: var(--muted); }

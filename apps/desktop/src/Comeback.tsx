@@ -68,7 +68,7 @@ export function Comeback({ item, to, onClose }: { item: string; /** The body off
           <>
             {said && <p className="comeback-said">{said}</p>}
             {recap === undefined ? (
-              <p className="loading lookup-body"><Working stage="read" label="Reading your last pages…" slow="This can take about 20 seconds." /></p>
+              <p className="loading lookup-body"><Working label="Reading your last pages…" slow="This can take about 20 seconds." /></p>
             ) : typeof recap === "object" ? (
               <p className="lookup-body none">
                 {recap.error}{" "}

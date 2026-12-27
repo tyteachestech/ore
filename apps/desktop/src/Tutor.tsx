@@ -33,7 +33,7 @@ import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
 import { glow, pulse } from "./Lamp";
 import { HOVER, MOVES, Mole, hoverMove, type Mood } from "./Mole";
-import { still } from "./SideCursor";
+import { still } from "./still";
 
 /** How lately the reply being written gained words: the mole's lamp follows it (the lamp, D263). */
 const writing = () => glow("tutor", 900);
@@ -1004,7 +1004,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 ) : t.reply === undefined || typing(t) ? (
                   // What it is doing, as far as the stream says (D146): his sources come first (D137), a web search
                   // is reported as it starts and ends, and after one the reply is written from what it found.
-                  <Working stage={t.searching ? "search" : t.searched ? "write" : "read"} label={t.searching ? "Searching the web…" : t.looking ?? (t.searched ? "Writing…" : "Reading your sources…")} slow={t.searching ? "A search takes about 10 seconds." : "A reply takes about 10 seconds."} long="You can keep reading, or stop it and ask again." />
+                  <Working label={t.searching ? "Searching the web…" : t.looking ?? (t.searched ? "Writing…" : "Reading your sources…")} slow={t.searching ? "A search takes about 10 seconds." : "A reply takes about 10 seconds."} long="You can keep reading, or stop it and ask again." />
                 ) : (
                   <>
                     {/* Copy (ChatGPT, Claude, Notion AI): beside the bubble, shown for the newest reply and on hover. */}

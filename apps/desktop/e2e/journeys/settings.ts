@@ -429,6 +429,38 @@ journey("Settings: enlarged to 200% the sections run across the top and no choic
   await page.keyboard.press("Escape");
 });
 
+journey("Settings: Appearance turns the app light or dark at once, a relaunch keeps it, and Auto goes with the device", async (page) => {
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const shown = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, ground: getComputedStyle(document.body).backgroundColor }));
+  const pick = async (name: string) => {
+    await page.keyboard.press("Meta+Comma");
+    await settings.waitFor();
+    await settings.getByRole("tab", { name: "General" }).click();
+    await settings.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name }).click();
+    await page.keyboard.press("Escape");
+    await settings.waitFor({ state: "detached" });
+  };
+  const device = await page.evaluate(() => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  await pick("Light");
+  await until("the window's ground is light", async () => (await shown()).ground === "rgb(241, 241, 243)");
+  const light = await shown();
+  await pick("Dark");
+  if (light.theme !== "light" || (await shown()).theme !== "dark") throw new Error("the app didn't take the look he picked");
+  await until("the window's ground crosses to dark", async () => (await shown()).ground !== light.ground);
+  await page.reload();
+  await loaded(page);
+  if ((await shown()).theme !== "dark") throw new Error("a relaunch lost the look he picked");
+  await pick("Auto");
+  try {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await until(`Auto turns ${colorScheme} with the device`, async () => (await shown()).theme === colorScheme);
+    }
+  } finally {
+    await page.emulateMedia({ colorScheme: device as "light" | "dark" });
+  }
+});
+
 journey("Settings: the reading sample follows each choice as it is made (D312)", async (page) => {
   const settings = page.getByRole("dialog", { name: "Settings" });
   await page.keyboard.press("Meta+Comma");
@@ -442,10 +474,11 @@ journey("Settings: the reading sample follows each choice as it is made (D312)",
   await settings.getByRole("radio", { name: "Geist" }).click();
   await until("the sample changes face", async () => (await look()).face !== was.face);
   await settings.getByRole("radio", { name: "Loose" }).click();
-  await settings.getByRole("radio", { name: "Light" }).click();
-  await until("the sample turns to the light page", async () => (await look()).ink !== was.ink);
-  // Back as it was: the next journey reads on the defaults.
-  await settings.getByRole("radio", { name: "Dark" }).click();
+  // The page the app is not, then back to going with the app: the next journey reads on the defaults.
+  const app = await page.evaluate(() => document.documentElement.dataset.theme);
+  await settings.getByRole("radio", { name: app === "dark" ? "Light" : "Dark" }).click();
+  await until("the sample turns to the other page", async () => (await look()).ink !== was.ink);
+  await settings.getByRole("radio", { name: "As Ore" }).click();
   await settings.getByRole("radio", { name: "Normal" }).click();
   await settings.getByRole("radio", { name: "Charter" }).click();
   await settings.getByRole("button", { name: "Default" }).click();
@@ -689,9 +722,10 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
   const apple = account.getByRole("button", { name: "Sign in with Apple" });
   const said = account.getByRole("alert");
   try {
-    // Apple's button, by its guidelines: no smaller than 140 by 30, white with black words on the dark page.
-    const look = await apple.evaluate((b) => ({ w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height, bg: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, logo: !!b.querySelector("svg") }));
-    if (look.w < 140 || look.h < 30 || look.bg !== "rgb(255, 255, 255)" || look.ink !== "rgb(0, 0, 0)" || !look.logo) throw new Error(`Apple's button is off its guidelines: ${JSON.stringify(look)}`);
+    // Apple's button, by its guidelines: no smaller than 140 by 30, white with black words on a dark page, black with white on a light one.
+    const look = await apple.evaluate((b) => ({ w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height, bg: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, logo: !!b.querySelector("svg"), dark: document.documentElement.dataset.theme === "dark" }));
+    const [white, black] = ["rgb(255, 255, 255)", "rgb(0, 0, 0)"];
+    if (look.w < 140 || look.h < 30 || look.bg !== (look.dark ? white : black) || look.ink !== (look.dark ? black : white) || !look.logo) throw new Error(`Apple's button is off its guidelines: ${JSON.stringify(look)}`);
     // Apple's page is in his browser: he is told to finish there, and Cancel stops the wait, saying nothing.
     await cloud({ signIn: "browser" });
     await apple.click();

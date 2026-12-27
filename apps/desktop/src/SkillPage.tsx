@@ -19,7 +19,7 @@ import { escTaken, Hint } from "./Hint";
 import { useLate, Working } from "./Working";
 import { askFirst, MoreButton, useTapCloses, WithMenu, type MenuAction } from "./Menu";
 import { wordsFit } from "./fit-words";
-import { DotRing } from "./Ring";
+import { ProgressRing } from "./Ring";
 import { Gem, GEM_WORD, gemCount, gemHint, GemRing, levelRing, levelWords, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { addedAgain, importHistory } from "./import-actions";
@@ -878,7 +878,7 @@ function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillS
         <Popover.Trigger asChild>
           <button className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
             {/* The icon wears the level's ring (D370): its container says how far the level is. */}
-            <DotRing size={64} share={k ? levelRing(k).share : 0} ghost={k ? levelRing(k).ghost : 0} />
+            <ProgressRing size={64} share={k ? levelRing(k).share : 0} ghost={k ? levelRing(k).ghost : 0} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
           </button>
         </Popover.Trigger>
@@ -1457,7 +1457,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
           }}
         />
       )}
-      {loading && opening && <p className="quiet"><Working stage="read" label="Loading questions…" /></p>}
+      {loading && opening && <p className="quiet"><Working label="Loading questions…" /></p>}
       {loadError && <div className="empty-state err" role="alert">
         <p>{loadError}</p>
         <button className="pill-btn" onClick={retry}>Try again</button>
@@ -1616,7 +1616,7 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
               Answer
             </button>
             <button tabIndex={-1} onClick={() => void research()} disabled={busy}>
-              {busy ? <Working stage="search" label="Finding sources…" /> : "Begin research"}
+              {busy ? <Working label="Finding sources…" /> : "Begin research"}
             </button>
           </>
         )}

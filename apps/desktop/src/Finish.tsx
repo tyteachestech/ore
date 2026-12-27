@@ -12,8 +12,7 @@ import { is } from "./keys";
 import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Prequestion, type Skill } from "./ore";
 import { stampBefore } from "./transcript";
 import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
-import { Matrix, OVER_MS, useLate, Working } from "./Working";
-import { PixelBurst } from "./Burst";
+import { Spinner, OVER_MS, useLate, Working } from "./Working";
 
 /** What Finish needs from the source note: wait for a pending edit before the CLI appends to notes.md, then show the
  *  file, with what he has typed since (Finish closes while it saves). */
@@ -522,7 +521,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
               </button>
             )}
             <Hint text={recall.trim() ? "Save to your source note and continue" : "Skip the recall"} keys="finish" side="top">
-              <button className="pill-btn quiz-go" onClick={primary} disabled={busy}>
+              <button className={`pill-btn quiz-go${recall.trim() ? "" : " quiet"}`} onClick={primary} disabled={busy}>
                 {saving ? <Working label={leave.trim() ? "Leaving that out…" : scoped && finding ? "Finding the key points…" : "Saving…"} /> : recall.trim() ? "Continue" : n ? "Skip to questions" : "Skip"}
               </button>
             </Hint>
@@ -584,7 +583,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
         <>
           <div className={`quiz-verdict ${verdict ?? "wait"}`} role="status">
             <span className="quiz-badge" aria-hidden="true">
-              {verdict === "yes" ? <Check size={16} weight="bold" /> : verdict === "part" ? <CircleHalf size={16} weight="fill" /> : waiting ? <Matrix /> /* never the check pattern here: in this badge a check means he got it */ : <MagnifyingGlass size={15} weight="bold" />}
+              {verdict === "yes" ? <Check size={16} weight="bold" /> : verdict === "part" ? <CircleHalf size={16} weight="fill" /> : waiting ? <Spinner /> /* never the check pattern here: in this badge a check means he got it */ : <MagnifyingGlass size={15} weight="bold" />}
             </span>
             <div>
               <b>{ahead ? "Not in what you read yet" : verdict === "yes" ? "You got it" : verdict === "part" ? "Partly there" : verdict === "no" ? "Not yet. Here’s where it is" : failed ? (PHONE ? "Not checked here" : "Couldn’t check this one") : q.points ? "Checking your answer…" : "Finding the key points…"}</b>
@@ -672,7 +671,6 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
         <div className="quiz-done moment" role="status">
           <span className="quiz-done-badge" data-color={burstColor} aria-hidden="true">
             <Check size={24} weight="bold" />
-            <PixelBurst />
           </span>
           <h2>Source finished</h2>
           <p>{PHONE ? "AI runs on your Mac for now: it drafts the exercises." : "New exercises start in tomorrow’s review."}</p>
@@ -685,7 +683,6 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
             {marked && (
               <span className="quiz-done-badge" data-color={burstColor} aria-hidden="true">
                 <Check size={24} weight="bold" />
-                <PixelBurst />
               </span>
             )}
             <h2>{marked ? "Source finished" : held ? `${held === 1 ? "One quiz question waits" : `${held} quiz questions wait`} on your Mac` : "Done with this source?"}</h2>
@@ -715,7 +712,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           )}
           {feedbackRun.current && !feedback && (
             <p className="loading">
-              <Working stage="read" label="Reading your recall against the source…" />
+              <Working label="Reading your recall against the source…" />
             </p>
           )}
           {feedback && typeof feedback !== "string" && (
@@ -793,7 +790,8 @@ function QuizPanel({ segments, onClose, panelRef, children }: { segments: string
   return (
     <section className="quiz" aria-label="Quiz" ref={panelRef} tabIndex={-1}>
       <div className="quiz-head">
-        <div className="quiz-steps" role="img" aria-label={stepLabel(segments)}>
+        {/* One step has no way to go: only the close button stands there. */}
+        <div className="quiz-steps" role="img" aria-label={stepLabel(segments)} hidden={segments.length < 2}>
           {segments.map((s, i) => (
             <span key={i} className={s} />
           ))}

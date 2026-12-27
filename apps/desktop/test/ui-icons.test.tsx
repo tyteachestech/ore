@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as icons from "../src/icons";
-import { Arrow } from "../src/SideCursor";
 
 const all = Object.entries(icons).filter(([name]) => /^[A-Z]/.test(name)) as [string, icons.Icon][];
 
@@ -15,7 +14,6 @@ test("every icon draws smooth ink in the one frame", () => {
     expect(html, name).toMatch(/<path d="[Mm][^"]{8,}"|<rect /);
     expect(html, name).not.toContain("<circle");
   }
-  expect(renderToStaticMarkup(<Arrow ref={{ current: null }} className="side-cursor" />)).not.toContain("<circle");
 });
 
 // Finish's Key point button: marked and not marked must not look the same.

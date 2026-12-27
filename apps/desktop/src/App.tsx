@@ -28,9 +28,10 @@ import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
 import { Radio } from "./Radio";
 import { PickBar } from "./PickBar";
 import { useGlide } from "./glide";
+import { lift } from "./carry";
 import { morph } from "./morph";
 import { FullText } from "./full-text";
-import { CHANNELS } from "./ambience-art";
+import { CHANNELS } from "./channels";
 import { stop as stopAmbience, toggle as playAmbience, ambienceState } from "./ambience";
 import { Reader, type PracticeRef } from "./Reader";
 import { settleNote, setSidebarShown, useSideWidth, type SideTab } from "./Notes";
@@ -73,6 +74,7 @@ import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedLis
 import { keepInSync } from "./sync";
 import { count, errorText, focusQuietly, inOrder, inQuotes, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
+import { setTheme, THEMES, useTheme } from "./theme";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
 
 // dnd-kit rebuilds the listeners for every source when this object changes. Moving the
@@ -341,6 +343,7 @@ export function App() {
     return t === "questions" || t === "original" ? t : "note";
   });
   const { width, size, page, font, spacing } = useReading();
+  const theme = useTheme();
   const keys = useKeymap();
   /** Files dragged over the window: their kinds, and the skill they would go to (null: no skill). */
   const [dropping, setDropping] = useState<{ kinds: (FileKind | null)[]; skill: string | null } | null>(null);
@@ -456,6 +459,7 @@ export function App() {
   useEffect(() => keepInSync(() => (reload(), wakeScreens()), (text, kind) => notify(text, kind)), [notify, reload]);
 
   const openSource = useCallback((id: string, at?: string) => {
+    lift(id);
     // The same place asked for again (a citation or search match clicked twice) is a new jump: the Reader lands on a change.
     setJumpTo((was) => (at && was === at ? (requestAnimationFrame(() => setJumpTo(at)), undefined) : at));
     setCursor(id);
@@ -1098,6 +1102,8 @@ export function App() {
     if (v.openId && !(items ?? []).some((i) => i.id === v.openId)) return false;
     if (v.skill && !skills.some((s) => s.id === v.skill)) return false;
     if (by < 0 && v.place === "home" && !v.openId && !v.skill) comingBackHome();
+    if (openId && !v.openId) lift(openId, true);
+    else if (v.openId && v.openId !== openId) lift(v.openId);
     setJumpTo(undefined);
     setFinishing(false);
     setStatus(v.status);
@@ -1942,6 +1948,7 @@ export function App() {
         ]
       : []),
     // Display settings last: ⌘K ↵ on an empty query does the likely thing, never flips a setting (2026-11-08).
+    ...THEMES.filter((t) => t.id !== theme).map((t) => ({ id: `theme:${t.id}`, label: `Appearance: ${t.label}`, keywords: ["theme", "light", "dark", "mode"], run: () => setTheme(t.id) })),
     ...CHIP_LOOKS.filter((l) => l.id !== chipLook()).map((l) => ({ id: `chips:${l.id}`, label: `Skill tags: ${l.label}`, keywords: ["chips", "pills", "compact"], run: () => setChipLook(l.id) })),
     ...(openId && !finishing ? WIDTHS.filter((w) => w.id !== width).map((w) => ({ id: `width:${w.id}`, label: `Reading width: ${w.label}`, keywords: ["column", "measure"], run: () => setWidth(w.id) })) : []),
     ...(openId && !finishing
@@ -2192,7 +2199,7 @@ export function App() {
       onKeyDown={onListKey}
       onPointerMove={() => keyed && setKeyed(false)}
     >
-      {waitingForList && listLate && <div className="empty-state"><Working stage={sourcesReady ? "search" : "read"} label={sourcesReady ? "Searching sources…" : "Loading sources…"} /></div>}
+      {waitingForList && listLate && <div className="empty-state"><Working label={sourcesReady ? "Searching sources…" : "Loading sources…"} /></div>}
       {listError && (
         <div className="empty-state err" role="alert">
           <p>{listError}</p>
@@ -2477,6 +2484,7 @@ export function App() {
             onOpenLink={openLink}
             onBack={() => {
               if (place === "home" && !skill) comingBackHome();
+              if (openId) lift(openId, true);
               setOpenId(null);
             }}
             // The Reader's changes are to the source it shows: its row alone is read again. Both whole lists, read

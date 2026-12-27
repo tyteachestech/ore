@@ -24,7 +24,7 @@ import {
   type Box, type Dir, type El, type Guide, type Handle, type Pt, type Shape, type Style, type Tool,
   contains, midpoint,
 } from "./model";
-import { dark, Defs, Element, fontOf } from "./render";
+import { Defs, Element, fontOf, onPage } from "./render";
 import { copyPng, svgMarkup } from "./export";
 import { placeQuick } from "./quick";
 
@@ -598,7 +598,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       (e) => notify(`Couldn't copy the PNG: ${(e as Error).message}. Try again, or copy it as SVG.`, "error"),
     );
   const exportSvg = () =>
-    void navigator.clipboard.writeText(svgMarkup(live.current.els, live.current.files)).then(
+    void navigator.clipboard.writeText(svgMarkup(live.current.els, live.current.files, { plain: true })).then(
       () => notify("Copied as SVG", "info"),
       () => notify("Couldn't reach the clipboard. Try again.", "error"),
     );
@@ -1695,10 +1695,10 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       if (e.type === "rectangle" && lbl?.verticalAlign === "top") c[1] = lbl.y + (lines * lh) / 2;
       // An empty link label is as wide as its cue (drawn at three quarters of the size).
       const width = isLinear(e) ? Math.max(60, measureText(wrapped, fs, fam).width + 12, draft || !editing.then ? 0 : measureText(LINK_CUE, fs * 0.75, fam).width + 4) : w;
-      return { left: (c[0] - width / 2 - view.x) * z, top: (c[1] - (lines * lh) / 2 - view.y) * z, width: width * z, height: lines * lh * z, font: fs * z, fam, align: e.type === "rectangle" ? lbl?.textAlign ?? "center" : "center", angle: isLinear(e) ? 0 : e.angle, colour: dark(e.strokeColor), wrap: true };
+      return { left: (c[0] - width / 2 - view.x) * z, top: (c[1] - (lines * lh) / 2 - view.y) * z, width: width * z, height: lines * lh * z, font: fs * z, fam, align: e.type === "rectangle" ? lbl?.textAlign ?? "center" : "center", angle: isLinear(e) ? 0 : e.angle, colour: onPage(e.strokeColor), wrap: true };
     }
     const m = measureText(draft || " ", fs, fam);
-    return { left: (e.x - view.x) * z, top: (e.y - view.y) * z, width: (m.width + fs) * z, height: m.height * z, font: fs * z, fam, align: e.textAlign ?? "left", angle: e.angle, colour: dark(e.strokeColor), wrap: false };
+    return { left: (e.x - view.x) * z, top: (e.y - view.y) * z, width: (m.width + fs) * z, height: m.height * z, font: fs * z, fam, align: e.textAlign ?? "left", angle: e.angle, colour: onPage(e.strokeColor), wrap: false };
   })();
 
   // Editing text already there starts with all of it selected, so typing replaces it and ⌘→ or a click
@@ -2100,7 +2100,7 @@ function Swatch({ colour, on, onPick, badge }: { colour: string; on: boolean; on
   const name = colour === "transparent" ? "None" : colour;
   return (
     <Hint text={name === "None" ? "No fill" : name}>
-      <button className="draw-swatch" aria-pressed={on} aria-label={name} aria-keyshortcuts={badge?.replace("⇧", "Shift+")} onClick={onPick} style={{ "--swatch": dark(colour) } as CSSProperties} data-none={colour === "transparent" || undefined}>
+      <button className="draw-swatch" aria-pressed={on} aria-label={name} aria-keyshortcuts={badge?.replace("⇧", "Shift+")} onClick={onPick} style={{ "--swatch": onPage(colour) } as CSSProperties} data-none={colour === "transparent" || undefined}>
         {badge && <span className="draw-badge" aria-hidden="true">{badge}</span>}
       </button>
     </Hint>
@@ -2109,7 +2109,7 @@ function Swatch({ colour, on, onPick, badge }: { colour: string; on: boolean; on
 
 /** The last swatch of a colour row (Excalidraw): it shows the custom colour in use and opens a picker
  *  with the colours this diagram already uses and a hex field. The picker is filtered the way the
- *  canvas shows stored colours (`dark`), so what is picked is what is drawn. */
+ *  canvas shows stored colours (`onPage`), so what is picked is what is drawn. */
 function CustomColour({ label, value, presets, used, onPick, onDone }: { label: string; value: string; presets: string[]; used: string[]; onPick: (c: string) => void; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const custom = value !== "transparent" && !presets.includes(value.toLowerCase()) && /^#[0-9a-f]{6}$/i.test(value);
@@ -2122,7 +2122,7 @@ function CustomColour({ label, value, presets, used, onPick, onDone }: { label: 
     <Popover.Root open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
       <Hint text={`Custom ${label} colour`}>
         <Popover.Trigger asChild>
-          <button className="draw-swatch draw-custom" aria-pressed={custom} aria-label={`Custom ${label} colour`} style={custom ? ({ "--swatch": dark(value) } as CSSProperties) : undefined} data-empty={!custom || undefined}>
+          <button className="draw-swatch draw-custom" aria-pressed={custom} aria-label={`Custom ${label} colour`} style={custom ? ({ "--swatch": onPage(value) } as CSSProperties) : undefined} data-empty={!custom || undefined}>
             {!custom && <span aria-hidden="true">+</span>}
           </button>
         </Popover.Trigger>

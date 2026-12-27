@@ -348,18 +348,14 @@ journey("review: ⌘Z while the check-in's use is being saved takes back that us
   }
 });
 
-journey("the end of a review closes the session: no try line even with a try open, and under the ring a line for the skill it fed", async (page) => {
+journey("the end of a review closes the session: no try line even with a try open", async (page) => {
   const calls = oreCalls(page);
   await startReview(page, null);
   await reveal(page);
   await page.getByRole("button", { name: "Good", exact: true }).click();
   await page.waitForTimeout(300);
   await page.keyboard.press("Escape");
-  await page.locator(".review-end .end-medal").first().waitFor();
-  // F580: a skill's name stands whole on its line, never cut short.
-  const cutNames = await page.locator(".end-medal-name").evaluateAll((els) => els.filter((n) => n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
-  if (cutNames.length) throw new Error(`the end screen cut a skill's name short: ${cutNames.join(", ")}`);
-  if (!/\d+ kept/.test((await page.locator(".end-skills .sr-only").textContent()) ?? "")) throw new Error(`the skills' rows read ${await page.locator(".end-skills .sr-only").textContent()}`);
+  await page.locator(".review-end").waitFor();
   const open = ((await ore("tries")) as { status: string }[]).filter((t) => t.status === "open").length;
   if (!open) throw new Error("the seed has no open try, so this journey proves nothing");
   if (await page.locator(".review-try:not(.review-dig)").count()) throw new Error("the end screen shows a try line");
@@ -720,7 +716,7 @@ journey("review end: calibration shows a bar for each tap with enough answers, t
     await cal.waitFor();
     const rows = await cal.locator(".review-calibration-row").evaluateAll((es) => es.map((e) => e.getAttribute("aria-label")));
     if (rows.join("|") !== "Guess: right 50%|Sure: right 90%") throw new Error(`rows: ${rows.join("|")}`);
-    if ((await cal.locator(".review-calibration-row").last().locator("i[data-on]").count()) !== 9) throw new Error("Sure's bar isn't 9 of 10");
+    if ((await cal.locator(".review-calibration-bar").last().evaluate((e) => e.style.getPropertyValue("--at"))) !== "0.9") throw new Error("Sure's bar isn't 9 of 10");
     await cal.locator(".review-calibration-row").first().hover();
     await page.getByText("Right 6 of 12 Explain answers in the last 12 weeks").waitFor();
   } finally {

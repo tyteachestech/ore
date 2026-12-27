@@ -10,20 +10,16 @@
   --t-3: 200ms;
   --t-4: 300ms;
   --t-moment: 600ms;
+  --t-spin: 800ms; /* one turn of a wait */
   --stagger: 16ms;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1); /* moments only */
   --mole-room: 84px; /* the tutor's mole and its margins (D160) */
-  --error: #ff7b7b;
-  --lamp: #ffb224; /* the mole's lamp (D238), lit on the ambience radio (D254) */
-  --lcd: #15110a; /* the radio's screen glass */
-  --lcd-edge: #2e2414;
+  --lamp: light-dark(#b45f00, #ffb224); /* something is running now: the radio, Listen (D254, D263) */
 
   /* Skill colors (skills.yaml `color`) */
-  --c-gray: #999999;
   --seam: #ffb000; /* the gold rim of a won-back gem (D197, D236), the one colour a gem carries beside its skill's */
-  --ore-rich: color-mix(in oklab, var(--c-green), white 45%);
 
   --titlebar: 38px;
   --bar: 12px; /* the title bar's 24px controls start here, so they are level with the window's own buttons, which
@@ -83,7 +79,6 @@ kbd {
   font: 11px var(--font);
   color: var(--muted);
   background: var(--bg-raised);
-   box-shadow: 0 1px 0 var(--key-lip);
   border-radius: 4px;
   padding: 0 5px;
   min-width: 18px;
@@ -176,7 +171,7 @@ kbd {
 .side-new-foot.err { color: var(--error); }
 .side-item { position: relative; border-radius: 6px; color: var(--text-read); }
 .side-item:hover { background: var(--bg-hover); }
-.side-item.on { background: var(--bg-active); color: var(--text); box-shadow: var(--lift); }
+.side-item.on { background: var(--bg-active); color: var(--text); }
 .side-main { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 10px; border-radius: 6px; color: inherit; text-align: left; }
 .side-main .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-search { width: calc(100% - 8px); height: 34px; margin: 0 4px 12px; padding: 0 8px; color: var(--text-read); background: var(--bg-hover); border-radius: 8px; }
@@ -238,7 +233,7 @@ kbd {
 .view-menu { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-left: -8px; padding: 0 8px; border-radius: 6px; color: var(--faint); }
 .view-menu h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
 .view-menu:hover, .view-menu[aria-expanded="true"] { background: var(--bg-hover); color: var(--muted); }
-.filter { margin-left: auto; display: flex; align-items: center; gap: 8px; width: min(320px, 40%); height: 28px; padding: 0 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.22); border: 1px solid transparent; color: var(--faint); }
+.filter { margin-left: auto; display: flex; align-items: center; gap: 8px; width: min(320px, 40%); height: 28px; padding: 0 10px; border-radius: 8px; background: var(--field); border: 1px solid transparent; color: var(--faint); }
 .filter:focus-within { border-color: var(--focus); box-shadow: var(--halo); }
 .filter input { flex: 1; background: none; border: 0; outline: none; font: inherit; font-size: 13px; color: var(--text); }
 .filter input::placeholder { color: var(--faint); }
@@ -264,7 +259,7 @@ kbd {
    icon when there is none. */
 /* One 16:9 tile for every source, the shape of the video frames and page pictures it shows; a page or cover
    shows its top, where the title is. Kinds with no picture get the same tile with their icon. */
-.thumb { flex: none; width: 32px; height: 18px; border-radius: 0; object-fit: cover; background: var(--bg-hover); outline: 1px solid rgba(255, 255, 255, 0.08); /* edge: picture */ outline-offset: -1px; }
+.thumb { flex: none; width: 32px; height: 18px; border-radius: 0; object-fit: cover; background: var(--bg-hover); outline: 1px solid var(--hair); /* edge: picture */ outline-offset: -1px; }
 .thumb.none { display: grid; place-items: center; color: var(--faint); }
 img.thumb[data-kind="pdf"], img.thumb[data-kind="epub"] { object-position: top; }
 /* No white glare on dark; full strength on hover and selection. */
@@ -311,7 +306,7 @@ img.thumb { filter: brightness(0.86); }
 .hint-q { display: flex; flex-direction: column; gap: 2px; }
 .hint-who { display: flex; flex-direction: column; gap: 4px; line-height: 1.45; }
 .hint-who > :last-child { color: var(--faint); }
-.hint-q span::before { content: "? "; color: var(--question-solid); }
+.hint-q span::before { content: "? "; color: color-mix(in srgb, var(--question-solid) var(--word), var(--text)); }
 .row-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .row .row-line .title { flex: 0 1 auto; }
 .row-line .chips-button { flex: 0 1 auto; gap: 0; }
@@ -422,7 +417,7 @@ img.thumb { filter: brightness(0.86); }
 .reader > .empty-state.err { align-self: flex-start; max-height: calc(100% - 18vh - 8px); overflow: auto; }
 
 /* Overlays: palette, add panel */
-.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 20; display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; padding-bottom: 16px; }
+.overlay { position: fixed; inset: 0; background: var(--scrim); z-index: 20; display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; padding-bottom: 16px; }
 /* A panel never runs past the window (a small window, a zoomed page): one with a list or a growing field keeps
    its field and footer and scrolls that part; any other scrolls whole. */
 /* A box he opened with the pointer grows in as its dimming comes up, as a popup does; closing is at once. */
@@ -435,7 +430,6 @@ img.thumb { filter: brightness(0.86); }
 .panel {
   width: min(640px, 90vw);
   max-height: 100%;
-  background: var(--bg-raised);
   border-radius: 12px;
   box-shadow: var(--float);
   overflow: hidden auto;
@@ -620,7 +614,7 @@ img.thumb { filter: brightness(0.86); }
 .toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .toast:has(.toast-detail) :is(.toast-msg, .toast-text) { font-weight: 500; }
 .toast-detail { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.toast > .matrix { margin-top: 3px; }
+.toast > .waiting { margin-top: 3px; }
 .toast > .toast-mark { margin: 0 -3px; } /* its ink, not its box, keeps the matrix's place */
 /* A long add (a course's lessons, a pasted list): the share done as a bar along the foot. Each step eases
    to its new width (Finder's copy bar); the label keeps one width as the count ticks. */
@@ -647,7 +641,8 @@ body:has(.pick-bar) .toasts, body:has(.pick-bar) .toast { bottom: 68px; }
    that stalled the scroll that brought the chip up (F961). */
 body .toasts[data-over-chip] { translate: 0 -42px; }
 body:has(.review:not([hidden]) .review-bar) .toasts { bottom: 78px; }
-body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: 108px; }
+body:has(.review:not([hidden]) .review-bar .review-rate) .toasts { bottom: 117px; }
+body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: 147px; }
 /* The tutor's field sits at the window's foot, where a toast and the pick bar land: with the tutor open they stand
    in the room left of it, never over what he is typing (F447). A floating tutor is 400px wide, 16px
    in from the right; a docked one is --tutor-w. The window is never under 720px, which leaves them 256px. */
@@ -666,7 +661,7 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 @media (prefers-reduced-motion: reduce) { .toast-bar > span { transition: none; } }
 /* What a toast offers is a link (Tyler, 2026-12-06): blue and underlined, so the way on reads apart from the words.
    What stops a wait is quieter: it is not where the toast leads. */
-.toast-undo { flex: none; color: var(--c-blue); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; margin: -4px -6px -4px 0; padding: 4px 6px; border-radius: 6px; }
+.toast-undo { flex: none; color: var(--text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; margin: -4px -6px -4px 0; padding: 4px 6px; border-radius: 6px; }
 .toast-undo.quiet { color: var(--muted); text-decoration: none; }
 .toast-undo.quiet:hover { color: var(--text); }
 .toast-undo:hover { background: var(--bg-hover); }
@@ -705,7 +700,7 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
    The sidebar stays undimmed: its skills are targets too. */
 .drop-veil {
   position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 24px; text-align: center; background: rgba(10, 11, 13, 0.88); pointer-events: none;
+  padding: 24px; text-align: center; background: color-mix(in srgb, var(--bg-side) 88%, transparent); pointer-events: none;
   animation: veil-in var(--t-2) var(--ease-out);
 }
 .drop-veil.leaving { opacity: 0; transition: opacity var(--t-2) ease-out; }
@@ -717,15 +712,15 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .drop-tiles { position: relative; width: 140px; height: 96px; margin-bottom: 22px; }
 .drop-tile {
   position: absolute; display: grid; place-items: center; border-radius: 14px;
-  color: color-mix(in srgb, var(--accent) 22%, #05060a);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: var(--ink);
+  box-shadow: var(--float);
   transform: rotate(var(--r));
 }
 .drop-tile.front { --r: -4deg; left: 40px; top: 28px; width: 62px; height: 62px; z-index: 1; background: var(--accent); animation: tile-rise var(--t-4) var(--ease-spring) both; }
-.drop-tile.back { width: 54px; height: 54px; background: color-mix(in srgb, var(--accent) 55%, #fff); animation: tile-fan var(--t-4) 50ms var(--ease-spring) both; }
+.drop-tile.back { width: 54px; height: 54px; background: color-mix(in srgb, var(--accent) 55%, var(--bg)); animation: tile-fan var(--t-4) 50ms var(--ease-spring) both; }
 .drop-tile.b0 { --r: -14deg; --from: 34px, 20px; left: 4px; top: 6px; }
 .drop-tile.b1 { --r: 12deg; --from: -32px, 26px; right: 4px; top: 0; }
-.refused .drop-tile { background: var(--bg-active); color: var(--muted); box-shadow: var(--lift), 0 10px 28px rgba(0, 0, 0, 0.45); }
+.refused .drop-tile { background: var(--bg-active); color: var(--muted); box-shadow: var(--float); }
 .refused .drop-tile.front { color: var(--error); }
 @keyframes veil-in { from { opacity: 0; } }
 @keyframes tile-rise { from { opacity: 0; transform: translateY(14px) rotate(0deg) scale(0.9); } }
@@ -763,7 +758,7 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .doc-head .chips-blank { font-size: 13px; margin-right: 4px; color: var(--faint); }
 .doc-head :is(.by-add, .chips-blank):hover, .doc-head .chips-blank[aria-expanded="true"] { color: var(--muted); }
 .doc-head .author-edit { font: inherit; font-size: 13px; color: var(--text); margin-right: 3px; min-width: 6ch; max-width: 100%; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--accent); outline: none; }
-.doc-thumb { display: block; height: 128px; max-width: 100%; width: auto; object-fit: cover; object-position: top; border-radius: 0; margin: 8px 0 14px; outline: 1px solid rgba(255, 255, 255, 0.08); /* edge: picture */ outline-offset: -1px; }
+.doc-thumb { display: block; height: 128px; max-width: 100%; width: auto; object-fit: cover; object-position: top; border-radius: 0; margin: 8px 0 14px; outline: 1px solid var(--hair); /* edge: picture */ outline-offset: -1px; }
 .doc-thumb.none { display: none; }
 /* The byline is its own line group, then the original link 18px on (or flush left when it wraps); 28px clears it from the text. */
 .doc-head .chips, .doc-opening .chips { margin-bottom: 28px; align-items: center; column-gap: 18px; }
@@ -862,7 +857,7 @@ img.doc-thumb { cursor: zoom-in; }
 .phone .preq .preq-input { width: calc(100% - 28px); margin-left: 28px; }
 .field {
   width: 100%; height: 32px; padding: 0 10px;
-  background: rgba(0, 0, 0, 0.22); border: 1px solid transparent; border-radius: 8px;
+  background: var(--field); border: 1px solid transparent; border-radius: 8px;
   transition: border-color var(--t-1), box-shadow var(--t-1);
 }
 /* Grow (Grow.tsx): answer and note fields size to their text, so no drag handle. */
@@ -885,7 +880,7 @@ img.doc-thumb { cursor: zoom-in; }
 /* A slice of the text far from the view is out of the page, its slab holding its height (slabs.ts). */
 .slab.away > * { display: none !important; }
 .doc h1 { font-size: 1.55em; } .doc h2 { font-size: 1.32em; } .doc h3 { font-size: 1.12em; } .doc h4 { font-size: 1em; }
-.doc a { -webkit-user-drag: none; color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(142, 166, 255, 0.35); /* edge: link */ cursor: pointer; }
+.doc a { -webkit-user-drag: none; color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); /* edge: link */ cursor: pointer; }
 /* Footnotes: the marker a small raised number (Wikipedia, Substack), the note's label a link back to it. The "^"
    stays in the DOM for the text index, never shown. */
 .doc a.fn, .doc a.fn-back { border-bottom: none; font-variant-numeric: tabular-nums; }
@@ -924,10 +919,21 @@ img.doc-thumb { cursor: zoom-in; }
 .doc .code-block[data-lang]::after { top: -18px; right: 26px; height: 18px; background: none; }
 .code-copy:hover { color: var(--text); background: var(--bg-hover); }
 ::highlight(code-comment) { color: var(--faint); }
-::highlight(code-keyword) { color: var(--c-pink); }
-::highlight(code-string) { color: var(--c-teal); }
-::highlight(code-number) { color: var(--c-orange); }
-::highlight(code-name) { color: var(--c-blue); }
+::highlight(code-keyword) { color: var(--code-keyword); }
+::highlight(code-string) { color: var(--code-string); }
+::highlight(code-number) { color: var(--code-number); }
+::highlight(code-name) { color: var(--code-name); }
+/* A page in the other theme than the app names its set too: a highlight reads the root's (as hl-keep does). */
+:root[data-page="light"] .reader-pane ::highlight(code-comment) { color: var(--light-muted); }
+:root[data-page="light"] .reader-pane ::highlight(code-keyword) { color: var(--light-code-keyword); }
+:root[data-page="light"] .reader-pane ::highlight(code-string) { color: var(--light-code-string); }
+:root[data-page="light"] .reader-pane ::highlight(code-number) { color: var(--light-code-number); }
+:root[data-page="light"] .reader-pane ::highlight(code-name) { color: var(--light-code-name); }
+:root[data-page="dark"] .reader-pane ::highlight(code-comment) { color: var(--dark-muted); }
+:root[data-page="dark"] .reader-pane ::highlight(code-keyword) { color: var(--dark-code-keyword); }
+:root[data-page="dark"] .reader-pane ::highlight(code-string) { color: var(--dark-code-string); }
+:root[data-page="dark"] .reader-pane ::highlight(code-number) { color: var(--dark-code-number); }
+:root[data-page="dark"] .reader-pane ::highlight(code-name) { color: var(--dark-code-name); }
 /* A notebook cell's output, folded until he has guessed it (D199): a row the shape of the block it opens into. */
 .doc .output-fold { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 1.05em; padding: 6px 10px; border-radius: 8px; background: var(--bg-raised); color: var(--faint); font: 500 12px var(--font); text-align: left; }
 .doc .output-fold:hover { color: var(--text); background: var(--bg-hover); }
@@ -1046,70 +1052,27 @@ img.doc-thumb { cursor: zoom-in; }
 .katex[data-tint] *::highlight(hl-keep), .katex[data-tint] *::highlight(hl-card), .katex[data-tint] *::highlight(hl-question), .katex[data-tint] *::highlight(hl-apply) { background-color: transparent !important; }
 .katex[data-tint] *::highlight(hl-active) { text-decoration: none; }
 
-/* Light reading page (D26, reading.ts): Apple Books' White theme for the source pane only; the sidebar
-   and side panel stay dark. Tints are deeper than on dark so a pale wash still reads on white (≥3:1 for
-   the type icons, ≥4.5:1 for --faint). Highlight pseudo-elements get literal colours: WebKit doesn't
-   resolve custom properties set below :root inside ::highlight. */
-:root[data-page="light"] .reader-pane,
-:root[data-page="light"] .settings-sample,
-:root[data-page="light"].phone .phone-source:not(:has(.reader.noting)) > .phone-bar,
-:root[data-page="light"].phone .phone-source .reader > .empty-state.err,
-:root[data-page="light"].phone .looks-sheet {
-  color-scheme: light;
-  --bg: #fbfbfa;
-  --bg-card: #f4f4f2;
-  --bg-raised: #ffffff;
-  --bg-hover: #efefec;
-  --bg-active: #e6e6e2;
-  --border: #e2e2de;
-  --text: #17181b;
-  --text-read: #2a2c31;
-  --muted: #53565f;
-  --faint: #64676f;
-  --accent: #3b55d4;
-  --focus: rgba(59, 85, 212, 0.8);
-  --halo: 0 0 0 3px rgba(59, 85, 212, 0.16);
-  --lift: inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  --float: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.08), 0 16px 40px rgba(0, 0, 0, 0.12);
-  --keep: rgba(250, 204, 21, 0.4);
-  --card: rgba(96, 165, 250, 0.3);
-  --question: rgba(192, 132, 252, 0.28);
-  --apply: rgba(34, 170, 90, 0.24);
-  --apply-solid: #17884a;
-  --keep-solid: #a87c00;
-  --card-solid: #2668c9;
-  --question-solid: #8443d6;
-  --research-solid: #17884a;
-  --c-orange: #c25e00;
-  --c-green: #17884a;
-  /* A key on the light page is a light cap with the page's dark letters: the dark cap left them unreadable. */
-  /* What floats over the light page (the way-back chip, a footnote's preview, the outline) is a white sheet
-     with the page's dark text: the dark sheet left that text unreadable. */
-  --bg-float: #ffffff;
-  --float-hover: #efefec;
-  --float-active: #e6e6e2;
-  --key: #e9e9e5;
-  --key-hover: #dfdfda;
-  --key-lip: #bdbdb6;
-  background: var(--bg);
-  color: var(--text);
-}
-/* On the iPhone the strip behind the clock is the source screen's own top: light with the page, as Books' is,
-   not a dark band over it (Codex native scout). */
-/* The window's title bar strip over the page turns light with it, as Books' toolbar does. */
-:root[data-page="light"] .reader-pane::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--titlebar); background: var(--bg); pointer-events: none; }
-:root[data-page="light"] .reader-pane .doc a { border-bottom-color: rgba(59, 85, 212, 0.35); /* edge: link */ }
-:root[data-page="light"] .reader-pane :is(.field, .preq-answer) { background: #f4f4f2; border-color: transparent; }
-:root[data-page="light"] .reader-pane .field:focus { border-color: var(--focus); }
-:root[data-page="light"] .reader-pane ::highlight(hl-keep) { background-color: rgba(250, 204, 21, 0.4); color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(hl-card) { background-color: rgba(96, 165, 250, 0.3); color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(hl-question) { background-color: rgba(192, 132, 252, 0.28); color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(hl-apply) { background-color: rgba(34, 170, 90, 0.24); color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(hl-active) { text-decoration-color: #5b5e66; }
-:root[data-page="light"] .reader-pane ::highlight(hl-spoken) { color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(find) { background-color: rgba(255, 166, 87, 0.4); color: #17181b; }
-:root[data-page="light"] .reader-pane ::highlight(hl-evidence) { background-color: rgba(255, 166, 87, 0.2); }
-:root[data-page="light"] .reader-pane ::highlight(hl-evidence-on) { background-color: rgba(255, 166, 87, 0.5); color: #17181b; text-decoration-color: #c25e00; }
+/* A source's page can be light in a dark app, or dark in a light one (D26, reading.ts; its colours are the two sets in
+   retro.css). WebKit doesn't resolve a custom property set below :root inside ::highlight, so these name the page's
+   own set, which :root holds under both names. */
+:root[data-page="light"] .reader-pane ::highlight(hl-keep) { background-color: var(--light-keep); color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-card) { background-color: var(--light-card); color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-question) { background-color: var(--light-question); color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-apply) { background-color: var(--light-apply); color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-active) { text-decoration-color: var(--light-muted); }
+:root[data-page="light"] .reader-pane ::highlight(hl-spoken) { color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-listen) { text-decoration-color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(find) { color: var(--light-text); }
+:root[data-page="light"] .reader-pane ::highlight(hl-evidence-on) { color: var(--light-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-keep) { background-color: var(--dark-keep); color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-card) { background-color: var(--dark-card); color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-question) { background-color: var(--dark-question); color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-apply) { background-color: var(--dark-apply); color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-active) { text-decoration-color: var(--dark-muted); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-spoken) { color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-listen) { text-decoration-color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(find) { color: var(--dark-text); }
+:root[data-page="dark"] .reader-pane ::highlight(hl-evidence-on) { color: var(--dark-text); }
 
 /* Types over the note on the left, the tools in a thin column at the right (D112): the note keeps the width. */
 .popup {
@@ -1209,7 +1172,7 @@ body.resizing iframe { pointer-events: none; }
 .scrub-track { position: relative; flex: 1; height: 3px; border-radius: 2px; background: var(--bg-active); }
 .scrub-range { position: absolute; height: 100%; border-radius: 2px; background: var(--text-read); }
 .scrub[data-disabled] .scrub-range { background: var(--faint); }
-.scrub-thumb { display: block; width: 11px; height: 11px; border-radius: 50%; background: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); opacity: 0; transition: opacity var(--t-1) ease-out; }
+.scrub-thumb { display: block; width: 11px; height: 11px; border-radius: 50%; background: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); opacity: 0; transition: opacity var(--t-1) ease-out; }
 .scrub:hover .scrub-thumb, .scrub-thumb:focus-visible, .speed-slider .scrub-thumb { opacity: 1; }
 .scrub-thumb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* D167: a recording's player is its scrubber and controls, no frame; his highlights are ticks where they are spoken. */
@@ -1299,10 +1262,10 @@ body.resizing iframe { pointer-events: none; }
 .listen-bar { display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 999px; background: var(--bg-raised); box-shadow: var(--float); }
 .listen-bar .ctl { height: 26px; min-width: 26px; border-radius: 999px; }
 .listen-bar .ctl.rate { border-color: transparent; }
-/* Reading aloud is running: the lamp (D263). The button's icon turns amber inside a ring of dots that follows each
+/* Reading aloud is running: the lamp (D263). The button's icon turns amber inside a ring that follows each
    word; paused, it is the plain grey control again. */
 .listen-bar .ctl.lamp, .listen-bar .ctl.lamp:hover:not(:disabled) { position: relative; color: var(--lamp); }
-.lamp-ring { position: absolute; inset: 0; margin: auto; pointer-events: none; }
+.lamp-ring { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--lamp); /* edge: running */ pointer-events: none; }
 .intent.remove, .intent.icon { flex: 0 0 26px; }
 @media (hover: hover) { .intent.icon:hover { color: var(--text); } }
 /* Look Up (D83): the dictionary entry in the popup's place, Books' definition card. */
@@ -1325,15 +1288,15 @@ body.resizing iframe { pointer-events: none; }
 .ex-again { margin: 0; font-size: 12px; color: var(--muted); }
 .ex-actions { display: flex; gap: 6px; margin-top: 2px; }
 .ex-actions.end { justify-content: flex-end; }
-.ex-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; font-size: 13px; color: var(--text-read); background: var(--bg-hover); box-shadow: var(--lift); white-space: nowrap; }
+.ex-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; font-size: 13px; color: var(--text-read); background: var(--bg-hover); white-space: nowrap; }
 .ex-btn:hover:not(:disabled) { background: var(--bg-active); color: var(--text); }
 .ex-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ex-btn svg.card { color: var(--card-solid); }
 .ex-btn svg.question { color: var(--question-solid); }
 .ex-btn.ghost { background: none; box-shadow: none; color: var(--muted); }
 .ex-btn.ghost:hover { background: var(--bg-hover); }
-.ex-btn.primary { background: var(--question-solid); color: #0d1117; font-weight: 600; }
-.ex-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--question-solid) 88%, white); color: #0d1117; }
+.ex-btn.primary { background: var(--question-solid); color: var(--on-hue); font-weight: 600; }
+.ex-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--question-solid) 88%, var(--text)); color: var(--on-hue); }
 .ex-btn:disabled { opacity: 0.45; }
 .ex-q { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 8px; background: var(--bg); border: 1px solid transparent; background: color-mix(in srgb, var(--question-solid) 12%, var(--bg)); }
 .ex-q:focus-within { border-color: var(--question-solid); /* edge: focus */ }
@@ -1346,7 +1309,7 @@ body.resizing iframe { pointer-events: none; }
 .ex-list { list-style: none; margin: 0 -4px; padding: 0; display: grid; gap: 2px; }
 .ex-list li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 8px; border-radius: 8px; cursor: default; }
 .ex-list li.active { background: var(--bg-hover); }
-.ex-box { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 1px; border-radius: 4px; border: 1.5px solid #4a4c54; /* edge: check */ color: #0d1117; }
+.ex-box { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 1px; border-radius: 4px; border: 1.5px solid color-mix(in srgb, var(--muted) 45%, var(--bg)); /* edge: check */ color: var(--on-hue); }
 .ex-box.on { background: var(--accent); border-color: var(--accent); /* edge: check */ }
 .ex-kind { flex: none; margin-top: 1px; color: var(--faint); }
 .ex-text { display: grid; min-width: 0; }
@@ -1454,8 +1417,8 @@ body.resizing iframe { pointer-events: none; }
 .find-bar button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* Find's matches: orange like the quiz's "In the source" passages ("find on a page", D55), never an intent tint;
    the current one solid with dark text, as in Safari and the Claude app. */
-::highlight(find) { background-color: rgba(255, 166, 87, 0.3); color: var(--text); }
-::highlight(find-on) { background-color: var(--c-orange); color: #121316; }
+::highlight(find) { background-color: rgba(240, 135, 60, 0.32); color: var(--text); }
+::highlight(find-on) { background-color: var(--c-orange); color: #0d0d0f; }
 .width-toggle { display: grid; place-items: center; width: 26px; height: 24px; border-radius: 6px; color: var(--muted); }
 .width-toggle:hover, .width-toggle[aria-expanded="true"], .width-toggle.on { background: var(--bg-hover); color: var(--text); }
 /* Top right of Home and All sources, in the title bar (App.tsx). */
@@ -1510,7 +1473,7 @@ body.resizing iframe { pointer-events: none; }
 .qp-q.open .qp-text { white-space: normal; overflow-wrap: anywhere; }
 .qp-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 8px 4px 36px; font-size: 12px; color: var(--faint); }
 .qp-sub:empty { display: none; }
-.qp-link { font-size: 12px; color: var(--question-solid); padding: 0; }
+.qp-link { font-size: 12px; color: color-mix(in srgb, var(--question-solid) var(--word), var(--text)); padding: 0; }
 .qp-link:hover { text-decoration: underline; }
 .qp-link.quiet { color: var(--faint); }
 .qp-empty { padding: 4px 8px; }
@@ -1608,10 +1571,10 @@ body.resizing iframe { pointer-events: none; }
 .qa-actions button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 8px; font-size: 12px; color: var(--text); }
 .qa-actions button:hover:not(:disabled) { background: var(--bg-hover); }
 .qa-actions button:disabled { color: var(--faint); }
-.qa-actions button.primary { background: var(--question-solid); border-color: transparent; color: #0d1117; font-weight: 600; }
+.qa-actions button.primary { background: var(--question-solid); border-color: transparent; color: var(--on-hue); font-weight: 600; }
 .qa-actions button.primary:hover:not(:disabled) { background: var(--question-solid); filter: brightness(1.08); }
 .qa-actions button.primary:disabled { background: var(--bg-active); color: var(--faint); }
-.qa-actions kbd { background: transparent; color: inherit; opacity: 0.8; }
+.qa-actions kbd { background: transparent; color: inherit; }
 
 /* Note editor (D38): the source note and skill notes. Compact type in the panel, reading type in a skill note. */
 .note-editor { --note-size: 14px; position: relative; font-size: var(--note-size); line-height: 1.6; color: var(--text-read); user-select: text; -webkit-user-select: text; cursor: text; }
@@ -1634,7 +1597,7 @@ body.resizing iframe { pointer-events: none; }
 .note-swatch.none { background: linear-gradient(135deg, transparent 46%, var(--faint) 46%, var(--faint) 54%, transparent 54%); }
 /* Note colours (editor/colors.ts): text in the skill palette, highlights as the same colour behind it. */
 .note-editor mark, .note-swatch.bg { color: inherit; border-radius: 2px; background: color-mix(in srgb, var(--mark-c) 28%, transparent); }
-.note-editor .text-color, .note-swatch.fg { color: var(--mark-c); }
+.note-editor .text-color, .note-swatch.fg { color: color-mix(in srgb, var(--mark-c) var(--word), var(--text)); }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="gray"] { --mark-c: var(--c-gray); }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="red"] { --mark-c: var(--c-red); }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="orange"] { --mark-c: var(--c-orange); }
@@ -1702,7 +1665,7 @@ body.resizing iframe { pointer-events: none; }
   border-color: var(--accent); /* edge: check */
 }
 .note-editor li[data-checked="true"] > p { color: var(--faint); text-decoration: line-through; }
-.note-editor a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(142, 166, 255, 0.35); /* edge: link */ cursor: pointer; }
+.note-editor a { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); /* edge: link */ cursor: pointer; }
 .note-editor a.ore-link { border-bottom-style: dashed; }
 .app:not(.phone) .note-editor a[data-ore-href^="ore:item/"][data-ore-href*="#highlight-"] { font-size: 13px; color: var(--muted); border-bottom: 0; }
 .app:not(.phone) .note-editor a[data-ore-href^="ore:item/"][data-ore-href*="#highlight-"]:hover { color: var(--text); text-decoration: underline; }
@@ -1747,7 +1710,7 @@ body.resizing iframe { pointer-events: none; }
 .note-editor .note-diagram.panning { cursor: grabbing; }
 .note-editor .note-diagram-fit {
   position: absolute; top: 6px; left: 6px; display: none; place-items: center; width: 24px; height: 24px;
-  color: var(--muted); background: var(--bg-raised); border-radius: 6px; box-shadow: var(--lift);
+  color: var(--muted); background: var(--bg-raised); border-radius: 6px;
 }
 .note-editor .note-diagram-fit:hover { color: var(--text); background: var(--bg-hover); }
 .note-editor .note-diagram.moved .note-diagram-fit { display: grid; }
@@ -1859,7 +1822,7 @@ body.resizing iframe { pointer-events: none; }
    only trades one for another. */
 button.skill-badge:hover { filter: brightness(1.2); }
 .skill-badge.tinted { background: color-mix(in srgb, var(--skill) 17%, transparent); }
-.skill-badge .initial { font-weight: 700; color: var(--skill); }
+.skill-badge .initial { font-weight: 700; color: color-mix(in srgb, var(--skill) var(--word), var(--text)); }
 /* The player's controls take a click 4px above and below what they draw (D282; Dice UI's hitbox): one row,
    nothing above or below to steal from, and up and down only, so neighbours side by side never take each other's
    clicks. Not every small button: stacked ones (a toast's ×, the tutor's lists) would. */
@@ -1919,47 +1882,30 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .strength { display: flex; flex-direction: column; gap: 12px; padding: 2px 6px 4px; }
 /* Gems (D90, Gem.tsx): one slot per memory to the next level. */
 .gem { flex: none; display: block; }
-.gem[data-kind="empty"] { opacity: 0.35; }
+.gem-hollow { fill: color-mix(in srgb, var(--gem) 14%, transparent); stroke: var(--gem); stroke-width: 1.7; }
+.gem[data-kind="empty"] .gem-hollow { fill: none; stroke-width: 1.4; opacity: 0.6; }
+.gem-seam { fill: none; stroke: var(--c-yellow); stroke-width: 1.7; }
+.gem-sparkle { fill: var(--text); }
 /* Nearly cut and due today (D236): the swollen dots swell and settle slowly; prefers-reduced-motion stops it globally. No glow. */
 /* On the drawing inside the svg, not the svg: WebKit gives a moving box its own layer, and in Home's two columns
    paints that layer where it would stand without them. */
 .gem[data-breathe] > g { animation: gem-swell 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes gem-swell { 50% { transform: scale(1.1); } }
-.gem[data-kind="rough"] { opacity: 0.8; }
 .gem-ring { position: relative; flex: none; display: inline-grid; place-items: center; }
-.gem-ring > .dot-ring { position: absolute; inset: 0; }
-/* A ring of dots (D183): the track sits a step above the ground, a lit dot is full size in the ring's colour. */
-.dot-ring { display: block; --ring: var(--skill, var(--accent)); }
-.dot-ring circle { fill: color-mix(in oklab, var(--bg-active), var(--text) 10%); transform-box: fill-box; transform-origin: center; transform: scale(0.7); transition: fill var(--t-2) ease-out, transform var(--t-2) ease-out; }
-.dot-ring .on { fill: var(--ring); transform: none; }
-.dot-ring .soon { fill: var(--ring); opacity: 0.55; transform: scale(0.85); }
-@media (prefers-reduced-motion: reduce) { .dot-ring circle { transition: none; } }
-.ring .dot-ring { --ring: var(--c-green); }
-/* A lap past the full ring (the end screen's bonus minutes): the dots it lights again are a little bigger and
-   carry a white centre, so where the bonus stops is plain; past a second full lap, bigger again. Each lands white. */
-.dot-ring .over { transform: scale(1.2); animation: over-in var(--t-4) var(--ease-out); }
-.dot-ring .over2 { transform: scale(1.34); animation: over-in var(--t-4) var(--ease-out); }
-.dot-ring .core { fill: #fff; transform: none; transition: transform var(--t-3) var(--ease-out); animation: core-in var(--t-4) var(--ease-out) both; }
-.dot-ring .core.big { transform: scale(1.75); }
-@keyframes over-in { from { fill: #fff; transform: scale(1.6); } }
-@keyframes core-in { from { transform: scale(0); } }
-/* Crossing the goal as the minutes count: one ring of dots thrown outward, once (white and wider at twice the goal). */
-.ring-throw { position: absolute; inset: 0; pointer-events: none; }
-.ring-throw i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--c-green); animation: ring-throw var(--t-moment) var(--ease-out) both; }
-.ring-throw[data-big] i { background: #fff; }
-@keyframes ring-throw { from { opacity: 1; transform: rotate(var(--a)) translateY(calc(-1 * var(--r))); } to { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--r) - var(--far))) scale(0.4); } }
-/* White sparkles over the bonus dots: a cross of five dots that opens and fades. */
-.ring-sparkle { position: absolute; width: 0; height: 0; pointer-events: none; animation: sparkle var(--t-moment) var(--ease-in-out) both; }
-.ring-sparkle[data-twice] { --reach: 5px; }
-.ring-sparkle i { position: absolute; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: #fff; }
-.ring-sparkle i:nth-child(1) { width: 4px; height: 4px; margin: -2px; }
-.ring-sparkle i:nth-child(2) { transform: translateX(var(--reach, 4px)); }
-.ring-sparkle i:nth-child(3) { transform: translateX(calc(-1 * var(--reach, 4px))); }
-.ring-sparkle i:nth-child(4) { transform: translateY(var(--reach, 4px)); }
-.ring-sparkle i:nth-child(5) { transform: translateY(calc(-1 * var(--reach, 4px))); }
-@keyframes sparkle { 0%, 100% { opacity: 0; transform: scale(0.3); } 50% { opacity: 1; transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .dot-ring .over, .dot-ring .over2, .dot-ring .core, .ring-throw i, .ring-sparkle { animation: none; } .ring-throw, .ring-sparkle { display: none; } }
-[data-color="gray"] .gem-ring .dot-ring { --ring: var(--text); }
+.gem-ring > .progress-ring { position: absolute; inset: 0; }
+/* A ring (Ring.tsx): one smooth arc over a pale track, from 12 o'clock. */
+.progress-ring { display: block; transform: rotate(-90deg); overflow: visible; --ring: var(--skill, var(--accent)); }
+.progress-ring circle { fill: none; stroke: var(--track); stroke-linecap: round; transition: stroke-dashoffset var(--t-moment) var(--ease-out); }
+.progress-ring circle:is(.on, .soon) { stroke: var(--ring); }
+.progress-ring circle.soon { opacity: 0.32; }
+.progress-ring circle.on.old { stroke: color-mix(in oklab, var(--ring) 45%, var(--bg)); }
+/* Minutes past the goal: a second lap in a deeper tone, so where it stops is plain. */
+.progress-ring circle[data-none] { visibility: hidden; }
+.ring .progress-ring { --ring: var(--c-green); }
+.progress-bar { display: block; height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.progress-bar::before { content: ""; display: block; height: 100%; border-radius: 4px; background: var(--fill); transform: scaleX(var(--at)); transform-origin: 0 50%; transition: transform var(--t-4) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .progress-ring circle, .progress-bar::before { transition: none; } }
+[data-color="gray"] .gem-ring .progress-ring { --ring: var(--text); }
 .gem-ring-lv { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 0 6px; height: 16px; line-height: 14px; background: var(--bg); border: 1px solid transparent; background: var(--bg-active); color: var(--muted); font-family: var(--round); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .strength-side { display: flex; flex-direction: column; gap: 4px; }
 .strength-line { display: none; }
@@ -1998,9 +1944,8 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .try-check { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 4px; border: 1.5px solid var(--muted); /* edge: check */ color: var(--apply-solid); }
 .try-check:hover { border-color: var(--apply-solid); /* edge: check */ background: var(--bg-hover); }
 .try-check:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
-.stone { flex: none; color: var(--apply-solid); }
-.stone { overflow: visible; }
-.stone[data-waiting] { color: var(--muted); opacity: 0.6; }
+.stone { flex: none; color: var(--apply-solid); --skill: currentColor; overflow: visible; }
+.stone[data-waiting] { opacity: 0.6; }
 /* A use strikes the stone (a moment, D185): it jolts back to size on the spring and throws four sparks. */
 .stone .struck { transform-box: fill-box; transform-origin: center; animation: stone-strike var(--t-moment) var(--ease-spring); }
 .stone .spark { opacity: 0; animation: stone-spark var(--t-moment) var(--ease-out); }
@@ -2164,6 +2109,8 @@ button.try-card:hover { background: var(--bg-hover); }
 .skill-col.side .question:hover .question-actions, .skill-col.side .question:focus-within .question-actions { visibility: visible; }
 .skill-col.side .question:has(.qa-box) .question-actions { display: none; } /* it stood on the answer he was typing */
 .skill-col.side .question-actions button { border-color: transparent; }
+/* With research or its answers open under it, the row's middle is over a result's Add: they stay by the question. */
+.skill-col.side .question:has(.found, .question-answers) .question-actions { top: 4px; translate: none; }
 .question-quote:hover { background: var(--bg-hover); }
 .question-quote .note { display: block; color: var(--text); margin-top: 2px; }
 .question-quote .note.passage { color: var(--muted); }
@@ -2189,7 +2136,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .skill-page .row { height: 32px; padding: 0 8px; gap: 10px; }
 .skill-page .empty-state { margin: 8px; max-width: none; text-align: left; color: var(--faint); }
 /* D41 recall popup: the page behind is blurred past reading (D34.4) but stays in place. */
-.overlay.recall { background: rgba(10, 10, 10, 0.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding-top: 10vh; }
+.overlay.recall { background: color-mix(in srgb, var(--bg-side) 60%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding-top: 10vh; }
 .panel.skill-recall { width: min(620px, 90vw); padding: 14px 20px 16px; }
 .skill-recall-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .skill-recall-head .quiet { color: var(--faint); }
@@ -2205,7 +2152,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .phone .clear-filters { position: relative; }
 .phone .clear-filters::after { content: ""; position: absolute; inset: -15px -6px; }
 /* The phone's review history: the line is a 44 pt tap that lists each review's rating and date (Codex UX sweep 9). */
-.timeline-tap { display: block; width: 100%; min-height: 44px; padding: 18px 0; margin: -18px 0; background: none; border: 0; }
+.timeline-tap { display: block; width: 100%; text-align: left; min-height: 44px; padding: 18px 0; margin: -18px 0; background: none; border: 0; }
 .timeline-list { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 /* The Dig's Close, Cancel and Done are 44 pt taps on the phone (Codex UX sweep 8). */
 .phone .skill-recall-close { width: 44px; height: 44px; margin: -9px -9px -9px auto; }
@@ -2248,8 +2195,8 @@ button.try-card:hover { background: var(--bg-hover); }
   display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
   background: color-mix(in srgb, var(--bg-raised) 92%, transparent); border: 1px solid transparent; color: var(--muted); font-size: 13px;
 }
-::highlight(hl-evidence) { background-color: rgba(255, 166, 87, 0.12); }
-::highlight(hl-evidence-on) { background-color: rgba(255, 166, 87, 0.45); color: var(--text); text-decoration: underline; text-decoration-color: var(--c-orange); text-underline-offset: 4px; }
+::highlight(hl-evidence) { background-color: rgba(240, 135, 60, 0.15); }
+::highlight(hl-evidence-on) { background-color: rgba(240, 135, 60, 0.45); color: var(--text); text-decoration: underline; text-decoration-color: var(--c-orange); text-underline-offset: 4px; }
 .quiz {
   --skill: var(--c-green);
   position: absolute; top: 10px; right: 16px; bottom: 16px; width: 392px; z-index: 8; display: flex; flex-direction: column;
@@ -2262,6 +2209,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .phone .quiz { left: 8px; right: 8px; width: auto; }
 .quiz-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .quiz-steps { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.quiz-steps[hidden] { visibility: hidden; }
 .quiz-steps span { height: 6px; border-radius: 4px; background: var(--bg-active); }
 .quiz-steps span.now { background: color-mix(in srgb, var(--c-green) 45%, var(--bg-active)); }
 .quiz-steps span.done { background: var(--c-green); }
@@ -2281,29 +2229,26 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-label { display: block; margin-top: 16px; color: var(--muted); font-size: 12px; }
 .quiz-faint { color: var(--faint); }
 .quiz-sure { margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-/* Same pressed-lip button as the review ratings (Duolingo): the face sits on a 3px lip and drops into it when pressed. */
 .quiz-sure button {
   height: 40px; border-radius: 12px; font: 650 14px var(--round); color: var(--muted); background: var(--bg-raised);
-  border: 1px solid transparent; box-shadow: 0 3px 0 var(--border); transition: background-color var(--t-2);
+  border: 1px solid transparent; transition: background-color var(--t-2);
 }
 .quiz-sure button:hover:not([aria-disabled="true"]) { background: var(--bg-hover); color: var(--text); }
-.quiz-sure button:active:not([aria-disabled="true"]) { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
-.quiz-sure button[aria-checked="true"] { border-color: transparent; background: color-mix(in srgb, var(--accent) 24%, var(--bg-raised)); color: var(--text); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 45%, #000); }
 .quiz-sure button[aria-disabled="true"] { opacity: 0.5; }
-.quiz-sure button:focus-visible { outline: none; box-shadow: 0 3px 0 var(--border), 0 0 0 2px var(--focus); }
+.quiz-sure button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .quiz-grow { flex: 1; min-height: 16px; }
 .quiz-grow + .quiz-sub { margin-bottom: 12px; }
 /* Done and its like stay in sight at the panel's foot, over what is longer than it. */
-.quiz-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; position: sticky; bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; background: var(--bg-raised); }
+.quiz-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; position: sticky; bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; background: var(--bg-float); }
 /* With the keyboard up the room is the field's. */
 .phone .quiz:has(:is(input, textarea):focus) .quiz-foot { position: static; }
-.quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
+.quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: var(--on-hue); }
 .quiz .pill-btn.quiz-go.wide { flex: 1; justify-content: center; }
 /* The hint before No idea: the answer's shape in mono, letters spaced so each blank reads as one letter. */
 /* D372: the box after a first Check that missed, and the line that says so. Orange is a miss's colour
    here (a missed key point's row). */
 .review-card .quiz-answer-line[data-tried] { border-color: transparent; background: color-mix(in srgb, var(--c-orange) 10%, var(--bg)); }
-.review-retry { margin: 10px 0 0; color: var(--c-orange); font-size: 14px; font-weight: 600; }
+.review-retry { margin: 10px 0 0; color: color-mix(in srgb, var(--c-orange) var(--word), var(--text)); font-size: 14px; font-weight: 600; }
 .review-cue { margin: 8px 0 14px; font-family: var(--label); font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
 .quiz-ghost { height: 42px; padding: 0 14px; white-space: nowrap; border-radius: 999px; color: var(--muted); font-weight: 600; }
 .quiz-ghost:hover:not(:disabled, [aria-disabled="true"]), .quiz-ghost:focus-visible { background: var(--bg-hover); color: var(--text); }
@@ -2314,15 +2259,15 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-verdict b { display: block; font-size: 15px; }
 .quiz-verdict span:not(.quiz-badge) { color: var(--muted); }
 .quiz-badge { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--bg-active); color: var(--muted); }
-/* Waiting on the AI's check: the dot matrix in the badge, its dim cells on the badge's fill. */
-.quiz-badge .matrix { color: var(--text); }
+/* Waiting on the AI's check: the turning arc in the badge. */
+.quiz-badge .waiting { color: var(--text); }
 .quiz-verdict.yes { background: color-mix(in srgb, var(--c-green) 13%, transparent); }
-.quiz-verdict.yes b { color: color-mix(in srgb, var(--c-green) 70%, white); }
-.quiz-verdict.yes .quiz-badge { background: var(--c-green); color: #0f2a19; }
+.quiz-verdict.yes b { color: color-mix(in srgb, var(--c-green) 70%, var(--text)); }
+.quiz-verdict.yes .quiz-badge { background: var(--c-green); color: var(--on-hue); }
 .quiz-verdict.part { background: color-mix(in srgb, var(--c-orange) 12%, transparent); }
-.quiz-verdict.part b { color: color-mix(in srgb, var(--c-orange) 75%, white); }
-.quiz-verdict.part .quiz-badge { background: var(--c-orange); color: #2a1a0b; }
-.quiz-sure-miss { margin: 10px 0 0; color: color-mix(in srgb, var(--c-orange) 75%, white); font-size: 13px; }
+.quiz-verdict.part b { color: color-mix(in srgb, var(--c-orange) 75%, var(--text)); }
+.quiz-verdict.part .quiz-badge { background: var(--c-orange); color: var(--on-hue); }
+.quiz-sure-miss { margin: 10px 0 0; color: color-mix(in srgb, var(--c-orange) 75%, var(--text)); font-size: 13px; }
 .quiz-mini { margin-top: 16px; color: var(--faint); font-size: 12px; }
 .quiz-yours { margin: 6px 0 0; white-space: pre-wrap; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .quiz-evidence { background: none; color: var(--text); text-decoration: underline 2px var(--c-green); text-underline-offset: 3px; }
@@ -2335,11 +2280,11 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .quiz-points .missed .quiz-mark { color: var(--c-orange); }
 .quiz-mark.wait::after { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--bg-active); }
 .quiz-point { flex: 1; min-width: 0; padding: 6px 8px 6px 2px; text-align: left; color: var(--text); line-height: 1.4; border-radius: 6px; }
-.quiz-point:hover:not(:disabled) { color: color-mix(in srgb, var(--c-orange) 60%, white); }
+.quiz-point:hover:not(:disabled) { color: color-mix(in srgb, var(--c-orange) 60%, var(--text)); }
 .quiz-point:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
 .quiz-point:disabled { color: var(--muted); }
 .quiz-none { display: block; color: var(--faint); font-size: 12px; }
-.quiz-stepper { margin-top: 14px; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--bg-card); color: var(--muted); box-shadow: var(--lift); }
+.quiz-stepper { margin-top: 14px; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--bg-card); color: var(--muted); }
 .quiz-stepper-label { flex: 1; }
 .quiz-count { color: var(--text); font-variant-numeric: tabular-nums; margin-right: 4px; }
 .quiz-stepper button { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--text); background: var(--bg-hover); }
@@ -2347,7 +2292,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .quiz-stepper .quiz-key { color: var(--muted); background: none; }
 .quiz-stepper .quiz-key.on { color: var(--card-solid); }
 .quiz-done { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 18px; }
-.quiz-done-badge { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--c-green); color: #0f2a19; }
+.quiz-done-badge { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--c-green); color: var(--on-hue); }
 .quiz-done h2 { margin: 22px 0 0; font-size: 20px; }
 .quiz-done-badge svg { width: 48px; height: 48px; } /* 2× the icon's 24 grid, so it stays sharp */
 /* Done (D106): the badge springs in once per source, the words follow; still under Reduce Motion. */
@@ -2367,7 +2312,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .feedback .sections { color: var(--muted); font-size: 14px; }
 .feedback ul { padding-left: 20px; }
 .loading { color: var(--muted); font-size: 14px; }
-/* Working.tsx: the dot matrix before a wait's label (D146; .matrix in retro.css). */
+/* Working.tsx: the turning arc before a wait's label (D146; .waiting in retro.css). */
 .working { display: inline-flex; align-items: center; gap: 8px; vertical-align: top; }
 .working-slow { color: var(--faint); animation: hint-in var(--t-4) both; }
 .reader-loading { margin: 48px auto; text-align: center; animation: hint-in var(--t-3) 400ms both; }
@@ -2375,7 +2320,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 
 /* Diagram editor (D40, D103, D175): the in-house editor in a sheet centred over the window (Notion's centre peek),
    the window's shape with 15% of it showing on every side under the Settings scrim; ⤢ gives it the full window. */
-.diagram-scrim { position: fixed; inset: 0; z-index: 20; display: grid; padding: 15vh 15vw; background: rgba(0, 0, 0, 0.5); }
+.diagram-scrim { position: fixed; inset: 0; z-index: 20; display: grid; padding: 15vh 15vw; background: var(--scrim); }
 .diagram-scrim > .titlebar { position: absolute; inset: 0 0 auto; }
 .diagram { container: diagram / inline-size; position: relative; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); border-radius: 12px; box-shadow: var(--float); }
 .diagram-scrim.full { padding: var(--titlebar) 0 0; background: var(--bg); }
@@ -2410,7 +2355,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .draw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
 .draw-lift { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; will-change: transform; }
 .draw-over { will-change: auto; }
-.draw-canvas[data-grid] { background-image: radial-gradient(circle, #3a3a37 1px, transparent 1.2px); }
+.draw-canvas[data-grid] { background-image: radial-gradient(circle, var(--border) 1px, transparent 1.2px); }
 .draw-canvas text { user-select: none; -webkit-user-select: none; }
 .draw-tools, .draw-zoom, .draw-help, .draw-style {
   position: absolute; display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--bg); box-shadow: var(--float); z-index: 1;
@@ -2427,14 +2372,14 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .draw-tool:has(.draw-key) { position: relative; width: 34px; padding: 0; }
 .draw-key { position: absolute; right: 3px; bottom: 2px; font: inherit; font-size: 9px; line-height: 1; letter-spacing: 0; opacity: 0.85; }
 .draw-tool:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
-.draw-tool[aria-pressed="true"] { background: var(--paper); color: var(--ink, #141413); }
+.draw-tool[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
 /* The lock is on by default: the closed lock says so, and the bar keeps one filled button, the tool. */
 .draw-tool.quiet[aria-pressed="true"] { background: none; color: var(--text); }
 .draw-tool.quiet[aria-pressed="true"]:hover { background: var(--bg-hover); }
 .draw-tool:disabled { opacity: 0.35; }
 .draw-tool:focus-visible, .draw-seg:focus-visible, .draw-swatch:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* The picked tool is filled with the paper colour, which the ring's own colour vanished on (F1581). */
-.draw-tool[aria-pressed="true"]:not(.quiet):focus-visible { outline-color: var(--ink, #141413); }
+.draw-tool[aria-pressed="true"]:not(.quiet):focus-visible { outline-color: var(--ink); }
 .draw-tool.wide { padding: 0 8px; }
 .draw-tool.zoom-pct { min-width: 48px; font-variant-numeric: tabular-nums; }
 /* Ends above the zoom bar (bottom 10 + 36 + a 10 gap) and scrolls past it, as Excalidraw's panel does in a short window. */
@@ -2443,12 +2388,12 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .draw-label { font-family: var(--label); font-size: 11px; color: var(--faint); }
 .draw-opts { display: flex; flex-wrap: wrap; gap: 3px; }
 .draw-swatch { width: 26px; height: 26px; background: var(--swatch); box-shadow: inset 0 0 0 1px var(--border); /* edge: swatch */ }
-.draw-swatch[data-none] { background: repeating-conic-gradient(#3a3a37 0 25%, transparent 0 50%) 0 0 / 4px 4px; }
+.draw-swatch[data-none] { background: repeating-conic-gradient(var(--border) 0 25%, transparent 0 50%) 0 0 / 4px 4px; }
 .draw-swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--bg), 0 0 0 1px var(--paper); /* edge: swatch */ }
 .draw-swatch:hover { box-shadow: inset 0 0 0 1px var(--muted); /* edge: swatch */ }
 .draw-seg { display: grid; place-items: center; min-width: 30px; height: 26px; padding: 0 5px; color: var(--muted); font-size: 11px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .draw-seg:hover { color: var(--text); background: var(--bg-hover); }
-.draw-seg[aria-pressed="true"] { background: var(--paper); color: var(--ink, #141413); box-shadow: none; }
+.draw-seg[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: none; }
 .draw-seg .mono { font-family: var(--mono); }
 .draw-seg .stroke-w { display: block; width: 16px; background: currentColor; }
 .draw-seg .stroke-s { display: block; width: 18px; border-top: 2px solid currentColor; }
@@ -2463,7 +2408,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .draw-seg .route.elbow { border-top: 2px solid currentColor; border-right: 2px solid currentColor; }
 .draw-link {
   position: absolute; z-index: 1; width: 18px; height: 18px; display: grid; place-items: center; font-size: 11px; line-height: 1;
-  color: var(--ink, #141413); background: var(--paper);
+  color: var(--ink); background: var(--paper);
 }
 .draw-link:hover { background: var(--accent); }
 .draw-text {
@@ -2508,24 +2453,25 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
   :root:not(.phone) .home-skill-col > div:only-child .home-skills { display: block; columns: 2; column-gap: 40px; }
   :root:not(.phone) .home-skill-col > div:only-child .home-skill { break-inside: avoid; }
 }
-.home-today { border-radius: 12px; background: var(--bg-card); --skill: var(--c-green); box-shadow: var(--lift); }
+.home-today { --skill: var(--c-green); }
 /* Start alongside today's minutes. The week follows the skills column, wrapping below the pair in a narrow window. */
-.home-goal, .home-goal-text { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
-.home-goal-text { flex: 1 1 320px; min-width: 0; }
+.home-goal, .home-goal-text { display: flex; flex-wrap: wrap; align-items: center; gap: 22px 24px; }
+.home-goal-text { flex: 1 1 100%; min-width: 0; justify-content: space-between; }
 /* Back after days away, the ring takes a line of its own, so the two ways in stand side by side under it (D365). */
-:root:not(.phone) .home-goal-text:has(> .home-short) > .home-progress { flex-basis: 100%; justify-content: start; }
-.home-routine { width: 264px; max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 24px; }
-.home-routine .home-gear { grid-column: 2; grid-row: 1 / 3; }
-/* Leave the dots clear of both "<1" and a long session. The circle grows with the numeral in Dynamic Type. */
-.home-progress { display: grid; align-items: center; --diameter: max(1.8em, var(--digits) * 1ch + 0.7em); }
-.home-progress .ring, .home-progress h1 { grid-area: 1 / 1; }
-.home-progress .ring { min-width: var(--diameter); min-height: var(--diameter); }
-.home-progress .dot-ring { width: 100%; height: 100%; }
-.home-progress h1 { font: inherit; margin: 0; }
-.home-progress h1 > span { display: flex; align-items: center; gap: 8px; }
-.home-progress .roll { width: var(--diameter); text-align: center; }
-.home-goal .goal-of { color: var(--muted); white-space: nowrap; font-size: 15px; font-weight: 500; }
-.home-plan { display: block; max-width: 100%; margin: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; text-align: left; border-radius: 4px; }
+:root:not(.phone) .home-goal-text:has(> .home-short) { justify-content: flex-start; }
+:root:not(.phone) .home-goal-text:has(> .home-short) > .home-progress { flex-basis: 100%; }
+.home-routine { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; }
+.home-routine .home-gear { grid-column: 3; grid-row: 1; margin-left: -8px; }
+/* Today's minutes beside their ring, one line in the page's biggest words. */
+.home-progress { display: flex; align-items: center; gap: 16px; font: 600 24px/1.2 var(--font); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.home-progress .ring { flex: none; }
+.home-progress .progress-ring { width: 100%; height: 100%; }
+.home-progress h1 { font: inherit; letter-spacing: inherit; margin: 0; }
+.home-progress h1 > span { display: flex; align-items: center; gap: 0.28em; }
+.home-goal .goal-of { white-space: nowrap; }
+.home-goal .goal-of::after { content: " today"; }
+.phone .home-goal .goal-of { white-space: normal; } /* at iOS's largest text "today" takes a second line */
+.home-plan { display: block; max-width: 100%; margin: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; color: var(--muted); font-size: 14px; text-align: left; border-radius: 4px; }
 button.home-plan:hover { color: var(--text); }
 .home-plan.empty { color: var(--faint); }
 .home-plan.home-unreadable { flex-basis: 100%; }
@@ -2534,10 +2480,13 @@ button.home-plan:hover { color: var(--text); }
 .home-goal p { flex-basis: 100%; margin: 0; color: var(--muted); }
 .home-gear { align-self: center; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
 .home-gear:hover, .home-gear:focus-visible, .home-gear[aria-expanded="true"] { background: var(--bg-hover); color: var(--text); outline: none; }
-.home-week { display: flex; justify-content: space-between; }
-.home-day { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 18px; color: var(--faint); font-size: 11px; font-weight: 600; }
+.home-week { display: flex; gap: 4px; }
+.home-day { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 20px; color: var(--faint); font-size: 11px; font-weight: 500; }
 .home-day.today { color: var(--text); }
-.home-day.today i { outline-offset: 2px; }
+.home-day i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; background: var(--track); }
+.home-day.today:not(.met, .short) i { background: none; border: 1.5px solid var(--muted); /* edge: check */ }
+.home-day.short i { background: linear-gradient(90deg, var(--c-green) 50%, color-mix(in srgb, var(--c-green) 26%, var(--bg)) 50%); }
+.home-day.met i { background: var(--c-green); }
 .home-day.later i { opacity: 0.5; }
 /* What to review (D80): a short checklist, Duolingo's raised green box with a dark check. */
 .review-pick { --skill: var(--c-green); width: min(420px, 90vw); padding: 18px 10px 14px; outline: none; }
@@ -2560,25 +2509,24 @@ button.home-plan:hover { color: var(--text); }
 .pick-gems > span { display: inline-flex; align-items: center; gap: 6px; }
 .pick-list:has(.near):has(.loose) .pick-gems { grid-template-columns: repeat(2, calc(22px + 2ch)); }
 .pick-list:has(.near) .pick-gems > .loose { grid-column: 2; }
-.pick-row[aria-checked="false"] .name, .pick-row[aria-checked="false"] .pick-icon { opacity: 0.55; }
+.pick-row[aria-checked="false"] .name { color: var(--faint); }
+.pick-row[aria-checked="false"] .pick-icon { opacity: 0.55; }
 .pick-box {
-  flex: none; display: grid; place-items: center; width: 24px; height: 22px; border-radius: 8px; margin-bottom: 2px;
-  border: 2px solid color-mix(in srgb, var(--muted) 30%, var(--bg-raised)); box-shadow: 0 2px 0 color-mix(in srgb, var(--muted) 30%, var(--bg-raised));
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 45%, var(--bg)); /* edge: check */
 }
 .pick-row[aria-checked="true"] .pick-box { border-color: transparent; }
-.pick-row:active .pick-box { transform: translateY(1px); box-shadow: 0 1px 0 color-mix(in srgb, var(--skill) 55%, #000); }
 .review-pick-foot { display: flex; justify-content: flex-end; padding: 14px 12px 0; }
-.review-pick .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
-.home .pill-btn.home-go, .empty-start .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
+.review-pick .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; }
+.home .pill-btn.home-go, .empty-start .pill-btn.home-go { height: 36px; padding: 0 16px; font-size: 14px; }
 /* Back after days away (D365): the mole's line, and the short way in beside Start review, quieter
    than it (one primary per view). */
 .home-goal p.home-away { display: flex; align-items: center; gap: 6px; color: var(--text); }
-.home-short { height: 40px; padding: 0 16px; border: 1px solid transparent; background: var(--key); border-radius: 6px; color: var(--text); font: 500 13px var(--label); white-space: nowrap; }
+.home-short { height: 36px; padding: 0 16px; background: var(--key); border-radius: 10px; color: var(--text); font: 500 13px var(--label); white-space: nowrap; }
 .home-short:hover { background: var(--bg-hover); }
-.home-short:active { transform: translateY(1px); }
 .home-short:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .home-h { margin: 26px 0 10px; color: var(--faint); font-size: 12px; font-weight: 500; }
-.home-skill { display: flex; gap: 10px; background: var(--bg-card); text-align: left; color: var(--text); min-width: 0; box-shadow: var(--lift); }
+.home-skill { position: relative; display: flex; gap: 10px; background: var(--bg-card); text-align: left; color: var(--text); min-width: 0; }
 .home-skill:hover { background: var(--bg-hover); }
 /* The name is the tile's control; its focus ring is drawn on the whole tile (retro.css). */
 .home-open { text-align: left; }
@@ -2594,7 +2542,6 @@ button.home-plan:hover { color: var(--text); }
 .home-level .home-solid { min-width: 2ch; text-align: right; }
 .home-lv { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .home-meter { flex: 1; height: 6px; border-radius: 4px; background: var(--bg-active); overflow: hidden; }
-.home-cont { border-radius: 12px; background: var(--bg-card); box-shadow: var(--lift); }
 .home-cont .home-h { margin: 8px 12px 4px; color: var(--text); font-size: 14px; font-weight: 600; }
 .home-reading { display: flex; flex-direction: column; }
 .home-read { display: flex; align-items: center; gap: 12px; height: var(--row); border-radius: var(--radius); text-align: left; color: var(--text); min-width: 0; }
@@ -2606,8 +2553,9 @@ button.home-plan:hover { color: var(--text); }
 .home-read { position: relative; }
 .home-read .more { position: absolute; width: 24px; height: 24px; border-radius: 6px; display: none; place-items: center; color: var(--faint); }
 .home-read .more { right: 12px; top: 50%; transform: translateY(-50%); }
-/* A tile keeps its ⋯'s room, so a long name never shifts when it shows. */
-.home-skill .more { flex: none; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); visibility: hidden; }
+/* A skill's ⋯ takes the place of its gems near cut while the pointer is on the row, so the name has the rest of the width. */
+.home-skill .more { position: absolute; right: 8px; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); visibility: hidden; }
+:root:not(.phone) .home-skill:is(:hover, :has(.more:is(:focus-visible, [aria-expanded="true"]))) .near-goal { visibility: hidden; }
 /* Hover reveals are the Mac's: on the phone a hover that shows or hides something turns the first tap into a hover (F54). */
 :root:not(.phone) .home-skill:hover .more, .home-skill .more:focus-visible, .home-skill .more[aria-expanded="true"] { visibility: visible; }
 .home-skill .more:hover, .home-skill .more[aria-expanded="true"] { color: var(--text); background: var(--bg-active); }
@@ -2659,7 +2607,7 @@ button.home-plan:hover { color: var(--text); }
   .intents .intent:not(.on):hover { background: none; }
 }
 :is(.seg-item, .side-tabs button, .intents .intent):active:not(:disabled) { background: var(--bg-active); color: var(--text); }
-.seg-item[data-state="on"], .side-tabs button[aria-selected="true"], .intents .intent.on { background: var(--key-hover); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), var(--lift); }
+.seg-item[data-state="on"], .side-tabs button[aria-selected="true"], .intents .intent.on { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .seg-item:focus-visible, .side-tabs button:focus-visible { outline: none; color: var(--text); box-shadow: inset 0 0 0 2px var(--focus); }
 @media (prefers-contrast: more) {
   .seg-item[data-state="on"], .side-tabs button[aria-selected="true"], .intents .intent.on { background: var(--text); color: var(--bg); }
@@ -2672,39 +2620,20 @@ button.home-plan:hover { color: var(--text); }
 .seg-ghost { position: absolute; z-index: 0; pointer-events: none; }
 :is(.seg-item, .side-tabs button).seg-landing { background: none; }
 :is(.seg-item, .side-tabs button).seg-landing:not(:focus-visible) { box-shadow: none; }
-.switch { position: relative; width: 32px; height: 18px; flex: none; border-radius: 999px; background: var(--bg-active); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); transition: background-color var(--t-2); }
+.switch { position: relative; width: 32px; height: 18px; flex: none; border-radius: 999px; background: color-mix(in srgb, var(--text) 18%, var(--bg)); transition: background-color var(--t-2); }
 .switch[data-state="checked"] { background: var(--c-green); }
 .switch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .phone .switch { touch-action: pan-y; }
-.switch-thumb { display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); transform: translateX(2px); transition: transform var(--t-3) var(--ease-out); }
+.switch-thumb { display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transform: translateX(2px); transition: transform var(--t-3) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .switch-thumb { transition: none; } }
 .switch-thumb[data-state="checked"] { transform: translateX(16px); }
 
 /* The goal ring (D60, D62). */
 .ring { position: relative; flex: none; }
-.ring-burst { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-green) 55%, transparent); animation: ring-burst 700ms ease-out 550ms 1 both; }
-@keyframes ring-burst { from { transform: scale(0.9); opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-green) 55%, transparent); } to { transform: scale(1.25); opacity: 0; box-shadow: 0 0 0 14px transparent; } }
-/* The glint (D257, after Magic UI's shiny text): a light that crosses a dot drawing once, at a moment that was
-   earned. Each dot lights and swells in its turn, `--i` beats after the first; nothing is laid over them. Never a loop. */
-.glint circle { transform-box: fill-box; transform-origin: center; animation: glint var(--t-4) var(--ease-out) calc(var(--glint-at, 0ms) + var(--i, 0) * var(--glint-gap, 40ms)); }
-.ring.glint { --glint-at: 550ms; --glint-gap: 24ms; }
-.review-end.carted .ring.glint { --glint-at: 0ms; }
-@keyframes glint { 35% { fill: #fff; transform: scale(1.25); } }
-/* With the goal closing, the same light crosses the field of dots behind the emblem, once. */
-.end-emblem[data-glint]::after { content: ""; position: absolute; inset: -48px 0 -72px; z-index: -1; pointer-events: none; background-image: radial-gradient(circle, color-mix(in oklab, var(--c-green) 70%, var(--text)) 1.3px, transparent 1.8px); background-size: 9px 9px; background-position: center; -webkit-mask-image: linear-gradient(115deg, transparent 42%, #000 50%, transparent 58%), radial-gradient(closest-side, #000, transparent); mask-image: linear-gradient(115deg, transparent 42%, #000 50%, transparent 58%), radial-gradient(closest-side, #000, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; -webkit-mask-size: 300% 100%, auto; mask-size: 300% 100%, auto; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: 100% 0, 0 0; mask-position: 100% 0, 0 0; opacity: 0; animation: glint-field 1100ms var(--ease-in-out) var(--glint-at, 550ms); }
-.review-end.carted .end-emblem[data-glint]::after { --glint-at: 0ms; }
-@keyframes glint-field { from { opacity: 1; -webkit-mask-position: 100% 0, 0 0; mask-position: 100% 0, 0 0; } to { opacity: 1; -webkit-mask-position: 0% 0, 0 0; mask-position: 0% 0, 0 0; } }
-@media (prefers-reduced-motion: reduce) { .glint circle, .end-emblem[data-glint]::after { animation: none; } }
-/* The reward glow (Tyler 2026-11-17, from the radio's lit pads): a reward lights up the way a playing pad does, in its
-   own colour, never amber (the lamp's, for running). The day's goal met: Home's ring and the end screen's breathe a
-   soft glow, in place; hovering Home's ring lights it the same way. A to-do ticked: its box glows once and settles. */
-.home-goal .ring .dot-ring, .end-ring .ring .dot-ring { transition: filter var(--t-3) var(--ease-out); }
-.home-goal .ring.met .dot-ring, .end-ring .ring.met .dot-ring { animation: goal-glow 3.2s ease-in-out infinite; }
-.home-goal .ring:hover .dot-ring { filter: drop-shadow(0 0 4px rgba(95, 207, 138, 0.6)); }
-@keyframes goal-glow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(95, 207, 138, 0.35)); } 50% { filter: drop-shadow(0 0 6px rgba(95, 207, 138, 0.75)); } }
+/* A to-do ticked: its box glows once and settles. */
 .note-editor li.ticked::before { animation: ticked 900ms var(--ease-out); }
 @keyframes ticked { 25% { transform: scale(1.18); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--accent) 70%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .home-goal .ring.met .dot-ring, .end-ring .ring.met .dot-ring { animation: none; filter: drop-shadow(0 0 4px rgba(95, 207, 138, 0.55)); } .note-editor li.ticked::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .note-editor li.ticked::before { animation: none; } }
 
 /* Review (D59): one card centred, the keys at the foot; nothing counts the session on top (D246). */
 .review[hidden] { display: none; }
@@ -2718,20 +2647,20 @@ button.home-plan:hover { color: var(--text); }
 /* Every rating replays this, many times a session from the keyboard, so it stays short and small (Emil's frequency rule within D62). */
 @keyframes card-in { from { opacity: 0.4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .review-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 20px; margin-bottom: 12px; }
-.review-new { font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 10px; color: #0f2a19; background: var(--c-yellow); }
-.review-new.again { background: var(--c-orange); color: #2a1a0b; }
+.review-new { font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 10px; color: color-mix(in srgb, var(--c-yellow) var(--word), var(--text)); background: color-mix(in srgb, var(--c-yellow) 16%, transparent); }
+.review-new.again { color: color-mix(in srgb, var(--c-orange) var(--word), var(--text)); background: color-mix(in srgb, var(--c-orange) 16%, transparent); }
 .review-elsewhere { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .review-elsewhere .link { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .phone .review-elsewhere .link { min-height: 44px; }
 .phone .review-body > .err { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: var(--text); font-size: calc(17px * var(--type, 1)); }
 .phone .review-body > .err .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
-.review-q { font-family: var(--round); margin: 0; font-size: 24px; line-height: 1.35; font-weight: 650; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+.review-q { font-family: var(--round); margin: 0; font-size: 28px; line-height: 1.28; font-weight: 600; letter-spacing: -0.024em; text-wrap: balance; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .review-card .quiz-answer { min-height: 160px; scroll-margin-block: 16px; }
 /* A short window keeps a long question and the box under it both in view; the box grows as he writes. */
 @media (max-height: 760px) { :where(:root:not(.phone)) .review-card .quiz-answer { min-height: 88px; } }
 .review-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 18px; }
 .review-foot.center { justify-content: center; }
-.review .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
+.review .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; }
 .review-answer { margin: 0; font-size: 16px; line-height: 1.55; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 /* An exercise's text (ExerciseText): a paragraph keeps the line breaks he typed, and a blank line between two
    reads as one, as when it was plain text; its formulas, code and source images as a tutor reply's. */
@@ -2797,7 +2726,7 @@ button.home-plan:hover { color: var(--text); }
 .then-now-q { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .then-now dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 16px 20px; margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
 .then-now dt { color: var(--muted); font-family: var(--label); font-size: 13px; font-weight: 500; }
-.then-now dt:last-of-type { color: var(--c-green); }
+.then-now dt:last-of-type { color: color-mix(in srgb, var(--c-green) var(--word), var(--text)); }
 .then-now dd { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
 .then-now dd[data-then] { color: var(--muted); }
 .then-now:not([data-expanded]) .then-now-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -2811,9 +2740,7 @@ button.home-plan:hover { color: var(--text); }
 .review-calibration-row { display: grid; grid-template-columns: 64px auto 36px; align-items: center; gap: 10px; padding: 2px 6px; border-radius: 6px; outline: none; }
 .review-calibration-row:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
 .review-calibration-name { text-align: right; }
-.review-calibration-bar { display: flex; gap: 2px; }
-.review-calibration-bar i { width: 6px; height: 6px; border-radius: 50%; background: var(--bg-active); }
-.review-calibration-bar i[data-on] { background: var(--muted); }
+.review-calibration-bar { width: 96px; height: 4px; border-radius: 999px; background: linear-gradient(to right, var(--muted) calc(var(--at) * 100%), var(--bg-active) 0); }
 .review-calibration-pct { font-variant-numeric: tabular-nums; text-align: left; }
 .review-original { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
 .review-original summary { cursor: default; list-style: none; padding: 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 6px; }
@@ -2824,7 +2751,7 @@ button.home-plan:hover { color: var(--text); }
 .review-original summary:hover { color: var(--text); }
 .review-original summary:focus-visible { outline-offset: 2px; }
 .review-original .review-answer { margin: 6px 0 0 14px; font-size: 14px; color: var(--text-read); }
-.review-passage { margin: 18px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--bg-card); box-shadow: var(--lift); }
+.review-passage { margin: 18px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--bg-card); }
 .review-passage blockquote { margin: 0; color: var(--text-read); line-height: 1.55; user-select: text; -webkit-user-select: text; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
 .review-passage figcaption { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--faint); font-size: 12px; }
 .review-passage figcaption:first-child { margin-top: 0; } /* a card with no passage: just its source */
@@ -2842,7 +2769,17 @@ button.home-plan:hover { color: var(--text); }
   /* Beside the exercise, unless the mole's chat holds that side: then it is back in the column. */
   .review:not(:has(.review-chat)) .review-passage { position: absolute; top: 32px; left: calc(100% + 32px); width: 300px; margin: 0; animation: card-in var(--t-3) ease-out both; }
 }
-.review-rate { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 22px; }
+/* The four ratings on the days they would bring the exercise back (DayLine.tsx): together the buttons cover the line,
+   each over the ticks nearest its own day, its name under them. */
+.review-rate { position: relative; height: 84px; margin-top: 22px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.day-line { display: block; position: absolute; left: 0; top: 12px; overflow: visible; pointer-events: none; }
+.day-tick { stroke: var(--faint); stroke-width: 2; stroke-linecap: round; opacity: 0.55; }
+.day-tick[data-key] { stroke: var(--muted); opacity: 0.9; }
+.day-dot { fill: var(--skill, var(--text)); }
+.day-label { position: absolute; left: 0; top: -2px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
+.letters { display: inline-flex; white-space: pre; }
+.letters > [data-new] { animation: letter-in var(--t-3) var(--ease-out) backwards; }
+@keyframes letter-in { from { opacity: 0; transform: translateY(0.35em); filter: blur(2px); } }
 /* On the Mac the rating is the bottom bar once the answer is shown (D364, in place of D314's sticky
    row): it stays in view under a long answer and nothing loading above it can move it (F865). The bar keeps the
    page's side padding so the four sit under the exercise's column. In a window too narrow for the card to clear
@@ -2863,7 +2800,6 @@ button.home-plan:hover { color: var(--text); }
 .answer-row .quiz-label { margin: 0; white-space: nowrap; }
 .answer-row .quiz-sure { flex: 1 1 248px; max-width: 288px; margin: 0; padding: 4px; gap: 0; border-radius: 10px; background: var(--bg); }
 .answer-row .quiz-sure button { height: 30px; font-size: 13px; border-radius: 6px; }
-.answer-row .quiz-sure button:not(:focus-visible) { box-shadow: none; }
 .answer-row .quiz-sure button:not([aria-checked="true"], :hover) { background: none; }
 .answer-row .review-retry { margin: 0; }
 .answer-row .review-foot { margin: 0 0 0 auto; flex-wrap: wrap; gap: 6px; }
@@ -2877,27 +2813,16 @@ button.home-plan:hover { color: var(--text); }
 /* Centre the question while he answers (D414). Once he can mark key points, a late passage below
    them must not pull a different point under the pointer. */
 :where(:root:not(.phone)) .review:not(.quick *) .review-body > .review-card:has(> .quiz-points) { margin-top: 0; }
-:where(:root:not(.phone)) .review:not(.quick *) .review-q { font-size: 30px; line-height: 1.25; }
 body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Under 840px the centred column would start under the radio, whatever room the mole takes on the right,
    so there the page and the bar start to the radio's right. */
 @media (max-width: 840px) { :where(:root:not(.phone)) :is(.review-body, .review-bar):not(.quick *) { padding-left: 76px; } }
-.review-rate button {
-  height: 44px; border-radius: 12px; font: 700 14px var(--round); background: var(--bg-raised);
-   box-shadow: 0 3px 0 var(--border); transition: background-color var(--t-2);
-}
-.review-rate button:hover:not(:disabled) { background: var(--bg-hover); }
-.review-rate button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
-.review-rate button:focus-visible { outline: none; box-shadow: 0 3px 0 var(--border), 0 0 0 2px var(--focus); }
-.review-rate button.suggested:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.review-rate button:disabled { opacity: 0.5; }
-.review-rate .rate-1 { --rate: var(--c-red); }
-.review-rate .rate-2 { --rate: var(--c-orange); }
-.review-rate .rate-3 { --rate: var(--c-green); }
-.review-rate .rate-4 { --rate: var(--c-blue); }
-.review-rate button { color: color-mix(in srgb, var(--rate) 70%, var(--text)); }
-.review-rate button.suggested { background: var(--rate); color: #0d1117; border-color: transparent; box-shadow: 0 3px 0 color-mix(in srgb, var(--rate) 55%, #000); }
-.review-rate button.suggested:hover:not(:disabled) { background: var(--rate); filter: brightness(1.08); }
+.review-rate button { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: none; font: 500 13px/20px var(--font); color: var(--muted); }
+.review-rate button > span { position: absolute; bottom: 0; left: var(--at); transform: translateX(-50%); padding: 0 6px; border-radius: 6px; transition: color var(--t-1) ease; }
+.review-rate button[data-on] { color: var(--text); }
+.review-rate button:focus-visible { outline: none; }
+.review-rate button:focus-visible > span { box-shadow: 0 0 0 2px var(--focus); }
+.review-rate button[data-armed] > span { background: var(--text); color: var(--bg); }
 .review-tools { display: flex; justify-content: flex-end; gap: 2px; margin-top: 10px; }
 .review-tools button { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
 .review-tools button:hover, .review-tools button:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
@@ -2905,198 +2830,55 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .review-edit .quiz-label:first-child { margin-top: 0; }
 .review-keys { flex: none; display: flex; justify-content: center; gap: 18px; height: 38px; align-items: center; background: var(--bg); color: var(--faint); font-size: 12px; }
 .review-keys kbd { margin-right: 4px; }
-.review-end { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 4vh auto 0; max-width: 420px; animation: card-in var(--t-4) ease-out both; }
-/* The mole stands on the ring: its row of dirt just above the ring, clear of its fill (D169). */
-.review-mole { display: block; line-height: 0; margin-bottom: 2px; width: 96px; height: calc(96px * 18 / 22); }
-/* The cart's tip (D190): a layer as wide as the window over the end screen, so the cart crosses it on a rail just
-   over the ring. Its ore is the ring's own dot, in size and colour; a rough stone is the gem it becomes. */
-.review-end.carted { position: relative; }
-.cart-tip { position: absolute; top: 0; bottom: 0; z-index: 1; pointer-events: none; overflow-x: clip; }
-.cart-rail { position: absolute; left: 0; right: 0; height: 2px; background: var(--bg-active); }
-.cart { position: absolute; display: block; overflow: visible; will-change: transform; }
-.cart-bucket, .cart-wheel { transform-box: fill-box; }
-.cart-wheel { transform-origin: center; }
-.cart-W { fill: var(--text); }
-.cart-H, .cart-M, .cart-D { fill: color-mix(in oklab, var(--text) 62%, var(--bg)); }
-.cart-ore-in { fill: var(--c-green); }
-.cart-lip { fill: none; }
-.cart-ore, .cart-rough { position: absolute; left: 0; top: 0; will-change: transform; }
-.cart-ore { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--c-green); }
-.cart-ore.rich { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--ore-rich); }
-.cart-ore-in.rich { fill: var(--ore-rich); }
-.cart-rough { margin: -9px 0 0 -9px; line-height: 0; }
-/* The mole asleep on the load (D255). Its wrapper's own point is the middle of his body: the foot of the head's box. */
-/* The ground he falls into: a clip set as he falls, so his body goes under the dirt line. */
-.cart-ground { position: absolute; inset: 0; }
-.cart-mole { position: absolute; left: 0; top: 0; width: 96px; height: calc(96px * 18 / 22); margin: calc(-96px * 18 / 22) 0 0 -48px; transform-origin: 50% 100%; line-height: 0; will-change: transform; }
-.cart-mole-body { display: block; width: 100%; height: 100%; will-change: transform; filter: url(#cart-solid); }
-.cart-bucket { filter: url(#cart-solid-fine); }
-.cart-solid-fill { flood-color: var(--bg); }
-.cart-dirt { position: absolute; left: 0; top: 0; margin: -4px 0 0 -4px; border-radius: 50%; background: color-mix(in oklab, var(--text) 78%, var(--bg)); will-change: transform; }
-.cart-zzz { position: absolute; left: -30px; top: -110px; width: 110px; height: 86px; overflow: visible; fill: var(--muted); }
-.cart-zzz g { animation: cart-zzz 1400ms infinite both; }
-.cart-zzz g:nth-child(2) { animation-delay: 250ms; }
-.cart-zzz g:nth-child(3) { animation-delay: 500ms; }
-@keyframes cart-zzz { 0% { opacity: 0; transform: translate(-1px, 2px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(2px, -3px); } }
-.review-end.carted .dot-ring circle { transition: none !important; }
-.review-end.carted .ring-burst { animation-delay: 0ms; }
-.review-cut > span[data-wait] { visibility: hidden; animation: none; }
-.review-end h2 { font-family: var(--round); margin: 22px 0 0; font-size: 24px; }
-/* The end screen's emblem (D242): the mole on the ring, the session's gems inside it, on a faint field of dots that
-   is brightest behind it. */
-.review-end { position: relative; z-index: 0; }
-.end-emblem { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; }
-.end-emblem::before { content: ""; position: absolute; inset: -48px 0 -72px; z-index: -1; pointer-events: none; background-image: radial-gradient(circle, color-mix(in oklab, var(--text) 16%, transparent) 1.1px, transparent 1.6px); background-size: 9px 9px; background-position: center; -webkit-mask-image: radial-gradient(closest-side, #000, transparent); mask-image: radial-gradient(closest-side, #000, transparent); }
-.end-ring { position: relative; display: grid; place-items: center; }
-.end-ring > * { grid-area: 1 / 1; }
-/* What stands in the ring: the day's minutes in its dots, over "min". */
-.end-lap { display: flex; flex-direction: column; align-items: center; font: 400 12px/1 var(--mono); color: var(--muted); animation: end-lap-in var(--t-4) var(--ease-out); }
-.end-lap-n { display: block; color: var(--text); }
-.end-lap-min { margin-top: 12px; }
-@keyframes end-lap-in { from { opacity: 0; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { .end-lap { animation: none; } }
-/* Under the ring: the skills the session fed, a row each (`SkillRows`). */
-.end-skills { display: flex; flex-direction: column; width: min(100%, 350px); min-height: calc(var(--seen, 3) * 60px); margin: 20px auto 0; }
-.end-skills-track { display: flex; flex-direction: column; min-width: 0; }
-/* More than three: a window three medals wide that the row rolls through, its edges fading out. */
-/* The next line shows its top through the fade at the foot: there is more, and it is coming. */
-.end-skills[data-rolls] { height: calc(var(--seen, 3) * 60px + 14px); overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 26px), transparent); }
-.end-skills[data-rolls] .end-skills-track { transition: transform var(--t-moment) var(--ease-in-out); }
-.end-skills[data-rolls] .end-skills-track[data-jump] { transition: none; }
-
-.end-skills[data-wait] { visibility: hidden; }
-/* A medal: the skill's icon in the ring of its level. Its place is held until it comes out. */
-.end-medal { display: flex; align-items: center; gap: 14px; flex: none; height: 52px; margin-bottom: 8px; padding-bottom: 6px; box-sizing: border-box; min-width: 0; color: var(--skill, var(--text)); animation: end-medal-in var(--t-3) var(--ease-out) both; }
-
-/* The one that went up a level stands a size larger, for as long as the screen is up. */
-
-.end-medal[data-wait] { visibility: hidden; animation: none; }
-@keyframes end-medal-in { from { opacity: 0.4; } }
-/* A skill's turn in the big ring: the ring is the skill's, its icon and level in the middle. */
-.end-ring > .ring, .end-ring > .review-cut > b { transition: opacity var(--t-3) var(--ease-out); }
-.end-ring[data-staged] > .ring, .end-ring[data-staged] > .review-cut > b { opacity: 0; }
-.review-cut > span[data-off] { opacity: 0; }
-.review-cut > span[data-gone] { visibility: hidden; }
-.review-cut > span { transition: opacity var(--t-2) var(--ease-out); }
-.end-stage { position: relative; display: grid; place-items: center; color: var(--skill, var(--text)); pointer-events: none; animation: end-stage-in var(--t-3) var(--ease-spring) both; }
-.end-stage > * { grid-area: 1 / 1; }
-.end-stage[data-leaving] { animation: end-stage-out var(--t-4) var(--ease-in-out) both; }
-@keyframes end-stage-in { from { transform: scale(0.9); opacity: 0.6; } }
-@keyframes end-stage-out { 85% { opacity: 1; } to { transform: translate(var(--dx, 0), var(--dy, 150px)) scale(0.19); opacity: 0.6; } }
-.end-stage-ring[data-beat] { animation: end-ring-beat var(--t-4) var(--ease-spring); }
-.end-stage-mid { display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0.35; transition: opacity var(--t-3) var(--ease-out); }
-.end-stage-ring[data-beat] ~ .end-stage-mid { opacity: 1; }
-.end-stage-mid > .skill-icon.glyph { width: 88px; height: 88px; -webkit-mask-size: 88px; mask-size: 88px; }
-.end-stage-mid > .skill-icon.dot { width: 28px; height: 28px; }
-.end-stage-mid > b { min-width: 40px; height: 40px; padding: 0 12px; border-radius: 999px; display: grid; place-items: center; font: 800 24px/1 var(--round); font-variant-numeric: tabular-nums; color: var(--text); border: 1px solid transparent; background: var(--bg-active); }
-.end-stage-mid > b[data-flip] { color: var(--bg); background: var(--skill, var(--text)); border-color: transparent; animation: end-stage-flip 700ms var(--ease-spring); }
-@keyframes end-stage-flip { from { transform: scale(0.3); } 40% { transform: scale(2); } }
-.end-stage-burst { position: absolute; inset: 0; pointer-events: none; }
-.end-stage-burst i { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--skill, var(--text)); animation: end-stage-throw 900ms var(--ease-out) both; --r: 101px; --far: 120px; }
-@keyframes end-stage-throw { from { opacity: 1; transform: rotate(var(--a)) translateY(calc(-1 * var(--r))); } 60% { opacity: 1; } to { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--r) - var(--far))) scale(0.5); } }
-.end-stage[data-up] .end-stage-ring { animation: end-stage-swell 700ms var(--ease-spring); }
-@keyframes end-stage-swell { 35% { transform: scale(1.22); } }
-.end-stage-pop { position: fixed; z-index: 5; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--skill, var(--text)); pointer-events: none; }
-.end-medal-ring { position: relative; flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; }
-.end-medal-core { width: 44px; height: 44px; }
-.end-skills ~ .end-tally { margin-top: 12px; }
-.end-emblem ~ .end-skills ~ .review-foot { margin-top: 24px; }
-.end-medal-core > .skill-icon.glyph { width: 22px; height: 22px; -webkit-mask-size: 22px; mask-size: 22px; }
-.end-medal-core > .skill-icon.dot { width: 10px; height: 10px; }
-.end-medal-core[data-beat] { animation: end-ring-beat var(--t-4) var(--ease-spring); }
-@keyframes end-ring-beat { 35% { transform: scale(1.16); } }
-.end-medal-ring .gem-ring-lv { color: var(--text); font-size: 11px; bottom: -6px; }
-.end-medal-ring .gem-ring-lv[data-flip] { color: var(--bg); background: var(--skill, var(--text)); border-color: transparent; }
-.end-medal-fliers { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
-.end-medal-fliers > span { position: absolute; display: grid; place-items: center; visibility: hidden; }
-/* Under a medal: what today added. Before today's part of its ring is dim, today's bright. */
-.end-medal-pips { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 3px; }
-.end-medal-pips > span { display: grid; place-items: center; animation: end-stone-in var(--t-4) var(--ease-spring); }
-@keyframes end-stone-in { from { transform: scale(1.3); } }
-.end-medal-pips > [data-wait] { visibility: hidden; animation: none; }
-.end-medal-pips .gem[data-kind="rough"] { opacity: 1; filter: brightness(1.5); }
-.end-medal-name[data-long] { -webkit-line-clamp: 3; font-size: 14px; line-height: 1.2; }
-
-.end-medal .dot-ring .on:not(.fresh) { opacity: 0.4; }
-.end-medal .dot-ring .fresh, .end-stage .dot-ring .fresh { fill: color-mix(in oklab, var(--ring), white 35%); }
-.end-stage .dot-ring .on:not(.fresh) { opacity: 0.55; }
-
-.end-medal-name { flex: 1; font-family: var(--font); min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: left; text-wrap: balance; font-size: 16px; font-weight: 500; line-height: 1.25; color: var(--text); }
-@media (prefers-reduced-motion: reduce) { .end-medal, .end-medal *, .end-stage, .end-stage * { animation: none !important; transition: none; } .end-stage-burst { display: none; } }
-/* The row of results (D252): three at most, no frames; a number in the ring's dots over what it counts.
-   Each lands in hard steps, one after another, then is still. */
-.end-tally { list-style: none; display: flex; justify-content: center; gap: 16px; margin: 20px 0 0; padding: 0; }
-.end-tally li { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; width: min(140px, calc((100vw - 48px) / 3)); text-align: center; overflow-wrap: break-word; font: 400 12px/1.3 var(--label); color: var(--muted); border-radius: 6px; animation: end-tally-in var(--t-4) steps(4, end) both; }
-.end-tally li[data-wait] { visibility: hidden; animation: none; }
-.end-tally li:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
-.end-tally b { display: grid; place-items: center; height: 28px; }
-/* The final number alone sizes the box; the running one lies over it from its left edge, so a value on the way that
-   is a dot wider than the last (a "10" on the way to "11", boxed to its dots) never moves the row. */
-.count-up { display: inline-grid; position: relative; }
-.count-up > .dot-number { position: absolute; left: 0; top: 0; }
-.count-size { visibility: hidden; }
-.end-tally-pair { display: flex; align-items: center; justify-content: center; gap: 10px; height: 48px; }
-.end-tally-mark { display: grid; place-items: center; flex: none; color: var(--text); }
-@keyframes end-tally-in { from { opacity: 0; transform: translateY(-10px); } }
-.end-tally-label { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-@media (max-width: 480px) { .end-tally { gap: 8px; } }
-/* The marks' loops (D260), each the way the thing itself would move, for as long as the end screen is
-   open: the calendar's added days light one by one.
-   A dot's turn is `--at`, its resting light `--o` (EndMark.tsx). Endless loops keep their own time (D185). */
-.end-mark circle { transform-box: fill-box; transform-origin: center; }
-.end-tally li:not([data-wait]) .end-mark[data-kind="calendar"] circle[data-turn] { animation: end-day 4000ms var(--ease-out) var(--at) infinite backwards; }
-@keyframes end-day { 0% { transform: scale(0.45); opacity: 0.5; } 6% { transform: scale(1.35); opacity: 1; } 12%, 100% { transform: scale(1); opacity: var(--o); } }
-@media (prefers-reduced-motion: reduce) { .end-tally li, .end-tally .end-mark circle { animation: none !important; } }
-.end-ring > .review-cut { position: relative; flex-wrap: wrap; align-items: center; max-width: 160px; gap: 6px 8px; margin: 0; }
-/* The mole comes up out of a mound of dirt that stands just clear of the ring: its bonus dots are bigger (Tyler, 2026-11-14, D274). */
-.end-emblem .review-mole { position: relative; z-index: 1; margin-bottom: 4px; }
-/* The mound, in front of him: it heaps up from its foot as he comes up, or as he lands in it off the cart. */
-.mole-mound { position: absolute; left: 0; bottom: 0; transform-origin: 50% 100%; animation: mound-in var(--t-moment) var(--ease-spring) both; }
-.mole-mound .back { fill: var(--bg); }
-.mole-mound .lit { fill: color-mix(in srgb, var(--text) 52%, var(--bg)); }
-.mole-mound .earth { fill: color-mix(in srgb, var(--text) 30%, var(--bg)); }
-.mole-mound .deep { fill: color-mix(in srgb, var(--text) 14%, var(--bg)); }
-@keyframes mound-in { from { transform: scale(0.7, 0); } }
-@media (prefers-reduced-motion: reduce) { .mole-mound { animation: none; } }
-/* Two groups: what the session won, then what comes next. */
-.end-emblem ~ .review-try { margin-top: 40px; }
-.end-emblem ~ .review-dig ~ .review-foot { margin-top: 12px; }
-.end-emblem ~ .review-foot { margin-top: 40px; }
-/* The mole speaks (D243) from his speech box (D245), right of his head; it grows out of him once. */
-.says.end-says { position: absolute; left: calc(50% + 62px); top: 12px; z-index: 2; width: max-content; max-width: min(248px, calc(50vw - 78px)); transform-origin: 0 50%; animation: end-says var(--t-4) var(--ease-out); }
-/* Its tail (Tyler, 2026-11-20: "a little arrow ... like an actual dialogue box rn its not clear its him talking"):
-   a corner of the box's own hairline, pointing at him. */
-.says.end-says::after { content: ""; position: absolute; left: -5px; top: 13px; width: 8px; height: 8px; box-sizing: border-box; background: var(--bg); border: solid var(--border); border-width: 0 0 1px 1px; transform: rotate(45deg); }
-@keyframes end-says { from { opacity: 0; transform: translateX(-6px) scale(0.96); } }
-@media (prefers-reduced-motion: reduce) { .says.end-says { animation: none; } }
+.review-end { position: relative; display: flex; flex-direction: column; align-items: stretch; text-align: left; margin: 7vh auto 0; width: 100%; max-width: 480px; animation: card-in var(--t-4) ease-out both; }
+/* The end of a session (D467, "Look ahead"): the day's ring and minutes, one line, and the days ahead. */
+.end-day { display: flex; align-items: center; gap: 16px; }
+.review-end h2 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.end-recall { margin: 14px 0 0; color: var(--muted); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+.end-recall b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.end-line { margin: 20px 0 0; color: var(--text); font-size: 15px; }
+.ahead { margin: 20px 0 0; }
+.ahead .day-line { position: static; display: block; }
+.ahead-ends { display: flex; justify-content: space-between; margin-top: 4px; color: var(--faint); font-size: 12px; }
+.ahead .day-dot { opacity: 0; transform: translateY(-16px); transition: opacity var(--t-3) var(--ease-out) var(--after), transform var(--t-4) var(--ease-out) var(--after); }
+.ahead[data-go] .day-dot { opacity: 1; transform: none; }
+/* What became solid, a row for each skill: its gems are cut where they stand. */
+.end-won { list-style: none; display: grid; gap: 4px; margin: 24px 0 0; padding: 0; }
+.end-won li { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
+.end-won-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.end-won-level { flex: none; color: var(--skill, var(--text)); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.end-won-gems { flex: none; display: flex; align-items: center; gap: 4px; }
+.end-won .end-won-more { min-height: 0; margin-top: 4px; color: var(--muted); font-size: 13px; }
+.end-won-gems > span { display: grid; }
+.end-won-gems b { margin-left: 4px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* The mole and his one line, last. Their room is held from the start, so nothing moves when he comes. */
+.end-mole { display: flex; align-items: center; gap: 16px; margin: 28px 0 0; transition: opacity var(--t-4) var(--ease-out), transform var(--t-4) var(--ease-out); }
+.end-mole[data-waits] { opacity: 0; transform: translateY(8px); }
+.end-mole > svg { flex: none; }
+.end-mole-says { min-width: 0; }
+.says.end-says { width: fit-content; max-width: 100%; padding: 8px 14px; border: 0; border-radius: 12px; background: var(--bg-raised); }
+/* Its tail (Tyler, 2026-11-20: "a little arrow ... like an actual dialogue box rn its not clear its him talking"). */
+.says.end-says::after { content: ""; position: absolute; left: -4px; top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
+.end-says .says-line { position: relative; z-index: 1; font: 400 15px/1.4 var(--font); letter-spacing: normal; }
+.end-says .says-block { display: none; }
+/* The exercise a long gap is about, under his words, three lines at most. */
+.says-about { margin: 6px 14px 0; font: 400 13px/1.4 var(--font); color: var(--faint); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .ahead .day-dot, .end-mole { transition: none; } }
 /* The mole's speech box (D245, `MoleSays`; its look D266, the Rive cart ending's box): a hairline
-   outline on the page's own ground, 6px corners, no fill and no tail, 10px more on the right for his block; the mono, typed out a letter at a time; his
-   block (D186) rides the last letter and blinks once the line is whole. The letters to come hold their place unseen. */
+   outline on the page's own ground, 6px corners, no fill and no tail, a little more on the right for his caret; the mono, typed out a letter at a time; his
+   caret (D186) rides the last letter and blinks once the line is whole. The letters to come hold their place unseen. */
 .says { position: relative; box-sizing: border-box; padding: 6px 20px 6px 10px; border: 1px solid transparent; background: var(--bg-raised); border-radius: 6px; background: var(--bg); text-align: left; }
 .says-line { margin: 0; font: 400 13px/1.5 var(--mono); letter-spacing: 0.01em; color: var(--text); overflow-wrap: anywhere; }
 .says-line:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 .says-rest { visibility: hidden; }
 .says-block { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: -0.12em; }
-.says-block::after { content: ""; position: absolute; left: 2px; top: 0; width: 0.55em; height: 100%; background: var(--text); }
-.says:not([data-typing]) .says-block::after { animation: block-blink 1s steps(1) infinite; }
-@media (prefers-reduced-motion: reduce) { .says:not([data-typing]) .says-block::after { animation: none; } }
-/* The end screen's lines (D241): one place; the line showing rolls up and out as the next rolls up into it. */
-.end-lines { display: grid; place-items: center; width: 100%; margin: 10px 0 0; min-height: 36px; overflow: hidden; }
-.end-lines > div { grid-area: 1 / 1; display: grid; place-items: center; opacity: 0; }
-/* Keyframes, not transitions: a line always comes from below, even the one that just left by the top (two lines). */
-.end-lines > div[data-at="on"] { opacity: 1; animation: end-line-in var(--t-4) var(--ease-out) both; }
-.end-lines > div[data-at="was"] { animation: end-line-out var(--t-4) var(--ease-out) both; }
-@keyframes end-line-in { from { opacity: 0; transform: translateY(100%); } }
-@keyframes end-line-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-100%); } }
-.end-lines > div > * { margin: 0; animation: none; }
-.review-kept { margin: 10px 0 0; font-size: 16px; color: var(--muted); }
-.review-kept b { font-family: var(--round); color: var(--text); font-size: 24px; font-variant-numeric: tabular-nums; }
-.review-rescued { margin: 6px 0 0; color: color-mix(in srgb, var(--c-green) 70%, var(--text)); }
+.says-block::after { position: absolute; left: 0; top: 0; height: 100%; }
+.says[data-typing] .says-block::after { animation: none; }
 .review-end .quiz-faint { margin: 10px 0 0; }
 /* Done stays in sight when the end screen runs longer than the window (three skill rows in a 1280×800 one): the
    foot holds to the window's foot and the rows scroll under it. The phone lays its own foot out below. */
 :where(:root:not(.phone)) .review-end .review-foot { position: sticky; bottom: -16px; z-index: 1; align-self: stretch; margin-top: 6px; padding: 12px 0 16px; background: var(--bg); }
-.review-try { display: flex; align-items: baseline; gap: 8px; max-width: 100%; margin: 18px 0 0; padding: 6px 12px 6px 10px; border-radius: 8px; color: var(--apply-solid); font-size: 14px; line-height: 1.4; text-align: left; }
+.review-try { display: flex; align-items: baseline; gap: 8px; max-width: 100%; margin: 18px 0 0; padding: 6px 12px 6px 10px; border-radius: 8px; color: color-mix(in srgb, var(--apply-solid) var(--word), var(--text)); font-size: 14px; line-height: 1.4; text-align: left; }
 /* The dig's line stays in sight too, over the foot. */
 :where(:root:not(.phone)) .review-end .review-dig { position: sticky; bottom: 54px; z-index: 1; align-self: stretch; justify-content: center; background: var(--bg); }
 .review-try:hover { background: var(--bg-hover); }
@@ -3108,18 +2890,8 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .review-dig .review-try-from { flex: none; white-space: pre; }
 .review-dig .review-try-from::before { content: " · "; }
 .review-try-from { color: var(--faint); font-size: 12px; }
-.review-cut { display: flex; align-items: flex-start; justify-content: center; gap: 10px; margin: 16px 0 2px; }
-.review-cut > span { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; animation: gem-in var(--t-4) var(--ease-spring) both; }
-.review-cut b { font-family: var(--round); font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; animation: pop var(--t-4) var(--ease-out) 700ms both; }
-/* A stone the cart dropped is cut in place (Cutting, D239): it arrives by landing, so it has no entrance of its own. */
-.review-cut > span[data-stone] { animation: none; }
-.review-cut b[data-gone] { visibility: hidden; }
 .gem-cutting { position: relative; display: inline-grid; place-items: center; }
 .gem-cutting > span { display: block; transform-origin: 50% 85%; will-change: transform; }
-.gem-cutting[data-cutting] .gem { opacity: 1; }
-.gem-cutting > i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: color-mix(in oklab, var(--skill, var(--accent)), white 40%); pointer-events: none; animation: gem-burst var(--t-moment) var(--ease-out) both; }
-@keyframes gem-burst { from { transform: none; opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(0.5); opacity: 0; } }
-@keyframes gem-in { from { opacity: 0; transform: translateY(8px) scale(0.7) rotate(-10deg); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
 
 /* Ask about this (D61): a short thread under the card, ChatGPT-style, with one input. */
@@ -3149,7 +2921,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .ask-card .diff-del { color: var(--muted); text-decoration: line-through 1px; font-weight: 400; }
 .ask-card .diff-add { color: var(--text); text-decoration: underline 2px var(--accent); text-underline-offset: 3px; }
 .ask-card .diff-del:has(+ .diff-add) { margin-right: 0.3em; } /* a swap: the struck word and its replacement never touch */
-.ask-use { margin-top: 10px; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--accent); color: #0d1117; font-weight: 600; font-size: 12px; }
+.ask-use { margin-top: 10px; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--accent); color: var(--on-hue); font-weight: 600; font-size: 12px; }
 .ask-use:hover:not(:disabled) { filter: brightness(1.08); }
 .ask-use:disabled { background: var(--bg-active); color: var(--muted); }
 .ask-use:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
@@ -3160,7 +2932,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 @keyframes dot { 0%, 100% { opacity: 0.3; transform: none; } 50% { opacity: 1; transform: translateY(-2px); } }
 .ask-input { position: relative; }
 .ask-input .field { width: 100%; min-height: 38px; max-height: 140px; padding: 9px 40px 9px 12px; border-radius: 10px; line-height: 1.4; }
-.ask-send { position: absolute; right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #0d1117; }
+.ask-send { position: absolute; right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-hue); }
 .ask-send:disabled { background: var(--bg-active); color: var(--faint); }
 /* Ask your library: a thread over the app (Notion's Q&A), its sources numbered under each answer (Perplexity). */
 .library-turn { display: flex; flex-direction: column; gap: 10px; }
@@ -3322,7 +3094,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .sidebar.sorting .side-item:not(.slot):hover { background: none; }
 .sidebar.sorting .side-head-tools, .sidebar.sorting .side-more { visibility: hidden; }
 .side-lifted { width: calc(var(--sidebar) - 16px); border-radius: 8px; background: var(--bg-raised); color: var(--text); cursor: grabbing;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); transform: scale(1.02); animation: lift var(--t-1) ease-out; }
+  box-shadow: var(--float); transform: scale(1.02); animation: lift var(--t-1) ease-out; }
 .side-lifted .side-head { margin-top: 0; }
 .side-lifted .side-label { pointer-events: none; }
 @keyframes lift { from { transform: scale(1); } }
@@ -3343,23 +3115,23 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .delete-choice small { color: var(--muted); font-size: 12px; }
 .skill-delete .skill-edit-foot .right { display: flex; gap: 8px; }
 .quiz-ghost.small { height: 28px; padding: 0 10px; font-weight: 500; }
-.danger-btn { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--error); color: #0d1117; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.danger-btn { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--error); color: var(--on-hue); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .danger-btn:hover:not(:disabled) { filter: brightness(1.08); }
 .danger-btn:focus-visible { outline-offset: 2px; }
 /* 0.8, not 0.6: at 11 px the key read 3.4:1 on either button (F1580). */
-.danger-btn kbd, .quiz-ghost.small kbd { background: transparent; color: inherit; box-shadow: none; opacity: 0.8; }
+.danger-btn kbd, .quiz-ghost.small kbd { background: transparent; color: inherit; box-shadow: none; }
 .foot-danger { margin-left: -6px; padding: 2px 6px; border-radius: 6px; color: var(--muted); }
 .foot-danger:hover { color: var(--error); background: var(--bg-hover); }
 
 /* Dragging a source row onto a sidebar skill */
 .row.dragged { opacity: 0.4; }
-.row-ghost { position: fixed; z-index: 40; pointer-events: none; width: max-content; max-width: 320px; padding: 6px 12px; border-radius: 8px; background: var(--bg-raised); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grabbing; }
+.row-ghost { position: fixed; z-index: 40; pointer-events: none; width: max-content; max-width: 320px; padding: 6px 12px; border-radius: 8px; background: var(--bg-raised); box-shadow: var(--float); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grabbing; }
 .row-drop { position: fixed; z-index: 39; height: 2px; border-radius: 999px; background: var(--accent); pointer-events: none; }
 
 /* Settings (⌘,): Codex and Linear. Sections on the left in the sidebar's style; each page is grouped
    cards of rows, a title and one line on the left, the control on the right. */
 /* Its sections column keeps the sidebar's default width, whatever the sidebar was dragged to. */
-.settings { --sidebar: 216px; position: fixed; inset: 0; z-index: 15; display: grid; padding: clamp(24px, 9vh, 96px) clamp(24px, 9vw, 96px); background: rgba(0, 0, 0, 0.5); }
+.settings { --sidebar: 216px; position: fixed; inset: 0; z-index: 15; display: grid; padding: clamp(24px, 9vh, 96px) clamp(24px, 9vw, 96px); background: var(--scrim); }
 .settings > .titlebar { position: absolute; inset: 0 0 auto; }
 /* No larger than its page and sections need: on an ultrawide window it ran 3,100px wide around a 680px page. */
 .settings-sheet { position: relative; place-self: center; width: 100%; max-width: 1120px; height: 100%; max-height: 840px; min-height: 0; overflow: hidden; background: var(--bg); border-radius: 12px; box-shadow: var(--float); }
@@ -3422,10 +3194,11 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Ore Cloud's account (cloud.ts). Apple's Sign in with Apple button, by its HIG: the white style for a dark page, its
    logo and words in black, the system font at 43% of the button's height, no smaller than 140 by 30, nothing of
    Ore's own drawn on it (no key lip). */
-.apple-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.3em; min-width: 140px; height: 30px; padding: 0 12px; border-radius: 6px; background: #fff; color: #000; font: 500 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; white-space: nowrap; }
+.apple-btn { --apple: #fff; --on-apple: #000; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.3em; min-width: 140px; height: 30px; padding: 0 12px; border-radius: 6px; background: var(--apple); color: var(--on-apple); font: 500 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; white-space: nowrap; }
+[data-theme="light"] .apple-btn { --apple: #000; --on-apple: #fff; }
 .apple-btn svg { flex: none; width: 1em; height: 1em; margin-top: -0.14em; }
-@media (hover: hover) { .apple-btn:hover:not(:disabled) { background: #e9e9ea; } }
-.apple-btn:active:not(:disabled) { background: #d4d4d6; }
+@media (hover: hover) { .apple-btn:hover:not(:disabled) { background: color-mix(in oklab, var(--apple) 90%, var(--on-apple)); } }
+.apple-btn:active:not(:disabled) { background: color-mix(in oklab, var(--apple) 82%, var(--on-apple)); }
 .apple-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
 .apple-btn:disabled { opacity: 0.5; }
 .cloud-error { margin: 0; font-size: 12px; line-height: 1.4; scroll-margin-block: 12px; }
@@ -3434,7 +3207,7 @@ input.sync-code { min-width: 0; flex: 1; }
 .cloud-wait { color: var(--muted); }
 .settings-btn.danger:not(:disabled) { color: var(--error); }
 /* On the key's lighter hover fill the red fell to 4.33:1; a touch lighter keeps it readable (F2213). */
-@media (hover: hover) { .settings-btn.danger:hover:not(:disabled) { color: color-mix(in srgb, var(--error), #fff 15%); } }
+@media (hover: hover) { .settings-btn.danger:hover:not(:disabled) { color: color-mix(in srgb, var(--error), var(--text) 15%); } }
 .settings-select { display: inline-flex; align-items: center; gap: 8px; min-width: 104px; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .settings-select svg { flex: none; color: var(--faint); }
 .settings-select-label { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3475,6 +3248,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .quick .review-head { height: 40px; padding: 8px 12px 0 18px; }
 .quick-ring { margin-right: auto; display: flex; }
 .quick .review-body { padding: 4px 22px 20px; }
+.phone .review-q { font-size: 24px; }
 .quick .review-q { font-size: 20px; }
 .quick .review-card .quiz-answer { min-height: 96px; }
 /* A Fact's answer is one line (D359): a short answer's box, not an essay's. */
@@ -3575,7 +3349,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .phone-page:has(:is(input, textarea, select):focus) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--keyboard, 0px)); scroll-padding-bottom: var(--keyboard, 0px); }
 /* The status bar sits over content that scrolls under it, as in Apple's apps: a bar behind it keeps the clock readable. */
 .phone-app::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 5; }
-.phone-full { position: fixed; inset: 0; z-index: 20; background: var(--bg); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+.phone-full { position: fixed; inset: 0; z-index: 20; background: var(--bg); box-shadow: var(--float); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
 .phone-full > :not(.phone-bar) { flex: 1; min-height: 0; }
 /* Padding, not a raised bottom: the screen keeps its background behind the see-through keyboard. */
 .phone-reader { padding-bottom: var(--keyboard, 0px); }
@@ -3754,10 +3528,12 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .looks-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .looks-pair > button { display: block; padding: 0; }
 .looks-pair > button > .looks-tile { width: 100%; }
-/* A light page on the phone takes the strip under the status bar and the Back bar with it, until he swipes to the note. */
-:root[data-page="light"].phone .phone-source:not(:has(.reader.noting)), :root[data-page="light"].phone .phone-source:not(:has(.reader.noting))::before { background: #fbfbfa; }
-/* The page under the web view (a rubber band past the top, behind the clock) is light too, or a dark strip shows above a light page (F405). */
-:root[data-page="light"].phone:has(.phone-source):not(:has(.reader.noting)), :root[data-page="light"].phone:has(.phone-source):not(:has(.reader.noting)) body { background: #fbfbfa; }
+/* A page unlike the app on the phone takes the strip under the status bar and the Back bar with it, until he swipes to the note. */
+:root[data-page="light"].phone .phone-source:not(:has(.reader.noting)), :root[data-page="light"].phone .phone-source:not(:has(.reader.noting))::before { background: #ffffff; }
+:root[data-page="dark"].phone .phone-source:not(:has(.reader.noting)), :root[data-page="dark"].phone .phone-source:not(:has(.reader.noting))::before { background: #131315; }
+/* The page under the web view (a rubber band past the top, behind the clock) is the page's too, or a dark strip shows above a light page (F405). */
+:root[data-page="light"].phone:has(.phone-source):not(:has(.reader.noting)), :root[data-page="light"].phone:has(.phone-source):not(:has(.reader.noting)) body { background: #ffffff; }
+:root[data-page="dark"].phone:has(.phone-source):not(:has(.reader.noting)), :root[data-page="dark"].phone:has(.phone-source):not(:has(.reader.noting)) body { background: #131315; }
 /* No dimming: the text above the sheet is what he judges each tap by. */
 .phone .overlay.looks-overlay { background: transparent; }
 .looks-size { display: grid; grid-template-columns: 1fr 1fr; height: 52px; border-radius: 12px; background: var(--bg-hover); overflow: hidden; }
@@ -3768,7 +3544,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .looks-size button:active:not(:disabled) { background: var(--bg-active); }
 .looks-seg { display: grid; grid-template-columns: repeat(3, 1fr); height: 52px; padding: 3px; border-radius: 12px; background: var(--bg); border: 1px solid transparent; background: var(--bg-hover); }
 .looks-seg button { display: grid; place-items: center; border-radius: 10px; }
-.looks-seg button[aria-checked="true"] { background: var(--bg-hover); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+.looks-seg button[aria-checked="true"] { background: var(--seg-on); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .looks-lines { display: grid; justify-items: center; width: 24px; }
 .looks-lines i { display: block; height: 2px; border-radius: 999px; background: var(--muted); }
 .looks-seg button[aria-checked="true"] .looks-lines i { background: var(--text); }
@@ -3778,11 +3554,11 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .looks-pages { grid-template-columns: repeat(3, 1fr); }
 .looks-tile[data-page] b { font-size: 17px; }
 .looks-tile[data-page="auto"] svg { color: var(--muted); }
-.looks-tile[data-page="light"] { background: #f7f6f2; color: #555; }
-.looks-tile[data-page="light"] b { color: #1a1a1a; }
+.looks-tile[data-page="light"] { background: #ffffff; color: #5d5d66; }
+.looks-tile[data-page="light"] b { color: #18181b; }
 /* On the light sheet the Dark tile still shows a dark page, as Books' theme tiles show their own page. */
-.looks-tile[data-page="dark"] { background: #232325; color: #a8a8a8; }
-.looks-tile[data-page="dark"] b { color: #ececec; }
+.looks-tile[data-page="dark"] { background: #131315; color: #b0b0b8; }
+.looks-tile[data-page="dark"] b { color: #f3f3f5; }
 .looks-pair > button:focus-visible > .looks-tile, .looks-seg button:focus-visible, .looks-size button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
 .phone .phone-source .reader-tools .looks-btn { width: 44px; height: 44px; padding: 0; border-radius: 999px; background: var(--bg-hover); color: var(--text); display: grid; place-items: center; font: 600 17px/1 var(--font-serif); }
 .phone .doc h1 { font-size: 1.3em; } .phone .doc h2 { font-size: 1.2em; } .phone .doc h3 { font-size: 1.08em; }
@@ -3855,101 +3631,16 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .review-body:has(> .review-end) { padding-top: 8px; }
 .phone .review-end { min-height: 100%; margin: 0 auto; }
 .phone .review-end > :first-child { margin-top: auto; }
-.phone .review-end .end-emblem { padding-top: 72px; }
-.phone .says.end-says { left: 50%; top: auto; bottom: calc(100% - 64px); max-width: 100%; transform: translateX(-50%); transform-origin: 50% 100%; text-align: center; padding: 8px 14px; animation-name: end-says-phone; }
-.phone .says.end-says::after { left: calc(50% - 4px); top: auto; bottom: -5px; border-width: 0 1px 1px 0; }
-.phone .says.end-says .says-line { font-size: 15px; text-wrap: balance; }
-.phone .says.end-says .says-block { display: none; }
-@keyframes end-says-phone { from { opacity: 0; transform: translate(-50%, 6px) scale(0.96); } }
-.phone .end-skills { width: 100%; }
-/* The results stand in equal columns as wide as the rows over them and Done under them, so the pair is even about
-   the screen's middle whatever each one's words (two tiles of unlike width, centred as a group, leaned left). */
-.phone .end-tally { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: 100%; margin-top: 24px; }
-.phone .end-tally li { width: auto; }
-/* The full receipt gives the answer comparison the width of a short paragraph.
-   Leave the mole over the ring so the cart still tips into it. */
-.review-end[data-ending] { max-width: 520px; }
-.review-end[data-ending="daily"] .end-emblem {
-  display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
-  grid-template-rows: minmax(84px, auto) auto;
-  column-gap: 20px;
-  padding-top: 0;
-}
-[data-ending="daily"] .end-emblem::before { content: none; }
-[data-ending="daily"] .review-mole { grid-area: 1 / 1; justify-self: center; align-self: end; }
-[data-ending="daily"] .end-ring { grid-area: 2 / 1; }
-[data-ending="daily"] .end-lap-n .dot-number { width: auto; max-width: 84px; height: 31px; }
-[data-ending="daily"] .end-lap-min { margin-top: 6px; }
-[data-ending="daily"] .end-stage-mid { scale: 0.53; position: absolute; }
-[data-ending="daily"] .end-ring > .review-cut { position: absolute; width: 160px; scale: 0.5; }
-.review-end[data-ending="daily"] .says.end-says {
-  grid-area: 1 / 2;
-  position: relative;
-  inset: auto;
-  width: fit-content;
-  max-width: 100%;
-  padding: 6px 16px 6px 10px;
-  background: var(--bg-raised);
-  text-align: left;
-  transform: none;
-  animation: none;
-}
-.review-end[data-ending="daily"] .says.end-says::after { left: -5px; top: calc(50% - 4px); bottom: auto; background: var(--bg-raised); border: 0; }
-.review-end[data-ending="daily"] .says-line { color: var(--muted); font: 400 15px/1.4 var(--font); letter-spacing: normal; }
-/* The exercise a long gap is about, under his words, three lines at most. It holds its place, unseen, until he has said
-   the line; the whole box does until he speaks. */
-.says-about { margin: 4px 0 2px; font: 400 13px/1.4 var(--font); color: var(--faint); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
-.says[data-typing] .says-about, .says[data-unsaid] { visibility: hidden; }
-.end-summary { grid-area: 2 / 2; text-align: left; overflow-wrap: anywhere; }
-.end-summary h2 { margin: 0; font: 650 24px/1.15 var(--font); letter-spacing: -0.025em; text-wrap: balance; }
-/* Each part starts with room for the dot, hung outside the line: at a line's start the dot is outside the box, cut. */
-.end-summary h2:has(.end-title) { overflow-x: clip; }
-.end-title { display: flex; flex-wrap: wrap; margin-left: -0.8em; }
-.end-title > :first-child { margin-left: 0.8em; }
-.end-title .dot { display: inline-block; width: 0.8em; text-align: center; white-space: nowrap; }
-.end-summary p { margin: 7px 0 0; font: 400 15px/1.4 var(--font); color: var(--muted); }
-[data-ending] .then-now { margin: 28px 0 12px; }
-[data-ending] .then-now-q { font-size: 20px; letter-spacing: -0.015em; }
-[data-ending] .then-now dl { font-size: 16px; }
-[data-ending] .then-now dt { font: 550 14px/1.7 var(--font); }
-:root:not(.phone) .review-end[data-ending] .review-foot { justify-content: flex-end; }
-.phone .end-summary h2 { font-size: 20px; }
-.phone .review-end[data-ending="daily"] .end-emblem { column-gap: 12px; }
-
-/* A level earned in this session turns on the miner's lamp. A static pool of
-   light also works with Reduce Motion. The mole names the skill and level. */
-/* It is drawn with the field of dots, whose mask fades it out before the box ends: on the emblem itself it was cut
-   in a straight line at the top. */
-[data-ending="spotlight"] .end-emblem::before {
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--c-orange) 33%, transparent) 1px, transparent 1.5px), radial-gradient(ellipse 50% 60% at 50% 36%, color-mix(in srgb, var(--c-orange) 30%, transparent), transparent);
-  background-size: 9px 9px, 100% 100%;
-}
-[data-ending="spotlight"] .end-ring > .review-cut { scale: 0.78; }
-[data-ending="spotlight"] .end-lap-n .dot-number { width: auto; max-width: 132px; height: 46px; }
-[data-ending="spotlight"] .end-stage-mid { scale: 0.8; }
-.review-end[data-ending="spotlight"] .end-emblem { padding-top: 0; }
-[data-ending="spotlight"] .end-emblem:not(:has(.end-says)) .review-mole { margin-top: 55px; }
-.review-end[data-ending="spotlight"] .says.end-says {
-  position: relative;
-  inset: auto;
-  width: auto;
-  max-width: 100%;
-  padding: 8px 16px;
-  background: var(--bg-raised);
-  margin-bottom: 12px;
-  transform: none;
-  animation: none;
-  text-align: center;
-  order: -1;
-}
-.review-end[data-ending="spotlight"] .says.end-says::after { left: calc(50% - 4px); top: auto; bottom: -5px; background: var(--bg-raised); border: 0; }
-.review-end[data-ending="spotlight"] .says-line { font: 600 20px/1.25 var(--label); letter-spacing: -0.01em; text-wrap: balance; }
+.phone .review-end { max-width: none; }
+.phone .review-end h2 { font-size: 30px; }
+.phone .end-recall { font-size: 17px; }
+.phone .end-won-name { font-size: 16px; }
 
 .phone .review-end .quiz-faint { margin-top: 24px; }
 .phone .review-end .review-foot { flex-direction: column-reverse; align-self: stretch; gap: 12px; margin-top: auto; padding-top: 32px; }
 .phone .review-end .review-foot .pill-btn.quiz-go { width: 100%; height: 52px; justify-content: center; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
 .phone .review-end .review-foot .quiz-ghost { height: 44px; font-size: 15px; }
+.phone .review-memory { padding-top: 8px; } /* its line's 44 pt tap ends below Open in source's */
 .phone .review-card:not(:has(textarea)) > #review-sure, .phone .review-card > .review-memory { margin-top: auto; }
 /* The ratings bar on the iPhone (F887): it ends at the clear space over the home indicator, which the page then
    no longer keeps for itself, and a toast stands above it as on the Mac. */
@@ -3959,7 +3650,8 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 /* Before the answer the foot is the exercise's own (How sure, Hint, No idea, Check): a toast stands above all of it.
    On them, a tap on No idea hit the toast's Undo and took the last rating back (real-use round 13). */
 :root.phone body:has(.review:not([hidden]) .review-card > .review-foot) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 132px); }
-:root.phone body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 92px); }
+:root.phone body:has(.review:not([hidden]) .review-bar .review-rate) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 102px); }
+:root.phone body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 132px); }
 .phone .review-card > .review-passage, .phone .review-card > .review-part[data-part="answer"] { margin-bottom: 24px; }
 .phone .review-part + .quiz-kicker { margin-top: 0; }
 /* What the last answer won shows over the next exercise, so it stands clear above the buttons at the foot (F137). */
@@ -4098,7 +3790,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .toast-x { width: 44px; height: 44px; margin: -12px -14px -12px -8px; }
 .phone .reader:is(.dragging, .noting) .phone-tools, .phone .phone-tools[inert] { transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; }
 .phone-finish { display: flex; justify-content: center; padding: 32px 0 96px; }
-.phone-finish button { min-width: 160px; height: 44px; background: var(--paper); color: var(--ink, #141413); border: 0; font: 500 16px var(--font); }
+.phone-finish button { min-width: 160px; height: 44px; background: var(--paper); color: var(--ink); border: 0; font: 500 16px var(--font); }
 .phone-source .find-bar { top: 52px; left: 8px; right: 8px; width: auto; max-width: none; height: 44px; }
 .phone-source .find-bar input { font-size: 16px; }
 .phone-source .find-bar button { width: 44px; height: 44px; }
@@ -4232,7 +3924,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) .hero-strength > :is(.gem-ring, .strength-side) { display: none; }
 .phone :is(.phone-skill, .phone-skill-sheet) .strength-line { container: strength / inline-size; flex: 1; min-width: 0; display: flex; align-items: center; color: var(--muted); font-family: var(--mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .phone :is(.phone-skill, .phone-skill-sheet) .strength-step { flex: 1 0 auto; display: flex; align-items: center; gap: 4px; }
-.phone :is(.phone-skill, .phone-skill-sheet) .strength-step::after { content: ""; flex: 1; min-width: 8px; height: 2px; margin-right: 4px; background: radial-gradient(circle, var(--faint) 1px, transparent 1.2px) 0 0 / 7px 2px repeat-x; opacity: 0.7; }
+.phone :is(.phone-skill, .phone-skill-sheet) .strength-step::after { content: ""; flex: 1; min-width: 8px; height: 2px; margin-right: 4px; border-radius: 2px; background: var(--track); }
 .phone :is(.phone-skill, .phone-skill-sheet) .strength-end { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 17px; font-weight: 600; }
 .phone :is(.phone-skill, .phone-skill-sheet) .strength-lv { margin-left: 8px; font-size: 11px; white-space: nowrap; }
 /* At larger text sizes, keep the whole progression visible and the 28 pt level ring intact. */
@@ -4274,7 +3966,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone-skills .phone-new { margin-top: 8px; color: var(--muted); }
 .phone-new-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; }
 .phone-new-skill input { flex: 1; min-width: 0; height: 44px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
-.phone-new-error { flex-basis: 100%; margin: 0 0 6px 26px; font-size: 13px; color: var(--c-red); }
+.phone-new-error { flex-basis: 100%; margin: 0 0 6px 26px; font-size: 13px; color: color-mix(in srgb, var(--c-red) var(--word), var(--text)); }
 /* Settings on the phone (iOS Settings): grouped rows; a segmented choice goes under its name, full width. */
 .phone .phone-settings { padding: 8px 16px 40px; }
 .phone .phone-settings h1 { font-size: 30px; margin: 8px 0 20px; }
@@ -4355,7 +4047,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* A key on an option's corner, in the pixel mono, so the hand learns it by looking. */
 .draw-badge {
   position: absolute; top: 0; left: 0; padding: 1px 2px; font-family: var(--mono); font-size: 9px; line-height: 1; color: var(--paper);
-  background: rgba(20, 20, 19, 0.7); pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 78%, transparent); pointer-events: none;
 }
 /* The custom colour swatch (Excalidraw's last swatch): a + until a custom colour is in use. */
 .draw-custom[data-empty] { display: grid; place-items: center; background: transparent; color: var(--faint); font-family: var(--mono); font-size: 13px; line-height: 1; }
@@ -4388,12 +4080,12 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor .divider:hover::after, .tutor.dragging .divider::after { background: var(--accent); }
 .tutor.dragging { user-select: none; -webkit-user-select: none; cursor: col-resize; }
 .tutor-head { position: absolute; top: var(--bar); right: 12px; z-index: 6; display: flex; gap: 2px; }
-.tutor-down { position: sticky; bottom: 4px; align-self: center; margin-top: -10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--bg-raised); color: var(--muted); font-size: 12px; box-shadow: var(--lift); }
+.tutor-down { position: sticky; bottom: 4px; align-self: center; margin-top: -10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--bg-raised); color: var(--muted); font-size: 12px; box-shadow: var(--float); }
 .tutor-down:hover { color: var(--text); background: var(--bg-hover); }
 .tutor-down:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .tutor-turns { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 4px; display: flex; flex-direction: column; gap: 18px; }
 /* Words he selected in a reply (D164): a small toolbar just above them, as the reader's highlight popup sits. */
-.tutor-sel { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 6px)); display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--lift); }
+.tutor-sel { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 6px)); display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--float); }
 .tutor-sel.below { transform: translate(-50%, 6px); }
 .tutor-sel button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .tutor-sel button:hover, .tutor-sel button:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
@@ -4427,8 +4119,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-bubble:hover { background: var(--bg-hover); }
 .tutor-bubble:active { transform: scale(0.96); }
 .tutor-bubble:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* The ambience radio (D254): the mole's twin at the bottom left, its big screen an amber dot LCD (the mole's lamp
-   colour, D238) over five pads. The screen is a device, so it stays dark in every theme. */
+/* The ambience radio (D254): the mole's twin at the bottom left; it opens five pads under the line that says
+   what plays. */
 .radio-orb {
   position: fixed; left: 16px; bottom: 16px; z-index: 6;
   width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
@@ -4439,41 +4131,32 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .radio-orb:hover { background: var(--bg-hover); color: var(--muted); }
 .radio-orb:active { transform: scale(0.96); }
 .radio-orb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.radio-orb-art { display: block; fill: currentColor; }
-.radio-tag {
-  position: fixed; left: 78px; bottom: 29px; z-index: 6; padding: 5px 8px; border-radius: 8px; pointer-events: none;
-  background: var(--lcd); box-shadow: 0 0 0 1px var(--lcd-edge), var(--float); /* edge: device */ animation: radio-tag var(--t-2) var(--ease-out);
-}
-.radio-tag canvas { display: block; }
+.radio-orb svg { display: block; fill: currentColor; }
+.radio-orb.playing, .radio-orb.playing:hover { color: var(--lamp); }
+.radio-clock { font-variant-numeric: tabular-nums; color: var(--muted); }
 /* A source in a narrow window with the sidebar folded: the reading column starts at the window's edge, so the
    radio's corner is over the first letters of its lines (F450). There it sits small in the top bar, after Forward. */
 @media (max-width: 1040px) {
   :root:has(.app.collapsed .reader) .radio-orb { left: 170px; top: calc(var(--bar) - 1px); bottom: auto; transform: scale(0.5); transform-origin: 0 0; background: none; box-shadow: none; }
   :root:has(.app.collapsed .reader) .radio-orb:hover { background: var(--bg-hover); }
   .app.collapsed .reader-tools { gap: 3px; } /* room for it at the smallest window */
-  :root:has(.app.collapsed .reader) svg.radio-orb-art { transform: scale(2); } /* as big as Back and Forward beside it */
+  :root:has(.app.collapsed .reader) .radio-orb svg { transform: scale(2); } /* as big as Back and Forward beside it */
   :root:has(.app.collapsed .reader) .radio-orb:active { transform: scale(0.48); }
-  :root:has(.app.collapsed .reader) .radio-tag { left: 202px; top: calc(var(--bar) + 2px); bottom: auto; }
 }
-@keyframes radio-tag { from { opacity: 0; transform: translateX(-6px); } }
-.popover.radio { width: 320px; padding: 12px; }
-.radio-screen { display: block; width: 100% !important; height: auto !important; aspect-ratio: 295 / 110; border-radius: 8px; background: var(--lcd); box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--lcd-edge); /* edge: device */ }
-.radio-pads { display: flex; gap: 8px; margin-top: 10px; }
-.radio-pad {
-  position: relative; flex: 1; aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; color: var(--faint);
-  background: var(--bg-hover); box-shadow: var(--lift), 0 2px 0 var(--bg-side); transition: transform var(--t-1) var(--ease-out), color var(--t-2);
-}
+.popover.radio { width: 288px; padding: 12px; }
+.radio-now { display: flex; justify-content: space-between; gap: 8px; padding: 0 4px; font-size: 13px; font-weight: 500; line-height: 20px; }
+.radio-now .radio-clock { font-weight: 400; }
+.radio-pads { display: flex; gap: 6px; margin-top: 10px; }
+.radio-pad { flex: 1; aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; color: var(--muted); background: var(--bg-hover); transition: transform var(--t-1) var(--ease-out), color var(--t-2), background-color var(--t-2); }
 .radio-pad svg { fill: currentColor; }
-.radio-pad:hover { color: var(--muted); }
-.radio-pad:active { transform: translateY(2px) scale(0.96); box-shadow: var(--lift); }
+.radio-pad:hover { color: var(--text); }
+.radio-pad:active { transform: scale(0.96); }
 .radio-pad:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.radio-pad.on, .radio-pad.loading { color: var(--lamp); background: color-mix(in srgb, var(--lamp) 10%, var(--bg-hover)); }
-.radio-pad.on svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lamp) 60%, transparent)); }
-.radio-pad.on::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--lamp); }
-.radio-pad.loading svg { animation: radio-wait 1s steps(2) infinite; }
+.radio-pad.on, .radio-pad.loading { color: var(--lamp); background: color-mix(in srgb, var(--lamp) 14%, transparent); }
+.radio-pad.loading svg { animation: radio-wait 1.2s ease-in-out infinite; }
 @keyframes radio-wait { 50% { opacity: 0.4; } }
 .radio-pad.missing { color: color-mix(in srgb, var(--faint) 45%, transparent); }
-@media (prefers-reduced-motion: reduce) { .radio-tag, .radio-pad.loading svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .radio-pad.loading svg { animation: none; } }
 .app:has(.quiz) .tutor-bubble:not(.review *) { display: none; }
 /* The mole's marks: eye glints white, eyes black, and his two colours, the pink nose and the amber lamp. */
 .mole-glint { fill: var(--text); }
@@ -4543,10 +4226,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .ask-edit-btn { position: absolute; right: 100%; top: 50%; translate: 0 -50%; margin-right: 2px; opacity: 0; }
 .ask-me:hover .ask-edit-btn, .ask-edit-btn:focus-visible { opacity: 1; }
 .ask-edit-btn:hover { color: var(--text); background: var(--bg-hover); }
-/* A message waiting for the reply being written (D301): his bubble at 0.6, and when it goes. */
+/* A message waiting for the reply being written (D301): his bubble fainter, and when it goes. */
 .ask-queued { align-self: flex-end; max-width: 80%; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-/* Keep the waiting bubble at 0.6 (D301). Use full text colour so it stays readable (F1582). */
-.ask-queued .ask-me { max-width: 100%; color: var(--text); opacity: 0.6; }
+/* Keep the waiting bubble faint (D301), no less than reads on a light page. Use full text colour so it stays readable (F1582). */
+.ask-queued .ask-me { max-width: 100%; color: var(--text); opacity: 0.65; }
 .ask-queued .ask-me:hover, .ask-queued .ask-me:focus-within { opacity: 1; }
 .ask-queued-note { font-size: 12px; color: var(--faint); }
 .tutor .field.ask-edit { display: block; align-self: flex-end; width: 80%; border-radius: 14px 14px 4px 14px; }
@@ -4555,8 +4238,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* What the chat is pointed at (D328): a row of chips inside the field, over his words (Notion, Fabric,
    Copilot). The frame moves from the textarea to the wrapper so chips and words share one field; every edge stays where
    it was (the textarea's border is now the wrapper's). A chip's × shows on hover or focus, so the name leads. */
-.tutor .ask-input { background: rgba(0, 0, 0, 0.22); border: 1px solid transparent; border-radius: 10px; cursor: text; transition: border-color var(--t-1), box-shadow var(--t-1); }
-.tutor .ask-input:focus-within { border-color: var(--focus); box-shadow: var(--halo); }
+.tutor .ask-input { background: var(--field); border: 1px solid transparent; border-radius: 10px; cursor: text; transition: border-color var(--t-1), box-shadow var(--t-1); }
+.tutor .ask-input:focus-within { box-shadow: 0 0 0 1px var(--hair), /* edge: focus */ 0 0 0 4px color-mix(in srgb, var(--text) 5%, transparent); }
 .tutor .ask-input .field, .tutor .ask-input .field:hover, .tutor .ask-input .field:focus { min-height: 36px; background: none; border: 0; border-radius: 10px; box-shadow: none; }
 .tutor .ask-line { position: relative; }
 .tutor .ask-input .ask-attach { right: 35px; bottom: 5px; }
@@ -4577,16 +4260,12 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-perch { display: flex; align-items: flex-end; gap: 8px; margin-bottom: -6px; padding-left: 12px; }
 .tutor-mole { flex: none; }
 .tutor-mole .mole { display: block; }
-.tutor .working { gap: 0; }
-.tutor .working .matrix { display: none; }
-.tutor .ask-text.typing > p:last-child::after, .tutor .ask-text.typing > :is(ul, ol):last-child > li:last-child::after, .tutor .ask-text.typing .working::after, .tutor .ask-line:has(.field:placeholder-shown)::before { content: ""; display: inline-block; flex: none; width: 0.55em; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: var(--text); animation: block-blink 1s steps(1) infinite; }
-.tutor .ask-line:has(.field:placeholder-shown)::before { position: absolute; left: 11px; top: 10px; margin: 0; width: 8px; height: 16px; pointer-events: none; }
-.tutor .ask-line:has(.field:placeholder-shown:not(:focus))::before { background: var(--faint); animation: none; }
-.tutor .ask-input .field:placeholder-shown { padding-left: 28px; caret-color: transparent; }
-@keyframes block-blink { 50% { opacity: 0; } }
-/* While letters are being typed the block holds still, as a terminal's does; it blinks again when the words wait (D321). */
+/* The caret at the end of what he is still writing. */
+.tutor .ask-text.typing > p:last-child::after, .tutor .ask-text.typing > :is(ul, ol):last-child > li:last-child::after, .says-block::after { content: ""; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; border-radius: 999px; background: var(--text); animation: caret 1.1s ease-in-out infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+/* While letters arrive it holds still, as any text caret does; it blinks again when the words wait (D321). */
 .tutor .ask-text.typing.moving > p:last-child::after, .tutor .ask-text.typing.moving > :is(ul, ol):last-child > li:last-child::after { animation: none; }
-@media (prefers-reduced-motion: reduce) { .tutor .ask-text.typing ::after, .tutor .ask-line::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tutor .ask-text.typing ::after, .says-block::after { animation: none !important; } }
 .tutor-at { color: var(--accent); }
 /* The @ list (Claude's and ChatGPT's @): above the field, the same rows as every menu. */
 .tutor-mention { position: absolute; left: 12px; right: 12px; bottom: calc(100% - 4px); z-index: 7; max-height: 280px; overflow-y: auto; padding: 4px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--float); }
@@ -4610,8 +4289,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .review .review-chat { bottom: 54px; height: min(600px, calc(100vh - 118px)); animation: card-in var(--t-3) var(--ease-out) both; }
 /* Over the ratings bar (D364), which is taller than the keys bar, and over its warning line when it has one. */
 .review:has(.review-bar) :is(.tutor-bubble, .review-chat) { bottom: 78px; }
-.review:has(.review-bar .review-guard) :is(.tutor-bubble, .review-chat) { bottom: 106px; }
+.review:has(.review-bar .review-rate) :is(.tutor-bubble, .review-chat) { bottom: 117px; }
+.review:has(.review-bar .review-guard) :is(.tutor-bubble, .review-chat) { bottom: 145px; }
 .review:has(.review-bar) .review-chat { height: min(600px, calc(100vh - 142px)); }
+.review:has(.review-bar .review-rate) .review-chat { height: min(600px, calc(100vh - 181px)); }
 .review-body { transition: padding-right var(--t-3) var(--ease-out); }
 /* In a window too narrow for the exercise to clear him, it ends to his left, as it starts right of the radio (D254). */
 :where(:root:not(.phone)) .review-body:not(.quick *) { padding-right: clamp(24px, calc(832px - 100vw), 76px); }
@@ -4686,24 +4367,17 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* Timeline.tsx (D149): a card's reviews on a line above the ratings. A hairline, 8px dots in the rating's
    colour at their time to scale, and a hollow dot where the rating under the pointer puts the next one.
    Nothing moves: it shows on every card. */
-.timeline { position: relative; height: 10px; margin: 22px 4px 0; }
-.timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 1px; background: var(--border); /* edge: content */ }
-.timeline i { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--rate); }
-.timeline .next { background: var(--bg); box-shadow: inset 0 0 0 2px var(--rate); }
+.timeline { display: inline-flex; align-items: center; gap: 4px; }
+.timeline i { width: 6px; height: 6px; border-radius: 50%; background: var(--rate); }
 .timeline .rate-1 { --rate: var(--c-red); }
 .timeline .rate-2 { --rate: var(--c-orange); }
 .timeline .rate-3 { --rate: var(--c-green); }
 .timeline .rate-4 { --rate: var(--c-blue); }
 /* The exercise's gem beside its reviews (D237): one line, the gem on the timeline's midline. */
 .review-memory { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
-.review-memory .timeline { flex: 1; margin-top: 0; }
-/* Its width holds while the pointer crosses the ratings, so the line never changes length under the dots. */
-.timeline-next { flex: none; min-width: 17ch; text-align: right; color: var(--faint); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .review-gem { flex: none; display: inline-grid; border-radius: 4px; }
 .review-gem:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* A rating waiting for its second press. */
-.review-rate button[data-armed] { box-shadow: 0 3px 0 var(--border), 0 0 0 2px var(--rate); }
-.review-rate button[data-armed]:focus-visible { box-shadow: 0 3px 0 var(--border), 0 0 0 2px var(--rate), 0 0 0 4px var(--focus); }
 .review-guard { margin: 10px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
 /* The moment after a rating that changed the gem: it sits over the next card and never holds it back. */
 /* D271: the reward after a rating is a chip in the head bar: the gem, then the days it added in
@@ -4711,8 +4385,6 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .review-moment { position: absolute; z-index: 5; left: 50%; top: 6px; display: flex; align-items: center; gap: 10px; height: 40px; width: max-content; max-width: calc(100% - 32px); padding: 0 16px 0 12px; box-shadow: var(--float); border-radius: 999px; background: var(--bg-raised, var(--bg)); translate: -50% 0; overflow: hidden; animation: moment-drop var(--t-4) var(--ease-out) both, moment-leave var(--t-3) var(--ease-out) 3.7s forwards; pointer-events: none; }
 .review-moment[data-tone="miss"] { animation-delay: 0s, 5.7s; }
 .moment-days { display: flex; align-items: center; gap: 6px; color: var(--muted); font: 500 12px/14px var(--mono); }
-.moment-days .dot-number { flex: none; }
-.moment-days .dot-number circle { fill: var(--text); }
 .moment-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
 .review-moment[data-days] .moment-why::before { content: "· "; }
 /* The quick quiz and the iPhone have no room beside the buttons for more than the gem and its days. */
@@ -4762,11 +4434,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .preview:focus-visible { outline: none; }
 .preview:focus-visible > span:first-child { box-shadow: 0 0 0 2px var(--focus), 0 0 0 4px var(--bg); }
 .preview-page { gap: 4px; align-content: center; padding: 0 12px; }
-.preview-page[data-page="dark"] { background: var(--bg); }
-.preview-page[data-page="light"] { background: #f7f6f2; }
-.preview-page i { width: 100%; height: 2px; border-radius: 999px; background: var(--muted); }
+.preview > .preview-page[data-page="dark"] { background: #131315; }
+.preview > .preview-page[data-page="light"] { background: #ffffff; }
+.preview > .preview-page[data-page="auto"] { background: linear-gradient(90deg, #ffffff 50%, #131315 50%); }
+.preview-page i { width: 100%; height: 2px; border-radius: 999px; background: #8c8c95; }
 .preview-page i:last-child { width: 60%; justify-self: start; }
-.preview-page[data-page="light"] i { background: #8a8a86; }
 .preview-font { background: var(--bg); font-size: 20px; line-height: 1; color: var(--text); }
 .preview-font[data-font="charter"] { font-family: var(--font-serif); }
 .preview-font[data-font="geist"] { font-family: "Geist", var(--font); }
@@ -4840,18 +4512,16 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone [data-menu-row][data-state="open"] { background: var(--bg-hover); }
 @media (prefers-reduced-motion: reduce) { .phone :is(.sheet, .review-pick, .menu-sub), .phone .overlay:has(.sheet, .review-pick), :root.phone .popover.menu-list[data-state="open"] { animation: none; } }
 
-/* Pixel burst (D153, Burst.tsx): 14 4px squares fly out from the finished badge's edge in the skill's colour, in
-   six hard frames over 600ms once the badge has popped, once. None under reduced motion. */
+/* A source finished (D153, D467): one ring opens off the badge in the skill's colour, once. */
 .quiz-done-badge { position: relative; }
-.pixel-burst { position: absolute; inset: 0; pointer-events: none; }
-.pixel-burst i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; border-radius: 50%; margin: -2px 0 0 -2px; background: var(--skill, var(--c-green)); animation: pixel-burst 600ms steps(6, end) var(--d, 0ms) both; }
-@keyframes pixel-burst { from { transform: translate(var(--x0), var(--y0)); opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pixel-burst { display: none; } }
+.quiz-done-badge::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--skill, var(--c-green)); opacity: 0; pointer-events: none; animation: done-ring 900ms var(--ease-out) 160ms; }
+@keyframes done-ring { from { opacity: 0.5; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+@media (prefers-reduced-motion: reduce) { .quiz-done-badge::after { animation: none; } }
 
 /* Skill fan (D154, Home): a skill's next three due questions fan out under its tile while he hovers or focuses
    it. Rows come from under the tile, one after another, 160ms ease-out each; none under reduced motion. A
    row starts review on that skill. */
-.skill-fan { z-index: 30; display: flex; flex-direction: column; gap: 2px; width: var(--radix-hover-card-trigger-width); min-width: 210px; padding: 6px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--lift); }
+.skill-fan { z-index: 30; display: flex; flex-direction: column; gap: 2px; width: var(--radix-hover-card-trigger-width); min-width: 210px; padding: 6px; border-radius: 10px; background: var(--bg-raised); }
 .skill-fan:empty { display: none; }
 .skill-fan-q { display: block; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; font-size: 12px; line-height: 1.35; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: fan-out var(--t-2) var(--ease-out) calc(var(--i) * 30ms) both; }
 .skill-fan-q:hover { background: var(--bg-hover); }
@@ -5082,9 +4752,10 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 
 /* The skill page on the Mac (D437): the note is the page. */
 .mac .skill-hero { display: grid; grid-template-columns: var(--cols); justify-content: center; align-items: start; gap: 0; padding: 22px 40px 28px; }
-.mac .skill-hero > .skill-badge { grid-column: 1; }
-.mac.solo .skill-hero > .skill-badge { justify-self: end; margin-right: 14px; }
-.mac .skill-main { grid-column: 3; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+/* The icon starts where the note under it does (D467). */
+.mac .skill-hero > .skill-badge { grid-area: 1 / 1; }
+.mac.solo .skill-hero > .skill-badge { grid-column: 2; }
+.mac .skill-main { grid-column: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .mac .skill-bar > .icon-btn:last-child { margin-right: -6px; }
 .mac .skill-bar .view-menu { flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
 .mac .skill-bar .view-menu:hover { background: var(--bg-hover); color: var(--text); }
@@ -5108,8 +4779,8 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-col.side.skill-rail-lists .question-quote { padding-left: 9px; padding-right: 12px; }
 .mac .skill-col.side.skill-rail-lists .question:has(.q-lead) .question-quote { padding-right: 32px; }
 .mac .skill-goal > span { display: inline; white-space: normal; text-wrap: pretty; }
-.skill-page.mac.solo { --cols: minmax(78px, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
-.mac .skill-hero > .skill-head-main { grid-column: 3 / -1; min-width: 0; display: flex; align-items: flex-start; gap: 24px; }
+.skill-page.mac.solo { --cols: minmax(0, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
+.mac .skill-hero > .skill-head-main { grid-area: 1 / 1 / auto / -1; margin-left: 78px; min-width: 0; display: flex; align-items: flex-start; gap: 24px; }
 .mac.solo .skill-hero > .skill-head-main { grid-column: 2; }
 .mac .skill-head-main > .skill-title { flex: 1 1 0; min-width: 0; }
 .mac.solo .skill-main { width: 100%; grid-column: 2; max-width: none; }
@@ -5124,11 +4795,11 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-goal:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .mac .skill-goal-row .pill-btn { vertical-align: 1px; }
 .mac .skill-col.note-page .note-editor :is(h1, h2, h3) { scroll-margin-top: 0; }
-.skill-page.mac { --note: 640px; --cols: 64px 14px minmax(0, var(--note)) var(--gut) var(--rail); --rail: clamp(240px, calc(23vw - 32px), 300px); --gut: clamp(40px, calc(9vw - 60px), 72px); }
+.skill-page.mac { --note: 640px; --cols: minmax(0, var(--note)) var(--gut) var(--rail); --rail: clamp(240px, calc(23vw - 32px), 300px); --gut: clamp(40px, calc(9vw - 60px), 72px); }
 .mac .skill-bar { flex: none; display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 5; box-sizing: border-box; margin-top: -6px; padding-top: 6px; height: 48px; padding-bottom: 10px; margin-bottom: -10px; }
 .mac .skill-main > .skill-col { overflow-y: auto; padding-bottom: var(--mole-room); flex: none; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-top: 26px; min-height: var(--col-min, 0px); }
 .mac .skill-main > .skill-col.skill-sources { padding-top: 22px; }
-.mac .skill-rail { grid-column: 5; min-height: 0; display: flex; flex-direction: column; position: sticky; top: 6px; align-self: start; height: var(--rail-h, 400px); margin-top: -2px; }
+.mac .skill-rail { grid-column: 3; min-height: 0; display: flex; flex-direction: column; position: sticky; top: 6px; align-self: start; height: var(--rail-h, 400px); margin-top: -2px; }
 .mac.solo .skill-rail { position: fixed; z-index: 60; top: 44px; right: 12px; width: 340px; border-radius: 12px; background: var(--bg-float); box-shadow: var(--float); padding: 12px 16px 12px 12px; height: auto; bottom: auto; max-height: calc(100vh - 56px); }
 .mac .skill-goal { flex: 0 1 auto; align-items: flex-start; display: inline; padding: 3px 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-left: 0; cursor: default; }
 .mac .skill-rail .q-check { translate: 3px -3px; }
@@ -5158,7 +4829,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac.solo .skill-rail .skill-rail-lists:last-child { padding-bottom: 0; }
 .mac .skill-rail .skill-rail-lists { gap: 20px; padding-inline: 16px; margin-inline: -16px; flex: 0 1 auto; min-height: 120px; padding-bottom: 0; -webkit-mask-image: none; mask-image: none; overscroll-behavior: auto; }
 @media (max-width: 880px) {
-  .skill-page.mac.solo { --cols: minmax(78px, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
   .mac .skill-bar:has(.head-search) .skill-tabs { display: none; }
   .mac .skill-bar:has(.head-search) .head-search { flex: 1; }
   .mac .skill-bar:has(.head-search) .fold-fill { display: none; }
@@ -5198,8 +4868,8 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone-skill-tools button:active { background: var(--bg-hover); }
 
 .phone-sheet-layer { position: fixed; inset: 0; z-index: 60; }
-.phone-sheet-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.18); transition: opacity var(--t-3) var(--ease-out), background-color var(--t-3) var(--ease-out); animation: sheet-veil var(--t-3) var(--ease-out); }
-.phone-sheet-layer[data-large] .phone-sheet-scrim { background: rgba(0, 0, 0, 0.4); }
+.phone-sheet-scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--scrim) 50%, transparent); transition: opacity var(--t-3) var(--ease-out), background-color var(--t-3) var(--ease-out); animation: sheet-veil var(--t-3) var(--ease-out); }
+.phone-sheet-layer[data-large] .phone-sheet-scrim { background: var(--scrim); }
 .phone-sheet {
   position: absolute; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) * 0 + 8px); top: 42%;
   display: flex; flex-direction: column; overflow: hidden; border-radius: 38px; outline: none;
@@ -5355,7 +5025,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .part-compare li + li { margin-top: 6px; }
 .part-compare li.left-out { border-radius: 4px; background: color-mix(in srgb, var(--skill, var(--accent)) 26%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--skill, var(--accent)) 26%, transparent); }
 .part-recall .part-verdict { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
-.mac .skill-main.recall-main { grid-column: 3 / -1; }
+.mac .skill-main.recall-main { grid-column: 1 / -1; }
 .mac.solo .skill-main.recall-main { grid-column: 2; }
 .part-acts .btn.ghost { background: none; color: var(--muted); }
 .part-acts .btn.ghost:hover { background: var(--bg-hover); color: var(--text); }
@@ -5418,6 +5088,11 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
    from the keyboard it is there at once. The window's colour crosses from one skill's to the next. */
 :root:not(.phone) :is(.review, .main > :is(.home, .skill-page, .list, .reader)) { transition: opacity var(--t-2) var(--ease-out); }
 @starting-style { :root:not([data-keys], .phone) :is(.review, .main > :is(.home, .skill-page, .list, .reader)) { opacity: 0.3; } }
+/* A source's title carries from its row to the page (carry.ts), and the rest comes in around it. */
+@starting-style { :root:not([data-keys])[data-carry] .main > .reader { opacity: 1; } }
+/* By name: with `:not()` last, taking the mark off <html> styled every element of a long book again (50 ms of a 1.5 MB one). */
+:root[data-carry] :is(.reader > .mynotes, .reader-pane > :is(.reader-tools, .panel-toggle, .position), .page > :is(.preq, .doc, .marks, .margin), .doc-head > :is(.chips, .doc-thumb)) { animation: carry-rest var(--t-4) var(--ease-out) backwards; }
+@keyframes carry-rest { from { opacity: 0; } }
 :root:not(.phone), :root:not(.phone) :is(body, .sidebar), :root:not(.phone) .sidebar::before { transition: background-color var(--t-4) var(--ease-out); }
 /* What a caret opens comes down from under its heading. */
 :is(.preq-body, .front-body) { transition: opacity var(--t-3) var(--ease-out), transform var(--t-3) var(--ease-out); }

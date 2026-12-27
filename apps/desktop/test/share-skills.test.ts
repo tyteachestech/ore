@@ -14,7 +14,7 @@ test("the share card gets each skill's icon as a picture of the one the app draw
     ],
     draw,
   );
-  expect(list).toEqual([{ id: "learning", name: "Learning", icon: "png of /skill-icons/brain.svg", color: "#21e3ac" }, { id: "plain", name: "Plain" }, { id: "old", name: "Old" }]);
+  expect(list).toEqual([{ id: "learning", name: "Learning", icon: "png of /skill-icons/brain.svg", color: "#2fb883", light: "#12915f" }, { id: "plain", name: "Plain" }, { id: "old", name: "Old" }]);
 });
 
 test("an icon that can't be drawn just now leaves the skill in the list without one", async () => {
@@ -36,7 +36,8 @@ test("a list still drawing its icons doesn't land over a newer one", async () =>
 test("the card's colours are the skill colours the app shows", async () => {
   const css = ["styles.css", "retro.css"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
   for (const c of SKILL_COLORS) {
-    const hex = [...css.matchAll(new RegExp(`--c-${c}: (#[0-9a-f]{6});`, "g"))].at(-1)![1]!; // retro.css loads last, so its value wins
-    expect((await shareList([{ id: "a", name: "A", color: c }]))[0]!.color).toBe(hex);
+    // retro.css loads last, so its values win: the dark one, then the light one.
+    const [dark, light] = [...css.matchAll(new RegExp(`--c-${c}: (#[0-9a-f]{6});`, "g"))].slice(-2).map((m) => m[1]);
+    expect((await shareList([{ id: "a", name: "A", color: c }]))[0]).toMatchObject({ color: dark, light });
   }
 });

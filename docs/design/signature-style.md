@@ -5,6 +5,18 @@ The current brief for Ore's look (thread "Find Ore's signature terminal style", 
 ## Tyler's brief
 Learning is anxiety-inducing, so the app feels calm, delightful and satisfying, and also cool and advanced, a feeling of progressing (hence the terminal vibe). Source the look from the best real products, never guesses.
 
+## The quiet look (2026-12-26, D467): what the app wears now
+
+Tyler: Ore "feels very dated". The goals he set: Dia, Ardia, Raycast, T3 Code, Duolingo and Grok; "smooth simple and cute", "bright", "smooth motions galor". Brilliant is "a bit dated looking", and he is "not sure i like the gradients". A first round of loud posters with a cartoon mole came back as "way more subtle and mature"; the quiet second round was "so much better", and he picked "Build all of it" from Ore's real screens.
+
+What that means for new work:
+- **Quiet pages, lively moments.** Open pages, space instead of boxes, three greys of text, one filled button. Motion is kept for five moments that say something true about his learning: On the line, Look ahead, Cut, Ink, Title carries (`brand.md`).
+- **Bright is a real light theme**, not louder colour. Dark stays; Appearance is Auto, Light or Dark.
+- **Flat and smooth.** No dots, pixels, lips, terminal labels or gradients. The mole is the one thing still drawn in dots: he hasn't picked a new one.
+- **Don't pitch the loud round again.** Pictures: `/mnt/project-files/bright-look-2026-12-27/` (`round2-quiet`, `round3-real-screens`).
+
+Everything below is how the look got here. Where it says dots, mono labels, jewel colours or dark only, the quiet look has replaced it.
+
 ## Starting a session (2026-12-12, D417)
 
 Tyler picked the same arrangement on Mac Home and iPhone Today. Minutes sit inside the ring and Start review sits beside it, so a glance at progress leads straight to the button. The week sits under the plan on Mac and spans the next row on iPhone. Give the button its own row when text grows.

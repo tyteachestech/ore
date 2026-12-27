@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { CHANNELS, type ChannelId } from "./ambience-art";
+import { CHANNELS, type ChannelId } from "./channels";
 
 /* The ambience radio's sound (D254): one channel at a time, looped without a gap through Web Audio, off until he
    picks one. The files are ElevenLabs output, which may ship inside the app but not as loose files in a public repo,

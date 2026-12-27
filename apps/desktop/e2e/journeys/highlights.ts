@@ -612,7 +612,7 @@ journey("highlight: a drag that starts right after a double click keeps both, th
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
   await until("the drag's passage is highlighted, its popup open", async () => (await active()).startsWith("Free recall, short-answer questions"));
   await until("the double click's sentence is kept too", async () => (await kept()).some((t) => t.startsWith("Decades of laboratory") && t.endsWith("no feedback is given.")));
-  // The drag's highlight goes again: the vein journey below highlights these words as new.
+  // The drag's highlight goes again: the ink journey below highlights these words as new.
   await highlightMenu(page, "Free recall, short-answer questions", "Remove highlight");
   await until("the drag's highlight is gone", async () => !(await kept()).some((t) => t.startsWith("Free recall, short-answer questions")));
 });
@@ -851,40 +851,40 @@ journey("Collected: ⌘Z while a new key point is being written takes back that 
 });
 
 // Before settle: it removes the highlight it makes.
-journey("highlight: its colour arrives as dots that join (the vein), its ore flies to Collected, a Key point's gathers in the margin; none under reduced motion (D240)", async (page) => {
+journey("highlight: its colour is inked in along its lines, its ore flies to Collected, a type's mark glides to the margin; none under reduced motion (D240)", async (page) => {
   await openSource(page, TESTING);
   const popup = page.getByRole("dialog", { name: "Highlight" });
-  const moving = () => page.evaluate(() => document.querySelectorAll(".vein, .vein-ore, .collect-fly").length);
+  const moving = () => page.evaluate(() => document.querySelectorAll(".ink, .collect-fly").length);
   const tinted = (name: string) => page.evaluate((name) => (CSS.highlights.get(name)?.size ?? 0), name);
   const before = await tinted("hl-keep");
-  // Read in the page the moment the vein is drawn: a read from here a stalled runner made late found the vein
-  // gone and its tint painted, and called that "painted under the vein" (F480).
+  // Read in the page the moment the ink is drawn: a read from here a stalled runner made late found it gone and its
+  // tint painted, and called that "painted under the ink" (F480).
   await page.evaluate((before) => {
-    const w = window as unknown as { __vein?: { lines: number; tinted: boolean; ms: number } };
-    delete w.__vein;
+    const w = window as unknown as { __ink?: { lines: number; tinted: boolean; ms: number } };
+    delete w.__ink;
     const seen = new MutationObserver(() => {
-      const lines = document.querySelectorAll(".vein.keep i");
+      const lines = document.querySelectorAll(".ink i.keep");
       if (!lines.length) return;
       seen.disconnect();
-      w.__vein = { lines: lines.length, tinted: (CSS.highlights.get("hl-keep")?.size ?? 0) !== before, ms: Number(lines[0]!.getAnimations()[0]?.effect?.getComputedTiming().duration ?? 0) };
+      w.__ink = { lines: lines.length, tinted: (CSS.highlights.get("hl-keep")?.size ?? 0) !== before, ms: [...lines].reduce((n, l) => n + Number(l.getAnimations()[0]?.effect?.getComputedTiming().duration ?? 0), 0) };
     });
     seen.observe(document.body, { childList: true, subtree: true });
   }, before);
   await select(page, "Free recall, short-answer questions");
-  // The dots are the tint while they sweep: the real one waits for them.
-  await until("a vein over the new highlight", () => page.evaluate(() => "__vein" in window), 1000);
-  const at = await page.evaluate(() => ({ ...(window as unknown as { __vein: { lines: number; tinted: boolean; ms: number } }).__vein, ore: document.querySelectorAll(".collect-fly.keep").length }));
-  if (at.tinted) throw new Error("the tint was painted under the vein");
-  // Unhurried (Tyler, 2026-11-25): the dots take a moment's time, not a panel's.
-  if (at.ms < 500) throw new Error(`the vein swept in ${at.ms}ms: snappy again`);
+  // The ink is the tint while it fills: the real one waits for it.
+  await until("ink over the new highlight", () => page.evaluate(() => "__ink" in window), 1000);
+  const at = await page.evaluate(() => ({ ...(window as unknown as { __ink: { lines: number; tinted: boolean; ms: number } }).__ink, ore: document.querySelectorAll(".collect-fly.keep").length }));
+  if (at.tinted) throw new Error("the tint was painted under the ink");
+  // Unhurried (Tyler, 2026-11-25): the stroke takes a moment's time, not a panel's.
+  if (at.ms < 500) throw new Error(`the ink ran in ${at.ms}ms: snappy again`);
   await popup.waitFor();
   await until("the ore lifts off toward Collected", async () => at.ore > 0 || (await page.locator(".collect-fly.keep").count()) > 0 || (await page.locator(".collected-chip.keep").count()) > 0, 400);
-  await until("the vein has joined into the tint", async () => (await page.locator(".vein").count()) === 0 && (await tinted("hl-keep")) === before + 1, 2000);
-  // A Key point: its ore gathers where the margin mark lands.
+  await until("the ink has become the tint", async () => (await page.locator(".ink").count()) === 0 && (await tinted("hl-keep")) === before + 1, 2000);
+  // A Key point: its colour is inked over the first one, and its mark glides out of the words.
   await popup.locator(".intent.card").click();
-  await until("the ore gathers in the margin", async () => (await page.locator(".vein-ore i").count()) > 0, 400);
+  await until("the new colour is inked over the old", async () => (await page.locator(".ink i.new.card").count()) > 0 && (await page.locator(".ink i.old.keep").count()) > 0, 400);
   await page.locator(".mark-icon.card").first().waitFor();
-  await until("nothing is left on the page", async () => (await moving()) === 0 && (await page.locator(".mark-icon.gather").count()) === 0, 4000);
+  await until("nothing is left on the page", async () => (await moving()) === 0, 4000);
   // Reduced motion: the highlight is simply there.
   const card = page.locator(".mark-icon.card").first();
   if (!(await popup.isVisible())) await card.click();
@@ -892,7 +892,7 @@ journey("highlight: its colour arrives as dots that join (the vein), its ore fli
   await page.waitForTimeout(500);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await select(page, "Free recall, short-answer questions");
-  if (await moving()) throw new Error("the vein ran under reduced motion");
+  if (await moving()) throw new Error("the ink ran under reduced motion");
   await popup.waitFor();
   if ((await tinted("hl-keep")) !== before + 1) throw new Error("no tint under reduced motion");
   await page.emulateMedia({ reducedMotion: null });

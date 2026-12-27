@@ -30,19 +30,16 @@ journey("Tab shows a focus ring on a control whose hover is a fill (Home's gear)
   if (ring !== "solid") throw new Error(`the focused gear shows outline ${ring}`);
 });
 
-journey("the window takes the open skill's colour, and its source's; Home gives it back, and a tile has no arrow (D460)", async (page) => {
+journey("the window takes the open skill's colour, and its source's; Home gives it back (D460)", async (page) => {
   const side = () => page.locator("nav.sidebar").evaluate((n) => getComputedStyle(n).backgroundColor);
-  const arrow = () => page.locator(".side-cursor").evaluate((a) => getComputedStyle(a).visibility);
   await page.getByRole("button", { name: /^Home/ }).first().click();
   await until("Home's window has no colour", async () => !(await page.evaluate(() => document.documentElement.dataset.frame)));
   const plain = await side();
-  await until("no arrow beside a tile", async () => (await arrow()) === "hidden");
   const seen = new Set([plain]);
   for (const name of ["Learning", "Teaching"]) {
     await page.locator(".sidebar .side-item", { hasText: name }).first().click();
     await until(`the window takes ${name}'s colour`, async () => !seen.has(await side()));
     seen.add(await side());
-    await until(`the arrow points at ${name}`, async () => (await arrow()) === "visible");
   }
   await page.getByRole("button", { name: /^All sources/ }).click();
   await until("All sources gives the colour back", async () => (await side()) === plain);
@@ -562,6 +559,40 @@ journey("settle: closing a typed highlight lifts the popup away, pops its mark a
   await page.waitForTimeout(500); // the write lands before the next journey reads the library
 });
 
+journey("A source opened with the pointer carries its title from the row to the page and home again; the keyboard and Reduce Motion open it still (D467)", async (page) => {
+  // Every move a title makes, by the element it is on.
+  await page.evaluate(() => {
+    const w = window as unknown as { __carried: string[] }, animate = Element.prototype.animate;
+    w.__carried = [];
+    Element.prototype.animate = function (...a) {
+      if (this.matches(".doc-head h1, .row .title")) w.__carried.push(this.matches("h1") ? "page" : "row");
+      return animate.apply(this, a);
+    };
+  });
+  const moves = () => page.evaluate(() => (window as unknown as { __carried: string[] }).__carried.splice(0));
+  const title = page.locator(".row .title").filter({ hasText: TESTING });
+  const head = page.locator(".doc-head h1");
+  const home = async () => (await page.getByRole("button", { name: /^Back/ }).first().click(), title.waitFor());
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await title.click();
+  await head.waitFor();
+  if ((await moves())[0] !== "page") throw new Error("the title didn't travel to the page");
+  await until("the title rests at the head", () => head.evaluate((el) => !el.getAnimations().length));
+  await home();
+  await until("the title travels home to its row", async () => (await moves()).includes("row"));
+  await page.waitForTimeout(500); // the list draws its rows again as it settles, and each new one goes on from where the title was
+  await moves();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await title.click();
+  await head.waitFor();
+  await home();
+  await page.emulateMedia({ reducedMotion: null });
+  await page.keyboard.press("Meta+BracketRight"); // Forward, to the page he just left
+  await head.waitFor();
+  const still = await moves();
+  if (still.length) throw new Error(`the title moved where it should be still: ${still}`);
+});
+
 // F136
 journey("⌘K opens without the ambience channels; typing one's name finds it (D254)", async (page) => {
   await page.keyboard.press("Meta+KeyK");
@@ -974,11 +1005,13 @@ journey("a11y: the suggested rating has a keyboard focus ring (F115)", async (pa
   await typeFact(page, undefined, "Sure");
   const good = page.locator(".review-rate .suggested");
   await good.waitFor();
-  const before = await good.evaluate((e) => getComputedStyle(e).boxShadow);
+  // The ring is round its name: the button itself is a stretch of the line.
+  const ring = () => good.locator("span").evaluate((e) => ({ shadow: getComputedStyle(e).boxShadow, outline: getComputedStyle(e).outlineStyle }));
+  const before = (await ring()).shadow;
   await page.locator(".review-rate .rate-2").focus();
   await page.keyboard.press("Tab");
   if (!(await good.evaluate((e) => e === document.activeElement && e.matches(":focus-visible")))) throw new Error("Tab did not focus suggested rating");
-  const after = await good.evaluate((e) => ({ shadow: getComputedStyle(e).boxShadow, outline: getComputedStyle(e).outlineStyle }));
+  const after = await ring();
   if (after.shadow === before && after.outline === "none") throw new Error(`Suggested rating has no focus indicator: ${before}`);
   await page.keyboard.press("Escape");
 });
