@@ -619,7 +619,7 @@ function LibraryApp() {
     backToSourceNote.current = null;
     if (from && from.skill === skill) {
       setSkill(null);
-      open(from.source, undefined, true);
+      open(from.source, undefined, "link");
       setSide("note");
       return setNoting(true);
     }
@@ -938,8 +938,9 @@ function LibraryApp() {
   /** The source whose note a link to a skill left: that skill's Back opens it again, on its note (real-use round 13).
    *  Only that skill's: another one reached since has its own way back. */
   const backToSourceNote = useRef<{ source: string; skill: string } | null>(null);
-  const open = (id: string, at?: string, fromLink = false) => {
-    if (!fromLink) (backTo.current = []), (backToSourceNote.current = null), (searched.current = null);
+  const open = (id: string, at?: string, from?: "link" | "search") => {
+    if (from !== "link") (backTo.current = []), (backToSourceNote.current = null);
+    if (!from) searched.current = null;
     // A source he opens himself is never held back, the saved one included.
     setStartKnown(true);
     // As on the Mac: the same place asked for again is a new jump.
@@ -1009,7 +1010,7 @@ function LibraryApp() {
     if (t.kind === "item") {
       // From a skill's note, with no source open: the last search didn't lead here.
       if (!openId) searched.current = null;
-      open(t.id, t.highlight && `ann:${t.highlight}`, true);
+      open(t.id, t.highlight && `ann:${t.highlight}`, "link");
       if (from) backTo.current.push(from);
       if (note) (setSide("note"), setNoting(true));
     } else {
@@ -1028,7 +1029,7 @@ function LibraryApp() {
       setSearching(!!searched.current);
       return setOpenId(null);
     }
-    open(prev, undefined, true);
+    open(prev, undefined, "link");
     setSide("note");
     setNoting(true);
   };
@@ -1655,11 +1656,7 @@ function LibraryApp() {
           skill={null}
           onSkill={(id) => setSkill(id)}
           onSkillNote={(id) => setSkill(id)}
-          onOpen={(id, at) => {
-            const from = searched.current;
-            open(id, at);
-            searched.current = from;
-          }}
+          onOpen={(id, at) => open(id, at, "search")}
           left={searched}
           onLink={{
             follow: (url) => setFollowing(url),

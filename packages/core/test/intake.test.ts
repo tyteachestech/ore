@@ -1502,18 +1502,25 @@ describe("import coverage: web pages", () => {
   test("a link to one reference of a list, or to a box, lands on it, not on the heading over them", async () => {
     const b = await kites(`<h2>Knots</h2>${HAND}<p>Two knots hold (<a href="#ref-2">Lind 2002</a>; <a href="#box">MECIR Box 2.b</a>).</p><p><a id="box"></a>MECIR Box 2.b What a knot must do</p>${HAND}<h2>References</h2><p id="ref-1">Ames A. Bends. 1996.</p><p id="ref-2">Lind B, Ode T. Hitches in wind. 2002.</p>`);
     expect(b).toContain("([Lind 2002](#lind-b-ode-t-hitches-in-wind-2002); [MECIR Box 2.b](#mecir-box-2-b-what-a-knot-must-do))");
+    // A picture's link is no link to the words after it, nor "Example:" one to a later heading of that word.
+    const c = await kites(`<h2>Knots</h2>${HAND}<p>See <a href="#p1">the bend</a> and <a href="#e1">how</a>.</p><p id="p1"><img src="/bend.png" width="600" height="400" alt="A bend"></p>${HAND}<p id="e1">Example:</p>${HAND}<h2>Example</h2>${HAND}`);
+    expect(c).toContain("See [the bend](#knots) and [how](#knots).");
   });
 
   test("a lettered list keeps its letters, and a picture's label for screen readers is no line of text", async () => {
-    const b = await kites(`<p>Two cases follow:</p><ol type="A"><li>Calm air</li><li><p>A gust</p></li></ol><ol type="i" start="4"><li>Reel in</li></ol><div><div class="visually-hidden">Image</div><img src="/kite.png" width="600" height="400" alt="A kite"></div><table><tr><th>Knot</th><th>Holds</th></tr><tr><td>Bowline</td><td><i class="tick"></i><span class="visually-hidden">Yes</span></td></tr></table>`);
+    const b = await kites(`<p>Two cases follow:</p><ol type="A"><li>Calm air</li><li><p>A gust</p></li></ol><ol type="i" start="4"><li>Reel in</li></ol><p>Then more:</p><ol type="i" start="20"><li>Coil</li><li>Stow</li></ol><p>And last:</p><ol type="A" start="26"><li>Dry</li><li>Fold</li></ol><div><div class="visually-hidden">Image</div><img src="/kite.png" width="600" height="400" alt="A kite"></div><table><tr><th>Knot</th><th>Holds</th></tr><tr><td>Bowline</td><td><i class="tick"></i><span class="visually-hidden">Yes</span></td></tr></table>`);
     expect(b).toContain("- A. Calm air\n- B. A gust\n");
     expect(b).toContain("- iv. Reel in");
+    expect(b).toContain("- xx. Coil\n- xxi. Stow\n");
+    expect(b).toContain("- Z. Dry\n- AA. Fold\n");
     expect(b).not.toContain("Image");
     expect(b).toContain("| Bowline | Yes |");
   });
 
   test("a printed table in code keeps the spaces before its first line", async () => {
     expect(await kites(`<pre class="output"><code>      wind  pull\nMon      3     2\n</code></pre>`)).toContain("```\n      wind  pull\nMon      3     2\n```");
+    // An example set in with the page's own source has nothing of its own there: Python would refuse it.
+    expect(await kites(`<pre><code class="language-python">\n    def run():\n        return 1\n    print(run())\n</code></pre>`)).toContain("```python\ndef run():\n    return 1\nprint(run())\n```");
   });
 
   test("a lesson's answer under a button that shows it says it is the solution, apart from the question's list", async () => {
@@ -1721,6 +1728,9 @@ describe("import coverage: web pages", () => {
         <p class="rubric">Footnotes</p>${notes}</article></body></html>`, "https://example.org/water.html");
       expect(markdown).toContain("Hard water leaves a crust[^1] on the soil, and soft water[^2] does not.\n\nA barrel[^2] costs little.\n\n[^1]: Only of the tap.\n\n[^2]: Rain is softer.");
     }
+    // A note that opens with code has it under its mark, or the next note read as code.
+    const { markdown } = await htmlToDoc(`<html><head><title>Water</title></head><body><article><h1>Water</h1>${filler}<p>Hard water leaves a crust ${mark(1, "r1")} on the soil, and soft water ${mark(2, "r2")} does not.</p>${kinds[1]!.replace("<p>Only of the tap.</p>", "<div class=\"highlight\"><pre>def tap():\n    return 1\n</pre></div>")}</article></body></html>`, "https://example.org/water.html");
+    expect(markdown).toContain("[^1]:\n\n    ```\n    def tap():\n        return 1\n    ```\n\n[^2]: Rain is softer.");
   });
 
   test("a footnote mark left as page markup jumps to its note, or is plain text when the page sent no note", async () => {
@@ -2551,6 +2561,10 @@ describe("import coverage: files", () => {
     const doc = await pdfToDoc(drawn([first, ...[0, 1, 2, 3, 4, 5, 6, 7].map(page)], { Title: "Microsoft PowerPoint - Principles of Counting Boats.ppt", Author: "Mikako" }));
     expect([doc.author, ...doc.body.match(/(?<=^###? ).*$/gm)!]).toEqual(["Ada M. Marsh", "Principles of Counting Boats", ...names]);
     expect(doc.body).not.toMatch(/Boat Rec/);
+    // Under two problems of three on a page, the same small line is each problem's own.
+    const sum = (n: number, down: number, own = true): Drawn[] => [[15, `Problem ${n}`, { down }], [10, `Crew ${n} counted ${n * 7} boats over ${n + 2} days.`, { down: 20 }], [10, "What is its mean count for one day at the dock?"], ...(own ? [[8, "Round to two decimal places."] as Drawn] : [])];
+    const sums = await pdfToDoc(drawn([0, 3, 6, 9].map((n) => [...sum(n + 1, 0), ...sum(n + 2, 160), ...sum(n + 3, 160, false)])));
+    expect(sums.body.match(/Round to two decimal places/g)).toHaveLength(8);
     // One word that is no login is who wrote it, and a place under the title is no one.
     const by = async (Author: string, under = "Spring term") => (await pdfToDoc(drawn([[[28, "Principles of Counting Boats"], [13, under, { down: 24 }], ...dusk(4)]], { Title: "Microsoft Word - boats.doc", Author }))).author;
     expect([await by("王小明"), await by("UNICEF"), await by("tmassood")]).toEqual(["王小明", "UNICEF", undefined]);
@@ -4337,16 +4351,20 @@ describe("import coverage: EPUB", () => {
     const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
     const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
     files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$&</p><p>
-FOOD           | A  | B<br/>\n\n_______________|____|___<br/>\n\n<i>Leaves:</i>        |    |<br/>\n\n   Kale . . .  |    | +<br/>\n\n               | ++ |<br/>\n</p>
+FOOD           | A  | B<br/>\n\n_______________|____|___<br/>\n\n<i>Leaves:        |    |<br/></i>\n\n   Kale . . .  |    | +<br/>\n\n               | ++ |<br/>\n</p>
       <p>I. Paths<br/>\n<span style="margin-left: 1em;">1. Cut them.</span><br/>\n<span style="margin-left: 2em;">In March.</span><br/>\nII. Beds</p>
       <p>I waited . . . the bell<br/>\n          rang over the hill,<br/>\n          and then . . . nothing<br/>\n          but <i>the\n          wind</i>.</p>
       <p>Beet  |  2 | <a href="https://example.org/beet">seen</a><br/>\nKale  |  3 |<br/>\nLeek  |  1 |</p>
+      <p>Now try exercise <a id="r16a" href="#ex16a">16A</a>.</p><p><a id="ex16a" href="#r16a">16A</a> Edge a path of your own.</p>
       <p>Two tools:</p><ol type="a"><li>a spade</li><li>a rake</li></ol><p>`));
     const { body } = epubToDoc(zipSync(files));
     expect(body).toContain("```\nFOOD           | A  | B\n_______________|____|___\nLeaves:        |    |\n   Kale . . .  |    | +\n               | ++ |\n```");
     // A verse's dots and the file's own line ends are no columns, and a table with a link keeps the link.
     expect(body).toMatch(/I waited \. \. \. the bell {2}\nrang over the hill, {2}\nand then \. \. \. nothing {2}\nbut \*the wind\*\./);
     expect(body).toContain("[seen](https://example.org/beet)");
+    // An exercise that links back to the words that send him to it is no footnote.
+    expect(body).toContain("Now try exercise [16A](");
+    expect(body).toMatch(/16A\S* Edge a path of your own\./);
     expect(body).toContain("I. Paths  \n\u20031\\. Cut them.  \n\u2003\u2003In March.  \nII. Beds");
     expect(body).toMatch(/[-*]\s+a\. a spade\n[-*]\s+b\. a rake/);
   });

@@ -47,6 +47,8 @@ test("a part's lines leave out the toggle and callout markup the editor writes, 
 test("a part's lines hold a link's words, not its address", () => {
   const note = "## After the talk\n\n- Slides: [Why our deploys got boring](ore:item/01N4G9NQXF0RF0QNR0EJBAV8GM)\n- [Pauses](https://en.wikipedia.org/wiki/Pause_(speech)) work; `on[0](e)` is code\n";
   expect(noteParts(note)[0]!.lines).toEqual(["Slides: Why our deploys got boring", "Pauses work; `on[0](e)` is code"]);
+  // Two links of the same words stay two lines he can tell apart, and mark one of.
+  expect(noteParts("## Talks\n\n- [Demo](https://youtu.be/a1)\n- [Demo](https://youtu.be/b2)\n")[0]!.lines).toEqual(["[Demo](https://youtu.be/a1)", "[Demo](https://youtu.be/b2)"]);
 });
 
 test("a dig kept in the note is no part to recall: its heading is a date, and it was a recall itself (month rehearsal)", () => {

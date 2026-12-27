@@ -1066,12 +1066,7 @@ function looseWords(el: Element) {
   for (const n of Array.from(el.childNodes)) {
     const block = n.nodeType === 1 && ((n as Element).matches(BLOCKS) || (n as Element).querySelector(BLOCKS));
     if (block) p = undefined;
-    else if (p) p.append(n);
-    else if (n.textContent?.trim() || n.nodeType === 1) {
-      p = el.ownerDocument.createElement("p");
-      n.replaceWith(p);
-      p.append(n);
-    }
+    else if (p || n.textContent?.trim() || n.nodeType === 1) (p ??= el.insertBefore(el.ownerDocument.createElement("p"), n)).append(n);
   }
 }
 
@@ -1091,10 +1086,8 @@ function looseLists(doc: Document) {
     }
     for (const c of Array.from(list.children)) if (c.tagName === "P" && !c.textContent?.trim() && !c.children.length) c.remove();
     if (list.querySelector("li") || !list.textContent?.trim()) continue;
-    const box = doc.createElement("div");
-    box.append(...list.childNodes);
-    looseWords(box);
-    list.replaceWith(...box.childNodes);
+    looseWords(list);
+    list.replaceWith(...list.childNodes);
   }
 }
 
@@ -1304,7 +1297,9 @@ function holdPoints(doc: Document) {
   // Code's first line keeps its spaces too: a printed table's column names stood over the wrong columns.
   for (const pre of doc.querySelectorAll("pre")) {
     const first = pre.querySelector("code") ?? pre;
-    if (/^\n?[ \t]+\S/.test(first.textContent ?? "")) first.prepend(POINT);
+    // Not where every line is set in as far (the page's own indent): it goes from all of them.
+    const [top, ...rest] = (first.textContent ?? "").split("\n").filter((l) => l.trim()).map((l) => l.search(/\S/));
+    if (top && rest.some((n) => n < top)) first.prepend(POINT);
   }
 }
 const POINT = "\ufdd3";
@@ -2280,7 +2275,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const title = siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named) || url;
     const full = sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math))))));
     const over = nameOverTitle(full, title);
-    const text = titleOnce(over?.rest ?? full, title);
+    // A note that opens with code has it under its mark, set in as a note's own: the fence beside the mark closed on the next note.
+    const text = titleOnce(over?.rest ?? full, title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
     const drawn = drawnMath(boldHeads(text));
     const slugs = headingSlugs(drawn);
     const { body, ids } = lineLinks(placeLinks(drawn, (id) => {

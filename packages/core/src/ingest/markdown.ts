@@ -82,6 +82,8 @@ export function headingPlaces(page: Document, seen = new Map<string, number>()):
     if (!head || head === next) return head && { head, slug: slugs.get(head)! };
     const around = target.closest(LINE);
     const text = around && texts.includes(around) ? around : texts.find((b) => at.get(b)! >= t);
+    // A picture with no words: its caption, never the paragraph that happens to follow.
+    if (!target.textContent?.trim() && target.matches(":has(img, svg), img, svg") && !/^(?:fig|tab|image|diagram|photo|plate)/i.test(text?.textContent?.trim() ?? "")) return { head, slug: slugs.get(head)! };
     return { head, slug: slugs.get(head)!, line: text?.closest("table, pre, h1, h2, h3, h4, h5, h6") ? undefined : text };
   };
 }
@@ -125,11 +127,14 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
     if (own) named.set(Number(own[2]), headingSlug(own[1]!));
   }
   const starts = texts.map(lineStart);
+  const slugs = new Set(headingSlugs(body.replaceAll(MARK, "")));
   const name = (n: number) => {
     let i = marked.get(n) ?? -1;
     while (texts[i] && !/\p{L}{3}/u.test(texts[i]!)) i--;
     if (!texts[i]) return head(n);
     const id = headingSlug(texts[i]!.split(/\s+/).slice(0, 8).join(" "));
+    // A heading of the same words ("Example") is where that would lead.
+    if (slugs.has(id)) return head(n);
     // How many lines down to it start so.
     const want = lineStart(id);
     const nth = starts.slice(0, i + 1).filter((t) => t.startsWith(want)).length;
@@ -160,6 +165,8 @@ export function liveLinks(body: string, lines?: Set<string>): string {
   return placeLinks(body, (id) => (lines?.has(id) || lands(slugs, id) ? id : undefined));
 }
 
+const letters = (n: number): string => (n > 26 ? letters(Math.floor((n - 1) / 26)) : "") + String.fromCharCode(97 + ((n - 1) % 26));
+const roman = (n: number) => ([[100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]] as const).reduce((s, [v, r]) => { for (; n >= v; n -= v) s += r; return s; }, "");
 /** A list counted in letters or Roman numerals keeps them, as Markdown counts only in numbers: "Panel B" and "part (c)" in
  *  the text named nothing. */
 export function letteredLists(doc: Document) {
@@ -171,10 +178,10 @@ export function letteredLists(doc: Document) {
     ul.append(...list.childNodes);
     let n = Number(list.getAttribute("start")) || 1;
     for (const li of ul.querySelectorAll(":scope > li")) {
-      const said = /a/i.test(type) ? String.fromCharCode(96 + n) : "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split(" ")[n - 1];
+      const said = (/a/i.test(type) ? letters : roman)(n++);
       const first = li.firstElementChild;
       const at = first?.tagName === "P" && !first.previousSibling?.textContent?.trim() ? first : li;
-      if (said && n++ <= 26) at.prepend(`${/[AI]/.test(type) ? said.toUpperCase() : said}. `);
+      at.prepend(`${/[AI]/.test(type) ? said.toUpperCase() : said}. `);
     }
     list.replaceWith(ul);
   }

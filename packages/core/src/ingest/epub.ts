@@ -44,11 +44,11 @@ const BACK_TEXT = /^(?:go to note reference in text|back to (?:the )?(?:text|not
 /** Marks a note's link back to its mark, removed with the note's number; and a page its notes were taken from. */
 const BACK = "data-ore-back";
 const EMPTIED = "data-ore-notes-taken";
-/** A note mark's words: a number (one put in later is "16A") or one of the marks books use for a few notes. */
-const MARK = /^\[?(?:\d{1,3}[A-Z]?|[*†‡§])\]?$/;
-/** Or a letter or two, in brackets (Project Gutenberg's [A]) or raised, never a bare word's letter ("Part I", "a"):
+/** A note mark's words: a number or one of the marks books use for a few notes. */
+const MARK = /^\[?(?:\d{1,3}|[*†‡§])\]?$/;
+/** Or a letter or two, or a note put in later ("16A"), in brackets (Project Gutenberg's [A]) or raised, never a bare word's letter ("Part I", "exercise 16A"):
  *  the note must also link back to this very mark (F985). */
-const isMark = (a: Element, words = a.textContent?.trim() ?? "") => MARK.test(words) || /^\[[A-Za-z]{1,2}\]$/.test(words) || (/^[A-Za-z]{1,2}$/.test(words) && !!a.closest("sup"));
+const isMark = (a: Element, words = a.textContent?.trim() ?? "") => MARK.test(words) || /^\[(?:[A-Za-z]{1,2}|\d{1,3}[A-Z])\]$/.test(words) || (/^(?:[A-Za-z]{1,2}|\d{1,3}[A-Z])$/.test(words) && !!a.closest("sup"));
 
 /** The note a numbered link points at, when the book marks neither as a note (Calibre's and Kindle's conversions):
  *  the note links back to the mark, whose id sits on the link, on the <sup> or <span> around it, or on an empty
@@ -375,7 +375,9 @@ function typedLines(page: Document) {
   for (const p of Array.from(page.querySelectorAll("p"))) {
     if (p.querySelectorAll("br").length < 2 || p.querySelector("img, svg, math")) continue;
     // Where the file's own line ends is no column, nor is an ellipsis; one with a note's mark or a link keeps those instead.
-    const lines = Array.from(p.childNodes, (n) => (n.nodeName.toUpperCase() === "BR" ? "\u0001" : n.textContent!.replace(/(\S) *\n\s*(?=\S)/g, "$1 "))).join("").split("\u0001").map((l) => l.replace(/^\s*\n|\s+$/g, "")).filter(Boolean);
+    const words = p.cloneNode(true) as Element;
+    for (const br of Array.from(words.querySelectorAll("br"))) br.replaceWith("\u0001");
+    const lines = words.textContent!.replace(/(\S) *\n\s*(?=\S)/g, (all, end: string) => (end === "\u0001" ? all : `${end} `)).split("\u0001").map((l) => l.replace(/^\s*\n|\s+$/g, "")).filter(Boolean);
     const typed = lines.filter((l) => /\|| {3,}\S|(?:\. ){4}/.test(l.trim())).length;
     if (typed > 1 && typed * 3 > lines.length && !p.querySelector("a[href]")) {
       const pre = page.createElement("pre");

@@ -458,9 +458,9 @@ function dropRunning(pages: Line[][], body: number, typical: number, deck = fals
     const counted = words.replace(/^\d{1,4}(?= (?!\p{Ll})\p{L})/u, from).replace(/(?<!\b(?:answers?|solutions?|figure|table|exercise|example|problem|question)\b.*)(?<= .*\p{L} )\d{1,4}$/iu, from);
     return [...new Set([words, counted])].map((w) => `${w.replace(/(?![-−](?<!\S.)\d)[^\p{L}\d#]/gu, " ").replace(/ +/g, " ").trim().replace(/^(.+?)(?: \1)+$/, "$1")}|${Math.round(l.y)}`);
   };
-  // Slides printed two to a page have a foot each: the same small words twice on a page, over the next slide's title or
-  // the page's number.
-  const twice = count(pages.flatMap((p) => [...new Set(p.filter((l) => l.size && l.size <= body * 0.85 && p.some((o) => l.y - o.y > body * 10 && o.size === l.size && same(o) === same(l))).map(same))]));
+  // Slides printed two to a page have a foot each: the same small words twice on a page, set to the right, over the
+  // next slide's title or the page's number. At the left it is a problem's own line ("Round to two decimal places.").
+  const twice = count(pages.flatMap((p) => [...new Set(p.filter((l) => l.size && l.size <= body * 0.85 && l.x > Math.min(...p.map((o) => o.x)) + body * 8 && p.some((o) => l.y - o.y > body * 10 && o.size === l.size && same(o) === same(l))).map(same))]));
   const slideFoot = (p: Line[], l: Line) => {
     const next = (twice.get(same(l)) ?? 0) >= 3 ? p.reduce<Line | undefined>((a, o) => (o.y < l.y - 1 && (!a || o.y > a.y) ? o : a), undefined) : undefined;
     return !!next && (next.size >= body * 1.15 || number.test(plain(next.text)));

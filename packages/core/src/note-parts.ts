@@ -47,9 +47,10 @@ export function noteParts(text: string): NotePart[] {
   heads.forEach((h, k) => void (DIG.test(h.heading) && prose.fill("", h.i + 1, endOf(k))));
   return heads.map((h, k) => {
     const end = endOf(k);
-    const lines = prose
-      .slice(h.i + 1, end)
-      .map((l) => (/^#{1,6} /.test(l) ? "" : words(l.replace(/^\s*(?:[-*+]|\d+[.)]|>)\s+(?:\[[ xX]\]\s+)?/, "").trim())))
+    const raw = prose.slice(h.i + 1, end).map((l) => (/^#{1,6} /.test(l) ? "" : l.replace(/^\s*(?:[-*+]|\d+[.)]|>)\s+(?:\[[ xX]\]\s+)?/, "").trim()));
+    const said = raw.map(words);
+    // Two links of the same words ("Demo") keep their addresses: a line he marks as left out is found by what it says.
+    const lines = said.map((l, i) => (l && raw[i]!.includes("](") && said.some((o, j) => o === l && raw[j] !== raw[i]) ? raw[i]! : l))
       .filter((l) => /\w/.test(l) && !/^(\|[-:| ]+\||<!--)/.test(l));
     return { heading: h.heading, depth: h.depth, lines };
   });
