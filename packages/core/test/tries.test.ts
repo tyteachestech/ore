@@ -259,18 +259,6 @@ test("a plan edit compares only the lines it changes after taking the write lock
   expect(listTries(lib)[0]?.when).toBeUndefined();
 });
 
-test("a rehearsal can only replace the open plan it actually showed, even after an offline edit", async () => {
-  const lib = await tempLibrary();
-  const { tried } = await addTry(lib, { skill: "learning", plan: "Sketch a diagram" });
-  const original = `${tried.rev}/${tried.ts}`;
-  const { tried: saved } = await planTry(lib, tried.id, { when: "Monday", ifVersion: original });
-  await expect(planTry(lib, tried.id, { when: "Tuesday", ifVersion: original })).rejects.toThrow(/changed/);
-  expect(listTries(lib)[0]?.when).toBe("Monday");
-  await markTried(lib, saved.id, { reflection: "The drawing helped." });
-  await expect(planTry(lib, saved.id, { plan: "New", ifVersion: `${saved.rev}/${saved.ts}` })).rejects.toThrow(/changed/);
-  expect(listTries(lib)[0]?.note).toBe("Sketch a diagram");
-});
-
 test("Trying now links a shared plan to a visible skill and a typed plan directly to its Forge", async () => {
   const lib = await tempLibrary();
   const src = await addText(lib, ARTICLE, { skills: ["ai", "teaching"] });

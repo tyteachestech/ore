@@ -1787,17 +1787,17 @@ describe("the mole's line on a use of a try (D324)", () => {
     expect(findAnnotation(lib, a.id).annotation.line).toBeUndefined();
   });
 
-  test("a try whose plan he wrote as the highlight's note reaches the mole and the exercise writer with it", async () => {
+  for (const [plan, said] of [[undefined, "Ask Sam about it"], ["On Friday", "On Friday · Ask Sam about it"]] as const) test(`a try whose plan he wrote as the highlight's note reaches the mole and the exercise writer with it${plan ? ", after a plan that only says when" : ""}`, async () => {
     const lib = await tempLibrary();
     const src = await addText(lib, TEXT, { skills: ["storytelling"] });
     const item = findItem(lib, src.meta.id);
-    const a = reviseAnnotation(item, addHighlight(item, { exact: "Open on the moment of change", intent: "apply" }), { marks: ["apply"], note: "Ask Sam about it" });
+    const a = reviseAnnotation(item, addHighlight(item, { exact: "Open on the moment of change", intent: "apply" }), { marks: ["apply"], note: "Ask Sam about it", plan });
     await markTried(lib, a.id, { reflection: "He liked it." });
     fakeClaude([{ line: "Good." }, { nothing: true }]);
     await tryLine(lib, a.id);
     await enrichItem(lib, src.meta.id).catch(() => {});
-    expect(inputOf(0)).toContain(`"plan": "Ask Sam about it"`);
-    expect(inputOf(1)).toContain(`"note": "Ask Sam about it"`);
+    expect(inputOf(0)).toContain(`"plan": "${said}"`);
+    expect(inputOf(1)).toContain(`"note": "${said}"`);
   });
 
   test("a use written again while the mole was thinking keeps no line for the old words", async () => {

@@ -102,7 +102,7 @@ function Question({ t, notify, pass }: { t: Try; notify: Notify; pass: () => voi
         <span><TryLine t={t} /></span>
       </h1>
       {t.when && <p className="checkin-when">{t.when}</p>}
-      {!t.note && planOf(t) && <p className="checkin-when">“<Formulas text={passageText(t.exact, true)} />”</p>}
+      {!t.point && planOf(t) && <p className="checkin-when">“<Formulas text={passageText(t.exact, true)} />”</p>}
       <Did t={t} skip="Not yet" onSave={save} onClose={pass} />
     </div>
   );

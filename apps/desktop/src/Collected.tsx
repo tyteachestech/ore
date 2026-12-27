@@ -1,4 +1,4 @@
-import { hasMark, markText } from "../../../packages/core/src/marks";
+import { hasMark, markText, triedText } from "../../../packages/core/src/marks";
 import { keepKeysIn } from "./keys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Hint } from "./Hint";
@@ -270,9 +270,10 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     </h3>
   );
   const row = (i: "keep" | "card" | "apply") => (a: Annotation) => {
-    const text = i === "apply" ? markText(a, "apply") : a.point ? markText(a, "keep") : "";
-    // A highlight, Key point or not, is its passage, with what he wrote on it under it (D64).
-    const note = i !== "apply" && !text ? markText(a, "keep").trim() : "";
+    const words = i === "apply" ? triedText(a) : markText(a, "keep").trim();
+    const text = a.point ? words : "";
+    // A highlight, whatever its marks, is its passage, with what he wrote on it under it (D64).
+    const note = text ? "" : words;
     const t = timeOf?.(a);
     const Glyph = ICON[i];
     return (

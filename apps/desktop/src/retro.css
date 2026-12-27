@@ -342,7 +342,7 @@
 .try-passage { border-left: 0; margin-left: 0; padding: 6px 8px; border-radius: 8px; }
 .try-passage .exact { font: 15px/1.55 var(--font-serif); color: color-mix(in srgb, var(--text-read) 45%, var(--text)); }
 .try-round { border-left: 0; margin-left: 0; padding: 4px 0; font-family: var(--font-read); }
-.try-card { padding-left: 8px; }
+.try-card { margin-inline: -8px; padding-inline: 8px; }
 .found { border-left: 0; padding-left: 0; gap: 12px; }
 .quiz-yours { border-left: 0; padding-left: 0; font-family: var(--font-read); color: var(--text-read); }
 

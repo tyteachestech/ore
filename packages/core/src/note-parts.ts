@@ -19,7 +19,7 @@ export function proseLines(text: string): string[] {
 }
 
 /** One part of a skill note: a heading and the lines under it, up to the next heading of its level or above.
- *  A part's lines are the ones with words in them, list marks and quote marks taken off, so a line is an idea to recall. */
+ *  A part's lines are the ones with words in them, list marks and quote marks taken off, a paragraph as its sentences, so a line is an idea to recall. */
 export interface NotePart {
   heading: string;
   depth: number;
@@ -36,6 +36,15 @@ function words(l: string): string {
   return l.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[((?:[^\]\\]|\\.)*)\]\((?:ore|https?):(?:[^()]|\([^()]*\))*\)/g, "$1").trim();
 }
 
+/** Text that ends in an abbreviation, whose full stop ends no sentence: an initial or a run of them (J. R., U.S.), or a
+ *  title, a reference or a month before a name or a number. "etc." is left out, as it often ends a sentence. */
+export const ABBREV = /(?:^|[\s(\[“"'])(?:\p{Lu}|(?:\p{L}\.)+\p{L}|Mr|Mrs|Ms|Mx|Dr|Prof|Sr|Jr|St|Mt|Gen|Gov|Col|Capt|Lt|Sgt|Rev|Hon|Pres|Sen|Rep|No|Nos|Vol|Fig|Figs|Eq|Ch|Sec|pp?|vs|al|Inc|Ltd|Co|Corp|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.\s*$/u;
+
+/** A line's sentences: in prose each is an idea of its own, where a whole paragraph counted as recalled for its first
+ *  one. One goes on after an abbreviation, and before a lowercase word. */
+const sentences = (l: string): string[] =>
+  l.split(/(?<=[.!?][)\]"'”’*_]*)\s+(?!\p{Ll})/u).reduce<string[]>((out, s) => (ABBREV.test(out.at(-1) ?? "") ? [...out.slice(0, -1), `${out.at(-1)} ${s}`] : [...out, s]), []);
+
 /** A dig kept in the note (D325; "Goal try" before it). A recall itself, under a date, which is no cue for another. */
 export const DIG = /^(?:Goal try|Dig), (\d{4}-\d{2}-\d{2})$/;
 
@@ -50,7 +59,7 @@ export function noteParts(text: string): NotePart[] {
     const raw = prose.slice(h.i + 1, end).map((l) => (/^#{1,6} /.test(l) ? "" : l.replace(/^\s*(?:[-*+]|\d+[.)]|>)\s+(?:\[[ xX]\]\s+)?/, "").trim()));
     const said = raw.map(words);
     // Two links of the same words ("Demo") keep their addresses: a line he marks as left out is found by what it says.
-    const lines = said.map((l, i) => (l && raw[i]!.includes("](") && said.some((o, j) => o === l && raw[j] !== raw[i]) ? raw[i]! : l))
+    const lines = said.flatMap((l, i) => (l && raw[i]!.includes("](") && said.some((o, j) => o === l && raw[j] !== raw[i]) ? raw[i]! : l.startsWith("|") ? l : sentences(l)))
       .filter((l) => /\w/.test(l) && !/^(\|[-:| ]+\||<!--)/.test(l));
     return { heading: h.heading, depth: h.depth, lines };
   });
