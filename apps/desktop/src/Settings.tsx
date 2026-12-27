@@ -507,7 +507,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                     </Hint>
                   )}
                   <button className="settings-btn" disabled={!data} onClick={() => data && openPath(data.library).catch((e) => notify(errorText(e), "error"))}>
-                    Show in Finder
+                    Reveal in Finder
                   </button>
                 </Row>
               </Group>
