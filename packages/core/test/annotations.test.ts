@@ -176,6 +176,19 @@ describe("questions (D47)", () => {
     expect(read[1]).toEqual(mid);
   });
 
+  test("an answered question deleted and brought back is still answered; one taken off a passage leaves its highlight", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: TEXT });
+    let q = addHighlight(item, { exact: "practice strengthens", intent: "question" });
+    for (const status of ["done", "deleted", "open"] as const) q = reviseAnnotation(item, q, { status });
+    expect(q).toMatchObject({ intent: "question", status: "done" });
+    const taken = reviseAnnotation(item, addHighlight(item, { exact: "than restudy", intent: "question" }), { status: "deleted" }, "question");
+    expect(taken).toMatchObject({ intent: "keep", marks: [], status: "open" });
+    // Typed on its own, the question is all there is: it goes whole.
+    const { item: own, annotation } = await addSnippet(lib, { text: "Why does spacing work?", intent: "question" });
+    expect(reviseAnnotation(own, annotation, { status: "deleted" }, "question").status).toBe("deleted");
+  });
+
   test("a highlight is never written into another source's file, nor into a copy of its source's folder", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: TEXT });
@@ -205,6 +218,10 @@ describe("questions (D47)", () => {
     expect(anchorAnnotations(fresh).find((a) => a.id === h.id)?.anchor?.method).toBe("position");
     expect(highlightMove(fresh, moved, moved.exact, moved.start)).toBeUndefined(); // no change, no rev
     expect(() => highlightMove(fresh, moved, "not in the text")).toThrow(/text not found/);
+    // Only its end moved, then only its start.
+    const shorter = reviseAnnotation(fresh, moved, highlightMove(fresh, moved, "practice strengthens memory", moved.start)!);
+    expect(shorter).toMatchObject({ start: moved.start, exact: "practice strengthens memory" });
+    expect(highlightMove(fresh, shorter, "Retrieval practice strengthens memory", h.start)).toMatchObject({ start: h.start, end: shorter.end });
   });
 
   test("each device appends to its own highlight log; the latest rev wins across them", async () => {
