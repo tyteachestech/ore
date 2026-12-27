@@ -266,6 +266,9 @@ journey("a lesson's transcript in its own box: it opens where he left it, its fo
     await player("infoDelivery", { currentTime: 300, playerState: 1 });
     await until("Play follows the speaker", async () => /Sentence (2[7-9]|3[01]),/.test(await at())).catch(async () => { throw new Error(`playing Sentence 31, the box shows ${await at()}`); });
     await player("infoDelivery", { currentTime: 301, playerState: 2 });
+    // Come to rest there first: the box still gliding to the line takes back the scroll below (F2963).
+    let seen = -1;
+    await until("the box rests on the spoken line", async () => { const was = seen; await page.waitForTimeout(100); seen = await box.evaluate((el) => el.scrollTop); return seen === was; });
     // The box moved on by the speaker, not by him: the page still opens where he left it.
     await box.evaluate((el) => { el.scrollTop += 900; });
     // He scrolls past the words said: the way back up to them stands whole, on one line at the box's foot, on the iPhone's

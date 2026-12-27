@@ -1,4 +1,5 @@
 import { change, type Change } from "./change";
+import { sendPlaces, takePlaces } from "./places";
 import { sourceKeys, sourcesOf, store as windowStore, type Store } from "./store";
 import type { Item, SourceList, ore } from "./ore";
 import { errorText, type Notify } from "./util";
@@ -153,6 +154,7 @@ export function sourceLists(io: Lists) {
       if ((missed = !read.lands())) return;
       opening = "current";
       previewRead = undefined;
+      if ("places" in rows) takePlaces(rows.places), void sendPlaces();
       show(rows.items, ids);
       watchFiling(rows.items, ids ?? filing.keys());
       // A targeted read knows nothing about the other files that failed.

@@ -28,7 +28,7 @@ pub fn for_command(home: &Path, args: &[String], login: impl FnOnce() -> &'stati
     let name = args.first().map(String::as_str).unwrap_or_default();
     let sub = args.get(1).map(String::as_str);
     let local = matches!(name, "ls" | "today" | "skills" | "show" | "due" | "stats" | "questions" | "tries" | "backlinks"
-        | "search" | "excerpt" | "review" | "session" | "opened" | "notes" | "cards")
+        | "search" | "excerpt" | "review" | "session" | "opened" | "place" | "notes" | "cards")
         || name == "card" && sub == Some("show")
         || name == "feed" && matches!(sub, None | Some("--cached"))
         || name == "sync" && sub == Some("status");

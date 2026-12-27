@@ -423,10 +423,10 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     const fresh = Array.from({ length: 8 }, (_, i) => draft(just.meta.id, `Just read ${i}?`, { from: "prequestion", prequestion: i + 1 }));
     const tomorrow = new Date(now.getTime() + 864e5);
     const q = dueQueue(lib, tomorrow).map((e) => e.question);
-    // Ten new a day: five from what he just finished, then his own older work.
-    expect(q).toHaveLength(10);
-    expect(q.slice(0, 5)).toEqual(fresh.slice(0, 5).map((c) => c.question));
-    expect(q.slice(5)).toEqual(backlog.slice(0, 5).map((c) => c.question));
+    // Ten new a day: five from what he just finished, his own older work for the rest. All one topic, so after three
+    // from a source the other has a turn (D469).
+    const [f, b] = [fresh, backlog].map((cs) => cs.slice(0, 5).map((c) => c.question)) as [string[], string[]];
+    expect(q).toEqual([...f.slice(0, 3), b[0]!, f[3]!, f[4]!, ...b.slice(1, 4), b[4]!]);
     // A week on, the source is no longer fresh: his own work comes first again (D176).
     const later = new Date(now.getTime() + 9 * 864e5);
     expect(dueQueue(lib, later).map((e) => e.question).slice(0, 10)).toEqual(backlog.slice(0, 10).map((c) => c.question));

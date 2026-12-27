@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "../src/queue.ts";
+import { addNew, orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "../src/queue.ts";
 
 let n = 0;
 function e(over: Partial<QueueEntry>): QueueEntry {
@@ -100,6 +100,26 @@ describe("due queue ordering", () => {
     const draft = e({ id: "draft", state: "draft", due: null, retrievability: 0 });
     const relearn = e({ id: "relearn", retrievability: 0, relearn: true });
     expect(ids(placeRetries([draft], [relearn], [{ card: "relearn" }, { card: "x" }, { card: "y" }, { card: "z" }]))).toEqual(["relearn", "draft"]);
+  });
+});
+
+describe("new exercises that share one topic (D469)", () => {
+  const draft = (id: string, item: string, topic = "delivery") => e({ id, item, topics: [topic], state: "draft", due: null, retrievability: 0 });
+  const served = (left: QueueEntry[]) => {
+    const out: QueueEntry[] = [];
+    while (left.length) addNew(out, left);
+    return ids(out);
+  };
+  test("three from one source, then another's; with one source left it runs on", () => {
+    const post = [1, 2, 3, 4, 5].map((i) => draft(`post${i}`, "POST")), book = [1, 2].map((i) => draft(`book${i}`, "BOOK"));
+    expect(served([...post, ...book])).toEqual(["post1", "post2", "post3", "book1", "post4", "post5", "book2"]);
+    expect(served(post.slice())).toEqual(ids(post));
+  });
+  test("another topic still comes first, and a source whose exercises change topic isn't cut short", () => {
+    const a = [1, 2, 3, 4].map((i) => draft(`a${i}`, "A")), other = draft("b1", "B", "slides"), same = draft("c1", "C");
+    expect(served([...a, same, other]).slice(0, 4)).toEqual(["a1", "a2", "a3", "b1"]);
+    const mixed = [draft("m1", "M", "x"), draft("m2", "M", "y"), draft("m3", "M", "x"), draft("m4", "M", "y")];
+    expect(served([...mixed, draft("n1", "N", "x")]).slice(0, 4)).toEqual(["m1", "m2", "m3", "m4"]);
   });
 });
 

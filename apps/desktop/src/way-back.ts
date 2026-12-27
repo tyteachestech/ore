@@ -29,6 +29,8 @@ export function wayBack(screen: () => number) {
   let look = false;
   /** What he jumped to: where the page stood when he first moved on from it. */
   let looked: number | null = null;
+  /** The page has told of the jump's own scroll: on a busy one that comes late, and is no move of his. */
+  let landed = true;
   let last = 0;
   let lastAt = -Infinity;
   /** The move under way: where it began, and whether it is a trip. */
@@ -57,6 +59,7 @@ export function wayBack(screen: () => number) {
       if (from === null) from = top;
       look = toLook;
       looked = null;
+      landed = false;
       last = landing = top;
       lastAt = now;
       move = { start: top, far: true };
@@ -79,7 +82,8 @@ export function wayBack(screen: () => number) {
     },
     /** The page scrolled to `top`. */
     scroll(top: number, now: number) {
-      if (now - lastAt > GAP_MS) (looked ??= last), (move = { start: last, far: false }), (trail = []);
+      if (now - lastAt > GAP_MS) (looked ??= landed ? last : null), (move = { start: last, far: false }), (trail = []);
+      landed = true;
       if (!move.far) {
         if (!trail.length) trail = [[now, last]];
         while (trail.length > 1 && now - trail[0]![0] > FAST_MS) trail.shift();

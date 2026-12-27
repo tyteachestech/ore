@@ -41,6 +41,7 @@ import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
+import { keepSpot, PLACE_CAME, sendPlaces, standAt, takeRefused, type Place } from "./places";
 import { bigger, keepPlace, placeAt, placeHeld, placeIn, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
@@ -75,7 +76,7 @@ import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from ".
 import { clock, MAX_RATE, MIN_RATE, Speed, useAudio, useYouTube, VideoPlayer, type Parts, type Player } from "./Video";
 import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
-import { errorText, focusQuietly, inQuotes, kept, load, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
+import { errorText, focusQuietly, inQuotes, kept, load, onLeave, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
 import { marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
@@ -657,7 +658,7 @@ type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElem
 /** The document body, rendered in slices so a 100k-word book stays responsive while it mounts. With a
  *  video card, the transcript before VIDEO_END goes in the card and the page's text follows it. */
 /** `place`: where he left this text (`placeAt`); `onPlaced` once the page is there, before the rest is drawn. */
-const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place: left, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: (hold: () => void) => void; onDrawn?: (el: HTMLElement) => void }) {
+const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place: left, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: (hold: () => void, scroll: HTMLElement, doc: HTMLElement) => void; onDrawn?: (el: HTMLElement) => void }) {
   // A book's front matter (its title page, copyright, contents) folds under one row, shut, so it opens on its text;
   // the publisher's last pages (also by, about the author) fold the same way under the text.
   // Drawing another slice must not scan the entire book again for the two fold markers.
@@ -709,7 +710,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     const doc = ref.current;
     if (!place || slabOfPlace(place) === null || !scroll || !doc || !toPlace(scroll, doc, place)) return;
     const { hold, stop } = heldUntilMoved(scroll, doc, () => toPlace(scroll, doc, place));
-    onPlaced?.(hold);
+    onPlaced?.(hold, scroll, doc);
     return stop;
   }, []);
   useEffect(() => {
@@ -1580,7 +1581,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const holdPlaced = useRef(() => {});
   const stopHold = useRef(() => {});
   useEffect(() => () => stopHold.current(), []);
-  const onPlaced = useCallback((hold: () => void) => void ((placed.current = placeKey), (holdPlaced.current = hold)), [placeKey]);
+  const onPlaced = useCallback((hold: () => void, scroll: HTMLElement, doc: HTMLElement) => {
+    placed.current = placeKey;
+    holdPlaced.current = hold;
+    stand(scroll, doc); // `scrollRef` is not set yet
+  }, [placeKey]);
+  /** To the passage; `y` down the page (1: a place from his other device, so its share of this page) when the text has none such. */
+  const goTo = (el: HTMLElement, text: HTMLElement | null, place: string | null | undefined, y: number, pos: number) => {
+    if (!(text && place && toPlace(el, text, place))) el.scrollTop = y > 1 ? y : pos * (el.scrollHeight - el.clientHeight);
+  };
+  const stand = (el: HTMLElement, text: HTMLElement | null) => standAt(p.id, el.scrollTop, text && placeAt(el, text));
   const onReady = useCallback((el: HTMLElement) => {
     docEl.current = el;
     idx.current = indexText(el);
@@ -1663,7 +1673,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const jumps = !!p.jumpTo && !(body !== undefined && citedRange(body, p.jumpTo) === null);
     // Not again when the page went there as it opened: he may have read on since.
     // Nor when he has moved while a long text was being drawn (a scroll, a jump): he is where he means to be.
-    if (y > 0 && placed.current !== placeKey && scrollRef.current.scrollTop < 1 && !(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
+    if (y > 0 && placed.current !== placeKey && scrollRef.current.scrollTop < 1) {
+      goTo(scrollRef.current, docEl.current, load(placeKey), y, Number(load(`ore.pos.${p.id}`)));
+      stand(scrollRef.current, docEl.current);
+    }
     // Opened on a passage (a search result, an exercise's quote): his own place is where the chip goes back to.
     way.current = wayBack(() => scrollRef.current?.clientHeight ?? 0);
     way.current.put(scrollRef.current.scrollTop, performance.now());
@@ -3431,21 +3444,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     savePlace.current = () => {
       scrollTimer.current = 0;
       const el = scrollRef.current;
-      if (!el || way.current.looking || earlyFrom.current?.look) return;
+      if (!el || way.current.looking || earlyFrom.current?.look || shelved()) return;
       // A long text still being drawn behind what he reads: his place is kept all the same, where it can be told
       // without the text above it (a block counted within its slab).
       const text = docEl.current ?? el.querySelector<HTMLElement>("article.doc");
       const place = text && placeAt(el, text);
-      if (!ready && slabOfPlace(place) === null) return;
-      save(scrollKey, String(Math.round(el.scrollTop)));
-      if (place) save(placeKey, place);
-      if (!ready) return;
+      if (!docEl.current && slabOfPlace(place) === null) return;
+      if (!docEl.current) return keepSpot(p.id, { scroll: el.scrollTop, place, pos: null });
       // How far down he is, for Continue reading on Home (D58). A transcript in its own box counts at its whole length:
       // as far as he has scrolled it, or all of it once it is above him.
       const box = followBox();
       const more = box ? box.scrollHeight - box.clientHeight : 0;
       const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
-      save(`ore.pos.${p.id}`, ((el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more)).toFixed(3));
+      keepSpot(p.id, { scroll: el.scrollTop, place, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
       noteReached();
     };
     scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
@@ -3453,23 +3464,44 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // He left inside that wait (a jump, then straight out): the place is saved as he goes, while the text is
   // still on the page, or he comes back to the place before it.
   useLayoutEffect(() => () => {
-    if (!scrollTimer.current) return;
-    clearTimeout(scrollTimer.current);
-    savePlace.current();
+    if (scrollTimer.current) clearTimeout(scrollTimer.current), savePlace.current();
+    sendPlaces();
   }, [p.id]);
   // The app itself going away inside that wait (a quit, a reload, the iPhone app put away) runs no cleanup: the
   // place is saved as the page hides, or a jump made a moment before is forgotten (real-use round 11).
   useEffect(() => {
     const flush = () => {
-      if (!scrollTimer.current) return;
-      clearTimeout(scrollTimer.current);
-      savePlace.current();
+      if (scrollTimer.current) clearTimeout(scrollTimer.current), savePlace.current();
+      return sendPlaces();
     };
-    const hidden = () => document.visibilityState === "hidden" && flush();
-    addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", hidden);
-    return () => (removeEventListener("pagehide", flush), document.removeEventListener("visibilitychange", hidden));
+    // The Mac's window left for the iPhone: the place goes before he picks it up.
+    addEventListener("blur", flush);
+    const off = onLeave(flush);
+    return () => (off(), removeEventListener("blur", flush));
   }, []);
+  // He read on in this source on his other device while it stood open here: the page goes there, with the way back
+  // offered. Not while he does something with what is on it now, or came for a passage: then as he leaves the source.
+  const busy = useRef((): boolean => false);
+  busy.current = () => !!scrollTimer.current || way.current.looking || find.open || shelved() || !!popup || !getSelection()?.isCollapsed ||
+    player.playing || !!listen?.playing || !!document.activeElement?.closest("input, textarea, [contenteditable=true]");
+  useEffect(() => {
+    const came = (e: Event) => {
+      const at = (e as CustomEvent<Place>).detail;
+      if (at.id !== p.id) return;
+      const el = scrollRef.current, text = docEl.current;
+      if (!el || !text || busy.current()) return e.preventDefault();
+      way.current.take(el.scrollTop, performance.now()); // back to here, not to where an earlier trip began
+      markPlace();
+      goTo(el, text, at.place, 1, at.pos);
+      stand(el, text);
+    };
+    addEventListener(PLACE_CAME, came);
+    return () => (removeEventListener(PLACE_CAME, came), takeRefused(p.id));
+  }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The text is whole: where he has moved to meanwhile counts now, then a place that came meanwhile.
+  useEffect(() => {
+    if (ready) savePlace.current(), takeRefused(p.id);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A press anywhere off the popup closes it and keeps the highlight (Notion, Readwise Reader): in the
   // margins beside the text and around the page too, not only on the page (whose press closes it below).

@@ -27,6 +27,7 @@ import {
   enrichLogs, listCards, markEnrichSkipped, needsExercises, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
   addCourse, type CourseAdded, courseLessons, isCourseUrl, isPlaylistUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
+  readPlaces, savePlace, type Place,
   appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, libraryRoot, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
   type AnchoredAnnotation, type Annotation, type AnnotationPatch, type PlanInput,
 } from "@ore/core";
@@ -166,7 +167,8 @@ const listedJson = (lib: Library, logs: ReturnType<typeof enrichLogs>, row: Sour
   ...(row.unavailable && { unavailable: row.unavailable }),
 });
 export type ListedSource = ReturnType<typeof listedJson>;
-const sourceList = (items: ListedSource[], unavailable: string[]) => ({ items, unavailable });
+/** `places`: where he stopped in each source, on whichever device he read it last (places.ts); the app keeps its own copy. */
+const sourceList = (items: ListedSource[], unavailable: string[], places: Place[] = []) => ({ items, unavailable, places });
 export type SourceList = ReturnType<typeof sourceList>;
 
 /** `ore show`: one source with its text and highlights, as the reader opens it. */
@@ -366,7 +368,7 @@ export const itemCommands: Record<string, Command> = {
         : f.archived ? "No archived sources." : f.ids !== undefined || status || f.skill || f.topic ? "No sources match."
           : listed.length ? "No sources outside the archive. `ore ls --archived` lists them."
           : "No sources yet. Add one with `ore add <url|path>`.";
-      return { data: f.all ? sourceList(items, unavailable) : items, text: f.all && unavailable.length ? [text, ...unavailable].join("\n") : text };
+      return { data: f.all ? sourceList(items, unavailable, f.cached ? [] : readPlaces(lib)) : items, text: f.all && unavailable.length ? [text, ...unavailable].join("\n") : text };
     },
   },
 
@@ -780,6 +782,20 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       const meta = await markOpened(lib, findItem(lib, need(ref, "<item>")).meta.id);
       return { data: meta, text: `${meta.title}: opened` };
+    },
+  },
+
+  place: {
+    usage: '<item id> --pos <0 to 1> --moved <time> [--at "<passage>"] [--stopped <offset>] [--read <offset>]   where he stopped in it on this device, so his other one opens it there (the app\'s; `ore ls --all` gives the latest of each)',
+    options: { pos: { type: "string" }, moved: { type: "string" }, at: { type: "string" }, stopped: { type: "string" }, read: { type: "string" } },
+    async run([ref], f) {
+      const id = need(ref, "<item id>"), pos = Number(f.pos), moved = Date.parse(str(f.moved) ?? "");
+      if (!(pos >= 0)) throw new Error("--pos takes a number from 0 to 1");
+      if (Number.isNaN(moved)) throw new Error("--moved takes a time (ISO 8601)");
+      const at = str(f.at), stopped = f.stopped === undefined ? 0 : int(f.stopped, "stopped"), read = f.read === undefined ? 0 : int(f.read, "read");
+      const saved: Place = { id, at: new Date(moved).toISOString(), pos: Math.min(1, pos), ...(at && { place: at }), ...(stopped && { stopped }), ...(read && { read }) };
+      await savePlace(openLibrary(), saved);
+      return { data: saved, text: `${id}: ${Math.round(saved.pos * 100)}%` };
     },
   },
 

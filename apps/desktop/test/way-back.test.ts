@@ -231,6 +231,20 @@ test("a highlight made after he scrolls on from what he looked up makes that his
   expect(s.w.from).toBe(1200);
 });
 
+test("a highlight on what he looked up is still that when a busy page tells of the jump's scroll late", () => {
+  const s = reader();
+  s.read(1200);
+  s.w.jump(1200, 1e6, true);
+  s.w.scroll(9000, 1e6 + 400);
+  s.w.marked(9000);
+  expect(s.w.looking).toBe(true);
+  // Read on from there, it is his place as before.
+  s.w.scroll(9300, 1e6 + 2000);
+  s.w.scroll(10500, 1e6 + 4000);
+  s.w.marked(10500);
+  expect(s.w.looking).toBe(false);
+});
+
 test("a highlight on what he looked up is still that after the page reflowed under it", () => {
   const s = reader();
   s.read(1200);

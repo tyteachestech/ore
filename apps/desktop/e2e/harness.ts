@@ -100,9 +100,11 @@ async function app(): Promise<() => void> {
  *  `worst…` or `…-worst` start from the realistic worst case (seed-worst.ts), as `/break-ui` found it. */
 const seedOf = (file: string) => (process.env.ORE_E2E_SEED === "intl" || /(^|-)intl$/.test(file) ? "seed-intl.ts" : /(^|-)worst(-|$)/.test(file) ? "seed-worst.ts" : "seed.ts");
 
+/** The library this run made for the file under way, the only one it may clear: LIB can be one it was given. */
+let made = "";
 async function library(file: string): Promise<() => Promise<void>> {
   if (process.env.E2E_URL) return async () => {};
-  const lib = (LIB = mkdtempSync(join(tmpdir(), "ore-e2e-")));
+  const lib = (made = LIB = mkdtempSync(join(tmpdir(), "ore-e2e-")));
   await $`bun ${join(MOCK, seedOf(file))} ${lib}`.quiet();
   // The PDF page reader (D125, D346) stands in as a script that writes its saved reading of tables.pdf.
   const paddle = join(lib, ".ore", "paddle");
@@ -119,6 +121,7 @@ async function library(file: string): Promise<() => Promise<void>> {
     throw new Error(`the bridge did not answer on port ${BRIDGE} within 30 s: is the port taken? ORE_E2E_MOCK_PORT picks another`);
   }
   return async () => {
+    made = "";
     bridge.kill();
     await bridge.exited;
     // As far as it goes: a background `ore enrich` an add started may still be writing its log there.
@@ -1301,6 +1304,8 @@ export async function run() {
       running = name;
       const t0 = Date.now();
       try {
+        // Where he stopped is kept in the library too (packages/core/src/places.ts): a source opens at its top again.
+        if (made) rmSync(join(made, "reading"), { recursive: true, force: true });
         page = await open(url, engine);
         shut = 0;
         if (MIDDAY_OFFSET !== null && !zoned.has(engine)) {
@@ -1359,7 +1364,8 @@ export async function run() {
       // A call the app makes as a journey ends (Settings closing, the window taking focus back) was cut off by the
       // close, which WebKit reports as a page error "due to access control checks" (F749): the page closes once no
       // ore call has been in flight for 300 ms, or after three seconds whatever is left.
-      if (page && !dead) await calm(page);
+      // His place in a source goes out first, as he leaves the window: sent by the close, it landed in the next journey's library.
+      if (page && !dead) await page.evaluate(() => void dispatchEvent(new Event("blur"))).catch(() => {}), await calm(page);
       await page?.close();
     }
     await done();

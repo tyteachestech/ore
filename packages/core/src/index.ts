@@ -18,6 +18,7 @@ export { markSkillFolders, skillFolders } from "./skill-path.ts";
 export * from "./questions.ts";
 export * from "./tries.ts";
 export * from "./digs.ts";
+export * from "./places.ts";
 export * from "./chats.ts";
 export * from "./links.ts";
 export * from "./diagrams.ts";
