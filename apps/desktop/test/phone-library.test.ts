@@ -1068,3 +1068,67 @@ test("F2407: the first sync with a new code, cut off part way, remembers what th
   `);
   expect(out).toEqual({ back: false, sent: ["PUT", "PUT", "DELETE", "PUT"] });
 });
+
+// The iPhone's clock runs fast here: each second Ore waits for the shell passes in 2 ms.
+const FAST = `const every = setInterval; globalThis.setInterval = (f, ms) => every(f, ms / 500);`;
+
+test("a save iOS never answers is asked again, and holds up neither the next save nor the next sync", async () => {
+  const out = await phone(`
+    ${FAST}
+    const { flush, saveToDisk } = await import("./src/phone/fs.ts");
+    store.clear();
+    writeFileSync("/lib/skills.yaml", "settings");
+    let lost = 1;
+    const saved = [];
+    await mountDisk("/lib", "/folder", async (cmd, args) => {
+      if (cmd === "library_scan") return { files: [], other: [] };
+      if (cmd !== "library_apply") throw new Error(cmd);
+      if (lost-- > 0) return new Promise(() => {});
+      saved.push(...args.ops.map(([path, text]) => path + ": " + text));
+      return [];
+    }, { local: true, syncing: true });
+    const blob = await seal(await keysFrom(raw), await fileId(await keysFrom(raw), "skills/one/notes.md"), "skills/one/notes.md", new TextEncoder().encode("from the Mac"));
+    remote = (path, method) => path.startsWith("/sync/blobs/") ? blob
+      : method === "GET" ? Response.json({ seq: 0, entries: [], log: "L" })
+      : Response.json({ entry: { id: new URL("https://x" + path).pathname.split("/").pop(), seq: 1, version: 1, size: 1, blob: "b" } });
+    writeFileSync("/lib/skills/one/notes.md", "first");
+    const first = flush().then(() => "saved", (e) => e.message);
+    writeFileSync("/lib/skills/two/notes.md", "second");
+    const second = saveToDisk().then(() => "saved", (e) => e.message);
+    const late = new Promise((r) => setTimeout(() => r("still waiting"), 3000));
+    const answers = [await Promise.race([first, late]), await Promise.race([second, late])];
+    const synced = await Promise.race([run().then((r) => !!r), late]);
+    console.log(JSON.stringify({ answers, synced, saved: saved.slice(-2) }));
+    process.exit(0);
+  `);
+  expect(out).toEqual({ answers: ["saved", "saved"], synced: true, saved: ["skills/one/notes.md: first", "skills/two/notes.md: second"] });
+});
+
+test("a shared source whose publish went through but was never answered counts as published", async () => {
+  const out = await phone(String.raw`
+    ${FAST}
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, readFileSync as read, rmSync } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-phone-lost-");
+    const dest = "items/2026/lesson-01M9X000000000000000000000";
+    let publishes = 0;
+    const said = [];
+    globalThis.dispatchEvent = (e) => said.push(e.type);
+    try {
+      await mountDisk("/lib", disk, async (cmd, args, options) => {
+        const answer = command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
+        if (cmd === "library_publish") { publishes++; return new Promise(() => {}); }
+        return answer;
+      }, { local: true, syncing: true });
+      const stage = fs.mkdtempSync("/lib/.ore/share-");
+      writeFileSync(stage + "/doc.md", "published");
+      fs.renameSync(stage, "/lib/" + dest);
+      const saved = await Promise.race([fs.saveToDisk().then(() => "saved", (e) => e.message), new Promise((r) => setTimeout(() => r("still waiting"), 3000))]);
+      console.log(JSON.stringify({ saved, publishes, said, doc: read(disk + "/" + dest + "/doc.md", "utf8") }));
+    } finally { rmSync(disk, { recursive: true, force: true }); }
+    process.exit(0);
+  `);
+  expect(out).toEqual({ saved: "saved", publishes: 1, said: [], doc: "published" });
+});

@@ -30,3 +30,12 @@ export function withTimeout<T>(p: Promise<T>, ms: number, words: string): Promis
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([p, new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(words)), ms)))]).finally(() => clearTimeout(timer));
 }
+
+export class NoAnswer extends Error {}
+
+/** `p`, or `NoAnswer` once the app has been awake `seconds` without one. Counted a second at a time: iOS stops the count
+ *  while it suspends the app, so an hour away is one second, never a time-out for a call still being answered. */
+export function answered<T>(p: Promise<T>, seconds: number, words: string): Promise<T> {
+  let count: ReturnType<typeof setInterval> | undefined;
+  return Promise.race([p, new Promise<never>((_, no) => (count = setInterval(() => --seconds <= 0 && no(new NoAnswer(words)), 1000)))]).finally(() => clearInterval(count));
+}

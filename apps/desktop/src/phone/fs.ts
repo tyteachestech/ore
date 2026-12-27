@@ -2,6 +2,7 @@ import { Away, Changed, type Files, type State } from "../../../../packages/core
 import { openStore, stored } from "./device-store";
 import { isUlid } from "../../../../packages/core/src/ids";
 import { FRESH_MS, listed, PICTURE, recentScan } from "./scan-files";
+import { answered, NoAnswer } from "./single-flight";
 
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
 // synchronous file API, so the library's text files live in memory. On the phone they come from the app's
@@ -208,6 +209,18 @@ export type Scan = { files: Stamped[]; other?: string[]; blocked?: string[]; blo
 export type FirstScan = Scan & { startedAt: number };
 export type LibraryMode = { local: boolean; syncing: boolean; relative?: string | null };
 let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
+/** Longer than any one read or write of this phone's own folder takes, an hour's audio included. */
+const ANSWER_S = 60;
+/** The shell's folder commands, each given a time to answer. iOS can lose an answer while it suspends the app, and
+ *  every save, command and sync after it waited on that one until Ore was closed. Asked once more, since a read or a whole-file
+ *  write done twice changes nothing; a publish can't be repeated, so `flush` looks whether it went through. */
+const heard = (invoke: Invoke): Invoke => async <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => {
+  const ask = () => answered(Promise.resolve(invoke<T>(cmd, args, options)), ANSWER_S, "This iPhone didn’t answer. Ore tries again in a moment.");
+  return ask().catch((e) => {
+    if (cmd === "library_publish" || !(e instanceof NoAnswer)) throw e;
+    return ask();
+  });
+};
 /** Each file's native stamp as last read or written, to tell what the Mac changed since. */
 const known = new Map<string, string>();
 /** Files still awaiting a successful read, by stamp and number of null replies. A failed read may pass on the next
@@ -304,7 +317,11 @@ export function flush(): Promise<void> {
             written.push([op.publish + suffix, entry]);
           }
           await send();
-          await invoke("library_publish", { root, stage: r, target: op.publish });
+          await invoke("library_publish", { root, stage: r, target: op.publish }).catch(async (e) => {
+            if (!(e instanceof NoAnswer)) throw e;
+            const { files } = await invoke<Scan>("library_scan", { root });
+            if (!files.some(([path]) => path === `${op.publish}/doc.md`)) throw e;
+          });
           published.add(r);
           unpublished.delete(op.publish);
           for (const stamp of stamps.slice(start)) stamp[0] = op.publish + stamp[0].slice(r.length);
@@ -379,7 +396,7 @@ export const mountingDisk = () => !!mounting;
 export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }, listing?: Promise<FirstScan>) {
   const { local, syncing } = mode;
   const key = folderKey(root, mode);
-  const here = disk = { root, key, prefix, invoke, local, syncing };
+  const here = disk = { root, key, prefix, invoke: heard(invoke), local, syncing };
   // Restore downloaded posts alongside the scan. Only a Feed command needs to wait for this.
   // Each native folder has its own key. A missing device store is a cold cache.
   chain = openStore("ore-phone-feeds").then(async (store) => {
@@ -397,7 +414,7 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, mo
   // ages it from the scan request, even when React started after that request.
   const startedAt = Date.now();
   const opening = mounting = (async () => {
-    const scan = listing ? await listing : { ...await invoke<Scan>("library_scan", { root }), startedAt };
+    const scan = listing ? await listing : { ...await here.invoke<Scan>("library_scan", { root }), startedAt };
     // Another launch attempt may already be using a newer listing.
     if (disk !== here) return;
     reconcileListing(scan);
