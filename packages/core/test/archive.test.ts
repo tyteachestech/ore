@@ -117,9 +117,12 @@ describe("small raised and lowered digits", () => {
     expect(items("B₁₂").sort()).toEqual([plain, vitamins].sort());
     expect(items("T3")).toEqual([thyroid]);
     expect(items("m2")).toEqual([area]);
+    await addSnippet(lib, { text: `One thing first. ${"More on the subject. ".repeat(40)}Part 30 says one thing.` });
     const index = openIndex(lib);
     try {
       expect(index.search("vitamin b12")[0]!.snippet).toBe("[Vitamin] [B₁₂] is needed to make red blood cells.");
+      // Any other query with a number still shows where its words stand together, not the first of them.
+      expect(index.search("part 30 says one thing")[0]!.snippet).toContain("[Part] [30] [says] [one] [thing]");
       expect(index.search("b12", 20, false, undefined, undefined, { fold: true }).map((h) => h.item).sort()).toEqual([plain, vitamins].sort());
     } finally {
       index.close();

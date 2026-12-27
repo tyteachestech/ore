@@ -375,8 +375,9 @@ export class LibraryIndex {
     // A highlight's or a note's title is Ore's label ("card: Retrieval"), so its snippet is its own words.
     // A word found in `chars` gets the body's snippet, never the spaced letters (and its own, below, where the body holds it).
     const shown = kept.slice(0, bySource || within ? SNIPPETS : undefined).map((r) => r.id).join(",");
-    // A digit may have matched a small one in `chars` (B12 for B₁₂), which FTS5 would mark there: cut here too.
-    const long = new Set(this.db.query<{ id: number }, []>(`select rowid as id from fts where rowid in (${shown}) and length(body) > ${terms.some((t) => /\d/.test(t)) ? 0 : LONG_ROW}`).all().map((r) => r.id));
+    // A row with B₁₂ matched B12 in `chars`, where FTS5 would mark it: cut here too.
+    const digits = terms.filter((t) => /\d/.test(t));
+    const long = new Set(this.db.query<{ id: number }, string[]>(`select rowid as id from fts where rowid in (${shown}) and (length(body) > ${LONG_ROW}${" or chars like '%' || ? || '%'".repeat(digits.length)})`).all(...digits).map((r) => r.id));
     const snips = new Map([
       ...this.db
         .query<{ id: number; snippet: string }, [string]>(`select rowid as id, case when ${unspaced.length ? "1" : "kind in ('annotation', 'notes', 'skill-notes')"} then snippet(fts, 4, '[', ']', '…', 12) else snippet(fts, -1, '[', ']', '…', 12) end as snippet from fts where fts match ? and rowid in (${shown})${long.size ? ` and rowid not in (${[...long].join(",")})` : ""}`)
