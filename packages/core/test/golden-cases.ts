@@ -61,6 +61,11 @@ export const CASES: { name: string; add: string; serve?: Record<string, [string,
   { name: "podcast-publisher-language", add: "https://workshop.test/episodes/sundial", serve: { "https://workshop.test/episodes/sundial": ["audio/episode-language.html", HTML], "https://audio.test/sundial.wav": ["audio/sundial.wav", "audio/wav"] } },
   { name: "podcast-player-language", add: "https://pca.st/episode/sundial", serve: { "https://pca.st/episode/sundial": ["audio/episode-language.html", HTML], "https://audio.test/sundial.wav": ["audio/sundial.wav", "audio/wav"] } },
   // Wikipedia (CC BY-SA 4.0) and the Python docs (PSF License) may be shared.
+  { name: "web-nice", add: "https://www.nice.org.uk/guidance/ng1", serve: {
+    "https://www.nice.org.uk/guidance/ng1": ["web/nice-overview.html", HTML],
+    "https://www.nice.org.uk/guidance/ng1/chapter/Recommendations": ["web/nice-recommendations.html", HTML],
+    "https://www.nice.org.uk/guidance/ng1/chapter/Context": ["web/nice-context.html", HTML],
+  } },
   { name: "web-wikipedia", add: "https://en.wikipedia.org/wiki/Spaced_repetition", serve: { "https://en.wikipedia.org/wiki/Spaced_repetition": ["web/wikipedia.html", HTML] } },
   { name: "web-hn-thread", add: "https://news.ycombinator.com/item?id=11408447", serve: { "https://news.ycombinator.com/item?id=11408447": ["web/hn-thread.html", HTML] }, rewritten: true },
   { name: "web-speakerdeck", add: "https://speakerdeck.com/jennybc/how-to-name-files", serve: { "https://speakerdeck.com/jennybc/how-to-name-files": ["web/speakerdeck.html", HTML] }, rewritten: true },

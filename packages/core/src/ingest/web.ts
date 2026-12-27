@@ -1593,20 +1593,27 @@ async function discourse(doc: Document, url: string): Promise<string | undefined
 async function niceGuideline(doc: Document, url: string): Promise<string | undefined> {
   const chapters = [...doc.querySelectorAll('nav[aria-label="Chapters"] a[href]')];
   const head = doc.querySelector("h1");
-  const textOf = (d: Document) => d.querySelector(".js-in-page-nav-target");
   const now = chapters.findIndex((a) => a.getAttribute("aria-current") === "true");
-  if (!/^https?:\/\/(?:www\.)?nice\.org\.uk\//.test(url) || now < 0 || !head || !textOf(doc)) return undefined;
+  if (!/^https?:\/\/(?:www\.)?nice\.org\.uk\//.test(url) || now < 0 || !head) return undefined;
   const said = (e: Element) => e.textContent!.replace(/\s+/g, " ").trim();
+  function chapter(d: Document | null, link: Element) {
+    const text = d?.querySelector(".js-in-page-nav-target");
+    if (text) {
+      // A successful response can be just the page frame and chapter title.
+      const body = text.cloneNode(true) as Element;
+      for (const e of body.querySelectorAll("h1,h2,h3,h4,h5,h6,script,style,template,nav")) e.remove();
+      if (said(body) || body.querySelector("img[src],svg,math")) return text;
+    }
+    throw new Error(`NICE didn’t send this guideline’s chapter “${said(link)}”, so Ore didn’t add the guideline without it. Try again in a minute, or add its PDF from ${url}.`);
+  }
   const el = maker(doc);
   const article = el("article");
   const name = said(head) + (now ? `: ${said(chapters[now]!)}` : "");
-  article.append(el("h1", name), ...(now ? [] : [el("h2", said(chapters[0]!))]), textOf(doc)!);
+  article.append(el("h1", name), ...(now ? [] : [el("h2", said(chapters[0]!))]), chapter(doc, chapters[now]!));
   if (!now) for (const page of await Promise.all(chapters.slice(1).map(async (a) => {
     const at = new URL(a.getAttribute("href")!, url).href;
     const res = await fetch(at, { headers: { "user-agent": "Mozilla/5.0 (Macintosh)" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
-    const text = res?.ok ? textOf(parseHTML(await res.text()).document as unknown as Document) : null;
-    if (!text) throw new Error(`NICE didn’t send this guideline’s chapter “${said(a)}”, so Ore didn’t add the guideline without it. Try again in a minute, or add its PDF from ${url}.`);
-    return text.innerHTML;
+    return chapter(res?.ok ? parseHTML(await res.text()).document as unknown as Document : null, a).innerHTML;
   }))) article.insertAdjacentHTML("beforeend", page);
   // A link to a place in another chapter is one to a place here.
   for (const a of article.querySelectorAll('a[href*="/chapter/"]')) {

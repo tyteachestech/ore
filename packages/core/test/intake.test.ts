@@ -1093,15 +1093,9 @@ describe("import coverage: web pages", () => {
   test("a NICE guideline comes in whole from its address, by its own name; one chapter's address is that chapter, named so", async () => {
     // Written for Ore, in the site's markup.
     const at = "https://www.nice.org.uk/guidance/ng1";
-    const words = "The keeper writes the hour, the wind and how far the lamp can be seen, and reads it back to the crew before they leave. ".repeat(8);
-    const names = ["Overview", "Recommendations", "Context"];
-    const href = (n: string) => (n === "Overview" ? "/guidance/ng1" : `/guidance/ng1/chapter/${n}`);
-    const page = (now: string, text: string) => `<html><head><title>${now} | Harbour fog in winter: watching and warning | Guidance | NICE</title><meta name="DC.Title" content="${now} | Harbour fog in winter: watching and warning | Guidance | NICE"></head><body><main><div class="page-header"><h1 class="page-header__heading">Harbour fog in winter: watching and warning</h1><ul><li>Published: <time datetime="2016-11-30">30 November 2016</time></li><li>Last updated: <time datetime="2020-09-23">23 September 2020</time></li></ul></div>
-      <a href="/guidance/ng1/resources/fog-pdf-1">Download guidance (PDF)</a><nav class="stacked-nav" aria-label="Chapters"><ul>${names.map((n) => `<li><a aria-current="${n === now}" href="${href(n)}"><span>${n}</span></a></li>`).join("")}</ul></nav>${now === "Overview" ? '<h2 class="mt--0">Overview</h2>' : ""}<div class="mb--e js-in-page-nav-target">${text}</div><nav aria-label="Previous and next pages"><a href="#">Next page</a></nav></main></body></html>`;
-    const chapter = (n: string, inside: string) => page(n, `<div class="chapter" id="ng1-${n.toLowerCase()}"><h2 class="title" id="${n.toLowerCase()}">${n}</h2>${inside}</div>`);
-    const overview = page("Overview", `<p class="lead">This guideline covers fog over a harbour in winter, and who watches for it.</p><p>${words}</p><p>It has recommendations on <a href="https://www.nice.org.uk/guidance/NG1/chapter/Recommendations#watching">watching</a>; see the <a href="/guidance/ng1/chapter/Context">context</a>.</p>`);
-    const recommendations = chapter("Recommendations", `<div class="section"><h3 class="title" id="watching">1.1 Watching</h3><article class="numbered-paragraph recommendation"><h4 class="paragraph-number">1.1.1</h4><div class="recommendation__body"><p>Offer the keeper a second lamp when the far buoy is out of sight. <strong>[2016]</strong></p><p>${words}</p></div></article></div>`);
-    const context = chapter("Context", "<p>Fog comes in from the east on still mornings.</p>");
+    const overview = web("nice-overview.html");
+    const recommendations = web("nice-recommendations.html");
+    const context = web("nice-context.html");
     serve({ [`${at}`]: { body: overview, type: HTML }, [`${at}/chapter/Recommendations`]: { body: recommendations, type: HTML }, [`${at}/chapter/Context`]: { body: context, type: HTML } });
     const { meta, body } = await addSource(await tempLibrary(), at);
     expect(meta).toMatchObject({ title: "Harbour fog in winter: watching and warning", author: "NICE", published: "2016-11-30" });
@@ -1116,6 +1110,12 @@ describe("import coverage: web pages", () => {
     // Never half a guideline: a chapter that doesn't come is named, with what to do.
     serve({ [`${at}`]: { body: overview, type: HTML }, [`${at}/chapter/Recommendations`]: { body: recommendations, type: HTML } });
     await expect(addSource(await tempLibrary(), at)).rejects.toThrow("NICE didn’t send this guideline’s chapter “Context”, so Ore didn’t add the guideline without it. Try again in a minute, or add its PDF from https://www.nice.org.uk/guidance/ng1.");
+    // A successful HTTP response can still have an empty content area or just its heading.
+    for (const empty of [" ", "<h2>Context</h2><p>&nbsp;</p>"]) {
+      const missing = `<html><body><div class="js-in-page-nav-target">${empty}</div></body></html>`;
+      serve({ [at]: { body: overview, type: HTML }, [`${at}/chapter/Recommendations`]: { body: recommendations, type: HTML }, [`${at}/chapter/Context`]: { body: missing, type: HTML } });
+      await expect(addSource(await tempLibrary(), at)).rejects.toThrow("NICE didn’t send this guideline’s chapter “Context”");
+    }
   });
 
   test("a Research Square preprint keeps its authors, its parts' headings and its figures at full size, without the site's notes", async () => {
