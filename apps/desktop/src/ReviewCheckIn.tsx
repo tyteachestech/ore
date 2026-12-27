@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "./icons";
 import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
-import { askMole, Did, Stone, TryLine, writeUse, usesOf } from "./Forge";
+import { askMole, Did, planOf, Stone, TryLine, writeUse, usesOf } from "./Forge";
 import type { Try } from "./ore";
 import { askable, checkedIn, checkIn, markAsked, plansFor } from "./try-asked";
 import { Trap } from "./Trap";
+import { Formulas } from "./ExerciseText";
+import { passageText } from "./text";
 import { useFocusWhileMounted, type Notify } from "./util";
 import { useLate, Working } from "./Working";
 
@@ -100,6 +102,7 @@ function Question({ t, notify, pass }: { t: Try; notify: Notify; pass: () => voi
         <span><TryLine t={t} /></span>
       </h1>
       {t.when && <p className="checkin-when">{t.when}</p>}
+      {!t.note && planOf(t) && <p className="checkin-when">“<Formulas text={passageText(t.exact, true)} />”</p>}
       <Did t={t} skip="Not yet" onSave={save} onClose={pass} />
     </div>
   );

@@ -1326,6 +1326,7 @@ journey("phone: Finish's card sits inside the screen, the source keeps its width
   if (box.x < 0 || box.x + box.width > 390) throw new Error(`Finish's card runs from ${box.x} to ${box.x + box.width} on a 390 pt screen`);
   const wide = await page.locator(".phone-reader .doc").first().evaluate((el) => el.getBoundingClientRect().width);
   if (wide < 300) throw new Error(`under Finish's card the source is ${wide} pt wide`);
+  if (await page.locator(".hidden-chip").count()) throw new Error("the end of “Source hidden while you answer” sticks out beside Finish's card");
   await tap(page, page.locator(".quiz-close"));
   await card.waitFor({ state: "detached" });
   await Bun.sleep(500);
@@ -1528,6 +1529,11 @@ journey("phone: a chapter's recall is saved with a calm word that feedback comes
     if (await page.evaluate(() => (window as unknown as W).__said)) throw new Error("it said the recall is saved, and it was not");
     await page.evaluate(() => ((window as unknown as W).__ORE_FAIL = {}));
     await tap(page, page.locator(".phone-back:visible").first());
+    await tap(page, page.getByRole("button", { name: /Recall this chapter/ }).first());
+    await page.locator(".note-editor .ghost").first().waitFor();
+    // Back to the source is the book again, not the note without its prompts.
+    await tap(page, page.getByRole("button", { name: "Back to the source" }));
+    await until("Back to the source shows the source", async () => (await page.locator(".reader.noting").count()) === 0, 3000);
     await tap(page, page.getByRole("button", { name: /Recall this chapter/ }).first());
     await page.locator(".note-editor .ghost").first().waitFor();
     await page.keyboard.type("Recall beats rereading.");

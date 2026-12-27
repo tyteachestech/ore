@@ -23,7 +23,7 @@ import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./still";
 import { inTalk, Marks, type Mark } from "./Marks";
-import { Finish, type Reveal } from "./Finish";
+import { Finish, finishedTo, type Reveal } from "./Finish";
 import { Grow } from "./Grow";
 import { breakList, bulletOnSpace, fromBullets, showBullets } from "./list-keys";
 import { HideVeil } from "./HideVeil";
@@ -60,7 +60,7 @@ import { sourceActions } from "./list-actions";
 import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, marksAfter, tintOf, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
-import { lineFor, readTo } from "../../../packages/core/src/text-map";
+import { lineFor } from "../../../packages/core/src/text-map";
 import { headingFor, lookedUp } from "./heading-link";
 import { motionMs } from "./glide";
 import { keptPostHistory } from "./import-actions";
@@ -1489,7 +1489,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     giveUp: () => setGaveUp(true),
     first: (d) => {
       // Read the last visit before opening stamps it. A remount after a text change keeps the question.
-      const to = Number(load(`ore.read.${d.id}`)) || d.reached;
+      // Where the page opens, a jump there or not: the furthest he has read without one may be chapters away.
+      const to = Number(load(`ore.stopped.${d.id}`)) || Number(load(`ore.read.${d.id}`)) || d.reached;
       if (comebackDue(d, to) && to) comebacks.set(d.id, { to, at: Date.now() });
       const kept = comebacks.get(d.id);
       setComeback(kept && Date.now() - kept.at < COMEBACK_KEEP_MS ? { to: kept.to } : null);
@@ -1780,6 +1781,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const el = scrollRef.current;
     if (jump && el) {
       jumped.current = p.jumpTo;
+      dropEarlyLink();
       markPlace(hasPlace());
       toThird(jump);
       // The page's own hold starts once the text is ready: until then a picture loading above pushed the words away.
@@ -2181,10 +2183,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     else if (!PHONE) void feedbackFor(end.n, title, last.at, true);
   }, [spots]);
   const dismissFb = () => {
+    const fb = chapterFb;
+    setChapterFb(null);
     // Only a reply he has seen: the wait put away, it still shows once it has come. An older chapter's reply put away
     // later leaves the newest one put away.
-    if (chapterFb?.feedback) save(dismissedKey, [load(dismissedKey) ?? "", doc?.chapter_recalls?.find((c) => c.n === chapterFb.n)?.at ?? ""].sort()[1]!);
-    setChapterFb(null);
+    if (!fb?.feedback) return;
+    const was = load(dismissedKey) ?? "";
+    save(dismissedKey, [was, doc?.chapter_recalls?.find((c) => c.n === fb.n)?.at ?? ""].sort()[1]!);
+    p.notify("Feedback dismissed", "info", async () => (save(dismissedKey, was), setChapterFb(fb)));
   };
   // It sits under the whole note: the wait comes into view as he presses Done, and the feedback with it, unless he
   // has scrolled up from the wait since.
@@ -2597,6 +2603,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     const q = range && sourceQuote(src, doc.body, index, range);
     if (!q) return;
+    save(`ore.stopped.${p.id}`, String(q.start + q.exact.length));
     const key = `ore.reached.${p.id}`;
     if (q.start + q.exact.length > (Number(load(key)) || 0)) save(key, String(q.start + q.exact.length));
     // How far he has read, for the tutor (D382): the same place, but not while he is off on a trip
@@ -2658,6 +2665,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const had = [...ranges.current.values()].some((r) => r.compareBoundaryPoints(Range.START_TO_START, range) <= 0 && r.compareBoundaryPoints(Range.END_TO_END, range) >= 0);
     ranges.current.set(tmp, range);
     if (!had) ink(range, intent);
+    if (way.current.looking && !lookedUp) {
+      way.current.marked(scrollRef.current?.scrollTop ?? 0);
+      savePlace.current();
+    }
     let moveRange: ((on: boolean) => void) | undefined;
     hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact, prefix: "", suffix: "", start, end: start + exact.length, status: "open", ...(lookedUp && { looked_up: true }) }, {
       moved: (on) => moveRange?.(on),
@@ -3482,6 +3493,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const hit = hitTest(ranges.current, e.clientX, e.clientY);
       if (hit && withinHighlight(hit)) e.preventDefault();
     }
+    // WebKit starts no selection from a link, draggable or not (`canStartSelection`): for the moment it decides, the
+    // link is plain text. It is a link again right after, or by the release if that is sooner, so a click follows it.
+    const link = !PHONE && e.button === 0 && docEl.current?.contains(e.target as Node) && (e.target as Element).closest("a[href]");
+    if (link) {
+      const href = link.getAttribute("href")!;
+      link.removeAttribute("href");
+      const back = () => link.setAttribute("href", href);
+      setTimeout(back);
+      addEventListener("pointerup", back, { capture: true, once: true });
+    }
     // A click that is not the third of a triple: the double click's sentence is kept now, quietly (no popup,
     // and the selection this click starts is left alone).
     const word = wordWait.current;
@@ -3558,6 +3579,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   // One click opens a link (Safari, Readwise Reader): the web in his browser, a footnote or heading
   // in this page. A drag across one selects text instead: no link opens while text is selected.
+  const earlyLink = useRef<(() => void) | null>(null);
+  /** He went elsewhere since: a link still waiting for its place no longer pulls him there. */
+  const dropEarlyLink = () => void (earlyLink.current = null);
   const followLink = (href: string, from?: Element) => {
     const dec = (t: string) => {
       try {
@@ -3569,6 +3593,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A local file, a script or data link: the page's text keeps it inert, with no address left to name.
     if (!href) return p.notify("Ore doesn’t open this kind of link (a file on the computer or a script).", "error");
     if (href.startsWith("#")) {
+      // A long text still being drawn: where the link goes may not be there yet.
+      if (!docEl.current) return void (earlyLink.current = () => followLink(href, from));
       const id = href.slice(1);
       const el = docEl.current;
       const ids = el ? Array.from(el.querySelectorAll("[id]")).filter((n) => n.id === id || n.id === dec(id)) : [];
@@ -3600,11 +3626,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A picture that links to its own file is inside a link: the click must not also follow it.
     if (fig) return e.preventDefault(), setZoom(fig);
     const a = (e.target as Element).closest?.("a[href]");
-    if (!a || !docEl.current?.contains(a)) return;
+    if (!a || !(docEl.current ?? drawing.current)?.contains(a)) return;
     e.preventDefault();
     if (window.getSelection()?.isCollapsed === false) return;
     // On a touch screen a footnote's mark shows its note where it is, as Books does.
-    if (a.matches("a.fn") && matchMedia("(hover: none)").matches) return showNote(a);
+    if (a.matches("a.fn") && matchMedia("(hover: none)").matches) return showNote(a, true);
     followLink(a.getAttribute("href")!, a);
   };
 
@@ -3859,6 +3885,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const e = early.current;
     early.current = null;
     if (ready && e && !window.getSelection()?.isCollapsed) onMouseUp(e);
+    const go = earlyLink.current;
+    dropEarlyLink();
+    if (ready) go?.();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // iPhone: a selection made with the touch handles fires no mouseup, so once it settles the four
@@ -4104,7 +4133,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     });
   };
 
-  const showNote = (mark: Element) => {
+  const showNote = (mark: Element, tapped = false) => {
+    if (tapped) dropEarlyLink();
+    // A long book still being drawn: its own note may not be there yet, and another chapter's has the same number.
+    if (!docEl.current) return void (tapped && (earlyLink.current = () => showNote(mark)));
     const text = noteText(mark);
     if (!text) return;
     const r = mark.getBoundingClientRect();
@@ -4615,6 +4647,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           onClose={closeFind}
           onJump={() => {
             if (words) following.current = false;
+            dropEarlyLink();
             // A search result's own words, not a Find he typed here.
             if (!findMarked.current) markPlace(hasPlace() && !!find.query && !!p.jumpTo?.startsWith(`find:${find.query}`));
             findMarked.current = true;
@@ -4979,7 +5012,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </WithMenu>
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
-      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => markPlace()} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its
@@ -4996,7 +5029,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       )}
       {PHONE && !closedBook && !find.open && (
         <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden || !!touchSel}>
-          {!asTranscript && <ReadingSections was={Number(load(`ore.pos.${p.id}`)) || 0} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => markPlace()} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+          {!asTranscript && <ReadingSections was={Number(load(`ore.pos.${p.id}`)) || 0} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
           {collected}
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
             <NotePencil size={16} aria-hidden="true" />Note
@@ -5069,7 +5102,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                       <button className="pill-btn small" onClick={() => void endBlock(true)}>Done</button>
                     </Hint>
                     <Hint text={<>Back to the source <kbd>Esc</kbd></>}>
-                      <button className="quiz-ghost" onClick={() => void endBlock(false)}>Back to the source</button>
+                      <button className="quiz-ghost" onClick={() => (void endBlock(false), PHONE && p.onCloseSide())}>Back to the source</button>
                     </Hint>
                   </div>
                 )}
@@ -5158,7 +5191,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           doc={doc}
           skills={p.skills}
           // A chat he had elsewhere he was in to its end, however far he has scrolled it here; what he highlighted he read.
-          reached={doc.chat ? undefined : readTo(doc.body, Number(load(`ore.reached.${p.id}`)) || Infinity, anns.filter(visible))}
+          reached={doc.chat ? undefined : finishedTo(doc, Number(load(`ore.reached.${p.id}`)) || 0, anns.filter(visible))}
           blocked={p.blocked}
           setReveal={setReveal}
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}

@@ -39,6 +39,11 @@ describe("find in source", () => {
     expect(matches("cafe")).toEqual(["cafe\u0301"]);
   });
 
+  test("Find lights B₁₂ for a typed B12", () => {
+    expect(findRanges("Vitamin B₁₂, 10 m²", "b12")).toEqual([[8, 11]]);
+    expect(findRanges("Vitamin B₁₂, 10 m²", "m2")).toEqual([[16, 18]]);
+  });
+
   test("Find keeps Hindi vowel signs and Japanese voicing marks", () => {
     expect(findAll("का कि", "का")).toEqual([0]);
     expect(findAll("が か か\u3099", "か")).toEqual([2]);

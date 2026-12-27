@@ -6,7 +6,7 @@ url: https://en.wikipedia.org/wiki/Spaced_repetition
 author: Wikipedia
 published: 2026-10-06T12:38:10Z
 captured_at: <time>
-text_sha256: dd7ad1f88aa5a1660b05b60e5f2f0036e959a38a4859f7094bd23d5610676ef4
+text_sha256: de58560dc1e0e4ca3f020aec64f7aaa5e555624fa356be7d4c71818fa0aeaf85
 status: inbox
 skills: []
 topics: []
@@ -51,7 +51,7 @@ The data behind this initial research indicated that an increasing space between
 
 A study conducted by Bui et al. (2013) examined how the advantages of spaced repetition can be influenced by the difference in working memory and the complexity of tasks that occurs between the repetitions. The researchers found participants with a higher working memory benefited from spaced repetition and showed better performance on challenging tasks.[^16]
 
-Spaced repetition is typically studied through the use of memorizing facts. Traditionally speaking, it has not been applied to fields that required some manipulation or thought beyond simple factual/ [semantic](https://en.wikipedia.org/wiki/Semantics "Semantics") information. A more recent study has shown that spaced repetition can benefit tasks such as solving math problems. In a study conducted by Pashler, Rohrer, Cepeda, and Carpenter,[^17] participants had to learn a simple math principle in either a spaced or massed retrieval schedule. The participants given the spaced repetition learning tasks showed higher scores on a final test distributed after their final practice session.[^17]
+Spaced repetition is typically studied through the use of memorizing facts. Traditionally speaking, it has not been applied to fields that required some manipulation or thought beyond simple factual/[semantic](https://en.wikipedia.org/wiki/Semantics "Semantics") information. A more recent study has shown that spaced repetition can benefit tasks such as solving math problems. In a study conducted by Pashler, Rohrer, Cepeda, and Carpenter,[^17] participants had to learn a simple math principle in either a spaced or massed retrieval schedule. The participants given the spaced repetition learning tasks showed higher scores on a final test distributed after their final practice session.[^17]
 
 This is unique in the sense that it shows spaced repetition can be used to not only remember simple facts or contextual data but it can also be used in fields, such as math, where manipulation and the use of particular principles or formulas (e.g. y = mx + b) is necessary. These researchers also found that it is beneficial for feedback to be applied when administering the tests. When a participant gave a wrong response, they were likely to get it correct on the following tests if the researcher gave them the correct answer after a delayed period.
 

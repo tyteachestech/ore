@@ -1,4 +1,4 @@
-import { exactOnly, factMatches, secondTry } from "./fact-check";
+import { asWritten, exactOnly, factMatches, secondTry } from "./fact-check";
 import type { Grade } from "./ore";
 import { errorText } from "./util";
 
@@ -20,9 +20,9 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
 
   async function fact({ typed, expected, tried, show }: Fact, check?: () => Promise<Grade | null>) {
     if (pending) return;
-    // Equations and code must match as written. A second try with unchanged words keeps its first reading.
+    // Equations and code alone must match as written. A second try with unchanged words keeps its first reading.
     const fresh = !!typed.trim() && typed !== firstTry;
-    const ask = check && fresh && !factMatches(typed, expected) && !exactOnly(expected);
+    const ask = check && fresh && !factMatches(typed, expected) && !asWritten(expected);
     let read: Grade | null = null;
     if (ask) {
       let cancel!: () => void;
@@ -62,8 +62,9 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
       return { grade };
     } catch (e) {
       if (at !== grading) return;
-      const why = errorText(e);
-      return { error: e instanceof TypeError || e instanceof SyntaxError ? "Couldn’t check this one: got an unexpected reply." : `Couldn’t check this one. ${why}${/[.!?]$/.test(why) ? "" : "."}` };
+      // The line it lands in offers "try again" itself.
+      const why = errorText(e).replace(/ Try again(, or carry on without it)?\.$/, "");
+      return { error: `Couldn’t check this one. ${why}${/[.!?]$/.test(why) ? "" : "."}` };
     }
   }
 

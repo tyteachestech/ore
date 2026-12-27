@@ -21,3 +21,9 @@ test("a book keeps automatic direction per paragraph and heading for mixed scrip
   expect(html).toStartWith('<h1 dir="auto">العنوان</h1>\n<p dir="auto">שלום');
   expect(html).toEndWith('<p dir="auto">English text.</p>');
 });
+
+test("a number in a table cell never breaks at its minus sign, and words in one still wrap", () => {
+  const html = renderToStaticMarkup(<ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={[rehypeAutoDir]}>{"| method | est |\n| --- | --- |\n| well-known 2-step way | (3.09E-04) |"}</ReactMarkdown>);
+  expect(html).toContain('<td dir="auto" class="number">(3.09E-04)</td>');
+  expect(html).toContain('<td dir="auto">well-known 2-step way</td>');
+});

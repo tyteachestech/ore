@@ -219,7 +219,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
           {feeds.filter((f) => f.error).map(failed)}
           {shown.length ? (
             <ul>{shown.map((p) => row(p, true))}</ul>
-          ) : checking ? null : (
+          ) : checking || emptyRecent(data, show) === "unknown" ? null : (
             <p className="phone-empty">
               {emptyRecent(data, show) === "read" ? (
                 <>
@@ -241,7 +241,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
               <h2 tabIndex={0}>{g.feed.title}</h2>
             </WithMenu>
             {g.feed.error && failed(g.feed)}
-            {g.posts.length ? <ul>{g.posts.map((p) => row(p, false))}</ul> : <p className="quiet phone-feed-none">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</p>}
+            {g.posts.length ? <ul>{g.posts.map((p) => row(p, false))}</ul> : g.feed.error ? null : <p className="quiet phone-feed-none">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</p>}
           </section>
         ))
       )}

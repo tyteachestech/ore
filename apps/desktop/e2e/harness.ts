@@ -930,7 +930,8 @@ export async function ownClock(page: Page, time?: Date | number) {
 
 /** Whether what the locator finds, all it holds and all it is in have stopped moving (an endless spinner aside). WebKit
  *  calls an animation over by the clock, up to a frame before the box is drawn where it ends: 19 of 40 sheets that had
- *  "risen" still stood hundreds of points low (F1405). So a frame is drawn between the end and the answer. */
+ *  "risen" still stood hundreds of points low (F1405). So a frame is drawn between the end and the answer: the screen's
+ *  own, since under `ownClock` the page's frames are timers and none may have been drawn (F2918). */
 const resting = (target: Locator) => target.evaluateAll(async (els) => {
   const goes = (a: Animation) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity;
   const moving = () => els.some((el) => {
@@ -938,7 +939,8 @@ const resting = (target: Locator) => target.evaluateAll(async (els) => {
     return el.getAnimations({ subtree: true }).some(goes);
   });
   if (moving()) return false;
-  await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
+  const screen = (window as unknown as { __pwClock?: { builtins: Pick<Window, "requestAnimationFrame" | "setTimeout"> } }).__pwClock?.builtins ?? window;
+  await new Promise((drawn) => screen.requestAnimationFrame(() => screen.setTimeout(drawn, 0)));
   return !moving();
 });
 

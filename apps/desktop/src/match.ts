@@ -1,5 +1,7 @@
-/** Lower case with accents taken off, so "cafe" and "Café" are one word. */
-export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+import { plainDigits } from "../../../packages/core/src/small-digits";
+
+/** Lower case with accents taken off and small digits plain, so "cafe" and "Café" are one word, and "B12" and "B₁₂". */
+export const fold = (s: string) => plainDigits(s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** A word keeps a trailing # or + (C#, C++, F#), or "c#" would match every title with a c-word. */
 export const WORDS = /[\p{L}\p{N}_]+[#+]*/gu;

@@ -1,7 +1,9 @@
+import { plainDigits } from "../../../packages/core/src/small-digits";
+
 /** Case and runs of space aside. */
 const fold = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
-/** Accents aside too, as search matches: "cafe" finds and marks [café]. */
-const bare = (s: string) => fold(s.normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC"));
+/** Accents and small digits aside too, as search matches: "cafe" finds and marks [café], "b12" [B₁₂]. */
+const bare = (s: string) => fold(plainDigits(s).normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC"));
 
 /** A line of a snippet as the reader shows it: its Markdown block mark gone. Undefined when Markdown is left
  *  inside it (bold, a link, code), since the page's text would not hold it as written. */
