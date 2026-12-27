@@ -211,17 +211,27 @@ export type LibraryMode = { local: boolean; syncing: boolean; relative?: string 
 let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Longer than any one read or write of this phone's own folder takes, an hour's audio included. */
 const ANSWER_S = 60;
+/** Every ask to write has a higher number than the last, across a reload of the page too. The shell refuses one older
+ *  than it has seen (lib.rs `in_turn`), so a write that arrives late never lands over a newer one. */
+let turn = 0;
+const nextTurn = () => (turn = Math.max(turn + 1, Date.now()));
 /** The shell's folder commands, each given a time to answer. iOS can lose an answer while it suspends the app, and every
  *  save, command and sync after it waited on that one until Ore was closed. Asked once more, since a read or a whole-file
- *  write done twice changes nothing, and the shell writes in the order asked (lib.rs `WRITES`), so a first write that was
- *  only late never lands over a newer one. A publish can't be repeated: `flush` looks whether it went through. */
+ *  write done twice changes nothing. A publish can't be repeated: `flush` looks whether it went through. */
 const heard = (invoke: Invoke): Invoke => async <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => {
-  const ask = () => answered(Promise.resolve(invoke<T>(cmd, args, options)), ANSWER_S, "This iPhone didn’t answer. Ore tries again in a moment.");
+  const ask = () => {
+    const sent = args instanceof Uint8Array
+      ? invoke<T>(cmd, args, { headers: { ...options?.headers, "x-turn": String(nextTurn()) } })
+      : invoke<T>(cmd, cmd === "library_apply" || cmd === "library_publish" ? { ...args, turn: nextTurn() } : args, options);
+    return answered(Promise.resolve(sent), ANSWER_S, "This iPhone didn’t answer. Ore tries again in a moment.");
+  };
   return ask().catch((e) => {
     if (cmd === "library_publish" || !(e instanceof NoAnswer)) throw e;
     return ask();
   });
 };
+/** Folders whose publish was never answered: it may have gone through, so the next save looks before it tries again. */
+const unanswered = new Set<string>();
 /** Each file's native stamp as last read or written, to tell what the Mac changed since. */
 const known = new Map<string, string>();
 /** Files still awaiting a successful read, by stamp and number of null replies. A failed read may pass on the next
@@ -308,24 +318,30 @@ export function flush(): Promise<void> {
       const written: [string, Write][] = [];
       for (const [r, op] of ops) {
         if (op && "publish" in op) {
-          // Stage even the binary writes on disk. Do not remove the inbox
-          // original until the shell has published the complete folder.
+          const there = async () => (await invoke<Scan>("library_scan", { root })).files.some(([path]) => path === `${op.publish}/doc.md`);
+          for (const [suffix, entry] of op.entries) written.push([op.publish + suffix, entry]);
           await send();
-          const start = stamps.length;
-          for (const [suffix, entry] of op.entries) {
-            if ("text" in entry) batch.push([r + suffix, entry.text, false]);
-            else await writeBytes(r + suffix, entry.bytes);
-            written.push([op.publish + suffix, entry]);
+          if (!unanswered.has(op.publish) || !(await there())) {
+            // Stage even the binary writes on disk. Do not remove the inbox
+            // original until the shell has published the complete folder.
+            const start = stamps.length;
+            for (const [suffix, entry] of op.entries) {
+              if ("text" in entry) batch.push([r + suffix, entry.text, false]);
+              else await writeBytes(r + suffix, entry.bytes);
+            }
+            await send();
+            try {
+              await invoke("library_publish", { root, stage: r, target: op.publish });
+            } catch (e) {
+              if (!(e instanceof NoAnswer)) throw e;
+              unanswered.add(op.publish);
+              if (!(await there())) throw e;
+            }
+            for (const stamp of stamps.slice(start)) stamp[0] = op.publish + stamp[0].slice(r.length);
           }
-          await send();
-          await invoke("library_publish", { root, stage: r, target: op.publish }).catch(async (e) => {
-            // Refused too: one that went through unanswered is refused on the next try, since its folder is there.
-            const { files } = await invoke<Scan>("library_scan", { root });
-            if (!files.some(([path]) => path === `${op.publish}/doc.md`)) throw e;
-          });
+          unanswered.delete(op.publish);
           published.add(r);
           unpublished.delete(op.publish);
-          for (const stamp of stamps.slice(start)) stamp[0] = op.publish + stamp[0].slice(r.length);
         } else {
           if (!op || "text" in op) batch.push([r, op?.text ?? null, false]);
           else await writeBytes(r, op.bytes);

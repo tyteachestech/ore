@@ -119,9 +119,28 @@ fn unpercent(s: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// Changes to the library land one at a time, in the order they were asked. The page asks again after a minute with no
-/// answer (fs.ts `heard`): a first write still stuck by then must never land over a newer one.
-static WRITES: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
+/// Changes to the library land one at a time, each with its place in the page's order (fs.ts `nextTurn`); this is the
+/// newest place taken. The page asks again when a write goes unanswered, so a first ask can still arrive after a newer
+/// write: it is refused, never landed over it.
+static WRITES: tauri::async_runtime::Mutex<u64> = tauri::async_runtime::Mutex::const_new(0);
+
+fn in_turn(newest: &mut u64, turn: u64) -> Result<(), String> {
+    if turn < *newest {
+        return Err("A newer save already landed.".into());
+    }
+    *newest = turn;
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn a_write_that_arrives_after_a_newer_one_is_refused() {
+    let mut newest = 0;
+    assert!(in_turn(&mut newest, 5).is_ok());
+    assert!(in_turn(&mut newest, 7).is_ok());
+    assert!(in_turn(&mut newest, 6).is_err());
+    assert!(in_turn(&mut newest, 8).is_ok());
+}
 
 /// One binary file (a source's audio, PDF or picture) written from the request's raw bytes, its place in
 /// the `x-root` and `x-path` headers: as text in `library_apply` an hour's audio cost several times its size.
@@ -131,8 +150,10 @@ async fn library_write(request: tauri::ipc::Request<'_>) -> Result<(String, f64,
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("no bytes came with that write".into()) };
     let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).and_then(unpercent).ok_or(format!("library_write: no {k}"));
     let (root, rel) = (header("x-root")?, header("x-path")?);
+    let turn = header("x-turn")?.parse().map_err(|_| "library_write: x-turn is not a number")?;
     let p = inside(&root, &rel)?;
-    let _turn = WRITES.lock().await;
+    let mut newest = WRITES.lock().await;
+    in_turn(&mut newest, turn)?;
     land(&p, bytes).map_err(|e| format!("{rel}: {e}"))?;
     let (ms, s) = stamp(&p).ok_or(format!("{rel}: written, but can’t be read back"))?;
     Ok((rel, ms, s))
@@ -140,8 +161,9 @@ async fn library_write(request: tauri::ipc::Request<'_>) -> Result<(String, f64,
 
 /// Only publish into this launch's selected library.
 #[tauri::command]
-async fn library_publish(app: tauri::AppHandle, root: String, stage: String, target: String) -> Result<(), String> {
-    let _turn = WRITES.lock().await;
+async fn library_publish(app: tauri::AppHandle, root: String, stage: String, target: String, turn: u64) -> Result<(), String> {
+    let mut newest = WRITES.lock().await;
+    in_turn(&mut newest, turn)?;
     let active = app.state::<ActiveLibrary>();
     let library = active.lock().map_err(|_| "Restart Ore to open this library.")?;
     if library.as_ref().map(|m| m.root.as_path()) != Some(Path::new(&root)) {
@@ -153,9 +175,10 @@ async fn library_publish(app: tauri::AppHandle, root: String, stage: String, tar
 /// Writes (text, or base64 for a picture) and deletes (None; a folder goes whole) in order; returns
 /// each written file's new stamp. Each file replaces the old one only after its complete write.
 #[tauri::command]
-async fn library_apply(root: String, ops: Vec<(String, Option<String>, bool)>) -> Result<Vec<(String, f64, String)>, String> {
+async fn library_apply(root: String, ops: Vec<(String, Option<String>, bool)>, turn: u64) -> Result<Vec<(String, f64, String)>, String> {
     let mut stamps = vec![];
-    let _turn = WRITES.lock().await;
+    let mut newest = WRITES.lock().await;
+    in_turn(&mut newest, turn)?;
     for (rel, text, b64) in ops {
         let p = inside(&root, &rel)?;
         let fail = |e: std::io::Error| format!("{rel}: {e}");
