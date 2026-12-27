@@ -272,11 +272,23 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
     return { words: "", at: 0 };
   });
   const left = await passage();
-  const isBack = async () => {
+  const atPassage = (place: typeof left) => async () => {
     const now = await passage();
-    return now.words === left.words && Math.abs(now.at - left.at) < 4;
+    return now.words === place.words && Math.abs(now.at - place.at) < 4;
   };
+  const isBack = atPassage(left);
 
+  // Report what moved and by how much on a timeout (F2264).
+  const checkPassage = (what: string, place: typeof left, ms?: number) =>
+    until(what, atPassage(place), ms).catch(async (e) => {
+      throw new Error(`${(e as Error).message}: ${JSON.stringify(place)} became ${JSON.stringify(await passage())}`);
+    });
+
+  // A line can come or go above the text on the very press that takes him away, before ResizeObserver.
+  const reflowOnClick = (border: string) => page.evaluate((border) => document.addEventListener("click", () => {
+    document.querySelector<HTMLElement>(".doc-head")!.style.borderTop = border;
+  }, { capture: true, once: true }), border);
+  await reflowOnClick("19px solid transparent");
   // Two stops are one trip: the chip goes back to where it started.
   await section(38);
   await chip.waitFor();
@@ -295,6 +307,8 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await section(30);
   // The page is busy just after the press, so it hears late that it scrolled back (a loaded Mac, CI): still no trip of his (F2486).
   await page.evaluate(() => addEventListener("click", () => { for (const end = performance.now() + 400; performance.now() < end; ); }, { once: true }));
+  const far = await passage();
+  await reflowOnClick("");
   await chip.click();
   // Says where it ended up when it does not: the timeout alone could not tell a page that never moved from one
   // put back a few lines off (F2172).
@@ -308,21 +322,14 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   // again): the passage at the top stays put, as it does for a picture loading in the text (F2236).
   const still = await passage();
   await page.evaluate(() => void (document.querySelector<HTMLElement>(".doc-head")!.style.paddingTop = "19px"));
-  await until("the passage holds still as the head grows", async () => {
-    const now = await passage();
-    return now.words === still.words && Math.abs(now.at - still.at) < 4;
-  }, 2000).catch(async (e) => { throw new Error(`${(e as Error).message}: ${JSON.stringify(still)} became ${JSON.stringify(await passage())}`); });
+  await checkPassage("the passage holds still as the head grows", still, 2000);
   await page.evaluate(() => void (document.querySelector<HTMLElement>(".doc-head")!.style.paddingTop = ""));
-  // Says where it ended up, as the step above does: the bare timeout could not tell a passage a few px off from one
-  // that never came back (F2264).
-  await until("and as it shrinks back", async () => {
-    const now = await passage();
-    return now.words === still.words && Math.abs(now.at - still.at) < 4;
-  }, 2000).catch(async (e) => { throw new Error(`${(e as Error).message}: ${JSON.stringify(still)} became ${JSON.stringify(await passage())}`); });
+  await checkPassage("and as it shrinks back", still, 2000);
 
   // ⌘] goes to where he had got to, and ⌘[ is the chip's key.
   await page.keyboard.press("Meta+BracketRight");
   await chip.waitFor();
+  await checkPassage("⌘] goes back to the passage he left by the chip", far);
   await page.keyboard.press("Meta+BracketLeft");
   await until("⌘[ goes back to where he was", isBack);
   if (!(await page.locator(".doc").isVisible())) throw new Error("⌘[ left the source");

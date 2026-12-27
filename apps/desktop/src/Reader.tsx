@@ -1852,6 +1852,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const back = scrollRef.current && docEl.current ? placeOf(scrollRef.current, docEl.current) : () => {};
     return () => (back(), wayPut());
   }), []);
+  const syncPlace = useRef<(() => void) | null>(null);
   // So does a narrower pane (window resize, side panel opened or dragged): the place is taken on
   // each scroll and put back after each resize.
   useEffect(() => {
@@ -1880,6 +1881,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       }
       take();
     };
+    syncPlace.current = onScroll;
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
     const onUnfold = () => {
       unfolded.current = true;
@@ -1907,6 +1909,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // parked was a guess, and the next reflow put the page there (F969).
     doc?.addEventListener("slabs", take);
     return () => {
+      syncPlace.current = null;
       doc?.removeEventListener("slabs", take);
       doc?.removeEventListener("unfold", onUnfold);
       ro.disconnect();
@@ -3702,7 +3705,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Back to page do. Caught first, so the app's view history only takes over once these run out.
   /** Each a passage, not a distance down the page: the text above it can be laid out at another height since (slabs.ts). */
   type Stop = { at: number; /** He was there to look something up: going to it again is no more. */ look: boolean; put: () => void };
-  const stop = (el: HTMLElement): Stop => ({ at: el.scrollTop, look: way.current.looking, ...((docEl.current ?? drawing.current) ? { put: placeHeld(el, (docEl.current ?? drawing.current)!).put } : { put: ((y) => () => void (el.scrollTop = y))(el.scrollTop) }) });
+  const stop = (el: HTMLElement): Stop => {
+    // A line above him can change in the same frame as the press, before ResizeObserver. Hold the
+    // passage before history and the chip take his place, on the way out and on the way back.
+    syncPlace.current?.();
+    const at = el.scrollTop, text = docEl.current ?? drawing.current;
+    return { at, look: way.current.looking, put: text ? placeHeld(el, text).put : () => void (el.scrollTop = at) };
+  };
   const places = useRef<{ back: Stop[]; fwd: Stop[] }>({ back: [], fwd: [] });
   // Reader handles Go before the library does. Publish both the passage stack and
   // the return chip so the native menu never takes a working shortcut away.
@@ -3720,7 +3729,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const el = scrollRef.current;
     if (!el) return;
     his.current = false;
-    if (places.current.back.at(-1)?.at !== el.scrollTop) places.current = { back: [...places.current.back, stop(el)], fwd: [] };
+    const from = stop(el);
+    if (places.current.back.at(-1)?.at !== from.at) places.current = { back: [...places.current.back, from], fwd: [] };
     // Before a long text is whole there is no way back to keep yet: where he was is kept for it (the first jump's).
     if (!docEl.current && drawing.current) earlyFrom.current = { was: earlyFrom.current?.was ?? placeHeld(el, drawing.current), look };
     leave(look);
