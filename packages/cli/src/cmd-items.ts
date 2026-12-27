@@ -55,7 +55,10 @@ const enrichFailure = (logs: ReturnType<typeof enrichLogs>, i: Pick<Item, "meta"
 function undrafted(lib: Library, logs: ReturnType<typeof enrichLogs>, row: SourceRow): { undrafted?: string } {
   const { id, status } = row.meta;
   const why = status === "done" && !row.unavailable ? logs(id).enrich_error : undefined;
-  return why && needsExercises(row, listCards(lib, id)) ? { undrafted: why } : {};
+  if (!why) return {};
+  // An opening question may be covered by an exercise from another source in the skill.
+  const cards = row.meta.prequestions?.some(p => p.asked_by) ? listCards(lib) : listCards(lib, id);
+  return needsExercises(row, cards) ? { undrafted: why } : {};
 }
 
 const originalView = (item: Item) => {

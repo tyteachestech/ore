@@ -81,6 +81,9 @@ prequestions:               # AI-written, 2–4, broad; never regenerated once a
   - q: ...
     before: no idea         # optional: Tyler's attempt before reading (D18), unscored
     after: ...              # optional: his closed-book answer at finish
+    asked_by: 01J...        # optional: another exercise already asks this idea (D147)
+    asked_hash: ...         # digest of that exercise’s question, so editing it reopens the match
+    asked_ai: { vendor: ..., model: ..., prompt_version: ... }
 recall:                     # optional: finish step (D18)
   text: ...                 # free recall; a new text replaces it and drops feedback
   at: 2026-10-21T...

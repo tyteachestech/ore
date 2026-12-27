@@ -131,7 +131,12 @@ export function pendingPrequestions(item: Pick<Item, "meta">, cards: Card[]): { 
   if (item.meta.status !== "done") return [];
   const drafted = new Set(cards.filter((c) => c.meta.item === item.meta.id && c.meta.from === "prequestion").map((c) => c.meta.prequestion));
   // A prequestion left out of a partway finish (D100) gets no card.
-  return (item.meta.prequestions ?? []).map((p, i) => ({ n: i + 1, q: p.q, skipped: !!p.skipped || !!p.asked_by })).filter((p) => !p.skipped && !drafted.has(p.n)).map(({ n, q }) => ({ n, q }));
+  return (item.meta.prequestions ?? []).flatMap((p, i) => {
+    if (p.skipped || drafted.has(i + 1)) return [];
+    // A match is only good while the other exercise still asks the same question.
+    if (p.asked_by && cards.some((c) => c.meta.id === p.asked_by && c.meta.state !== "retired" && sha256(c.question) === p.asked_hash)) return [];
+    return [{ n: i + 1, q: p.q }];
+  });
 }
 
 // Older runs could save a whole set of bracketed error placeholders. Only replace these before any answers, skips or completion.
@@ -410,11 +415,28 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       });
       if (found.length) meta = { ...meta, question_matches: [...(meta.question_matches ?? []), ...found] };
     }
-    const askedBy = new Map(data.already_asked.map((a) => [preqs.find((p) => p.n === a.prequestion)!.q, has.get(a.exercise)!]));
-    if (askedBy.size) meta = { ...meta, prequestions: meta.prequestions?.map((p) => (askedBy.has(p.q) ? { ...p, asked_by: askedBy.get(p.q) } : p)) };
-    // A partway finish (D100): one with no draft lies past where he stopped, or in what he left out.
-    const outside = new Set(preqs.filter((p) => !askedBy.has(p.q) && !data.drafts.some((d) => d.prequestion === p.n)).map((p) => p.q));
-    if (outside.size && JSON.stringify(finishScope(fresh)) === JSON.stringify(told.scope)) meta = { ...meta, prequestions: meta.prequestions?.map((p) => (outside.has(p.q) ? { ...p, skipped: told.scope!.leave_out ? "left_out" : "past" } : p)) };
+    const existing = listCards(lib);
+    const preqOpen = new Set(pendingPrequestions(fresh, existing)
+      .filter((p) => preqs.some((sent) => sent.n === p.n && sent.q === p.q)).map((p) => p.n));
+    if (preqOpen.size && meta.prequestions) {
+      const sameScope = JSON.stringify(finishScope(fresh)) === JSON.stringify(told.scope);
+      const questions = meta.prequestions.map((p, i) => {
+        if (!preqOpen.has(i + 1)) return p;
+        const { asked_by, asked_hash, asked_ai, ...pending } = p;
+        const match = data.already_asked.find((a) => a.prequestion === i + 1);
+        if (match) {
+          // A late match is neither a new exercise nor a reason to skip this part of the source.
+          const id = has.get(match.exercise)!;
+          if (!existing.some((c) => c.meta.id === id && c.meta.state !== "retired" && c.question === match.exercise)) return asked_by ? pending : p;
+          return { ...pending, asked_by: id, asked_hash: sha256(match.exercise), asked_ai: ai };
+        }
+        // A partway finish (D100): an omitted question lies past his place or in what he left out.
+        if (sameScope && told.scope && !data.drafts.some((d) => d.prequestion === i + 1))
+          return { ...pending, skipped: told.scope.leave_out ? "left_out" as const : "past" as const };
+        return asked_by ? pending : p;
+      });
+      if (questions.some((p, i) => p !== meta.prequestions![i])) meta = { ...meta, prequestions: questions };
+    }
     if (notes !== null) meta = { ...meta, notes_drafted: sha256(notes) };
     if (plain.length) meta = { ...meta, planned: [...new Set([...(meta.planned ?? []), ...plain.filter((a) => liveHighlights.has(a.id)).map((a) => a.id)])] };
     if (meta !== fresh.meta) {
@@ -427,10 +449,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     }
     // Highlights (as a card's own or one it groups), the note version and prequestions drafted by an earlier
     // run, or one that overlapped this one, are skipped; one run may give a highlight two drafts.
-    const existing = listCards(lib);
     const already = new Set(existing.flatMap((c) => [c.meta.annotation, ...(c.meta.also ?? [])]).filter(Boolean));
     const notesDone = notes !== null && fresh.meta.notes_drafted === sha256(notes);
-    const preqOpen = new Set(pendingPrequestions(fresh, existing).map((p) => p.n));
     const points = new Set(pending.filter((a) => a.point).map((a) => a.id));
     const source = (d: Draft) =>
       d.from_notes ? { from: "notes" as const } : d.prequestion !== null ? { from: "prequestion" as const, prequestion: d.prequestion } : { annotation: d.annotation! };

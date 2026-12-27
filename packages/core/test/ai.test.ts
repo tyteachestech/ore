@@ -1274,6 +1274,35 @@ describe("AI adapter", () => {
     expect(r.cards.map((c) => c.prequestion)).toEqual([2]);
     expect(findItem(lib, id).meta.prequestions!.map((p) => [p.asked_by, p.skipped])).toEqual([[has.meta.id, undefined], [undefined, undefined]]);
     expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false); // nor the next day
+    const finished = findItem(lib, id);
+    const pending = [{ n: 1, q: "Why work on the running text first?" }];
+    const other = listCards(lib).filter((c) => c.meta.id !== has.meta.id);
+    expect(pendingPrequestions(finished, other)).toEqual(pending);
+    expect(pendingPrequestions(finished, [...other, { ...has, meta: { ...has.meta, state: "retired" } }])).toEqual(pending);
+    expect(pendingPrequestions(finished, [...other, { ...has, question: "How wide is the margin?" }])).toEqual(pending);
+    expect(finished.meta.prequestions![0]?.asked_ai).toEqual(r.ai);
+  });
+
+  test("an exercise edited during Finish leaves its opening question pending for the next run", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Agents choose their steps. Workflows follow fixed paths." });
+    const id = item.meta.id;
+    const q = "How do agents differ from workflows?";
+    await updateItemMeta(lib, id, (m) => ({ ...m, status: "done" as const, enriched_at: m.captured_at, prequestions: [{ q }] }));
+    const has = writeNewCard(lib, { kind: "card", item: id, skills: [], topics: [], content_type: "fact", question: q, answer: "Agents choose their steps.", rubric: [] });
+    fakeClaude([{ ...enrichOut(["X?", "Y?"], []), already_asked: [{ prequestion: 1, exercise: q }] }]);
+    writeFileSync(join(binDir, "while.js"), `
+      const { findCard, writeCardContent } = require(${JSON.stringify(join(import.meta.dir, "../src/cards.ts"))});
+      writeCardContent(findCard(${JSON.stringify(lib)}, ${JSON.stringify(has.meta.id)}), { question: "What is a tool?" });
+    `);
+    await enrichItem(lib, id);
+    expect(findCard(lib, has.meta.id).question).toBe("What is a tool?");
+    expect(findItem(lib, id).meta.prequestions).toEqual([{ q }]);
+    expect(pendingPrequestions(findItem(lib, id), listCards(lib))).toEqual([{ n: 1, q }]);
+    rmSync(join(binDir, "while.js"));
+    fakeClaude([enrichOut(["X?", "Y?"], [preqDraft(1, "In LLM systems, why do agents differ from workflows?")])]);
+    expect((await enrichItem(lib, id)).cards.map((c) => c.prequestion)).toEqual([1]);
+    expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false);
   });
 
   // Real-use round 7: an exercise drafted from a prequestion had no passage, so Review showed no quote after the

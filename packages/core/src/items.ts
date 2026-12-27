@@ -42,6 +42,8 @@ export const Prequestion = z.object({
   skipped: z.enum(["past", "left_out"]).optional(),
   /** The exercise that already asked its idea when he finished: it gets none of its own. */
   asked_by: z.string().optional(),
+  asked_hash: z.string().optional(), // its question at the time, without copying another source's words
+  asked_ai: AiStamp.optional(),
 });
 export type Prequestion = z.infer<typeof Prequestion>;
 export const RecallFeedback = z.object({
