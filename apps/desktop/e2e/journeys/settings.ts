@@ -442,10 +442,11 @@ journey("Settings: Appearance turns the app light or dark at once, a relaunch ke
   };
   const device = await page.evaluate(() => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   await pick("Light");
+  await until("the window's ground is light", async () => (await shown()).ground === "rgb(241, 241, 243)");
   const light = await shown();
   await pick("Dark");
-  const dark = await shown();
-  if (light.theme !== "light" || dark.theme !== "dark" || light.ground === dark.ground) throw new Error(`the app stayed as it was: ${JSON.stringify({ light, dark })}`);
+  if (light.theme !== "light" || (await shown()).theme !== "dark") throw new Error("the app didn't take the look he picked");
+  await until("the window's ground crosses to dark", async () => (await shown()).ground !== light.ground);
   await page.reload();
   await loaded(page);
   if ((await shown()).theme !== "dark") throw new Error("a relaunch lost the look he picked");
