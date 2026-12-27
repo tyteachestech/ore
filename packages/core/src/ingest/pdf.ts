@@ -1551,7 +1551,10 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     needsRecognition.forEach((page, i) => {
       // A page it read and found no words on says so too, never left empty unsaid.
       const words = (recognized && recognized[i]?.trim()) || PAGE_UNREAD;
-      const own = unread[page - 1] && words !== PAGE_UNREAD ? pages[page - 1]!.match(/^!\[\]\(.*$/gm)?.join("\n\n") : pages[page - 1];
+      // Beside letters with no names stand its pictures and, unread, its code and whole sentences: what is left of a formula
+      // or a table without them says something else ("∑ (observed[i] predicted[i])", its minus and square gone).
+      const whole = (b: string) => b.startsWith("![](") || (words === PAGE_UNREAD && (b.startsWith("```") ? /\p{L}{3}/u.test(b.slice(3)) : (b.match(/\p{L}{2,}/gu)?.length ?? 0) >= 4));
+      const own = unread[page - 1] ? pages[page - 1]!.match(/^```[\s\S]*?^```$|^.+(?:\n.+)*/gm)?.filter(whole).join("\n\n") : pages[page - 1];
       pages[page - 1] = [words, own].filter(Boolean).join("\n\n");
     });
   }

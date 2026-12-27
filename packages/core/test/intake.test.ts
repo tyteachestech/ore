@@ -4472,12 +4472,14 @@ describe("import coverage: text recognition", () => {
   // Month rehearsal: MIT 6.0002's slides (lectures 1, 3 and 7) read "# $%! !\"&' (%!" between their code.
   test("PDF: a page whose letters have no names is read as a scan is, else says so once beside what can be read, with no gibberish", async () => {
     const garbled: Drawn = [12, "\x01\x02#\x03\x04 $%\x05\x06\x07!\x08 ".repeat(5), { font: "Unnamed" }];
-    const slides = drawn([dusk(4), [garbled, garbled, garbled, [12, "for boat in harbour:", { font: "Courier", down: 40 }], [12, "count(boat)", { font: "Courier", x: 100 }]]]);
+    const slides = drawn([dusk(4), [garbled, garbled, garbled, [12, "for boat in harbour:", { font: "Courier", down: 40 }], [12, "count(boat)", { font: "Courier", x: 100 }],
+      // What is left of a formula without such letters says something else (coder2 M25).
+      [20, "(observed[i] predicted[i])", { down: 70 }], [12, "Harbour picture by Ada Marsh, all rights reserved.", { down: 70 }]]]);
     const second = async () => (await pdfToDoc(slides)).body.split("<!-- page 2 -->\n\n")[1];
     const ocr = process.env.ORE_OCR;
     try {
       process.env.ORE_OCR = "/nowhere";
-      expect(await second()).toBe(`${PAGE_UNREAD}\n\n\`\`\`\nfor boat in harbour:\n    count(boat)\n\`\`\`\n`);
+      expect(await second()).toBe(`${PAGE_UNREAD}\n\n\`\`\`\nfor boat in harbour:\n    count(boat)\n\`\`\`\n\nHarbour picture by Ada Marsh, all rights reserved.\n`);
       process.env.ORE_OCR = helper(file("screenshot.ocr.json"), 2);
       expect(await second()).toMatch(/^## The testing effect\n\nRetrieving a memory[^`]*$/);
     } finally {
