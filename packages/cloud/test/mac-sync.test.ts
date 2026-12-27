@@ -189,6 +189,10 @@ test("a file the app wrote while sync was merging it is left for the next sync, 
   await expect(files.write("n.md", new TextEncoder().encode("merged"), new TextEncoder().encode("older"))).rejects.toBeInstanceOf(Changed);
   expect(readFileSync(join(root, "n.md"), "utf8")).toBe("his newest");
   await expect(files.remove("n.md", null)).rejects.toBeInstanceOf(Changed);
+  // A change of the same length is a change too.
+  await expect(files.write("n.md", new TextEncoder().encode("merged"), new TextEncoder().encode("his oldest"))).rejects.toBeInstanceOf(Changed);
+  await expect(files.remove("n.md", new TextEncoder().encode("his oldest"))).rejects.toBeInstanceOf(Changed);
+  expect(readFileSync(join(root, "n.md"), "utf8")).toBe("his newest");
   await expect(files.write("../escape.md", new Uint8Array(1), null)).rejects.toThrow(/outside the library/);
   await expect(files.write(".ore/x", new Uint8Array(1), null)).rejects.toThrow(/outside the library/);
   expect((await files.list()).some((p) => /^(\.ore|\.git|\.index)\//.test(p))).toBe(false);

@@ -55,6 +55,24 @@ describe("anchoring", () => {
     expect(anchor(twice, sel)).toEqual({ start: s, end: s + quote.length, method: "position" });
   });
 
+  test("exact: copies alike on one side go by the other, and copies alike on both by the nearest, wherever the text moved", () => {
+    const line = "Test yourself before you look.";
+    const lead = "Here is the rule for this kind of week. ", tail = " It holds for every kind of week there is.";
+    const nth = (text: string, n: number) => [...text.matchAll(/Test yourself before you look\./g)][n]!.index;
+    const books = [
+      [1, 2, 3].map((n) => `${lead}${line} ${"abc"[n - 1]!.repeat(40)}\n\n`).join(""), // told apart by what follows
+      [1, 2, 3].map((n) => `${"abc"[n - 1]!.repeat(40)} ${line}${tail}\n\n`).join(""), // by what comes before
+      [1, 2, 3].map(() => `${lead}${line}${tail}\n\n`).join("\n" + "Other text stands between them. ".repeat(20) + "\n\n"), // by neither
+    ];
+    for (const [b, book] of books.entries()) for (const n of [0, 1, 2]) {
+      const at = nth(book, n), sel = quoteSelector(book, at, at + line.length);
+      const moved = "A line added above.\n\n" + book;
+      const want = { start: nth(moved, n), end: nth(moved, n) + line.length, method: "exact" };
+      expect(anchor(moved, sel), `book ${b}, copy ${n}`).toEqual(want as never);
+      expect(anchor(moved, sel, wordAnchor(moved, book)), `book ${b}, copy ${n}, by its words`).toEqual(want as never);
+    }
+  });
+
   test("fuzzy: the passage itself was edited slightly", () => {
     const sel = selectorFor(DOC, PASSAGE);
     const edited = DOC.replace("Spacing reviews over days strengthens", "Spacing reviews across days strengthens");
@@ -126,6 +144,16 @@ describe("anchoring", () => {
     const a = anchor(again, sel)!;
     expect(a).not.toBeNull();
     expect(again.slice(a.start, a.end)).toBe(rest);
+  });
+
+  test("fuzzy: one that ended on a page footer keeps its words too, and stops where they do", () => {
+    const kept = "The survey found that crews who tie their work to something they hold dear, a town, a trade or a promise, report more pride in it. Crews whose work runs against what they hold dear report the opposite, however well it pays.";
+    const first = `# Dams\n\nOne crew at the upper dam said so in as many words.\n\n${kept} **Rivers** FIELD GUIDE 8\n\nThe next page turns to floods and to the mill.\n`;
+    const sel = selectorFor(first, `${kept} **Rivers** FIELD GUIDE 8`);
+    const again = `# Dams\n\n[^7]: Field notes on the lower dam, first season, by hand.\n\n${kept} A register of floods was kept by the county for forty years.\n`;
+    const a = anchor(again, sel)!;
+    expect(a).not.toBeNull();
+    expect(again.slice(a.start, a.end)).toBe(kept);
   });
 
   test("locate: whitespace-insensitive and nearest to hint", () => {
