@@ -8,6 +8,7 @@ import { locate } from "../anchoring.ts";
 import { eachMarker, inProse, markerNumbers } from "../markers.ts";
 import { AiStamp, findItem, listItems, wordCount, type Item } from "../items.ts";
 import { readAnnotations } from "../annotations.ts";
+import { localDay } from "../ids.ts";
 import { blankProblem, cardTextProblem, ContentType, hideBlanks, listCards, writeNewCard, type Card } from "../cards.ts";
 import { readReviews, type Review } from "../reviews.ts";
 import { SOLID_DAYS } from "../today.ts";
@@ -250,13 +251,30 @@ export function sectionAt(body: string, at: string, near?: number): { start: num
   return { start: h.start, end: heads.find((n) => n.start > h.start && n.level <= h.level)?.start ?? body.length };
 }
 
+/** Asked from Home, with nothing open or named: his skills, and the sources he read and the exercises he reviewed last,
+ *  newest first. "What have I been learning?" shares no words with any of them, and got a word search alone. */
+function latelyOf(lib: Library) {
+  const skills = new Map(loadSkills(lib).skills.filter((s) => !s.archived).map((s) => [s.id, s.name]));
+  const read = listItems(lib).flatMap(({ meta: m }) => {
+    const ts = [m.opened_at, m.finished_at].filter((x) => x !== undefined).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
+    return ts ? [{ ts: Date.parse(ts), m }] : [];
+  }).sort((a, b) => b.ts - a.ts).slice(0, 10).map(({ ts, m }) => {
+    const filed = m.skills.flatMap((s) => skills.get(s) ?? []);
+    return { title: m.title, day: localDay(new Date(ts)), finished: m.status === "done", ...(filed.length ? { skills: filed } : {}) };
+  });
+  const questions = new Map(listCards(lib).filter((c) => c.meta.state !== "retired").map((c) => [c.meta.id, c.question]));
+  const last = new Map(readReviews(lib).map((r) => [r.card, r.ts]));
+  const reviewed = [...last].filter(([id]) => questions.has(id)).sort(([, a], [, b]) => b.localeCompare(a)).slice(0, 10).map(([id]) => cut(questions.get(id)!, 160));
+  return read.length || reviewed.length ? { lately: { skills: [...skills.values()], read, reviewed } } : {};
+}
+
 /** Why he is learning this and what he brings to it (D379): the one-line why and the goal of the
  *  skills in play (the open source's and the ones he named), the questions he set out to answer in the source he is
  *  reading, and exercises from these sources or skills he holds well (right the last time, and a solid memory: 21
  *  days of stability, D90), newest first, question only. So an explanation can start from what he knows and aim
  *  at what he wants it for. */
 export function learnerOf(lib: Library, focus: TutorFocus) {
-  if (!focus.item && !focus.sources?.length && !focus.skills?.length) return {};
+  if (!focus.item && !focus.sources?.length && !focus.skills?.length) return latelyOf(lib);
   const open = focus.item ? findItem(lib, focus.item) : undefined;
   const items = new Set([...(open ? [open.meta.id] : []), ...(focus.sources ?? []).map((id) => findItem(lib, id).meta.id)]);
   const ids = new Set([...(open?.meta.skills ?? []), ...(focus.skills ?? [])]);
