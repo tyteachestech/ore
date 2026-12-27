@@ -23,7 +23,7 @@ import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./SideCursor";
 import { inTalk, Marks, type Mark } from "./Marks";
-import { Finish, type Reveal } from "./Finish";
+import { Finish, finishedTo, type Reveal } from "./Finish";
 import { Grow } from "./Grow";
 import { breakList, bulletOnSpace, fromBullets, showBullets } from "./list-keys";
 import { HideVeil } from "./HideVeil";
@@ -59,7 +59,7 @@ import { sourceActions } from "./list-actions";
 import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
-import { lineFor, readTo } from "../../../packages/core/src/text-map";
+import { lineFor } from "../../../packages/core/src/text-map";
 import { headingFor, lookedUp } from "./heading-link";
 import { motionMs } from "./glide";
 import { keptPostHistory } from "./import-actions";
@@ -5138,7 +5138,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           doc={doc}
           skills={p.skills}
           // A chat he had elsewhere he was in to its end, however far he has scrolled it here; what he highlighted he read.
-          reached={doc.chat ? undefined : readTo(doc.body, Number(load(`ore.reached.${p.id}`)) || Infinity, anns.filter(visible))}
+          reached={doc.chat ? undefined : finishedTo(doc, Number(load(`ore.reached.${p.id}`)) || 0, anns.filter(visible))}
           blocked={p.blocked}
           setReveal={setReveal}
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}

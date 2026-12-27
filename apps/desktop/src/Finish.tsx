@@ -1,5 +1,5 @@
 import { hasMark } from "../../../packages/core/src/marks";
-import { passageText, stopsPartway } from "../../../packages/core/src/text-map";
+import { passageText, readTo, stopsPartway } from "../../../packages/core/src/text-map";
 import { CaretDown, CaretUp, Check, Circle, CircleHalf, MagnifyingGlass, X } from "./icons";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -66,6 +66,14 @@ function keptDraft(doc: Doc): Draft | undefined {
   return { ...d, qs };
 }
 const dropDraft = (id: string) => (drafts.delete(id), keptDrafts.delete(id));
+
+/** How far a finish covers (D100), or undefined for all of it: the furthest he read on this device (`here`), marked, or
+ *  had read when he finished on the other one, which leaves its questions for the Mac (F738). That finish saves where he
+ *  stopped, so his recall with no such place covers the whole source. */
+export function finishedTo(doc: Doc, here: number, marks: { exact: string; start: number; end: number }[]): number | undefined {
+  if (doc.recall && doc.reached === undefined && doc.prequestions?.length) return undefined;
+  return readTo(doc.body, Math.max(here, doc.reached ?? 0) || Infinity, marks);
+}
 
 /** The finish step as a quiz panel beside the blurred source (D52 to D56): free recall first, then
  *  each prequestion is answered, rated for confidence and checked against its key points, with the
