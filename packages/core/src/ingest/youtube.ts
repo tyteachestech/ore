@@ -256,6 +256,9 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
     vtt = await captions(await res.text(), track.url);
   } else if (opts.listen) vtt = await listen(bin, info.webpage_url ?? url, info.language ?? scriptLanguage(info.title), opts.onProgress);
   else throw new Error("This video has no captions, so there’s no transcript to read. If you have one, paste it here instead.");
+  // A 200 response can be an empty track or a sign-in page. The description alone is no transcript.
+  const transcript = vttToBody(vtt, info.chapters ?? []);
+  if (!transcript.trim()) throw new Error("The video’s transcript had no timed words. Try again later or paste the transcript instead.");
   const d = info.upload_date;
   return {
     title: info.title,
@@ -263,7 +266,7 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
     published: d ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : undefined,
     url: info.webpage_url ?? url,
     vtt,
-    body: vttToBody(vtt, info.chapters ?? []) + description(info.description),
+    body: transcript + description(info.description),
   };
 }
 

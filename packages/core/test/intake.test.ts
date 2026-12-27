@@ -1300,8 +1300,16 @@ describe("import coverage: web pages", () => {
       await expect(reimportSource(lib, id)).rejects.toThrow(/transcript/);
       expect(findItem(lib, id).body).toBe(item.body);
       expect(transcriptOf(findItem(lib, id))?.video).toBe("oreKiteLine");
-      const info = { title: "Kites", webpage_url: item.meta.video, subtitles: { en: [{ ext: "vtt", url: "https://captions.test/kites.vtt" }] } };
+      const info = { title: "Kites", description: "A demonstration of tension.", webpage_url: item.meta.video, subtitles: { en: [{ ext: "vtt", url: "https://captions.test/kites.vtt" }] } };
       writeFileSync(player, `#!/bin/sh\necho '${JSON.stringify(info)}'\n`);
+      // A successful HTTP response may contain no timed words. Even a description must not pass for a transcript.
+      serve({ [url]: page, "https://captions.test/kites.vtt": { body: "WEBVTT\n\n", type: "text/vtt" } });
+      await expect(reimportSource(lib, id)).rejects.toThrow(/transcript/);
+      expect(transcriptOf(findItem(lib, id))?.words.length).toBeGreaterThan(0);
+      serve({ [url]: page, "https://captions.test/kites.vtt": { body: "<html>Unavailable</html>", type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": track });
+      const fallback = (await reimportSource(lib, id)).item;
+      expect(fallback.body).toContain("A line sags before it pulls.");
+      expect(transcriptOf(fallback)?.words.length).toBeGreaterThan(0);
       serve({ [url]: page, "https://captions.test/kites.vtt": { ...track, body: track.body.replace("sags", "bends") } });
       const again = (await reimportSource(lib, id)).item;
       expect(transcriptOf(again)?.video).toBe("oreKiteLine");
