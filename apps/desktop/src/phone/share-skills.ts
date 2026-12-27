@@ -26,3 +26,11 @@ export const shareList = (skills: { id: string; name: string; icon?: string; col
       return { id, name, ...(pic ? { icon: pic } : {}), ...(color && COLORS[color] ? { color: COLORS[color] } : {}) };
     }),
   );
+
+let asked = 0;
+/** Sends the card its list once drawn, unless a newer list was asked for meanwhile: the old one would land over it. */
+export async function sendList(skills: Parameters<typeof shareList>[0], send: (list: ShareSkill[]) => unknown, draw = png) {
+  const mine = ++asked;
+  const list = await shareList(skills, draw);
+  if (mine === asked) await send(list);
+}

@@ -18,7 +18,7 @@ import { paths } from "../../../../packages/core/src/library";
 import { openStore, stored } from "./device-store";
 import { ready, restoreIndex, snapshotIndex } from "./sqlite";
 import { iterableStreams } from "./streams";
-import { shareList } from "./share-skills";
+import { sendList } from "./share-skills";
 import { setFilling } from "../Filling";
 import { callsAi } from "../ai-commands";
 
@@ -103,7 +103,7 @@ if (isTauri()) {
 
 /** The share card files a link under a skill with one tap: it shows these, in the sidebar's order. */
 export const shareSkills = (skills: { id: string; name: string; icon?: string; color?: string }[]) =>
-  void (isTauri() && shareList(skills).then((list) => invoke("share_skills", { json: JSON.stringify(list) })).catch(() => false));
+  void (isTauri() && sendList(skills, (list) => invoke("share_skills", { json: JSON.stringify(list) })).catch(() => false));
 
 /** The inbox item the share card's Open asked to see (lib.rs `share_open`), once. */
 export const shareOpen = () => (isTauri() ? invoke<string | null>("share_open").catch(() => null) : Promise.resolve(null));

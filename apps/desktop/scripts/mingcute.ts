@@ -2,8 +2,9 @@
 // mingcute_icon package: the ink of `<file>.svg` as one path on a 24 grid. The UI icons (line-icons.ts beside this)
 // and the skill icons (vite.config.ts) both come through here.
 import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("../node_modules/mingcute_icon/svg/", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("../node_modules/mingcute_icon/svg/", import.meta.url));
 let files: Map<string, string> | undefined;
 
 export function ink(file: string): string {

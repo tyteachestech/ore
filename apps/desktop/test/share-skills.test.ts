@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { SKILL_COLORS } from "../src/ore";
-import { shareList } from "../src/phone/share-skills";
+import { sendList, shareList } from "../src/phone/share-skills";
 
 const draw = (url: string) => Promise.resolve(`png of ${url}`);
 
@@ -19,6 +19,17 @@ test("the share card gets each skill's icon as a picture of the one the app draw
 
 test("an icon that can't be drawn just now leaves the skill in the list without one", async () => {
   expect(await shareList([{ id: "a", name: "A", icon: "mc:anchor" }], () => Promise.reject(new Error("offline")))).toEqual([{ id: "a", name: "A" }]);
+});
+
+test("a list still drawing its icons doesn't land over a newer one", async () => {
+  const sent: string[] = [];
+  let drawn!: (png: string) => void;
+  const send = (list: { name: string }[]) => sent.push(list[0]!.name);
+  const old = sendList([{ id: "a", name: "Old name", icon: "mc:anchor" }], send, () => new Promise((ok) => (drawn = ok)));
+  await sendList([{ id: "a", name: "New name", icon: "mc:anchor" }], send, draw);
+  drawn("late");
+  await old;
+  expect(sent).toEqual(["New name"]);
 });
 
 // F1269: the share sheet kept the colours retro.css had replaced (D406), because this read styles.css alone.

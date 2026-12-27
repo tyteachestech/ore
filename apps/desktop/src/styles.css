@@ -4384,7 +4384,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 @media (max-width: 1040px) {
   :root:has(.app.collapsed .reader) .radio-orb { left: 166px; top: 6px; bottom: auto; transform: scale(0.5); transform-origin: 0 0; background: none; box-shadow: none; }
   :root:has(.app.collapsed .reader) .radio-orb:hover { background: var(--bg-hover); }
-  :root:has(.app.collapsed .reader) svg.radio-orb-art { transform: scale(1.4); } /* as big as Back and Forward beside it */
+  :root:has(.app.collapsed .reader) svg.radio-orb-art { transform: scale(2); } /* as big as Back and Forward beside it */
   :root:has(.app.collapsed .reader) .radio-orb:active { transform: scale(0.48); }
   :root:has(.app.collapsed .reader) .radio-tag { left: 198px; top: 9px; bottom: auto; }
 }
