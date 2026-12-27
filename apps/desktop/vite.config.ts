@@ -5,23 +5,13 @@ import { homedir } from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
-import { dots } from "./src/dots";
-import { FIXES } from "./src/skill-icon-fixes";
+import { ink } from "./scripts/mingcute";
+import { SKILL_ICON_SET, skillIconFile } from "./src/skill-icon-set";
 import { boldFontWeights, scaleFontSizes } from "./src/phone/dynamic-type";
 
-// Skill icons (D157) on the UI icons' 16-pixel grid (D129), each pixel a round dot (2026-11-08): each MingCute icon of
-// src/skill-icon-set.ts as redrawn by scripts/pixel-skill-icons.ts, or by hand in src/skill-icon-fixes.ts, served as
-// /mingcute-px/<name>.svg in dev and written into the build.
-const pixelSvg = (rows: readonly string[]) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="${dots(rows)}"/></svg>`;
-let pixelCache: Record<string, string> | undefined;
-function pixelIcons(): Record<string, string> {
-  if (pixelCache) return pixelCache;
-  const auto: Record<string, string[]> = JSON.parse(readFileSync(new URL("./src/skill-icons.json", import.meta.url), "utf8"));
-  const out: Record<string, string> = {};
-  for (const [name, hex] of Object.entries(auto))
-    out[name] = pixelSvg(FIXES[name] ?? hex.map((h) => parseInt(h, 16).toString(2).padStart(16, "0").replace(/1/g, "#").replace(/0/g, ".")));
-  return (pixelCache = out);
-}
+// Skill icons (D157): each icon of src/skill-icon-set.ts, MingCute's solid drawing, served as /skill-icons/<name>.svg in
+// dev and written into the build.
+const skillSvg = (name: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${ink(skillIconFile(name))}"/></svg>`;
 // pdf.js's image decoders (packages/core/src/ingest/pdf-data.ts) as files with their URL, as the CMaps are: Vite would
 // otherwise load a .wasm import as a WebAssembly module, which pdf.js fetches itself.
 const pdfWasm: Plugin = {
@@ -35,18 +25,18 @@ const pdfWasm: Plugin = {
   },
 };
 
-const pixelSkillIcons: Plugin = {
-  name: "pixel-skill-icons",
+const skillIcons: Plugin = {
+  name: "skill-icons",
   configureServer(server) {
-    server.middlewares.use("/mingcute-px", (req, res, next) => {
-      const svg = pixelIcons()[decodeURIComponent(req.url ?? "").replace(/^\//, "").replace(/\.svg$/, "")];
-      if (!svg) return next();
+    server.middlewares.use("/skill-icons", (req, res, next) => {
+      const name = decodeURIComponent(req.url ?? "").replace(/^\//, "").replace(/\.svg$/, "");
+      if (!SKILL_ICON_SET.some(([n]) => n === name)) return next();
       res.setHeader("Content-Type", "image/svg+xml");
-      res.end(svg);
+      res.end(skillSvg(name));
     });
   },
   generateBundle() {
-    for (const [name, svg] of Object.entries(pixelIcons())) this.emitFile({ type: "asset", fileName: `mingcute-px/${name}.svg`, source: svg });
+    for (const [name] of SKILL_ICON_SET) this.emitFile({ type: "asset", fileName: `skill-icons/${name}.svg`, source: skillSvg(name) });
   },
 };
 
@@ -209,7 +199,7 @@ const ambienceSounds: Plugin = {
 };
 
 // Tauri expects a fixed dev port and no screen clearing (it prints its own logs).
-// The icon picker's icons ship with the app, so it works offline: the pixel skill icons (pixelSkillIcons, D157).
+// The icon picker's icons ship with the app, so it works offline: the skill icons (skillIcons, D157).
 export default defineConfig({
   // The CMaps the core's PDF reader carries (packages/core/src/ingest/pdf-cmaps.ts): files the phone fetches.
   assetsInclude: ["**/*.bcmap"],
@@ -226,7 +216,7 @@ export default defineConfig({
   plugins: [
     pdfWasm,
     react(),
-    pixelSkillIcons,
+    skillIcons,
     pdfDecoderFallbacks,
     ambienceSounds,
     ...(PHONE ? [dynamicType] : []),

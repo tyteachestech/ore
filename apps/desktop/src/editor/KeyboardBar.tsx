@@ -2,7 +2,7 @@ import { NodeSelection, Selection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, DotsSix, Image, Keyboard, LinkSimple, Plus, Square, Table, TextT } from "../icons";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, DotsSix, Image, Keyboard, LinkSimple, ListBullets, Plus, Square, Table, TextT } from "../icons";
 import { MoreButton, type MenuAction } from "../Menu";
 import { blockMenu } from "./block-menu";
 import { BlockSelection, moveBy, selectBlocks, selectedBlock } from "./blockops";
@@ -14,7 +14,7 @@ import { SelectionBar } from "./SelectionBar";
 const BUTTONS: { a: BarAction; label: string; icon: ReactNode }[] = [
   { a: "block", label: "Add a block", icon: <Plus size={16} weight="bold" /> },
   { a: "todo", label: "To-do", icon: <Square size={16} /> },
-  { a: "bullet", label: "Bulleted list", icon: <Circle size={12} /> },
+  { a: "bullet", label: "Bulleted list", icon: <ListBullets size={16} /> },
   { a: "heading", label: "Heading", icon: <TextT size={16} /> },
   { a: "link", label: "Link to a source or skill", icon: <LinkSimple size={16} /> },
   { a: "indent", label: "Indent", icon: <ArrowRight size={16} /> },

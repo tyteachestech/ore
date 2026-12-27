@@ -1,7 +1,7 @@
 /* The Terminal look (D101, Tyler 2026-10-29, option A), softened (Tyler 2026-11-07, north stars opencode, Railway
    and Charm): a matte neutral grey-black with no blue or violet cast, Geist for the interface, sentence-case
    OpenTUI Mono labels (opencode's mono, OFL), square corners, cards drawn as hairline frames, flat light buttons,
-   jewel intents, 8-bit gems (Gem.tsx) and pixel icons (icons.tsx). Reading stays in Charter and the system font.
+   jewel intents, 8-bit gems (Gem.tsx) and smooth icons (icons.tsx). Reading stays in Charter and the system font.
    Loaded after styles.css, so equal selectors here win. */
 @font-face { font-family: "Geist"; src: url("./fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
 @font-face { font-family: "Geist"; src: url("./fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; font-display: block; }
@@ -240,9 +240,9 @@
 .toasts:not(.fan) .toast:not(:last-child) > * { visibility: hidden; }
 .toast-msg { min-width: 0; }
 .toasts:not(.fan) .toast:not(:last-child) { overflow: hidden; }
-.toast-mark.ok { fill: var(--c-green); }
-.toast-mark.bad { fill: var(--error); }
-.sprite { flex: none; display: block; }
+.toast-mark.ok { color: var(--c-green); }
+.toast-mark.bad { color: var(--error); }
+.toast-mark { flex: none; display: block; }
 /* Working.tsx: the 5×5 dot matrix before a wait's label, its pattern per stage (D146). */
 .matrix { flex: none; fill: currentColor; }
 .matrix .dim { opacity: 0.4; }

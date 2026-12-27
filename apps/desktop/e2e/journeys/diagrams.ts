@@ -172,12 +172,7 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
 });
 
 /** Opens a source he has finished, from All sources' Done view. */
-async function openDone(page: Page, title: string) {
-  await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.getByRole("tab", { name: "Done" }).click();
-  await page.locator(".row").filter({ hasText: title }).first().click();
-  await page.locator(".doc-head").filter({ hasText: title }).waitFor();
-}
+const openDone = (page: Page, title: string) => openSource(page, title, "Done");
 
 /** Opens a new diagram from the note's / menu, in its sheet over the source, and draws a box in it. */
 async function drawNew(page: Page, before?: () => Promise<void>) {
