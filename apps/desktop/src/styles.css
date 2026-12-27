@@ -623,7 +623,11 @@ img.thumb { filter: brightness(0.86); }
 /* A long add (a course's lessons, a pasted list): the share done as a bar along the foot. Each step eases
    to its new width (Finder's copy bar); the label keeps one width as the count ticks. */
 /* The bar of a pick (PickBar.tsx, D283): the toast's surface at the window's foot; toasts stand above it while it is up. */
-.pick-bar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 2px; padding: 5px 6px 5px 14px; background: var(--bg-raised); border-radius: 10px; box-shadow: var(--float); font-size: 13px; white-space: nowrap; animation: pick-in var(--t-3) var(--ease-out); }
+.pick-bar { --pick-x: -50%; position: fixed; left: 50%; bottom: 20px; transform: translateX(var(--pick-x)); z-index: 30; display: flex; align-items: center; gap: 2px; padding: 5px 6px 5px 14px; background: var(--bg-raised); border-radius: 10px; box-shadow: var(--float); font-size: 13px; white-space: nowrap; animation: pick-in var(--t-3) var(--ease-out); }
+/* In the middle of the list it acts on, not of the window: beside an open sidebar it lay across the sidebar's edge. A
+   toast over it keeps to the same line. In a narrow window it moves left of the middle rather than over the mole. */
+:where(.app:not(.collapsed)) > .pick-bar, :where(.app:not(.collapsed)) > .pick-bar ~ * .toasts { left: calc((100vw + var(--sidebar) - 8px) / 2); } /* 8px: the window frame right of the list */
+:where(.app:not(.collapsed)) > .pick-bar { --pick-x: min(-50%, (100vw - var(--sidebar) + 8px) / 2 - 72px - 100%); }
 .pick-n { color: var(--muted); margin-right: 8px; font-variant-numeric: tabular-nums; }
 .pick-bar button { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border-radius: 6px; color: var(--text); }
 .pick-bar button svg { color: var(--muted); }
@@ -644,11 +648,11 @@ body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: 108p
 /* The tutor's field sits at the window's foot, where a toast and the pick bar land: with the tutor open they stand
    in the room left of it, never over what he is typing (F447). A floating tutor is 400px wide, 16px
    in from the right; a docked one is --tutor-w. The window is never under 720px, which leaves them 256px. */
-body:has(aside.tutor.float) :is(.toasts, .pick-bar) { left: calc((100vw - 432px) / 2); }
+body:has(aside.tutor.float) :is(.toasts, .pick-bar) { --pick-x: -50%; left: calc((100vw - 432px) / 2); }
 body:has(aside.tutor.float) .toasts { max-width: min(70vw, 420px, calc(100vw - 464px)); }
-body:has(aside.tutor:not(.float)) :is(.toasts, .pick-bar) { left: calc((100vw - var(--tutor-w, 0px)) / 2); }
+body:has(aside.tutor:not(.float)) :is(.toasts, .pick-bar) { --pick-x: -50%; left: calc((100vw - var(--tutor-w, 0px)) / 2); }
 body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100vw - var(--tutor-w, 0px) - 32px)); }
-@keyframes pick-in { from { opacity: 0; transform: translate(-50%, 4px) scale(0.97); } }
+@keyframes pick-in { from { opacity: 0; transform: translate(var(--pick-x), 4px) scale(0.97); } }
 @media (prefers-reduced-motion: reduce) { .pick-bar { animation: none; } }
 .toast:has(.toast-bar, .toast-detail) { min-width: 300px; }
 /* A long title in a message is cut after two lines (Linear); an error keeps every word, to read and copy. */
@@ -669,7 +673,9 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .toast[data-kind="error"] { color: var(--error); user-select: text; -webkit-user-select: text; cursor: text; }
 /* Add a source (⌘N): paste anything; files dropped on the window */
 .add-input { display: block; min-height: 50px; max-height: 40vh; padding: 14px 16px; line-height: 1.45; }
-.add-box .panel-foot .right { flex: none; align-items: center; }
+.add-box .panel-foot .right { flex: 0 1 auto; min-width: 0; align-items: center; }
+.add-box .panel-foot .right > .add-file, .add-kind.refused { flex: none; white-space: nowrap; }
+.add-box .add-kind:not(.refused) { flex-shrink: 100; }
 /* A refused source says why on a line of its own, at the box's width, over the buttons (F387). */
 .add-box .panel-foot:has(.err) { flex-wrap: wrap; row-gap: 8px; }
 .add-box .panel-foot .err { flex: 0 0 100%; }
@@ -684,7 +690,8 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .add-kind svg { flex: none; }
 .add-kind .add-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .add-file { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; color: var(--muted); }
-.add-file:hover { background: var(--bg-hover); color: var(--text); }
+.add-file:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
+.add-file:disabled { opacity: 0.45; }
 .add-file:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .add-dest { display: inline-flex; align-items: center; gap: 6px; max-width: 180px; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--bg-hover); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .add-dest .mark { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; }
@@ -2024,7 +2031,10 @@ button.try-stone:hover .stone { opacity: 1; }
 .forge-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
 .forge > .quiet { margin: 22px 8px; color: var(--faint); }
 .crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; font: 12px var(--label); color: var(--faint); }
+.crumbs > * { flex: none; white-space: nowrap; }
 .crumbs button { padding: 2px 6px; border-radius: 6px; color: var(--muted); }
+/* The skill's name gives way: the crumbs keep one line, and where he is stays whole. */
+.crumbs > button:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .crumbs button:first-child { margin-left: -6px; }
 .crumbs button:hover { background: var(--bg-hover); color: var(--text); }
 .crumbs [aria-current] { padding: 2px 6px; }
@@ -2129,7 +2139,8 @@ button.try-card:hover { background: var(--bg-hover); }
 .q-lead::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--question-solid); }
 .q-lead:hover { background: var(--bg-hover); }
 .q-lead:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
-.hint-lines { display: flex; flex-direction: column; gap: 2px; }
+.hint-lines { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.hint-lines .quiet { color: var(--muted); }
 /* The hover actions stop short of the lead mark, so it stays under the pointer. */
 .skill-col.side .question:has(.q-lead) .question-actions { right: 32px; }
 .skill-col.side .question-actions { position: absolute; top: 50%; translate: 0 -50%; right: 4px; margin: 0; padding: 2px; border-radius: 6px; background: var(--bg-hover); visibility: hidden; }
@@ -3226,7 +3237,8 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .sidebar.fade-more { --fade-to: var(--bg-side); --fade-pad: 8px; }
 /* Sticky edges sit inside the scroller's padding, so the sidebar's strip reaches past its foot room to the window's foot. */
 .sidebar.fade-more::after { bottom: calc(-1 * var(--mole-room)); height: 56px; margin: -56px -8px 0; }
-.menu-list.fade-more { --fade-pad: 4px; }
+.menu-list.fade-more, .note-menu.fade-more, .tutor-mention.fade-more { --fade-pad: 4px; }
+.panel.exercises.fade-more { --fade-pad: 8px; }
 /* What to review is a flex column: its strip keeps its height there. */
 .pick-list.fade-more::after { flex: none; }
 [cmdk-list].fade-more { --fade-pad: 6px; }
@@ -3361,10 +3373,11 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Enlarged to 200% or in a small window (F259): the section list runs across the top, as System Settings' does on a phone-width sheet. 780px is `across` in Settings.tsx. */
 @media (max-width: 779px) {
   .settings-tabs { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .settings-side { display: flex; align-items: center; gap: 4px; padding: 8px; border-right: 0; border-bottom: 1px solid var(--border); /* edge: pane */ overflow: auto hidden; }
+  .settings-side { display: flex; align-items: center; gap: 4px; padding: 8px; border-right: 0; border-bottom: 1px solid var(--border); /* edge: pane */ overflow: hidden; }
   .settings-head { margin: 0; flex: none; }
   .settings-head h2 { display: none; }
-  .settings-list { flex-direction: row; }
+  /* The sections scroll sideways in what × and the search leave them, so × never scrolls away. */
+  .settings-list { flex-direction: row; min-width: 0; overflow: auto hidden; overscroll-behavior: contain; }
   .settings-tab { flex: none; white-space: nowrap; }
   .settings-tab svg { display: none; }
   .settings-page { padding: 24px 16px 48px; }
@@ -3413,7 +3426,7 @@ input.sync-code { min-width: 0; flex: 1; }
 .settings-select:disabled { opacity: 0.5; }
 .settings-times { max-height: 300px; overflow-y: auto; min-width: 140px; font-variant-numeric: tabular-nums; }
 .settings-plan { display: inline-flex; align-items: center; max-width: 100%; color: var(--muted); white-space: nowrap; }
-.settings-plan .field { flex: 0 1 auto; width: 190px; min-width: 0; height: 28px; margin: 0 1px 0 6px; padding: 0 8px; color: var(--text); }
+.settings-plan .field { flex: 0 1 auto; width: 190px; min-width: 0; height: 28px; margin: 0 1px 0 6px; padding: 0 8px; color: var(--text); text-overflow: ellipsis; }
 
 /* Highlight type icons in the left margin (Marks.tsx): the type's colour, muted until hovered. */
 /* The keyboard reading focus (Focus.tsx, Readwise Reader): a quiet wash with a bar at its left edge. */
@@ -4071,7 +4084,8 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-source .find-bar button { width: 44px; height: 44px; }
 .phone .mynotes-text { padding-top: 12px; }
 .add-box .chips-button { max-width: 260px; }
-.add-box .chips-button .chip { min-width: 0; } /* each name ends in an ellipsis; the rounded button clips nothing (F105) */
+.add-box .chips { flex-wrap: nowrap; min-width: 0; }
+.add-box .chips-button .chip:not(.chip-more) { flex: 1 1 0; min-width: 0; max-width: max-content; } /* the long names share what the short ones leave, so "C" is never cut to its dot; each ends in an ellipsis, and the rounded button clips nothing (F105) */
 .add-skills { display: inline-flex; min-width: 0; }
 /* The video card on the phone (D92): no gutter, so each timestamp leads its paragraph. */
 .phone .doc .video-card { margin: 0 -8px 24px; }
@@ -5009,7 +5023,7 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 .settings-found { animation: settings-found 650ms var(--ease-in-out) 2; border-radius: 12px; }
 @media (prefers-reduced-motion: reduce) { .settings-found { animation: none; } }
 @media (max-width: 779px) {
-  .settings-search { flex: 0 1 180px; margin: 0; }
+  .settings-search { flex: 1 1 90px; min-width: 90px; max-width: 180px; margin: 0; }
   .settings-side.searching { flex-wrap: wrap; align-content: flex-start; max-height: 50vh; overflow-y: auto; }
   .settings-side.searching .settings-results, .settings-side.searching .settings-none { flex: 1 0 100%; }
 }

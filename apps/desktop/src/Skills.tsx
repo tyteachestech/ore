@@ -1,9 +1,10 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { CaretDown, Check as CheckIcon, Plus } from "./icons";
-import { useEffect, useRef, useState, type ElementType, type MutableRefObject, type ReactNode, type RefObject, type SyntheticEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ElementType, type MutableRefObject, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { Hint } from "./Hint";
 import { keepKeysIn } from "./keys";
+import { more } from "./more";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
 import { useLite } from "./Lite";
 import { onBackdrop, Trap, useEscCloses } from "./Trap";
@@ -27,6 +28,9 @@ export function setChipLook(look: ChipLook) {
 }
 if (typeof document !== "undefined") document.documentElement.dataset.chips = chipLook();
 
+/** In a picker's button its hint speaks for the chips on it: one of their own opened a second over it. */
+const OnButton = createContext(false);
+
 export function SkillChip({ skill }: { skill: Pick<Skill, "id" | "name" | "icon" | "color"> }) {
   const chip = (
     <span className="chip" data-color={skill.color}>
@@ -34,7 +38,8 @@ export function SkillChip({ skill }: { skill: Pick<Skill, "id" | "name" | "icon"
       <span className="chip-name">{skill.name}</span>
     </span>
   );
-  return chipLook() === "icon" || skill.name.length > 24 ? <Hint text={skill.name}>{chip}</Hint> : chip;
+  const onButton = useContext(OnButton);
+  return !onButton && (chipLook() === "icon" || skill.name.length > 24) ? <Hint text={skill.name}>{chip}</Hint> : chip;
 }
 
 /** A source's skills on a row (D198, Linear's labels): the first two by name, whole, then +N with the
@@ -45,19 +50,29 @@ export function SkillChips({ ids, skills }: { ids: string[]; skills: Skill[] }) 
   const all = ids.map((id) => skills.find((s) => s.id === id) ?? { id, name: id });
   const rest = all.slice(2);
   const names = rest.map((s) => s.name).join(", ");
+  const onButton = useContext(OnButton);
+  const tag = <span className="chip chip-more" aria-label={names}>+{rest.length}</span>;
   return (
     <span className="chips">
       {all.slice(0, 2).map((s) => <SkillChip key={s.id} skill={s} />)}
       {rest.length > 0 && (
         <>
           <span className="chips-rest">{rest.map((s) => <SkillChip key={s.id} skill={s} />)}</span>
-          <Hint text={names}>
-            <span className="chip chip-more" aria-label={names}>+{rest.length}</span>
-          </Hint>
+          {onButton ? tag : <Hint text={names}>{tag}</Hint>}
         </>
       )}
     </span>
   );
+}
+
+/** The hint on a picker's button: what a click does, under the names of its skills when one of them is cut, counted or
+ *  an icon alone. Read as it opens, from the chips as they are drawn. */
+function PickerHint({ button }: { button: RefObject<HTMLButtonElement | null> }) {
+  const [names] = useState(() => {
+    const chips = [...(button.current?.querySelectorAll<HTMLElement>(".chip-name") ?? [])];
+    return button.current?.querySelector(".chip-more") || chips.some((c) => c.scrollWidth > c.clientWidth) ? chips.map((c) => c.textContent).join(", ") : "";
+  });
+  return names ? <span className="hint-lines"><span>{names}</span><span className="quiet">Change skills</span></span> : "Change skills";
 }
 
 /** A source's skill pills, and the picker they open on click: Linear's label picker (Notion's
@@ -134,8 +149,10 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
   const stop = (e: SyntheticEvent) => e.stopPropagation();
   // Off screen in a long list (Lite.tsx): the pills as the trigger renders them, the picker once the row scrolls in.
   const bare = lite && !open;
+  const trigger = useRef<HTMLButtonElement>(null);
   const button = (
     <button
+      ref={trigger}
       {...(bare && { type: "button", "aria-haspopup": "dialog", "aria-expanded": false })}
       className={children ? "chips-button" : blank ? "chips-blank" : "chips-add"}
       aria-label={`Skills for ${title}`}
@@ -145,7 +162,7 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
       onClick={stop}
       onKeyDown={(e) => e.key === "Enter" && stop(e)}
     >
-      {children || blank || <Plus size={11} weight="bold" aria-hidden="true" />}
+      {children ? <OnButton value>{children}</OnButton> : blank || <Plus size={11} weight="bold" aria-hidden="true" />}
     </button>
   );
   if (bare) return button;
@@ -158,7 +175,7 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
         else setQuery("");
       }}
     >
-      <Hint text={children ? "Change skills" : "Add to a skill"}>
+      <Hint text={children ? <PickerHint button={trigger} /> : "Add to a skill"}>
         <Popover.Trigger asChild>{button}</Popover.Trigger>
       </Hint>
       <Popover.Portal>
@@ -169,7 +186,7 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
           }} onClick={stop} onKeyDown={keepKeysIn} onContextMenu={stop}>
           <Command label="Skills" loop shouldFilter={false} value={on} onValueChange={setActive}>
             <Command.Input className="menu-input" placeholder="Find or create a skill…" value={query} onValueChange={setQuery} autoFocus />
-            <Command.List>
+            <Command.List ref={more}>
               {shown.map((k) => (
                 // cmdk's aria-selected is the row the arrows are on; whether it is filed under the skill is aria-checked (Codex sweep 3, a11y).
                 <Command.Item key={k.id} value={k.id} aria-checked={sel.includes(k.id)} onSelect={() => (toggle(k), found())}>
@@ -460,7 +477,7 @@ function CollectionPicker({ value, collections, onPick }: { value: string; colle
         <Popover.Content className="popover menu" side="bottom" align="start" sideOffset={4}>
           <Command label="Collection">
             <Command.Input className="menu-input" placeholder="Find or create a collection…" value={query} onValueChange={setQuery} autoFocus />
-            <Command.List>
+            <Command.List ref={more}>
               {collections.map((c) => (
                 <Command.Item key={c} value={c} onSelect={() => choose(c)}>
                   <span className="menu-label">{c}</span>
@@ -523,6 +540,7 @@ export function DeleteSkill({ skill, sources, onDone, onChanged, onFailed, notif
   const choice = sources.all > 0 && sources.only > 0;
   useFocusWhileMounted(keepRef);
   const n = (k: number) => count(k, "source");
+  const them = sources.all === 1 ? "it" : "them";
   const alsoArchived = sources.archived ? ` (and ${sources.archived} archived)` : "";
 
   // It goes at once, with its Undo, and the write lands behind it: on the real Mac the CLI can take seconds, and a
@@ -583,14 +601,14 @@ export function DeleteSkill({ skill, sources, onDone, onChanged, onFailed, notif
           <label>
             <input ref={keepRef} type="radio" name="sources" checked={!archive} onChange={() => setArchive(false)} />
             <span>
-              Keep them
-              <small>They stay in All sources, without this skill.</small>
+              Keep {them}
+              <small>{sources.all === 1 ? "It stays" : "They stay"} in All sources, without this skill.</small>
             </span>
           </label>
           <label>
             <input type="radio" name="sources" checked={archive} onChange={() => setArchive(true)} />
             <span>
-              Archive them
+              Archive {them}
               <small>{sources.only === sources.all ? "Hidden from lists and search." : `The ${n(sources.only)} in no other skill. Hidden from lists and search.`}</small>
             </span>
           </label>

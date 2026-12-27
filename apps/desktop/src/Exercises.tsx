@@ -4,6 +4,7 @@ import { change } from "./change";
 import { escTaken, Hint } from "./Hint";
 import { is } from "./keys";
 import { WithMenu, type MenuAction } from "./Menu";
+import { useMore } from "./more";
 import { ore, opt, type CardFull } from "./ore";
 import { X } from "./icons";
 import { EditCard, editDrafts, sameText } from "./Review";
@@ -26,6 +27,7 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
   const [slow, setSlow] = useState(false);
   const [again, setAgain] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
+  const panelRef = useMore(panel);
   useFocusWhileMounted(panel);
   const changes = useLibraryChanges();
   const key = "item" in of ? `--item=${of.item}` : `--skill=${of.skill}`;
@@ -107,7 +109,7 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
   return (
     <div className="overlay" onMouseDown={onBackdrop(() => !typed && !busy && onClose())}>
       <Trap>
-        <div ref={panel} tabIndex={-1} className="panel exercises" role="dialog" aria-modal="true" aria-label="Exercises" onKeyDown={onKeyDown}>
+        <div ref={panelRef} tabIndex={-1} className="panel exercises" role="dialog" aria-modal="true" aria-label="Exercises" onKeyDown={onKeyDown}>
           <header className="exercises-head">
             <h2>Exercises</h2>
             <Hint text={<>Close <kbd>Esc</kbd></>}>

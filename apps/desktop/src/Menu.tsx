@@ -155,7 +155,7 @@ export function WithMenu({ actions, children, keepFocus, hold, plain, native: na
                   <CaretRight className="menu-caret" size={11} weight="bold" aria-hidden="true" />
                 </ContextMenu.SubTrigger>
                 <ContextMenu.Portal>
-                  <ContextMenu.SubContent className="popover menu-list menu-sub" sideOffset={4} alignOffset={-5} collisionPadding={8}>
+                  <ContextMenu.SubContent ref={more} className="popover menu-list menu-sub" sideOffset={4} alignOffset={-5} collisionPadding={8}>
                     {a.sub.map((b) =>
                       b.checked === undefined ? (
                         <ContextMenu.Item key={b.id} className={`menu-item${b.danger ? " danger" : ""}`} onSelect={later(b.run)}>
@@ -256,7 +256,7 @@ export function MoreButton({ label, actions, className = "more", icon, hint = "M
                   <CaretRight className="menu-caret" size={11} weight="bold" aria-hidden="true" />
                 </DropdownMenu.SubTrigger>
                 <DropdownMenu.Portal>
-                  <DropdownMenu.SubContent className="popover menu-list menu-sub" sideOffset={4} alignOffset={-5} collisionPadding={8} onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenu.SubContent ref={more} className="popover menu-list menu-sub" sideOffset={4} alignOffset={-5} collisionPadding={8} onClick={(e) => e.stopPropagation()}>
                     {a.sub.map((b) =>
                       b.checked === undefined ? (
                         <DropdownMenu.Item key={b.id} className={`menu-item${b.danger ? " danger" : ""}`} onSelect={later(b.run)}>

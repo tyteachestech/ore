@@ -230,7 +230,7 @@
 .keys-editor.in-page .keys-head { border-radius: 0; }
 .keys-editor.in-page .keys-body { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
 .keys-editor.in-page .keys-body h3 { margin-top: 20px; padding: 0 0 6px; font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
-.keys-editor.in-page .keys-body h3:first-child { margin-top: 0; }
+.keys-editor.in-page .keys-body section:first-child h3 { margin-top: 0; }
 .keys-editor.in-page .key-row { margin: 0 -8px; border-radius: 0; }
 
 /* Toasts stack (D113, RareUI's Toast): one column at the foot of the window, every toast as wide as the
