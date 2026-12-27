@@ -32,7 +32,7 @@ export interface NotePart {
 function words(l: string): string {
   const summary = l.match(/^<details>\s*<summary>(?:<h[1-6]>)?([\s\S]*?)(?:<\/h[1-6]>)?<\/summary>$/);
   if (summary) return summary[1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
-  if (l === "</details>" || /^\[!\w+\]$/.test(l)) return "";
+  if (l.startsWith("<!--") || l === "</details>" || /^\[!\w+\]$/.test(l)) return "";
   return l.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[((?:[^\]\\]|\\.)*)\]\((?:ore|https?):(?:[^()]|\([^()]*\))*\)/g, "$1").trim();
 }
 
@@ -41,9 +41,9 @@ function words(l: string): string {
 export const ABBREV = /(?:^|[\s(\[“"'])(?:\p{Lu}|(?:\p{L}\.)+\p{L}|Mr|Mrs|Ms|Mx|Dr|Prof|Sr|Jr|St|Mt|Gen|Gov|Col|Capt|Lt|Sgt|Rev|Hon|Pres|Sen|Rep|No|Nos|Vol|Fig|Figs|Eq|Ch|Sec|pp?|vs|al|Inc|Ltd|Co|Corp|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.\s*$/u;
 
 /** A line's sentences: in prose each is an idea of its own, where a whole paragraph counted as recalled for its first
- *  one. One goes on after an abbreviation, and before a lowercase word. */
+ *  one. One goes on after an abbreviation, and before a lowercase word. A full-width stop needs no space. */
 const sentences = (l: string): string[] =>
-  l.split(/(?<=[.!?][)\]"'”’*_]*)\s+(?!\p{Ll})/u).reduce<string[]>((out, s) => (ABBREV.test(out.at(-1) ?? "") ? [...out.slice(0, -1), `${out.at(-1)} ${s}`] : [...out, s]), []);
+  l.split(/(?<=[.!?][)\]"'”’*_]*)\s+(?!\p{Ll})|(?<=[。！？][」』）】”’*_]*)\s*(?![。！？」』）】”’*_])/u).reduce<string[]>((out, s) => (ABBREV.test(out.at(-1) ?? "") ? [...out.slice(0, -1), `${out.at(-1)} ${s}`] : [...out, s]), []);
 
 /** A dig kept in the note (D325; "Goal try" before it). A recall itself, under a date, which is no cue for another. */
 export const DIG = /^(?:Goal try|Dig), (\d{4}-\d{2}-\d{2})$/;

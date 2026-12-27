@@ -75,3 +75,11 @@ test("a paragraph is its sentences, each a line he can have left out", () => {
   ]);
   expect(noteParts("## Clear thinking\n\nIt was cold. Было холодно. 寒かった。\n")[0]!.lines).toEqual(["It was cold.", "Было холодно.", "寒かった。"]);
 });
+
+test("a comment with several sentences stays out of the lines to recall", () => {
+  expect(noteParts("## My topic\n\n<!-- First thought. Second thought. -->\n\nAn idea.")[0]!.lines).toEqual(["An idea."]);
+});
+
+test("a paragraph without spaces between Japanese sentences has one idea per sentence", () => {
+  expect(noteParts("## Weather\n\n寒かった。雪が降った。「見えた？」晴れた！")[0]!.lines).toEqual(["寒かった。", "雪が降った。", "「見えた？」", "晴れた！"]);
+});
