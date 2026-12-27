@@ -630,6 +630,29 @@ describe("import coverage: web pages", () => {
     expect(count(item.body, /^#{1,6} /gm)).toBeGreaterThanOrEqual(5);
   });
 
+  test("a README in another markup (README.rst) comes in as GitHub shows it, from the repo and from the file; when GitHub won't, it says what to do", async () => {
+    // tqdm's, as many Python projects have one (coder M23, M24): "Couldn't find a README", and the file's raw "|Logo|".
+    const raw = "https://raw.githubusercontent.com/acme/harbour/HEAD/README.rst";
+    const words = "The keeper counts the boats at dusk and writes the number on the board by the door. ";
+    // What GitHub's API gives for a file it renders, its links as the file has them.
+    const shown = (id: string) => `<div id="${id}" class="rst" data-path="README.rst"><article class="markdown-body entry-content container-lg" itemprop="text"><div class="markdown-heading" dir="auto"><h1 class="heading-element" dir="auto">harbour</h1><a id="user-content-harbour" class="anchor" aria-label="Permalink: harbour" href="#harbour"><svg class="octicon octicon-link" viewBox="0 0 16 16"><path d="m7.775 3.275"></path></svg></a></div>
+      <p dir="auto">${words.repeat(4)}</p><dl><dt><a target="_blank" rel="noopener noreferrer" href="docs/board.png"><img src="docs/board.png" alt="The board" style="max-width: 100%;"></a></dt><dd><p><img src="docs/door.png" alt="The door"></p></dd></dl><p dir="auto">${words.repeat(4)}</p>
+      <div class="markdown-heading" dir="auto"><h2 class="heading-element" dir="auto">Usage</h2><a id="user-content-usage" class="anchor" href="#usage"></a></div><p>See <a href="docs/guide.rst">the guide</a>.</p><div class="highlight highlight-source-python"><pre><span class="pl-k">from</span> harbour <span class="pl-k">import</span> boats\n\nboats(12)</pre></div></article></div>`;
+    const api = "https://api.github.com/repos/acme/harbour";
+    const file = "harbour\n=======\n\n|Board|\n\n.. code:: python\n\n    from harbour import boats\n";
+    for (const [link, page, at] of [["https://github.com/acme/harbour", "readme", "HEAD"], ["https://github.com/acme/harbour/blob/main/README.rst", "file", "main"]] as const) {
+      serve({ [raw.replace("HEAD", at)]: { body: file, type: "text/plain" }, [`${api}/contents/README.rst?ref=${at}`]: { body: shown(page), type: HTML } });
+      const item = await addSource(await tempLibrary(), link);
+      expect([item.meta.title, item.meta.author, item.meta.url]).toEqual(["harbour", "acme", link]);
+      expect(item.body).toContain("## Usage\n\nSee [the guide](https://github.com/acme/harbour/blob/" + at + "/docs/guide.rst).");
+      expect(item.body).toContain(`![The board](https://raw.githubusercontent.com/acme/harbour/${at}/docs/board.png)`);
+      expect(item.body).toContain(`![The door](https://raw.githubusercontent.com/acme/harbour/${at}/docs/door.png)`);
+      expect(item.body).toContain("```python\nfrom harbour import boats\n\nboats(12)\n```");
+      serve({ [raw.replace("HEAD", at)]: { body: file, type: "text/plain" } });
+      await expect(addSource(await tempLibrary(), link)).rejects.toThrow("Ore reads README.rst as GitHub shows it, and GitHub didn’t answer just now. Try again in an hour, or open it in your browser and add it from the browser");
+    }
+  });
+
   test("GitHub link to a code file reads it as code, titled by its file name (F178)", async () => {
     const raw = "https://raw.githubusercontent.com/ore-learn/examples/main/src/spacing.py";
     serve({ [raw]: { body: web("spacing.py"), type: "text/plain; charset=utf-8" } });
