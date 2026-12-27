@@ -72,7 +72,7 @@ import { CHIP_LOOKS, chipLook, DeleteSkill, setChipLook, SkillChips, SkillEditor
 import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
 import { keepInSync } from "./sync";
-import { count, errorText, focusQuietly, inOrder, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
+import { count, errorText, focusQuietly, inOrder, inQuotes, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
 
@@ -413,7 +413,7 @@ export function App() {
         const fresh = r.added.filter((a) => !a.kept && !waiting.has(a.inbox));
         if (fresh.length) {
           const { undo, redo } = importHistory(fresh, ore, reload);
-          notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
+          notify(fresh.length === 1 ? `Added ${inQuotes(fresh[0]!.title)} from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
         }
         for (const a of r.added.filter((a) => a.kept || waiting.has(a.inbox))) {
           const { undo, redo } = importHistory([a], ore, reload);
@@ -423,7 +423,7 @@ export function App() {
             continue;
           }
           const restored = "lessons" in a ? a.restored.length > 0 : !!a.restored;
-          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current, [], false, "lessons" in a ? a.filings : undefined) : `Already here: “${a.title}”`;
+          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current, [], false, "lessons" in a ? a.filings : undefined) : `Already here: ${inQuotes(a.title)}`;
           notify(`${message} (from your iPhone)`, "info", undo, redo);
         }
         for (const f of r.failed) if (!r.added.some((a) => a.inbox === f.id)) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
@@ -1727,7 +1727,7 @@ export function App() {
   const courseSkills = (c: CourseLine) => [...new Set(c.lessons.flatMap((l) => l.skills))];
   /** Files every lesson of a course under a skill, or takes them all off it. Lesson by lesson, as for a
    *  selection: each keeps its other skills, and Undo gives each back exactly what it had. */
-  const fileCourse = (c: CourseLine, k: Skill, on = !c.lessons.every((l) => l.skills.includes(k.id))) => void sourceList.fileItems(wholeCourse(c), `“${c.title}”`, k, on);
+  const fileCourse = (c: CourseLine, k: Skill, on = !c.lessons.every((l) => l.skills.includes(k.id))) => void sourceList.fileItems(wholeCourse(c), inQuotes(c.title), k, on);
   /** Every listed lesson of the course, whatever the page shows: a skill's page rows hold only that skill's. */
   const wholeCourse = (c: CourseLine) => (items ?? []).filter((i) => i.course?.id === c.id);
   const renameCourse = (c: CourseLine, title: string) => sourceList.renameCourse(c, [...wholeCourse(c), ...archived.filter((i) => i.course?.id === c.id)], title);
@@ -2497,7 +2497,7 @@ export function App() {
                 setFinishing(false);
               }
               void refresh();
-              if (item) notify(`Finished “${item.title}”${isDrafting(item.id) ? " · drafting its exercises" : ""}`, "info", () => writeStatus(item, "reading").finally(() => void refresh()), () => writeStatus(item, "done").finally(() => void refresh()));
+              if (item) notify(`Finished ${inQuotes(item.title)}${isDrafting(item.id) ? " · drafting its exercises" : ""}`, "info", () => writeStatus(item, "reading").finally(() => void refresh()), () => writeStatus(item, "done").finally(() => void refresh()));
             }}
             notify={notify}
             progress={progress}
