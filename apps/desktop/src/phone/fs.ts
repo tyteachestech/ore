@@ -211,9 +211,10 @@ export type LibraryMode = { local: boolean; syncing: boolean; relative?: string 
 let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Longer than any one read or write of this phone's own folder takes, an hour's audio included. */
 const ANSWER_S = 60;
-/** The shell's folder commands, each given a time to answer. iOS can lose an answer while it suspends the app, and
- *  every save, command and sync after it waited on that one until Ore was closed. Asked once more, since a read or a whole-file
- *  write done twice changes nothing; a publish can't be repeated, so `flush` looks whether it went through. */
+/** The shell's folder commands, each given a time to answer. iOS can lose an answer while it suspends the app, and every
+ *  save, command and sync after it waited on that one until Ore was closed. Asked once more, since a read or a whole-file
+ *  write done twice changes nothing, and the shell writes in the order asked (lib.rs `WRITES`), so a first write that was
+ *  only late never lands over a newer one. A publish can't be repeated: `flush` looks whether it went through. */
 const heard = (invoke: Invoke): Invoke => async <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => {
   const ask = () => answered(Promise.resolve(invoke<T>(cmd, args, options)), ANSWER_S, "This iPhone didn’t answer. Ore tries again in a moment.");
   return ask().catch((e) => {
@@ -318,7 +319,7 @@ export function flush(): Promise<void> {
           }
           await send();
           await invoke("library_publish", { root, stage: r, target: op.publish }).catch(async (e) => {
-            if (!(e instanceof NoAnswer)) throw e;
+            // Refused too: one that went through unanswered is refused on the next try, since its folder is there.
             const { files } = await invoke<Scan>("library_scan", { root });
             if (!files.some(([path]) => path === `${op.publish}/doc.md`)) throw e;
           });

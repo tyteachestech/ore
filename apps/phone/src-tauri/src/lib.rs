@@ -119,6 +119,10 @@ fn unpercent(s: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
+/// Changes to the library land one at a time, in the order they were asked. The page asks again after a minute with no
+/// answer (fs.ts `heard`): a first write still stuck by then must never land over a newer one.
+static WRITES: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
+
 /// One binary file (a source's audio, PDF or picture) written from the request's raw bytes, its place in
 /// the `x-root` and `x-path` headers: as text in `library_apply` an hour's audio cost several times its size.
 /// Returns its new stamp, as `library_apply` does.
@@ -128,6 +132,7 @@ async fn library_write(request: tauri::ipc::Request<'_>) -> Result<(String, f64,
     let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).and_then(unpercent).ok_or(format!("library_write: no {k}"));
     let (root, rel) = (header("x-root")?, header("x-path")?);
     let p = inside(&root, &rel)?;
+    let _turn = WRITES.lock().await;
     land(&p, bytes).map_err(|e| format!("{rel}: {e}"))?;
     let (ms, s) = stamp(&p).ok_or(format!("{rel}: written, but can’t be read back"))?;
     Ok((rel, ms, s))
@@ -136,6 +141,7 @@ async fn library_write(request: tauri::ipc::Request<'_>) -> Result<(String, f64,
 /// Only publish into this launch's selected library.
 #[tauri::command]
 async fn library_publish(app: tauri::AppHandle, root: String, stage: String, target: String) -> Result<(), String> {
+    let _turn = WRITES.lock().await;
     let active = app.state::<ActiveLibrary>();
     let library = active.lock().map_err(|_| "Restart Ore to open this library.")?;
     if library.as_ref().map(|m| m.root.as_path()) != Some(Path::new(&root)) {
@@ -149,6 +155,7 @@ async fn library_publish(app: tauri::AppHandle, root: String, stage: String, tar
 #[tauri::command]
 async fn library_apply(root: String, ops: Vec<(String, Option<String>, bool)>) -> Result<Vec<(String, f64, String)>, String> {
     let mut stamps = vec![];
+    let _turn = WRITES.lock().await;
     for (rel, text, b64) in ops {
         let p = inside(&root, &rel)?;
         let fail = |e: std::io::Error| format!("{rel}: {e}");

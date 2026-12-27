@@ -1113,22 +1113,33 @@ test("a shared source whose publish went through but was never answered counts a
     const fs = await import("./src/phone/fs.ts");
     const disk = mkdtempSync(tmpdir() + "/ore-phone-lost-");
     const dest = "items/2026/lesson-01M9X000000000000000000000";
-    let publishes = 0;
+    let publishes = 0, deaf = false;
     const said = [];
     globalThis.dispatchEvent = (e) => said.push(e.type);
     try {
       await mountDisk("/lib", disk, async (cmd, args, options) => {
+        // The check on the publish goes unanswered too, twice, so the next save publishes a folder that is already there.
+        if (cmd === "library_publish") publishes++;
+        if (cmd === "library_scan" && deaf && publishes === 1) return new Promise(() => {});
         const answer = command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
-        if (cmd === "library_publish") { publishes++; return new Promise(() => {}); }
+        if (cmd === "library_publish" && publishes === 1) return new Promise(() => {});
         return answer;
       }, { local: true, syncing: true });
       const stage = fs.mkdtempSync("/lib/.ore/share-");
       writeFileSync(stage + "/doc.md", "published");
       fs.renameSync(stage, "/lib/" + dest);
       const saved = await Promise.race([fs.saveToDisk().then(() => "saved", (e) => e.message), new Promise((r) => setTimeout(() => r("still waiting"), 3000))]);
-      console.log(JSON.stringify({ saved, publishes, said, doc: read(disk + "/" + dest + "/doc.md", "utf8") }));
+      const once = { saved, publishes, said: [...said] };
+      deaf = true;
+      publishes = 0;
+      const next = fs.mkdtempSync("/lib/.ore/share-"), second = dest.replace("lesson", "second").replace(/0$/, "1");
+      writeFileSync(next + "/doc.md", "second");
+      fs.renameSync(next, "/lib/" + second);
+      const tries = [];
+      for (let i = 0; i < 2; i++) tries.push(await fs.saveToDisk().then(() => "saved", () => "not yet"));
+      console.log(JSON.stringify({ ...once, tries, second: read(disk + "/" + second + "/doc.md", "utf8"), doc: read(disk + "/" + dest + "/doc.md", "utf8") }));
     } finally { rmSync(disk, { recursive: true, force: true }); }
     process.exit(0);
   `);
-  expect(out).toEqual({ saved: "saved", publishes: 1, said: [], doc: "published" });
+  expect(out).toEqual({ saved: "saved", publishes: 1, said: [], tries: ["not yet", "saved"], second: "second", doc: "published" });
 });
