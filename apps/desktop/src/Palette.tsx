@@ -83,11 +83,14 @@ const Marked = ({ text, query }: { text: string; query: string }) => {
   out.push(drawn(-line.length - 1, line.slice(from)));
   return <>{out}</>;
 };
+/** A row's name: one box in the row, on one line. Loose words and marks in the row's flex are boxes of their own, each
+ *  set apart by its gap (a name read as split round the letters he typed), and a long one wrapped out of the row. */
+const Name = ({ children }: { children: ReactNode }) => <span className="palette-title" dir="auto">{children}</span>;
 /** A source row: its picture (D77), as in every list of sources, then its title. */
 const sourceLabel = (i: Source, query = "") => (
   <>
     <Thumb item={i} />
-    <span className="palette-title" dir="auto"><Marked text={i.title} query={query} /></span>
+    <Name><Marked text={i.title} query={query} /></Name>
   </>
 );
 
@@ -151,7 +154,7 @@ function phoneSourceLabel(item: Item, query: string, skills: SkillNames, passage
     <>
       <Thumb item={item} format={kindOf(item)} iconSize={16} />
       <span className="palette-result">
-        <span className="palette-title" dir="auto"><Marked text={item.title} query={query} /></span>
+        <Name><Marked text={item.title} query={query} /></Name>
         {line && <span className="palette-passage" dir="auto"><Marked text={put(line)} query={query} /></span>}
         {detail && <span className="palette-detail">{detail}</span>}
       </span>
@@ -512,8 +515,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             scores: [1],
             rows: [
               page.kind === "collection"
-                ? { value: "create", label: exists ? <>Add a skill to “{exists}”</> : <>Create collection “{query}”</>, run: () => open({ kind: "skill", collection: other ? "" : exists || query }) }
-                : { value: "create", label: <>Create skill “{query}”{page.collection && <span className="sub">in {page.collection}</span>}</>, run: () => void create(query) },
+                ? { value: "create", label: <Name>{exists ? <>Add a skill to “{exists}”</> : <>Create collection “{query}”</>}</Name>, run: () => open({ kind: "skill", collection: other ? "" : exists || query }) }
+                : { value: "create", label: <><Name>Create skill “{query}”</Name>{page.collection && <span className="sub">in {page.collection}</span>}</>, run: () => void create(query) },
             ],
           },
         ]
@@ -541,7 +544,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           label: (
             <>
               {thumb ? <Thumb item={thumb} /> : <span className="thumb none" aria-hidden="true"><GraduationCap size={12} /></span>}
-              <span className="palette-title" dir="auto"><Marked text={row.course.title} query={query} /></span>
+              <Name><Marked text={row.course.title} query={query} /></Name>
             </>
           ),
           extra: <span className="sub course-of">course</span>,
@@ -564,7 +567,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         return r.kind === "open" && have
           ? { value: `source ${have.id}`, label: PHONE ? phoneSourceLabel(have, query, names, excerpts.get(have)) : sourceLabel(have), run: () => onOpen(have.id) }
           : r.kind === "follow"
-            ? { value: "link follow", label: <>Follow {r.feed?.title ?? siteOf(link!)}</>, extra: r.feed && <span className="sub">{feedProof(r.feed)}</span>, run: () => onLink!.follow(link!) }
+            ? { value: "link follow", label: <Name>Follow {r.feed?.title ?? siteOf(link!)}</Name>, extra: r.feed && <span className="sub">{feedProof(r.feed)}</span>, run: () => onLink!.follow(link!) }
             : { value: "link add", label: "Add as a source", run: () => onLink!.add(link!) };
       }), 10),
       group("Recent", query ? [] : recent.map((r) => ({ value: `source ${r.id}`, label: sourceLabel(r), run: () => onOpen(r.id) })), 9),
@@ -580,7 +583,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           label: (
             <>
               <SkillIcon icon={s.icon} color={s.color} dot className="palette-icon" />
-              <Marked text={s.name} query={query} />
+              <Name><Marked text={s.name} query={query} /></Name>
             </>
           ),
           extra: skill === s.id && <span className="sub">current</span>,
@@ -591,8 +594,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       ...(query ? [group("Actions", commands.map(commandRow))] : PHONE ? [] : TASKS.map((task) => group(task, commands.filter((a) => taskOf(a.id) === task).map(commandRow)))),
       // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
       group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
-        { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
-        { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <>Rename collection “{c}”…</>, run: () => onCollection(c, true) },
+        { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" /><Name>{c}</Name></>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
+        { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <Name>Rename collection “{c}”…</Name>, run: () => onCollection(c, true) },
       ]) : []),
       // Matches in the text (body, highlights, cards, notes) come last, under their own heading,
       // so a title match is never pushed down by a word deep in a long source.
@@ -629,7 +632,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         0.5,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
-      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching || searchError) || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
+      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching || searchError) || asksQuestion(query)) ? [{ value: "ask", label: <Name>Ask your library: “{query}”</Name>, run: () => onAsk(query) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
     ];
   }
   groups = orderGroups(groups);
@@ -925,7 +928,7 @@ export function snippet(text: string, query: string): ReactNode {
     .replace(/\s*\[\^[^[\]\s…]*(?:\]|(?=…$))|(?<=^…)\d+\]/g, "")
     .replace(/```[\w-]*|`|\*\*/g, "")
     .replace(/(?<=^|[\s(…"“])\*(?=[\p{L}\p{N}[])|(?<=[\p{L}\p{N}\].,!?])\*(?=$|[\s).,;:!?…"”])/gu, "")
-    .replace(/^[ \t]*(?:#{1,6}|>)[ \t]+/gm, "")
+    .replace(/^(…?)[ \t]*(?:#{1,6}|>)(?:[ \t]+|(?=…?$))/gm, "$1")
     .replace(/\s+/g, " ")
     .replace(/^[#>*\-\s]+/, "");
   // A mark the import escaped is the word's own, and an escaped bracket is never the search's.

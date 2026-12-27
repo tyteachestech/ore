@@ -22,7 +22,7 @@ export function prose(md: string): ReactNode[] | null {
  *  says its own: Arabic and Hebrew read right to left, list numbers on the right, beside English ones (Codex sweep 4). */
 const AUTO_DIR = new Set(["p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th"]);
 type HastNode = { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: HastNode[] };
-const textOf = (n: HastNode): string => n.value ?? n.children?.map(textOf).join("") ?? "";
+export const textOf = (n: HastNode): string => n.value ?? n.children?.map(textOf).join("") ?? "";
 export const rehypeAutoDir = () => (tree: HastNode) => {
   const walk = (n: HastNode) => {
     if (n.type === "element" && AUTO_DIR.has(n.tagName!)) n.properties = { ...n.properties, dir: "auto" };

@@ -111,7 +111,7 @@
 :root:not(.phone) .home { padding-top: 44px; }
 :root:not(.phone) :is(.home > section, .home-cols) { max-width: 640px; }
 :root:not(.phone) .home-cols { margin-top: 44px; }
-:root:not(.phone) .home-skill-col { margin-top: 40px; }
+:root:not(.phone) .home-skill-col { margin-top: 12px; }
 .home-skills { display: flex; flex-direction: column; gap: 0; }
 .home-skill { flex-direction: row; align-items: center; height: var(--row); margin: 0 -8px; padding: 0 8px; }
 /* A row as a source row is: 8px corners, and keyboard focus the same 2px ring inside its edge (round 8, pick 6). */
@@ -155,9 +155,12 @@
 .source-bar .head-tab-name > * { padding-left: 6px; opacity: 1; }
 .source-bar .head-tab:not(.on) .head-tab-name > * { font-weight: 500; color: var(--muted); }
 .source-bar .head-tab.on .head-tab-name > * { color: var(--text); font-weight: 600; }
+/* The search gives way before the tabs and Row details do: they keep one line down to 630px, with an Archived tab too. */
+.source-bar .filter { flex: 1 1 200px; min-width: 0; max-width: min(320px, 40%); }
+.source-bar .filter.filtered { max-width: min(480px, 55%); }
 .source-bar .view-menu { flex: none; margin-left: 0; padding-inline: 6px; color: var(--muted); font-size: 13px; }
 @container sources (max-width: 630px) {
-  .source-bar .filter { order: 1; width: 100%; margin-left: 0; }
+  .source-bar .filter, .source-bar .filter.filtered { order: 1; flex-basis: 100%; max-width: none; margin-left: 0; }
   .source-bar .view-menu { margin-left: auto; }
 }
 /* The grow is for a click (the tab list carries data-grow from a pointer press); keys switch at once. */
@@ -211,7 +214,7 @@
 .keys-editor.in-page .keys-head { border-radius: 0; }
 .keys-editor.in-page .keys-body { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
 .keys-editor.in-page .keys-body h3 { margin-top: 20px; padding: 0 0 6px; font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
-.keys-editor.in-page .keys-body h3:first-child { margin-top: 0; }
+.keys-editor.in-page .keys-body section:first-child h3 { margin-top: 0; }
 .keys-editor.in-page .key-row { margin: 0 -8px; border-radius: 0; }
 
 /* Toasts stack (D113, RareUI's Toast): one column at the foot of the window, every toast as wide as the
@@ -356,7 +359,6 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
    page, with no line round it, and groups are set apart by the page showing between them. A row inside
    lights a step above its group. Mac first; the surface is a fill, never an edge (D368 stands). */
 :root:not(.phone) .mac .skill-rail .skill-card { background: var(--bg-raised); border-radius: 12px; --bg-hover: var(--group-hover); --bg-active: var(--group-active); }
-:root:not(.phone) .home-skill-col > div:only-child { margin-bottom: 0; }
 .mac .skill-rail .skill-card { margin: 0 -16px; padding: 12px 16px 14px; }
 .mac .skill-rail .skill-rail-lists { gap: 12px; }
 /* The iPhone's Today: the same groups. */
@@ -373,6 +375,8 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
    red, orange, green and blue mark which is which without colouring the words; the suggested one is still the
    filled one. */
 .review-rate button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--text); }
+/* At the largest text four across hold a name up to this size, clear of each button's edges. */
+.phone .review-rate button { gap: 6px; font-size: min(calc(14px * var(--type, 1)), 4.4vw); }
 .review-rate .rate-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rate); }
 
 /* Roomier (D453): the Mac's rows get about a seventh more height, the measure the shadcn trial read
@@ -380,10 +384,10 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) .side-main { height: 32px; }
 :root:not(.phone) .home-read { min-height: 76px; }
 :root:not(.phone) .home-skill { height: 44px; }
-/* The gap goes above a group, not below it: WebKit stops balancing Home's two columns when a group that may not
-   break carries a margin below it, and stood every collection in the left one (a margin at a column's top is dropped). */
-:root:not(.phone) .home-skill-col > div { margin-bottom: 0; }
-:root:not(.phone) .home-skill-col > div + div { margin-top: 28px; }
+/* The gap is room at the top of every group's own box, the first too: a margin below a group that may not break stops
+   WebKit balancing the two columns (every collection stood in the left one), and one above it is sometimes kept at the
+   top of a column, which then starts lower than the other. */
+:root:not(.phone) .home .home-cols .home-skill-col > div { margin-bottom: 0; padding-top: 28px; }
 
 /* The iPhone's lists, Skills, Settings and a skill's Trying now on the same raised groups as its Today
    (D451 on the iPhone, D454): a group's label inside it, 12px of page between groups, the rows a step
@@ -393,10 +397,12 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 .phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > ul { padding-top: 4px; }
 .phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > section > h2 { margin: 0 0 2px; }
 /* Skills: a collection's name heads its group and keeps its 44pt hold inside it; a skill row is Today's 52pt. */
-.phone .phone-skills > section { margin-top: 12px; }
-.phone .phone-skills > section > h2 { margin: 14px 4px 4px; }
+.phone .phone-skills > section { margin-top: 16px; }
+/* Its label sits as Today's and Sources' do; the hold's 44 pt reach up over the page between groups, never a row. */
+.phone .phone-skills > section > h2 { margin: 0 4px 2px; }
+.phone .phone-skills > section > h2[tabindex]::after { inset: -24px -8px -4px; }
 .phone .phone-skills > section button { min-height: 52px; }
-.phone .phone-skills > :not(section) { margin-top: 12px; }
+.phone .phone-skills > :not(section) { width: calc(100% + 16px); margin: 12px -8px 0; } /* its icon stands at the groups' edge */
 .phone .phone-settings .settings-group > h2 { margin: 0 0 6px 14px; }
 .phone .phone-skill > .skill-page > .skill-card { padding: 4px 14px 12px; }
 /* A source with no picture shows its kind's icon bare, as on the Mac (D447); a list with no picture in it gives the

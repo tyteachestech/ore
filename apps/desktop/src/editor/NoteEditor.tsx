@@ -22,6 +22,7 @@ import { CalendarBlank, Callout, CaretRight, CheckSquare, Code, Heading1, Headin
 import { ore, oreWith, PHONE, type Diagram } from "../ore";
 import { usePeek } from "../Peek";
 import { errorText, type Notify } from "../util";
+import { useMore } from "../more";
 import { calloutSchema, diagramName, toggleSchema, toggleSummarySchema } from "./blocks";
 import { board, sizeOf, withSize, type Size } from "./board";
 import { createEditor, markdownOf, menuTrigger, slashMatch } from "./editor";
@@ -606,6 +607,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   };
   const rows = rowsFor(menu);
   const menuBox = useRef<HTMLDivElement>(null);
+  const menuRef = useMore(menuBox);
   useMenuPlace(menuBox, view, menu, rows.length, index);
   /** Selects the row under a pointer that moved. A menu that opens under a resting pointer keeps
    *  its first row, as in Notion and Raycast; mouseenter would fire there and select another. */
@@ -813,7 +815,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       {PHONE && <KeyboardBar view={view} targets={p.targets} onPicture={() => void live.current.putImages([undefined])} />}
       {sel && !menu && <SelectionBar key={`${sel.from}-${sel.to}`} view={view} sel={sel} targets={p.targets} onDone={() => showSel(null)} askLink={askLink} linkNow={linkNow} />}
       {menu && (menu.kind !== "date" || rows.length > 0) && (
-        <div ref={menuBox} className="note-menu" role="listbox" onMouseDown={(e) => e.preventDefault()}>
+        <div ref={menuRef} className="note-menu" role="listbox" onMouseDown={(e) => e.preventDefault()}>
           {rows.length ? (
             rows.map((r, i) => {
               const Glyph = r.icon;

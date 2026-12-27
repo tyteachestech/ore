@@ -479,6 +479,15 @@ export const stepLabel = (segments: string[]) => `Step ${Math.min(segments.filte
 /** A number with its thing, singular for one: "1 lesson", "1,200 words". */
 export const count = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
 
+/** A title in a toast's message, cut to 50 characters: a toast holds two lines (D403), and a paper's whole title
+ *  filled both and left out what the message was for ("… to Done", "… under Statistics"). */
+export const brief = (title: string) => {
+  const all = [...title];
+  return all.length > 50 ? `${all.slice(0, 49).join("").trimEnd()}…` : title;
+};
+/** The same, in quotes. */
+export const inQuotes = (title: string) => `“${brief(title)}”`;
+
 /** Review's guard line on an Explain marked down: the points he marked missed (a point not marked yet isn't one),
  *  of all its points, a count of one in the singular. */
 export const missedOf = (marks: (boolean | undefined)[]) => {

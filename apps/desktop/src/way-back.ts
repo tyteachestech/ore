@@ -58,6 +58,10 @@ export function wayBack(screen: () => number) {
       lastAt = now;
       move = { start: top, far: true };
     },
+    /** A look-up inside the trip under way is over (the title renamed from down the page): what the trip was for before it. */
+    resume(toLook: boolean) {
+      look = toLook;
+    },
     /** The page was put at `top` by something other than him (it opened at his place, the text reflowed, the
      *  voice it follows moved on): the scroll that follows is no move of his. `place`: where the place he left
      *  is now, when a reflow moved it. */

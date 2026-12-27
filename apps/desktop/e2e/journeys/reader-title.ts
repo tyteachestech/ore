@@ -117,8 +117,9 @@ journey("author: a paper's long list of authors fills its line before it is cut"
   await page.keyboard.press("Enter");
   const by = page.locator(".doc-head button.by").filter({ hasText: "Kohei Shioda" });
   await by.waitFor();
-  const [names, line] = await by.evaluate((el) => [el.getBoundingClientRect().width, el.closest(".chips")!.getBoundingClientRect().width]);
-  if (names! < line! - 8) throw new Error(`the authors are cut at ${Math.round(names!)} of their line's ${Math.round(line!)} px`);
+  // With the date after them on the same line (F-new-byline-dot).
+  const [names, line] = await by.evaluate((el) => [el.closest(".who")!.querySelector(".when")!.getBoundingClientRect().right - el.getBoundingClientRect().left, el.closest(".chips")!.getBoundingClientRect().width]);
+  if (names! < line! - 8) throw new Error(`the authors and the date take ${Math.round(names!)} of their line's ${Math.round(line!)} px`);
 });
 
 journey("reader toolbar at a narrow window: it never covers the sidebar toggle or Back, and what it holds stays on screen", async (page) => {

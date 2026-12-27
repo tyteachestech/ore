@@ -7,6 +7,7 @@ import { Hint } from "../Hint";
 import { CaretDown, LinkSimple } from "../icons";
 import type { LinkTarget } from "./NoteEditor";
 import { MoreButton } from "../Menu";
+import { more } from "../more";
 import { blockAt, kindOf, KINDS, turnInto } from "./blockops";
 import { kindIcon } from "./kind-icons";
 import { COLORS, NAMES, paint, type Color } from "./colors";
@@ -220,7 +221,7 @@ function PageLink({ v, sel, targets }: { v: EditorView; sel: Sel; targets: LinkT
         <Popover.Content className="popover menu sel-pop" side={SIDE} align="start" sideOffset={6} collisionPadding={8} {...toNote}>
           <Command label="Link to" loop shouldFilter={false}>
             <Command.Input className="menu-input" placeholder="Find a source or skill…" value={q} onValueChange={setQ} autoFocus />
-            <Command.List>
+            <Command.List ref={more}>
               {hits.map((t) => (
                 <Command.Item key={`${t.kind}/${t.id}`} value={`${t.kind}/${t.id}`} onSelect={() => link(t)}>
                   <span className="label">{t.title}</span>

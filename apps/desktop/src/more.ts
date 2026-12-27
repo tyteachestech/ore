@@ -1,3 +1,5 @@
+import { useCallback, type RefObject } from "react";
+
 /** Whether a scroll area hides rows below its foot. A pixel of slack: fractional sizes never read as more. */
 export const moreBelow = (top: number, height: number, full: number): boolean => full - top - height > 1;
 
@@ -19,3 +21,10 @@ export function watchMore(el: HTMLElement): () => void {
 
 /** `watchMore` as a ref: `<div ref={more}>`. */
 export const more = (el: HTMLElement | null) => (el ? watchMore(el) : undefined);
+/** The same for an area whose element something else needs too: `<div ref={useMore(box)}>`. */
+export const useMore = <T extends HTMLElement>(box: RefObject<T | null>) =>
+  useCallback((el: T | null) => {
+    box.current = el;
+    const stop = more(el);
+    return () => ((box.current = null), stop?.());
+  }, [box]);

@@ -21,8 +21,9 @@ beforeAll(async () => {
 });
 
 type View = import("@milkdown/kit/prose/view").EditorView;
-/** A string types it, one key at a time; `{Key}` presses a key (`{Mod-z}`, `{Shift-Tab}`); `paste` pastes. */
-type Step = string | { key: string } | { paste: string; html?: boolean } | { clip: Record<string, string> } | { tab: "Tab" | "Shift-Tab" };
+/** A string types it, one key at a time; `{Key}` presses a key (`{Mod-z}`, `{Shift-Tab}`); `paste` pastes; `atOnce` is one
+ *  input event with all its words (dictation, a text replacement), in place of the `over` letters before the caret. */
+type Step = string | { key: string } | { paste: string; html?: boolean } | { clip: Record<string, string> } | { tab: "Tab" | "Shift-Tab" } | { atOnce: string; over?: number };
 const MAC = /Mac|iP(hone|[oa]d)/.test(globalThis.navigator?.platform ?? "");
 
 function press(v: View, combo: string): boolean {
@@ -40,9 +41,10 @@ function press(v: View, combo: string): boolean {
   return !!v.someProp("handleKeyDown", (f) => f(v, e as never));
 }
 
-function type(v: View, text: string) {
-  for (const ch of text) {
-    const { from, to } = v.state.selection;
+function type(v: View, text: string, over = 0, atOnce = false) {
+  for (const ch of atOnce ? [text] : text) {
+    const { from: caret, to } = v.state.selection;
+    const from = caret - over;
     const insert = () => v.state.tr.insertText(ch, from, to);
     if (!v.someProp("handleTextInput", (f) => f(v, from, to, ch, insert))) v.dispatch(insert());
   }
@@ -73,6 +75,7 @@ async function run(md: string, steps: Step[], probe?: (state: import("@milkdown/
         if (k) handled.push(press(v, k[1]!));
         else type(v, s);
       } else if ("key" in s) handled.push(press(v, s.key));
+      else if ("atOnce" in s) type(v, s.atOnce, s.over, true);
       else if ("clip" in s) {
         // A paste with all the types an app puts on the clipboard (VS Code: text, HTML and its own data).
         const e = Object.assign(new Event("paste"), { clipboardData: { getData: (t: string) => s.clip[t] ?? "" } });
@@ -187,6 +190,38 @@ describe("inline shortcuts", () => {
 
   test("a typed web address becomes a link when the space after it is typed", async () => {
     expect(await md("‸", "see https://ore.app/x now")).toMatch(/^see (<https:\/\/ore\.app\/x>|\[https:\/\/ore\.app\/x\]\(https:\/\/ore\.app\/x\)) now$/);
+  });
+
+  const LINKED = /(?:<https:\/\/ore\.app\/x>|\[https:\/\/ore\.app\/x\]\(https:\/\/ore\.app\/x\))/;
+  const plain = (s: string) => s.replace(LINKED, "LINK");
+  test("Enter right after a web address links it and still starts the next line (F-new-autolink-enter)", async () => {
+    expect(plain(await md("‸", "Read https://ore.app/x", "{Enter}", "Line two"))).toBe("Read LINK\n\nLine two");
+    expect(plain(await md("‸", "Read https://ore.app/x.", "{Enter}", "Line two"))).toBe("Read LINK.\n\nLine two");
+    expect(plain(await md("- ‸", "https://ore.app/x", "{Enter}", "Two"))).toBe("- LINK\n- Two");
+    expect(plain(await md("- [ ] ‸", "https://ore.app/x", "{Enter}", "Two"))).toBe("- [ ] LINK\n- [ ] Two");
+  });
+
+  test("a web address that comes in one go with its space keeps its words and the line above (F-new-autolink-at-once)", async () => {
+    expect(plain(await md("The line above\n\n‸", { atOnce: "https://ore.app/x " }, "now"))).toBe("The line above\n\nLINK now");
+    expect(plain(await md("The line above\n\n‸", { atOnce: "Then read https://ore.app/x. " }, "now"))).toBe("The line above\n\nThen read LINK. now");
+    expect(plain(await md("Above\n\nSee ‸", { atOnce: "https://ore.app/x " }, "now"))).toBe("Above\n\nSee LINK now");
+    expect(plain(await md("Above\n\nSee https:‸", { atOnce: "//ore.app/x, " }, "now"))).toBe("Above\n\nSee LINK, now");
+    // A text replacement puts it in place of its shortcut.
+    expect(plain(await md("Above\n\nSee xx‸", { atOnce: "https://ore.app/x ", over: 2 }, "now"))).toBe("Above\n\nSee LINK now");
+  });
+
+  test("the space after a web address is outside its link, and ⌘Z right after takes back only the link", async () => {
+    const linked = (steps: Step[]) => run("‸", steps, (s) => {
+      let at = "";
+      s.doc.descendants((n) => void (n.isText && n.marks.some((m) => m.type.name === "link") && (at += n.text)));
+      return at;
+    });
+    expect((await linked(["https://ore.app/x now"])).hint).toBe("https://ore.app/x");
+    const back = await linked(["https://ore.app/x ", { key: "Mod-z" }]);
+    expect(back.hint).toBe("");
+    expect(back.md).toContain("https://ore.app/x");
+    // Enter after it starts the next line and leaves them plain.
+    expect((await linked(["https://ore.app/x ", { key: "Mod-z" }, "{Enter}"])).hint).toBe("");
   });
 });
 
