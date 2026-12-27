@@ -2454,5 +2454,5 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean);
-  return { title: (r.title && named ? siteless(r.title, named) : r.title) || url, author: catalogued ?? cleanAuthor(r.byline ?? undefined) ?? cleanAuthor(linked), markdown: paragraphs.join("\n\n") + "\n" };
+  return { title: (r.title && named ? siteless(r.title, named) : r.title) || url, author: catalogued ?? cleanAuthor(r.byline ?? undefined) ?? cleanAuthor(linked), published: cleanDate(r.publishedTime ?? undefined), markdown: paragraphs.join("\n\n") + "\n" };
 }

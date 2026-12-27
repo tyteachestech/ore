@@ -1271,8 +1271,11 @@ describe("import coverage: web pages", () => {
     }
   });
 
-  test("an episode's page on a show's own Transistor site is that episode; its transcript's page and the show's other pages are not", () => {
+  test("an episode's page on a show's own Transistor site is that episode; its transcript's page and the show's other pages are not", async () => {
     const html = readFileSync(join(FIX, "audio/transistor.html"), "utf8");
+    const episode = (page: string) => htmlToDoc(page, "https://show.test/65");
+    expect(await episode(html)).toMatchObject({ title: "Repairing the sundial", author: "Workshop Radio", published: "2026-10-21" });
+    expect((await episode(html.replace("2026-10-21", "last month"))).published).toBeUndefined();
     const button = html.match(/<a .*?<\/a>/)![0];
     const page = (buttons: string) => html.replace(button, buttons);
     expect(pageAudio(page(button), "https://show.test/65")).toBe("https://media.transistor.test/5/one.mp3?download=true&src=site");
