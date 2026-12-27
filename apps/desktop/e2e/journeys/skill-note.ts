@@ -506,8 +506,9 @@ journey("skill page at its worst (D440, D442): an empty skill opens on Start wit
   await page.keyboard.press("Escape");
   // The side column too short for its lists ends inside Read next, not after the last question with it out of sight
   // and room to spare (month rehearsal, course M14).
-  const asked = (await ore("snippet", "--text", "Confident mistakes get corrected hardest.", "--intent=question", "--note", "Is it so or is it not so ".repeat(8), `--skill=${empty.id}`, "--no-enrich")) as { annotation: { id: string } };
+  const asked = (await ore("snippet", "--text", "Does a confident mistake get corrected hardest ".repeat(4), "--intent=question", `--skill=${empty.id}`, "--no-enrich")) as { annotation: { id: string } };
   await ore("add", file, "--no-enrich", `--for=${asked.annotation.id}`);
+  await ore("snippet", "--text", "Is it so or is it not so ".repeat(8), "--intent=question", `--skill=${empty.id}`, "--no-enrich");
   await page.reload();
   // The dot of a source that may answer it stands beside its words, not on them (month rehearsal, mind M24).
   await page.locator(".q-lead").waitFor();
@@ -517,6 +518,16 @@ journey("skill page at its worst (D440, D442): an empty skill opens on Start wit
     return [...words.getClientRects()].some((w) => w.right > dot.left && w.top < dot.bottom && w.bottom > dot.top);
   });
   if (onWords) throw new Error("the dot of a source that may answer it sits on the question's words");
+  // Nor does the ⋯ he gets by pointing at a question, with a dot beside it or without (month rehearsal, thinker M8).
+  for (const row of [page.locator(".question:has(.q-lead)"), page.locator(".question").filter({ hasNot: page.locator(".q-lead") })]) {
+    await row.first().hover();
+    const over = await row.first().evaluate((q) => {
+      const more = q.querySelector(".more")!.getBoundingClientRect(), words = document.createRange();
+      words.selectNodeContents(q.querySelector(".note")!);
+      return more.width === 0 || [...words.getClientRects()].some((w) => w.right > more.left && w.left < more.right && w.top < more.bottom && w.bottom > more.top);
+    });
+    if (over) throw new Error("the ⋯ stands on the question's words");
+  }
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: size.width, height: 560 });
   try {

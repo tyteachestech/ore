@@ -2577,8 +2577,8 @@ button.home-plan:hover { color: var(--text); }
 :root:not(.phone) .home-read { height: auto; min-height: 68px; padding-block: 6px; }
 :root:not(.phone) .home-read .title { white-space: normal; line-height: 1.4; }
 :root:not(.phone) .home-read .title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-/* A format icon leaves more room for the title, including beside rows with real covers. */
-:root:not(.phone) .home-read .thumb.none { width: 30px; height: 38px; background: none; outline: none; color: var(--muted); }
+/* A format icon keeps the picture's place, so every title starts in one column (D341, D447). */
+:root:not(.phone) .home-read .thumb.none { background: none; outline: none; color: var(--muted); }
 .home-read .thumb-at:has(.none) .thumb-line { height: 2px; background: none; overflow: hidden; border-radius: 2px; }
 :root:not(.phone) .home-read .thumb { width: 96px; height: 54px; }
 .home-read img.thumb[data-fit="top"] { object-position: top; }
@@ -2590,7 +2590,7 @@ button.home-plan:hover { color: var(--text); }
 /* One line: what doesn't fit wraps out of sight whole, from the end, so nothing is left as a stub of two letters. */
 :root:not(.phone) .home-meta { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; height: 20px; overflow: hidden; color: var(--faint); font-size: 12px; white-space: nowrap; }
 :root:not(.phone) .home-read:is(:hover, .sel) .home-meta { color: var(--muted); }
-:root:not(.phone) .home-meta > span { display: block; flex: none; width: auto; max-width: min(100%, 28ch); line-height: 20px; overflow: hidden; text-overflow: ellipsis; text-align: left; visibility: visible; }
+:root:not(.phone) .home-meta > span { display: block; flex: none; width: auto; max-width: min(100%, 40ch); line-height: 20px; overflow: hidden; text-overflow: ellipsis; text-align: left; visibility: visible; }
 /* The dot is placed, not typed before the words: in a name that runs right to left it went to the name's far side. */
 .home-meta > span + span { position: relative; padding-left: 15px; }
 .home-meta > span + span::before { content: "·"; position: absolute; left: 6px; }
@@ -4783,8 +4783,13 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-tabs button { padding: 0 12px; font-size: 13px; white-space: nowrap; }
 .mac .skill-tabs > span:first-child button { margin-right: 6px; }
 .skill-rail-toggle[aria-expanded="true"] { color: var(--text); }
-.mac .skill-col.side.skill-rail-lists .question-quote { padding-left: 9px; padding-right: 12px; }
-.mac .skill-col.side.skill-rail-lists .question:has(.q-lead) .question-quote { padding-right: 32px; }
+/* The ⋯ has a strip of its own at the right, never the words; a source that may answer has its dot over it. */
+.mac .skill-col.side.skill-rail-lists .question-quote { padding-left: 9px; padding-right: 32px; }
+.mac .skill-rail .question-actions { padding: 0; }
+.mac .skill-rail .question-actions .more { width: 24px; height: 24px; padding: 0; }
+.mac .skill-rail .question:has(.q-lead) { min-height: 50px; }
+.mac .skill-rail .question .q-lead { right: 6px; top: 4px; }
+.mac .skill-rail .question:has(.q-lead) .question-actions { top: 25px; right: 4px; translate: none; }
 .mac .skill-goal > span { display: inline; white-space: normal; text-wrap: pretty; }
 .skill-page.mac.solo { --cols: minmax(0, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
 .mac .skill-hero > .skill-head-main { grid-area: 1 / 1 / auto / -1; margin-left: 78px; min-width: 0; display: flex; align-items: flex-start; gap: 24px; }
