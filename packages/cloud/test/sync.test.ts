@@ -305,6 +305,9 @@ describe("Ore Sync's routes", () => {
     // Six replaced versions of ~50-70 sealed bytes each: only those that fit in 200 stay, plus the newest.
     expect(lib.map.size).toBeLessThan(6);
     expect(lib.lib.waiting()).toBe(lib.map.size - 1);
+    // As many as fit: the next one back would have been over.
+    const sizes = [...lib.map.values()].map((b) => b.byteLength);
+    expect(sizes.slice(0, -1).reduce((n, b) => n + b, 0) + Math.max(...sizes)).toBeGreaterThan(200);
   });
 
   test("old versions of deleted files still wait for a prune", async () => {

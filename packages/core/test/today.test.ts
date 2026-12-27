@@ -340,6 +340,12 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     expect(dueQueue(lib, later, { skills: ["habits"] }).map((e) => e.id)).toEqual([habit.meta.id]);
   });
 
+  test("a finished source marked done again keeps the day it was finished, so its exercises don't jump the line", async () => {
+    const { lib, item } = await library(1);
+    await setItemStatus(lib, item.meta.id, "done", "2026-01-01T00:00:00Z");
+    expect((await setItemStatus(lib, item.meta.id, "done")).finished_at).toBe("2026-01-01T00:00:00.000Z");
+  });
+
   test("Review this source: only that source's cards, its drafts past the day's limit, even under an archived skill", async () => {
     const { lib, item: a, cards } = await library(2);
     const { item: b } = await addSnippet(lib, { text: "Interleaving beats blocking." });

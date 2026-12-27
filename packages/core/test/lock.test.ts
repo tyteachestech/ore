@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir, uptime } from "node:os";
 import { join } from "node:path";
-import { lockStale, withLock } from "../src/lock.ts";
+import { lockStale, tryWithLock, withLock } from "../src/lock.ts";
 import { tempLibrary } from "./helpers.ts";
 
 test("a paused live writer keeps its lock past one minute", async () => {
@@ -17,6 +17,33 @@ test("a paused live writer keeps its lock past one minute", async () => {
     expect(entered).toBe(false);
     expect(readFileSync(path, "utf8")).toContain(String(process.pid));
   });
+});
+
+test("a save that ends after its lock went to another leaves that one's lock alone", async () => {
+  const lib = await tempLibrary();
+  const path = join(lib.root, ".ore", "lock");
+  const other = JSON.stringify({ pid: process.pid, host: hostname(), token: "another save" });
+  await withLock(path, () => writeFileSync(path, other));
+  expect(readFileSync(path, "utf8")).toBe(other);
+});
+
+test("one process at a time clears a lock left by a crash, and leaves nothing behind", async () => {
+  const lib = await tempLibrary();
+  const path = join(lib.root, ".ore", "lock");
+  const by = (pid: number) => JSON.stringify({ pid, host: hostname() });
+  const dead = by(2147483646);
+  // Another process is clearing it: this one waits its turn.
+  writeFileSync(path, dead);
+  writeFileSync(path + ".takeover", by(process.pid));
+  await expect(withLock(path, () => "saved", 100)).rejects.toThrow("locked");
+  expect(tryWithLock(path, () => "saved")).toBeUndefined();
+  expect(existsSync(path)).toBe(true);
+  // That one crashed as well.
+  writeFileSync(path + ".takeover", dead);
+  await expect(withLock(path, () => "saved", 1000)).resolves.toBe("saved");
+  writeFileSync(path, dead);
+  expect(tryWithLock(path, () => "saved")).toBe("saved");
+  expect(readdirSync(join(lib.root, ".ore")).filter((n) => n.startsWith("lock"))).toEqual([]);
 });
 
 test("a lock from another host is never judged by a local pid, and goes stale only by age", async () => {

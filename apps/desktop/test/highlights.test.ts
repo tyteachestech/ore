@@ -165,6 +165,15 @@ test("a type that fails to save goes back to what it was, off the history, and s
   expect(t.steps[1]).toMatchObject({ kind: "error" });
 });
 
+test("clearing every mark that fails to save brings them all back", async () => {
+  const t = open([ann("a", { intent: "card", marks: ["card", "question"] })]);
+  const done = t.hl.setIntent("a", "keep");
+  expect(t.hl.list()[0]!.marks).toEqual([]);
+  (await t.last("annotate a --marks=")).fail("offline");
+  await done;
+  expect(t.hl.list()[0]!.marks).toEqual(["card", "question"]);
+});
+
 test("a type's Undo writes the old type after it, and one that fails is the history's to report", async () => {
   const t = open([ann("a")]);
   void t.hl.setIntent("a", "question");
@@ -655,10 +664,10 @@ test("undoing an extension by shortcut takes back its new Try it in the same ste
   const back = steps[0]!.undo!();
   (await t.last("annotate a --exact=one --start 0 --mark apply --enabled false")).ok();
   await back;
-  expect(t.hl.find("a")).toMatchObject({ exact: "one", marks: ["card", "question"] });
+  expect(t.hl.find("a")).toMatchObject({ exact: "one", start: 0, end: 3, marks: ["card", "question"] });
   const again = steps[0]!.redo!();
   (await t.last("annotate a --exact=one two --start 0 --mark apply --enabled true")).ok();
   await again;
-  expect(t.hl.find("a")).toMatchObject({ exact: "one two", marks: ["card", "question", "apply"] });
+  expect(t.hl.find("a")).toMatchObject({ exact: "one two", start: 0, end: 7, marks: ["card", "question", "apply"] });
   expect(ranges).toEqual([false, true]);
 });

@@ -73,3 +73,18 @@ test("findings: a fixed row names a test the suite has, or says why no test can 
 test("findings: a row that isn't fixed has no guard yet", () => {
   expect(table.filter((r) => !r.status.startsWith("fixed") && r.guard !== "—").map((r) => r.id)).toEqual([]);
 });
+
+// docs/reviews/promises.md: every promise names a check that exists, or says plainly that nothing checks it.
+test("promises: each names a test the suite has or a command to run, and says when it last passed", () => {
+  const md = readFileSync(join(root, "docs/reviews/promises.md"), "utf8");
+  const scripts = Object.keys(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts);
+  const promises = md.split("\n").filter((l) => /^\| (?!Promise \||---)/.test(l)).map((l) => l.slice(2, -2).split(" | "));
+  expect(promises.length).toBeGreaterThan(30);
+  const wrong = promises.filter(([, check = "", passed = ""]) => {
+    const names = [...check.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
+    const known = names.every((n) => suite.includes(n) || n === "ore sync status" || scripts.includes(n.replace(/^bun run /, "")));
+    const said = names.length ? /^(every merge|\d{4}-\d{2}-\d{2})/.test(passed) : check === "—" && /^(never|only Tyler can tell)/.test(passed);
+    return !known || !said;
+  });
+  expect(wrong).toEqual([]);
+});

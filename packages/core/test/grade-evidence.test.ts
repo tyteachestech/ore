@@ -27,11 +27,14 @@ describe("quoteIn", () => {
 describe("grading quotes his words per key point", () => {
   let binDir = "";
   const savedPath = process.env.PATH;
-  beforeEach(() => {
-    binDir = mkdtempSync(join(tmpdir(), "ore-fakebin-"));
-    const out = { rating: 2, gaps: ["names effort"], feedback: "Close.", covered: [true, true, false], evidence: ["SOME FORGETTING", "retrieval is easier", "makes retrieval"] };
+  const replies = (covered: boolean[], evidence: string[]) => {
+    const out = { rating: 2, gaps: ["names effort"], feedback: "Close.", covered, evidence };
     writeFileSync(join(binDir, "claude"), `#!/usr/bin/env bun\nconsole.log(JSON.stringify({ is_error: false, structured_output: ${JSON.stringify(out)}, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));\n`);
     chmodSync(join(binDir, "claude"), 0o755);
+  };
+  beforeEach(() => {
+    binDir = mkdtempSync(join(tmpdir(), "ore-fakebin-"));
+    replies([true, true, false], ["SOME FORGETTING", "retrieval is easier", "makes retrieval"]);
     process.env.PATH = `${binDir}:${savedPath}`;
     process.env.ORE_AI = "claude";
   });
@@ -47,5 +50,15 @@ describe("grading quotes his words per key point", () => {
     const g = await gradeAnswer(lib, c.meta.id, "Some forgetting makes retrieval harder.");
     // Covered and his words: kept as he wrote them. Covered but not his words: dropped. Not covered: dropped.
     expect(g.evidence).toEqual(["Some forgetting", "", ""]);
+  });
+
+  test("a grade that doesn't mark every key point is refused, never shown with a point missing", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing works." });
+    const c = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: [], topics: [], content_type: "concept", question: "Why space?", answer: "Forgetting.", rubric: ["names forgetting", "names retrieval", "names effort"] });
+    replies([true, true], ["Some forgetting", "makes retrieval", ""]);
+    await expect(gradeAnswer(lib, c.meta.id, "Some forgetting makes retrieval harder.")).rejects.toThrow("covered needs exactly 3 entries");
+    replies([true, true, false], ["Some forgetting", "makes retrieval"]);
+    await expect(gradeAnswer(lib, c.meta.id, "Some forgetting makes retrieval harder.")).rejects.toThrow("evidence needs exactly 3 entries");
   });
 });
