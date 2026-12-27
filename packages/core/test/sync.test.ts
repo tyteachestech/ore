@@ -1,7 +1,7 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, jest, test } from "bun:test";
 import * as fc from "fast-check";
-import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
@@ -273,6 +273,22 @@ describe("devices in step", () => {
     expect(await recoverNote(mac!.d, own[0]!.blob)).toBe("a79");
     // A sync that ends whole says when; one that left something waiting doesn't move it.
     expect(mac!.d.state.lastComplete).toBeGreaterThan(0);
+  });
+
+  test("a note another device rewrote or deleted keeps the version it replaced in Note history here", async () => {
+    const s = standIn();
+    const path = "items/2026/a/notes.md";
+    const [mac, phone] = await devices(2, s.remote, [{ [path]: "first" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    phone!.map.set(path, enc.encode("second"));
+    await sync(phone!.d);
+    await sync(mac!.d);
+    phone!.map.delete(path);
+    await sync(phone!.d);
+    await sync(mac!.d);
+    const kept = await Promise.all(mac!.d.state.notes!.map((n) => recoverNote(mac!.d, n.blob)));
+    expect(kept).toEqual(["second", "first"]);
   });
 
   test("the same review records in reverse order converge without publishing another version", async () => {
@@ -964,8 +980,22 @@ test("a conflict keeps the other note accessible after restart, without saving i
   expect(await recoverNote({ ...b!.d, state }, v.blob)).toBe("first edit");
   expect(b!.text()[path]).toBe("second edit");
   await expect(recoverNote(b!.d, "unknown")).rejects.toThrow(/available/);
+  const elsewhere = { ...state, notes: [{ ...v, path: "skills/other/notes.md" }] };
+  await expect(recoverNote({ ...b!.d, state: elsewhere }, v.blob)).rejects.toThrow(/different note/);
   s.blobs.delete(v.blob);
   await expect(recoverNote(b!.d, v.blob)).rejects.toThrow();
+});
+
+test("a sync history with any part of it damaged is refused, never followed", () => {
+  const file = { path: "items/a/notes.md", version: 3, hash: "h", blob: "b" };
+  const good = { seq: 4, files: { a: file, gone: { ...file, hash: null, blob: null } } };
+  const read = (state: unknown) => checkedState(state as ReturnType<typeof emptyState>);
+  expect(read(good)).toEqual(good);
+  const entries = [null, { ...file, path: 7 }, { ...file, version: 1.5 }, { ...file, hash: undefined }, { ...file, blob: 2 }];
+  for (const bad of [null, {}, { ...good, files: null }, { ...good, files: "" }, { ...good, files: [] }, { ...good, seq: -1 }, { ...good, seq: "4" },
+    ...entries.map((entry) => ({ ...good, files: { a: file, b: entry } }))]) {
+    expect(() => read(bad), JSON.stringify(bad)).toThrow(/read sync history/);
+  }
 });
 
 test("one busy note cannot evict another note’s only conflict from Note history (F1303)", async () => {
