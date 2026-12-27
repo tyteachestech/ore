@@ -4988,7 +4988,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </div>
       )}
       </div>
-      {closedBook && hidden && (
+      {/* The iPhone's Finish covers the page: there only the chip's end stuck out beside it. */}
+      {closedBook && hidden && !PHONE && (
         <div className="hidden-chip">
           <EyeSlash size={15} aria-hidden="true" />
           Source hidden while you answer

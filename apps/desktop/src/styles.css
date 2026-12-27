@@ -2124,6 +2124,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .skill-col.side .question:hover { background: var(--bg-hover); }
 .skill-col.side .question-quote:hover { background: none; }
 .skill-col.side .question:hover .question-actions, .skill-col.side .question:focus-within .question-actions { visibility: visible; }
+.skill-col.side .question:has(.qa-box) .question-actions { display: none; } /* it stood on the answer he was typing */
 .skill-col.side .question-actions button { border-color: transparent; }
 .question-quote:hover { background: var(--bg-hover); }
 .question-quote .note { display: block; color: var(--text); margin-top: 2px; }

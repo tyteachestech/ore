@@ -1326,6 +1326,7 @@ journey("phone: Finish's card sits inside the screen, the source keeps its width
   if (box.x < 0 || box.x + box.width > 390) throw new Error(`Finish's card runs from ${box.x} to ${box.x + box.width} on a 390 pt screen`);
   const wide = await page.locator(".phone-reader .doc").first().evaluate((el) => el.getBoundingClientRect().width);
   if (wide < 300) throw new Error(`under Finish's card the source is ${wide} pt wide`);
+  if (await page.locator(".hidden-chip").count()) throw new Error("the end of “Source hidden while you answer” sticks out beside Finish's card");
   await tap(page, page.locator(".quiz-close"));
   await card.waitFor({ state: "detached" });
   await Bun.sleep(500);

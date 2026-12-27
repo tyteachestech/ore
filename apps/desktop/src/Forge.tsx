@@ -24,10 +24,10 @@ import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding
 /** Where the skill page is: itself, its Forge, or one try's page. */
 export type Sub = null | "forge" | `try:${string}`;
 
-/** A try in a line: what he'll do, else the passage he marked, its formulas drawn. */
-export const TryLine = ({ t }: { t: Try }) => <>{t.note || <Formulas text={passageText(t.exact, true)} />}</>;
+/** A try in a line: what he'll do, else what he wrote on the passage, else the passage he marked, its formulas drawn. */
+export const TryLine = ({ t }: { t: Try }) => <>{t.note || t.passage_note || <Formulas text={passageText(t.exact, true)} />}</>;
 /** The same where it is said and not drawn (a button's name). */
-export const tryLabel = (t: Try): string => t.note || spokenPassage(t.exact);
+export const tryLabel = (t: Try): string => t.note || t.passage_note || spokenPassage(t.exact);
 /** Times he has used it: the rounds he closed, and the last one once it is his. */
 export const usesOf = (t: Try): number => (t.uses?.length ?? 0) + (t.status === "done" ? 1 : 0);
 /** Uses before "It's mine" is offered on its own pages: this one would be the third. */
@@ -754,7 +754,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
             <Hint text="Open this passage">
               <button className="try-passage" data-find="" onClick={() => onPassage(t)}>
                 <span className="exact">“<Formulas text={passageText(t.exact, true)} />”</span>
-                {t.passage_note && <span className="try-note">{t.passage_note}</span>}
+                {t.note && t.passage_note && <span className="try-note">{t.passage_note}</span>}
                 <small>{t.item_title}{t.section && t.section !== t.item_title ? ` › ${t.section}` : ""}</small>
               </button>
             </Hint>
