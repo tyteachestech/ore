@@ -83,7 +83,7 @@ export function headingPlaces(page: Document, seen = new Map<string, number>()):
     const around = target.closest(LINE);
     const text = around && texts.includes(around) ? around : texts.find((b) => at.get(b)! >= t);
     // A picture with no words: its caption, never the paragraph that happens to follow.
-    if (!target.textContent?.trim() && target.matches(":has(img, svg), img, svg") && !/^(?:fig|tab|image|diagram|photo|plate)/i.test(text?.textContent?.trim() ?? "")) return { head, slug: slugs.get(head)! };
+    if (!target.textContent?.trim() && target.matches(":has(img, svg), img, svg") && !(text && (text.closest("figure")?.contains(target) || /^(?:fig|tab|image|diagram|photo|plate)/i.test(text.textContent!.trim())))) return { head, slug: slugs.get(head)! };
     return { head, slug: slugs.get(head)!, line: text?.closest("table, pre, h1, h2, h3, h4, h5, h6") ? undefined : text };
   };
 }
@@ -107,6 +107,7 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
   const texts: string[] = [];
   const marked = new Map<number, number>();
   const named = new Map<number, string | undefined>();
+  const seen = new Map<string, number>();
   let fence = "";
   let inside = false;
   for (const line of body.split("\n")) {
@@ -123,8 +124,13 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
     inside = !alone;
     for (const m of line.matchAll(MARK)) if (!line.slice(0, m.index).endsWith("(#")) marked.set(Number(m[1]), texts.length - 1);
     // A bold line that became a heading since it was marked (`boldHeads`).
-    const own = /^#{1,6} (.+?) *ORELINE(\d+)ORELINE$/.exec(line);
-    if (own) named.set(Number(own[2]), headingSlug(own[1]!));
+    const [, head, n] = /^#{1,6} (.+?) *(?:ORELINE(\d+)ORELINE)?$/.exec(line) ?? [];
+    if (head) {
+      const slug = headingSlug(head);
+      const nth = seen.get(slug) ?? 0;
+      seen.set(slug, nth + 1);
+      if (n) named.set(Number(n), nth ? `${slug}-${nth}` : slug);
+    }
   }
   const starts = texts.map(lineStart);
   const slugs = new Set(headingSlugs(body.replaceAll(MARK, "")));

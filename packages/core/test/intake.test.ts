@@ -864,8 +864,8 @@ describe("import coverage: web pages", () => {
       .toMatch(/- \[First guide to the middle and the tails of the data\]\(https:\/\/a\.example\/one\.htm\)\n+- \[Second guide\]\(https:\/\/a\.example\/two\.htm\)/);
     // One with columns of its own is a table.
     const cells = (...of: string[]) => `<TR>${of.map((c) => `<TD>${c}</TD>`).join("")}</TR>`;
-    const table = (await htmlToDoc(page.replace("</TABLE></BODY>", `${cells("Wind", "Pull", "Line")}${cells("10", "20", "30")}</TABLE></BODY>`), "https://www.itl.nist.gov/a.htm")).markdown;
-    expect(table).toMatch(/\|\s*10\s*\|\s*20\s*\|\s*30\s*\|/);
+    const table = (await htmlToDoc(page.replace("</TABLE></BODY>", `${cells("", "Pull", "Line")}${cells("10", "20", "30")}</TABLE></BODY>`), "https://www.itl.nist.gov/a.htm")).markdown;
+    expect(table).toMatch(/\|\s*\| Pull \| Line \|\n\|[-| ]+\|\n\| 10 \| 20 \| 30 \|/);
   });
 
   test("a talk headed by its speaker's name and its title has its author, and its parts as its outline", async () => {
@@ -882,10 +882,10 @@ describe("import coverage: web pages", () => {
 
   test("a post whose sections are bold lines keeps them as headings when its own contents link to them", async () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
-    const page = `<html><head><title>Ropes</title></head><body><article><h1>Ropes</h1><p>In this post: <a href="#s1">Knots</a> and <a href="#s2">Reels</a>.</p>${words}<p id="s1"><b>Knots</b></p>${words}<p id="s2"><b>Reels</b></p>${words}</article></body></html>`;
+    const page = `<html><head><title>Ropes</title></head><body><article><h1>Ropes</h1><p>In this post: <a href="#s1">Knots</a> and <a href="#s2">Reels</a>, with <a href="#s3">its drills</a>.</p>${words}<p id="s1"><b>Knots</b></p>${words}<p><b>Drills</b></p>${words}<p id="s2"><b>Reels</b></p>${words}<p id="s3"><b>Drills</b></p>${words}</article></body></html>`;
     const md = (await htmlToDoc(page, "https://example.org/ropes")).markdown;
-    expect(md.match(/^#+ .*/gm)).toEqual(["## Knots", "## Reels"]);
-    expect(md).toContain("In this post: [Knots](#knots) and [Reels](#reels).");
+    expect(md.match(/^#+ .*/gm)).toEqual(["## Knots", "## Drills", "## Reels", "## Drills"]);
+    expect(md).toContain("In this post: [Knots](#knots) and [Reels](#reels), with [its drills](#drills-1).");
   });
 
   test("a letter in italics or bold stays in its word, and a lowered capital says it is one", async () => {
@@ -1505,6 +1505,8 @@ describe("import coverage: web pages", () => {
     // A picture's link is no link to the words after it, nor "Example:" one to a later heading of that word.
     const c = await kites(`<h2>Knots</h2>${HAND}<p>See <a href="#p1">the bend</a> and <a href="#e1">how</a>.</p><p id="p1"><img src="/bend.png" width="600" height="400" alt="A bend"></p>${HAND}<p id="e1">Example:</p>${HAND}<h2>Example</h2>${HAND}`);
     expect(c).toContain("See [the bend](#knots) and [how](#knots).");
+    const d = await kites(`<h2>Knots</h2>${HAND}<p>See <a href="#p1">the bend</a>.</p>${HAND}<figure><img id="p1" src="/bend.png" width="600" height="400" alt="A bend"><figcaption>One bend in the rope</figcaption></figure>${HAND}`);
+    expect(d).toContain("See [the bend](#one-bend-in-the-rope).");
   });
 
   test("a lettered list keeps its letters, and a picture's label for screen readers is no line of text", async () => {
@@ -2567,7 +2569,7 @@ describe("import coverage: files", () => {
     expect(sums.body.match(/Round to two decimal places/g)).toHaveLength(8);
     // One word that is no login is who wrote it, and a place under the title is no one.
     const by = async (Author: string, under = "Spring term") => (await pdfToDoc(drawn([[[28, "Principles of Counting Boats"], [13, under, { down: 24 }], ...dusk(4)]], { Title: "Microsoft Word - boats.doc", Author }))).author;
-    expect([await by("王小明"), await by("UNICEF"), await by("tmassood")]).toEqual(["王小明", "UNICEF", undefined]);
+    expect([await by("王小明"), await by("UNICEF", "A report by UNICEF"), await by("JSMITH")]).toEqual(["王小明", "UNICEF", undefined]);
     expect([await by("", "Silver Spring, MD"), await by("", "Ada M. Marsh, MD")]).toEqual([undefined, "Ada M. Marsh"]);
   });
 

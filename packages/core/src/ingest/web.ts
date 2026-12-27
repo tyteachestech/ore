@@ -1104,8 +1104,8 @@ function pageTable(doc: Document) {
     const heading = (tag: string, words: string) => Object.assign(doc.createElement(tag), { textContent: words.replace(/\s+/g, " ").trim() });
     let own: Element | undefined;
     for (const cells of rows) {
-      // Rows of three columns or more are a table on the page.
-      if (cells.length < 3) own = undefined;
+      // Rows of three columns or more are a table on the page, one cell of a row left blank or not.
+      if (cells.length < 3 && !(cells[1] && cells[0]!.parentElement!.children.length > 2 && cells[1].textContent!.trim().length < 200)) own = undefined;
       else if (!own) main.append((own = doc.createElement("table")));
       if (own) own.append(cells[0]!.parentElement!);
       else for (const [i, cell] of cells.entries()) {
