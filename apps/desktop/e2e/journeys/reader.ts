@@ -1024,6 +1024,7 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     if (await page.locator(".chapter-fb").count()) throw new Error("feedback that came after he closed its panel opened it again");
     // Opened another day, it is still there to read, until he dismisses it (month rehearsal, mind M38).
     const md = itemFile(LIB, "a-book-in-two-chapters", "doc.md");
+    await settled(page); // `ore opened` still writing this file would put it back as it read it (F-new-journey-writes-over)
     const feedback = JSON.stringify({ feedback: "Yesterday's reply.", missed: [], ai: { vendor: "claude", model: "m", prompt_version: "1", at: "2026-01-01T00:00:00Z" } });
     writeFileSync(md, readFileSync(md, "utf8").replace(/^( +)at: .*$/m, (at, pad) => `${at}\n${pad}feedback: ${feedback}`)); // the journeys' AI saves nothing
     await page.reload();
