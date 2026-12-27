@@ -207,6 +207,10 @@ pub fn publish(root: &str, stage: &str, target: &str) -> Result<(), String> {
     }
     let from = inside(root, stage)?;
     let to = inside(root, target)?;
+    // Asked again because the first answer was lost: the staged folder has already moved into place.
+    if !from.try_exists().map_err(|_| refused)? && inside(root, &format!("{target}/doc.md"))?.is_file() {
+        return Ok(());
+    }
     if to.try_exists().map_err(|_| refused)? || !inside(root, &format!("{stage}/doc.md"))?.is_file() {
         return Err(refused.into());
     }
@@ -257,6 +261,9 @@ mod tests {
         fs::remove_file(dir.join("items")).unwrap();
         publish(root, stage, dest).unwrap();
         assert!(!dir.join(stage).exists());
+        // Asked again after a lost answer: done already, and still never over another folder.
+        publish(root, stage, dest).unwrap();
+        assert!(publish(root, stage, "items/2026/other-01M9X000000000000000000001").is_err());
         fs::create_dir_all(dir.join(stage)).unwrap();
         fs::write(dir.join(stage).join("doc.md"), "another").unwrap();
         assert!(publish(root, stage, dest).is_err());

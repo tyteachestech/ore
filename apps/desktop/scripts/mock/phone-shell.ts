@@ -66,6 +66,7 @@ export function command(root: string, cmd: string, args: any, body?: Uint8Array,
     }
     case "library_publish": {
       const source = inside(root, args.stage), dest = inside(root, args.target);
+      if (!existsSync(source) && existsSync(join(dest, "doc.md"))) return null;
       if (!/^\.ore\/share-[a-z0-9]+$/i.test(args.stage) || !/^items\/\d{4}\/[\w-]+$/.test(args.target) ||
         existsSync(dest) || !existsSync(join(source, "doc.md"))) throw new Error("Cannot publish this share.");
       mkdirSync(dirname(dest), { recursive: true });

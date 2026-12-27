@@ -1105,7 +1105,7 @@ test("a save iOS never answers is asked again, and holds up neither the next sav
   expect(out).toEqual({ answers: ["saved", "saved"], synced: true, saved: ["skills/one/notes.md: first", "skills/two/notes.md: second"], inOrder: true });
 });
 
-test("a shared source whose publish went through but was never answered counts as published", async () => {
+test("a shared source whose publish went through but was never answered counts as published, and a refusal never does", async () => {
   const out = await phone(String.raw`
     ${FAST}
     import { command } from "./scripts/mock/phone-shell.ts";
@@ -1113,51 +1113,43 @@ test("a shared source whose publish went through but was never answered counts a
     import { tmpdir } from "node:os";
     const fs = await import("./src/phone/fs.ts");
     const disk = mkdtempSync(tmpdir() + "/ore-phone-lost-");
-    const dest = "items/2026/lesson-01M9X000000000000000000000";
-    let publishes = 0, deaf = false, lostRefusal = false;
+    let lose = 0;
     const said = [];
     globalThis.dispatchEvent = (e) => said.push(e.type);
+    const place = (name, n) => "items/2026/" + name + "-01M9X00000000000000000000" + n;
+    const share = (dest, text) => {
+      const stage = fs.mkdtempSync("/lib/.ore/share-");
+      writeFileSync(stage + "/doc.md", text);
+      fs.renameSync(stage, "/lib/" + dest);
+    };
+    const save = () => fs.saveToDisk().then(() => "saved", () => "not saved");
+    const doc = (dest) => read(disk + "/" + dest + "/doc.md", "utf8");
     try {
       await mountDisk("/lib", disk, async (cmd, args, options) => {
-        // The look after it goes unanswered too, so the next save must find the folder already there.
-        if (cmd === "library_publish") publishes++;
-        if (cmd === "library_bytes" && deaf) return new Promise(() => {});
-        if (cmd === "library_publish" && lostRefusal) return new Promise(() => {});
-        const answer = command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
-        if (cmd === "library_publish" && publishes === 1) return new Promise(() => {});
-        return answer;
+        const answer = (async () => command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? "")))();
+        if (cmd !== "library_publish" || lose-- <= 0) return answer;
+        await answer.catch(() => {});
+        return new Promise(() => {});
       }, { local: true, syncing: true });
-      const stage = fs.mkdtempSync("/lib/.ore/share-");
-      writeFileSync(stage + "/doc.md", "published");
-      fs.renameSync(stage, "/lib/" + dest);
-      const saved = await Promise.race([fs.saveToDisk().then(() => "saved", (e) => e.message), new Promise((r) => setTimeout(() => r("still waiting"), 3000))]);
-      const once = { saved, publishes, said: [...said] };
-      deaf = true;
-      publishes = 0;
-      const next = fs.mkdtempSync("/lib/.ore/share-"), second = dest.replace("lesson", "second").replace(/0$/, "1");
-      writeFileSync(next + "/doc.md", "second");
-      fs.renameSync(next, "/lib/" + second);
-      const tries = [];
-      for (let i = 0; i < 2; i++) {
-        tries.push(await fs.saveToDisk().then(() => "saved", () => "not yet"));
-        deaf = false;
-      }
+      lose = 1;
+      share(place("once", 0), "once");
+      const once = [await save(), said.length];
+      // Both answers lost: the next save finds it published, and stages nothing again.
+      lose = 2;
+      share(place("twice", 1), "twice");
+      const twice = [await save(), await save()];
       const staged = readdirSync(disk + "/.ore").filter((n) => n.startsWith("share-"));
-      // A folder that was there before, and no publish of ours unanswered: a refusal is a refusal.
-      const theirs = dest.replace("lesson", "theirs").replace(/0$/, "2");
-      command(disk, "library_apply", { ops: [[theirs + "/doc.md", "theirs", false]] });
-      const mine = fs.mkdtempSync("/lib/.ore/share-");
-      writeFileSync(mine + "/doc.md", "mine");
-      fs.renameSync(mine, "/lib/" + theirs);
-      tries.push(await fs.saveToDisk().then(() => "saved", () => "refused"));
-      // The refusal's own answer lost: still not ours.
-      lostRefusal = true;
-      tries.push(await fs.saveToDisk().then(() => "saved", () => "refused"));
-      console.log(JSON.stringify({ ...once, staged, tries, second: read(disk + "/" + second + "/doc.md", "utf8"), doc: read(disk + "/" + dest + "/doc.md", "utf8") }));
+      // Another folder is already there: refused, whether or not the refusal is heard.
+      command(disk, "library_apply", { ops: [[place("theirs", 2) + "/doc.md", "theirs", false]] });
+      share(place("theirs", 2), "mine");
+      const theirs = [await save()];
+      lose = 2;
+      theirs.push(await save(), await save());
+      console.log(JSON.stringify({ once, twice, staged, theirs, docs: [place("once", 0), place("twice", 1), place("theirs", 2)].map(doc) }));
     } finally { rmSync(disk, { recursive: true, force: true }); }
     process.exit(0);
   `);
-  expect(out).toEqual({ saved: "saved", publishes: 1, said: [], staged: [], tries: ["not yet", "saved", "refused", "refused"], second: "second", doc: "published" });
+  expect(out).toEqual({ once: ["saved", 0], twice: ["not saved", "saved"], staged: [], theirs: ["not saved", "not saved", "not saved"], docs: ["once", "twice", "theirs"] });
 });
 
 test("a folder's delete that must be tried again never takes a note written there since", async () => {
@@ -1177,6 +1169,8 @@ test("a folder's delete that must be tried again never takes a note written ther
       }, { local: true, syncing: true });
       lose = 2;
       fs.rmSync("/lib/skills/one", { recursive: true, force: true });
+      // As the failure is said, another save starts, before the one already waiting has run.
+      globalThis.dispatchEvent = () => void fs.flush();
       void fs.flush();
       fs.mkdirSync("/lib/skills/one", { recursive: true });
       writeFileSync("/lib/skills/one/notes.md", "new");

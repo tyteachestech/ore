@@ -216,8 +216,8 @@ const ANSWER_S = 60;
 let turn = 0;
 const nextTurn = () => (turn = Math.max(turn + 1, Date.now()));
 /** The shell's folder commands, each given a time to answer. iOS can lose an answer while it suspends the app, and every
- *  save, command and sync after it waited on that one until Ore was closed. Asked once more, since a read or a whole-file
- *  write done twice changes nothing. A publish can't be repeated: `flush` looks whether it went through. */
+ *  save, command and sync after it waited on that one until Ore was closed. Asked once more: a read, a whole-file write or a
+ *  publish done twice changes nothing. */
 const heard = (invoke: Invoke): Invoke => async <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => {
   const ask = () => {
     const sent = args instanceof Uint8Array
@@ -226,12 +226,13 @@ const heard = (invoke: Invoke): Invoke => async <T>(cmd: string, args: Record<st
     return answered(Promise.resolve(sent), ANSWER_S, "This iPhone didn’t answer. Ore tries again in a moment.");
   };
   return ask().catch((e) => {
-    if (cmd === "library_publish" || !(e instanceof NoAnswer)) throw e;
+    if (!(e instanceof NoAnswer)) throw e;
     return ask();
   });
 };
-/** Folders whose publish was never answered: it may have gone through, so the next save looks before it tries again. */
-const unanswered = new Set<string>();
+/** Shares whole in their staging folder. A retry publishes that one: its publish may have gone through unanswered, and
+ *  staged again it would look like another share for the same place. */
+const staged = new WeakSet<Op & object>();
 /** Each file's native stamp as last read or written, to tell what the Mac changed since. */
 const known = new Map<string, string>();
 /** Files still awaiting a successful read, by stamp and number of null replies. A failed read may pass on the next
@@ -251,8 +252,8 @@ const sent = new Set<string>();
  *  flush has taken it, or a retry would put back an older write over a newer one that went through. */
 const sentBy = new Map<string, number>();
 let flushes = 0;
-/** What a failed save left in `unsent`. A save already waiting behind it takes these first: a folder's delete tried
- *  again after a note was written into that folder would take the note with it. */
+/** What a failed save left in `unsent`. Only the next save to run takes these, and first, even one already waiting: a
+ *  folder's delete tried again after a note was written into that folder would take the note with it. */
 const retries = new Set<string>();
 // The shell can lose an entire subtree, including names we have never seen on this launch.
 // Keep the readable pages. Neither a missing entry nor a stale one can authorize a write.
@@ -297,14 +298,14 @@ export function flush(): Promise<void> {
   clearTimeout(timer);
   timer = undefined;
   if (publishing && unsent.size) return publishing.then((saved) => saved ? flush() : undefined);
-  let ops = [...unsent].filter(([r, op]) => op !== null || known.has(r) || sent.has(r));
-  unsent.clear();
-  retries.clear();
-  if (!ops.length || !disk) return sending;
+  let ops = [...unsent].filter(([r, op]) => !retries.has(r) && (op !== null || known.has(r) || sent.has(r)));
+  for (const r of unsent.keys()) if (!retries.has(r)) unsent.delete(r);
+  if (!(ops.length || retries.size) || !disk) return sending;
   inFlight += ops.length;
   const n = ++flushes;
   for (const [r] of ops) sent.add(r), sentBy.set(r, n);
   const { root, invoke } = disk;
+  const publishes = [...unsent, ...ops].some(([, op]) => op && "publish" in op);
   const saving = sending.then(async () => {
     const owed = [...unsent].filter(([r]) => retries.has(r));
     for (const [r] of owed) unsent.delete(r), sentBy.set(r, n);
@@ -330,16 +331,7 @@ export function flush(): Promise<void> {
         if (op && "publish" in op) {
           for (const [suffix, entry] of op.entries) written.push([op.publish + suffix, entry]);
           await send();
-          // Publishing moves the staged folder: gone from there and in its place, it went through. Still staged, it was
-          // refused or never arrived, whatever else is at its place.
-          const has = async (dir: string) => (await invoke<string | null>("library_bytes", { root, path: `${dir}/doc.md` })) !== null;
-          const went = async () => {
-            if (await has(r)) return false;
-            if (await has(op.publish)) return true;
-            throw new Error("This iPhone couldn’t check a shared source. Ore tries again in a moment.");
-          };
-          const again = unanswered.has(op.publish);
-          if (!again) {
+          if (!staged.has(op)) {
             // Stage even the binary writes on disk. Do not remove the inbox
             // original until the shell has published the complete folder.
             const start = stamps.length;
@@ -349,14 +341,9 @@ export function flush(): Promise<void> {
             }
             await send();
             for (const stamp of stamps.slice(start)) stamp[0] = op.publish + stamp[0].slice(r.length);
+            staged.add(op);
           }
-          if (!again || !(await went()))
-            await invoke("library_publish", { root, stage: r, target: op.publish }).catch(async (e) => {
-              if (!(e instanceof NoAnswer)) throw e;
-              unanswered.add(op.publish);
-              if (!(await went())) throw e;
-            });
-          unanswered.delete(op.publish);
+          await invoke("library_publish", { root, stage: r, target: op.publish });
           published.add(r);
           unpublished.delete(op.publish);
         } else {
@@ -395,7 +382,7 @@ export function flush(): Promise<void> {
       inFlight -= ops.length;
     }
   });
-  if (ops.some(([, op]) => op && "publish" in op)) publishing = saving;
+  if (publishes) publishing = saving;
   sending = saving.then(() => { if (publishing === saving) publishing = undefined; });
   return sending;
 }
