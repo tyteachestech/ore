@@ -5014,7 +5014,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac.solo .skill-hero > .skill-badge { justify-self: end; margin-right: 14px; }
 .mac .skill-main { grid-column: 3; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .mac .skill-bar > .icon-btn:last-child { margin-right: -6px; }
-.mac .skill-bar .view-menu { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
+.mac .skill-bar .view-menu { flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
 .mac .skill-bar .view-menu:hover { background: var(--bg-hover); color: var(--text); }
 .mac .skill-col.note-page > .skill-note { width: 100%; max-width: var(--note); }
 .mac .skill-col.note-page .note-editor { --note-size: 16px; }
