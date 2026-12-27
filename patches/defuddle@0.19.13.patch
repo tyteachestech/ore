@@ -1,7 +1,13 @@
 diff --git a/dist/removals/content-patterns.js b/dist/removals/content-patterns.js
 --- a/dist/removals/content-patterns.js
 +++ b/dist/removals/content-patterns.js
-@@ -741,6 +741,9 @@
+@@ -52,3 +52,4 @@
+ }
+-const RELATED_HEADING_PATTERN = /^(?:related (?:posts?|articles?|content|stories|reads?|reading)|you (?:might|may|could) (?:also )?(?:like|enjoy|be interested in)|read (?:next|more|also)|further reading|see also|more (?:from .*|from|articles?|posts?|like this)|more to (?:read|explore)|explore more|about (?:the )?author|latest (?:news|events?|posts?|articles?|stories)(?:\s*[&+]\s*(?:news|events?|posts?|articles?|stories))?)$/i;
++// "Further reading" is the author's own list.
++const RELATED_HEADING_PATTERN = /^(?:related (?:posts?|articles?|content|stories|reads?|reading)|you (?:might|may|could) (?:also )?(?:like|enjoy|be interested in)|read (?:next|more|also)|see also|more (?:from .*|from|articles?|posts?|like this)|more to (?:read|explore)|explore more|about (?:the )?author|latest (?:news|events?|posts?|articles?|stories)(?:\s*[&+]\s*(?:news|events?|posts?|articles?|stories))?)$/i;
+ // CTA headings that are never real content — safe to remove even as direct children
+@@ -741,6 +742,9 @@
              continue;
          // Must be near the start or end of content
          const listText = list.textContent?.trim() || '';
@@ -68,3 +74,16 @@ diff --git a/dist/standardize.js b/dist/standardize.js
                      // sub/sup/code never take an inserted separator
                      if (isTightInline(current) || isTightInline(next)) {
                          continue;
+diff --git a/dist/markdown.js b/dist/markdown.js
+--- a/dist/markdown.js
++++ b/dist/markdown.js
+@@ -466,7 +466,8 @@
+     turndownService.addRule('embedToMarkdown', {
+         filter: function (node) {
+-            if (!isGenericElement(node))
++            // A picture is never an embed: "x.com" is also the end of lawsofux.com, whose every picture went.
++            if (!isGenericElement(node) || node.nodeName === 'IMG')
+                 return false;
+             const src = node.getAttribute('src');
+             return !!src && (!!src.match(/(?:youtube\.com|youtube-nocookie\.com|youtu\.be)/) ||
+                 !!src.match(/(?:twitter\.com|x\.com)/));

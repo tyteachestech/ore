@@ -51,6 +51,8 @@ const JOURNAL = "PDF: a journal article's paragraphs stand apart and run on over
 const PLOS = "a paper on PLOS keeps its reference list";
 const TEXTBOOK = "a textbook's section: its title once";
 const PMC = "a PubMed Central paper keeps its figures' and tables' numbers";
+const NICE = "a NICE guideline comes in whole from its address";
+const RESEARCH_SQUARE = "a Research Square preprint keeps its authors";
 const SPACE = "comes in as its article, under the link he added";
 
 const GRID: Record<string, Row> = {
@@ -75,6 +77,8 @@ const GRID: Record<string, Row> = {
   "Q&A page (Stack Overflow, any Stack Exchange site)": { title: "F2195", author: "F2195", date: "F2195", text: "F2195", headings: "F2195", images: na, code: "F2195", tables: na, math: "F2324", language: LANG, junk: "F2307" },
   "Paper on PLOS": { title: PLOS, author: PLOS, date: PLOS, text: PLOS, headings: PLOS, images: PLOS, code: na, tables: "gap: a table there is a picture, as the page shows it", math: "gap: a formula there is a picture, as the page shows it", language: na, junk: WEB_JUNK },
   "Paper on PubMed Central": { title: "F2196", author: "F2196", date: PMC, text: "F2196", headings: "F2196", images: PMC, code: na, tables: PMC, math: "F2324", language: na, junk: WEB_JUNK },
+  "Clinical guideline (NICE)": { title: NICE, author: NICE, date: NICE, text: NICE, headings: NICE, images: na, code: na, tables: na, math: na, language: na, junk: NICE },
+  "Preprint (Research Square)": { title: RESEARCH_SQUARE, author: RESEARCH_SQUARE, date: RESEARCH_SQUARE, text: RESEARCH_SQUARE, headings: RESEARCH_SQUARE, images: RESEARCH_SQUARE, code: na, tables: "gap: not checked on a paper with tables", math: "gap: not checked on a paper with formulas", language: na, junk: RESEARCH_SQUARE },
   "Forum thread": { title: "a forum thread (Hacker News)", author: "a forum thread (Hacker News)", date: "a forum thread (Hacker News)", text: "a forum thread (Hacker News)", headings: "a forum topic (Discourse)", images: "a forum topic (Discourse)", code: na, tables: na, math: na, language: LANG, junk: WEB_JUNK },
   "Page built in the browser (Notion)": { title: "a page built in the browser (Notion) comes in as its visible text", author: na, date: na, text: "a page built in the browser (Notion) comes in as its visible text", headings: "a Notion page keeps its headings, images, code and tables", images: "a Notion page keeps its headings, images, code and tables", code: "a Notion page keeps its headings, images, code and tables", tables: "a Notion page keeps its headings, images, code and tables", math: na, language: LANG, junk: "a page built in the browser (Notion) says to paste it" },
   "Shared AI chat (Claude)": { title: "a chat shared from Claude comes in from the tab", author: "a chat shared from Claude comes in from the tab", date: "a chat shared from Claude comes in from the tab", text: "a chat shared from Claude comes in from the tab", headings: "a chat shared from Claude comes in from the tab", images: "a chat shared from Claude comes in from the tab", code: "a shared chat's code and formulas come in once", tables: "a chat shared from Claude comes in from the tab", math: "a shared chat's code and formulas come in once", language: LANG, junk: "a shared chat's link on its own is a page built in the browser" },

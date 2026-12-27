@@ -6,11 +6,11 @@ import { parseHTML } from "linkedom";
 import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
-import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised, webAddress } from "./check.ts";
+import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised, unhyphened, webAddress } from "./check.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
-import { drawnMath, joinMatrixTables, mathSpan, picturedMath, spacedMath } from "./mathml.ts";
+import { drawnMath, joinMatrixTables, mathmlToTex, mathSpan, picturedMath, spacedMath, unknownTex } from "./mathml.ts";
 import { chatMarkdown, notionMarkdown } from "./rendered.ts";
 import { courseSequence } from "./sequence.ts";
 import { embeddedVideo } from "./page.ts";
@@ -72,7 +72,8 @@ function videoLinks(document: Document, url: string) {
   }
   for (const video of document.querySelectorAll("video")) {
     const sources = [video, ...video.querySelectorAll("source")];
-    const src = sources.map((node) => mediaUrl(node, "src")).find(Boolean);
+    // video.js keeps a YouTube video's address in its settings.
+    const src = sources.map((node) => mediaUrl(node, "src")).find(Boolean) ?? webUrl(video.getAttribute("data-setup")?.match(/"src":\s*"([^"]+)"/)?.[1] ?? null, base);
     const poster = sources.map((node) => mediaUrl(node, "poster")).find(Boolean);
     const title = video.getAttribute("title")?.trim();
     const block = document.createElement(video.closest("p") ? "span" : "p");
@@ -302,17 +303,17 @@ function footnoteLists(document: Document) {
   }
 }
 
-/** The Linus Pauling Institute's marks: one link around several ("(16, 17)", "(34-36)") becomes a mark for each, set
- *  against its word, and the first entry's, which lead to the heading, lead to the entry. Only where every link into
- *  the list is one. */
-function eachMark(links: Element[], items: Element[], head: Element): Element[] {
-  const place = new Map([...head.querySelectorAll("a[name], a[id]")].map((a) => [a.id || a.getAttribute("name")!, 0]));
+/** One link around several marks (the Linus Pauling Institute's "(16, 17)", "(34-36)"; the BMJ's journals on PubMed Central,
+ *  "1–5", "12 13") becomes a mark for each, set against its word, and the first entry's, which lead to the heading, lead to
+ *  the entry. Only where every link into the list is one. */
+function eachMark(links: Element[], items: Element[], head: Element | null): Element[] {
+  const place = new Map([...(head?.querySelectorAll("a[name], a[id]") ?? [])].map((a) => [a.id || a.getAttribute("name")!, 0]));
   items.forEach((li, i) => {
     li.id ||= li.querySelector("a[name]")?.getAttribute("name") ?? `entry-${i + 1}`;
     place.set(li.id, i);
   });
   const to = (a: Element) => a.getAttribute("href")!.slice(1);
-  const said = (a: Element) => (a.textContent!.trim().match(/^[[(]?(\d{1,4}(?:\s*[,–-]\s*\d{1,4})*)[\])]?$/)?.[1] ?? "").split(",").flatMap((run) => {
+  const said = (a: Element) => (a.textContent!.trim().match(/^[[(]?(\d{1,4}(?:(?:\s*[,–-]\s*|\s+)\d{1,4})*)[\])]?$/)?.[1] ?? "").replace(/\s*([,–-])\s*/g, "$1").split(/[,\s]/).flatMap((run) => {
     const [from = 0, last = from] = run.split(/[–-]/).map(Number);
     return Array.from({ length: Math.max(0, Math.min(last, items.length) - from + 1) }, (_, i) => from + i);
   });
@@ -321,7 +322,7 @@ function eachMark(links: Element[], items: Element[], head: Element): Element[] 
     const numbers = said(a);
     if (!numbers.length || numbers[0] !== place.get(to(a))! + 1) return [a];
     const marks = numbers.map((n) => {
-      const mark = head.ownerDocument.createElement("a");
+      const mark = a.ownerDocument.createElement("a");
       mark.setAttribute("href", `#${items[n - 1]!.id}`);
       mark.textContent = String(n);
       return mark;
@@ -343,10 +344,8 @@ function numberedReferences(document: Document) {
   for (const list of Array.from(document.querySelectorAll('ol[class*="ref"], ul[class*="ref"], ol'))) {
     const items = Array.from(list.children).filter((li) => li.tagName === "LI");
     const head = list.previousElementSibling;
-    if (!/ref/.test(list.className)) {
-      if (!/^references$/i.test(head?.textContent?.trim() ?? "")) continue;
-      links = eachMark(links, items, head!);
-    }
+    if (!/ref/.test(list.className) && !/^references$/i.test(head?.textContent?.trim() ?? "")) continue;
+    links = eachMark(links, items, head);
     const entry = new Map(items.flatMap((li, i) => [li, ...li.querySelectorAll("a[id]")].map((e): [string, number] => [`#${e.id}`, i])));
     const marks = links.filter((a) => entry.has(a.getAttribute("href")!));
     const said = (a: Element) => Number(a.textContent!.trim().match(/^\[?(\d{1,4})\]?$/)?.[1]);
@@ -392,6 +391,35 @@ function plos(document: Document) {
   }
 }
 
+/** A Research Square preprint: each part folds under a button that holds its heading, which went with the button; the site's
+ *  own notes stand before the first part and after the last, and its figures are 150 pixels wide, the full one beside it in
+ *  the address. A part's own headings are as deep as the part's. Returns whether it was one. */
+function researchSquare(doc: Document): boolean {
+  if (!doc.querySelector("._fulltext-content")) return false;
+  const parts = [...doc.querySelectorAll("button h2")].map((h) => {
+    const bar = h.closest("button")!.parentElement!;
+    const part = bar.parentElement!;
+    for (const own of [...part.querySelectorAll("._fulltext-content :is(h2, h3, h4)")]) {
+      const under = doc.createElement(`h${Number(own.tagName[1]) + 1}`);
+      under.append(...own.childNodes);
+      own.replaceWith(under);
+    }
+    bar.replaceWith(h);
+    return part;
+  });
+  for (const img of doc.querySelectorAll('button > img[src*="maxDims"]')) {
+    const full = new URL(img.getAttribute("src")!, "https://www.researchsquare.com").searchParams.get("url")!.replace(/\?.*$/, "");
+    const p = doc.createElement("p");
+    p.append(Object.assign(doc.createElement("img"), { src: full, alt: img.getAttribute("alt") ?? "" }));
+    img.parentElement!.replaceWith(p);
+  }
+  if (!parts.length) return false;
+  const article = doc.createElement("article");
+  article.append(...parts);
+  doc.body.replaceChildren(article);
+  return true;
+}
+
 /** A link to a place on this page written with the page's own address (OpenStax's "Table 2.2"): it left for the browser.
  *  Answers each place's address, which a place that isn't in the article keeps. */
 function ownLinks(document: Document, url: string): Map<string, string> {
@@ -405,10 +433,25 @@ function ownLinks(document: Document, url: string): Map<string, string> {
   return own;
 }
 
-/** A label only a screen reader says over a picture ("Image", Drupal's name for the field). Other words hidden so may be
- *  the only ones for what the page shows as a sign (a table's tick is "Yes"): they stay. */
+/** A label only a screen reader says over a picture ("Image", Drupal's name for the field), or a paragraph it is read that the
+ *  page shows again (Laws of UX's banner). Other words hidden so may be the only ones for what the page shows as a sign (a
+ *  table's tick is "Yes"): they stay. */
 function hiddenLabels(document: Document) {
-  for (const e of document.querySelectorAll(".visually-hidden, .sr-only")) if (/^\s*(?:image|photo|picture|figure|media|caption|body)s?:?\s*$/i.test(e.textContent ?? "")) e.remove();
+  const text = (e: Element) => (e.textContent ?? "").replace(/\s+/g, " ").trim();
+  const hidden = [...document.querySelectorAll(".visually-hidden, .sr-only")];
+  const shown = new Set(hidden.some((e) => text(e).length > 80) ? [...document.querySelectorAll("p, div")].filter((e) => !hidden.some((h) => h.contains(e))).map(text) : []);
+  for (const e of hidden) if (/^(?:image|photo|picture|figure|media|caption|body)s?:?$/i.test(text(e)) || (text(e).length > 80 && shown.has(text(e)))) e.remove();
+}
+
+/** A "Further reading" list whose entries are headings that are links: the reader takes the link off a heading, so each is a line. */
+function furtherReading(document: Document) {
+  for (const h of document.querySelectorAll("h2, h3")) {
+    if (!/^\s*further reading\s*$/i.test(h.textContent ?? "")) continue;
+    for (const entry of h.parentElement!.querySelectorAll("h3, h4")) {
+      const a = entry.querySelector("a[href]");
+      if (a && a.textContent!.trim() === entry.textContent!.trim()) entry.replaceWith(Object.assign(document.createElement("p"), { innerHTML: a.outerHTML }));
+    }
+  }
 }
 
 /** A list in a data table's cell, which Markdown keeps on one line: its items with "; " between, not a run of dashes. */
@@ -907,8 +950,14 @@ function notesHead(md: string): string {
  *  (`\texttt{<API>}`), alone or in a line, the extractor takes for HTML and writes as code: held here too (`holdMath`). */
 function paperMath(doc: Document) {
   // On one line, without the `%` that ends a line of TeX: a row's cells and a sentence go on after it.
-  const texOf = (math: Element) =>
-    (math.querySelector('annotation[encoding="application/x-tex"]')?.textContent ?? (math.closest(".ltx_Math, .ltx_eqn_table") && math.getAttribute("alttext")) ?? "").replace(/(?<!\\)%[^\S\n]*\n\s*/g, "").replace(/\s+/g, " ").trim().replace(/^\\displaystyle(?![A-Za-z])\s*/, "");
+  const texOf = (math: Element) => {
+    const said = math.querySelector('annotation[encoding="application/x-tex"]');
+    const tex = said?.textContent ?? (math.closest(".ltx_Math, .ltx_eqn_table") && math.getAttribute("alttext")) ?? "";
+    // The author's own macros ("\Nor") are in the TeX as typed, and only the page's MathML has what they stand for.
+    const shown = unknownTex(tex) ? (math.cloneNode(true) as Element) : undefined;
+    shown?.querySelector("annotation")?.remove();
+    return ((shown && mathmlToTex(shown)) || tex).replace(/(?<!\\)%[^\S\n]*\n\s*/g, "").replace(/\s+/g, " ").trim().replace(/^\\displaystyle(?![A-Za-z])\s*/, "");
+  };
   // A display formula is on lines of its own (`putMath`).
   const held = (tex: string, display: boolean) => {
     const span = mathSpan(doc, tex, false);
@@ -959,7 +1008,7 @@ function paperMath(doc: Document) {
     const cell = !!math.closest("td, th");
     // In a table left as HTML and in a long caption its letters were read, then its TeX ("λ o u t \\lambda_{out}"); a `$` or a
     // `<` in it ended it early.
-    if (tex && (cell || math.matches(".ltx_Math") || /<[!?/a-z]|\$/i.test(tex))) math.replaceWith(held(tex, math.getAttribute("display") === "block" && !cell));
+    if (tex && (cell || math.matches(".ltx_Math, .ltx_math_unparsed") || /<[!?/a-z]|\$/i.test(tex))) math.replaceWith(held(tex, math.getAttribute("display") === "block" && !cell));
   }
 }
 
@@ -1309,10 +1358,10 @@ const unheld = (md: string) => md.replace(new RegExp(`^${UNSHOWN}.*\\n*|${POINT}
 const noteBoxes = (md: string) =>
   md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|(?<=^|\n)((?:> ?)+)\[!([a-z]+)\][+-]? ?([^\n]*)/g, (all: string, _fence: string | undefined, quote: string | undefined, kind: string, name: string) =>
     quote ? `${quote}**${name.trim() || kind[0]!.toUpperCase() + kind.slice(1)}**\n${quote.trimEnd()}` : all);
-/** The title again as the first heading (an `<h2>`, or an `<h1>` under a note box): the source already says it. */
+/** The title again as the first heading (an `<h2>`, or an `<h1>` under a note box) or a line of its own: the source already says it. */
 const titleOnce = (md: string, title: string) => {
   const words = (t: string) => t.replace(/\]\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
-  return md.replace(/^((?:>[^\n]*\n|\n)*)#{1,6} ([^\n]+)\n+/, (all, over: string, head: string) => (words(head) && words(head) === words(title) ? over : all));
+  return md.replace(/^((?:>[^\n]*\n|\n)*)(?:#{1,6} |(?!.*!\[))([^\n]+)\n+/, (all, over: string, head: string) => (words(head) && words(head) === words(title) ? over : all));
 };
 /** The speaker's name as a heading over the title's (Hamming's talk): the author, when the text says it is "by" them. */
 const nameOverTitle = (md: string, title: string) => {
@@ -1519,6 +1568,41 @@ async function discourse(doc: Document, url: string): Promise<string | undefined
   return /^[\p{L}\p{N}_.-]{1,60}$/u.test(op) ? op : undefined;
 }
 
+/** A NICE guideline is a page for each chapter, all headed by the guideline's name. Its own address opens "Overview", which
+ *  has none of the recommendations: the chapters come after it. A chapter's own address is that chapter alone, and is named
+ *  so. Returns who wrote it. */
+async function niceGuideline(doc: Document, url: string): Promise<string | undefined> {
+  const chapters = [...doc.querySelectorAll('nav[aria-label="Chapters"] a[href]')];
+  const head = doc.querySelector("h1");
+  const textOf = (d: Document) => d.querySelector(".js-in-page-nav-target");
+  const now = chapters.findIndex((a) => a.getAttribute("aria-current") === "true");
+  if (!/^https?:\/\/(?:www\.)?nice\.org\.uk\//.test(url) || now < 0 || !head || !textOf(doc)) return undefined;
+  const said = (e: Element) => e.textContent!.replace(/\s+/g, " ").trim();
+  const el = maker(doc);
+  const article = el("article");
+  const name = said(head) + (now ? `: ${said(chapters[now]!)}` : "");
+  article.append(el("h1", name), ...(now ? [] : [el("h2", said(chapters[0]!))]), textOf(doc)!);
+  if (!now) for (const page of await Promise.all(chapters.slice(1).map(async (a) => {
+    const at = new URL(a.getAttribute("href")!, url).href;
+    const res = await fetch(at, { headers: { "user-agent": "Mozilla/5.0 (Macintosh)" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+    const text = res?.ok ? textOf(parseHTML(await res.text()).document as unknown as Document) : null;
+    if (!text) throw new Error(`NICE didn’t send this guideline’s chapter “${said(a)}”, so Ore didn’t add the guideline without it. Try again in a minute, or add its PDF from ${url}.`);
+    return text.innerHTML;
+  }))) article.insertAdjacentHTML("beforeend", page);
+  // A link to a place in another chapter is one to a place here.
+  for (const a of article.querySelectorAll('a[href*="/chapter/"]')) {
+    const [page, at] = a.getAttribute("href")!.split("#");
+    const place = at ?? page!.split("/").pop()!.toLowerCase();
+    if (page!.toLowerCase().includes(`${new URL(url).pathname.toLowerCase()}/`) && article.querySelector(`[id="${place}"]`)) a.setAttribute("href", `#${place}`);
+  }
+  doc.title = name;
+  for (const m of doc.querySelectorAll('meta[name="DC.Title"]')) m.remove();
+  const published = doc.querySelector("main time[datetime]")?.getAttribute("datetime");
+  if (published) doc.head.insertAdjacentHTML("beforeend", `<meta property="article:published_time" content="${published}">`);
+  doc.body.replaceChildren(article);
+  return "NICE";
+}
+
 /** A Stack Exchange question (Stack Overflow, Super User, Math…) as a Discourse topic comes in: the question as the
  *  text, then every answer on the page under its author, with its votes, whether it was accepted and its date (F2195).
  *  The reader kept about one answer in ten and the vote counts and badge tallies around them. Comments stay on the
@@ -1709,7 +1793,7 @@ function raisedText(doc: Document) {
     }
     const kind = el.tagName.toLowerCase() as "sup" | "sub";
     // A power no letters are raised for, on a number or a variable (2<sup>n log n + O(1)</sup>), says it is one.
-    const power = kind === "sup" && /(?:^|[^\p{L}])\p{L}$|[\d)\]]$/u.test(before) && /[\p{L}\d]/u.test(t) && !/^(?:TM|SM|MD|\W*\[.*\]\W*)$/.test(t);
+    const power = kind === "sup" && !t.startsWith(":") && /(?:^|[^\p{L}])\p{L}$|[\d)\]]$/u.test(before) && /[\p{L}\d]/u.test(t) && !/^(?:TM|SM|MD|\W*\[.*\]\W*)$/.test(t);
     // So is a variable's index with no lowered letter (x<sub>N</sub>), which read "xN".
     const index = kind === "sub" && /(?:^|[^\p{L}])\p{L}$/u.test(before) && /^[\p{L}\d]+$/u.test(t);
     const lowered = raised(kind, t);
@@ -1728,6 +1812,8 @@ function raisedText(doc: Document) {
     }
     const mapped = lowered ?? (power || index ? `${power ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : undefined);
     if (mapped) el.replaceWith(doc.createTextNode(mapped));
+    // What has no such letters (the median in quantile<sub>0.5</sub>) is a formula too: the reader draws no HTML, so it read "quantile0.5".
+    else if (!held && /\S$/.test(before) && /^[\p{L}\d .,:;/+–−-]+$/u.test(t) && (kind === "sub" || /\d/.test(t))) el.replaceWith(mathSpan(doc, `{}${kind === "sub" ? "_" : "^"}{\\text{${t}}}`, false));
   }
 }
 
@@ -1754,7 +1840,7 @@ export async function htmlToDoc(html: string, url: string, min = 200): Promise<W
   // `<image src>` is an `<img>` to every browser (a post of 37 drawings came in with none).
   // An attribute's name is read in any case by a browser, and only in small letters by the parser: a page from the nineties
   // (`<IMG SRC=…>`, `<A HREF=…>`) came in with no picture and no link.
-  html = flattenRuby(whole(html)).replace(/<[a-z][\w-]*\s(?:"[^"<]*"|'[^'<]*'|[^"'<>])*>/gi, (tag) => (/\s[A-Z][A-Za-z-]*\s*=/.test(tag) ? tag.replace(/"[^"]*"|'[^']*'|(?<=\s)[A-Z][A-Za-z-]*(?=\s*=)/g, (m) => (/^["']/.test(m) ? m : m.toLowerCase())) : tag)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
+  html = flattenRuby(whole(unhyphened(html))).replace(/<[a-z][\w-]*\s(?:"[^"<]*"|'[^'<]*'|[^"'<>])*>/gi, (tag) => (/\s[A-Z][A-Za-z-]*\s*=/.test(tag) ? tag.replace(/"[^"]*"|'[^']*'|(?<=\s)[A-Z][A-Za-z-]*(?=\s*=)/g, (m) => (/^["']/.test(m) ? m : m.toLowerCase())) : tag)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
   const d = await readHtml(html.replaceAll(ZWJ, HELD_ZWJ), url, min);
   const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ);
   return { ...d, title: back(d.title)!, author: back(d.author), markdown: frameLinks(back(d.markdown)!) };
@@ -2102,16 +2188,19 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   templatePost(document as unknown as Document);
   headingNumbers(document as unknown as Document);
   // A forum's thread, rebuilt for the reader; a link partway into one is refused, not read as the page.
-  const poster = hackerNews(document as unknown as Document, url) ?? stackExchange(document as unknown as Document, url) ?? (await discourse(document as unknown as Document, url));
+  const guideline = await niceGuideline(document as unknown as Document, url);
+  // Pages rebuilt from their own parts alone: nothing in them is the site's.
+  const rebuilt = !!guideline || researchSquare(document as unknown as Document);
+  const poster = guideline ?? hackerNews(document as unknown as Document, url) ?? stackExchange(document as unknown as Document, url) ?? (await discourse(document as unknown as Document, url));
   // A byline only in the head's `<link rel="author" content="…">` (jaykmody.com), which the readers don't read (F162).
   const linked = document.querySelector('link[rel~="author"][content]')?.getAttribute("content") ?? undefined;
   // Its author in a library's tags (Dublin Core), when no other tag names one: the extractor guessed from the text's
   // own "By" ("F. R. S.", the letters after Silvanus Thompson's name).
-  const catalogued = document.querySelector('meta[name="author" i], meta[property="article:author"], meta[name="citation_author" i]') || Array.from(document.querySelectorAll('script[type="application/ld+json"]')).some((s) => /"author"\s*:/.test(s.textContent ?? ""))
+  const catalogued = document.querySelector('meta[name="author" i], meta[property="article:author"], meta:is([name="citation_author" i], [property="citation_author"])') || Array.from(document.querySelectorAll('script[type="application/ld+json"]')).some((s) => /"author"\s*:/.test(s.textContent ?? ""))
     ? undefined
     : cleanAuthor(authorList(Array.from(document.querySelectorAll('meta[name="dc.creator" i], meta[name="dcterms.creator" i]'), (m) => m.getAttribute("content") ?? "")));
   // A journal article's authors, each in a tag of its own: twelve names in a row were too long to be a byline, and went.
-  const cited = byline(Array.from(document.querySelectorAll('meta[name="citation_author" i]'), (m) => authorList([m.getAttribute("content") ?? ""]) ?? "").filter(Boolean));
+  const cited = byline(Array.from(document.querySelectorAll('meta:is([name="citation_author" i], [property="citation_author"])'), (m) => authorList([m.getAttribute("content") ?? ""]) ?? "").filter(Boolean));
   // A title with a line break written into it as "&#10;" is its first line; the rest is the title page's subtitle.
   for (const m of document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"], meta[name="dc.title" i]')) m.setAttribute("content", (m.getAttribute("content") ?? "").replace(/(\S)\s*&#(?:10|13|x0?[ad]);[\s\S]*$/i, "$1"));
   try {
@@ -2172,7 +2261,10 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     numberedReferences(document as unknown as Document);
     footnoteLists(document as unknown as Document);
     const own = ownLinks(document as unknown as Document, url);
+    // Substack's subtitle, a must, that its writer left as "..." read as a heading.
+    for (const h of document.querySelectorAll("h3.subtitle")) if (!/[\p{L}\p{N}]/u.test(h.textContent ?? "")) h.remove();
     hiddenLabels(document as unknown as Document);
+    furtherReading(document as unknown as Document);
     letteredLists(document as unknown as Document);
     cellLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
@@ -2200,7 +2292,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const img = document.createElement("img");
       img.setAttribute("src", o.getAttribute("data")!);
       img.setAttribute("alt", (o.getAttribute("aria-label") ?? o.querySelector("img")?.getAttribute("alt") ?? o.textContent ?? "").trim());
-      for (const size of ["width", "height"]) if (o.hasAttribute(size)) img.setAttribute(size, o.getAttribute(size)!);
+      // One arXiv calls 1 by 1 is a figure it couldn't measure: it read as a tracking dot.
+      for (const size of ["width", "height"]) if (o.hasAttribute(size) && o.getAttribute(size) !== "1") img.setAttribute(size, o.getAttribute(size)!);
       o.replaceWith(img);
     }
     const { places, heads } = linkedPlaces(document as unknown as Document);
@@ -2250,14 +2343,14 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     for (const img of document.querySelectorAll("figure :is(span, button) > img[alt]")) if (img.getAttribute("alt")!.trim()) img.setAttribute("alt", `${UNSHOWN}${img.getAttribute("alt")!.trim()}`);
     Object.defineProperty(document, "defaultView", { value: null });
     // Every tab is part of a lesson, even short tabs that look like related links or a share footer.
-    const keepTabs = sequence ? { contentSelector: "article", removeExactSelectors: false, removePartialSelectors: false, removeLowScoring: false, removeContentPatterns: false } : lecture ? { contentSelector: ".video-page .description" } : course ? { contentSelector: "#course-main-content" }
+    const keepTabs = sequence || rebuilt ? { contentSelector: "article", removeExactSelectors: false, removePartialSelectors: false, removeLowScoring: false, removeContentPatterns: false } : lecture ? { contentSelector: ".video-page .description" } : course ? { contentSelector: "#course-main-content" }
       // A chapter on NCBI Bookshelf, its licence and the site's lists of similar articles around it.
       : document.querySelector('meta[name="ncbi_app"][content="bookshelf"]') && document.querySelector(BOOKSHELF_TEXT) ? { contentSelector: BOOKSHELF_TEXT } : journal ? { contentSelector: JOURNAL_TEXT }
       // A paper's list full of links to its own figures and references read as a table of contents, and went. On arXiv's own
       // page nothing but the paper is there, and its line on "related work" read as links to other pages.
       : document.querySelector("article.ltx_document") ? { removeContentPatterns: false, removeLowScoring: !/^https?:\/\/(?:www\.)?arxiv\.org\//.test(url) } : {};
     const read = (over = {}) => quiet(() => Defuddle(document as unknown as Document, url, { markdown: true, ...keepTabs, ...over }));
-    const prose = sequence || lecture || course || journal ? undefined : proseOf(document as unknown as Document);
+    const prose = sequence || rebuilt || lecture || course || journal ? undefined : proseOf(document as unknown as Document);
     let r = await read();
     // The reader scores one block above the rest, and a long page cut into many sections gave one of them (RFC 9110's
     // 1% as its "article"; a podcast's page, its notes without the transcript). Its answer, checked against what the page

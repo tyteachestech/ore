@@ -102,14 +102,14 @@ function headingWords(heading: string): string {
 
 /** An email's own lines on top of it, as a mail app copies them ("From: …", "Subject: …", a long one carried on, set in,
  *  below), or forwards them, under a line that says so: its subject, sender and day name the source, as frontmatter does,
- *  and its text starts after them. A line broken where its next word still fit (a signature's) was broken by its writer. */
+ *  and its text starts after them. The subject alone is enough over a reply or a greeting. A line broken where its next word still fit (a signature's) was broken by its writer. */
 function emailHead(text: string): { title: string; author?: string; date?: string; body: string } | undefined {
   const head = /^\s*(?:[- ]*(?:begin )?(?:forwarded|original) message:?[- ]*\n\s*)?(?:(?:From|To|Cc|Bcc|Reply-To|Subject|Date|Sent): .*\n(?:[ \t]+\S.*\n)*)+\s*\n/i.exec(text)?.[0];
   const line = (name: string) => new RegExp(`^(?:${name}): (.+)$`, "m").exec(head?.replace(/\n[ \t]+(?=\S)/g, " ") ?? "")?.[1]!.trim();
   const title = line("Subject")?.replace(/^(?:(?:re|fwd?): *)+/i, "");
   const from = line("From");
-  if (!title || !from) return undefined;
-  return { title, author: from.replace(/\s*(?:<[^>]*>|\([^)]*\)|\[[^\]]*\])$/, "").replace(/^"(.*)"$/, "$1"), date: /^(?:\p{L}+, )?(.*?\d{4}(?![\p{L}\d])(?:[-/]\d\d?[-/]\d\d?)?)/u.exec(line("Date|Sent") ?? "")?.[1], body: text.slice(head!.length).replace(/^(.*\S) *\n(?=(\S+))/gm, (all, line: string, next: string) => (line.length + next.length < 60 ? `${line}  \n` : all)) };
+  if (!title || (!from && !/^Subject: *(?:re|fwd?):/im.test(head!) && !/^\S.{0,40},\n/.test(text.slice(head!.length)))) return undefined;
+  return { title, author: from?.replace(/\s*(?:<[^>]*>|\([^)]*\)|\[[^\]]*\])$/, "").replace(/^"(.*)"$/, "$1"), date: /^(?:\p{L}+, )?(.*?\d{4}(?![\p{L}\d])(?:[-/]\d\d?[-/]\d\d?)?)/u.exec(line("Date|Sent") ?? "")?.[1], body: text.slice(head!.length).replace(/^(.*\S) *\n(?=(\S+))/gm, (all, line: string, next: string) => (line.length + next.length < 60 ? `${line}  \n` : all)) };
 }
 
 /** A Markdown file's own YAML frontmatter (Obsidian, Jekyll, Hugo notes) isn't text to read: it comes
@@ -573,7 +573,9 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   // Audio is titled by the link he added: a redirect lands on a CDN's opaque file name.
   const name = AUDIO_TYPES.includes(kind) ? decodeURIComponent(new URL(url).pathname.split("/").pop() || urlName) : urlName;
   const html = kind === "html" ? decodeText(bytes) : undefined;
-  const next = html !== undefined && hops < 3 ? forwarded(html, res.url || url, url) : undefined;
+  // A link named as a file may answer with a page that sends on to it (Standard Ebooks' "Your Download Has Started!").
+  const sends = html ?? (bytes[0] === 0x3c ? decodeText(bytes) : undefined);
+  const next = sends !== undefined && hops < 3 ? forwarded(sends, res.url || url, url) : undefined;
   if (next) {
     const page = await fromUrl(next, opts, hops + 1);
     // Kept under the link he added, as a redirect's page is, so that link added again finds it. A video plays by its own.

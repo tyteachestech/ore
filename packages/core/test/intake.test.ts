@@ -1044,6 +1044,225 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("\n[^6]: Vale S. Dusks. 1960");
   });
 
+  test("a paper on PubMed Central whose marks name several references in one link keeps every reference and its number", async () => {
+    // A BMJ journal's: "1–3" and "5 6" are one link each, so 34 of a paper's 67 references were lost and the rest renumbered.
+    const words = "The boats came home before dusk, and the harbour master wrote each of them down with the hour and the state of the tide.";
+    const mark = (n: number, said: string) => `<a href="#R${n}" class="usa-link" aria-describedby="R${n}"><sup>${said}</sup></a>`;
+    const page = `<html><head><title>Tides</title></head><body><main id="main-content"><article><section class="body main-article-body"><section id="s1"><h2 class="pmc_sec_title">Background</h2>
+      <p>${words} Rest takes months.${mark(1, "1–3")} ${words}</p><p>Most were small.${mark(5, "5 6")} One was not,${mark(4, "4")} and two were late.${mark(1, "1–3 6")} ${words}</p></section>
+      <section id="ref-list1" class="ref-list"><h2 class="pmc_sec_title">References</h2><section id="ref-list1_sec2"><ul class="ref-list font-sm">${["Dahl", "Okoro", "Ionescu", "Quill", "Vale", "Marsh"].map((who, i) => `<li id="R${i + 1}"> <span class="label">${i + 1}.</span><cite>${who} M. Harbours. 19${i}0</cite></li>`).join("")}</ul></section></section></section></article></main></body></html>`;
+    const md = (await htmlToDoc(page, "https://pmc.ncbi.nlm.nih.gov/articles/PMC2/")).markdown;
+    expect(md).toContain("Rest takes months.[^1][^2][^3] The boats");
+    expect(md).toContain("Most were small.[^5][^6] One was not,[^4] and two were late.[^1][^2][^3][^6]");
+    for (const [i, who] of ["Dahl", "Okoro", "Ionescu", "Quill", "Vale", "Marsh"].entries()) expect(md).toContain(`\n[^${i + 1}]: ${who} M. Harbours. 19${i}0`);
+  });
+
+  test("an arXiv paper's own commands read as the letters the page shows, and a figure it calls 1 by 1 is a figure", async () => {
+    const words = "The spread between studies says how far the next one may land from the average, and a reader wants both.";
+    const math = (tex: string, mathml: string, kind = "ltx_Math") => `<math class="${kind}" alttext="${tex}" display="inline"><semantics><mrow>${mathml}</mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math>`;
+    const normal = `<mi mathvariant="normal">N</mi><mo>⁡</mo><mrow><mo stretchy="false">(</mo><mi>μ</mi><mo>,</mo><msup><mi>τ</mi><mn>2</mn></msup><mo stretchy="false">)</mo></mrow>`;
+    const figure = (n: number, size: string) => `<figure id="S1.F${n}" class="ltx_figure"><object type="image/svg+xml" data="2401.1v1/plot-${n}.svg" class="ltx_graphics" ${size}></object><figcaption class="ltx_caption">Figure ${n}: How far they land.</figcaption></figure>`;
+    const page = `<html lang="en"><head><title>The next study</title></head><body><div class="ltx_page_content"><article class="ltx_document"><h1 class="ltx_title ltx_title_document">The next study</h1>
+      <section class="ltx_section"><h2 class="ltx_title ltx_title_section">1 Introduction</h2><p class="ltx_p">${words} It is ${math("\\Nor(\\mu,\\tau^{2})", normal)}, and ${math("\\frac{a}{b}", "<mfrac><mi>a</mi><mi>b</mi></mfrac>")} is as typed.</p>${figure(1, 'width="476" height="278"')}<p class="ltx_p">${words}</p>${figure(2, 'width="1" height="1"')}
+      <p class="ltx_p">${words} Draw ${math("\\Q^{\\prime}\\leftarrow 1", "<msup><mi>Q</mi><mo>′</mo></msup><mo>←</mo><mn>1</mn>", "ltx_math_unparsed")}.</p></section></article></div></body></html>`;
+    const md = (await htmlToDoc(page, "https://arxiv.org/html/2401.1v1")).markdown;
+    expect(md).toContain("It is $$N ( \\mu , \\tau^2 )$$, and $$\\frac{a}{b}$$ is as typed.");
+    expect(md).toContain("Draw $$Q^{\\prime} \\leftarrow 1$$.");
+    for (const [, tex] of md.matchAll(/\$\$(.+?)\$\$/g)) katex.renderToString(tex!, { throwOnError: true });
+    for (const n of [1, 2]) expect(md).toContain(`![](https://arxiv.org/html/2401.1v1/plot-${n}.svg)`);
+  });
+
+  test("a NICE guideline comes in whole from its address, by its own name; one chapter's address is that chapter, named so", async () => {
+    // Written for Ore, in the site's markup.
+    const at = "https://www.nice.org.uk/guidance/ng1";
+    const words = "The keeper writes the hour, the wind and how far the lamp can be seen, and reads it back to the crew before they leave. ".repeat(8);
+    const names = ["Overview", "Recommendations", "Context"];
+    const href = (n: string) => (n === "Overview" ? "/guidance/ng1" : `/guidance/ng1/chapter/${n}`);
+    const page = (now: string, text: string) => `<html><head><title>${now} | Harbour fog in winter: watching and warning | Guidance | NICE</title><meta name="DC.Title" content="${now} | Harbour fog in winter: watching and warning | Guidance | NICE"></head><body><main><div class="page-header"><h1 class="page-header__heading">Harbour fog in winter: watching and warning</h1><ul><li>Published: <time datetime="2016-11-30">30 November 2016</time></li><li>Last updated: <time datetime="2020-09-23">23 September 2020</time></li></ul></div>
+      <a href="/guidance/ng1/resources/fog-pdf-1">Download guidance (PDF)</a><nav class="stacked-nav" aria-label="Chapters"><ul>${names.map((n) => `<li><a aria-current="${n === now}" href="${href(n)}"><span>${n}</span></a></li>`).join("")}</ul></nav>${now === "Overview" ? '<h2 class="mt--0">Overview</h2>' : ""}<div class="mb--e js-in-page-nav-target">${text}</div><nav aria-label="Previous and next pages"><a href="#">Next page</a></nav></main></body></html>`;
+    const chapter = (n: string, inside: string) => page(n, `<div class="chapter" id="ng1-${n.toLowerCase()}"><h2 class="title" id="${n.toLowerCase()}">${n}</h2>${inside}</div>`);
+    const overview = page("Overview", `<p class="lead">This guideline covers fog over a harbour in winter, and who watches for it.</p><p>${words}</p><p>It has recommendations on <a href="https://www.nice.org.uk/guidance/NG1/chapter/Recommendations#watching">watching</a>; see the <a href="/guidance/ng1/chapter/Context">context</a>.</p>`);
+    const recommendations = chapter("Recommendations", `<div class="section"><h3 class="title" id="watching">1.1 Watching</h3><article class="numbered-paragraph recommendation"><h4 class="paragraph-number">1.1.1</h4><div class="recommendation__body"><p>Offer the keeper a second lamp when the far buoy is out of sight. <strong>[2016]</strong></p><p>${words}</p></div></article></div>`);
+    const context = chapter("Context", "<p>Fog comes in from the east on still mornings.</p>");
+    serve({ [`${at}`]: { body: overview, type: HTML }, [`${at}/chapter/Recommendations`]: { body: recommendations, type: HTML }, [`${at}/chapter/Context`]: { body: context, type: HTML } });
+    const { meta, body } = await addSource(await tempLibrary(), at);
+    expect(meta).toMatchObject({ title: "Harbour fog in winter: watching and warning", author: "NICE", published: "2016-11-30" });
+    expect(body.match(/^#+ .+$/gm)).toEqual(["## Overview", "## Recommendations", "### 1.1 Watching", "#### 1.1.1", "## Context"]);
+    expect(body).toContain("recommendations on [watching](#1-1-watching); see the [context](#context).");
+    expect(body).toContain("Offer the keeper a second lamp when the far buoy is out of sight.");
+    expect(body).toContain("Fog comes in from the east on still mornings.");
+    expect(body).not.toMatch(/Download guidance|Next page/);
+    const one = await addSource(await tempLibrary(), `${at}/chapter/Recommendations`);
+    expect(one.meta).toMatchObject({ title: "Harbour fog in winter: watching and warning: Recommendations", author: "NICE" });
+    expect(one.body).toContain("Offer the keeper a second lamp");
+    // Never half a guideline: a chapter that doesn't come is named, with what to do.
+    serve({ [`${at}`]: { body: overview, type: HTML }, [`${at}/chapter/Recommendations`]: { body: recommendations, type: HTML } });
+    await expect(addSource(await tempLibrary(), at)).rejects.toThrow("NICE didn’t send this guideline’s chapter “Context”, so Ore didn’t add the guideline without it. Try again in a minute, or add its PDF from https://www.nice.org.uk/guidance/ng1.");
+  });
+
+  test("a Research Square preprint keeps its authors, its parts' headings and its figures at full size, without the site's notes", async () => {
+    // Written for Ore, in the site's markup: every part folds under a button that holds its heading.
+    const url = "https://www.researchsquare.com/article/rs-1/v1";
+    const words = "The boats that left before dawn came home sooner, and the crews that slept least were the last to see the lamp.";
+    const part = (name: string, inside: string) => `<div class="tw-px-4"><div class="tw-flex"><button type="button"><div><h2>${name}</h2></div></button></div><div class="tw-pb-1">${inside}</div></div>`;
+    const text = (inside: string) => `<div class="tw-text-base _fulltext-content"><span><div>${inside}</div></span></div>`;
+    const figure = "https://assets-eu.researchsquare.com/files/rs-1/v1/0590.png";
+    const thumb = `<button type="button"><img alt="Figure 1" width="100" height="100" src="/_next/image?url=${encodeURIComponent(`${figure}?maxDims=150x150`)}&amp;w=256&amp;q=75"/><p>Figure 1</p></button>`;
+    const site = `<div><a href="${url}.pdf">Download PDF</a><h3>Version 1</h3><span>posted</span><p>You are reading this latest preprint version</p></div>`;
+    const page = `<html><head><title>Sleep and the lamp | Research Square</title><meta property="og:title" content="Sleep and the lamp"/><meta property="citation_author" content="Ada Marsh"/><meta property="citation_author" content="Per Dahl"/><meta name="citation_publication_date" content="2025-06-02"/></head><body><div id="__next">${site}<h1>Sleep and the lamp</h1>
+      ${part("Abstract", text(`<p>${words}</p>`))}${part("Figures", `<div>${thumb}</div>`)}${part("Introduction", text(`<p>${words.repeat(3)}</p>`))}${part("Methods", text(`<h2>Who took part</h2><p>${words.repeat(3)}</p>`))}${part("Supplementary Files", `<ul><li><a href="https://assets-eu.researchsquare.com/files/rs-1/v1/cee5.docx">TableS1.docx</a></li></ul>`)}${site}</div></body></html>`;
+    serve({ [url]: { body: page, type: HTML }, [figure]: { body: readFileSync(file("saved-lesson/figure.png")), type: "binary/octet-stream" } });
+    const { meta, body } = await addSource(await tempLibrary(), url);
+    expect(meta).toMatchObject({ title: "Sleep and the lamp", author: "Ada Marsh and Per Dahl", published: "2025-06-02" });
+    expect(body.match(/^#+ .+$/gm)).toEqual(["## Abstract", "## Figures", "## Introduction", "## Methods", "### Who took part", "## Supplementary Files"]);
+    expect(images(body).map((i) => i.alt)).toEqual(["Figure 1"]);
+    expect(body).toContain("[TableS1.docx](");
+    expect(body).not.toMatch(/Download PDF|Version 1|latest preprint/);
+  });
+
+  test("soft hyphens are out of a web page's and a book's text, headings, links and title, so a search finds the whole word", async () => {
+    // practicaltypography.com sets one at every syllable; the browser shows it only where a line breaks.
+    const body = (say: string) => `<h1>Pro${say}fes${say}sional type</h1><p>${"Read this twice before you set a page. ".repeat(8)}</p><h2 id="mar">Page mar${say}gins</h2><p>A typog${say}ra${say}pher starts with <a href="#mar">page mar${say}gins</a>.</p>`;
+    for (const say of ["\u00ad", "&shy;", "&#173;", "&#xAD;"]) {
+      const d = await htmlToDoc(`<html><head><title>Pro${say}fes${say}sional type</title></head><body><article>${body(say)}</article></body></html>`, "https://example.org/type");
+      expect(d.title).toBe("Professional type");
+      expect(d.markdown).toContain("## Page margins");
+      expect(d.markdown).toContain("A typographer starts with [page margins](#page-margins).");
+    }
+    const book = epubToDoc(zipSync({
+      "META-INF/container.xml": strToU8('<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+      "book.opf": strToU8('<package><metadata><title>Type</title></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>'),
+      "a.xhtml": strToU8(`<html><body>${body("\u00ad")}</body></html>`),
+    }));
+    expect(book.body).toContain("Page margins");
+    expect(book.body).toContain("A typographer starts with");
+    expect(book.body).not.toContain("\u00ad");
+  });
+
+  test("a page whose first line is its title again, in plain words, starts at its text", async () => {
+    // practicaltypography.com: `<topic class="small">Typography in ten minutes</topic>`.
+    const text = `<p>${"This is a bold claim, but I stand behind it. ".repeat(8)}</p>`;
+    const d = await htmlToDoc(`<html><head><title>Type in ten minutes</title></head><body><main><topic class="small">Type in ten minutes</topic>${text}<p>Type in ten minutes</p>${text}</main></body></html>`, "https://example.org/ten");
+    expect(d.markdown).toStartWith("This is a bold claim");
+    expect(d.markdown.match(/^Type in ten minutes$/gm)).toHaveLength(1);
+  });
+
+  test("a site whose name ends in x.com keeps its pictures, and its Further reading keeps its links", async () => {
+    // lawsofux.com: the extractor took every picture's address for a post on x.com and wrote nothing.
+    const d = await htmlToDoc(`<html><head><title>The law of doors</title></head><body><main><h1>The law of doors</h1>
+      <section><h2 id="examples">Examples</h2><div><p><img src="/doors/push.jpg" width="1920" height="1080" alt="A door with a plate"></p><p>${"A plate says push and a handle says pull, so a door with the wrong one stops people. ".repeat(8)}</p></div></section>
+      <section><h2 id="further-reading">Further Reading</h2><div><article class="slat"><h3><a href="https://example.org/plates">Plates and handles</a></h3><p>A design group</p></article><article class="slat"><h3><a href="/articles/signs/">Signs that lie</a></h3><p>The same author</p></article></div></section></main></body></html>`, "https://lawsofdoorux.com/doors/");
+    expect(d.markdown).toContain("![A door with a plate](https://lawsofdoorux.com/doors/push.jpg)");
+    expect(d.markdown).toContain("## Further Reading\n\n[Plates and handles](https://example.org/plates)\n\nA design group\n\n[Signs that lie](https://lawsofdoorux.com/articles/signs/)");
+  });
+
+  test("a paragraph a page repeats for a screen reader comes in once; other hidden words stay", async () => {
+    const first = "Every time you open a door you learn how it works, and that takes a little of the attention you came with.";
+    const d = await htmlToDoc(`<html><head><title>Doors and attention</title></head><body><main><div class="banner"><h1>Doors and attention</h1><p class="banner__desc visually-hidden">${first}</p></div>
+      <p>${first.replace("attention", "<a href='/a'>attention</a>")}</p><p>${"Each one asks for a push or a pull. ".repeat(8)}</p><p>A handle: <span class="visually-hidden">Yes</span></p></main></body></html>`, "https://example.org/attention");
+    expect(d.markdown.match(/Every time you open a door/g)).toHaveLength(1);
+    expect(d.markdown).toContain("[attention](https://example.org/a)");
+    expect(d.markdown).toContain("A handle: Yes");
+  });
+
+  test("a page whose YouTube video can't be read there brings the captions the page itself holds, and links the video", async () => {
+    // MIT OpenCourseWare's lecture pages. The stand-in yt-dlp fails, as YouTube does for a machine it takes for a bot.
+    const bin = mkdtempSync(join(tmpdir(), "ore-bin-"));
+    writeFileSync(join(bin, "yt-dlp"), "#!/bin/sh\nexit 1\n");
+    chmodSync(join(bin, "yt-dlp"), 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      const link = "https://ocw.mit.edu/courses/kites/pages/lines/";
+      const text = `<p>${"A kite line is a long thin sail, and the wind pulls on all of it at once. ".repeat(12)}</p>`;
+      const video = `<video data-setup='{"techOrder": ["youtube"], "sources": [{"type": "video/youtube", "src": "https://www.youtube.com/embed/oreKiteLine"}]}'><track kind="captions" src="/courses/kites/lines.vtt" srclang="en" default></video><div style="display:none"><iframe src="https://www.youtube.com/embed/oreKiteLine"></iframe></div>`;
+      const html = `<html><head><title>Kite lines</title></head><body><main><h1>Kite lines</h1>${video}<h2>Background</h2>${text}</main></body></html>`;
+      serve({ [link]: { body: html, type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": { body: "WEBVTT\n\n00:00:19.220 --> 00:00:23.840\nA line sags before it pulls.\n", type: "text/vtt" } });
+      const { meta, body } = await addSource(await tempLibrary(), link);
+      expect(meta).toMatchObject({ title: "Kite lines", video: "https://www.youtube.com/watch?v=oreKiteLine" });
+      expect(body).toContain("## Video transcript\n\n[00:19] A line sags before it pulls.");
+      expect(body).toContain("## Background");
+      expect(body).toContain("[Video](https://www.youtube.com/embed/oreKiteLine)");
+      expect(body).not.toContain("Video unavailable");
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+
+  test("an episode's page on a show's own Transistor site is that episode; its transcript's page and the show's other pages are not", () => {
+    const page = (button: string) => `<html><head><meta property="og:type" content="website"></head><body>${button}<span id="default-audio" data-default-audio-url="https://media.transistor.test/9/latest.mp3?src=site"></span></body></html>`;
+    const button = `<a href="https://media.transistor.test/5/one.mp3?download=true&amp;src=site" class="site-episode-download" title="Download Episode">Download</a>`;
+    expect(pageAudio(page(button), "https://show.test/65")).toBe("https://media.transistor.test/5/one.mp3?download=true&src=site");
+    expect(pageAudio(page(button), "https://show.test/65/transcript")).toBeUndefined();
+    expect(pageAudio(page(""), "https://show.test/about")).toBeUndefined();
+    expect(pageAudio(page(button + button.replace("/5/one", "/6/two")), "https://show.test/episodes")).toBeUndefined();
+  });
+
+  test("a lowered or raised piece with no letters of its own keeps its place as a formula, and Wikipedia's page after a citation is raised", async () => {
+    const p = (s: string) => `<p>${s} and enough words around it that the page reads as an article, not a fragment of one.</p>`;
+    const page = `<html><head><title>Medians</title></head><body><article><h1>Medians</h1>${[
+      "The 0.5 quantile<sub>0.5</sub> is 0.73",
+      "The difference β<sub>Short:Medium0.5</sub> is 0.28",
+      "So it was in their behavior.<sup id=\"cite_ref-1\" class=\"reference\"><a href=\"#cite_note-1\">[1]</a></sup><sup class=\"reference nowrap\"><span title=\"Page: 1956\">: 177–178</span></sup> Then",
+    ].map(p).join("")}<ol class="references"><li id="cite_note-1">The study itself, long enough to be read as one.</li></ol></article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/medians")).markdown;
+    expect(md).toContain("The 0.5 quantile$${}_{\\text{0.5}}$$ is 0.73");
+    expect(md).toContain("The difference β$${}_{\\text{Short:Medium0.5}}$$ is 0.28");
+    expect(md).toContain("behavior.[^1]˸ ¹⁷⁷⁻¹⁷⁸ Then");
+  });
+
+  /** A small EPUB of `pages`, by file name, with its contents (`nav`) when it has one. */
+  const smallBook = (pages: Record<string, string>, nav = "") => {
+    const names = Object.keys(pages);
+    return zipSync({
+      "META-INF/container.xml": strToU8('<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>'),
+      "book.opf": strToU8(`<package><metadata><title>A small book</title></metadata><manifest>${names.map((n, i) => `<item id="p${i}" href="${n}" media-type="application/xhtml+xml"/>`).join("")}<item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/></manifest><spine>${names.map((_, i) => `<itemref idref="p${i}"/>`).join("")}</spine></package>`),
+      "nav.xhtml": strToU8(`<html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>${nav}</ol></nav></body></html>`),
+      ...Object.fromEntries(names.map((n) => [n, strToU8(`<html><body>${pages[n]}</body></html>`)])),
+    });
+  };
+
+  test("EPUB: a contents link lands on its chapter when the chapter's anchor ends the line, or the file, before its heading", () => {
+    // Project Gutenberg's The Problems of Philosophy.
+    const text = "<p>" + "The path runs along the river and turns at the mill. ".repeat(6) + "</p>";
+    const { body } = epubToDoc(smallBook({
+      "a.xhtml": `<h2>CONTENTS</h2><p><a href="a.xhtml#c1">CHAPTER I.</a></p><p><a href="a.xhtml#c2">CHAPTER II.</a></p><p><a href="a.xhtml#n">see the year</a></p><h2>PREFACE</h2>${text}<p>1912 <a id="c1"> </a><a id="n"> </a></p><div><br/></div><h2>CHAPTER I. THE RIVER</h2>${text}<p><a id="c2"> </a></p>`,
+      "b.xhtml": `<h2>CHAPTER II. THE MILL</h2>${text}`,
+    }));
+    expect(body).toContain("[CHAPTER I.](#chapter-i-the-river)");
+    expect(body).toContain("[CHAPTER II.](#chapter-ii-the-mill)");
+    // An anchor in a line that its link doesn't name as the next chapter stays in its line.
+    expect(body).not.toMatch(/\[see the year\]\(#chapter/);
+  });
+
+  test("EPUB: a chapter's title under its number III is its heading, as under II (Standard Ebooks)", () => {
+    const text = "<p>" + "A bridge carries what the river will not. ".repeat(6) + "</p>";
+    const chapter = (n: string, title: string) => `<section><hgroup><h2>${n}</h2><p>${title}</p></hgroup>${text}</section>`;
+    const { body } = epubToDoc(smallBook({ "two.xhtml": chapter("II", "Of the Bridge"), "three.xhtml": chapter("III", "Of Weight, as One of the Loads on It") },
+      `<li><a href="two.xhtml">II: Of the Bridge</a></li><li><a href="three.xhtml">III: Of Weight, as One of the Loads on It</a></li>`));
+    expect(body.split("\n").filter((l) => /^#/.test(l)).map((l) => l.replace(/^#+ /, ""))).toEqual(["II: Of the Bridge", "III: Of Weight, as One of the Loads on It"]);
+  });
+
+  test("a Standard Ebooks book comes in from its page and from its download link, which answers with a page that sends on to the file", async () => {
+    const page = "https://standardebooks.org/ebooks/ada-marsh/the-small-river";
+    const link = `${page}/downloads/ada-marsh_the-small-river.epub`;
+    const thanks = `<!DOCTYPE html><html><head><title>Your Download Has Started!</title><meta http-equiv="refresh" content="0; url=/ebooks/ada-marsh/the-small-river/downloads/ada-marsh_the-small-river.epub?download-token=1" /></head><body><main><h1>Your Download Has Started!</h1><p>${"Help us make more books like this one. ".repeat(20)}</p></main></body></html>`;
+    serve({ [link]: { body: thanks, type: HTML }, [`${link}?download-token=1`]: { body: smallBook({ "a.xhtml": `<h2>The River</h2><p>${"The river is small and the bridge is old. ".repeat(12)}</p>` }), type: "application/epub+zip" } });
+    for (const asked of [link, page]) expect((await addSource(await tempLibrary(), asked)).meta).toMatchObject({ type: "epub", title: "A small book", url: asked });
+  });
+
+  test("a pasted email with only its Subject line is named by it, and its sign-off keeps its lines", async () => {
+    const { meta, body } = await addText(await tempLibrary(), "Subject: Re: moving the team to four days\n\nHi both,\n\nI would try it for one quarter and look at what we ship, not at how long we sit.\n\nBest,\nMarta\n");
+    expect(meta.title).toBe("moving the team to four days");
+    expect(body.trim()).toStartWith("Hi both,");
+    expect(body).toContain("Best,  \nMarta");
+  });
+
+  test("a Substack subtitle of nothing but dots is no heading", async () => {
+    const d = await htmlToDoc(`<html><head><title>The small river</title></head><body><article><div class="post-header"><h1 class="post-title">The small river</h1><h3 class="subtitle">...</h3></div><div class="body"><p>${"The river is small and the bridge is old. ".repeat(12)}</p></div></article></body></html>`, "https://river.substack.com/p/small");
+    expect(d.markdown).toStartWith("The river is small");
+  });
+
   test("F2197: a table of one column (the Feynman Lectures' summary) reads as its lines, not one run of words", async () => {
     const rows = ["Science:", "We are not concerned with where a new idea comes from.", "Atoms:", "Things are made of myriads of particles.", "They stick together in complicated patterns."];
     const page = `<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1><div class="table"><div class="caption">Summary: <span>Atoms in Motion</span></div><table class="summary"><tbody>${rows.map((r) => `<tr><td>${r}</td></tr>`).join("")}</tbody></table></div><p>This two-year course in physics is presented from the point of view that you, the reader, are going to be a physicist, and enough words follow to make this an article.</p></article></body></html>`;

@@ -72,14 +72,15 @@ export const webAddress = (to: string | null | undefined, page: string) => {
 };
 
 /** Where a page that is only a forwarding note sends the reader (`<meta http-equiv="refresh" content="0; url=…">`); none
- *  when it holds text of its own (a live blog that reloads itself) or names no other web address. */
+ *  when it holds text of its own (a live blog that reloads itself), unless it sends to a file, or names no other web address. */
 export function forwardsTo(html: string, url: string): string | undefined {
   // A page's note to browsers with scripts off (`<noscript>`) sends no one else.
   const tag = (html.slice(0, 20_000).replace(/<noscript\b[\s\S]*?<\/noscript>|<!--[\s\S]*?-->/gi, "").match(/<meta\b[^>]*>/gi) ?? []).find((m) => /http-equiv\s*=\s*["']?refresh\b/i.test(m));
   const to = tag?.match(/\bcontent\s*=\s*(["'])\s*[0-5](?:\.\d+)?\s*[;,]\s*url\s*=\s*['"]?(.*?)['"]?\s*\1/i)?.[2]?.replace(/&amp;/g, "&");
-  if (!to || html.replace(/<(script|style|noscript|title)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " ").trim().length > 500) return undefined;
   const at = webAddress(to, url);
-  return at?.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at : undefined;
+  // One that sends on to a file is only a note, whatever it says around it (Standard Ebooks asks for a donation).
+  if (!at || (!/\.(?:epub|pdf)$/i.test(new URL(at).pathname) && html.replace(/<(script|style|noscript|title)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " ").trim().length > 500)) return undefined;
+  return at.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at : undefined;
 }
 
 /** Who wrote a paper, as it is cited: "A", "A and B", or "A et al." past two. */
@@ -131,8 +132,9 @@ export function outsideCode(md: string, change: (text: string) => string): strin
   return out + change(md.slice(at));
 }
 
-const SET = "0123456789+−–-=()abcdefghijklmnopqrstuvwxyz";
-const RAISED = { sup: "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖ ʳˢᵗᵘᵛʷˣʸᶻ", sub: "₀₁₂₃₄₅₆₇₈₉₊₋₋₋₌₍₎ₐ   ₑ  ₕᵢⱼₖₗₘₙₒₚ ᵣₛₜᵤᵥ ₓ  " };
+// The colon is Wikipedia's, before the page it cites ("³⁶˸¹⁹⁵⁶").
+const SET = "0123456789+−–-=():abcdefghijklmnopqrstuvwxyz";
+const RAISED = { sup: "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁻⁼⁽⁾˸ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖ ʳˢᵗᵘᵛʷˣʸᶻ", sub: "₀₁₂₃₄₅₆₇₈₉₊₋₋₋₌₍₎ ₐ   ₑ  ₕᵢⱼₖₗₘₙₒₚ ᵣₛₜᵤᵥ ₓ  " };
 /** A short power or index in the letters that are set raised or lowered; none when one of its characters has none. */
 export function raised(kind: "sup" | "sub", text: string): string | undefined {
   // The numbers of several notes ("12,13") stay apart.
@@ -219,6 +221,10 @@ export function cleanDate(d: string | undefined): string | undefined {
   if (!s || s.length > 40 || (s.replace(/(:\d\d(?:\.\d+)?) ?[+-]\d{4}$/, "$1").match(/\d{4}/g) ?? []).length !== 1 || Number.isNaN(Date.parse(s))) return undefined;
   return s;
 }
+
+/** HTML without its soft hyphens, set inside words for the browser to break them at: kept, "pro\u00adfes\u00adsional" is no match for
+ *  a search, and a highlight or a copied line carries them. */
+export const unhyphened = (html: string): string => html.replace(/\u00ad|&shy;|&#(?:173|xad);/gi, "");
 
 /** Ruby (a reading set over Japanese or Chinese letters) as the letters with their reading after them in
  *  brackets, 東京（とうきょう）, the way books without ruby print it: the reader shows no raw HTML (Codex sweep 4). */
