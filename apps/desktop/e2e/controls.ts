@@ -343,7 +343,7 @@ export function sweep(phone: boolean) {
       const t = touch(el);
       if (!t || (t[0] >= 43 && t[1] >= 43) || (edge && t[0] >= 43)) continue;
       const top = over(el);
-      if (top && passing(top, el)) continue;
+      if (top && (passing(top, el) || moving(top))) continue; // or on its way in: a fold's pages slide out from under their row
       add("small tap", el, `it answers a touch over ${t[0]}×${t[1]} pt, under 44×44 (drawn ${Math.round(b.width)}×${Math.round(b.height)}${top ? `, under ${label(top)}` : ""})`);
     }
   };
