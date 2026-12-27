@@ -1306,6 +1306,12 @@ const titleOnce = (md: string, title: string) => {
   const words = (t: string) => t.replace(/\]\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
   return md.replace(/^((?:>[^\n]*\n|\n)*)#{1,6} ([^\n]+)\n+/, (all, over: string, head: string) => (words(head) && words(head) === words(title) ? over : all));
 };
+/** The speaker's name as a heading over the title's (Hamming's talk): the author, when the text says it is "by" them. */
+const nameOverTitle = (md: string, title: string) => {
+  const [, first, last] = md.match(/^#{1,6} (\p{Lu}[\p{L}.'’-]*) (?:[\p{L}.'’-]+ )*(\p{Lu}[\p{L}'’-]+)\n+(?=#)/u) ?? [];
+  const rest = md.replace(/^[^\n]*\n+/, "");
+  return first && titleOnce(rest, title) !== rest && new RegExp(`\\bby (?:\\p{Lu}[\\p{L}.]+ )?${first} (?:[\\p{L}.]+ )*${last}\\b`, "u").test(rest) ? { rest, name: md.slice(0, md.indexOf("\n")).replace(/^#+ /, "") } : undefined;
+};
 /** A post with no headings, whose sections are titled by bold lines alone (many blogs): they are its headings. */
 const boldHeads = (md: string) => {
   let n = 0;
@@ -2257,7 +2263,9 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const data = sentArticle(html, url);
     const sent = data && plainLength(data) > plainLength(r.content) * 2 ? data : undefined;
     const title = siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named) || url;
-    const text = titleOnce(sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math)))))), title);
+    const full = sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math))))));
+    const over = nameOverTitle(full, title);
+    const text = titleOnce(over?.rest ?? full, title);
     const drawn = drawnMath(boldHeads(text));
     const slugs = headingSlugs(drawn);
     const { body, ids } = lineLinks(placeLinks(drawn, (id) => {
@@ -2274,7 +2282,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
       const video = (sequence && sequence.video) || lecture;
-      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked), published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name, published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
     }
   } catch {
     // fall through to Readability

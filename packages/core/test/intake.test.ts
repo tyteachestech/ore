@@ -856,6 +856,18 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("\n\nAn indent with no item in it.");
   });
 
+  test("a talk headed by its speaker's name and its title has its author, and its parts as its outline", async () => {
+    // Hamming's "You and Your Research": two headings over the text, its parts bold lines alone.
+    const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
+    const of = async (first: string) => {
+      const d = await htmlToDoc(`<html><head><title>You and Your Boat</title></head><body><center><h1>${first}</h1></center><center><h1>“You and Your Boat”</h1></center>${words}<p><b>THE TALK: You and Your Boat, by Dr. Ada M. Marsh</b> </p>${words}<p><b>QUESTIONS AND ANSWERS</b> </p>${words}</body></html>`, "https://example.org/boat");
+      return [d.author, ...d.markdown.match(/^#+ .*|^\*\*.*/gm)!];
+    };
+    expect(await of("Ada Marsh")).toEqual(["Ada Marsh", "## THE TALK: You and Your Boat, by Dr. Ada M. Marsh", "## QUESTIONS AND ANSWERS"]);
+    // A heading that names no one the text is by stays.
+    expect((await of("Lecture Nine")).slice(0, 2)).toEqual([undefined, "## Lecture Nine"]);
+  });
+
   test("a letter in italics or bold stays in its word, and a lowered capital says it is one", async () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Units</title></head><body><article><h1>Units</h1>${words}<p>Adults need 900 <em>µ</em>g a day. <b>N</b>ote the sums <i>s</i><sub>1</sub>, <i>x</i><sub>1</sub>,..., <i>x</i><sub><i>N</i></sub> of N values.</p>${words}</article></body></html>`;
