@@ -150,7 +150,7 @@ function viewOf(el: HTMLElement, match?: DOMRect) {
   const box = el.getBoundingClientRect();
   const pin = el.querySelector(".player-pin")?.getBoundingClientRect();
   const bar = document.querySelector(".find-bar")?.getBoundingClientRect();
-  const over = bar && match && bar.left < match.right && bar.right > match.left ? bar.bottom : box.top;
+  const over = bar && match && bar.bottom < box.bottom && bar.left < match.right && bar.right > match.left ? bar.bottom : box.top;
   return { top: Math.max(box.top, pin && pin.bottom > box.top ? pin.bottom : box.top, over), bottom: box.bottom };
 }
 

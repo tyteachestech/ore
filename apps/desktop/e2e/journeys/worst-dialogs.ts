@@ -121,6 +121,12 @@ journey("worst case: a source's skills show one hint, with every name and what a
     const said = await hints.innerText();
     for (const n of [LONG, "Public Speaking"]) if (!said.includes(n)) throw new Error(`the hint leaves out ${n}: ${said}`);
   }
+  // Icons alone show every skill, evenly apart.
+  await page.evaluate(() => void (document.documentElement.dataset.chips = "icon"));
+  const at = await row.locator(".chip:not(.chip-more)").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right })));
+  const gaps = at.slice(1).map((r, i) => Math.round(r.left - at[i]!.right));
+  if (gaps.length < 2 || new Set(gaps).size > 1) throw new Error(`the skill icons stand ${gaps.join(", ")}px apart`);
+  await page.evaluate(() => void (document.documentElement.dataset.chips = "name"));
   // The menus and lists with a role are the sweep's to check (controls.ts, "hard cut"): this opens the long ones.
   await row.locator(".chips-button").click();
   await page.locator(".skill-picker [cmdk-item]").first().waitFor();
@@ -143,13 +149,16 @@ journey("worst case: a source's skills show one hint, with every name and what a
 journey("worst case: at the smallest window the pick bar stays on the list it acts on, clear of the mole, and a try's way back keeps one line", async (page) => {
   await page.setViewportSize(SMALL);
   await page.keyboard.press("Meta+1");
-  const titles = page.locator("main .row .title");
-  for (const i of [0, 1]) await titles.nth(i).click({ modifiers: ["Meta"] });
   const bar = page.locator(".pick-bar");
-  await bar.waitFor();
-  await until("the bar has settled", () => bar.evaluate((e) => e.getAnimations().length === 0));
-  const [b, main, mole] = [await box(bar), await box(page.locator("main.main")), await box(page.locator(".tutor-bubble"))];
-  if (b.x < main.x || b.x + b.width > mole.x) throw new Error(`the bar runs from ${b.x} to ${b.x + b.width}: the list starts at ${main.x}, the mole at ${mole.x}`);
+  // Home has a bar of its own.
+  for (const [open, titles] of [["Meta+0", ".home-read .home-open"], ["Meta+1", ".row .title"]] as const) {
+    await page.keyboard.press(open);
+    for (const i of [0, 1]) await page.locator(`main ${titles}`).nth(i).click({ modifiers: ["Meta"] });
+    await bar.waitFor();
+    await until("the bar has settled", () => bar.evaluate((e) => e.getAnimations().length === 0));
+    const [b, main, mole] = [await box(bar), await box(page.locator("main.main")), await box(page.locator(".tutor-bubble"))];
+    if (b.x < main.x || b.x + b.width > mole.x) throw new Error(`on ${open} the bar runs from ${b.x} to ${b.x + b.width}: the list starts at ${main.x}, the mole at ${mole.x}`);
+  }
   await page.setViewportSize({ width: 1280, height: 800 });
   const [w, m] = [await box(bar), await box(page.locator("main.main"))];
   if (Math.abs(w.x + w.width / 2 - (m.x + m.width / 2)) > 1) throw new Error(`the bar's middle is ${w.x + w.width / 2}, the list's ${m.x + m.width / 2}`);

@@ -220,6 +220,8 @@ describe("inline shortcuts", () => {
     const back = await linked(["https://ore.app/x ", { key: "Mod-z" }]);
     expect(back.hint).toBe("");
     expect(back.md).toContain("https://ore.app/x");
+    // Enter after it starts the next line and leaves them plain.
+    expect((await linked(["https://ore.app/x ", { key: "Mod-z" }, "{Enter}"])).hint).toBe("");
   });
 });
 

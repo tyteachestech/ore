@@ -113,10 +113,10 @@ export const autolink = $prose(() => {
         view.dispatch(tr.setMeta(plugin, { transform: tr, from, to, text }));
         return true;
       },
-      // The link first, then Enter does what it does there.
+      // The link first, then Enter does what it does there. After a space the link was made then, or taken back with ⌘Z.
       handleKeyDown(view, e) {
-        const tr = view.state.tr;
-        if (e.key === "Enter" && !view.composing && view.state.selection.empty && linkAddress(tr, view.state.selection.from)) view.dispatch(tr);
+        const { tr, selection: s } = view.state;
+        if (e.key === "Enter" && !view.composing && s.empty && !/\s$/.test(s.$from.parent.textBetween(0, s.$from.parentOffset)) && linkAddress(tr, s.from)) view.dispatch(tr);
         return false;
       },
       // Text a composition wrote (dictation, an accent) never comes through `handleTextInput`.

@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test";
 import { wayBack } from "../src/way-back";
 
+test("a title renamed on the way (a look-up inside the trip) leaves the trip what it was", () => {
+  const w = wayBack(() => 800);
+  w.jump(0, 0); // a section he goes to read
+  w.jump(4000, 1000, true);
+  expect(w.looking).toBe(true);
+  w.resume(false);
+  expect([w.going, w.looking]).toEqual([true, false]);
+});
+
 // A screen 800 tall. `glide` is one move of the hand: scroll events a frame apart.
 const SCREEN = 800;
 function reader() {

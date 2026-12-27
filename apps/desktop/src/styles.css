@@ -385,7 +385,7 @@ img.thumb { filter: brightness(0.86); }
 .chips-rest { display: none; }
 :root[data-chips="icon"] .chips-rest { display: contents; }
 :root[data-chips="icon"] .chip-more { display: none; }
-.chips-rest .chip, .chips-rest + .chip-more { margin-left: 6px; }
+.chips-rest .chip:first-child, .chips-rest + .chip-more { margin-left: 6px; }
 /* Room after a chip, not before the next: a chip that wraps to a second line starts where the first line does. */
 .chip:has(+ .chip) { margin-right: 6px; }
 .chips-button { display: inline-flex; gap: 4px; min-width: 0; padding: 0; border-radius: 4px; }
@@ -628,8 +628,8 @@ img.thumb { filter: brightness(0.86); }
 .pick-bar { --pick-x: -50%; position: fixed; left: 50%; bottom: 20px; transform: translateX(var(--pick-x)); z-index: 30; display: flex; align-items: center; gap: 2px; padding: 5px 6px 5px 14px; background: var(--bg-raised); border-radius: 10px; box-shadow: var(--float); font-size: 13px; white-space: nowrap; animation: pick-in var(--t-3) var(--ease-out); }
 /* In the middle of the list it acts on, not of the window: beside an open sidebar it lay across the sidebar's edge. A
    toast over it keeps to the same line. In a narrow window it moves left of the middle rather than over the mole. */
-:where(.app:not(.collapsed)) > .pick-bar, :where(.app:not(.collapsed)) > .pick-bar ~ * .toasts { left: calc((100vw + var(--sidebar) - 8px) / 2); } /* 8px: the window frame right of the list */
-:where(.app:not(.collapsed)) > .pick-bar { --pick-x: min(-50%, (100vw - var(--sidebar) + 8px) / 2 - 72px - 100%); }
+:where(.app:not(.collapsed)) .pick-bar, :where(.app:not(.collapsed)):has(.pick-bar) .toasts { left: calc((100vw + var(--sidebar) - 8px) / 2); } /* 8px: the window frame right of the list */
+:where(.app:not(.collapsed)) .pick-bar { --pick-x: min(-50%, (100vw - var(--sidebar) + 8px) / 2 - 72px - 100%); }
 .pick-n { color: var(--muted); margin-right: 8px; font-variant-numeric: tabular-nums; }
 .pick-acts { display: contents; }
 .pick-bar button { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border-radius: 6px; color: var(--text); }

@@ -3685,11 +3685,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Rename and Edit author from the menu or a key, down the page: their field is in the head, so the head comes into
   // view (it opened off the screen with the whole title selected, and the next key replaced it unseen). Esc or Enter
   // goes back to where he was; a click away leaves him where he clicked, with the chip to go back.
-  const headFrom = useRef<{ place: ReturnType<typeof placeHeld>; trip: boolean } | null>(null);
+  const headFrom = useRef<{ place: ReturnType<typeof placeHeld>; trip: boolean; looking: boolean; early: typeof earlyFrom.current } | null>(null);
   const editHead = (set: (on: boolean) => void) => {
     const el = scrollRef.current, text = docEl.current ?? drawing.current;
     if (el && text && el.scrollTop > 0) {
-      headFrom.current = { place: placeHeld(el, text), trip: way.current.going };
+      headFrom.current = { place: placeHeld(el, text), trip: way.current.going, looking: way.current.looking, early: earlyFrom.current };
+      if (!docEl.current) earlyFrom.current = { was: earlyFrom.current?.was ?? headFrom.current.place, look: true }; // as markPlace
       leave(true);
       el.scrollTop = 0;
     }
@@ -3708,8 +3709,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!from || !byKey || !el) return set(false);
     flushSync(() => set(false)); // the title is back at its own height before his place under it is found
     from.place.put();
-    if (from.trip) wayPut();
-    else {
+    if (!docEl.current) earlyFrom.current = from.early;
+    if (from.trip) {
+      way.current.resume(from.looking);
+      wayPut();
+    } else {
       way.current.take(el.scrollTop, performance.now());
       origin.current = null;
       setBackTo(null);
