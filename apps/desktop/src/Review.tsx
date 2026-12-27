@@ -431,8 +431,13 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (card && phase === "answer") {
       const at = PHONE ? root.current : card.kind === "prompt" ? field.current : line.current;
       at?.focus({ preventScroll: true });
-      // Under a question as tall as the window the box he types in opened half under the bar at the foot.
-      if (!PHONE) at?.scrollIntoView({ block: "nearest" });
+      // Under a question as tall as the window the box he types in opened half under the bar at the foot. It comes up
+      // as far as the question's first line, which he reads first, leaves it.
+      if (!PHONE) {
+        const q = root.current?.querySelector(".review-q"), body = at?.closest(".review-body");
+        at?.scrollIntoView({ block: "nearest" });
+        if (q && body && q.getBoundingClientRect().top < body.getBoundingClientRect().top) q.scrollIntoView({ block: "start" });
+      }
     }
     if (phase === "checked") root.current?.focus({ preventScroll: true });
   }, [card, phase, paused]);

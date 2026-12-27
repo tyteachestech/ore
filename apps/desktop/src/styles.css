@@ -2526,7 +2526,7 @@ button.home-plan:hover { color: var(--text); }
 .pick-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 /* Fixed columns, so the gems and their numbers line up down the list whatever each row holds (F439): two only while
    both kinds are in the list, or an empty one takes its room from every name. */
-.pick-gems { flex: none; display: grid; grid-template-columns: calc(22px + 2ch); gap: 14px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pick-gems { flex: none; display: grid; grid-template-columns: calc(22px + 3ch); gap: 14px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .pick-gems > span { display: inline-flex; align-items: center; gap: 6px; }
 .pick-list:has(.near):has(.loose) .pick-gems { grid-template-columns: repeat(2, calc(22px + 2ch)); }
 .pick-list:has(.near) .pick-gems > .loose { grid-column: 2; }
@@ -2697,6 +2697,8 @@ button.home-plan:hover { color: var(--text); }
 .phone .review-body > .err .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 .review-q { font-family: var(--round); margin: 0; font-size: 24px; line-height: 1.35; font-weight: 650; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .review-card .quiz-answer { min-height: 160px; scroll-margin-block: 16px; }
+/* A short window keeps a long question and the box under it both in view; the box grows as he writes. */
+@media (max-height: 760px) { :where(:root:not(.phone)) .review-card .quiz-answer { min-height: 88px; } }
 .review-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 18px; }
 .review-foot.center { justify-content: center; }
 .review .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
