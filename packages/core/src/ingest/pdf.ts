@@ -127,7 +127,7 @@ function upright(page: PDFPageProxy): { view: number[]; place: (at: number[]) =>
   return { view: [0, 0, width, height], place: (at) => Util.transform([a, -b, c, -d, e, height - f], at) };
 }
 
-function toItem(it: TextItem, font: (name: string) => string, place: (at: number[]) => number[]): Item {
+function toItem(it: TextItem, font: (name: string) => string, place: (at: number[]) => number[], byGlyph: boolean): Item {
   const [a = 0, b = 0, c = 0, d = 0, x = 0, y = 0] = place(it.transform);
   // Turned text (a margin stamp, an axis label) has no size; a scan's text layer, tilted a degree or two with
   // the page, is the text's own size, or the page's text reads as a margin to drop (deep import pass, pdfs-01).
@@ -140,7 +140,7 @@ function toItem(it: TextItem, font: (name: string) => string, place: (at: number
   // A letter TeX's fonts leave unnamed is marked as one, so "TD(λ)" with its λ lost never reads as "TD()".
   const tex = name.replace(/^[A-Z]{6}\+/, "");
   const symbols = /^(?:cmsy|txsy)|cm_maths_symbols/i.test(tex) ? TEX_SYMBOLS : /^cmmi/i.test(tex) ? TEX_ITALIC : /^cm(?:r|bx|ti)\d/i.test(tex) ? "" : undefined;
-  const word = /^cambria/i.test(tex) ? it.str.replace(/[\u0590-\u137f]/g, (c) => named(c, CAMBRIA) ?? "\ufffd") : /^symbol/i.test(tex) ? it.str.replace(/[\uf020-\uf0ff]/g, (c) => named(c, SYMBOL) ?? c) : it.str;
+  const word = byGlyph && /^cambria/i.test(tex) ? it.str.replace(/[\u0590-\u137f]/g, (c) => named(c, CAMBRIA) ?? "\ufffd") : /^symbol/i.test(tex) ? it.str.replace(/[\uf020-\uf0ff]/g, (c) => named(c, SYMBOL) ?? c) : it.str;
   const raw = symbols === undefined ? word : it.str.replace(/[\0-\x08\x0b-\x1f]/g, (c) => symbols[c.charCodeAt(0)] || "\ufffd");
   // Wingdings draws a list's squares, arrows and ticks on letters: "§" there is a bullet, not a section sign.
   const str = /wingdings/i.test(name) && /^[§Øünqvlþ\uF06C\uF06E\uF071\uF075-\uF077\uF095-\uF0A2]$/.test(raw) ? "•" : visible(raw).replace(/[\uFB50-\uFDFF\uFE70-\uFEFE]+/g, (s) => s.normalize("NFKC"));
@@ -732,7 +732,11 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
     const head = runsOn ? null : headAt(lines, i, body);
     if (head) {
       push();
-      out.push({ text: `${l.size >= body * 1.6 || over.has(l.size) ? "##" : "###"} ${head.text}`, note: false });
+      // A caption set like one is still a caption: its picture stands by its place.
+      if (!l.head && CAPTION.test(head.text)) {
+        const own = lines.slice(i, head.end);
+        out.push({ text: `${B}${head.text}${B_}`, note: false, box: { l: l.x, r: Math.max(...own.map((o) => o.end)), t: l.y + l.size, b: own.at(-1)!.y } });
+      } else out.push({ text: `${l.size >= body * 1.6 || over.has(l.size) ? "##" : "###"} ${head.text}`, note: false });
       item = null;
       skip = head.end;
       return;
@@ -931,9 +935,10 @@ function footnotes(paras: Para[][]): (text: string, page: number) => string {
 }
 
 /** The size most of the text is set in, each full page counting once: a guide's five pages of small references outweighed
- *  its text. Only whole lines count, where there are some: a review's twelve pages of tables did too (month 4, MDPI). */
+ *  its text. Only whole lines count, where they hold most of the text: a review's twelve pages of tables did too (month 4, MDPI). */
 function bodySize(pages: Item[][], least = 30): number {
   const share = new Map<number, number>();
+  let every = 0, whole = 0;
   for (const page of pages) {
     const runs: { n: number; last: Item }[] = [];
     for (const i of page.filter((i) => i.size && i.str.trim())) {
@@ -943,9 +948,13 @@ function bodySize(pages: Item[][], least = 30): number {
       else runs.push({ n: i.str.trim().length, last: i });
     }
     const all = runs.reduce((n, r) => n + r.n, 0);
-    for (const { n, last } of runs) if (n >= least) share.set(last.size, (share.get(last.size) ?? 0) + n / Math.max(all, 1000));
+    every += all;
+    for (const { n, last } of runs.filter((r) => r.n >= least)) {
+      whole += n;
+      share.set(last.size, (share.get(last.size) ?? 0) + n / Math.max(all, 1000));
+    }
   }
-  return [...share].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (least ? bodySize(pages, 0) : 0);
+  return whole * 2 < every ? bodySize(pages, 0) : ([...share].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
 }
 
 /** A chapter opener's label above its name ("CHAPTER 1" over "INTRODUCTION"). */
@@ -1569,7 +1578,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     // whose names say which text is bold or italic.
     const shown = upright(page);
     if (shown.view[2]! - shown.view[0]! > shown.view[3]! - shown.view[1]!) wide++;
-    const read = await pageFigures(page, shown).catch(() => ({ figures: [], pageImage: false, unseen: new Set<string>(), unnamed: new Map<string, string>() }));
+    const read = await pageFigures(page, shown).catch(() => ({ figures: [], pageImage: false, unseen: new Set<string>(), unnamed: new Map<string, string>(), byGlyph: new Set<string>() }));
     const figs = read.figures.map((f) => ({ data: png(f.width, f.height, f.rgba), box: f.box })).map((f) => ({ name: assetName(f.data, "png"), ...f }));
     pageImages.push(read.pageImage);
     const font = (id: string) => {
@@ -1579,7 +1588,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
         return "";
       }
     };
-    items.push(tc.items.filter((i): i is TextItem => "str" in i && !unseenText(read.unseen, i.fontName, i.transform[5])).map((i) => toItem({ ...i, str: i.str.replaceAll("\ufffd", read.unnamed.get(i.fontName) ?? "\ufffd") }, font, shown.place)));
+    items.push(tc.items.filter((i): i is TextItem => "str" in i && !unseenText(read.unseen, i.fontName, i.transform[5])).map((i) => toItem({ ...i, str: i.str.replaceAll("\ufffd", read.unnamed.get(i.fontName) ?? "\ufffd") }, font, shown.place, read.byGlyph.has(i.fontName))));
     fields.push(await formValues(page).catch(() => []));
     for (const name of new Set(figs.map((f) => f.name))) seen.set(name, (seen.get(name) ?? 0) + 1);
     figures.push(figs);
