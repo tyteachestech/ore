@@ -309,8 +309,10 @@ export function flush(): Promise<void> {
   const before = new Set(retries);
   const publishes = [...unsent, ...ops].some(([, op]) => op && "publish" in op);
   const saving = sending.then(async () => {
-    const touches = (r: string) => ops.some(([o]) => o === r || o.startsWith(r + "/") || r.startsWith(o + "/"));
-    const owed = [...unsent].filter(([r]) => retries.has(r) && (before.has(r) || touches(r)));
+    // What touches a write taken is taken too, in the order made: a delete never goes again without the notes saved after it.
+    const waiting = [...unsent].filter(([r]) => retries.has(r)), take = new Set(before), now = ops.map(([r]) => r).concat([...before]);
+    for (const o of now) for (const [r] of waiting) if (!take.has(r) && (o === r || o.startsWith(r + "/") || r.startsWith(o + "/"))) take.add(r), now.push(r);
+    const owed = waiting.filter(([r]) => take.has(r));
     for (const [r] of owed) unsent.delete(r), retries.delete(r), sentBy.set(r, n);
     inFlight += owed.length;
     ops = [...owed, ...ops];

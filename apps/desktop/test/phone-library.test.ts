@@ -1182,3 +1182,32 @@ test("a folder's delete that must be tried again never takes a note written ther
   `);
   expect(out).toEqual({ note: "new", old: false });
 });
+
+test("a folder's delete tried again for a waiting save brings back everything saved there with it", async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, existsSync as onDisk, rmSync as rm } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-phone-restore-");
+    try {
+      await mountDisk("/lib", disk, async (cmd, args, options) => {
+        const path = decodeURIComponent(options?.headers["x-path"] ?? "");
+        if (path === "skills/two/picture.png") throw new Error("This picture won't save");
+        return command(disk, cmd, args, args, path);
+      }, { local: true, syncing: true });
+      writeFileSync("/lib/skills/one/old.md", "old");
+      await fs.flush();
+      // The delete and the note land, then the picture fails: all three are tried again.
+      fs.rmSync("/lib/skills/one", { recursive: true, force: true });
+      writeFileSync("/lib/skills/one/notes.md", "restored");
+      writeFileSync("/lib/skills/two/picture.png", new Uint8Array([1]));
+      void fs.flush();
+      writeFileSync("/lib/skills/one/other.md", "other");
+      await fs.flush();
+      console.log(JSON.stringify(["old", "notes", "other"].map((n) => onDisk(disk + "/skills/one/" + n + ".md"))));
+    } finally { rm(disk, { recursive: true, force: true }); }
+    process.exit(0);
+  `);
+  expect(out).toEqual([false, true, true]);
+});
