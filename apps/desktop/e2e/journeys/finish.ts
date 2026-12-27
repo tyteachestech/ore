@@ -227,6 +227,8 @@ journey("finish: Just mark done never waits for the AI, and its own button shows
     await page.getByRole("button", { name: "Finish", exact: true }).click();
     await page.getByLabel("Skip a part of this source?").fill("the examples");
     const foot = page.locator(".quiz-foot button");
+    // He takes his time over it: the sweep of silent waits looks at the Finish press two seconds on.
+    await page.waitForTimeout(2200);
     await page.getByRole("button", { name: "Just mark done" }).click();
     await until("the button he pressed says Saving…, and not the one beside it", async () => (await foot.allInnerTexts()).join() === "Saving…,Skip to questions", 3000);
     await page.getByText("Source finished").waitFor({ timeout: 8000 });
