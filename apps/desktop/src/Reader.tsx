@@ -1908,6 +1908,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     paint("hl-evidence", rs.filter((r, i): r is Range => !!r && i !== reveal.at), UNDER);
     if (cur) {
       paint("hl-evidence-on", [cur], UNDER);
+      leave(hasPlace()); // looked up: his reading place stays where he stopped
       toThird(cur, "smooth");
     }
   }, [reveal, ready, body]);
