@@ -271,7 +271,7 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
   } else if (opts.listen) vtt = await listen(bin, info.webpage_url ?? url, info.language ?? scriptLanguage(info.title), opts.onProgress);
   else throw new Error("This video has no captions, so there’s no transcript to read. If you have one, paste it here instead.");
   // A 200 response can be an empty track or a sign-in page. The description alone is no transcript.
-  const transcript = vttToBody(vtt, info.chapters, "download");
+  const transcript = vttToBody(vtt, info.chapters ?? [], "download");
   if (!transcript.trim()) throw new Error("The video’s transcript is empty or damaged. Try again later or paste the transcript instead.");
   const d = info.upload_date;
   return {

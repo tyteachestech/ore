@@ -1300,7 +1300,7 @@ describe("import coverage: web pages", () => {
       await expect(reimportSource(lib, id)).rejects.toThrow(/transcript/);
       expect(findItem(lib, id).body).toBe(item.body);
       expect(transcriptOf(findItem(lib, id))?.video).toBe("oreKiteLine");
-      const info = { title: "Kites", description: "A demonstration of tension.", webpage_url: item.meta.video, subtitles: { en: [{ ext: "vtt", url: "https://captions.test/kites.vtt" }] } };
+      const info = { title: "Kites", description: "A demonstration of tension.", chapters: null, webpage_url: item.meta.video, subtitles: { en: [{ ext: "vtt", url: "https://captions.test/kites.vtt" }] } };
       writeFileSync(player, `#!/bin/sh\necho '${JSON.stringify(info)}'\n`);
       // A successful HTTP response may contain no timed words. Even a description must not pass for a transcript.
       serve({ [url]: page, "https://captions.test/kites.vtt": { body: "WEBVTT\n\n", type: "text/vtt" } });
