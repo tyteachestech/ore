@@ -644,6 +644,8 @@ function LibraryApp() {
   useNativeUndo(history, undo, redo);
   const actions = useRef([]);
   const [searching, setSearching] = useState(false);
+  /** The search the open source was picked from: Back returns to its results, as in Notes and Mail. */
+  const searched = useRef<{ q: string; unfolded: Set<string> } | null>(null);
   /** The Feed's Follow sheet: Add's sheet, taking one link to follow. */
   const [following, setFollowing] = useState<boolean | string>(false);
   const [waiting, setWaiting] = useState<Waiting[]>([]);
@@ -653,6 +655,7 @@ function LibraryApp() {
   const search = () => {
     // A pull can leave the name focused. Give it the same save on blur as a tap before removing the field.
     document.querySelector<HTMLInputElement>(".phone-new-skill input:focus")?.blur();
+    searched.current = null;
     flushSync(() => (setNaming(false), setSearching(true)));
   };
   const feedRefresh = useRef<(() => void) | null>(null);
@@ -936,7 +939,7 @@ function LibraryApp() {
    *  Only that skill's: another one reached since has its own way back. */
   const backToSourceNote = useRef<{ source: string; skill: string } | null>(null);
   const open = (id: string, at?: string, fromLink = false) => {
-    if (!fromLink) (backTo.current = []), (backToSourceNote.current = null);
+    if (!fromLink) (backTo.current = []), (backToSourceNote.current = null), (searched.current = null);
     // A source he opens himself is never held back, the saved one included.
     setStartKnown(true);
     // As on the Mac: the same place asked for again is a new jump.
@@ -1020,6 +1023,7 @@ function LibraryApp() {
   const backFromSource = () => {
     const prev = backTo.current.pop();
     if (!prev) {
+      setSearching(!!searched.current);
       return setOpenId(null);
     }
     open(prev, undefined, true);
@@ -1649,7 +1653,12 @@ function LibraryApp() {
           skill={null}
           onSkill={(id) => setSkill(id)}
           onSkillNote={(id) => setSkill(id)}
-          onOpen={open}
+          onOpen={(id, at) => {
+            const from = searched.current;
+            open(id, at);
+            searched.current = from;
+          }}
+          left={searched}
           onLink={{
             follow: (url) => setFollowing(url),
             add: (url) => void ore("inbox", "--add", url).then(() => refresh().then(bringIn), (e) => notify(errorText(e), "error")),
