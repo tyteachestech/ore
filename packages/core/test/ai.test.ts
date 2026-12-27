@@ -2053,14 +2053,20 @@ describe("Recall a part of the skill note (D440)", () => {
     const lib = await noted();
     fakeClaude([]);
     const line = "Try again.", note = `## Spacing\n\nWait a day. ${line}\n\nWait a week. ${line}\n`;
-    const second = { line, occurrence: 2, count: 2 };
+    const second = { lines: ["Wait a day.", line, "Wait a week.", line], left_out: [4] };
     await setNotes(lib, { skill: "learning" }, note);
-    expect(await recallPart(lib, "learning", "Spacing", "Wait.", 0, [second])).toMatchObject({ came: [1, 2, 3], left_out: [4] });
+    expect(await recallPart(lib, "learning", "Spacing", "Wait.", 0, second)).toMatchObject({ came: [1, 2, 3], left_out: [4] });
     await setNotes(lib, { skill: "learning" }, note.replace("Wait a day.", "Start here. Wait a day."));
-    expect((await recallPart(lib, "learning", "Spacing", "Wait.", 0, [second])).left_out).toEqual([5]);
-    expect((await recallPart(lib, "learning", "Spacing", "Wait.", 0, [second, { ...second, occurrence: 1 }])).left_out).toEqual([3, 5]);
+    // The first line arrived after he compared. Nobody marked it as remembered.
+    expect(await recallPart(lib, "learning", "Spacing", "Wait.", 0, second)).toMatchObject({ came: [2, 3, 4], left_out: [5] });
+    expect((await recallPart(lib, "learning", "Spacing", "Wait.", 0, { ...second, left_out: [4, 2] })).left_out).toEqual([3, 5]);
+    await expect(recallPart(lib, "learning", "Spacing", "Wait.", 0, [line])).rejects.toThrow(/changed since you marked it/);
+    await expect(recallPart(lib, "learning", "Spacing", "Wait.", 0, { ...second, left_out: [5] })).rejects.toThrow(/changed since you marked it/);
+    // Reordering the paragraphs leaves the same two sentences, but reverses which copy he marked.
+    await setNotes(lib, { skill: "learning" }, `## Spacing\n\nWait a week. ${line}\n\nWait a day. ${line}\n`);
+    await expect(recallPart(lib, "learning", "Spacing", "Wait.", 0, second)).rejects.toThrow(/changed since you marked it/);
     await setNotes(lib, { skill: "learning" }, note + line);
-    await expect(recallPart(lib, "learning", "Spacing", "Wait.", 0, [second])).rejects.toThrow(/changed since you marked it/);
+    await expect(recallPart(lib, "learning", "Spacing", "Wait.", 0, second)).rejects.toThrow(/changed since you marked it/);
     expect(readPartRecalls(lib, "learning")).toHaveLength(3);
     expect(calls()).toBe(0);
   });

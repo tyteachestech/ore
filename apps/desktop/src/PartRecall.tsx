@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { linePositions } from "../../../packages/core/src/note-parts";
 import { ArrowLeft } from "./icons";
 import { Grow } from "./Grow";
 import { escTaken, Hint } from "./Hint";
@@ -39,7 +38,7 @@ const drafts = kept<string>("ore.part-recall-drafts", 30 * 24 * 3600_000);
 /** One part of the skill note written from memory, then compared with the note (D440). It takes the
  *  page: the note and the list stay out of sight until he compares, since a glance at them is the answer. The AI marks
  *  which lines came and at most two central ones he left out; never a grade (D21), never an exercise. */
-export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, onOpenAt, onNext, onRecap, onClose, ten }: {
+export function PartRecall({ skill, part: heading, lines: current, at, next, blocked, add, onRun, onOpenAt, onNext, onRecap, onClose, ten }: {
   skill: Skill;
   part: string;
   /** The part's lines as the note has them now: on the iPhone, where no AI runs, he marks what he left out among them. */
@@ -64,6 +63,9 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
   ten?: { step: (s: "recall" | "read") => string; onward: string; go: () => void; onPhase: (read: boolean) => void };
 }) {
   const keys = useKeymap();
+  // A sync can put a different heading at this position. Keep the prompt he answered, which the save checks again.
+  const [prompt] = useState({ part: heading, lines: current });
+  const part = prompt.part, lines = heading === part ? current : prompt.lines;
   const key = `${skill.id} ${at} ${part}`;
   const [text, setTextState] = useState(() => drafts.get(key) ?? "");
   const setText = (t: string) => {
@@ -114,12 +116,7 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
     const { out } = state;
     setState({ ...state, saving: true });
     try {
-      // Mark the copy he saw, even if a sync has since put other lines above it.
-      const marks = state.lines.flatMap((line, i) => {
-        if (!out.includes(i)) return [];
-        const copies = linePositions(state.lines, line);
-        return [copies.length === 1 ? line : { line, occurrence: copies.indexOf(i) + 1, count: copies.length }];
-      });
+      const marks = { lines: state.lines, left_out: out.map((i) => i + 1) };
       const r = await ore<Recalled>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", text.trim()), opt("left-out", JSON.stringify(marks)));
       if (!live.current) return;
       drafts.delete(key);
@@ -149,7 +146,7 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
   const readMissed = async () => {
     if (state.at !== "compared") return;
     const { r } = state;
-    const lines = r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean);
+    const lines = [...new Set(r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean))];
     setState({ at: "read", r, found: null });
     try {
       const found = await Promise.all(lines.map(async (line) => ({ line, p: (await ore<Passage[]>("recall-part", skill.id, opt("missed", line)))[0] })));
@@ -388,7 +385,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
   const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   const did = [
     ...(run.recalled.length ? [`Recalled ${list([...new Set(run.recalled)])} from memory, then compared with your note`] : ten ? [] : ["Nothing recalled this time. Your note is as you left it."]),
-    ...run.missed.slice(0, 3).map((l) => `Left out: “${l}”`),
+    ...[...new Set(run.missed)].slice(0, 3).map((l) => `Left out: “${l}”`),
     ...[...new Set(run.read.map((r) => r.title))].map((t) => `Read about it in “${t}”`),
     ...(run.added.length ? [`Added your wording to ${list([...new Set(run.added)])}`] : []),
     ...(run.tried !== undefined ? [run.tried ? `Your try: “${run.tried}”` : "Logged a use of your try"] : []),

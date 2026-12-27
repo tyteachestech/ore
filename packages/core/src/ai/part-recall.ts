@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
-import { linePositions } from "../note-parts.ts";
 import { getNotes } from "../notes.ts";
 import { keepPartRecall, noteParts, type PartRecall } from "../parts.ts";
 import { loadSkills } from "../skills.ts";
@@ -15,12 +14,11 @@ export const PartRecallOutput = z.strictObject({
   left_out: z.array(z.number().int()).max(2),
 });
 
-/** A unique line by its words as before. For a repeated line, which copy (from one) of how many he saw. */
-export const PartMarks = z.array(z.union([z.string(), z.strictObject({
-  line: z.string(),
-  occurrence: z.number().int().positive(),
-  count: z.number().int().positive(),
-})]));
+/** The CLI names unique lines by their words. The phone sends the lines as shown and the places it marked. */
+export const PartMarks = z.union([z.array(z.string()), z.strictObject({
+  lines: z.array(z.string()).min(1),
+  left_out: z.array(z.number().int().positive()),
+})]);
 
 /** He wrote one part (`at`: its place among the parts, from 0) of his skill note from memory (D440): the AI marks which of the part's lines came
  *  and at most two central ones he left out; kept with the AI that read it. Never a grade (D21). `mine`: the lines he
@@ -41,15 +39,25 @@ export async function recallPart(lib: Library, skill: string, heading: string, t
   };
   if (mine) return withLock(paths.lock(lib), () => {
     const part = readPart();
-    const places = mine.map((mark) => {
-      const { line, occurrence, count } = typeof mark === "string" ? { line: mark, occurrence: 1, count: 1 } : mark;
-      const copies = linePositions(part.lines, line);
-      const at = copies[occurrence - 1];
-      if (copies.length !== count || at === undefined) throw new Error(`"${part.heading}" changed since you marked it: mark it again`);
-      return at + 1;
-    });
+    const changed = new Error(`"${part.heading}" changed since you marked it: mark it again`);
+    let places: number[], shown: number[];
+    if (Array.isArray(mine)) {
+      shown = part.lines.map((_, i) => i + 1);
+      places = mine.map((line) => {
+        const i = part.lines.indexOf(line);
+        if (i < 0 || i !== part.lines.lastIndexOf(line)) throw changed;
+        return i + 1;
+      });
+    } else {
+      // A sync may have inserted other lines. The ones he saw must still occur in the same order, including repeats.
+      const seen = new Set(mine.lines);
+      shown = part.lines.flatMap((line, i) => seen.has(line) ? [i + 1] : []);
+      if (shown.length !== mine.lines.length || shown.some((n, i) => part.lines[n - 1] !== mine.lines[i])) throw changed;
+      if (mine.left_out.some((n) => n < 1 || n > shown.length)) throw changed;
+      places = mine.left_out.map((n) => shown[n - 1]!);
+    }
     const out = [...new Set(places)].sort((a, b) => a - b);
-    const came = part.lines.map((_, i) => i + 1).filter((x) => !out.includes(x));
+    const came = shown.filter((x) => !out.includes(x));
     return keepPartRecall(lib, skill, { part: part.heading, text: t, lines: part.lines, came, left_out: out });
   });
   const part = readPart();

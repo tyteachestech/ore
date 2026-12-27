@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { act } from "react";
 import { withRoot } from "./fixtures/root";
-import { newRun, RecallRecap } from "../src/PartRecall";
+import { newRun, PartRecall, RecallRecap } from "../src/PartRecall";
 import type { Item, Skill } from "../src/ore";
 import { wakeOpenScreens } from "../src/util";
 
@@ -49,3 +49,13 @@ test("the recap's late Review leaves the keys on the choice he tabbed to (F2300)
   expect(r.choices()).toHaveLength(4);
   expect(r.focused()).toBe("Read next: Cues");
 }, { id: "cues", title: "Cues" } as Item));
+
+test("an open recall keeps its original heading when sync inserts another part above it", () => withRoot(async (_, slot, root) => {
+  const show = (heading: string) => act(async () => root.render(<TooltipProvider><PartRecall
+    skill={{ id: "story", name: "Storytelling" } as Skill} at={0} part={heading} lines={[`About ${heading}.`]} blocked={false}
+    add={async () => false} onRun={() => {}} onOpenAt={() => {}} onNext={() => {}} onRecap={() => {}} onClose={() => {}}
+  /></TooltipProvider>));
+  await show("Beginnings");
+  await show("Examples");
+  expect(slot.querySelector("h2")?.textContent).toBe("Beginnings");
+}));

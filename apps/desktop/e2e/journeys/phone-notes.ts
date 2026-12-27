@@ -390,6 +390,23 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
     await fits44(page, ".phone-sheet .recap-choice", "A recap's next step");
     await tap(page, sheet.getByRole("button", { name: "Back to the note" }));
     await sheet.waitFor({ state: "detached" });
+    // Mark both copies this time. Both positions matter in the comparison, the passage needs reading only once.
+    await tap(page, mark);
+    await sheet.locator("textarea").fill("A test with feedback.");
+    await tap(page, sheet.getByRole("button", { name: /Compare with my note/ }));
+    await tap(page, copies.first());
+    await tap(page, copies.nth(1));
+    await tap(page, sheet.getByRole("button", { name: "Left out 2 lines" }));
+    await sheet.getByText("You marked these lines as left out.").waitFor();
+    if (await sheet.locator(".part-compare li.left-out").count() !== 2) throw new Error("lost one of the two marks");
+    await tap(page, sheet.getByRole("button", { name: "Read about what you missed" }));
+    await source.first().waitFor();
+    if (await source.count() !== 1) throw new Error("the same passage came back twice for two copies of one sentence");
+    await tap(page, sheet.getByRole("button", { name: "End with a recap" }));
+    await sheet.getByRole("heading", { name: "What next for Learning?" }).waitFor();
+    if (await sheet.getByText(`Left out: “${repeated}”`, { exact: true }).count() !== 1) throw new Error("the recap should name the missed sentence once");
+    await tap(page, sheet.getByRole("button", { name: "Back to the note" }));
+    await sheet.waitFor({ state: "detached" });
   }, PARTS_NOTE.replace(repeated, `Quiz yourself. ${repeated}`).replace("second read.", `second read. ${repeated}`));
 }, "phone");
 
