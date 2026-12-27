@@ -12,7 +12,6 @@ export const THEMES = [
 export type Theme = (typeof THEMES)[number]["id"];
 
 const PHONE = import.meta.env?.VITE_PHONE === "1";
-const root = document.documentElement;
 const device = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : undefined;
 const listeners = new Set<() => void>();
 
@@ -28,7 +27,7 @@ let systemDark = PHONE && load("ore.system") ? load("ore.system") === "dark" : (
 export const themeShown = (): "dark" | "light" => (theme === "auto" ? (systemDark ? "dark" : "light") : theme);
 
 function paint() {
-  root.dataset.theme = themeShown();
+  if (typeof document !== "undefined") document.documentElement.dataset.theme = themeShown();
 }
 paint();
 if (!offered) save("ore.theme", theme);

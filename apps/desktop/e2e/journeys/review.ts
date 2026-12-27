@@ -82,29 +82,6 @@ journey("review: a Fact exercise is typed: keys go in the box, ↵ checks with n
   await page.keyboard.press("Escape");
 });
 
-journey("review: a double click on the rating line rates once: its second click never presses what the next exercise puts there", async (page) => {
-  await startReview(page, null);
-  const card = () => page.locator(".review-card").getAttribute("data-id");
-  const noIdea = page.getByRole("button", { name: "No idea" });
-  await noIdea.waitFor();
-  const b = (await noIdea.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
-  await noIdea.click();
-  await page.locator(".review-rate").waitFor();
-  await page.waitForTimeout(700); // past the Mac's own double click, so the next click is a first one
-  if (!(await page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest(".review-rate"), [x, y]))) throw new Error("no rating stands where No idea was, so this says nothing");
-  const first = await card();
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.up();
-  await until("the next exercise", async () => (await card()) !== first && (await noIdea.count()) > 0);
-  await page.mouse.down({ clickCount: 2 });
-  await page.mouse.up({ clickCount: 2 });
-  await page.waitForTimeout(300);
-  if (!(await noIdea.count())) throw new Error("the second click showed the next exercise's answer");
-  await noIdea.click();
-  await page.locator(".review-rate").waitFor();
-});
-
 journey("review: Tab and ⇧Tab stay on the card, never in the sidebar or sources hidden behind it", async (page) => {
   const inside = () => page.evaluate(() => !!document.activeElement?.closest(".review"));
   await page.getByRole("button", { name: "Start review" }).click();
@@ -1061,4 +1038,28 @@ journey("review: a session started after the day turns under the page opens on a
   await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600e3));
   await startReview(page, null);
   if (await page.locator(".checkin").count()) throw new Error("the day turned and the review opened on the check-in");
+});
+
+// Last in the file: it rates an exercise the ones above count on.
+journey("review: a double click on the rating line rates once: its second click never presses what the next exercise puts there", async (page) => {
+  await startReview(page, null);
+  const card = () => page.locator(".review-card").getAttribute("data-id");
+  const noIdea = page.getByRole("button", { name: "No idea" });
+  await noIdea.waitFor();
+  const b = (await noIdea.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await noIdea.click();
+  await page.locator(".review-rate").waitFor();
+  await page.waitForTimeout(700); // past the Mac's own double click, so the next click is a first one
+  if (!(await page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest(".review-rate"), [x, y]))) throw new Error("no rating stands where No idea was, so this says nothing");
+  const first = await card();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.up();
+  await until("the next exercise", async () => (await card()) !== first && (await noIdea.count()) > 0);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await page.waitForTimeout(300);
+  if (!(await noIdea.count())) throw new Error("the second click showed the next exercise's answer");
+  await noIdea.click();
+  await page.locator(".review-rate").waitFor();
 });
