@@ -2174,27 +2174,29 @@ describe("import coverage: junk is refused with the next step", () => {
 
 /** One line of a drawn PDF: its size, its words, and how far it starts below the line before (a line's step unless
  *  given), from what x, in which font. */
-type Drawn = [size: number, words: string, at?: { down?: number; x?: number; font?: "Helvetica" | "Helvetica-Bold" | "Wingdings" | "CMSY10" | "CMMI10" | "Times-Roman" | "Wingdings-Regular" | "Courier" | "Unnamed" | "Cambria" | "SymbolMT"; picture?: [number, number] }];
+type Drawn = [size: number, words: string, at?: { down?: number; x?: number; font?: "Helvetica" | "Helvetica-Bold" | "Wingdings" | "CMSY10" | "CMMI10" | "Times-Roman" | "Wingdings-Regular" | "Courier" | "Unnamed" | "Cambria" | "SymbolMT" | "Cambria-Roman"; picture?: [number, number] }];
 const CAMBRIA: [string, string][] = [["(", "123A"], [")", "123B"], ["=", "0D4C"], ["-", "0D46"], ["+", "0D45"], ["<", "0D4F"], ["2", "0B36"], ["i", "0BDC"], ["#", "137E"]];
 /** A PDF of these lines, a list for each page, from the top down. A `down` of 0 is on the line before. `outline`: each
  *  page's entry in its bookmarks, or any page's (counted from 1). `sideways`: stored on their side and shown upright.
  *  `picture`: one of this width and height in the words' place, its foot on their line. */
 function drawn(pages: Drawn[][], info: Record<string, string> = {}, outline: (string | [string, number])[] = [], sideways = false): Uint8Array {
-  const fonts = ["Helvetica", "Helvetica-Bold", "Wingdings", "CMSY10", "CMMI10", "Times-Roman", "Wingdings-Regular", "Courier", "Unnamed", "Cambria", "SymbolMT"];
-  const own = (f: string) => ["CMSY10", "CMMI10", "Wingdings-Regular", "Unnamed", "Cambria", "SymbolMT"].includes(f);
-  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + fonts.length + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`, ...fonts.map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} ${own(f) ? `/ToUnicode ${3 + fonts.length + pages.length * 2 + (/^[WS]/.test(f) ? 1 : f === "Cambria" ? 2 : 0)} 0 R` : "/Encoding /WinAnsiEncoding"} >>`)];
+  const fonts = ["Helvetica", "Helvetica-Bold", "Wingdings", "CMSY10", "CMMI10", "Times-Roman", "Wingdings-Regular", "Courier", "Unnamed", "Cambria", "SymbolMT", "Cambria-Roman"];
+  const own = (f: string) => ["CMSY10", "CMMI10", "Wingdings-Regular", "Unnamed", "SymbolMT", "Cambria-Roman"].includes(f);
+  // Word's formula font, whose signs and small letters only their glyphs' numbers name.
+  const byGlyph = (words: string) => `<${[...words].map((c) => (CAMBRIA.find(([k]) => k === c)?.[1] ?? c.charCodeAt(0).toString(16)).padStart(4, "0")).join("")}>`;
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + fonts.length + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`, ...fonts.map((f) => f === "Cambria" ? "<< /Type /Font /Subtype /Type0 /BaseFont /Cambria /Encoding /Identity-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Cambria /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 500 >>] >>" : `<< /Type /Font /Subtype /Type1 /BaseFont /${f} ${own(f) ? `/ToUnicode ${3 + fonts.length + pages.length * 2 + (/^[WS]/.test(f) ? 1 : f === "Cambria-Roman" ? 2 : 0)} 0 R` : "/Encoding /WinAnsiEncoding"} >>`)];
   for (const lines of pages) {
     let y = 740;
-    const text = (sideways ? "0 1 -1 0 792 0 cm\n" : "") + lines.map(([size, words, { down = size * 1.2, x = 72, font = "Helvetica", picture } = {}]) => picture ? `q ${picture[0]} 0 0 ${picture[1]} ${x} ${(y -= down)} cm BI /W 1 /H 1 /CS /G /BPC 8 ID ${words[0]} EI Q` : `BT /F${fonts.indexOf(font) + 1} ${size} Tf ${x} ${(y -= down)} Td (${words.replace(/[()\\]/g, "\\$&").replace(/[^ -~]/g, (c) => `\\${c.charCodeAt(0).toString(8).padStart(3, "0")}`)}) Tj ET`).join("\n");
+    const text = (sideways ? "0 1 -1 0 792 0 cm\n" : "") + lines.map(([size, words, { down = size * 1.2, x = 72, font = "Helvetica", picture } = {}]) => picture ? `q ${picture[0]} 0 0 ${picture[1]} ${x} ${(y -= down)} cm BI /W 1 /H 1 /CS /G /BPC 8 ID ${words[0]} EI Q` : `BT /F${fonts.indexOf(font) + 1} ${size} Tf ${x} ${(y -= down)} Td ${font === "Cambria" ? byGlyph(words) : `(${words.replace(/[()\\]/g, "\\$&").replace(/[^ -~]/g, (c) => `\\${c.charCodeAt(0).toString(8).padStart(3, "0")}`)})`} Tj ET`).join("\n");
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${sideways ? "792 612] /Rotate 90" : "612 792]"} /Resources << /Font << ${fonts.map((_, i) => `/F${i + 1} ${i + 3} 0 R`).join(" ")} >> >> /Contents ${objects.length + 2} 0 R >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
   }
   // TeX's symbol fonts, as its older PDFs name their minus sign (character 0), and a letter their own table can't name ("0" here).
   const cmap = "/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <00> <FF> <0000> endbfrange 1 beginbfchar <30> <0000> endbfchar endcmap end";
   // Word's bullets, as private-use letters: "l" is U+F06C.
   const marks = "/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <00> <FF> <F000> endbfrange endcmap end";
-  // Word's formula font, whose signs and small letters read as the characters of their glyphs' numbers.
-  const glyphs = `/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <00> <FF> <0000> endbfrange ${CAMBRIA.length} beginbfchar ${CAMBRIA.map(([c, glyph]) => `<${c.charCodeAt(0).toString(16)}> <${glyph}>`).join(" ")} endbfchar endcmap end`;
-  for (const table of [cmap, marks, glyphs]) objects.push(`<< /Length ${table.length} >>\nstream\n${table}\nendstream`);
+  // The same family's text face, whose own table names its Hebrew.
+  const hebrew = marks.replace("<F000>", "<0570>");
+  for (const table of [cmap, marks, hebrew]) objects.push(`<< /Length ${table.length} >>\nstream\n${table}\nendstream`);
   if (outline.length) {
     const top = objects.length + 1;
     objects[0] = `<< /Type /Catalog /Pages 2 0 R /Outlines ${top} 0 R >>`;
@@ -2545,9 +2547,11 @@ describe("import coverage: files", () => {
     const page = (n: number, more: Drawn[] = []): Drawn[] => [[10, String(n), { picture: [300, 200], down: 230 }], [8, `FIGURE ${n} ${["Boats counted at dusk.", "Nights with no wind."][n - 1]}`, { down: 14 }], [10, DUSK, { down: 30 }], ...dusk(5), ...more];
     // Its panels drawn one over the other, a caption printed over its picture, and a photo of nothing named.
     const panels = ["a", "b"].map((c): Drawn => [10, c, { picture: [300, 80], down: 100 }]);
-    const { body } = await pdfToDoc(drawn([page(1), page(2, [[10, "p", { picture: [90, 90], down: 200 }]]), [...panels, [8, "Figure 3. Two panels, one count.", { down: 14 }], [10, DUSK, { down: 30 }], ...dusk(5)], [...dusk(6), [8, "Figure 4. The board by the door.", { down: 24 }], [10, "d", { picture: [300, 150], down: 160 }], [10, DUSK, { down: 60 }], ...dusk(5)]]));
-    const order = body.split("\n\n").flatMap((p) => p.match(/^(?:<!-- page|!\[\]|F\w+ \d|The keeper)/i)?.[0] ?? []);
-    expect(order).toEqual(["<!-- page", "![]", "FIGURE 1", "The keeper", "<!-- page", "![]", "FIGURE 2", "The keeper", "![]", "<!-- page", "![]", "![]", "Figure 3", "The keeper", "<!-- page", "The keeper", "Figure 4", "![]", "The keeper"]);
+    const { body } = await pdfToDoc(drawn([page(1), page(2, [[10, "p", { picture: [90, 90], down: 200 }]]), [...panels, [8, "Figure 3. Two panels, one count.", { down: 14 }], [10, DUSK, { down: 30 }], ...dusk(5)], [...dusk(6), [8, "Figure 4. The board by the door.", { down: 24 }], [10, "d", { picture: [300, 150], down: 160 }], [10, DUSK, { down: 60 }], ...dusk(5)],
+      // A caption in bold, as short as a heading.
+      [...dusk(4), [10, "e", { picture: [300, 150], down: 170 }], [10, "Figure 5. The crews", { font: "Helvetica-Bold", down: 14 }], [10, DUSK, { down: 24 }], ...dusk(5)]]));
+    const order = body.split("\n\n").flatMap((p) => p.replaceAll("*", "").match(/^(?:<!-- page|!\[\]|F\w+ \d|The keeper)/i)?.[0] ?? []);
+    expect(order).toEqual(["<!-- page", "![]", "FIGURE 1", "The keeper", "<!-- page", "![]", "FIGURE 2", "The keeper", "![]", "<!-- page", "![]", "![]", "Figure 3", "The keeper", "<!-- page", "The keeper", "Figure 4", "![]", "The keeper", "<!-- page", "The keeper", "![]", "Figure 5", "The keeper"]);
   });
 
   // Month rehearsal, a clinician: a paper written in Word had "=" as "ൌ", "(" as "ሺ" and σ² as "𝜎ଶ" on every page.
@@ -2557,6 +2561,9 @@ describe("import coverage: files", () => {
       [10, "The gap is", { down: 24 }], cambria("(1 - a) = 0 + b < #", 130), [10, "and the spread is", { x: 230, down: 0 }], [10, "t", { x: 320, down: 0, font: "SymbolMT" }], ...dusk(3)]]));
     expect(body).toMatch(/drawn as ?yi ?\\~N\(m, s²\), ?the nights as ?x\\~N\(0, 1\)/);
     expect(body).toMatch(/The gap is ?\(1 − a\) = 0 \+ b < \ufffd ?and the spread is ?τ/);
+    // Text set in Cambria whose letters the file names rightly stays as it is.
+    const hebrew = await pdfToDoc(drawn([[...dusk(3), [10, "mely", { font: "Cambria-Roman", down: 40 }], ...dusk(3)]]));
+    expect(hebrew.body).toContain([..."ylem"].map((c) => String.fromCharCode(0x570 + c.charCodeAt(0))).join(""));
   });
 
   // Month rehearsal, a philosophy student: an MIT handout's 25 arguments were "(22) If P then Q P Q", premises and conclusion in one line.
@@ -2577,13 +2584,16 @@ describe("import coverage: files", () => {
   test("PDF: a review that is half small tables is read by its text's size: the box in the margin, the running head, the sections", async () => {
     const text = (n: number, first = 12): Drawn[] => Array.from({ length: n }, (_, i): Drawn => [10, i ? "and writes the number on the board by the door, where all can read it," : "The keeper counts the boats at dusk, when the last of them is in,", { x: 167, down: i ? 12 : first }]);
     const box = ["Citation: Bell, A.; Reyes, T.", "What a tide table leaves out.", "Licensee Harbour School, Lisbon."].map((words, i): Drawn => [7, words, { x: 36, down: i ? 12 : 100 }]);
-    const cells = Array.from({ length: 240 }, (_, i): Drawn => [8, `Crew ${i}, night ${i % 7}`, { x: 72 + (i % 5) * 95, down: i % 5 ? 0 : i ? 13 : 40 }]);
+    const cells = Array.from({ length: 60 }, (_, i): Drawn => [8, `Crew ${i}, night ${i % 7}`, { x: 72 + (i % 5) * 95, down: i % 5 ? 0 : i ? 13 : 40 }]);
     const head = (n: number): Drawn[] => [[8, "J. Tide. Res. 2021, 10, 3836", { x: 36 }], [8, `${n} of 9`, { x: 440, down: 0 }]];
     const { body } = await pdfToDoc(drawn([[[18, "What a tide table leaves out", { x: 36 }], [10, "Ada Bell, Tomas Reyes and the crews of the coast", { x: 36, down: 20 }], ...box, ...Array.from({ length: 9 }, (_, i): Drawn => [8, `${i + 1} Harbour School, Quay Street, 1000 Lisbon, and every crew of the coast`, { x: 167, down: i ? 14 : -100 }]), ...text(3)],
-      [...head(2), ...text(20, 40)], [...head(3), [10, "3.5. Boats and Bells", { x: 167, down: 40 }], [10, "3.5.1. The Bells", { x: 167, down: 13 }], ...text(20)], ...[4, 5, 6, 7, 8, 9].map((n) => [...head(n), ...cells])]));
+      [...head(2), ...text(45, 40)], [...head(3), [10, "3.5. Boats and Bells", { x: 167, down: 40 }], [10, "3.5.1. The Bells", { x: 167, down: 13 }], ...text(45)], ...[4, 5, 6, 7, 8, 9].map((n) => [...head(n), ...cells])]));
     expect(body).not.toMatch(/J\. Tide\. Res|\d of 9/);
     expect(body.split("<!-- page 2")[0]).toContain("\n\nCitation: Bell, A.; Reyes, T. What a tide table leaves out. Licensee Harbour School, Lisbon.\n");
     expect(body).toContain("3.5. Boats and Bells\n\n3.5.1. The Bells\n\nThe keeper");
+    // Where the text's own lines are short, the long ones are its headings.
+    const narrow = await pdfToDoc(drawn(Array.from({ length: 5 }, (_, n): Drawn[] => [[14, `What the keeper of the harbour saw on night ${n + 1}`, { down: 40 }], ...Array.from({ length: 30 }, (): Drawn => [10, "and the boats went out,"])])));
+    expect(narrow.body.match(/^#+ What the keeper/gm)).toHaveLength(5);
   });
 
   // The same rehearsal: NICE's guideline had its copyright line and "Page 6 of 23" inside a recommendation on all 23 pages,

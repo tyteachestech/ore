@@ -38,8 +38,8 @@ const spot = (font: string, y: number) => `${font}|${Math.round(y)}`;
 export const unseenText = (unseen: Set<string>, font: string, y: number) => [-0.5, 0, 0.5].some((d) => unseen.has(spot(font, y + d)));
 
 /** The page's figures as RGBA, whether an image covers most of the page, the text a placed figure's box hides (its
- *  own PDF's page around it, a draft's), and the character each font's own table can't name ("\ufffd" for a full stop)
- *  where its place in a plain font says which it is. `shown`: the page as it is shown, when it is stored on its side. */
+ *  own PDF's page around it, a draft's), the character each font's own table can't name ("\ufffd" for a full stop)
+ *  where its place in a plain font says which it is, and the fonts that name a sign only by its own number (`byGlyph`). `shown`: the page as it is shown, when it is stored on its side. */
 export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; place: (at: number[]) => number[] } = { view: page.view, place: (at) => at }) {
   const ops = await page.getOperatorList();
   const [left = 0, bottom = 0, right = 0, top = 0] = shown.view;
@@ -52,6 +52,7 @@ export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; p
   let font = "";
   const unseen = new Set<string>(), seen = new Set<string>();
   const unnamed = new Map<string, string>();
+  const byGlyph = new Set<string>();
   /** The start of the line being drawn, and the boxes of the forms it is drawn in. */
   let line: M = [1, 0, 0, 1, 0, 0];
   let leading = 0;
@@ -72,7 +73,8 @@ export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; p
     else if (fn === OPS.showText) {
       const y = mul(ctm, line)[5];
       (forms.some((f) => y < Math.min(...f) - 1 || y > Math.max(...f) + 1) ? unseen : seen).add(spot(font, y));
-      for (const g of args[0] ?? []) if (g?.unicode === "\ufffd" && page.commonObjs.has(font)) {
+      for (const g of args[0] ?? []) if (g?.unicode && g.originalCharCode > 0x58f && g.unicode.charCodeAt(0) === g.originalCharCode) byGlyph.add(font);
+      else if (g?.unicode === "\ufffd" && page.commonObjs.has(font)) {
         const f = page.commonObjs.get(font), code: number = g.originalCharCode;
         const c = !f.composite && !f.isSymbolicFont && !f.differences?.[code] && code > 32 && code < 127 ? String.fromCharCode(code) : "\ufffd";
         unnamed.set(font, (unnamed.get(font) ?? c) === c ? c : "\ufffd");
@@ -113,7 +115,7 @@ export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; p
   const covered = kept.reduce((n, p) => n + p.area, 0);
   // `unseenText` looks half a point up and down, so what is drawn on the next point over is seen too.
   for (const s of seen) for (const d of [-1, 0, 1]) unseen.delete(s.replace(/-?\d+$/, (y) => String(Number(y) + d)));
-  return { figures: groups(kept).map(draw), pageImage: pageImage || covered > scanArea, unseen, unnamed };
+  return { figures: groups(kept).map(draw), pageImage: pageImage || covered > scanArea, unseen, unnamed, byGlyph };
 }
 
 function resolve(page: PDFPageProxy, name: unknown): Promise<Picture | null> {
