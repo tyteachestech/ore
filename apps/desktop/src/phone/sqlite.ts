@@ -1,7 +1,7 @@
 // bun:sqlite for the core on iPhone over sql.js (SQLite in WebAssembly). The index is disposable
 // (D5). A checked local copy lets the same file scan as the Mac update just the rows that changed.
 // sql.js's stock build has FTS4, not FTS5: the search statements are rewritten for it, without bm25's
-// ranking (library order breaks ties after exact titles).
+// ranking (after exact titles a source's text comes first, then the rest by id: a rowid changes each time a source is written).
 import initSqlJs, { type Database as SqlJsDb, type SqlValue, type Statement } from "sql.js";
 import { hashOf } from "../../../../packages/core/src/sync/crypto";
 
@@ -55,7 +55,7 @@ const fix = (sql: string) =>
     .replace(/using fts5\(([^)]*)\)/gi, (_, cols: string) => fts4Columns(cols))
     // FTS4's snippet takes the column after the marks; FTS5's before them.
     .replace(/snippet\(fts, (-?\d+), ('[^']*'), ('[^']*'), ('[^']*'), (\d+)\)/g, "snippet(fts, $2, $3, $4, $1, $5)")
-    .replace(/bm25\(fts(, [\d.]+)*\)/g, "rowid")
+    .replace(/bm25\(fts(, [\d.]+)*\)/g, "((kind <> 'item') || ref)")
     .replace(/pragma (busy_timeout|journal_mode)[^;]*;?/gi, "");
 const bind = (p: unknown[]): SqlValue[] => p.map((v) => (typeof v === "boolean" ? Number(v) : v === undefined ? null : (v as SqlValue)));
 const params = (p: unknown[]) => bind(p.length === 1 && Array.isArray(p[0]) ? p[0] : p);

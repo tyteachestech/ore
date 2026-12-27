@@ -3651,8 +3651,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const lines = !byId && !heading && el ? Array.from(el.querySelectorAll("p, li:not(:has(> p))")) : [];
       const line = lines[lineFor(lines.map((l) => l.textContent ?? ""), dec(id))];
       let to = byId ?? heading ?? line;
-      // A figure's caption shows under its picture (or pictures), not alone.
-      if (line && /^.{0,20}\bfig/i.test(line.textContent!)) for (let b; (b = blockBefore(to!)) && b.querySelector("img") && !b.textContent!.trim(); ) to = b;
+      // A figure's caption, or a table's saved as a picture, shows under its picture (or pictures), not alone.
+      if (line && /^.{0,20}\b(?:fig|table)/i.test(line.textContent!)) for (let b; (b = blockBefore(to!)) && b.querySelector("img") && !b.textContent!.trim(); ) to = b;
       if (to) {
         markPlace(hasPlace() && (to !== heading || lookedUp(heading!.textContent ?? "")));
         unfold(to);
