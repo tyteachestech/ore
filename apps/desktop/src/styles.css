@@ -26,6 +26,8 @@
   --ore-rich: color-mix(in oklab, var(--c-green), white 45%);
 
   --titlebar: 38px;
+  --bar: 12px; /* the title bar's 24px controls start here, so they are level with the window's own buttons, which
+    tauri.conf.json's trafficLightPosition sets clear of the main panel's corner (test/window-buttons.test.ts) */
   --sidebar: 216px;
   --row: 40px;
   --gap: 8px;
@@ -97,13 +99,13 @@ kbd {
 .titlebar { position: fixed; inset: 0 0 auto 0; height: var(--titlebar); z-index: 5; }
 /* Sits right of the window controls. */
 .side-toggle {
-  position: fixed; top: 7px; left: 78px; z-index: 6;
+  position: fixed; top: var(--bar); left: 86px; z-index: 6;
   width: 26px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint);
 }
 .side-toggle:hover { background: var(--bg-hover); color: var(--muted); }
 /* Its mirror at the top right shows or hides the reader's side panel; the dot: a source note waits there. */
 .panel-toggle {
-  position: fixed; top: 7px; right: 12px; z-index: 6;
+  position: fixed; top: var(--bar); right: 12px; z-index: 6;
   width: 26px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint);
 }
 .panel-toggle:hover { background: var(--bg-hover); color: var(--muted); }
@@ -141,7 +143,7 @@ kbd {
 @keyframes peek-in { from { opacity: 0; transform: translateX(-12px); } }
 @media (prefers-reduced-motion: reduce) { .sidebar.peek { animation: none; } }
 /* Back / forward sit right of the sidebar toggle (Notion, Arc). */
-.nav-arrows { position: fixed; top: 7px; left: 106px; z-index: 6; display: flex; gap: 2px; }
+.nav-arrows { position: fixed; top: var(--bar); left: 114px; z-index: 6; display: flex; gap: 2px; }
 .nav-arrows button { width: 26px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
 .nav-arrows button:hover:not(:disabled) { background: var(--bg-hover); color: var(--muted); }
 .nav-arrows button:disabled { opacity: 0.4; }
@@ -1431,7 +1433,7 @@ body.resizing iframe { pointer-events: none; }
 /* Source note (D44): the right half of a split screen, resized by dragging its left edge. */
 /* Top right of the reader pane, in the title bar: beside the source note when it is open. */
 /* In line with the sidebar button, Back and Forward: the pane they hang from starts 8px under the title bar (D448). */
-.reader-tools { position: absolute; top: calc(-2px - var(--titlebar)); right: 12px; z-index: 6; display: flex; align-items: center; gap: 6px; }
+.reader-tools { position: absolute; top: calc(var(--bar) - 9px - var(--titlebar)); right: 12px; z-index: 6; display: flex; align-items: center; gap: 6px; }
 /* Find in the source (⌘F, Find.tsx): the Claude app's find bar, top right of the source under the title bar. */
 .find-bar {
   position: absolute; top: 8px; right: 16px; z-index: 7; display: flex; align-items: center; gap: 2px;
@@ -1454,7 +1456,7 @@ body.resizing iframe { pointer-events: none; }
 .width-toggle { display: grid; place-items: center; width: 26px; height: 24px; border-radius: 6px; color: var(--muted); }
 .width-toggle:hover, .width-toggle[aria-expanded="true"], .width-toggle.on { background: var(--bg-hover); color: var(--text); }
 /* Top right of Home and All sources, in the title bar (App.tsx). */
-.main-tools { position: absolute; top: 7px; right: 12px; z-index: 6; display: flex; align-items: center; gap: 6px; }
+.main-tools { position: absolute; top: calc(var(--bar) - 8px); right: 12px; z-index: 6; display: flex; align-items: center; gap: 6px; }
 .width-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .note-toggle {
   display: flex; align-items: center; gap: 6px;
@@ -4378,7 +4380,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor .divider::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 1px; background: transparent; transition: background var(--t-1) ease-out; }
 .tutor .divider:hover::after, .tutor.dragging .divider::after { background: var(--accent); }
 .tutor.dragging { user-select: none; -webkit-user-select: none; cursor: col-resize; }
-.tutor-head { position: absolute; top: 7px; right: 12px; z-index: 6; display: flex; gap: 2px; }
+.tutor-head { position: absolute; top: var(--bar); right: 12px; z-index: 6; display: flex; gap: 2px; }
 .tutor-down { position: sticky; bottom: 4px; align-self: center; margin-top: -10px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--bg-raised); color: var(--muted); font-size: 12px; box-shadow: var(--lift); }
 .tutor-down:hover { color: var(--text); background: var(--bg-hover); }
 .tutor-down:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
@@ -4439,11 +4441,12 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* A source in a narrow window with the sidebar folded: the reading column starts at the window's edge, so the
    radio's corner is over the first letters of its lines (F450). There it sits small in the top bar, after Forward. */
 @media (max-width: 1040px) {
-  :root:has(.app.collapsed .reader) .radio-orb { left: 166px; top: 6px; bottom: auto; transform: scale(0.5); transform-origin: 0 0; background: none; box-shadow: none; }
+  :root:has(.app.collapsed .reader) .radio-orb { left: 170px; top: calc(var(--bar) - 1px); bottom: auto; transform: scale(0.5); transform-origin: 0 0; background: none; box-shadow: none; }
   :root:has(.app.collapsed .reader) .radio-orb:hover { background: var(--bg-hover); }
+  .app.collapsed .reader-tools { gap: 3px; } /* room for it at the smallest window */
   :root:has(.app.collapsed .reader) svg.radio-orb-art { transform: scale(2); } /* as big as Back and Forward beside it */
   :root:has(.app.collapsed .reader) .radio-orb:active { transform: scale(0.48); }
-  :root:has(.app.collapsed .reader) .radio-tag { left: 198px; top: 9px; bottom: auto; }
+  :root:has(.app.collapsed .reader) .radio-tag { left: 202px; top: calc(var(--bar) + 2px); bottom: auto; }
 }
 @keyframes radio-tag { from { opacity: 0; transform: translateX(-6px); } }
 .popover.radio { width: 320px; padding: 12px; }
@@ -4648,7 +4651,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-quiz { height: 26px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .tutor-quiz:hover, .tutor-quiz:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
 /* The chat's name, which opens the list of saved chats (D172, Notion AI's switcher). */
-.tutor-title { position: absolute; top: 7px; left: 12px; z-index: 6; display: inline-flex; align-items: center; gap: 4px; height: 26px; max-width: calc(100% - 200px); padding: 0 6px 0 8px; border-radius: 6px; color: var(--text); font-size: 12px; font-weight: 600; }
+.tutor-title { position: absolute; top: calc(var(--bar) - 1px); left: 12px; z-index: 6; display: inline-flex; align-items: center; gap: 4px; height: 26px; max-width: calc(100% - 200px); padding: 0 6px 0 8px; border-radius: 6px; color: var(--text); font-size: 12px; font-weight: 600; }
 .tutor.float .tutor-title { top: 8px; left: 8px; }
 .tutor-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tutor-title svg { flex: none; color: var(--faint); }
@@ -5081,7 +5084,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-col.note-page > .skill-note { width: 100%; max-width: var(--note); }
 .mac .skill-col.note-page .note-editor { --note-size: 16px; }
 .mac .skill-col.note-page .ProseMirror > :first-child { margin-top: 0; }
-.skill-rail-toggle { position: fixed; z-index: 6; top: 6px; right: 12px; color: var(--muted); }
+.skill-rail-toggle { position: fixed; z-index: 6; top: calc(var(--bar) - 1px); right: 12px; color: var(--muted); }
 .mac.solo .skill-rail .skill-rail-lists { padding-bottom: 28px; }
 .mac .skill-rail .forge-door { margin-right: -14px; }
 .mac .skill-rail .skill-card:is(:hover, :focus-within) .card-head :is(.icon-btn, .head-search) { opacity: 1; }
