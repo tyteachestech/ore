@@ -305,8 +305,9 @@ function footnoteLists(document: Document) {
 
 /** One link around several marks (the Linus Pauling Institute's "(16, 17)", "(34-36)"; the BMJ's journals on PubMed Central,
  *  "1–5", "12 13") becomes a mark for each, set against its word, and the first entry's, which lead to the heading, lead to
- *  the entry. Only where every link into the list is one. */
-function eachMark(links: Element[], items: Element[], head: Element | null): Element[] {
+ *  the entry. Only where every link into the list is one. An entry's number is its label where the marks go by those (a list
+ *  may skip one: a range's mark for it leads to the note that says so), else its place. */
+function eachMark(links: Element[], items: Element[], head: Element | null, labels: number[]): Element[] {
   const place = new Map([...(head?.querySelectorAll("a[name], a[id]") ?? [])].map((a) => [a.id || a.getAttribute("name")!, 0]));
   items.forEach((li, i) => {
     li.id ||= li.querySelector("a[name]")?.getAttribute("name") ?? `entry-${i + 1}`;
@@ -315,15 +316,20 @@ function eachMark(links: Element[], items: Element[], head: Element | null): Ele
   const to = (a: Element) => a.getAttribute("href")!.slice(1);
   const said = (a: Element) => (a.textContent!.trim().match(/^[[(]?(\d{1,4}(?:(?:\s*[,–-]\s*|\s+)\d{1,4})*)[\])]?$/)?.[1] ?? "").replace(/\s*([,–-])\s*/g, "$1").split(/[,\s]/).flatMap((run) => {
     const [from = 0, last = from] = run.split(/[–-]/).map(Number);
-    return Array.from({ length: Math.max(0, Math.min(last, items.length) - from + 1) }, (_, i) => from + i);
+    return Array.from({ length: Math.max(0, Math.min(last, Math.max(...numbers)) - from + 1) }, (_, i) => from + i);
   });
-  if (links.some((a) => items.some((li) => li.contains(a)) || (items[place.get(to(a))!]?.id === to(a) && said(a)[0] !== place.get(to(a))! + 1))) return links;
+  let numbers = labels;
+  const agree = () => links.every((a) => items[place.get(to(a))!]?.id !== to(a) || said(a)[0] === numbers[place.get(to(a))!]);
+  if (!labels.every(Boolean) || !agree()) numbers = items.map((_, i) => i + 1);
+  if (!agree() || links.some((a) => items.some((li) => li.contains(a)))) return links;
   return links.flatMap((a) => {
-    const numbers = said(a);
-    if (!numbers.length || numbers[0] !== place.get(to(a))! + 1) return [a];
-    const marks = numbers.map((n) => {
+    const run = said(a);
+    if (!run.length || run[0] !== numbers[place.get(to(a))!]) return [a];
+    const marks = run.map((n) => {
       const mark = a.ownerDocument.createElement("a");
-      mark.setAttribute("href", `#${items[n - 1]!.id}`);
+      const entry = items[numbers.indexOf(n)];
+      if (!entry) mark.className = "footnote-anchor";
+      mark.setAttribute("href", `#${entry?.id ?? `reference-${n}`}`);
       mark.textContent = String(n);
       return mark;
     });
@@ -345,14 +351,15 @@ function numberedReferences(document: Document) {
     const items = Array.from(list.children).filter((li) => li.tagName === "LI");
     const head = list.previousElementSibling;
     if (!/ref/.test(list.className) && !/^references$/i.test(head?.textContent?.trim() ?? "")) continue;
-    links = eachMark(links, items, head);
+    // The number each entry opens with, where it does.
+    const labels = items.map((li) => Number(li.textContent!.trim().startsWith(li.firstElementChild?.textContent?.trim() || " ") && li.firstElementChild!.textContent!.trim().match(/^(\d{1,4})\.$/)?.[1]));
+    links = eachMark(links, items, head, labels);
     const entry = new Map(items.flatMap((li, i) => [li, ...li.querySelectorAll("a[id]")].map((e): [string, number] => [`#${e.id}`, i])));
     const marks = links.filter((a) => entry.has(a.getAttribute("href")!));
     const said = (a: Element) => Number(a.textContent!.trim().match(/^\[?(\d{1,4})\]?$/)?.[1]);
     if (!marks.length || !marks.every(said) || links.some((a) => list.contains(a))) continue;
-    // The number an entry opens with is its own where it goes on from the one before, a short gap allowed (a review on
+    // That number is its own where it goes on from the one before, a short gap allowed (a review on
     // PubMed Central has no 817): a year is none. Where the text's numbers are not these, an entry's is its place.
-    const labels = items.map((li) => Number(li.textContent!.trim().startsWith(li.firstElementChild?.textContent?.trim() || " ") && li.firstElementChild!.textContent!.trim().match(/^(\d{1,4})\.$/)?.[1]));
     // A list that goes on from another starts past 1: it says so, or its first entry and the mark that leads there do.
     const first = Number(list.getAttribute("start")) || labels[0]!;
     let last = marks.some((a) => entry.get(a.getAttribute("href")!) === 0 && said(a) === first) ? first - 1 : 0;
@@ -440,7 +447,7 @@ function ownLinks(document: Document, url: string): Map<string, string> {
 function hiddenLabels(document: Document) {
   const text = (e: Element) => (e.textContent ?? "").replace(/\s+/g, " ").trim();
   const hidden = [...document.querySelectorAll(".visually-hidden, .sr-only")];
-  const shown = new Set(hidden.some((e) => text(e).length > 80) ? [...document.querySelectorAll("p, div")].filter((e) => !hidden.some((h) => h.contains(e))).map(text) : []);
+  const shown = new Set(hidden.some((e) => text(e).length > 80) ? [...document.querySelectorAll("p, div")].filter((e) => !hidden.some((h) => h.contains(e) || e.contains(h))).map(text) : []);
   for (const e of hidden) if (/^(?:image|photo|picture|figure|media|caption|body)s?:?$/i.test(text(e)) || (text(e).length > 80 && shown.has(text(e)))) e.remove();
 }
 
@@ -1361,10 +1368,10 @@ const unheld = (md: string) => md.replace(new RegExp(`^${UNSHOWN}.*\\n*|${POINT}
 const noteBoxes = (md: string) =>
   md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|(?<=^|\n)((?:> ?)+)\[!([a-z]+)\][+-]? ?([^\n]*)/g, (all: string, _fence: string | undefined, quote: string | undefined, kind: string, name: string) =>
     quote ? `${quote}**${name.trim() || kind[0]!.toUpperCase() + kind.slice(1)}**\n${quote.trimEnd()}` : all);
-/** The title again as the first heading (an `<h2>`, or an `<h1>` under a note box) or a line of its own: the source already says it. */
+/** The title again as the first heading (an `<h2>`, or an `<h1>` under a note box) or a plain line of its own: the source already says it. */
 const titleOnce = (md: string, title: string) => {
   const words = (t: string) => t.replace(/\]\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
-  return md.replace(/^((?:>[^\n]*\n|\n)*)(?:#{1,6} |(?!.*!\[))([^\n]+)\n+/, (all, over: string, head: string) => (words(head) && words(head) === words(title) ? over : all));
+  return md.replace(/^((?:>[^\n]*\n|\n)*)(?:#{1,6} |(?=[^\n|[\]`<*]+\n\n)(?![-+] ))([^\n]+)\n+/, (all, over: string, head: string) => (words(head) && words(head) === words(title) ? over : all));
 };
 /** The speaker's name as a heading over the title's (Hamming's talk): the author, when the text says it is "by" them. */
 const nameOverTitle = (md: string, title: string) => {

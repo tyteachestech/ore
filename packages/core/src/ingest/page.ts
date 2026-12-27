@@ -30,9 +30,11 @@ export function embeddedVideo(html: string): string | undefined {
   return ids.size === 1 ? `https://www.youtube.com/watch?v=${[...ids][0]}` : undefined;
 }
 
-/** The page's own captions of the video it plays (MIT OpenCourseWare's `<track>`), for when the video's site won't give its. */
+/** The page's own captions of the video it plays (the `<track>` in MIT OpenCourseWare's player for it, never another
+ *  player's), for when the video's site won't give its. */
 async function pageCaptions(html: string, page: string, video: string): Promise<YoutubeDoc | undefined> {
-  const src = html.match(/<track\b(?=[^>]*\bkind=["']?captions)[^>]*\bsrc=["']([^"']+)["']/i)?.[1];
+  const player = html.match(/<video\b[\s\S]*?<\/video>/gi)?.find((v) => v.includes(youtubeId(video)!));
+  const src = player?.match(/<track\b(?=[^>]*\bkind=["']?captions)[^>]*\bsrc=["']([^"']+)["']/i)?.[1];
   const at = src && URL.parse(src.replaceAll("&amp;", "&"), page);
   if (!at || !/^https?:$/.test(at.protocol)) return undefined;
   const res = await fetch(at.href).catch(() => null);

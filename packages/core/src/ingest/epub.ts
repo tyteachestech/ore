@@ -339,13 +339,17 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
 function linkPlaces(docs: Map<string, Document>): string[] {
   const seen = new Map<string, number>();
   const pages = new Map([...docs.values()].map((page) => [page, headingPlaces(page, seen)]));
-  // The heading that comes after each anchor, in its file or a later one.
+  // The heading right after each anchor, in its file or the next, with no text or picture between.
   const next = new Map<Element, { page: Document; at: Element }>();
   let after: { page: Document; at: Element } | undefined;
-  for (const page of [...docs.values()].reverse()) for (const at of Array.from(page.querySelectorAll(`${HEADS}, [id]`)).reverse()) {
-    if (at.matches(HEADS)) after = { page, at };
-    else if (after) next.set(at, after);
-  }
+  const back = (page: Document, n: Node) => {
+    const e = n.nodeType === 1 ? (n as Element) : undefined;
+    if (e?.matches(HEADS)) after = { page, at: e };
+    else if (e?.matches("img, svg") || (n.nodeType === 3 && n.textContent!.trim())) after = undefined;
+    else for (const child of Array.from(n.childNodes).reverse()) back(page, child);
+    if (e?.id && after) next.set(e, after);
+  };
+  for (const page of [...docs.values()].reverse()) if (page.body) back(page, page.body);
   const lines = new Map<Element, number>();
   const heads: string[] = [];
   for (const [from, page] of docs) {
@@ -362,7 +366,7 @@ function linkPlaces(docs: Map<string, Document>): string[] {
         continue;
       }
       // Project Gutenberg sets a chapter's anchor, empty, at the end of the line before its heading, or of the file before it.
-      const named = target && !target.textContent?.trim() && !target.querySelector("img, svg") ? next.get(target) : undefined;
+      const named = target ? next.get(target) : undefined;
       const words = headingSlug(a.textContent);
       if (named && words && `${headingSlug(named.at.textContent ?? "")}-`.startsWith(`${words}-`)) [to, target] = [named.page, named.at];
       const place = target && pages.get(to!)!(target);

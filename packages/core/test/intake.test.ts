@@ -1055,6 +1055,16 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("Rest takes months.[^1][^2][^3] The boats");
     expect(md).toContain("Most were small.[^5][^6] One was not,[^4] and two were late.[^1][^2][^3][^6]");
     for (const [i, who] of ["Dahl", "Okoro", "Ionescu", "Quill", "Vale", "Marsh"].entries()) expect(md).toContain(`\n[^${i + 1}]: ${who} M. Harbours. 19${i}0`);
+    // A list that skips a number: the range holds the gap, never the next author under the missing number.
+    const list = [[1, "Dahl"], [2, "Okoro"], [4, "Quill"], [5, "Vale"]] as const;
+    const gap = (await htmlToDoc(page.replace(/<p>.*<\/p><\/section>/s, `<p>${words} Rest takes months.${mark(1, "1–3")} ${words}</p><p>Most were small.${mark(4, "4 5")} ${words}</p></section>`).replace(/<li id="R1">.*<\/li>/s, list.map(([n, who]) => `<li id="R${n}"> <span class="label">${n}.</span><cite>${who} M. Harbours.</cite></li>`).join("")), "https://pmc.ncbi.nlm.nih.gov/articles/PMC3/")).markdown;
+    expect(gap).toContain("Rest takes months.[^1][^2][^3] The boats");
+    expect(gap).toContain("Most were small.[^4][^5] The boats");
+    expect(gap).toContain("\n[^3]: Not in the page’s list.");
+    for (const [n, who] of list) expect(gap).toContain(`\n[^${n}]: ${who} M. Harbours.`);
+    const lone = (await htmlToDoc(page.replace(/<p>.*<\/p><\/section>/s, `<p>${words} Rest takes months.${mark(1, "1–3")} ${words}</p></section>`).replace(/<li id="R1">.*<\/li>/s, list.map(([n, who]) => `<li id="R${n}"> <span class="label">${n}.</span><cite>${who} M. Harbours.</cite></li>`).join("")), "https://pmc.ncbi.nlm.nih.gov/articles/PMC4/")).markdown;
+    expect(lone).toContain("\n[^3]: Not in the page’s list.\n");
+    expect(lone).toContain("\n[^4]: Quill M. Harbours.");
   });
 
   test("an arXiv paper's own commands read as the letters the page shows, and a figure it calls 1 by 1 is a figure", async () => {
@@ -1145,6 +1155,9 @@ describe("import coverage: web pages", () => {
     const d = await htmlToDoc(`<html><head><title>Type in ten minutes</title></head><body><main><topic class="small">Type in ten minutes</topic>${text}<p>Type in ten minutes</p>${text}</main></body></html>`, "https://example.org/ten");
     expect(d.markdown).toStartWith("This is a bold claim");
     expect(d.markdown.match(/^Type in ten minutes$/gm)).toHaveLength(1);
+    // A table's header row that says the title is no such line.
+    const table = "<table><thead><tr><th>Type in ten minutes</th></tr></thead><tbody><tr><td>Set the size</td></tr><tr><td>Set the lines</td></tr></tbody></table>";
+    expect((await htmlToDoc(`<html><head><title>Type in ten minutes</title></head><body><main>${table}${text}${text}</main></body></html>`, "https://example.org/ten")).markdown).toStartWith("| Type in ten minutes |\n");
   });
 
   test("a site whose name ends in x.com keeps its pictures, and its Further reading keeps its links", async () => {
@@ -1166,6 +1179,9 @@ describe("import coverage: web pages", () => {
     expect(d.markdown.match(/Every time you open a door/g)).toHaveLength(1);
     expect(d.markdown).toContain("[attention](https://example.org/a)");
     expect(d.markdown).toContain("A handle: Yes");
+    // Its only copy, in a paragraph of its own, is not its own double.
+    const only = await htmlToDoc(`<html><head><title>Doors</title></head><body><main><h1>Doors</h1><p>${"Each one asks for a push or a pull. ".repeat(8)}</p><p><span class="sr-only">${first}</span></p></main></body></html>`, "https://example.org/doors");
+    expect(only.markdown).toContain(first);
   });
 
   test("a page whose YouTube video can't be read there brings the captions the page itself holds, and links the video", async () => {
@@ -1187,6 +1203,10 @@ describe("import coverage: web pages", () => {
       expect(body).toContain("## Background");
       expect(body).toContain("[Video](https://www.youtube.com/embed/oreKiteLine)");
       expect(body).not.toContain("Video unavailable");
+      // Another player's captions are not this video's.
+      const other = `<video src="/tour.mp4"><track kind="captions" src="/courses/kites/lines.vtt"></video>`;
+      serve({ [link]: { body: html.replace(/<video.*<\/video>/, other), type: HTML }, "https://ocw.mit.edu/courses/kites/lines.vtt": { body: "WEBVTT\n\n00:00:19.220 --> 00:00:23.840\nA line sags before it pulls.\n", type: "text/vtt" } });
+      expect((await addSource(await tempLibrary(), link)).body).not.toContain("A line sags before it pulls.");
     } finally {
       process.env.PATH = path;
     }
@@ -1236,6 +1256,9 @@ describe("import coverage: web pages", () => {
     expect(body).toContain("[CHAPTER II.](#chapter-ii-the-mill)");
     // An anchor in a line that its link doesn't name as the next chapter stays in its line.
     expect(body).not.toMatch(/\[see the year\]\(#chapter/);
+    // One with words of its own after it goes to them, though the next chapter opens with the link's.
+    const index = epubToDoc(smallBook({ "a.xhtml": `<h2>BANKS</h2>${text}<p><a id="r"></a>The river itself is slow in June.</p><h2>River travel</h2>${text}<h2>INDEX</h2><p><a href="#r">River</a></p>` })).body;
+    expect(index).toContain("[River](#the-river-itself-is-slow-in-june)");
   });
 
   test("EPUB: a chapter's title under its number III is its heading, as under II (Standard Ebooks)", () => {
