@@ -221,3 +221,15 @@ test("a highlight made after he scrolls on from what he looked up makes that his
   // The way back stays offered.
   expect(s.w.from).toBe(1200);
 });
+
+test("a highlight on what he looked up is still that after the page reflowed under it", () => {
+  const s = reader();
+  s.read(1200);
+  s.jump(3000, true);
+  s.rest();
+  s.glide(3010);
+  s.rest();
+  s.w.put(5100, 1e6);
+  s.w.marked(5100);
+  expect(s.w.looking).toBe(true);
+});

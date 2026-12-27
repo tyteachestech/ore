@@ -85,12 +85,12 @@ export function headingPlaces(page: Document, seen = new Map<string, number>()):
     return { head, slug: slugs.get(head)!, line: text?.closest("table, pre, h1, h2, h3, h4, h5, h6") ? undefined : text };
   };
 }
-/** A text's links to places in itself (`[words](#id)`), outside its code: each with the id `to` answers, or as its words. */
+/** A text's links to places in itself (`[words](#id)`), outside its code: each with the id or the address `to` answers, or as its words. */
 export const placeLinks = (body: string, to: (id: string) => string | undefined): string =>
   body.replace(/^[\s>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[\s>]*\1|`[^`\n]+`|(?<![!\\])\[((?:`[^`\n]*`|!\[[^\]\n]*\]\([^)\n]*\)|\\.|[^[\]\\\n`])+)\]\(#([^)\s]+)(?:\s+"(?:\\.|[^"\\])*")?\)/gm, (all, _, words: string | undefined, id: string) => {
     if (words === undefined) return all;
     const place = to(id);
-    return place ? `[${words}](#${place})` : words;
+    return place ? `[${words}](${/^https?:/.test(place) ? "" : "#"}${place})` : words;
   });
 /** Put at the end of a line a link lands on, until the text is whole and the line can be named. */
 export const lineMark = (n: number) => `ORELINE${n}ORELINE`;
@@ -146,15 +146,16 @@ export function lineLinks(body: string, head: (n: number) => string | undefined)
 export const headingSlugs = (body: string) => [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingSlug(m[1]!.replace(/\]\(#[^)\s]*\)/g, "")));
 /** A text with each `#` link that has no heading to land on (a book's page was left out: a cover, a notes page
  *  emptied when its notes moved under their chapters) back to plain words. Read as the Reader reads one
- *  (`headingFor`, apps/desktop/src/heading-link.ts). A link to one of `lines` (`lineLinks`) stays. */
-export function liveLinks(body: string, lines?: Set<string>): string {
+ *  (`headingFor`, apps/desktop/src/heading-link.ts). A link to one of `lines` (`lineLinks`) stays, and one
+ *  to a place in `away` opens the address it has there. */
+export function liveLinks(body: string, lines?: Set<string>, away?: Map<string, string>): string {
   const slugs = headingSlugs(body);
   const lands = (id: string) => {
     if (slugs.includes(id) || lines?.has(id)) return true;
     const m = /^(.+)-(\d+)$/.exec(id);
     return !!m && slugs.filter((s) => s === m[1]).length > Number(m[2]);
   };
-  return placeLinks(body, (id) => (lands(id) ? id : undefined));
+  return placeLinks(body, (id) => (lands(id) ? id : away?.get(id)));
 }
 
 /** Blocks a link can't cross in Markdown. */

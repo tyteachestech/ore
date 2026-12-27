@@ -24,10 +24,12 @@ import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding
 /** Where the skill page is: itself, its Forge, or one try's page. */
 export type Sub = null | "forge" | `try:${string}`;
 
-/** A try in a line: what he'll do, else what he wrote on the passage, else the passage he marked, its formulas drawn. */
-export const TryLine = ({ t }: { t: Try }) => <>{t.note || t.passage_note || <Formulas text={passageText(t.exact, true)} />}</>;
+/** What he'll do: his plan, else what he wrote on the passage, unless that is a Key point's note (core's `plannedText`). */
+export const planOf = (t: Try): string => t.note || (t.marks?.includes("card") ? "" : t.passage_note ?? "");
+/** A try in a line: what he'll do, else the passage he marked, its formulas drawn. */
+export const TryLine = ({ t }: { t: Try }) => <>{planOf(t) || <Formulas text={passageText(t.exact, true)} />}</>;
 /** The same where it is said and not drawn (a button's name). */
-export const tryLabel = (t: Try): string => t.note || t.passage_note || spokenPassage(t.exact);
+export const tryLabel = (t: Try): string => planOf(t) || spokenPassage(t.exact);
 /** Times he has used it: the rounds he closed, and the last one once it is his. */
 export const usesOf = (t: Try): number => (t.uses?.length ?? 0) + (t.status === "done" ? 1 : 0);
 /** Uses before "It's mine" is offered on its own pages: this one would be the third. */
@@ -637,7 +639,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
   const [rehearsing, setRehearsing] = useState(false);
   const rehearse = hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse";
   // A write-up he left half-written opens with the page: behind "I did it" it looked lost (real-use round 16).
-  const [did, setDid] = useState(() => !mine && !!drafts.get(t.id)?.trim());
+  const [did, setDid] = useState(() => !mine && !!t.active && !!drafts.get(t.id)?.trim());
   // It became his while this page was open: the tool lands with a pop.
   const was = useRef(mine);
   const forged = mine && !was.current;
@@ -649,7 +651,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
     ...(t.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(t) }]),
     { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) },
   ];
-  const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: t.note, reflection: t.reflection, when: t.when, line: t.line }] : [])];
+  const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: planOf(t) || undefined, reflection: t.reflection, when: t.when, line: t.line }] : [])];
   const moleThinks = useThinking(t.id);
   const lineOf = (u: (typeof rounds)[number], i: number) => u.line?.text ?? (i === rounds.length - 1 && u.reflection && !moleThinks ? moleSaid.get(t.id) : undefined);
   // He nods as a line lands while this page is open; the ones already there stand still.
@@ -754,7 +756,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
             <Hint text="Open this passage">
               <button className="try-passage" data-find="" onClick={() => onPassage(t)}>
                 <span className="exact">“<Formulas text={passageText(t.exact, true)} />”</span>
-                {t.note && t.passage_note && <span className="try-note">{t.passage_note}</span>}
+                {t.passage_note && planOf(t) !== t.passage_note && <span className="try-note">{t.passage_note}</span>}
                 <small>{t.item_title}{t.section && t.section !== t.item_title ? ` › ${t.section}` : ""}</small>
               </button>
             </Hint>

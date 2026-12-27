@@ -29,6 +29,18 @@ test("an older answered question keeps its own words and status through marking 
   expect(old.marks).toBeUndefined();
 });
 
+test("a round he closes keeps the note he read as its plan, and Undo gives the try back with no plan of its own", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Practice", body: "Try retrieval.", skills: ["learning"] });
+  const a = addHighlight(item, { exact: item.body.trim(), intent: "apply", note: "Pause before the demo" });
+  reviseAnnotation(item, a, { marks: ["apply"], note: "Pause before the demo", plan: undefined });
+  expect(listTries(lib)[0]).toMatchObject({ passage_note: "Pause before the demo", note: undefined });
+  await markTried(lib, a.id, { reflection: "Worked", again: true });
+  expect(findAnnotation(lib, a.id).annotation.uses).toMatchObject([{ plan: "Pause before the demo", reflection: "Worked" }]);
+  await markTried(lib, a.id, { undo: true });
+  expect(listTries(lib)[0]).toMatchObject({ passage_note: "Pause before the demo", note: undefined, status: "done", reflection: "Worked" });
+});
+
 test("one passage can have an answered question and an open plan, preserving answers and uses when both are hidden", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Practice", body: "Try retrieval.", skills: ["learning"] });

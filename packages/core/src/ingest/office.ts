@@ -88,7 +88,7 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   const input = (typeof Buffer !== "undefined" ? { buffer: Buffer.from(converted) } : { arrayBuffer: converted.buffer.slice(converted.byteOffset, converted.byteOffset + converted.byteLength) }) as { buffer: Buffer };
   // Code paragraphs (Word's and Pandoc's "Source Code" style) keep their lines and indent, fenced (F177);
   // comments come along at the end instead of vanishing (F187).
-  const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup", "p[style-name='Title'] => p.title"];
+  const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup", "p[style-name='Title'] => p.title:fresh"];
   const reading = mammoth.convertToHtml(input, { convertImage, styleMap });
   // A part that isn't XML fails inside mammoth as a rejection of its own promise library (bluebird),
   // handed to the unzipper's built-in promise a moment later. Where bluebird waits by microtask (a page's
@@ -110,9 +110,12 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   // The line in Word's Title style names the source: over the text it needs no second place in it.
   const meta = coreProps(files);
   const named = document.querySelector("p.title");
-  const title = meta.title ?? cleanTitle(named?.textContent?.trim());
-  if (named && named === document.body.firstElementChild && named.textContent?.trim() === title && !named.querySelector("img")) named.remove();
   const math = (i: string) => maths[Number(i)]?.tex ?? "";
+  // Without the mark of a note on it, and a formula in it as its TeX: that line then stays, with both as they are.
+  const words = named?.cloneNode(true) as Element | undefined;
+  for (const mark of words?.querySelectorAll("sup:has(a)") ?? []) mark.remove();
+  const title = meta.title ?? cleanTitle(words?.textContent?.replace(/ORE0MATH(\d+)ORE0/g, (_, i: string) => math(i)).trim());
+  if (named && named === document.body.firstElementChild && named.textContent?.trim() === title && !named.querySelector("img, a[href]")) named.remove();
   const drawn = await Promise.all(charts.map((path) => officeChart(files[path] ? strFromU8(files[path]) : "")));
   for (const { asset } of drawn) if (asset) assets.set(asset.name, asset);
   const body = td

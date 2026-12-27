@@ -231,6 +231,8 @@ test("a try with no plan yet reads as his own note on the passage, not the passa
   const { renderToStaticMarkup } = await import("react-dom/server");
   expect(renderToStaticMarkup(<TryLine t={t} />)).toBe("Ask dad whether his multivitamin has iron");
   expect(tryLabel(t)).toBe("Ask dad whether his multivitamin has iron");
+  // A Key point's note is about the point, as the AI reads it.
+  expect(tryLabel({ ...(t as object), marks: ["card", "apply"], passage_note: "What iron does" } as never)).toBe("Older adults should not take iron.");
 });
 
 test("a try from a passage with a formula shows it drawn, and says it in words, on every screen that lists one (month rehearsal, book M42)", async () => {

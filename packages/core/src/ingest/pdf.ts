@@ -371,6 +371,18 @@ function lineGap(pages: Line[][], inside = 0): number {
   return gaps.length < 5 ? Infinity : gaps.reduce((a, g) => (count.get(Math.round(g))! > count.get(Math.round(a))! ? g : a));
 }
 
+/** Words read off a page's picture, with its code as the file has it in place of the same letters, which come without their lines. */
+function codeBack(words: string, blocks: string[]): string {
+  const letters = (s: string) => s.replace(/[\s\\]/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+  for (const block of blocks) {
+    const code = letters(block.replace(/^```.*\n|\n```$/g, ""));
+    const places = Array.from(words.matchAll(/[^\s\\]/g), (m) => m.index);
+    const at = code.length < 8 ? -1 : letters(words).indexOf(code);
+    if (at >= 0) words = [words.slice(0, places[at]).replace(/(?:^|\n)#+ *$/, "").trimEnd(), block, words.slice(places[at + code.length - 1]! + 1).trimStart()].filter(Boolean).join("\n\n");
+  }
+  return words;
+}
+
 /** What a page left empty says of itself, a tracking font's filler ("a1111111111"), and a page number between dashes ("- 2 -"). */
 const BLANK = /^(?:(?:this page (?:is |was |has been )?)?intentionally left blank\.?|[a-z](\d)\1{7,}|[-–—] ?\d{1,4} ?[-–—])$/i;
 
@@ -429,10 +441,19 @@ function dropRunning(pages: Line[][], body: number, typical: number, again = fal
     return [same(l), ...(d ? [`${key(l)}#${Number(d) - n}`] : [])];
   };
   // Small print at a page's very top or foot, in the same words at the same height on four pages, is the page's own, however
-  // near the text it stands and wherever its number is ("Page ix | The Guide", "The Guide | Page x", a chapter's tab).
-  const spot = (l: Line) => `${same(l).replace(/^\d+$|\bpage (?:\d+|[ivxlc]+)\b|\d+/gi, (m) => (m === same(l) ? m : " ")).replace(/[^\p{L}\d]+/gu, " ").trim().replace(/^(.+?)(?: \1)+$/, "$1")}|${Math.round(l.y)}`;
-  const edges = pages.map((p) => p.filter((l) => l.size && l.size <= body * 0.85 && !isBlock(l.text) && (l.y >= top(p)!.y - body * 3 || l.y <= bottom(p)!.y + 2)));
-  const spots = count(edges.flatMap((p) => [...new Set(p.map(spot))]));
+  // near the text it stands and wherever its number is ("Page ix | The Guide", "The Guide | Page x", a chapter's tab). A number
+  // that doesn't count with the pages is the text's own ("Answer: 17", "Figure 2. Source: Census"), and a table's header row,
+  // in step with the rows under it, comes back on every page too.
+  const spots = (l: Line, n: number) => {
+    const words = same(l).slice(0, 200).replace(/\bpage (?:\d+|[ivxlc]+)\b/gi, " ");
+    const counted = words.replace(/^\d{1,4}(?= (?!\p{Ll})\p{L})|(?<!\b(?:answers?|solutions?|figure|table|exercise|example|problem|question)\b.*)(?<=\p{L} )\d{1,4}$/iu, (d) => `#${Number(d) - n}`);
+    return [...new Set([words, counted])].map((w) => `${w.replace(/[^\p{L}\d#]+/gu, " ").trim().replace(/^(.+?)(?: \1)+$/, "$1")}|${Math.round(l.y)}`);
+  };
+  const edges = pages.map((p, n) => p.filter((l) => l.size && l.size <= body * 0.85 && !isBlock(l.text) && /\p{L}.*\||^\d+\|/u.test(spots(l, n)[0]!) && (l.y >= top(p)!.y - body * 3 || l.y <= bottom(p)!.y + 2)));
+  const at = count(edges.flatMap((p, n) => [...new Set(p.flatMap((l) => spots(l, n)))]));
+  const back = (l: Line, n: number) => Math.max(...spots(l, n).map((k) => at.get(k) ?? 0));
+  const rows = count(edges.flatMap((p, n) => p.filter((l) => !/\bpage (?:\d|[ivxlc]+\b)/i.test(same(l)) && pages[n]!.some((k) => k.size === l.size && Math.abs(k.y - l.y) <= l.size * 2 && back(k, n) !== back(l, n))).flatMap((l) => spots(l, n))));
+  const print = edges.map((p, n) => new Set(p.filter((l) => spots(l, n).some((k) => at.get(k)! >= 4 && (rows.get(k) ?? 0) * 2 < at.get(k)!))));
   const own = count(again ? pages.flatMap((p, n) => [...paged(top(p), n), ...paged(bottom(p), n)]) : []);
   const out = pages.map((page, n) => {
     const lines = page.filter((l) => again || (!stamp(l, n) && !BLANK.test(plain(l.text))));
@@ -450,7 +471,7 @@ function dropRunning(pages: Line[][], body: number, typical: number, again = fal
     if (byY.length > 1) running(byY[0], byY[0]!.y - byY[1]!.y, heads, folio);
     const rest = byY.filter((l) => !drop.has(l));
     if (rest.length > 1) running(rest.at(-1), rest.at(-2)!.y - rest.at(-1)!.y, feet, number);
-    return lines.filter((l) => !drop.has(l) && (again || !edges[n]!.includes(l) || spots.get(spot(l))! < 4));
+    return lines.filter((l) => !drop.has(l) && (again || !print[n]!.has(l)));
   });
   // A printer's crop marks and file name stand over the page's own head, which comes back on many pages: a section's
   // "Exercises" on a few.
@@ -548,7 +569,7 @@ function headAt(lines: Line[], i: number, body: number): { text: string; end: nu
   while (end < lines.length && !point(lines[end]!) && lines[end]!.y <= lines[end - 1]!.y + 2 && (l.head ? lines[end]!.head === l.head : lines[end]!.size === l.size && (l.size >= body * 1.15 || lines[end]!.font === l.font))) end++;
   const text = lines.slice(i, end).map((x) => plain(x.text)).reduce((a, t) => a + lineBreakSpace(a, t) + t).replace(/^[.,;:]+\s+/, "");
   // "TIP": the word of an icon beside the text, in the IRS's guides. "104 kcals": an amount off a chart.
-  if (text.length > 150 || !/\p{L}{3}/u.test(text) || text === "TIP" || /^\d[\d.,]*\s?\p{Ll}+$/u.test(text)) return null;
+  if (text.length > 150 || !/\p{L}{3}/u.test(text) || text === "TIP" || /^\d[\d.,]*(?:(?<=\d{3}) )?\p{Ll}+$/u.test(text)) return null;
   // "CHAPTER 1" over the chapter's name is a label, not a heading of its own.
   const next = lines[end];
   // One set only a little larger over a line as large is no heading but a list's: a guide's authors and where they work.
@@ -1550,10 +1571,10 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     const recognized = await recognizedPages(data, "pdf", needsRecognition).catch(() => null);
     needsRecognition.forEach((page, i) => {
       // A page it read and found no words on says so too, never left empty unsaid.
-      const words = (recognized && recognized[i]?.trim()) || PAGE_UNREAD;
-      // Beside letters with no names stand its pictures and, unread, its code and whole sentences: what is left of a formula
+      const words = (recognized && codeBack(recognized[i]!.trim(), unread[page - 1] ? (pages[page - 1]!.match(/^```[\s\S]*?^```$/gm) ?? []) : [])) || PAGE_UNREAD;
+      // Beside letters with no names stand its pictures and, unread, its code, headings and whole sentences: what is left of a formula
       // or a table without them says something else ("∑ (observed[i] predicted[i])", its minus and square gone).
-      const whole = (b: string) => b.startsWith("![](") || (words === PAGE_UNREAD && (b.startsWith("```") ? /\p{L}{3}/u.test(b.slice(3)) : (b.match(/\p{L}{2,}/gu)?.length ?? 0) >= 4));
+      const whole = (b: string) => b.startsWith("![](") || (words === PAGE_UNREAD && (b.startsWith("```") ? /\p{L}{3}/u.test(b.slice(3)) : /^(?:#{1,6} )?[*_]*\p{Lu}[\p{L}\d\s,'’-]*\p{Ll}[\p{L}\d\s,'’-]*[.:!?]?[*_]*$/u.test(b) || (b.match(/\p{L}{2,}/gu)?.length ?? 0) >= 4));
       const own = unread[page - 1] ? pages[page - 1]!.match(/^```[\s\S]*?^```$|^.+(?:\n.+)*/gm)?.filter(whole).join("\n\n") : pages[page - 1];
       pages[page - 1] = [words, own].filter(Boolean).join("\n\n");
     });

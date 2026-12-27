@@ -360,7 +360,7 @@ export class LibraryIndex {
     const kept = rows
       .filter((r) => !order || order.has(r.item!))
       .filter((r) => !r.item || !without?.includes(r.item))
-      .filter((r) => spelled.every((re) => re.test(r.title) || re.test(r.body!)))
+      .filter((r) => spelled.every((re) => re.test(plainDigits(r.title)) || re.test(plainDigits(r.body!))))
       .filter((r) => !(bySource || within) || (r.item !== null && !seen.has(r.item) && !!seen.add(r.item)))
       .filter((r) => {
         if (!fold || !r.item) return true;
@@ -499,12 +499,14 @@ const runsOf = (s: string) => s.match(RUN) ?? [];
 const spacedRuns = (s: string) => runsOf(s).map(spacedOut).join(BETWEEN);
 
 /** Its words with small digits, spelled with plain ones ("B₁₂" as "B12"): the index reads the two as different words. */
-const plainWords = (s: string) => (s === plainDigits(s) ? [] : (s.match(/[\p{L}\p{M}\p{N}_]+/gu) ?? []).filter((w) => w !== plainDigits(w)).map(plainDigits));
+const plainWords = (s: string) => (s === plainDigits(s) ? [] : (s.match(/[\p{L}\p{M}\p{N}_]+(?:[-\u2010\u2011][\p{L}\p{M}\p{N}_]+)*/gu) ?? []).filter((w) => w !== plainDigits(w)).map(plainDigits));
 
 /** A search row, in one Unicode form (an accent typed as its own mark finds the same text, Codex sweep 4). */
 function addFts(db: Database, [kind, ref, item, title, body]: [string, string, string | null, string, string]): void {
   const [t, b] = [title.normalize("NFC"), body.normalize("NFC")];
-  db.run("insert into fts values (?, ?, ?, ?, ?, ?)", [kind, ref, item, t, b, [spacedRuns(`${t}\n${b}`), ...plainWords(`${t}\n${b}`)].join(BETWEEN)]);
+  // A highlight's and a note's title is its source's, whose B₁₂ is no match of theirs.
+  const words = plainWords(kind === "annotation" || kind === "notes" ? b : `${t}\n${b}`);
+  db.run("insert into fts values (?, ?, ?, ?, ?, ?)", [kind, ref, item, t, b, [spacedRuns(`${t}\n${b}`), ...words].join(BETWEEN)]);
 }
 
 /** A source's queue columns, on its folder's row, which the list fills with its display row. One folder per id

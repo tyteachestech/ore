@@ -244,7 +244,9 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
    *  (that needs the key points, being found meanwhile). Returns how many questions are left. `quiz` false: none will be
    *  asked, so where he stopped and his words are only saved, for the drafting, and nothing waits for the AI. */
   async function applyScope(quiz = true): Promise<number | null> {
-    if (!scoped) return n;
+    // With no questions yet, where he stopped is saved for the ones still to come.
+    if (!scoped && !partway) return n;
+    quiz &&= scoped;
     const args = [doc.id, ...(partway ? [opt("reached", String(reached))] : []), ...(leave.trim() ? [opt("leave-out", leave.trim())] : [])];
     const job = `scope-${doc.id}`;
     // He need not wait for an AI that doesn't answer: past the usual time he may go on, with every question. That stops

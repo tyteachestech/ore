@@ -354,12 +354,17 @@ function plos(document: Document) {
   }
 }
 
-/** A link to a place on this page written with the page's own address (OpenStax's "Table 2.2"): it left for the browser. */
-function ownLinks(document: Document, url: string) {
+/** A link to a place on this page written with the page's own address (OpenStax's "Table 2.2"): it left for the browser.
+ *  Answers each place's address, which a place that isn't in the article keeps. */
+function ownLinks(document: Document, url: string): Map<string, string> {
+  const own = new Map<string, string>();
   for (const a of document.querySelectorAll('a[href*="#"]')) {
-    const [page, place] = (URL.parse(a.getAttribute("href")!, url)?.href ?? "").split("#");
-    if (place && page === url.split("#")[0]) a.setAttribute("href", `#${place}`);
+    if (a.getAttribute("href")!.startsWith("#")) continue;
+    const to = URL.parse(a.getAttribute("href")!, url)?.href ?? "";
+    const [page, place] = to.split("#");
+    if (place && page === url.split("#")[0]) own.set(place, to), a.setAttribute("href", `#${place}`);
   }
+  return own;
 }
 
 /** A list in a data table's cell, which Markdown keeps on one line: its items with "; " between, not a run of dashes. */
@@ -367,6 +372,9 @@ function cellLists(document: Document) {
   for (const list of document.querySelectorAll("td > ul")) {
     const items = Array.from(list.children);
     if (!list.closest("table")!.querySelector("th") || list.querySelector("ul, ol, p, pre, img, table") || items.some((li) => li.tagName !== "LI")) continue;
+    const said = (n: Node | null) => !!n?.textContent?.trim();
+    if (said(list.previousSibling)) list.before(" ");
+    if (said(list.nextSibling)) list.after("; ");
     list.replaceWith(...items.flatMap((li, i) => [i ? document.createTextNode(/[.;,:]$/.test(items[i - 1]!.textContent!.trim()) ? " " : "; ") : "", ...li.childNodes]));
   }
 }
@@ -1972,13 +1980,14 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
     // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell.
     for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
-    // An empty ad slot's label, and a Drupal page's side box of nothing but a heading and links ("Other Articles").
+    // An empty ad slot's label, and a Drupal page's side box of nothing but a heading and links to other pages ("Other Articles").
     for (const e of document.querySelectorAll("div, p")) if (!e.children.length && /^\s*advertisements?\s*$/i.test(e.textContent ?? "")) e.remove();
     for (const e of document.querySelectorAll(".block-layout-builder")) {
+      const links = Array.from(e.querySelectorAll("a[href]"));
+      if (!links.length || !e.querySelector("h2, h3") || e.querySelector("img, svg, iframe, video, audio") || links.some((a) => /\.(?!html?\b|php\b|aspx?\b)[a-z]\w{1,4}(?:[?#]|$)/i.test(a.getAttribute("href")!.replace(/^\w+:\/\/[^/]*/, "")))) continue;
       const own = e.cloneNode(true) as unknown as Element;
-      const links = own.querySelectorAll("a[href], h2, h3");
-      for (const x of links) x.remove();
-      if (links.length && !own.querySelector("img, iframe") && !/[\p{L}\d]/u.test(own.textContent ?? "") && (e.textContent ?? "").replace(/\s+/g, " ").length < 200) e.remove();
+      for (const x of own.querySelectorAll("a[href], h2, h3")) x.remove();
+      if ( !/[\p{L}\d]/u.test(own.textContent ?? "") && (e.textContent ?? "").replace(/\s+/g, " ").length < 200) e.remove();
     }
     // On a WordPress site built with Elementor a post is one box, and what its theme sets after it is the site's ("Like
     // this article?", its logo); its hidden pop-ups, a page of testimonials, outweighed the post.
@@ -2020,7 +2029,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     plos(document as unknown as Document);
     numberedReferences(document as unknown as Document);
     footnoteLists(document as unknown as Document);
-    ownLinks(document as unknown as Document, url);
+    const own = ownLinks(document as unknown as Document, url);
     cellLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
     methodNames(document as unknown as Document);
@@ -2120,14 +2129,16 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const text = titleOnce(sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math)))))), title);
     const drawn = drawnMath(boldHeads(text));
     const slugs = headingSlugs(drawn);
+    const away = new Map<string, string>();
     const { body, ids } = lineLinks(placeLinks(drawn, (id) => {
       const place = places.get(id) ?? headingSlug(id);
+      if (own.has(id)) away.set(place, own.get(id)!);
       // The page's menu had a heading of the same words, and this is the one left.
       const only = place.replace(/-\d+$/, "");
       return !slugs.includes(place) && slugs.filter((s) => s === only).length === 1 ? only : place;
     }), (n) => heads[n]);
     // A list that starts past 1 (`numberedReferences`) has nothing to say of the numbers before it.
-    const markdown = liveLinks(body, ids).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
+    const markdown = liveLinks(body, ids, away).replace(/^\[\^1\]: Not in the page’s list\.\n+(?:\[\^\d+\]: Not in the page’s list\.\n+)*/m, "");
     if (markdown.length > (sequence || lecture || course ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));

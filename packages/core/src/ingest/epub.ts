@@ -240,7 +240,7 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
     notes.push(`[^${n}]: ${text}`);
   }
   // A notes section left with only its heading is not text to read.
-  for (const box of Array.from(document.querySelectorAll("section, aside, div, ol"))) if ((/\b(?:doc-)?(?:foot|end|rear)notes\b/.test(kind(box)) || box.matches("div.footnotes")) && !box.querySelector("li, p, aside")) box.remove();
+  for (const box of Array.from(document.querySelectorAll("section, aside, div, ol"))) if ((/\b(?:doc-)?(?:foot|end|rear)notes\b/.test(kind(box)) || box.matches("div.footnotes")) && !box.querySelector("li, p, aside, img") && !Array.from(box.querySelectorAll(HEADS)).reduce((t, h) => t.replace(h.textContent!, ""), box.textContent ?? "").trim()) box.remove();
   // A page its notes were taken from, left with headings and labels ("Chapter 3") and no sentence, is not text to read.
   // Mostly notes, then: two taken for each line left, so a short page (a poem) that gave up one note stays.
   const taken = Number(document.body?.getAttribute(EMPTIED) ?? 0);
@@ -295,7 +295,7 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
       for (const x of order.slice(order.indexOf(h) + 1)) {
         if (h.contains(x)) continue;
         // A chapter's name may stand in capitals as a plain paragraph ("SUBJECT AND PREPARATION" under "CHAPTER XVIII").
-        if (/^h[1-6]$/i.test(x.tagName) || (/^p$/i.test(x.tagName) && /^chapter/i.test(h.textContent!.trim()) && /^(?=.*\p{Lu}{3})[^\p{Ll}]{4,80}(?<![.:;,!?—])$/u.test(x.textContent!.trim()))) return x;
+        if (/^h[1-6]$/i.test(x.tagName) || (/^p$/i.test(x.tagName) && /^chapter/i.test(h.textContent!.trim()) && /^(?=.*\p{Lu}{3})[^\p{Ll}]{4,80}(?<![.:;,!?—])$/u.test(x.textContent!.trim()) && !x.querySelector("a[href], img, svg, math, table"))) return x;
         if (x.textContent?.trim()) return undefined;
       }
     };

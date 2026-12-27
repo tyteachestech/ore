@@ -8,6 +8,7 @@ import { allItems, createItem, findItem, listItems, setItemArchived, setItemPinn
 import { addSkill, loadSkills, removeSkill, restoreSkill } from "../src/skills.ts";
 import { getNotes, setNotes } from "../src/notes.ts";
 import { findCard, writeNewCard } from "../src/cards.ts";
+import { addHighlight } from "../src/annotations.ts";
 import { paths } from "../src/library.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -115,6 +116,8 @@ describe("small raised and lowered digits", () => {
     expect(items("vitamin b12")).toEqual([vitamins]);
     const plain = (await addSnippet(lib, { text: "B12 written plainly." })).item.meta.id;
     expect(items("B₁₂").sort()).toEqual([plain, vitamins].sort());
+    const ion = (await addSnippet(lib, { text: "The Ca²+ uptake rose." })).item.meta.id;
+    expect(items("Ca²+")).toEqual([ion]);
     expect(items("T3")).toEqual([thyroid]);
     expect(items("m2")).toEqual([area]);
     await addSnippet(lib, { text: `One thing first. ${"More on the subject. ".repeat(40)}Part 30 says one thing.` });
@@ -124,8 +127,18 @@ describe("small raised and lowered digits", () => {
       // Any other query with a number still shows where its words stand together, not the first of them.
       expect(index.search("part 30 says one thing")[0]!.snippet).toContain("[Part] [30] [says] [one] [thing]");
       expect(index.search("b12", 20, false, undefined, undefined, { fold: true }).map((h) => h.item).sort()).toEqual([plain, vitamins].sort());
+      const guide = await createItem(lib, { type: "article", title: "Vitamin B₁₂ guide", body: "CO₂-rich gas. One line. Another line.\n" });
+      for (const exact of ["One line", "Another line"]) addHighlight(findItem(lib, guide.meta.id), { exact, intent: "keep" });
     } finally {
       index.close();
+    }
+    const now = openIndex(lib);
+    try {
+      expect([...items("CO₂-rich"), ...items("CO2-rich")]).toHaveLength(2);
+      // Its title's B₁₂ is no match of the highlights in it.
+      expect(now.search("guide b12", 20, false, undefined, undefined, { fold: true }).map((h) => h.matches)).toEqual([1]);
+    } finally {
+      now.close();
     }
   });
 });

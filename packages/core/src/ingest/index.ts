@@ -20,7 +20,7 @@ import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
+import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, outsideCode, refusal, unanswered, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, isPlaylistUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -85,7 +85,7 @@ const PICTURE = /\[!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)\]\((?:[^()]|\([^()]*\))*
  *  text and an entity its character. A heading that is only a picture (a logo) is named by the picture's
  *  description, or not at all. Its own numbers and dashes stay ("1. Setup", "--verbose"). */
 function headingWords(heading: string): string {
-  const bare = heading.replace(PICTURE, " ").replace(/<\/?(?:a|b|br|center|code|em|font|i|img|kbd|picture|small|source|span|strong|sub|sup)\b[^>]*>/gi, "");
+  const bare = outsideCode(heading, (s) => s.replace(PICTURE, " ").replace(/<\/?(?:a|b|br|center|code|em|font|i|img|kbd|picture|small|source|span|strong|sub|sup)\b[^>]*>/gi, ""));
   // shownWords reads a whole line, where a leading "1." or ">" is a list's or a quote's mark: here it is the title's.
   let words = shownWords(`\uE002${bare}`)
     .replace("\uE002", "")
@@ -685,8 +685,12 @@ async function readme(url: string, { owner, repo, file: one }: { owner: string; 
     const res = await fetch(raw, { headers: { "user-agent": UA } }).catch(() => null);
     if (!res?.ok) continue;
     if (GH_MARKUP.test(raw)) {
-      const [, ref, path] = raw.match(/^https:\/\/[^/]+\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/)!;
-      const page = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${ref}`, { headers: { "user-agent": UA, accept: "application/vnd.github.html+json" } }).catch(() => null);
+      const at = raw.split("/").slice(5);
+      const path = at.at(-1)!;
+      // A branch's name may hold a slash: GitHub knows the file only under the whole name.
+      let page: Response | null = null;
+      for (let n = 1; n < at.length && (n === 1 || page?.status === 404); n++)
+        page = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${at.slice(n).join("/")}?ref=${at.slice(0, n).join("/")}`, { headers: { "user-agent": UA, accept: "application/vnd.github.html+json" } }).catch(() => null);
       if (!page?.ok) throw new Error(`Ore reads ${basename(path!)} as GitHub shows it, and GitHub didn’t answer just now. Try again in an hour, or open it in your browser and ${FROM_TAB}.`);
       const html = absoluteTags(await page.text(), raw).replace(/<div class="highlight highlight-source-(\w+)[^>]*>\s*<pre[^>]*>([\s\S]*?)<\/pre>/g, '<div><pre><code class="language-$1">$2</code></pre>');
       const d = await (await import("./web.ts")).htmlToDoc(html, raw);

@@ -67,6 +67,7 @@ export function wayBack(screen: () => number) {
     put(top: number, now: number, place?: number) {
       if (from !== null && place !== undefined) from = place;
       landing += top - last;
+      if (looked !== null) looked += top - last;
       last = top;
       lastAt = now;
       move = { start: top, far: move.far };

@@ -200,6 +200,15 @@ test("a heading over the source's first words is never the place he read to", as
   expect(await said("finish-second-heading", body.indexOf("## Greedy") + 40)).toBe("Everything up to where you stopped in “Greedy algorithms”, in your own words.");
 });
 
+test("a finish partway, before its questions are made, saves where he stopped for them", async () => {
+  const body = `# Tides\n\n${"The keeper wrote the hour of every tide. ".repeat(60)}\n\n## Boats\n\n${"The boats went out at dusk. ".repeat(80)}`;
+  const calls: string[][] = [];
+  await finish({ id: "finish-no-questions", title: "Tides", body, skills: [], prequestions: [] } as unknown as Doc, (args) => (calls.push(args), { prequestions: [], annotations: [] }), async ({ click }) => {
+    await click("Skip");
+  }, 1200);
+  expect(calls.find((a) => a[0] === "scope")).toEqual(["scope", "finish-no-questions", "--reached=1200", "--no-ai"]);
+});
+
 test("a finish begun on the iPhone covers what he read there, though the Mac's own place is half way", async () => {
   const { finishedTo } = await import("../src/Finish");
   const body = "x".repeat(1000);
@@ -210,7 +219,7 @@ test("a finish begun on the iPhone covers what he read there, though the Mac's o
   expect(finishedTo(doc({ recall: { text: "Most" }, reached: 700 }), 400, [])).toBe(700);
   expect(finishedTo(doc({ recall: { text: "Most" }, reached: 700 }), 900, [])).toBe(900);
   expect(finishedTo(doc({}), 400, [])).toBe(400);
-  // With no questions a finish never says where he stopped, so a recall alone proves nothing.
+  // With no questions an older finish never said where he stopped, so a recall alone proves nothing.
   expect(finishedTo(doc({ recall: { text: "Some" }, prequestions: [] }), 400, [])).toBe(400);
 });
 

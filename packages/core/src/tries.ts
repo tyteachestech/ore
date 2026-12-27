@@ -1,4 +1,4 @@
-import { hasMark, markStatus, markText, markView, PICK_CHANGED, PLAN_CHANGED } from "./marks.ts";
+import { hasMark, markStatus, markText, plannedText, markView, PICK_CHANGED, PLAN_CHANGED, withMarkText } from "./marks.ts";
 import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type AnnotationPatch } from "./annotations.ts";
 import { addSnippet } from "./ingest/index.ts";
 import { listItems, type Item } from "./items.ts";
@@ -178,17 +178,19 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
     const save = (patch: AnnotationPatch) => reviseAnnotation(item, annotation, patch, annotation.marks ? "apply" : undefined);
     const status = markStatus(annotation, "apply");
     const plan = markText(annotation, "apply") || undefined;
+    // A round keeps the plan as it stood, his note on the passage when that was it; the try's own plan stays his to write.
+    const planned = plannedText(annotation) || undefined;
     const reflection = input.reflection?.trim() || undefined;
     const next = input.next?.trim() || undefined;
     if (input.undo) {
       const last = status === "open" && !annotation.reflection ? annotation.uses?.at(-1) : undefined;
       const tried = last
-        ? save({ status: "done", note: last.plan, reflection: last.reflection, line: last.line, done_at: last.ts, uses: annotation.uses!.slice(0, -1) })
+        ? save({ status: "done", note: last.plan === plannedText(withMarkText(annotation, "apply", "")) ? undefined : last.plan, reflection: last.reflection, line: last.line, done_at: last.ts, uses: annotation.uses!.slice(0, -1) })
         : save({ status: "open", reflection: undefined, line: undefined, done_at: undefined });
       return { tried, item, card: false };
     }
     const tried = next || input.again
-      ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, uses: [...(annotation.uses ?? []), { ts: nowIso(), plan, reflection, ...(annotation.when ? { when: annotation.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
+      ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, uses: [...(annotation.uses ?? []), { ts: nowIso(), plan: planned, reflection, ...(annotation.when ? { when: annotation.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
       : save({ status: "done", done_at: status === "done" ? annotation.done_at : nowIso(), ...(reflection ? { reflection, ...(reflection !== annotation.reflection ? { line: undefined } : {}) } : {}) });
     return { tried, item, card: !!reflection };
   });

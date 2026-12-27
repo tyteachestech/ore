@@ -1770,6 +1770,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const el = scrollRef.current;
     if (jump && el) {
       jumped.current = p.jumpTo;
+      dropEarlyLink();
       markPlace(hasPlace());
       toThird(jump);
       // The page's own hold starts once the text is ready: until then a picture loading above pushed the words away.
@@ -3578,6 +3579,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // One click opens a link (Safari, Readwise Reader): the web in his browser, a footnote or heading
   // in this page. A drag across one selects text instead: no link opens while text is selected.
   const earlyLink = useRef<(() => void) | null>(null);
+  /** He went elsewhere since: a link still waiting for its place no longer pulls him there. */
+  const dropEarlyLink = () => void (earlyLink.current = null);
   const followLink = (href: string, from?: Element) => {
     const dec = (t: string) => {
       try {
@@ -3626,7 +3629,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     e.preventDefault();
     if (window.getSelection()?.isCollapsed === false) return;
     // On a touch screen a footnote's mark shows its note where it is, as Books does.
-    if (a.matches("a.fn") && matchMedia("(hover: none)").matches) return showNote(a);
+    if (a.matches("a.fn") && matchMedia("(hover: none)").matches) return showNote(a, true);
     followLink(a.getAttribute("href")!, a);
   };
 
@@ -4090,7 +4093,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     });
   };
 
-  const showNote = (mark: Element) => {
+  const showNote = (mark: Element, tapped = false) => {
+    // A long book still being drawn: its own note may not be there yet, and an earlier chapter's has the same number.
+    const note = noteFor(mark);
+    if (!docEl.current && !(note && mark.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING)) return void (tapped && (earlyLink.current = () => showNote(mark)));
     const text = noteText(mark);
     if (!text) return;
     const r = mark.getBoundingClientRect();
@@ -4962,7 +4968,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </WithMenu>
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
-      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => markPlace()} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its
@@ -4979,7 +4985,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       )}
       {PHONE && !closedBook && !find.open && (
         <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden || !!touchSel}>
-          {!asTranscript && <ReadingSections was={Number(load(`ore.pos.${p.id}`)) || 0} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => markPlace()} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+          {!asTranscript && <ReadingSections was={Number(load(`ore.pos.${p.id}`)) || 0} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
           {collected}
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
             <NotePencil size={16} aria-hidden="true" />Note
