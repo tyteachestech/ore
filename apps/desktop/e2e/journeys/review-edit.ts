@@ -716,7 +716,7 @@ journey("review end: calibration shows a bar for each tap with enough answers, t
     await cal.waitFor();
     const rows = await cal.locator(".review-calibration-row").evaluateAll((es) => es.map((e) => e.getAttribute("aria-label")));
     if (rows.join("|") !== "Guess: right 50%|Sure: right 90%") throw new Error(`rows: ${rows.join("|")}`);
-    if ((await cal.locator(".review-calibration-row").last().locator("i[data-on]").count()) !== 9) throw new Error("Sure's bar isn't 9 of 10");
+    if ((await cal.locator(".review-calibration-bar").last().evaluate((e) => e.style.getPropertyValue("--at"))) !== "0.9") throw new Error("Sure's bar isn't 9 of 10");
     await cal.locator(".review-calibration-row").first().hover();
     await page.getByText("Right 6 of 12 Explain answers in the last 12 weeks").waitFor();
   } finally {

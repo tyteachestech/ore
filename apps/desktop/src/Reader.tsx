@@ -58,7 +58,7 @@ import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinde
 import { change } from "./change";
 import { sourceActions } from "./list-actions";
 import { awayOf, onHisScroll, pull, third } from "./follow";
-import { draftKey, FIELDS, highlights, type Field } from "./highlights";
+import { draftKey, FIELDS, highlights, marksAfter, tintOf, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
 import { lineFor, readTo } from "../../../packages/core/src/text-map";
 import { headingFor, lookedUp } from "./heading-link";
@@ -1259,7 +1259,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const i = wordAtOffset(words, skeletonOffset(index, r.startContainer, r.startOffset));
       if (i < 0) return [];
       const mark = !PHONE && audio ? {
-        intent: marksOf(a).length > 1 ? "keep" as const : a.intent,
+        intent: tintOf(marksOf(a)),
         text: (a.point && markText(a, "keep")) || r.toString(),
       } : undefined;
       return [{ t: words.time[i]!, mark }];
@@ -1751,7 +1751,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (r) {
         // A card typed with nothing selected only marks where he was: a margin icon, no tint.
         // A highlight still being inked in has no tint yet: the ink is the tint.
-        if (!a.point && !inking.current.has(r)) by[marksOf(a).length > 1 ? "keep" : a.intent].push(r);
+        if (!a.point && !inking.current.has(r)) by[tintOf(marksOf(a))].push(r);
         painted.push({ a, r });
       }
     }
@@ -2806,8 +2806,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   function setIntentOf(id: string, intent: Intent, enabled = true) {
-    const was = annOf(id)?.intent, range = rangeOf(id), next = enabled ? intent : "keep";
-    if (was && range && was !== next) ink(range, next, was);
+    const a = annOf(id), range = rangeOf(id), next = enabled ? intent : "keep";
+    if (a && range) {
+      const was = tintOf(marksOf(a)), now = tintOf(marksAfter(a, intent, enabled));
+      if (was !== now) ink(range, now, was);
+    }
     const done = hl.setIntent(id, intent, enabled, (back) => {
       const key = typeKey.current;
       if (key && !key.undo) key.undo = back;

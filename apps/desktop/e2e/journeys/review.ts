@@ -870,10 +870,13 @@ journey("review: after an answer the mole is in his corner, waves at the session
   await page.getByRole("button", { name: "No idea" }).click();
   await mole.locator('svg[data-mood="wave"]').waitFor();
   // Easy has come in under the pointer that pressed No idea and has not moved: the line says when Again brings it back.
-  const next = () => page.locator(".timeline").getAttribute("aria-label");
-  await until("the line is Again's until he moves", async () => !!(await next())?.endsWith("if Again"));
+  const on = (name: string) => page.locator(".review-rate button[data-on]", { hasText: name }).waitFor();
+  await on("Again");
+  const day = () => page.locator(".day-label").textContent();
+  const again = await day();
   await page.getByRole("button", { name: "Easy", exact: true }).hover({ position: { x: 5, y: 5 } });
-  await until("the line is Easy's once he points at it", async () => !!(await next())?.endsWith("if Easy"));
+  await until("the line goes to Easy's day once he points at it", async () => (await day()) !== again);
+  await on("Easy");
   if (await page.locator(".review-tools").getByRole("button", { name: "Ask about this" }).count()) throw new Error("the chat icon is still under the ratings");
   await mole.click();
   for (const s of ["Why did I miss it?", "Explain it another way", "Try a similar one"]) await ask.getByRole("button", { name: s }).waitFor();

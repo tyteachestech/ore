@@ -144,7 +144,7 @@ journey("phone, worst case: at the largest text a highlight's kinds fit their bu
   if (await page.getByText("Source hidden while you answer").count()) throw new Error("Finish shows the Mac's “Source hidden while you answer”");
 }, "phone");
 
-journey("phone, worst case: Review's four ratings stand clear of their buttons at the largest text, and Keep going stands clear of Done", async (page) => {
+journey("phone, worst case: Review's four ratings stand clear of each other at the largest text, and Keep going stands clear of Done", async (page) => {
   await small(page);
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   const pick = page.locator(".review-pick");
@@ -156,14 +156,14 @@ journey("phone, worst case: Review's four ratings stand clear of their buttons a
   const rates = page.locator(".review-rate button");
   await rates.nth(3).waitFor();
   await page.waitForTimeout(500);
-  const edges = await rates.evaluateAll((all) => all.map((b) => {
+  const names = await rates.evaluateAll((all) => all.map((b) => {
     const r = document.createRange();
     r.selectNodeContents(b);
-    const [t, q] = [r.getBoundingClientRect(), b.getBoundingClientRect()];
-    return { name: b.textContent, clear: Math.round(Math.min(t.left - q.left, q.right - t.right)) };
+    const { left, right } = r.getBoundingClientRect();
+    return [Math.round(left), Math.round(right)] as const;
   }));
-  const tight = edges.filter((e) => e.clear < 6);
-  if (tight.length) throw new Error(`a rating's name touches its button: ${JSON.stringify(tight)}`);
+  const gaps = [names[0]![0], ...names.slice(1).map(([left], i) => left - names[i]![1]), await page.evaluate(() => innerWidth) - names.at(-1)![1]];
+  if (gaps.some((g) => g < 8)) throw new Error(`the ratings' names touch each other or the screen's edge: ${JSON.stringify(gaps)}`);
   await page.evaluate(() => document.documentElement.style.removeProperty("--type"));
   await tap(page, rates.filter({ hasText: "Good" }));
   const [more, done] = [page.locator(".review-end").getByRole("button", { name: "Keep going" }), page.locator(".review-end").getByRole("button", { name: "Done" })];

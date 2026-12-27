@@ -46,6 +46,8 @@ export type Answer = {
   gap?: number;
   /** Once the rating is in the log, before anything else: its moment, its draft dropped. */
   saved?: () => void;
+  /** The rating is still being seen to land (DayLine's `LAND_MS`): the next exercise waits for it, the save never does. */
+  landed?: Promise<void>;
 };
 
 /** What the screen gives its session. `S` is an exercise as he has it on screen, which Later keeps for ⌘Z (D192). */
@@ -629,7 +631,7 @@ export class ReviewSession<S> {
         ...(a.retried ? ["--retried"] : []),
         ...(this.session ? [opt("session", this.session.id)] : []),
       ];
-      await this.submit(args, rating, elapsed, a.gap ?? 0, undefined, a.late);
+      await this.submit(args, rating, elapsed, a.gap ?? 0, undefined, a.late, a.landed);
       saved = true;
       // Its sound, once it is saved: a rating that failed to save is silent.
       rated(rating);
@@ -713,7 +715,7 @@ export class ReviewSession<S> {
 
   /** Writes a rating and moves on. The first time (`again` absent) it goes on the app history, so
    *  ⌘Z takes it back and ⇧⌘Z gives it again: the same rating, answer and time. Throws if the write fails. */
-  private async submit(args: string[], rating: number, elapsed: number, gap: number, again?: Again, late?: Answer["late"]) {
+  private async submit(args: string[], rating: number, elapsed: number, gap: number, again?: Again, late?: Answer["late"], landed?: Promise<void>) {
     const { run } = this;
     const was = { queue: this.queue ?? [], done: this.done, activeMs: this.activeMs, off: new Set(this.off), won: this.wonLast, told: this.goalTold };
     // An Undo on the end screen whose reopen failed (F618): open the session again before the next rating. If
@@ -730,6 +732,7 @@ export class ReviewSession<S> {
     const writing = run<ReviewResult>("review", ...args);
     this.ratingWrite = writing;
     const r = await writing.finally(() => { if (this.ratingWrite === writing) this.ratingWrite = null; });
+    await landed;
     this.reviewed++;
     const id = args[0]!;
     // Answered: a miss's relearn pass is a new turn, not one he put off.

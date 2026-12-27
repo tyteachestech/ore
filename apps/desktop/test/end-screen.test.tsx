@@ -113,7 +113,7 @@ test("what became solid: a row for each skill, a new level first; a won-back gem
   const session = { id: "s", reviews: 4, kept: 4, rescued: 0, cut: ["ai", "ai", "writing"], grades: ["cut", "mended", "cut"], polished: ["ai"] };
   const rows = wonBy({ session, today: day(2), before: day(1) } as never);
   expect(rows.map((r) => [r.skill, r.level, r.gems.length])).toEqual([["writing", 2, 1], ["ai", undefined, 3]]);
-  expect(rows[1]!.gems).toEqual([{ seam: false, polished: false }, { seam: true, polished: false }, { seam: false, polished: true }]);
+  expect(rows[1]!.gems).toEqual([{ seam: false, polished: false }, { seam: true, polished: false }, { seam: false, polished: true, old: true }]);
   reduce = true;
   const s = await mount({ session, today: day(2), before: day(1) } as never);
   expect([...s.body.querySelectorAll(".end-won li")].map((li) => li.querySelector(".end-won-name")!.textContent)).toEqual(["Writing", "AI"]);
@@ -290,4 +290,14 @@ test("a level reached in an exercise's second skill is this session's too (F1273
   const session = { id: "s", reviews: 1, kept: 1, rescued: 0, cut: ["writing"], kept_skills: [{ skill: "writing", n: 1 }], other_skills: ["teaching"] } as never;
   expect(levelUps(session, now, before).map((k) => k.skill)).toEqual(["teaching"]);
   expect(levelUps(session, now, null)).toEqual([]);
+});
+
+test("a gem a remix polished was solid already, so only the new one is cut; skills past the third are named, not dropped", async () => {
+  jest.useFakeTimers();
+  const e = end(["ai", "writing", "a", "b"]) as unknown as { session: Record<string, unknown> };
+  e.session.polished = ["ai"];
+  const s = await mount(e as never);
+  // Four cut, one of them on a row not shown; the polished one stands finished from the start.
+  expect([s.q(".end-won-gems .gem"), s.q(".gem-cutting[data-cutting]")]).toEqual([4, 3]);
+  expect(text(s.body, ".end-won-more")).toBe("Also No skill");
 });

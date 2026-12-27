@@ -102,6 +102,20 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
 });
 
+// The rating lands on its day for a moment (DayLine): the exercise after it waits for that, what he rated never does.
+test("a rating is saved as it is pressed, in its session, while it is still seen to land; closing then loses nothing", async () => {
+  const t = await open();
+  let down!: () => void;
+  const rated = t.s.rate({ card: card("a"), rating: 3, answer: "", grade: null, inHead: false, noteSeen: true, landed: new Promise<void>((ok) => void (down = ok)) });
+  await tick();
+  expect(t.wrote("review a")[0]).toContain("--session=S1");
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  t.s.leave();
+  down();
+  await rated;
+  expect(t.wrote("review a")).toHaveLength(1);
+});
+
 // F2306: a rating pressed while the check is still out was logged with no grade, so AI agreement never saw it.
 test("a grade that lands after the rating is added to it, after Review closed too; one given again carries it", async () => {
   const t = await open();

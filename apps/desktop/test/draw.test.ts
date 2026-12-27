@@ -5,6 +5,7 @@ import { STROKES,
   addChild, addMap, addMatrix, align, bounds, centre, DEFAULT_STYLE, distribute, duplicate, edgePoint, fitLink, flowDir, fromScene, growMatrix, labelOf,
   layoutMatrix, merge3, minLabelWidth, sameDrawing, syncAll, tidy, absPoints as absPointsOf, nearestIn, nextCell, parseMap, remove, reorder, resize, rotate, route, byId, setLabel, shape, snapBox, toScene, topAt, move, type El, type Scene,
 } from "../src/draw/model";
+import { svgMarkup } from "../src/draw/export";
 import { onPage } from "../src/draw/render";
 
 const legacy = () => JSON.parse(readFileSync(join(import.meta.dir, "fixtures/excalidraw-0.18.excalidraw"), "utf8")) as Scene;
@@ -385,4 +386,14 @@ test("two windows on one shape: a resize here and a colour there are both kept, 
   expect(out[0]!.width).toBe(214);
   expect(out[0]!.strokeColor).toBe("#e03131");
   expect(merge3([a], [{ ...a, x: 5 }], [{ ...a, x: 9, y: 7 }])[0]).toMatchObject({ x: 5, y: 7 });
+});
+
+test("Copy as SVG writes plain colours, since other apps know neither the app's variables nor light-dark()", () => {
+  let els = [{ ...box(0, 0), backgroundColor: "#ffc9c9", fillStyle: "solid" } as El, box(300, 0)];
+  els = addChild(els, els[0]!, "right", DEFAULT_STYLE).els;
+  els = setLabel(els, els.find((e) => e.type === "arrow")!.id, "leads to", DEFAULT_STYLE);
+  expect(svgMarkup(els, {})).toContain("light-dark(");
+  const plain = svgMarkup(els, {}, { plain: true });
+  expect(plain).toContain("<rect");
+  expect(plain).not.toMatch(/light-dark\(|var\(/);
 });

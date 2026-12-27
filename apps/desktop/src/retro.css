@@ -49,12 +49,12 @@
   --field: rgba(20, 20, 30, 0.045);
   --scrim: rgba(24, 24, 27, 0.28);
   --text: #18181b; --text-read: #2b2b30; --muted: #5d5d66;
-  --faint: #66666f;
+  --faint: #61616a;
   --paper: #18181b; --ink: #ffffff;
   --on-hue: #ffffff;
   --accent: #18181b; --focus: rgba(24, 24, 27, 0.5); --halo: 0 0 0 3px rgba(24, 24, 27, 0.08);
   --key: #efeff2; --key-hover: #e6e6ea; --seg-on: #ffffff; --track: #e8e8ec;
-  --error: #c9362e;
+  --error: #bf312a;
   --c-gray: #73737c; --c-red: #d9453d; --c-orange: #dd6a1f; --c-yellow: #b98000; --c-green: #12915f; --c-teal: #0c8c98; --c-blue: #2a7de1; --c-purple: #7a5af0; --c-pink: #d6418a;
   --keep-solid: #b98000; --card-solid: #2a7de1; --question-solid: #7a5af0; --apply-solid: #12915f; --research-solid: #12915f;
   --word: 68%;
@@ -400,11 +400,11 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 .phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > ul { padding-top: 4px; }
 .phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > section > h2 { margin: 0 0 2px; }
 /* Skills: a collection's name heads its group and keeps its 44pt hold inside it; a skill row is Today's 52pt. */
-.phone .phone-skills > section { margin-top: 16px; }
+.phone .phone-skills > section { margin-top: 24px; }
 /* Its label sits as Today's and Sources' do; the hold's 44 pt reach up over the page between groups, never a row. */
 .phone .phone-skills > section > h2 { margin: 0 4px 2px; }
-.phone .phone-skills > section > h2[tabindex]::after { inset: -24px -8px -4px; }
-.phone .phone-skills > section button { min-height: 52px; }
+.phone .phone-skills > section > h2[tabindex]::after { inset: -24px -8px -2px; }
+.phone .phone-skills > section button { position: relative; min-height: 52px; } /* over the heading's letters: Arabic and Japanese ones reach below their line */
 .phone .phone-skills > :not(section) { width: calc(100% + 16px); margin: 12px -8px 0; } /* its icon stands at the groups' edge */
 .phone .phone-settings .settings-group > h2 { margin: 0 0 6px 14px; }
 .phone .phone-skill > .skill-page > .skill-card { padding: 4px 14px 12px; }

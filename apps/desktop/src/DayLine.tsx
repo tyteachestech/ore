@@ -23,8 +23,10 @@ export function dayName(iso: string, now = Date.now()): string {
 const log = (d: number) => Math.log1p(d);
 /** Where each of `days` (in order) stands on a line `width` wide that ends `end` days out, no two nearer than `gap`. */
 export function placeDays(days: readonly number[], end: number, width: number, gap = 0): number[] {
-  const room = Math.min(gap, width / Math.max(1, days.length - 1));
-  const xs = days.map((d) => (log(Math.min(d, end)) / log(Math.max(1, end))) * width);
+  // From the first of them, not from today: an exercise that comes back in a week at the soonest uses the whole line.
+  const from = log(Math.min(days[0]!, end)), all = log(Math.max(1, end)) - from, even = width / Math.max(1, days.length - 1);
+  const room = all ? Math.min(gap, even) : even;
+  const xs = days.map((d) => ((log(Math.min(d, end)) - from) / (all || 1)) * width);
   for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i]!, xs[i - 1]! + room);
   for (let i = xs.length - 1; i >= 0; i--) xs[i] = Math.min(xs[i]!, width - (xs.length - 1 - i) * room);
   return xs;
@@ -91,7 +93,7 @@ function useWidth(ref: React.RefObject<HTMLElement | null>, first: number) {
 export const RATINGS = ["Again", "Hard", "Good", "Easy"] as const;
 /** How long a rating is seen to land before the next exercise comes. */
 export const LAND_MS = 280;
-/** Room at each end for the first and last names. */
+/** Room at each end for the first and last names; iOS's larger text needs more. */
 const PAD = 20;
 /** The pointer holds to a rating's day this near it, and trails it further out. */
 const HOLD = 26;
@@ -101,12 +103,13 @@ const HOLD = 26;
  *  guard); together they cover the line, so a press anywhere takes the nearest. */
 export function RateLine({ next, at, landed, color, onAim, onPick, children }: { next: CardHistory["next"] | null; /** The rating the dot rests on, 1 to 4. */ at: number; landed?: number; color?: string; onAim: (rating: number | undefined) => void; onPick: (rating: number) => void; children: (place: (i: number) => CSSProperties) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null), label = useRef<HTMLSpanElement>(null);
-  const wide = useWidth(box, 480), W = wide - PAD * 2;
+  const type = Number(document.documentElement.style.getPropertyValue("--type")) || 1;
+  const wide = useWidth(box, 480), pad = Math.round(PAD + 40 * Math.max(0, type - 1)), W = wide - pad * 2;
   // One with no schedule to show (its history went away) keeps its four in an even row, with no days claimed.
   const days = next ? ([1, 2, 3, 4] as const).map((r) => daysTo(next[r])) : [0, 1, 2, 3];
   for (let i = 1; i < 4; i++) days[i] = Math.max(days[i]!, days[i - 1]!);
   const end = Math.max(1, days[3]!);
-  const xs = next ? placeDays(days, end, W, 68) : [0, 1, 2, 3].map((i) => (i * W) / 3);
+  const xs = next ? placeDays(days, end, W, 68 * Math.max(1, type)) : [0, 1, 2, 3].map((i) => (i * W) / 3);
   const ticks = next ? ticksOf(days, xs, end) : xs.map((x) => ({ x, key: true }));
   // What the loop below reads: where to, how lively the ticks are, and since when it has been landing.
   const to = useRef({ x: xs[at - 1]!, lift: 0, landed: 0, ticks });
@@ -126,7 +129,7 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
       dot()?.setAttribute("cy", String(BASE + 10 * (1 - (1 - down) ** 3)));
       dot()?.setAttribute("r", String(5 - 2 * down));
       raise(el, s.ticks, (tx) => near(tx - x, 34) * 13 * lift * (1 - down) + (wave > 0 && wave < 1 ? near(Math.abs(tx - x) - wave * 220, 26) * 9 * (1 - wave) : 0));
-      if (label.current) label.current.style.transform = `translateX(${Math.max(0, Math.min(wide - label.current.offsetWidth, x + PAD - label.current.offsetWidth / 2))}px)`;
+      if (label.current) label.current.style.transform = `translateX(${Math.max(0, Math.min(wide - label.current.offsetWidth, x + pad - label.current.offsetWidth / 2))}px)`;
     };
     const step = (t: number) => {
       const s = to.current, dt = Math.min(0.032, last ? (t - last) / 1000 : 0.016);
@@ -144,16 +147,18 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
     };
     draw(0);
     return () => cancelAnimationFrame(frame);
-  }, [wide]);
+  }, [wide, pad]);
   useEffect(() => {
-    if (landed) (to.current.landed = performance.now()), (hand.current = null), (to.current.x = xs[landed - 1]!);
+    // A rating that couldn't be saved lifts off again, to be given once more.
+    to.current.landed = landed ? performance.now() : 0;
+    if (landed) (hand.current = null), (to.current.x = xs[landed - 1]!);
     run.current();
   }, [at, landed, wide, next]);
 
   const nearest = (px: number) => xs.reduce((b, x, i) => (Math.abs(x - px) < Math.abs(xs[b]! - px) ? i : b), 0);
   const aim = (e: React.PointerEvent) => {
     if (landed || !box.current) return;
-    const px = Math.max(0, Math.min(W, e.clientX - box.current.getBoundingClientRect().left - PAD)), i = nearest(px), off = px - xs[i]!;
+    const px = Math.max(0, Math.min(W, e.clientX - box.current.getBoundingClientRect().left - pad)), i = nearest(px), off = px - xs[i]!;
     to.current.x = xs[i]! + Math.sign(off) * Math.max(0, Math.abs(off) - HOLD) * 0.55;
     to.current.lift = 1;
     onAim(i + 1);
@@ -186,7 +191,7 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
       onPointerUp={(e) => {
         const h = hand.current, b = box.current?.getBoundingClientRect();
         if (!h?.moved || !b) return void (hand.current = null);
-        const on = e.clientY > b.top - 40 && e.clientY < b.bottom + 40, i = nearest(e.clientX - b.left - PAD);
+        const on = e.clientY > b.top - 40 && e.clientY < b.bottom + 40, i = nearest(e.clientX - b.left - pad);
         rest();
         if (on) onPick(i + 1);
       }}
@@ -194,7 +199,7 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
       onPointerLeave={(e) => void (e.pointerType === "mouse" && rest())}
       onBlur={(e) => void (!e.currentTarget.contains(e.relatedTarget) && onAim(undefined))}
     >
-      <svg ref={svg} className="day-line" width={wide} height={56} viewBox={`${-PAD} 0 ${wide} 56`} aria-hidden="true">
+      <svg ref={svg} className="day-line" width={wide} height={56} viewBox={`${-pad} 0 ${wide} 56`} aria-hidden="true">
         <Ticks ticks={ticks} />
         <circle className="day-dot" cx={to.current.x} cy={BASE} r={5} />
       </svg>
@@ -204,8 +209,8 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
         </span>
       )}
       {children((i) => {
-        const left = i ? (xs[i - 1]! + xs[i]!) / 2 + PAD : 0, right = i < 3 ? (xs[i]! + xs[i + 1]!) / 2 + PAD : wide;
-        return { left, width: right - left, "--at": `${xs[i]! + PAD - left}px` } as CSSProperties;
+        const left = i ? (xs[i - 1]! + xs[i]!) / 2 + pad : 0, right = i < 3 ? (xs[i]! + xs[i + 1]!) / 2 + pad : wide;
+        return { left, width: right - left, "--at": `${xs[i]! + pad - left}px` } as CSSProperties;
       })}
     </div>
   );

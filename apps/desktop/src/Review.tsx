@@ -626,36 +626,29 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // A rating waits only for what the marks say now: when they change, it stops waiting.
   useEffect(() => setGuard(undefined), [suggested]);
 
-  // A rating is seen to land on its day before the next exercise takes its place. It is recorded as it lands, or at once
-  // when he presses anything, looks away or closes Review.
+  // The rating is seen to land on its day while it is saved: the save starts on the press, and only the next exercise
+  // waits out the landing, after a click or a tap. A key, or a press anywhere but the line (a second one there is a
+  // double click), ends it. A rating by keys waits for its save alone: he may already be typing the next answer.
   const [landed, setLanded] = useState<number>();
-  const landing = useRef<(() => void) | null>(null);
-  const land = (rating: number, record: () => void) => {
-    if (still()) return record();
-    const go = () => {
-      if (landing.current !== go) return;
-      landing.current = null;
-      clearTimeout(id);
-      record();
-      setLanded(undefined);
-    };
-    const id = setTimeout(go, LAND_MS);
-    landing.current = go;
+  const hurry = useRef<(() => void) | null>(null);
+  const land = (rating: number, keys: boolean) => {
     setLanded(rating);
+    if (keys || still()) return;
+    return new Promise<void>((done) => {
+      const id = setTimeout(done, LAND_MS);
+      hurry.current = () => (clearTimeout(id), done());
+    });
   };
   useEffect(() => {
     if (!landed) return;
-    // A second press on the line is a double click, not a hurry.
-    const now = (e: Event) => void (!(e.target instanceof Element && e.target.closest(".review-rate")) && landing.current?.());
+    const now = (e: Event) => void (!(e.target instanceof Element && e.target.closest(".review-rate")) && hurry.current?.());
     window.addEventListener("pointerdown", now, true);
-    window.addEventListener("pagehide", now);
-    document.addEventListener("visibilitychange", now);
-    return () => (window.removeEventListener("pointerdown", now, true), window.removeEventListener("pagehide", now), document.removeEventListener("visibilitychange", now));
+    window.addEventListener("keydown", now, true);
+    return () => (window.removeEventListener("pointerdown", now, true), window.removeEventListener("keydown", now, true));
   }, [landed]);
-  useEffect(() => () => landing.current?.(), []);
 
-  const rate = (rating: number) => {
-    if (!card || phase !== "checked" || s.busy || landing.current) return;
+  const rate = (rating: number, keys = false) => {
+    if (!card || phase !== "checked" || s.busy) return;
     // D237: his rating is the one recorded (D21), but Good or Easy over a miss, by his own marks, takes a second
     // press, so a slip of the finger can't turn a gem that should come loose into a cut one.
     // The second press is a decision, so one that lands within the first's double click doesn't count. With nothing
@@ -666,7 +659,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     }
     const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: s.longestGap });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
-    land(rating, () => void s.rate({
+    void s.rate({
       card, rating, conf, answer, grade: grade ?? read, late: card.kind === "prompt" && !marks ? checking.current?.then((g) => (checks.fits(g, card.rubric.length) ? g : null)) : null, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
       noteSeen: !moment,
       gap: rating > 1 ? daysSince(card.history, Date.now()) : 0,
@@ -677,7 +670,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         drafts.delete(card.id);
         checkedKept.delete(card.id);
       },
-    }));
+      landed: land(rating, keys),
+    }).finally(() => setLanded(undefined));
   };
 
   /** What he has on screen, for ⌘Z after a Later. An Explain answer still being checked comes back to check
@@ -821,10 +815,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   useImperativeHandle(leave, () => () => s.finish(false), [s]);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
-    if (landing.current) {
-      landing.current();
-      if (e.key !== "Escape" && !e.metaKey) return e.preventDefault();
-    }
     const was = lastKey.current;
     if (!e.repeat) lastKey.current = e.key;
     // WebKit can clear isComposing on the confirmation key; 229 still belongs to the IME.
@@ -929,10 +919,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (e.repeat || (e.key === was && Date.now() - shownAnswerAt.current < 300)) return;
     if (digit !== null) {
       e.preventDefault();
-      rate(digit);
+      rate(digit, true);
     } else if (plain && e.key === "Enter" && suggested && onSurface) {
       e.preventDefault();
-      rate(suggested);
+      rate(suggested, true);
     } else if (is(e, "edit-card")) {
       e.preventDefault();
       edit();
@@ -968,7 +958,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       <RateLine key={card.id} next={card.history?.next ?? null} at={landed ?? preview ?? suggested ?? 3} landed={landed} color={skillOf(entry.skills[0] ?? "").color} onAim={setPreview} onPick={rate}>
         {(place) => RATINGS.map((r, i) => (
           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
-            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-on={i + 1 === (landed ?? preview ?? suggested ?? 3) || undefined} data-armed={guard === i + 1 || undefined} disabled={busy} style={place(i)} onClick={() => rate(i + 1)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPreview(i + 1)}>
+            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-on={i + 1 === (landed ?? preview ?? suggested ?? 3) || undefined} data-armed={guard === i + 1 || undefined} disabled={busy} style={place(i)} onClick={(e) => rate(i + 1, !e.detail)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPreview(i + 1)}>
               <span>{r}</span>
             </button>
           </Hint>

@@ -20,9 +20,10 @@ describe("the days ahead on a line", () => {
     expect(name(400)).toMatch(/2027/);
   });
 
-  test("near days have more room than far ones, and the line runs from today to its end", () => {
+  test("near days have more room than far ones, and the line runs from the first of them to its end", () => {
     const [a, b, c, d] = placeDays([0, 3, 9, 30], 30, 600);
     expect([a, d]).toEqual([0, 600]);
+    expect([placeDays([7, 9, 14, 30], 30, 600)[0], ...placeDays([1, 1, 1, 1], 1, 600)]).toEqual([0, 0, 200, 400, 600]);
     expect(b! / 3).toBeGreaterThan((d! - c!) / 21);
   });
 

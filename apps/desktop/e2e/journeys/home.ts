@@ -107,22 +107,21 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
   }
 }, "webkit");
 
-journey("Home: today's minutes are the big number, and the goal ring stands unframed beside Start review (D417)", async (page) => {
+journey("Home: the ring, today's minutes and Start review stand on one line, the ring unframed (D417, D-new-quiet-look)", async (page) => {
   await page.locator(".home-goal .home-go").waitFor();
   const look = await page.evaluate(() => {
     const css = (sel: string) => getComputedStyle(document.querySelector(sel)!);
     const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
     const number = rect(".home-goal h1 .roll"), circle = rect(".home-goal .ring"), go = rect(".home-goal .home-go");
-    const gap = go.left - rect(".home-goal .goal-of").right;
+    const within = (r: DOMRect) => r.top >= circle.top && r.bottom <= circle.bottom;
     return {
       minutes: css(".home-goal h1 .roll").fontSize, unit: css(".home-goal .goal-of").fontSize, ring: css(".home-goal .ring").boxShadow,
-      centered: Math.abs(number.left + number.right - circle.left - circle.right) < 2,
-      beside: gap > 0 && gap <= 32 && go.top >= circle.top && go.bottom <= circle.bottom,
+      order: circle.right <= number.left && rect(".home-goal .goal-of").right < go.left, line: within(number) && within(go),
     };
   });
-  if (look.minutes !== "40px" || look.unit !== "15px") throw new Error(`goal number ${look.minutes}, unit ${look.unit}`);
+  if (look.minutes !== "24px" || look.unit !== "24px") throw new Error(`goal number ${look.minutes}, unit ${look.unit}`);
   if (look.ring !== "none") throw new Error(`goal ring framed: ${look.ring}`);
-  if (!look.centered || !look.beside) throw new Error(`Home's goal and button: ${JSON.stringify(look)}`);
+  if (!look.order || !look.line) throw new Error(`Home's goal and button: ${JSON.stringify(look)}`);
 });
 
 journey("Home: one column in the middle of the window, clear of the mole (D445)", async (page) => {

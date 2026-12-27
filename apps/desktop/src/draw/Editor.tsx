@@ -598,7 +598,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       (e) => notify(`Couldn't copy the PNG: ${(e as Error).message}. Try again, or copy it as SVG.`, "error"),
     );
   const exportSvg = () =>
-    void navigator.clipboard.writeText(svgMarkup(live.current.els, live.current.files)).then(
+    void navigator.clipboard.writeText(svgMarkup(live.current.els, live.current.files, { plain: true })).then(
       () => notify("Copied as SVG", "info"),
       () => notify("Couldn't reach the clipboard. Try again.", "error"),
     );

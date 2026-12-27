@@ -641,7 +641,8 @@ body:has(.pick-bar) .toasts, body:has(.pick-bar) .toast { bottom: 68px; }
    that stalled the scroll that brought the chip up (F961). */
 body .toasts[data-over-chip] { translate: 0 -42px; }
 body:has(.review:not([hidden]) .review-bar) .toasts { bottom: 78px; }
-body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: 108px; }
+body:has(.review:not([hidden]) .review-bar .review-rate) .toasts { bottom: 117px; }
+body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: 147px; }
 /* The tutor's field sits at the window's foot, where a toast and the pick bar land: with the tutor open they stand
    in the room left of it, never over what he is typing (F447). A floating tutor is 400px wide, 16px
    in from the right; a docked one is --tutor-w. The window is never under 720px, which leaves them 256px. */
@@ -1570,7 +1571,7 @@ body.resizing iframe { pointer-events: none; }
 .qa-actions button.primary { background: var(--question-solid); border-color: transparent; color: var(--on-hue); font-weight: 600; }
 .qa-actions button.primary:hover:not(:disabled) { background: var(--question-solid); filter: brightness(1.08); }
 .qa-actions button.primary:disabled { background: var(--bg-active); color: var(--faint); }
-.qa-actions kbd { background: transparent; color: inherit; opacity: 0.8; }
+.qa-actions kbd { background: transparent; color: inherit; }
 
 /* Note editor (D38): the source note and skill notes. Compact type in the panel, reading type in a skill note. */
 .note-editor { --note-size: 14px; position: relative; font-size: var(--note-size); line-height: 1.6; color: var(--text-read); user-select: text; -webkit-user-select: text; cursor: text; }
@@ -2104,6 +2105,8 @@ button.try-card:hover { background: var(--bg-hover); }
 .skill-col.side .question-quote:hover { background: none; }
 .skill-col.side .question:hover .question-actions, .skill-col.side .question:focus-within .question-actions { visibility: visible; }
 .skill-col.side .question-actions button { border-color: transparent; }
+/* With research or its answers open under it, the row's middle is over a result's Add: they stay by the question. */
+.skill-col.side .question:has(.found, .question-answers) .question-actions { top: 4px; translate: none; }
 .question-quote:hover { background: var(--bg-hover); }
 .question-quote .note { display: block; color: var(--text); margin-top: 2px; }
 .question-quote .note.passage { color: var(--muted); }
@@ -2463,6 +2466,7 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .home-progress h1 > span { display: flex; align-items: center; gap: 0.28em; }
 .home-goal .goal-of { white-space: nowrap; }
 .home-goal .goal-of::after { content: " today"; }
+.phone .home-goal .goal-of { white-space: normal; } /* at iOS's largest text "today" takes a second line */
 .home-plan { display: block; max-width: 100%; margin: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; color: var(--muted); font-size: 14px; text-align: left; border-radius: 4px; }
 button.home-plan:hover { color: var(--text); }
 .home-plan.empty { color: var(--faint); }
@@ -2840,6 +2844,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .end-won-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .end-won-level { flex: none; color: var(--skill, var(--text)); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .end-won-gems { flex: none; display: flex; align-items: center; gap: 4px; }
+.end-won .end-won-more { min-height: 0; margin-top: 4px; color: var(--muted); font-size: 13px; }
 .end-won-gems > span { display: grid; }
 .end-won-gems b { margin-left: 4px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 /* The mole and his one line, last. Their room is held from the start, so nothing moves when he comes. */
@@ -3110,7 +3115,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .danger-btn:hover:not(:disabled) { filter: brightness(1.08); }
 .danger-btn:focus-visible { outline-offset: 2px; }
 /* 0.8, not 0.6: at 11 px the key read 3.4:1 on either button (F1580). */
-.danger-btn kbd, .quiz-ghost.small kbd { background: transparent; color: inherit; box-shadow: none; opacity: 0.8; }
+.danger-btn kbd, .quiz-ghost.small kbd { background: transparent; color: inherit; box-shadow: none; }
 .foot-danger { margin-left: -6px; padding: 2px 6px; border-radius: 6px; color: var(--muted); }
 .foot-danger:hover { color: var(--error); background: var(--bg-hover); }
 
@@ -3519,10 +3524,12 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .looks-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .looks-pair > button { display: block; padding: 0; }
 .looks-pair > button > .looks-tile { width: 100%; }
-/* A light page on the phone takes the strip under the status bar and the Back bar with it, until he swipes to the note. */
+/* A page unlike the app on the phone takes the strip under the status bar and the Back bar with it, until he swipes to the note. */
 :root[data-page="light"].phone .phone-source:not(:has(.reader.noting)), :root[data-page="light"].phone .phone-source:not(:has(.reader.noting))::before { background: #ffffff; }
-/* The page under the web view (a rubber band past the top, behind the clock) is light too, or a dark strip shows above a light page (F405). */
+:root[data-page="dark"].phone .phone-source:not(:has(.reader.noting)), :root[data-page="dark"].phone .phone-source:not(:has(.reader.noting))::before { background: #131315; }
+/* The page under the web view (a rubber band past the top, behind the clock) is the page's too, or a dark strip shows above a light page (F405). */
 :root[data-page="light"].phone:has(.phone-source):not(:has(.reader.noting)), :root[data-page="light"].phone:has(.phone-source):not(:has(.reader.noting)) body { background: #ffffff; }
+:root[data-page="dark"].phone:has(.phone-source):not(:has(.reader.noting)), :root[data-page="dark"].phone:has(.phone-source):not(:has(.reader.noting)) body { background: #131315; }
 /* No dimming: the text above the sheet is what he judges each tap by. */
 .phone .overlay.looks-overlay { background: transparent; }
 .looks-size { display: grid; grid-template-columns: 1fr 1fr; height: 52px; border-radius: 12px; background: var(--bg-hover); overflow: hidden; }
@@ -3629,6 +3636,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .review-end .review-foot { flex-direction: column-reverse; align-self: stretch; gap: 12px; margin-top: auto; padding-top: 32px; }
 .phone .review-end .review-foot .pill-btn.quiz-go { width: 100%; height: 52px; justify-content: center; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
 .phone .review-end .review-foot .quiz-ghost { height: 44px; font-size: 15px; }
+.phone .review-memory { padding-top: 8px; } /* its line's 44 pt tap ends below Open in source's */
 .phone .review-card:not(:has(textarea)) > #review-sure, .phone .review-card > .review-memory { margin-top: auto; }
 /* The ratings bar on the iPhone (F887): it ends at the clear space over the home indicator, which the page then
    no longer keeps for itself, and a toast stands above it as on the Mac. */
@@ -3638,7 +3646,8 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 /* Before the answer the foot is the exercise's own (How sure, Hint, No idea, Check): a toast stands above all of it.
    On them, a tap on No idea hit the toast's Undo and took the last rating back (real-use round 13). */
 :root.phone body:has(.review:not([hidden]) .review-card > .review-foot) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 132px); }
-:root.phone body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 92px); }
+:root.phone body:has(.review:not([hidden]) .review-bar .review-rate) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 102px); }
+:root.phone body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 132px); }
 .phone .review-card > .review-passage, .phone .review-card > .review-part[data-part="answer"] { margin-bottom: 24px; }
 .phone .review-part + .quiz-kicker { margin-top: 0; }
 /* What the last answer won shows over the next exercise, so it stands clear above the buttons at the foot (F137). */
@@ -4212,10 +4221,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .ask-edit-btn { position: absolute; right: 100%; top: 50%; translate: 0 -50%; margin-right: 2px; opacity: 0; }
 .ask-me:hover .ask-edit-btn, .ask-edit-btn:focus-visible { opacity: 1; }
 .ask-edit-btn:hover { color: var(--text); background: var(--bg-hover); }
-/* A message waiting for the reply being written (D301): his bubble at 0.6, and when it goes. */
+/* A message waiting for the reply being written (D301): his bubble fainter, and when it goes. */
 .ask-queued { align-self: flex-end; max-width: 80%; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-/* Keep the waiting bubble at 0.6 (D301). Use full text colour so it stays readable (F1582). */
-.ask-queued .ask-me { max-width: 100%; color: var(--text); opacity: 0.6; }
+/* Keep the waiting bubble faint (D301), no less than reads on a light page. Use full text colour so it stays readable (F1582). */
+.ask-queued .ask-me { max-width: 100%; color: var(--text); opacity: 0.65; }
 .ask-queued .ask-me:hover, .ask-queued .ask-me:focus-within { opacity: 1; }
 .ask-queued-note { font-size: 12px; color: var(--faint); }
 .tutor .field.ask-edit { display: block; align-self: flex-end; width: 80%; border-radius: 14px 14px 4px 14px; }
@@ -4275,8 +4284,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .review .review-chat { bottom: 54px; height: min(600px, calc(100vh - 118px)); animation: card-in var(--t-3) var(--ease-out) both; }
 /* Over the ratings bar (D364), which is taller than the keys bar, and over its warning line when it has one. */
 .review:has(.review-bar) :is(.tutor-bubble, .review-chat) { bottom: 78px; }
-.review:has(.review-bar .review-guard) :is(.tutor-bubble, .review-chat) { bottom: 106px; }
+.review:has(.review-bar .review-rate) :is(.tutor-bubble, .review-chat) { bottom: 117px; }
+.review:has(.review-bar .review-guard) :is(.tutor-bubble, .review-chat) { bottom: 145px; }
 .review:has(.review-bar) .review-chat { height: min(600px, calc(100vh - 142px)); }
+.review:has(.review-bar .review-rate) .review-chat { height: min(600px, calc(100vh - 181px)); }
 .review-body { transition: padding-right var(--t-3) var(--ease-out); }
 /* In a window too narrow for the exercise to clear him, it ends to his left, as it starts right of the radio (D254). */
 :where(:root:not(.phone)) .review-body:not(.quick *) { padding-right: clamp(24px, calc(832px - 100vw), 76px); }

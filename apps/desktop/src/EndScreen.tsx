@@ -56,13 +56,13 @@ function useCount(from: number, to: number, ms: number): number {
   return n;
 }
 
-type Won = { skill: string; gems: { seam: boolean; polished: boolean }[]; level?: number };
+type Won = { skill: string; gems: { seam: boolean; polished: boolean; /** Solid before today: a remix passed polished it. */ old?: boolean }[]; level?: number };
 /** What the session made solid, a row for each skill: its gems, and its level where that is new. */
 export function wonBy({ session: s, today, before }: Pick<End, "session" | "today" | "before">): Won[] {
   const rows = new Map<string, Won>();
   const row = (skill: string) => rows.get(skill) ?? (rows.set(skill, { skill, gems: [] }), rows.get(skill)!);
   (s.cut ?? []).forEach((skill, i) => row(skill).gems.push({ seam: s.grades?.[i] === "mended", polished: s.grades?.[i] === "polished" }));
-  (s.polished ?? []).forEach((skill) => row(skill).gems.push({ seam: false, polished: true }));
+  (s.polished ?? []).forEach((skill) => row(skill).gems.push({ seam: false, polished: true, old: true }));
   for (const k of levelUps(s, today, before)) row(k.skill).level = k.level;
   return [...rows.values()].sort((a, b) => Number(!!b.level) - Number(!!a.level) || b.gems.length - a.gems.length);
 }
@@ -143,7 +143,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   // The order of it: the ring and its minutes, the days ahead, the gems one after another, then the mole's line.
   const [step, setStep] = useState<"start" | "ahead" | "said">(calm ? "said" : "start");
   const [cut, setCut] = useState(calm ? Infinity : 0);
-  const gems = Math.min(ROWS * GEMS, won.slice(0, ROWS).reduce((n, w) => n + Math.min(GEMS, w.gems.length), 0));
+  const gems = Math.min(ROWS * GEMS, won.slice(0, ROWS).reduce((n, w) => n + w.gems.slice(0, GEMS).filter((x) => !x.old).length, 0));
   // Each sound once: an effect can run again for the same moment (React's strict mode runs a mount's twice).
   const played = useRef(new Set<string>());
   const once = (key: string, play: () => void) => void (!played.current.has(key) && (played.current.add(key), play()));
@@ -199,10 +199,10 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
                 {w.gems.length > 0 && (
                   <span className="end-won-gems" role="img" aria-label={[solid && `${solid} cut`, polished && `${polished} polished`].filter(Boolean).join(", ")}>
                     {w.gems.slice(0, GEMS).map((x, i) => {
-                      const at = g++;
+                      const at = x.old ? 0 : g++;
                       return (
                         <Hint key={i} text={x.polished ? "Polished: you passed it as a remix" : x.seam ? "Won back: you missed it once and cut it again" : "Cut: you'd still recall it three weeks from now"}>
-                          <span><Cutting go={at < cut} still={calm} size={24} seam={x.seam} polished={x.polished} /></span>
+                          <span><Cutting go={at < cut} still={calm || x.old} size={24} seam={x.seam} polished={x.polished} /></span>
                         </Hint>
                       );
                     })}
@@ -212,6 +212,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
               </li>
             );
           })}
+          {won.length > ROWS && <li className="end-won-more">Also {won.slice(ROWS).map((w) => skill(w.skill)?.name ?? "No skill").join(", ")}</li>}
         </ul>
       )}
       {/* D243, D252: the mole says one line, the rarest true thing or his verdict. Its room is kept from the start, so
