@@ -1652,7 +1652,19 @@ function raisedText(doc: Document) {
     const power = kind === "sup" && /(?:^|[^\p{L}])\p{L}$|[\d)\]]$/u.test(before) && /[\p{L}\d]/u.test(t) && !/^(?:TM|SM|MD|\W*\[.*\]\W*)$/.test(t);
     // So is a variable's index with no lowered letter (x<sub>N</sub>), which read "xN".
     const index = kind === "sub" && /(?:^|[^\p{L}])\p{L}$/u.test(before) && /^[\p{L}\d]+$/u.test(t);
-    const mapped = raised(kind, t) ?? (power || index ? `${power ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : undefined);
+    const lowered = raised(kind, t);
+    // A word under a variable ("M" with "control") is a formula: as "M_(control)", or "SDcontrol", it isn't what the page shows.
+    const prev = el.previousSibling;
+    const named = kind === "sub" && !lowered && /^\p{L}[\p{L}\d]+$/u.test(t) && (index ? before.at(-1)! : prev && /^(?:em|i)$/i.test(prev.nodeName) ? /^\p{L}{2,4}$/u.exec(before)?.[0] : undefined);
+    // Its bold or italics would go from all they hold, and a heading or a link is its words.
+    const held = el.closest("em, i, strong, b, a, h1, h2, h3, h4, h5, h6, title");
+    if (named && (!held || (/^(?:em|i)$/i.test(held.tagName) && held.textContent!.trim() === named + t))) {
+      prev!.textContent = before.slice(0, -named.length);
+      if (!prev!.textContent && prev!.nodeType === 1) prev!.remove();
+      el.replaceWith(mathSpan(doc, `${named.length > 1 ? `\\mathit{${named}}` : named}_{\\text{${t}}}`, false));
+      continue;
+    }
+    const mapped = lowered ?? (power || index ? `${power ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : undefined);
     if (mapped) el.replaceWith(doc.createTextNode(mapped));
   }
 }

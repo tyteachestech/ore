@@ -830,6 +830,14 @@ describe("import coverage: web pages", () => {
     expect((await htmlToDoc(page, "https://example.org/priors")).markdown).toContain("\\[Harbour Prior\\](http://example.org/wiki/Harbour_prior) would do, as snake\\_case\\_ says.");
   });
 
+  test("a word lowered under a variable is a formula, unless its bold, heading or link would go", async () => {
+    // A PLOS paper: "M_(control)" and "SDcontrol" stood beside "Mₜᵣₑₐₜₘₑₙₜ".
+    const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
+    const of = (name: string, under: string) => `<em>${name}</em><sub><em>${under}</em></sub>`;
+    const md = (await htmlToDoc(`<html><head><title>Speech</title></head><body><article><h1>Speech</h1>${words}<p>So (${of("M", "control")} = 3.52, ${of("SD", "control")} = .82; ${of("M", "treatment")} = 3.28), and <b>the rate V<sub>crit</sub> is bold</b>.</p>${words}</article></body></html>`, "https://example.org/speech")).markdown;
+    expect(md).toContain("So ($$M_{\\text{control}}$$ = 3.52, $$\\mathit{SD}_{\\text{control}}$$ = .82; *M*ₜᵣₑₐₜₘₑₙₜ = 3.28), and **the rate V\\_(crit) is bold**.");
+  });
+
   test("a letter in italics or bold stays in its word, and a lowered capital says it is one", async () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Units</title></head><body><article><h1>Units</h1>${words}<p>Adults need 900 <em>µ</em>g a day. <b>N</b>ote the sums <i>s</i><sub>1</sub>, <i>x</i><sub>1</sub>,..., <i>x</i><sub><i>N</i></sub> of N values.</p>${words}</article></body></html>`;
@@ -1447,12 +1455,12 @@ describe("import coverage: web pages", () => {
     expect(await kites(`<pre class="output"><code>      wind  pull\nMon      3     2\n</code></pre>`)).toContain("```\n      wind  pull\nMon      3     2\n```");
   });
 
-  test("a lesson's answer under a \"Show me the solution\" button says it is the solution, apart from the question's list", async () => {
+  test("a lesson's answer under a button that shows it says it is the solution, apart from the question's list", async () => {
     const b = await kites(`<ol><li>Which knot holds?</li></ol><div><button aria-controls="s1"><h4>Show me the solution</h4></button><div id="s1"><ol><li>A bowline does.</li></ol></div></div>`);
     expect(b).toContain("1. Which knot holds?\n\nSolution\n\n1. A bowline does.");
   });
 
-  test("a chapter whose authors stand under its title with no \"by\" takes them, and its date, from its own line on how to cite it", async () => {
+  test("a chapter whose authors stand under its title alone takes them, and its date, from its own line on how to cite it", async () => {
     const page = (cite: string) => htmlToDoc(`<title>Kites</title><article><h1>Kites</h1><p>Ada B Lind, Tom Ode, Maya Reed; on behalf of the Kite Group</p>${HAND}<p>${cite}</p>${HAND}</article>`, "https://a.com/kites");
     expect(await page("Cite this chapter as: Lind AB, Ode T, Reed M. Kites (last updated November 2026). In: Handbook of Air.")).toMatchObject({ author: "Ada B Lind et al.", published: "2026-11" });
     expect((await page("Cite this chapter with care.")).author).toBeUndefined();
@@ -1935,6 +1943,20 @@ describe("import coverage: files", () => {
     for (const real of ["Document design", "Microsoft Word 2019 Step by Step", "Untitled Goose Game: a postmortem"]) expect(cleanTitle(real)).toBe(real);
     expect(cleanTitle("1984", { numbers: true })).toBe("1984"); // a book's own title (EPUB)
     expect(cleanTitle(" Retrieval  practice ")).toBe("Retrieval practice");
+  });
+
+  test("Word: a list that starts some levels in has no empty bullets, and a dash and a login name no one", async () => {
+    // Harvard's coding manual for its food questionnaire: titled "-" by "tmassood".
+    const src = unzipSync(readFileSync(file("document1.docx")));
+    src["word/numbering.xml"] = strToU8(`<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="1">${[0, 1, 2, 3].map((n) => `<w:lvl w:ilvl="${n}"><w:numFmt w:val="bullet"/></w:lvl>`).join("")}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>`);
+    const item = (level: number, words: string) => `<w:p><w:pPr><w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>${words}</w:t></w:r></w:p>`;
+    const plain = `<w:p><w:r><w:t>If the participant left it blank:</w:t></w:r></w:p>`;
+    src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replace("<w:body>", `<w:body>${plain}${item(3, "code the first")}${item(3, "or use 999")}${plain}${item(0, "fill the bubble")}${item(2, "beside the question")}`));
+    src["docProps/core.xml"] = strToU8(strFromU8(src["docProps/core.xml"]!).replace("Document1", "-").replace("Ada Learner", "tmassood"));
+    const { title, author, body } = await docxToDoc(zipSync(src));
+    expect(body).toMatch(/blank:\n\n- +code the first\n- +or use 999\n\nIf the participant left it blank:\n\n- +fill the bubble\n +- +beside the question\n/);
+    expect(title).toBe("Retrieval practice");
+    expect(author).toBeUndefined();
   });
 
   test("Word: the line in the Title style names the source, not its first section's heading, and stands once", async () => {

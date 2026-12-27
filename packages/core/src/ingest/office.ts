@@ -38,8 +38,10 @@ export const xmlText = (s: string) =>
 export function coreProps(files: Record<string, Uint8Array>): { title?: string; author?: string } {
   const core = files["docProps/core.xml"] ? strFromU8(files["docProps/core.xml"]) : "";
   const tag = (t: string) => xmlText(core.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1] ?? "").trim() || undefined;
-  // A tool's or a template's default name is not the author, nor Word's "Document1" the title.
-  return { title: cleanTitle(tag("dc:title")), author: fileAuthor(tag("dc:creator")) };
+  // A tool's or a template's default name is not the author, nor the login of whoever made the file ("tmassood"), nor
+  // Word's "Document1" the title.
+  const author = fileAuthor(tag("dc:creator"));
+  return { title: cleanTitle(tag("dc:title")), author: author && !/^[a-z][a-z0-9._-]*$/.test(author) ? author : undefined };
 }
 
 export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
@@ -107,6 +109,12 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   const { document } = parseHTML(`<html><body>${value}</body></html>`);
   // A code block reads as one fenced block: its line breaks as lines, inside <code> as turndown fences it.
   for (const pre of document.querySelectorAll("pre")) pre.innerHTML = `<code>${pre.innerHTML.replace(/<br\s*\/?>/g, "\n")}</code>`;
+  // A list that starts some levels in stands in an empty item for each: a row of bullets with nothing beside them.
+  for (const li of Array.from(document.querySelectorAll("li")).reverse()) {
+    if (Array.from(li.childNodes).some((n) => !/^[UO]L$/.test(n.nodeName) && (n.textContent?.trim() || n.nodeType === 1))) continue;
+    if (li.previousElementSibling) li.previousElementSibling.append(...li.childNodes), li.remove();
+    else li.replaceWith(...Array.from(li.children).flatMap((list) => [...list.childNodes]));
+  }
   // The line in Word's Title style names the source: over the text it needs no second place in it.
   const meta = coreProps(files);
   const named = document.querySelector("p.title");
