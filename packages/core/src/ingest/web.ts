@@ -380,14 +380,13 @@ function numberedReferences(document: Document) {
 }
 
 /** A paper on PLOS: its page shows every figure once more above the abstract, its own list of downloads and address under
- *  each, and each reference's links to look it up; a figure stands as a thumbnail that links to its larger copy. (Not the
- *  largest: a photo there is over 10 MB, past what is saved. A table is a picture too, and a long one's larger copy is a
- *  strip 104 pixels wide: its largest.) */
+ *  each, and each reference's links to look it up; a figure stands as a thumbnail that links to a copy 600 pixels wide,
+ *  too small for a forest plot's words: its largest (`saveImages` takes the other where that is too big to keep). */
 function plos(document: Document) {
   for (const x of document.querySelectorAll("#figure-carousel-section, .figure-inline-download, .figure .caption_object, .references .reflinks, .references .find-nolinks")) x.remove();
   for (const a of document.querySelectorAll('.figure .img-box > a[href*="figure/image"]')) {
     const img = document.createElement("img");
-    img.setAttribute("src", a.getAttribute("href")!.replace(/size=medium(?=.*\.t\d+$)/, "size=large"));
+    img.setAttribute("src", a.getAttribute("href")!.replace("size=medium", "size=large"));
     img.setAttribute("alt", a.closest(".figure")!.querySelector(".figcaption > span")?.textContent?.trim().replace(/\.$/, "") ?? "");
     a.replaceWith(img);
   }
@@ -1060,10 +1059,67 @@ function paperListings(doc: Document) {
   }
 }
 
+/** Words that stand loose between a box's blocks, each run as a paragraph of its own. */
+function looseWords(el: Element) {
+  const BLOCKS = `summary, details, pre, table, ${LINKED}`;
+  let p: Element | undefined;
+  for (const n of Array.from(el.childNodes)) {
+    const block = n.nodeType === 1 && ((n as Element).matches(BLOCKS) || (n as Element).querySelector(BLOCKS));
+    if (block) p = undefined;
+    else if (p) p.append(n);
+    else if (n.textContent?.trim() || n.nodeType === 1) {
+      p = el.ownerDocument.createElement("p");
+      n.replaceWith(p);
+      p.append(n);
+    }
+  }
+}
+
+/** A list as old pages write one: its items inside links that name them, or with paragraph marks between, ran on in one line and
+ *  counted 1, 3; and a "list" with no item is only an indent. */
+function looseLists(doc: Document) {
+  for (const list of Array.from(doc.querySelectorAll("ol, ul"))) {
+    for (let odd; (odd = Array.from(list.children).find((c) => c.tagName !== "LI" && c.querySelector("li")?.closest("ol, ul") === list)); ) {
+      odd.querySelector("li")!.id ||= odd.id || odd.getAttribute("name") || "";
+      odd.replaceWith(...odd.childNodes);
+    }
+    for (const c of Array.from(list.children)) if (c.tagName === "P" && !c.textContent?.trim() && !c.children.length) c.remove();
+    if (list.querySelector("li") || !list.textContent?.trim()) continue;
+    const box = doc.createElement("div");
+    box.append(...list.childNodes);
+    looseWords(box);
+    list.replaceWith(...box.childNodes);
+  }
+}
+
+/** A page laid out in one table (NIST's statistics handbook), its headings a column of words beside the text: each row's
+ *  words as they stand, those beside the text a heading over it. */
+function pageTable(doc: Document) {
+  for (const table of Array.from(doc.querySelectorAll("table"))) {
+    if (!table.querySelector("h1, h2")) continue;
+    const rows = Array.from(table.querySelectorAll("tr")).filter((r) => r.closest("table") === table).map((tr) => Array.from(tr.children).filter((c) => c.textContent?.trim() || c.querySelector("img")));
+    const beside = (cells: Element[]) => cells.length === 2 && cells[0]!.textContent!.trim().length < 90 && !cells[0]!.querySelector(LINKED) && /^(?:I|B|EM|STRONG)$/.test(cells[0]!.firstElementChild?.tagName ?? "");
+    // Beside whole paragraphs, not a table of names and values.
+    if (rows.filter((r) => beside(r) && r[1]!.textContent!.trim().length > 200).length < 2) continue;
+    const main = doc.createElement("article");
+    const heading = (tag: string, words: string) => Object.assign(doc.createElement(tag), { textContent: words.replace(/\s+/g, " ").trim() });
+    for (const cells of rows) for (const [i, cell] of cells.entries()) {
+      if (!i && beside(cells)) {
+        main.append(heading("h3", cell.textContent!));
+        continue;
+      }
+      // The page's own heading, its number in a cell beside it.
+      for (const t of cell.querySelectorAll("table")) if (Array.from(t.querySelectorAll("td")).every((c) => c.querySelector("h1, h2"))) t.replaceWith(heading("h2", t.textContent!));
+      looseWords(cell);
+      main.append(...cell.childNodes);
+    }
+    table.replaceWith(main);
+  }
+}
+
 /** A fold-out box's words shown as they are on the page once open: blocks of their own, or a formula that ends one ran
  *  into the next one's first words and turned every formula after it inside out. Its "Show Solution" was a button. */
 function foldOuts(doc: Document) {
-  const BLOCKS = `summary, details, pre, table, ${LINKED}`;
   const SHOW = /^(?:show|hide|view|reveal)(?:\s+me)?(?:\s+the)?\s+((?:all\s+)?(?:solutions?|answers?|hints?|discussion))$/i;
   for (const b of Array.from(doc.querySelectorAll("summary, summary *, button, [role=button]"))) {
     const label = SHOW.exec((b.textContent ?? "").replace(/\s+/g, " ").trim())?.[1];
@@ -1083,17 +1139,7 @@ function foldOuts(doc: Document) {
   }
   // Paragraphs in place of the box: the extractor takes a short block ("Can I share one? Yes.") for the site's own.
   for (const el of Array.from(doc.querySelectorAll("summary, details"))) {
-    let p: Element | undefined;
-    for (const n of Array.from(el.childNodes)) {
-      const block = n.nodeType === 1 && ((n as Element).matches(BLOCKS) || (n as Element).querySelector(BLOCKS));
-      if (block) p = undefined;
-      else if (p) p.append(n);
-      else if (n.textContent?.trim() || n.nodeType === 1) {
-        p = doc.createElement("p");
-        n.replaceWith(p);
-        p.append(n);
-      }
-    }
+    looseWords(el);
     // Where a link to the box lands.
     if (el.id && el.firstElementChild) el.firstElementChild.id ||= el.id;
     el.replaceWith(...el.childNodes);
@@ -1690,7 +1736,9 @@ export async function htmlToDoc(html: string, url: string, min = 200): Promise<W
   // letters: held as a private-use letter through it, then put back (Codex sweep 4).
   // Ruby flattened first, as in a Markdown file: Defuddle spaced its reading off, 東京 （ とうきょう ）.
   // `<image src>` is an `<img>` to every browser (a post of 37 drawings came in with none).
-  html = flattenRuby(whole(html)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
+  // An attribute's name is read in any case by a browser, and only in small letters by the parser: a page from the nineties
+  // (`<IMG SRC=…>`, `<A HREF=…>`) came in with no picture and no link.
+  html = flattenRuby(whole(html)).replace(/<[a-z][\w-]*\s(?:"[^"<]*"|'[^'<]*'|[^"'<>])*>/gi, (tag) => (/\s[A-Z][A-Za-z-]*\s*=/.test(tag) ? tag.replace(/"[^"]*"|'[^']*'|(?<=\s)[A-Z][A-Za-z-]*(?=\s*=)/g, (m) => (/^["']/.test(m) ? m : m.toLowerCase())) : tag)).replace(/<image(?=\s[^>]*\bsrc=)/gi, "<img");
   const d = await readHtml(html.replaceAll(ZWJ, HELD_ZWJ), url, min);
   const back = (t: string | undefined) => t?.replaceAll(HELD_ZWJ, ZWJ);
   return { ...d, title: back(d.title)!, author: back(d.author), markdown: frameLinks(back(d.markdown)!) };
@@ -2096,6 +2144,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const before = x.previousElementSibling!;
       if (before === x.previousSibling && before.textContent && x.textContent) before.append(...x.childNodes), x.remove();
     }
+    looseLists(document as unknown as Document);
+    pageTable(document as unknown as Document);
     joinHeads(document as unknown as Document);
     flatTables(document as unknown as Document);
     plainNotes(document as unknown as Document);

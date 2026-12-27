@@ -838,6 +838,24 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("So ($$M_{\\text{control}}$$ = 3.52, $$\\mathit{SD}_{\\text{control}}$$ = .82; *M*ₜᵣₑₐₜₘₑₙₜ = 3.28), and **the rate V\\_(crit) is bold**.");
   });
 
+  test("a page from the nineties keeps its pictures, links, side headings and lists, whatever its tags look like", async () => {
+    // NIST's statistics handbook: one table, headings in a column beside the text, list items inside the links that name them.
+    const said = "Different numerical summaries give different weight to the middle and to the tails, and the choice between them is often driven by which of the two matters more to the reader of the data.";
+    const row = (head: string, text: string) => `<TR><TD WIDTH=15% VALIGN=top><I>${head}</I></TD><TD WIDTH=85%>${text}</TD></TR>`;
+    const page = `<HTML><HEAD><TITLE>1.3.5.6. Measures of Scale</TITLE></HEAD><BODY BGCOLOR="FFFFCC"><TABLE CELLSPACING=20 WIDTH=540>
+      <TR><TD COLSPAN=2><TABLE><TR><TD><H2>1.3.5.6.</H2></TD><TD><H2>Measures of Scale</H2></TD></TR></TABLE></TD></TR>
+      ${row("Scale or Spread", `${said} <P> The <A HREF="histogra.htm">histogram</A> shows both. <P> ${said}`)}
+      ${row("Definitions", `There are several measures: <OL> <P> <A NAME="VAR"><LI>variance - the mean squared distance</A> <P> <A NAME="SD"><LI>standard deviation - its square root</A> <P> <LI>range - the largest less the smallest </OL> ${said}`)}
+      ${row("Why Different Measures?", `This plot shows four. <P> <IMG SRC="gif/scale.gif" ALT="four histograms"> <P> ${said} <UL> An indent with no item in it. </UL>`)}
+      </TABLE></BODY></HTML>`;
+    const md = (await htmlToDoc(page, "https://www.itl.nist.gov/div898/handbook/eda/section3/eda356.htm")).markdown;
+    expect(md.match(/^#+ .*/gm)).toEqual(["### Scale or Spread", "### Definitions", "### Why Different Measures?"]);
+    expect(md).toContain("The [histogram](https://www.itl.nist.gov/div898/handbook/eda/section3/histogra.htm) shows both.");
+    expect(md).toContain("1. variance - the mean squared distance\n2. standard deviation - its square root\n3. range - the largest less the smallest\n");
+    expect(md).toContain("![four histograms](https://www.itl.nist.gov/div898/handbook/eda/section3/gif/scale.gif)");
+    expect(md).toContain("\n\nAn indent with no item in it.");
+  });
+
   test("a letter in italics or bold stays in its word, and a lowered capital says it is one", async () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Units</title></head><body><article><h1>Units</h1>${words}<p>Adults need 900 <em>µ</em>g a day. <b>N</b>ote the sums <i>s</i><sub>1</sub>, <i>x</i><sub>1</sub>,..., <i>x</i><sub><i>N</i></sub> of N values.</p>${words}</article></body></html>`;
@@ -953,11 +971,19 @@ describe("import coverage: web pages", () => {
 
 [^4]: Quill T (2014) Counting outdoors. Journal of Small Flights 17: 5–9.
 `);
-    expect([...md.match(/!\[[^\]]*\]\([^)]*\)/g)!]).toEqual(["Figure 1", "Figure 2", "Table 1"].map((n) => `![${n}](https://journals.plos.org/plosone/article/figure/image?size=${n[0] === "T" ? "large" : "medium"}&id=10.1371/journal.pone.0000001.${n[0]!.toLowerCase().replace("f", "g")}00${n.at(-1)})`));
+    expect([...md.match(/!\[[^\]]*\]\([^)]*\)/g)!]).toEqual(["Figure 1", "Figure 2", "Table 1"].map((n) => `![${n}](https://journals.plos.org/plosone/article/figure/image?size=large&id=10.1371/journal.pone.0000001.${n[0]!.toLowerCase().replace("f", "g")}00${n.at(-1)})`));
     expect(md).toContain("\n### Counts by hour (Table 1).\n");
     expect(md).not.toMatch(/Download|larger image|View Article|thumbnail/);
     expect(md).toContain("([Fig. 1](#figure-1-landings-on-each-flower)), and those kept in the shade did so later ([Fig. 2](#figure-2-landings-in-the-shade))");
     expect(md).toContain("\n\nFigure 1. Landings on each flower.\n\nThe bars show");
+  });
+
+  test("a PLOS picture too big to keep at full size is saved as its page shows it", async () => {
+    const url = "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0000001";
+    const at = (size: string, name: string) => `https://journals.plos.org/plosone/article/figure/image?size=${size}&id=10.1371/journal.pone.0000001.${name}`;
+    const png = readFileSync(file("screenshot.png"));
+    serve({ [url]: { body: web("plos-paper.html"), type: HTML }, [at("large", "g001")]: { body: new Uint8Array(6 * 1024 * 1024), type: "image/png", headers: { "content-length": String(6 * 1024 * 1024) } }, [at("medium", "g001")]: { body: png, type: "image/png" } });
+    expect(images((await addSource(await tempLibrary(), url)).body).map((i) => i.alt)).toEqual(["Figure 1"]);
   });
 
   test("a PubMed Central paper keeps its figures' and tables' numbers, links that land on them, its month, and its own citation numbers", async () => {

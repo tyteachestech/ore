@@ -63,7 +63,13 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
       total += data.length;
       return void saved.set(url, { name: assetName(data, ext), data });
     }
-    const res = await fetch(url, { headers: opts.referer ? { referer: opts.referer } : {}, signal: AbortSignal.timeout(15000) }).catch(() => null);
+    const get = (from: string) => fetch(from, { headers: opts.referer ? { referer: opts.referer } : {}, signal: AbortSignal.timeout(15000) }).catch(() => null);
+    let res = await get(url);
+    // PLOS's largest copy of a photo can be too big to keep: the one its page shows, then.
+    if (/\/figure\/image\?.*size=large/.test(url) && Number(res?.headers.get("content-length") ?? 0) > MAX_IMAGE) {
+      void res?.body?.cancel().catch(() => {});
+      res = await get(url.replace("size=large", "size=medium"));
+    }
     if (res?.status === 429) {
       const named = parseInt(res.headers.get("retry-after") ?? "", 10);
       busy.set(host, Number.isNaN(named) ? MOMENT : named);
