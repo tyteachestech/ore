@@ -3488,6 +3488,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const hit = hitTest(ranges.current, e.clientX, e.clientY);
       if (hit && withinHighlight(hit)) e.preventDefault();
     }
+    // WebKit starts no selection from a link, draggable or not (`canStartSelection`): for the moment it decides, the
+    // link is plain text. It is a link again right after, or by the release if that is sooner, so a click follows it.
+    const link = !PHONE && e.button === 0 && docEl.current?.contains(e.target as Node) && (e.target as Element).closest("a[href]");
+    if (link) {
+      const href = link.getAttribute("href")!;
+      link.removeAttribute("href");
+      const back = () => link.setAttribute("href", href);
+      setTimeout(back);
+      addEventListener("pointerup", back, { capture: true, once: true });
+    }
     // A click that is not the third of a triple: the double click's sentence is kept now, quietly (no popup,
     // and the selection this click starts is left alone).
     const word = wordWait.current;
