@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { ownClock, withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import { ownClock, withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, journey, openSource, ore, oreCalls, ratingLanded, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -290,6 +290,7 @@ journey("Review: Done after the last due exercise leaves focus on a control Home
       await reveal(page);
       await page.getByRole("button", { name: "Good", exact: true }).click();
       await until("the next exercise or the end", async () => app.rated.length === n + 1);
+      await ratingLanded(page);
       await page.waitForTimeout(150);
       // On a slow run neither is drawn yet 150 ms after a rating, and the loop took that gap for the end (F401).
       await until("the next exercise or the end screen is drawn", async () => (await page.locator(".review-q, .review-end").count()) > 0);

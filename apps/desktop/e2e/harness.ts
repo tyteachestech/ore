@@ -793,8 +793,12 @@ export async function showAnswer(page: Page) {
   return (await isFact(page)) ? typeFact(page) : page.getByRole("button", { name: "No idea" }).click();
 }
 
+/** A rating is saved on its press and seen to land: until it has, the exercise on screen is still the one just rated. */
+export const ratingLanded = (page: Page) => page.locator(".review-rate[aria-busy]").waitFor({ state: "detached" });
+
 /** Shows the answer of the exercise on screen: No idea on an Explain one, its own answer typed on a Fact one. */
 export async function reveal(page: Page) {
+  await ratingLanded(page);
   // Brought back by ⌘Z as he answered it (his words and the check, F1020): it is revealed already.
   if (!(await page.getByLabel("Your answer").isVisible()) && (await page.getByRole("button", { name: "Good", exact: true }).isVisible()) && !(await page.getByRole("button", { name: "No idea" }).isVisible()) && !(await page.getByRole("radio", { name: "Think so" }).isVisible())) return;
   if (await isFact(page)) {

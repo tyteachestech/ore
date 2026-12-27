@@ -176,6 +176,7 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
     <div
       ref={box}
       className="review-rate"
+      aria-busy={landed ? true : undefined}
       role="group"
       aria-label="How well did you remember it?"
       data-color={color}

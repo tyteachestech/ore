@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { atRest, ownClock, showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit } from "../harness";
+import { atRest, ownClock, showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, ratingLanded, reveal, startReview, until, openQuiz, emit } from "../harness";
 
 /** The library's review log as it is on disk, every device's file: what Later must leave as it was. */
 const reviewLog = () => {
@@ -351,7 +351,9 @@ journey("review: the quick quiz during a review keeps its own session; the card 
   const q = page.locator(".review-q");
   await reveal(page);
   await page.getByRole("button", { name: "Good", exact: true }).click();
-  await until("the next card shows", async () => main.rated.length === 1 && (await q.count()) > 0);
+  await until("the rating is saved", async () => main.rated.length === 1);
+  await ratingLanded(page);
+  await q.waitFor();
   const quiz = await openQuiz();
   const inQuiz = oreCalls(quiz);
   try {
