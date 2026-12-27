@@ -3969,6 +3969,20 @@ describe("import coverage: EPUB", () => {
     expect(body).toMatch(new RegExp(`\\[\\^${c}\\]: From the quarry\\. See note .*A.* for the month\\.`));
   });
 
+  test("EPUB: Project Gutenberg's own heading over a chapter's notes goes with them, and a drawing typed in a table's cells keeps its places", () => {
+    // The Art of Public Speaking: "FOOTNOTES:" stood over nothing in 13 chapters, and a voice that steps down was a ruled table.
+    const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
+    const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
+    const row = (...cells: string[]) => `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March<a id="markA" href="#noteA">[A]</a>.</p>
+      <table>${row("How deep?", "", "")}${row("---------")}${row("(high)", "|", "")}${row("", "|", "A spade.")}${row("", "", "--------")}</table>
+      <div class="footnotes"><h3>FOOTNOTES:</h3><div class="footnote"><p><a id="noteA" href="#markA">[A]</a> Or in a dry February.</p></div></div><p>`));
+    const { body } = epubToDoc(zipSync(files));
+    expect(body).toMatch(/^\[\^\d+\]: Or in a dry February\.$/m);
+    expect(body).not.toContain("FOOTNOTES");
+    expect(body).toContain("```\nHow deep?\n---------\n(high)    |\n          | A spade.\n            --------\n```");
+  });
+
   // A second review of #963: with [B]'s link back at its end, the paragraph of the text became a footnote.
   test("EPUB: a note in a shared box is told by its link back to the text, wherever in it that stands, and a paragraph that opens with a link to another note stays in its own", () => {
     const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));

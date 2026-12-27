@@ -204,6 +204,16 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
     p.prepend(own, " ");
     note.remove();
   }
+  // A drawing typed in a table's cells ("|" beside "-------", a voice that steps down) keeps its places, as typed text:
+  // as a table its strokes stood between rules of their own.
+  for (const table of Array.from(document.querySelectorAll("table"))) {
+    const rows = Array.from(table.querySelectorAll("tr")).map((tr) => Array.from(tr.children).map((c) => (c.textContent ?? "").replace(/\s+/g, " ").trim()));
+    if (!rows.flat().includes("|") || !rows.flat().some((c) => /^-{5,}$/.test(c))) continue;
+    const width = (i: number) => Math.max(...rows.map((r) => r[i]?.length ?? 0));
+    const pre = document.createElement("pre");
+    pre.append(Object.assign(document.createElement("code"), { textContent: rows.map((r) => r.map((c, i) => c.padEnd(width(i))).join(" ").trimEnd()).join("\n") }));
+    table.replaceWith(pre);
+  }
   // A line break inside a heading is how the book set it, not a second line: Markdown would end the heading there
   // ("# THE" over "ELEMENTS OF STYLE", a heading of one word in the outline).
   for (const br of Array.from(document.querySelectorAll("h1 br, h2 br, h3 br, h4 br, h5 br, h6 br"))) br.replaceWith(document.createTextNode(" "));
@@ -230,7 +240,7 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
     notes.push(`[^${n}]: ${text}`);
   }
   // A notes section left with only its heading is not text to read.
-  for (const box of Array.from(document.querySelectorAll("section, aside, div, ol"))) if (/\b(?:doc-)?(?:foot|end|rear)notes\b/.test(kind(box)) && !box.querySelector("li, p, aside")) box.remove();
+  for (const box of Array.from(document.querySelectorAll("section, aside, div, ol"))) if ((/\b(?:doc-)?(?:foot|end|rear)notes\b/.test(kind(box)) || box.matches("div.footnotes")) && !box.querySelector("li, p, aside")) box.remove();
   // A page its notes were taken from, left with headings and labels ("Chapter 3") and no sentence, is not text to read.
   // Mostly notes, then: two taken for each line left, so a short page (a poem) that gave up one note stays.
   const taken = Number(document.body?.getAttribute(EMPTIED) ?? 0);
