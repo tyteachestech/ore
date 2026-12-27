@@ -5212,6 +5212,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           onMarked={p.onFinishRecorded}
           nextLesson={nextUp && { title: nextUp.title, open: () => (p.onChanged(), p.onOpenLesson(nextUp.id)) }}
           notify={p.notify}
+          notes={notes.text}
           flushNotes={notes.flush}
           onNotes={() => noteWritten(doc.id)}
           highlightsSaved={hl.allSaved}

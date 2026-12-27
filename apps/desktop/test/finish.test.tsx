@@ -5,7 +5,7 @@ import type { Reveal } from "../src/Finish";
 import type { Doc } from "../src/ore";
 
 /** Finish on screen over a source with these questions; `ore` answers its commands. */
-async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at: HTMLElement; reveals: Reveal[]; button: (text: string) => HTMLButtonElement; click: (text: string) => Promise<void> }) => Promise<void>, reached?: number) {
+async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at: HTMLElement; reveals: Reveal[]; button: (text: string) => HTMLButtonElement; click: (text: string) => Promise<void> }) => Promise<void>, reached?: number, notes?: string) {
   const w = new Window();
   w.document.write("<!doctype html><html><body></body></html>");
   const globals = [
@@ -34,7 +34,7 @@ async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at:
   const click = (text: string) => act(async () => { button(text).click(); });
   try {
     await act(async () => root.render(<HintProvider><Finish
-      doc={doc} reached={reached} blocked={false} setReveal={(r) => reveals.push(r)}
+      doc={doc} reached={reached} notes={notes} blocked={false} setReveal={(r) => reveals.push(r)}
       onCancel={() => {}} onDone={() => {}} flushNotes={async () => true} onNotes={() => {}}
       notify={(message) => { throw new Error(message); }}
     /></HintProvider>));
@@ -245,4 +245,14 @@ test("a question answered only past where he stopped is not marked against him",
     expect(reveals.at(-1)?.quotes).toEqual([]);
     expect(asked).not.toContain("check");
   }, 20);
+});
+
+test("the line he wrote on where he'd use a source, as in a finish on the iPhone, shows over the field on the next finish", async () => {
+  const doc = { id: "finish-used", title: "t-SNE", body: "Try several perplexities.", skills: [], prequestions: [] } as unknown as Doc;
+  const notes = "Mine.\n\n## Use and connections\n\nCustomer segments at work.\n\n## Dig, 2027-11-01\n\nMore.";
+  await finish(doc, () => ({ annotations: [] }), async ({ at, click }) => {
+    await click("Skip");
+    expect(at.textContent).toContain("You wrote: Customer segments at work.");
+    expect(at.textContent).not.toContain("More.");
+  }, undefined, notes);
 });
