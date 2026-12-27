@@ -1386,7 +1386,7 @@ describe("quiz check (D56)", () => {
     const [p1, p2] = findItem(lib, id).meta.prequestions!;
     expect(p1!.points!.map((k) => k.evidence.length)).toEqual([1, 0]);
     expect(p2!.points![0]!.evidence[0]!.exact).toBe("The benefit grows with delay.");
-    expect(p1!.points_ai?.prompt_version).toBe("key-points@1");
+    expect(p1!.points_ai?.prompt_version).toBe("key-points@2");
     expect(r.prequestions).toHaveLength(2);
     expect((await writeKeyPoints(lib, id)).skipped).toBeDefined();
     expect(calls()).toBe(2);
@@ -1428,12 +1428,29 @@ fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace("When does it pay off?", 
     expect(p2!.points).toBeUndefined();
   });
 
+  test("a key point its question doesn't ask for is no miss: the check leaves it out, unless he said it or nothing would be left", async () => {
+    const { lib, id } = await quizItem();
+    // The month rehearsal's maker, M27: "What should you do while they look at it?", answered in full.
+    const points = ["Keep quiet while they look", "Choose someone who doesn't know what the page is for"].map((text) => ({ text, evidence: [] }));
+    await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: [{ q: "What should you do while they look at it?", points, after: "say nothing" }] }));
+    const checked = async (reply: object) => {
+      await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: [{ ...m.prequestions![0]!, points, check: undefined }] }));
+      fakeClaude([reply]);
+      const r = await checkPrequestion(lib, id, 1);
+      return [r.points!.map((k) => k.text), r.check!.covered];
+    };
+    expect(await checked({ asked: [true, false], covered: [true, false] })).toEqual([[points[0]!.text], [true]]);
+    expect(await checked({ asked: [true, false], covered: [true, true] })).toEqual([points.map((k) => k.text), [true, true]]);
+    expect(await checked({ asked: [true, true], covered: [true, false] })).toEqual([points.map((k) => k.text), [true, false]]);
+    expect(await checked({ asked: [false, false], covered: [false, false] })).toEqual([points.map((k) => k.text), [false, false]]);
+  });
+
   test("check marks the answer, a new answer drops the check, and his flips are stored", async () => {
     const { lib, id } = await quizItem();
     await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: m.prequestions!.map((p) => ({ ...p, points: [{ text: "A", evidence: [] }, { text: "B", evidence: [] }] })) }));
     await expect(checkPrequestion(lib, id, 1)).rejects.toThrow(/record an answer first/);
     await setPrequestionAttempt(lib, id, 1, { after: "it strengthens memory", confidence: 3 });
-    fakeClaude([{ covered: [true] }, { covered: [true, false] }]);
+    fakeClaude([{ asked: [true], covered: [true] }, { asked: [true, true], covered: [true, false] }]);
     const r = await checkPrequestion(lib, id, 1);
     expect(r.check?.covered).toEqual([true, false]);
     expect(r.confidence).toBe(3);
@@ -1450,7 +1467,7 @@ fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace("When does it pay off?", 
     const { lib, id } = await quizItem();
     await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: m.prequestions!.map((p) => ({ ...p, points: [{ text: "A", evidence: [] }, { text: "B", evidence: [] }] })) }));
     await setPrequestionAttempt(lib, id, 1, { after: "it strengthens memory" });
-    fakeClaude([{ covered: [false, false] }, { covered: [false, false] }, { covered: [false, false] }]);
+    fakeClaude([...Array(3).fill({ asked: [true, true], covered: [false, false] })]);
     await checkPrequestion(lib, id, 1);
     // He flips both marks from another window while the second check is still out.
     writeFileSync(join(binDir, "while.js"), `require("child_process").execFileSync("bun", [${JSON.stringify(join(import.meta.dir, "../../cli/src/ore.ts"))}, "check", ${JSON.stringify(id)}, "1", "--covered", "1,1"], { env: { ...process.env, ORE_LIBRARY: ${JSON.stringify(lib.root)}, ORE_NO_ENRICH: "1" } });`);
@@ -1469,7 +1486,7 @@ fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace("When does it pay off?", 
     const { lib, id } = await quizItem();
     await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: m.prequestions!.map((p) => ({ ...p, points: [{ text: "A", evidence: [] }, { text: "B", evidence: [] }] })) }));
     await setPrequestionAttempt(lib, id, 1, { after: "it strengthens memory" });
-    fakeClaude([{ covered: [true, true] }]);
+    fakeClaude([{ asked: [true, true], covered: [true, true] }]);
     writeFileSync(join(binDir, "while.js"), `require("child_process").execFileSync("bun", [${JSON.stringify(join(import.meta.dir, "../../cli/src/ore.ts"))}, "prequestion", ${JSON.stringify(id)}, "1", "--after", "no idea"], { env: { ...process.env, ORE_LIBRARY: ${JSON.stringify(lib.root)}, ORE_NO_ENRICH: "1" } });`);
     try {
       await expect(checkPrequestion(lib, id, 1)).rejects.toThrow("the answer changed while checking");

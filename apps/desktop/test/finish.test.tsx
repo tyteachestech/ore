@@ -95,6 +95,19 @@ test("Finish links both key points to one shared passage (F905)", async () => {
 
 const question = (q: string) => ({ q, after: "Water moves up", points: [{ text: "Capillary action", evidence: [] }] });
 
+test("a key point the check left out goes from the screen with its mark", async () => {
+  const asked = { text: "Keep quiet", evidence: [] };
+  const q = { q: "What should you do while they look?", after: "say nothing", points: [asked, { text: "Choose a stranger", evidence: [] }] };
+  const doc = { id: "finish-unasked-point", title: "Feedback", body: "Keep quiet.", skills: [], prequestions: [q] } as unknown as Doc;
+  const ore = (args: string[]) => (args[0] === "check" ? { ...q, points: [asked], check: { covered: [true] } } : q);
+  await finish(doc, ore, async ({ at, click }) => {
+    await click("Skip to questions");
+    await click("Check");
+    expect(at.textContent).toContain("You got it");
+    expect(at.textContent).not.toContain("Choose a stranger");
+  });
+});
+
 test("No idea after Sure is never told he was sure (F2431)", async () => {
   const doc = { id: "finish-no-idea-sure", title: "Plants", body: "Water moves up.", skills: [], prequestions: [question("How does water climb?")] } as unknown as Doc;
   const ore = (args: string[]) => ({ ...question("How does water climb?"), after: "no idea", ...(args[0] === "check" && { check: { covered: [false] } }) });

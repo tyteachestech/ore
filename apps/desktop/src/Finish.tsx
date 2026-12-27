@@ -156,7 +156,8 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
     setCheckErrors(({ [i]: _, ...others }) => others);
     setChecking((s) => new Set(s).add(i));
     ore<Prequestion>("check", doc.id, String(i + 1)).then(
-      (p) => setQs((cur) => cur.map((x, j) => (j === i ? { ...x, check: p.check } : x))),
+      // The check can leave out a key point the question never asked for, so its points come with its marks.
+      (p) => setQs((cur) => cur.map((x, j) => (j === i ? { ...x, points: p.points, check: p.check } : x))),
       (e) => setCheckErrors((all) => ({ ...all, [i]: errorText(e) })),
     ).finally(() => setChecking((s) => (s.delete(i), new Set(s))));
   };
@@ -196,7 +197,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
     return [...byStart.values()];
   }, [order]);
   useEffect(() => {
-    if (!moved.current) setAt(0);
+    setAt((a) => (moved.current ? Math.min(a, Math.max(0, passages.length - 1)) : 0));
   }, [passages]);
   useEffect(() => {
     setReveal(isChecked || step > n ? { quotes: passages.map((p) => p.e), at: Math.min(at, Math.max(0, passages.length - 1)) } : null);
