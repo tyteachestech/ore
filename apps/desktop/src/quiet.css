@@ -1,0 +1,162 @@
+/* The quiet look (Tyler, 2026-12-27): neutral surfaces, one ink-coloured button, flat colour that only
+   means something, smooth shapes, space instead of boxes; light or dark for the whole app. Loaded last. */
+:root {
+  --bg: #131315; --bg-side: #0a0a0c; --bg-card: #131315; --bg-raised: #1a1a1d; --bg-hover: #1e1e22; --bg-active: #28282d;
+  --border: #2a2a2f; --hair: rgba(255, 255, 255, 0.08);
+  --text: #f3f3f5; --text-read: #dcdce0; --muted: #b0b0b8; --faint: #8f8f98;
+  --paper: #f3f3f5; --ink: #131315; --accent: #f3f3f5; --focus: rgba(243, 243, 245, 0.5); --halo: 0 0 0 3px rgba(243, 243, 245, 0.1);
+  --key: #222226; --key-hover: #2a2a2f; --key-lip: transparent; --bg-float: #222226; --float-hover: #2c2c31; --float-active: #35353b;
+  --float: 0 0 0 1px var(--hair), 0 12px 36px -8px rgba(0, 0, 0, 0.8), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --c-red: #f0655c; --c-orange: #f0873c; --c-yellow: #e5b030; --c-green: #2fb883; --c-teal: #2ab3bd; --c-blue: #4c9bf5; --c-purple: #9a80ff; --c-pink: #ec5fa2;
+  --keep-solid: var(--c-yellow); --card-solid: var(--c-blue); --question-solid: var(--c-purple); --apply-solid: var(--c-green); --research-solid: var(--c-green);
+  --keep: rgba(229, 176, 48, 0.32); --card: rgba(76, 155, 245, 0.32); --question: rgba(154, 128, 255, 0.32); --apply: rgba(47, 184, 131, 0.3);
+  --field: rgba(0, 0, 0, 0.22); --group-hover: #222226; --group-active: #2b2b30;
+  --dot: var(--font); --pixel: var(--font); --track: var(--bg-active); --tint: 11%; --radius: 10px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff; --bg-side: #f1f1f3; --bg-card: #ffffff; --bg-raised: #f6f6f8; --bg-hover: #f3f3f5; --bg-active: #e8e8ec;
+  --border: #e4e4e8; --hair: rgba(24, 24, 27, 0.08);
+  --text: #18181b; --text-read: #2b2b30; --muted: #5d5d66; --faint: #6f6f78;
+  --paper: #18181b; --ink: #ffffff; --accent: #18181b; --focus: rgba(24, 24, 27, 0.5); --halo: 0 0 0 3px rgba(24, 24, 27, 0.08);
+  --key: #efeff2; --key-hover: #e6e6ea; --bg-float: #ffffff; --float-hover: #f3f3f5; --float-active: #e8e8ec;
+  --float: 0 0 0 1px rgba(24, 24, 27, 0.07), 0 8px 28px -8px rgba(24, 24, 27, 0.2), 0 2px 6px rgba(24, 24, 27, 0.06);
+  --error: #c9362e;
+  --c-gray: #73737c; --c-red: #d9453d; --c-orange: #dd6a1f; --c-yellow: #c98a00; --c-green: #12915f; --c-teal: #0c8c98; --c-blue: #2a7de1; --c-purple: #7a5af0; --c-pink: #d6418a;
+  --keep: rgba(236, 178, 20, 0.3); --card: rgba(42, 125, 225, 0.2); --question: rgba(122, 90, 240, 0.2); --apply: rgba(18, 145, 95, 0.2);
+  --field: #f6f6f8; --group-hover: #ededf0; --group-active: #e4e4e8; --tint: 5%;
+}
+/* The reading page is the app's own page. */
+:root[data-theme="light"][data-page="light"] :is(.reader-pane, .settings-sample, .phone-source:not(:has(.reader.noting)) > .phone-bar) {
+  --bg: #ffffff; --bg-card: #ffffff; --bg-raised: #f6f6f8; --bg-hover: #f3f3f5; --bg-active: #e8e8ec; --border: #e4e4e8;
+  --text: #18181b; --text-read: #2b2b30; --muted: #5d5d66; --faint: #6f6f78; --accent: #18181b;
+  --keep: rgba(236, 178, 20, 0.3); --card: rgba(42, 125, 225, 0.2); --question: rgba(122, 90, 240, 0.2); --apply: rgba(18, 145, 95, 0.2);
+  --keep-solid: #c98a00; --card-solid: #2a7de1; --question-solid: #7a5af0; --apply-solid: #12915f;
+  --bg-float: #ffffff; --focus: rgba(24, 24, 27, 0.5); --halo: 0 0 0 3px rgba(24, 24, 27, 0.08); --field: #f6f6f8;
+  --key: #efeff2; --key-hover: #e6e6ea; --key-lip: transparent; --float-hover: #f3f3f5; --float-active: #e8e8ec;
+}
+/* Light or dark, the Reader's tools stand on the window and its page is one card (on master a light page took them in). */
+:root[data-theme="light"][data-page="light"]:not(.phone) .main > .reader > .reader-pane { border-radius: 12px; }
+:root[data-theme="light"][data-page="light"]:not(.phone) .main > .reader > .reader-pane::before { display: none; }
+:root[data-theme="light"] ::selection { background: rgba(24, 24, 27, 0.13); }
+
+/* The window and its panel. */
+:root:not(.phone) .app > .main, :root:not(.phone) .main > .reader > :is(.reader-pane, .mynotes) { border-radius: 12px; }
+:root:not(.phone) { --raise: 0 0 0 1px var(--hair); }
+:root[data-frame]:not(.phone) { --bg-side: color-mix(in oklab, var(--frame) var(--tint), #0a0a0c); }
+:root[data-frame][data-theme="light"]:not(.phone) { --bg-side: color-mix(in oklab, var(--frame) var(--tint), #f1f1f3); }
+@media not (prefers-contrast: more) {
+  :root[data-theme="light"]:not(.phone) :is(.sidebar, .side-toggle, .panel-toggle, .nav-arrows, .tutor:not(.float), .reader-tools) { --bg-hover: rgba(24, 24, 27, 0.05); --bg-active: rgba(24, 24, 27, 0.08); }
+  :root[data-theme="light"][data-frame]:not(.phone) :is(.sidebar, .tutor) { --faint: #666670; }
+}
+:root[data-theme="light"] { --tile-on: #ffffff; }
+.side-cursor, .outline-cursor { display: none; }
+:root:not(.phone) .side-item:not(.side-tile) { border-radius: 8px; }
+:root:not(.phone) .side-item.on:not(.side-tile, .drop-on, .slot) { background: var(--bg); box-shadow: 0 0 0 1px var(--hair); }
+:root[data-theme="light"]:not(.phone) .sidebar.within .side-item.on:not(.side-tile, .drop-on, .slot, .side-lifted) { background: rgba(255, 255, 255, 0.7); }
+:root:not(.phone) .sidebar .side-places .side-tile.on:not(.drop-on) { box-shadow: 0 0 0 1px var(--hair); }
+.side-item .label { font-weight: 450; }
+
+/* One button carries the ink; the rest are a soft fill. All give a little when pressed. */
+.pill-btn, .home .pill-btn.home-go, .empty-start .pill-btn.home-go, .review-pick .pill-btn.home-go, .quiz .pill-btn.quiz-go, .review .pill-btn.quiz-go { border-radius: 10px; font-weight: 500; }
+:is(.pill-btn, .icon-btn, .icon-button, .settings-btn, .home-short, .review-rate button, .quiz-sure button) { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease, color 150ms ease, opacity 150ms ease; }
+:is(.pill-btn, .settings-btn, .home-short, .review-rate button, .quiz-sure button):active:not(:disabled) { transform: scale(0.97); }
+.quiz-sure button[aria-checked="true"], .pick-row[aria-checked="true"] .pick-box { box-shadow: none; }
+.pick-box { height: 22px; width: 22px; border-width: 1.5px; border-radius: 7px; box-shadow: none; margin-bottom: 0; }
+
+/* Rings, bars, numbers, gems, waits: smooth, one flat colour each. */
+.dot-ring { transform: rotate(-90deg); overflow: visible; }
+.dot-ring circle { fill: none; transform: none; opacity: 1; stroke: var(--track); stroke-linecap: round; transition: stroke-dashoffset 640ms cubic-bezier(0.23, 1, 0.32, 1); animation: none; }
+.dot-ring[data-step] circle { transition-duration: 120ms; }
+.dot-ring circle:is(.on, .soon) { fill: none; stroke: var(--ring); transform: none; }
+.dot-ring circle.soon { opacity: 0.32; }
+.dot-ring circle.over { stroke: color-mix(in oklab, var(--ring), var(--text) 45%); transform: none; animation: none; }
+.dot-ring circle[data-none] { visibility: hidden; }
+.dot-ring circle.on.fresh { fill: none; opacity: 1; }
+.dot-ring circle.on.old { stroke: color-mix(in oklab, var(--ring) 45%, var(--bg)); opacity: 1; }
+:root .home-goal .ring .dot-ring, :root .end-ring .ring .dot-ring { animation: none; filter: none; }
+.dot-bar { display: block; height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.dot-bar::before { content: ""; display: block; height: 100%; border-radius: 4px; background: var(--fill); transform: scaleX(var(--at)); transform-origin: 0 50%; transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1); }
+.dot-number { display: inline-block; font-family: var(--font); font-weight: 600; line-height: 0.74; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--text); }
+.gem[data-kind="rough"], .gem[data-kind="empty"] { opacity: 1; }
+.gem-hollow { fill: color-mix(in srgb, var(--gem) 14%, transparent); stroke: var(--gem); stroke-width: 1.7; }
+.gem[data-kind="empty"] .gem-hollow { fill: none; stroke-width: 1.4; opacity: 0.6; }
+.gem-seam { fill: none; stroke: var(--c-yellow); stroke-width: 1.7; }
+.gem-sparkle { fill: var(--text); }
+.waiting { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; animation: waiting 800ms linear infinite; }
+.waiting circle { opacity: 0.18; }
+@keyframes waiting { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .waiting { animation: none; } .dot-ring circle, .dot-bar::before { transition: none; } }
+:is(.home-solid, .hero-strength .home-solid, .near-goal, .strength-line, .row .count, .side-item .count, .gem-ring-lv, .review-kept b, .review-cut b) { font-family: var(--font); font-variant-numeric: tabular-nums; font-weight: 500; }
+
+/* Home: one column on the page, set apart by space. */
+:root:not(.phone) .main .list > div { padding: 0; }
+:root:not(.phone) .home { padding-top: 44px; }
+:root:not(.phone) :is(.home > section, .home-cols) { max-width: 640px; }
+:root:not(.phone) .home-today { padding: 0; }
+.home-progress { display: flex; align-items: center; gap: 16px; font: 550 22px/1.2 var(--font); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.home-progress .ring { width: 44px !important; height: 44px !important; min-width: 0; min-height: 0; flex: none; }
+.home-progress h1 { font: inherit; letter-spacing: inherit; }
+.home-progress h1 > span { gap: 0.28em; }
+.home-progress .roll { width: auto; }
+.home-goal .goal-of { font: inherit; color: inherit; }
+.home-goal .goal-of::after { content: " today"; }
+.home .pill-btn.home-go { height: 36px; padding: 0 16px; font-weight: 500; }
+.home-goal { gap: 22px 24px; }
+.home-goal-text { flex: 1 1 100%; justify-content: space-between; }
+.home-routine { width: 100%; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; }
+.home-routine .home-gear { grid-column: 3; grid-row: 1; margin-left: -8px; }
+.home-plan { font-size: 14px; }
+.home-week { gap: 4px; }
+.home-week::before { display: none; }
+.home-day i, .home-day.off i { width: 9px; height: 9px; background: var(--track); box-shadow: none; }
+.home-day { gap: 6px; width: 20px; font-weight: 500; }
+.home-day.short i { background: linear-gradient(90deg, var(--c-green) 50%, color-mix(in srgb, var(--c-green) 26%, var(--bg)) 50%); box-shadow: none; }
+.home-day.today:not(.met, .short) i { box-shadow: inset 0 0 0 1.5px var(--muted); background: none; }
+:root:not(.phone) .home-cols { margin-top: 44px; }
+:root:not(.phone) .home-cont { padding: 0; }
+:root:not(.phone) .home-skill-col { margin-top: 40px; column-gap: 40px; }
+:root:not(.phone) .home-skill-col > div { padding: 0; margin-bottom: 28px; }
+.home-h, .home-cont .home-h { font-weight: 500; color: var(--faint); margin-bottom: 4px; }
+:root:not(.phone) .home-read { margin: 0 -12px; padding: 0 12px; border-radius: 12px; }
+:root:not(.phone) .home-skill { margin: 0 -10px; padding: 0 10px; border-radius: 10px; }
+.home-read .title { font-size: 15px; letter-spacing: -0.01em; }
+.home-read .thumb-at { border-radius: 7px; overflow: hidden; }
+.home-read .thumb { border-radius: 7px; outline: 0; }
+/* All sources and lists: rows on the page. */
+.main .list > div { padding: 0; }
+.list-bar { border-bottom: 0; }
+
+/* Review: one question on an open page. */
+.review-q { font-size: 27px; line-height: 1.28; font-weight: 550; letter-spacing: -0.024em; text-wrap: balance; }
+.review-bar.answer-bar { background: none; }
+.review-card :is(.quiz-answer-line, .quiz-answer), .review-card .field { border-color: transparent; background: var(--field); border-radius: 12px; }
+.review-card :is(.quiz-answer-line, .quiz-answer, .field):focus { border-color: transparent; box-shadow: 0 0 0 1px var(--hair), 0 0 0 4px color-mix(in srgb, var(--text) 5%, transparent); }
+:root:not(.phone) .review-card .quiz-answer-line { padding-inline: 16px; }
+:where(:root:not(.phone)) .review:not(.quick *) .review-q { font-size: 28px; line-height: 1.26; }
+.review-rate button, .review-rate button:is(:active, :focus-visible):not(:disabled) { box-shadow: none; }
+.review-rate button { height: 46px; border-radius: 12px; font-weight: 500; }
+.review-rate button.suggested, .review-rate button.suggested:hover:not(:disabled) { background: var(--paper); color: var(--ink); box-shadow: none; }
+.review-rate button.suggested .rate-dot { background: var(--rate); }
+.review-rate button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.answer-row .quiz-sure { background: var(--bg-raised); border-radius: 12px; }
+.answer-row .quiz-sure button { border-radius: 8px; }
+.quiz-sure button, .quiz-sure button:active:not([aria-disabled="true"]) { box-shadow: none; }
+.head-tab, .head-tab.on { border-color: transparent; background: none; }
+.source-bar .head-tab.on .head-tab-name > * { font-weight: 550; }
+
+/* The iPhone: the same page, its groups set apart by space as Today's are on the Mac. */
+.phone .home { padding-inline: 20px; }
+.phone .home-goal-text { justify-content: flex-start; }
+.phone .home-goal-text > .home-go { flex: 1 1 100%; height: 48px; font-size: calc(16px * var(--type, 1)); border-radius: 14px; }
+.phone .home-cols { margin-top: 36px; }
+.phone .home-skill-col { margin-top: 28px; }
+.phone .home-skill-col > div + div { margin-top: 24px; }
+.phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul) { padding-inline: 4px; }
+.phone .phone-skills > section { padding: 0; }
+.phone .phone-skills > section > h2 { margin-inline: 4px; }
+.phone .strength-step::after { height: 1px !important; background: var(--track) !important; opacity: 1 !important; }
+/* With no picture to lie on, how far he is is a plain line under the icon. */
+.thumb-at:has(.thumb.none) .thumb-line { height: 2px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.thumb-at:has(.thumb.none) .thumb-line::before { background: none; }
+.thumb-at:has(.thumb.none) .thumb-line::after { background: var(--muted); }
