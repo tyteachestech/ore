@@ -361,7 +361,7 @@ img.thumb { filter: brightness(0.86); }
 .row.lesson .part { flex: none; width: 18px; margin-left: 20px; margin-right: -4px; text-align: right; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 .row.lesson .done-mark { flex: none; width: 8px; color: var(--faint); }
 .row.lesson.finished .title { color: var(--faint); }
-.pin-mark { flex: none; width: 13px; height: 13px; margin-left: 6px; color: var(--faint); }
+.pin-mark { flex: none; width: 16px; height: 16px; margin-left: 6px; color: var(--faint); }
 /* On hover and selected rows, metadata steps up to muted (faint on selected is under 4.5:1). */
 .row:is(:hover, .on, .sel) :is(.kind, .sub, .snip, .col, .by, .course-next, .part), .note-menu-row.on .sub { color: var(--muted); }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
