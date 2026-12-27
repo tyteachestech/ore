@@ -2,7 +2,7 @@ import { readerSource } from "./reader-source";
 import { sourceKeys, store as windowStore } from "./store";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
+import { AskIcon, Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
@@ -14,7 +14,6 @@ import { withImages } from "./md-images";
 import { FigureView } from "./phone/FigureView";
 import { Collected, CollectedPanel, COLLECTED_ROW, ICON, LABEL, MEANS, type Fit } from "./Collected";
 import { useQuestionDraft } from "./Questions";
-import { PixelQuestion } from "./PixelIcon";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
 import { SearchButton, SearchField } from "./HeadSearch";
@@ -5409,7 +5408,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                     setAt(i);
                   }}
                 >
-                  {done ? <Check className="preq-icon" size={16} weight="bold" aria-label="Answered" /> : <PixelQuestion className="preq-icon" size={12} aria-hidden="true" />}
+                  {done ? <Check className="preq-icon" size={16} weight="bold" aria-label="Answered" /> : <AskIcon className="preq-icon" size={12} aria-hidden="true" />}
                   <span className="preq-text"><ExerciseText text={q.q} inline /></span>
                   {done && at !== i && <span className="preq-said">{saved[i]}</span>}
                 </button>

@@ -103,7 +103,7 @@ if (isTauri()) {
 
 /** The share card files a link under a skill with one tap: it shows these, in the sidebar's order. */
 export const shareSkills = (skills: { id: string; name: string; icon?: string; color?: string }[]) =>
-  void (isTauri() && invoke("share_skills", { json: JSON.stringify(shareList(skills)) }).catch(() => false));
+  void (isTauri() && shareList(skills).then((list) => invoke("share_skills", { json: JSON.stringify(list) })).catch(() => false));
 
 /** The inbox item the share card's Open asked to see (lib.rs `share_open`), once. */
 export const shareOpen = () => (isTauri() ? invoke<string | null>("share_open").catch(() => null) : Promise.resolve(null));

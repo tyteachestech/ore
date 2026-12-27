@@ -32,28 +32,18 @@ func groupDir() -> URL? {
   #endif
 }
 
-/// `dots` is x, y, x, y… of the lit cells of its icon on the app's 16 grid, `color` its `#rrggbb`
+/// `icon` is its icon as a PNG in base64, 60 px, black on clear, `color` its `#rrggbb`
 /// (apps/desktop/src/phone/share-skills.ts); an older app wrote neither.
 struct Skill: Decodable {
   let id: String
   let name: String
-  let dots: [Int]?
+  let icon: String?
   let color: String?
 }
 
-/// A skill's icon as the app draws it: one round dot per cell, 0.38 of a cell in radius (dots.ts), at 20 pt.
-func dotIcon(_ dots: [Int], _ color: UIColor) -> UIImage {
-  let size: CGFloat = 20
-  let cell = size / 16
-  return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { ctx in
-    color.setFill()
-    var i = 0
-    while i + 1 < dots.count {
-      let x = (CGFloat(dots[i]) + 0.5) * cell, y = (CGFloat(dots[i + 1]) + 0.5) * cell, r = 0.38 * cell
-      ctx.cgContext.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
-      i += 2
-    }
-  }.withRenderingMode(.alwaysOriginal)
+/// A skill's icon as the app draws it, at 20 pt in this colour.
+func skillIcon(_ png: String, _ color: UIColor) -> UIImage? {
+  Data(base64Encoded: png).flatMap { UIImage(data: $0, scale: 3) }?.withTintColor(color, renderingMode: .alwaysOriginal)
 }
 
 func hexColor(_ hex: String?) -> UIColor? {
@@ -394,7 +384,7 @@ class ShareViewController: UIViewController {
     let ink = UIColor(white: 0.07, alpha: 1)
     conf.baseForegroundColor = on ? ink : muted
     // Its icon in the skill's colour, as in the app's lists; in the chip's ink once picked, where a pastel would wash out.
-    if let dots = shown[b.tag].dots, !dots.isEmpty { conf.image = dotIcon(dots, on ? ink : hexColor(shown[b.tag].color) ?? muted) }
+    if let png = shown[b.tag].icon { conf.image = skillIcon(png, on ? ink : hexColor(shown[b.tag].color) ?? muted) }
     b.configuration = conf
     if on { b.accessibilityTraits.insert(.selected) } else { b.accessibilityTraits.remove(.selected) }
   }

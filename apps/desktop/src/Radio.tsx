@@ -1,9 +1,9 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useRef, useState } from "react";
-import { bigScreen, CHANNELS, clock, grid, icon, ICONS, paint, powerDown, text, textWidth, type ChannelId, type Grid } from "./ambience-art";
+import { bigScreen, CHANNEL_ICON, CHANNELS, clock, grid, paint, paintIcon, powerDown, text, textWidth, type ChannelId, type Grid } from "./ambience-art";
 import { channelName, level, toggle, useAmbience } from "./ambience";
-import { dots } from "./dots";
 import { Hint } from "./Hint";
+import { Volume } from "./icons";
 import { AMBER, ring, useCanvas } from "./Lamp";
 
 /* The ambience radio (D254): a round button at the bottom left, the mole's twin at the bottom right (D160). Off until
@@ -48,9 +48,6 @@ function Screen({ open }: { open: boolean }) {
   return <canvas ref={ref} className="radio-screen" style={{ width: COLS * S, height: ROWS * S }} role="img" aria-label={label} />;
 }
 
-/** A pad's icon: the 11-grid drawing, centred on the UI icons' 16 grid by its ink (dots.ts). */
-const padIcon = (id: ChannelId) => dots(ICONS[id]);
-
 function Pads() {
   const { playing, loading, missing } = useAmbience();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -70,7 +67,7 @@ function Pads() {
               else if (e.key === "ArrowLeft") { e.preventDefault(); move(i - 1); }
             }}
           >
-            <svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true"><path d={padIcon(ch.id)} /></svg>
+            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d={CHANNEL_ICON[ch.id]} fillRule="evenodd" /></svg>
           </button>
         </Hint>
       ))}
@@ -79,29 +76,21 @@ function Pads() {
 }
 
 const ORB = 52;
-/** Idle, the button is a plain grey speaker drawn like the pads' icons: no canvas, so it costs nothing at launch. */
+/** Idle, the button is a plain speaker: no canvas, so it costs nothing at launch. */
 function Orb({ playing }: { playing: ChannelId | null }) {
-  if (!playing) return <svg className="radio-orb-dots" viewBox="0 0 16 16" width="26" height="26" aria-hidden="true"><path d={dots(ICONS.speaker)} /></svg>;
+  if (!playing) return <Volume className="radio-orb-art" />;
   return <OrbPlaying playing={playing} />;
 }
 function OrbPlaying({ playing }: { playing: ChannelId }) {
-  const g = useRef(grid(11, 11));
   const lv = useRef(0);
   const ref = useCanvas(true, ORB, ORB, (ctx, t) => {
-    const s = g.current, c = ORB / 2, d = 2.3, o = c - 5.5 * d;
-    s.clear();
+    const c = ORB / 2;
     lv.current += (level() - lv.current) * 0.2;
-    icon(s, playing, 0, 0, 1, t || -1);
     ctx.clearRect(0, 0, ORB, ORB);
-    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) {
-      const v = s.lit[y * 11 + x]!;
-      if (v <= 0) continue;
-      ctx.fillStyle = `rgba(${AMBER},${v})`;
-      ctx.beginPath(); ctx.arc(o + x * d + d / 2, o + y * d + d / 2, d * 0.42, 0, 7); ctx.fill();
-    }
+    paintIcon(ctx, playing, c, t, AMBER);
     ring(ctx, c, 21, 24, lv.current, t);
   });
-  return <canvas ref={ref} className="radio-orb-dots" style={{ width: ORB, height: ORB }} aria-hidden="true" />;
+  return <canvas ref={ref} className="radio-orb-art" style={{ width: ORB, height: ORB }} aria-hidden="true" />;
 }
 
 /** The name and clock that slide out beside the button on hover while a channel plays. */

@@ -6,7 +6,7 @@ Read with the root `AGENTS.md`. These apply to every change to the app's screens
 - **Match the best app that already does it** (Notion, Raindrop, Linear, Raycast, ChatGPT). Name the app and how it behaves there. Before building toward it, audit its behaviour into a tested checklist (`test/notion-parity.test.ts` is the model). Ask Tyler only about clashes with Markdown or the purpose rule, in one list.
 - **Proven controls.**
   - Radix primitives for popovers, tabs and menus; cmdk for command lists.
-  - Icons only from `src/icons.tsx` (MingCute line set, D409; a missing one is a row in `scripts/line-icons.ts`). Skill icons only from `src/skill-icon-set.ts` (D157: no emoji).
+  - Icons only from `src/icons.tsx` (MingCute: line for what a control does, solid for what a thing is, D-new-solid-icons; a missing one is a row in `scripts/line-icons.ts`). Skill icons only from `src/skill-icon-set.ts` (no emoji).
   - A text field is never a stand-in for a picker, a menu, a colour or a date.
 - **Inputs.** Constrain input to valid values, validated in `packages/core` on write. An in-place edit saves on Enter and on a click away; Esc throws it away (D211). One click opens a row, card or link; arrows move and Enter opens.
 - **Shortcuts.** A control whose action has a shortcut shows it on hover with `<Hint keys=…>` (`src/Hint.tsx`), never `title=`. A binding with no control goes in `NO_CONTROL` in `test/hints.test.ts`, with why.

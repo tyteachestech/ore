@@ -14,7 +14,7 @@ cp "$here/lab-cart.tsx" "$here/frames-probe.js" "$d/src/"
 trap 'rm -f "$d/lab-cart.html" "$d/lab.vite.config.ts" "$d/src/lab-cart.tsx" "$d/src/frames-probe.js"' EXIT
 (cd "$d" && bunx vite build --config lab.vite.config.ts --outDir "$out/code" --emptyOutDir --logLevel warn)
 mv "$out/code/lab-cart.html" "$out/code/index.html"
-rm -rf "$out/code/mingcute-px"   # the skill icons are served from it only by the app's icon picker
+rm -rf "$out/code/skill-icons"   # the skill icons are served from it only by the app's icon picker
 
 # Rive: its stage page, timing, the published file and the small web runtime (MIT), with the same frame probe.
 l="$rive/labs/cart-rive"

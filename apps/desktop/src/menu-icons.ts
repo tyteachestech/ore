@@ -1,5 +1,4 @@
-import { Archive, Palette, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
-import { PixelBook, PixelGem, PixelPage, PixelQuestion, PixelTry } from "./PixelIcon";
+import { ReadIcon, KeyPointIcon, PageIcon, AskIcon, TryIcon, Archive, Palette, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
 import type { MenuAction } from "./Menu";
 
 /* The icon at the left of each ⋯ and right-click menu item (ChatGPT's menus, Tyler 2026-11-12): one table, so
@@ -32,7 +31,7 @@ const BY_ID: Record<string, Icon> = {
   skills: Target,
   move: Folder,
   importance: Stack,
-  toread: PixelBook,
+  toread: ReadIcon,
   done: Check,
   finish: Check,
   original: ArrowSquareOut,
@@ -51,15 +50,15 @@ const BY_ID: Record<string, Icon> = {
   // A recording attached to the book: the clip, apart from the headphones of Listen in the same menu.
   audiobook: Paperclip,
   "audiobook-remove": Trash,
-  "card-here": PixelGem,
-  exercise: PixelTry,
-  collected: PixelQuestion,
+  "card-here": KeyPointIcon,
+  exercise: TryIcon,
+  collected: AskIcon,
   find: MagnifyingGlass,
   search: MagnifyingGlass,
   "cut-text": Scissors,
   // A highlight's right-click menu in the reader.
-  page: PixelPage,
-  "original-page": PixelPage,
+  page: PageIcon,
+  "original-page": PageIcon,
   "play-here": Play,
   "look-up": BookOpenText,
   "remove-highlight": Eraser,
@@ -78,7 +77,7 @@ const BY_ID: Record<string, Icon> = {
   "new-skill": Plus,
   "new-collection": Folder,
   add: Plus,
-  ask: PixelQuestion,
+  ask: AskIcon,
   answer: ChatCircleDots,
   research: MagnifyingGlass,
   jump: Quotes,

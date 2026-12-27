@@ -46,19 +46,6 @@ export function useLate(on = true, ms = 5000) {
   return late;
 }
 
-/** Small marks drawn as round dots 2 px apart ("X" is ink), the house dots (D183). */
-export const CHECK = ["......X", ".....XX", "X...XX.", "XX.XX..", ".XXX...", "..X...."];
-export const CROSS = ["X....X", ".X..X.", "..XX..", "..XX..", ".X..X.", "X....X"];
-export function Sprite({ rows, className }: { rows: string[]; className?: string }) {
-  const w = rows[0]!.length * 2;
-  const h = rows.length * 2;
-  return (
-    <svg className={`sprite${className ? ` ${className}` : ""}`} width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
-      {rows.flatMap((row, y) => [...row].map((c, x) => (c === "X" ? <circle key={`${x}.${y}`} cx={x * 2 + 1} cy={y * 2 + 1} r={0.84} /> : null)))}
-    </svg>
-  );
-}
-
 const ring = [[1, 0], [2, 0], [3, 0], [4, 1], [4, 2], [4, 3], [3, 4], [2, 4], [1, 4], [0, 3], [0, 2], [0, 1]] as const;
 const grid = (lit: (x: number, y: number) => "X" | "x" | "." | boolean) =>
   Array.from({ length: 5 }, (_, y) => Array.from({ length: 5 }, (_, x) => { const c = lit(x, y); return c === true ? "X" : c === false ? "." : c; }).join(""));

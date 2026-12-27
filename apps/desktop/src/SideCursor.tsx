@@ -4,9 +4,8 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 const FRAME = 28;
 /** A selection that follows a press in the sidebar within this long came from that click. */
 const CLICKED = 600;
-/** 3×5 round dots, 2 px apart: a menu arrow in the house dots (D183). */
-const ARROW = ["X..", "XX.", "XXX", "XX.", "X.."];
-const H = ARROW.length * 2;
+/** The arrow's height: 6 by 10 px, a play mark with rounded corners. */
+const H = 10;
 
 /** The frames from one row to another, snapped to the 2 px grid, overshooting by 4 px before it lands. */
 export function hopFrames(from: number, to: number, steps = 4): number[] {
@@ -31,18 +30,18 @@ export function playHop(place: (v: number) => void, from: number, to: number, ti
   tick(0);
 }
 
-/** The arrow sprite, shared by the sidebar and the reader's outline. */
+/** The arrow, shared by the sidebar and the reader's outline. */
 export function Arrow({ ref, className }: { ref: RefObject<SVGSVGElement | null>; className: string }) {
   return (
     <svg ref={ref} className={className} width={6} height={H} viewBox={`0 0 6 ${H}`} aria-hidden="true">
-      {ARROW.flatMap((row, y) => [...row].map((c, x) => (c === "X" ? <circle key={`${x}.${y}`} cx={x * 2 + 1} cy={y * 2 + 1} r={0.84} /> : null)))}
+      <path d="M1 2.1v5.8a.9.9 0 0 0 1.5.7l3.1-2.9a.95.95 0 0 0 0-1.4L2.5 1.4A.9.9 0 0 0 1 2.1z" />
     </svg>
   );
 }
 export const ARROW_H = H;
 
-/** The arrow in the sidebar's left gutter that points at the open row (RareUI's Bounce sidebar, as an
- *  8-bit menu cursor, Tyler 2026-11-03). A click makes it hop there in hard frames; a shortcut, the
+/** The arrow in the sidebar's left gutter that points at the open row (RareUI's Bounce sidebar, Tyler
+ *  2026-11-03). A click makes it hop there in hard frames; a shortcut, the
  *  palette or a link elsewhere moves it at once, as does reduced motion. Hidden while rows drag, when the
  *  open row is in a collapsed group, and when a tile is open (it isn't a row the gutter can point at).
  *  `at` names the open row; any re-render re-measures. */

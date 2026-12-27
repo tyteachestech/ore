@@ -1,11 +1,10 @@
-import { Archive, ArrowLeft, BookOpen, Check, ListBullets, Pickaxe, Plus, Question as QuestionIcon, SidebarRight, Target, X } from "./icons";
+import { ReadIcon, AskIcon, TryIcon, Archive, ArrowLeft, BookOpen, Check, ListBullets, Pickaxe, Plus, Question as QuestionIcon, SidebarRight, Target, X } from "./icons";
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
 import { ranked } from "./match";
 import { kindLabel } from "./filters";
 import { HeadSearch } from "./HeadSearch";
 import { ImportanceIcon, levelOf } from "./importance";
-import { PixelBook, PixelQuestion, PixelTry } from "./PixelIcon";
 import { HeadTab, HeadTabs, toOpenTab } from "./HeadTabs";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Grow } from "./Grow";
@@ -207,7 +206,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
       tries={tries}
       onSub={onSub}
       head={(action, actions, body) => (
-        <Section title="Trying now" icon={PixelTry} tone="apply" action={action} actions={actions}>
+        <Section title="Trying now" icon={TryIcon} tone="apply" action={action} actions={actions}>
           {body}
         </Section>
       )}
@@ -911,7 +910,7 @@ function initial(name: string): string {
 /** A section of the side column. Its title is a folder tab, or with `menu` the tabs of its views. `actions`: its
  *  right-click menu, the Mac's; on the iPhone they are the buttons in its head, and the menu library's own touch
  *  timer opened it over a held row's menu (F46). */
-function Section({ title, icon: I, tone, menu, action, actions, children }: { title: string; icon: typeof PixelBook; tone: string; menu?: ReactNode; action?: ReactNode; actions: MenuAction[]; children: ReactNode }) {
+function Section({ title, icon: I, tone, menu, action, actions, children }: { title: string; icon: typeof ReadIcon; tone: string; menu?: ReactNode; action?: ReactNode; actions: MenuAction[]; children: ReactNode }) {
   return (
     <WithMenu actions={PHONE ? [] : actions}>
     <section className="skill-card fold" data-tone={tone}>
@@ -1264,7 +1263,7 @@ function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: 
   return (
     <Section
       title="Read next"
-      icon={PixelBook}
+      icon={ReadIcon}
       tone="read"
       actions={[{ id: "add", label: "Add a source", run: onAddSource }]}
       action={
@@ -1418,7 +1417,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
   return (
     <Section
       title="Questions"
-      icon={PixelQuestion}
+      icon={AskIcon}
       tone="question"
       menu={<HeadTabs label="Questions shown" tabs={byStatus ? QUESTION_TABS : QUESTION_TABS.slice(0, 1)} value={byStatus && showAnswered ? "answered" : "open"} onChange={(v) => setShowAnswered(v === "answered")} />}
       actions={[{ id: "search", label: "Search questions", run: () => setSearching(true) }, { id: "ask", label: "Add a question", run: () => setAsking(true) }]}
@@ -1478,7 +1477,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
 }
 
 const QUESTION_TABS: HeadTab<"open" | "answered">[] = [
-  { id: "open", label: "Questions", icon: PixelQuestion, tone: "question" },
+  { id: "open", label: "Questions", icon: AskIcon, tone: "question" },
   { id: "answered", label: "Answered", icon: Check, tone: "question" },
 ];
 

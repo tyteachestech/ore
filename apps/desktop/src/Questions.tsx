@@ -1,6 +1,5 @@
 import { store } from "./store";
-import { Plus, X } from "./icons";
-import { PixelQuestion } from "./PixelIcon";
+import { AskIcon, Plus, X } from "./icons";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
 import { Grow } from "./Grow";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
@@ -647,7 +646,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
       <div className={`qp-q${open === q.id ? " open" : ""}${done ? " done" : ""}`}>
         <div className="qp-line">
           <button className="qp-row" data-q={q.id} aria-expanded={open === q.id} onClick={() => setOpen(open === q.id ? null : q.id)} disabled={done}>
-            {context ? <PixelQuestion className="cp-symbol question" size={20} aria-label="Question" /> : <span className="qp-icon" aria-hidden="true">?</span>}
+            {context ? <AskIcon className="cp-symbol question" size={20} aria-label="Question" /> : <span className="qp-icon" aria-hidden="true">?</span>}
             <span className="qp-text"><span><Formulas text={title} /></span>{excerpt && excerpt !== title && <span className="cp-quote">“<Formulas text={excerpt} />”</span>}</span>
           </button>
           {!PHONE && <MoreButton label="Question actions" actions={actions} />}

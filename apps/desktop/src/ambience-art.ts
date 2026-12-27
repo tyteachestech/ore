@@ -1,6 +1,8 @@
 /* The ambience radio's screen (D254): an amber dot-matrix LCD, drawn as round dots like the rest of Ore (D183).
    Pure drawing on a grid of brightness values, so tests can read it without a canvas. */
 
+import { SOLID } from "./line-icons";
+
 export type ChannelId = "cave" | "rain" | "lamp" | "deep" | "focus";
 export const CHANNELS: { id: ChannelId; name: string; screen: string }[] = [
   { id: "cave", name: "Cave", screen: "CAVE" },
@@ -56,21 +58,19 @@ export function clock(seconds: number) {
   return `${String(Math.floor(e / 60) % 100).padStart(2, "0")}:${String(e % 60).padStart(2, "0")}`;
 }
 
-/** Each channel's icon on an 11 grid: a stalactite and its drop, a rain cloud, a flame, an ore cart, headphones.
- *  The speaker is the radio while nothing plays. */
-export const ICONS: Record<ChannelId | "speaker", string[]> = {
-  cave: ["###########", ".#########.", "...#####...", "....###....", ".....#.....", "...........", ".....#.....", "....###....", "...#####...", "...#####...", "....###...."],
-  rain: ["....###....", "..#######..", ".#########.", "###########", ".#########.", "...........", "..#...#...#", ".#...#...#.", "...........", "#...#...#..", "...#...#..."],
-  lamp: [".....#.....", "....##.....", "....###....", "...####....", "...#####...", "..#######..", "..###.###..", ".###...###.", ".##.....##.", "..##...##..", "...#####..."],
-  deep: ["...........", "...#..##...", "..#######..", "###########", ".#########.", ".#########.", "..#######..", "...........", "..##...##..", "..##...##..", "..........."],
-  focus: ["...#####...", "..#.....#..", ".#.......#.", "#.........#", "#.........#", "#.........#", "##.......##", "###.....###", "###.....###", "###.....###", ".#.......#."],
-  speaker: ["....#......", "...##......", "..###..#...", "#####...#..", "#####.#..#.", "#####.#..#.", "#####...#..", "..###..#...", "...##......", "....#......", "..........."],
-};
-/** The icon at (x0, y0); `wave` > 0 sweeps a light down it, as if the channel were humming. */
-export function icon(g: Grid, id: keyof typeof ICONS, x0: number, y0: number, v = 1, wave = -1) {
-  ICONS[id].forEach((row, y) => [...row].forEach((c, x) => {
-    if (c === "#") g.set(x0 + x, y0 + y, wave < 0 ? v : v * (0.55 + 0.45 * Math.max(0, Math.sin((y - wave * 9) * 0.55))));
-  }));
+/** Each channel's icon (line-icons.ts). */
+export const CHANNEL_ICON: Record<ChannelId, string> = { cave: SOLID.Cave!, rain: SOLID.Rain!, lamp: SOLID.Lamp!, deep: SOLID.Deep!, focus: SOLID.Focus! };
+/** The playing channel's icon in the radio's button, 26px about (mid, mid), as if the channel were humming: a light
+ *  runs down it every two seconds. A still (Reduce Motion) passes 0 and is evenly lit. */
+export function paintIcon(ctx: CanvasRenderingContext2D, id: ChannelId, mid: number, t: number, color: string) {
+  const y = ((t / 2) % 1) * 44 - 10, light = ctx.createLinearGradient(0, y - 10, 0, y + 10);
+  for (const [stop, v] of [[0, 0.6], [0.5, 1], [1, 0.6]] as const) light.addColorStop(stop, `rgba(${color},${v})`);
+  ctx.save();
+  ctx.translate(mid - 13, mid - 13);
+  ctx.scale(26 / 24, 26 / 24);
+  ctx.fillStyle = t ? light : `rgb(${color})`;
+  ctx.fill(new Path2D(CHANNEL_ICON[id]), "evenodd");
+  ctx.restore();
 }
 
 /** A little dot scene per channel, 22 by 22 from (x0, 0): drips in a cave, rain, a lamp's flame, a cart on its rails,

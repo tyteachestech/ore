@@ -1,11 +1,10 @@
 import { hasMark, markText } from "../../../packages/core/src/marks";
-import { CaretRight, Plus, Stack } from "./icons";
 import { keepKeysIn } from "./keys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Hint } from "./Hint";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { still } from "./SideCursor";
-import { PixelKeep, PixelQuestion, PixelGem, PixelTry } from "./PixelIcon";
+import { KeepIcon, AskIcon, KeyPointIcon, TryIcon, CaretRight, Plus, Stack } from "./icons";
 import { INTENTS, PHONE, type Annotation, type Intent } from "./ore";
 import { codeOf, passagesIn } from "./text";
 import { Formulas } from "./ExerciseText";
@@ -17,7 +16,7 @@ import { headingAt, sourceHeadings } from "./source-headings";
 // D118: one highlight; a key point (`card` in the files) is a highlight he marked to come back, and the AI
 // plans the cards from all of them: the day after a sitting while he is still reading (D180), and at the finish.
 export const LABEL: Record<Intent, string> = { keep: "Highlight", card: "Key point", question: "Question", apply: "Try it" };
-export const ICON: Record<Intent, typeof PixelKeep> = { keep: PixelKeep, card: PixelGem, question: PixelQuestion, apply: PixelTry };
+export const ICON: Record<Intent, typeof KeepIcon> = { keep: KeepIcon, card: KeyPointIcon, question: AskIcon, apply: TryIcon };
 /** What each mark means, said on hover where he picks it. */
 export const MEANS: Record<Intent, string> = {
   keep: "Exercises are planned from your highlights the next day",
@@ -260,7 +259,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     }
   };
 
-  const head = (g: string, label: string, Glyph: typeof PixelKeep, extra?: ReactNode) => (
+  const head = (g: string, label: string, Glyph: typeof KeepIcon, extra?: ReactNode) => (
     <h3 className={`cp-head ${g}`}>
       <button className="cp-toggle" aria-expanded={!isShut(g)} onClick={() => setOpen(g, shut.has(g))}>
         <CaretRight className="cp-caret" size={10} weight="bold" aria-hidden="true" />
@@ -376,7 +375,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
         {head(
           "card",
           "Key points",
-          PixelGem,
+          KeyPointIcon,
           <Hint text="A key point of your own, from this spot" keys="card" side="left">
             <button className="icon-btn" aria-label="Add a key point" onClick={() => onAdding(true)}>
               <Plus size={12} weight="bold" aria-hidden="true" />
@@ -399,7 +398,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
         {head(
           "question",
           "Questions",
-          PixelQuestion,
+          AskIcon,
           <Hint text="Ask a question" side="left">
             <button className="icon-btn" aria-label="Ask a question" onClick={() => (shut.has("question") && setOpen("question", true), onAsk())}>
               <Plus size={12} weight="bold" aria-hidden="true" />
@@ -410,13 +409,13 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
       </section>
       {tries.length > 0 && (
         <section>
-          {head("apply", "To try", PixelTry)}
+          {head("apply", "To try", TryIcon)}
           {!isShut("apply") && tries.map(row("apply"))}
         </section>
       )}
       {keeps.length > 0 && (
         <section>
-          {head("keep", "Highlights", PixelKeep, isShut("keep") ? <span className="cp-count">{keeps.length}</span> : null)}
+          {head("keep", "Highlights", KeepIcon, isShut("keep") ? <span className="cp-count">{keeps.length}</span> : null)}
           {!isShut("keep") && keeps.map(row("keep"))}
         </section>
       )}
