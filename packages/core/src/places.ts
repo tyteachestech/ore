@@ -29,7 +29,7 @@ const log = (lib: Library) => join(lib.root, "reading", "places.jsonl");
 function latest(places: Place[]): Place[] {
   const by = new Map<string, Place>();
   for (const p of places) {
-    if (typeof p.id !== "string" || typeof p.at !== "string" || typeof p.pos !== "number") continue;
+    if (typeof p.id !== "string" || typeof p.at !== "string" || Number.isNaN(Date.parse(p.at)) || typeof p.pos !== "number") continue;
     if (p.at >= (by.get(p.id)?.at ?? "")) by.set(p.id, p);
   }
   return [...by.values()].sort((a, b) => b.at.localeCompare(a.at));

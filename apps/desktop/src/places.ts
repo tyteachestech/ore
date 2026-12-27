@@ -68,7 +68,8 @@ export const sendPlaces = () => Promise.all(unsent().map(async (id) => {
 export function takePlaces(places: Place[] = []): void {
   for (const p of places) {
     const k = keys(p.id), moved = load(k.moved);
-    if (p.at <= (moved ?? "")) continue;
+    // Nor one older than a place the page refused, when the file that held that one can't be read just now.
+    if (p.at <= (moved ?? "") || p.at < (refused.get(p.id)?.at ?? "")) continue;
     // A place kept before they were shared has no time: the further one stands, until he moves in either.
     if (!moved && Number(load(k.pos)) > p.pos) {
       save(k.moved, p.at);

@@ -36,7 +36,7 @@ test("a device keeps one line a source, its last hundred, and a damaged line cos
   const file = join(lib.root, "reading", "places.mac.jsonl");
   await savePlace(lib, { id: "s0", at: at(0), pos: 0.1 });
   writeFileSync(file, Array.from({ length: 100 }, (_, i) => JSON.stringify({ id: `s${i}`, at: new Date(Date.UTC(2027, 10, 2, 0, i)).toISOString(), pos: 0.5 }) + "\n").join(""));
-  appendFileSync(file, '{"id":"torn\n{"id":"odd","at":5}\n');
+  appendFileSync(file, '{"id":"torn\n{"id":"odd","at":5}\n{"id":"new","at":"yesterday","pos":0.1}\n');
   await savePlace(lib, { id: "s7", at: "2027-11-03T00:00:00.000Z", pos: 0.6 });
   await savePlace(lib, { id: "new", at: "2027-11-04T00:00:00.000Z", pos: 0.7 });
   const kept = readPlaces(lib);
@@ -63,7 +63,7 @@ test("a device's file that can't be read costs only its places", async () => {
 });
 
 test("only the places' own files are joined line by line", () => {
-  expect(["reading/places.mac.jsonl", "reading/places-to-visit.jsonl"].map(appendOnly)).toEqual([true, false]);
+  expect(["reading/places.mac.jsonl", "reading/places-to-visit.jsonl", "reading/places.mac.backup.jsonl"].map(appendOnly)).toEqual([true, false, false]);
 });
 
 test("two devices that share a name keep both their places when sync puts the file together", () => {

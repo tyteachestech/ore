@@ -1301,6 +1301,8 @@ export async function run() {
       running = name;
       const t0 = Date.now();
       try {
+        // Where he stopped is kept in the library too (packages/core/src/places.ts): a source opens at its top again.
+        if (LIB) rmSync(join(LIB, "reading"), { recursive: true, force: true });
         page = await open(url, engine);
         shut = 0;
         if (MIDDAY_OFFSET !== null && !zoned.has(engine)) {

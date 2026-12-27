@@ -129,6 +129,16 @@ test("a move while a long text is still being drawn, and a glance at a feed post
   expect([get("place"), sent.length]).toEqual(["3:0 w", 0]);
 });
 
+test("an older place never takes the turn of a newer one the page refused", () => {
+  busy = true;
+  takePlaces([{ id: "a", at: T(5), pos: 0.5, place: "5:0 w" }]);
+  busy = false;
+  takePlaces([{ id: "a", at: T(3), pos: 0.2, place: "2:0 w" }]);
+  expect(get("place")).toBe(null);
+  takeRefused("a");
+  expect(get("place")).toBe("5:0 w");
+});
+
 test("a place refused as he typed is taken when he leaves, unless he has read on since, though the other clock runs ahead", () => {
   const p = { id: "a", at: new Date(Date.now() + 5 * 60_000).toISOString(), pos: 0.5, place: "5:0 w" };
   for (const readOn of [false, true]) {

@@ -3452,8 +3452,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // without the text above it (a block counted within its slab).
       const text = docEl.current ?? el.querySelector<HTMLElement>("article.doc");
       const place = text && placeAt(el, text);
-      if (!ready && slabOfPlace(place) === null) return;
-      if (!ready) return keepSpot(p.id, { scroll: el.scrollTop, place, pos: null });
+      if (!docEl.current && slabOfPlace(place) === null) return;
+      if (!docEl.current) return keepSpot(p.id, { scroll: el.scrollTop, place, pos: null });
       // How far down he is, for Continue reading on Home (D58). A transcript in its own box counts at its whole length:
       // as far as he has scrolled it, or all of it once it is above him.
       const box = followBox();
@@ -3485,7 +3485,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // He read on in this source on his other device while it stood open here: the page goes there, with the way back
   // offered. Not while he does something with what is on it now, or came for a passage: then as he leaves the source.
   const busy = useRef((): boolean => false);
-  busy.current = () => !!scrollTimer.current || way.current.looking || !!p.jumpTo || shelved() || !!popup || !getSelection()?.isCollapsed ||
+  busy.current = () => !!scrollTimer.current || way.current.looking || shelved() || !!popup || !getSelection()?.isCollapsed ||
     player.playing || !!listen?.playing || !!document.activeElement?.closest("input, textarea, [contenteditable=true]");
   useEffect(() => {
     const came = (e: Event) => {
@@ -3501,8 +3501,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     addEventListener(PLACE_CAME, came);
     return () => (removeEventListener(PLACE_CAME, came), takeRefused(p.id));
   }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // One that came while the text was still being drawn.
-  useEffect(() => void (ready && takeRefused(p.id)), [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The text is whole: where he has moved to meanwhile counts now, then a place that came meanwhile.
+  useEffect(() => {
+    if (ready) savePlace.current(), takeRefused(p.id);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A press anywhere off the popup closes it and keeps the highlight (Notion, Readwise Reader): in the
   // margins beside the text and around the page too, not only on the page (whose press closes it below).
