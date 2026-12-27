@@ -27,6 +27,10 @@ test("a text match lands on words the source holds: the query when it is there a
   expect(foundIn("", "anything")).toEqual({ words: "anything", near: undefined });
 });
 
+test("B12 as typed lands on the source's own B₁₂", () => {
+  expect(foundIn("[Vitamin] [B₁₂] is needed", "vitamin b12")).toEqual({ words: "Vitamin B₁₂", near: "Vitamin B₁₂ is needed" });
+});
+
 test("landing carries the passage after the words, on a line of its own", () => {
   expect(landing(hit("## [Why] it [works]"), "why works")).toBe("find:Why it works\nWhy it works");
   expect(landing(hit(""), "plain")).toBe("find:plain");

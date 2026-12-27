@@ -197,7 +197,36 @@ test("a heading over the source's first words is never the place he read to", as
   // The source's own title over it is no text he read.
   const titled = `# Lecture 1\n\n## Abstract\n\n${more}\n\n## Greedy algorithms\n\n${more}`;
   expect(await said("finish-titled", titled.indexOf("## Greedy") - 40, titled)).toBe("Everything, in your own words.");
-  expect(await said("finish-second-heading", body.indexOf("## Greedy") + 40)).toBe("Everything up to “Greedy algorithms”, in your own words.");
+  expect(await said("finish-second-heading", body.indexOf("## Greedy") + 40)).toBe("Everything up to where you stopped in “Greedy algorithms”, in your own words.");
+});
+
+test("a finish partway, before its questions are made, saves where he stopped for them", async () => {
+  const body = `# Tides\n\n${"The keeper wrote the hour of every tide. ".repeat(60)}\n\n## Boats\n\n${"The boats went out at dusk. ".repeat(80)}`;
+  const calls: string[][] = [];
+  await finish({ id: "finish-no-questions", title: "Tides", body, skills: [], prequestions: [] } as unknown as Doc, (args) => (calls.push(args), { prequestions: [], annotations: [] }), async ({ click }) => {
+    await click("Skip");
+  }, 1200);
+  expect(calls.find((a) => a[0] === "scope")).toEqual(["scope", "finish-no-questions", "--reached=1200", "--no-ai"]);
+  // Read on to the end since: the finish covers all of it, so where he stopped goes.
+  calls.length = 0;
+  await finish({ id: "finish-read-on", title: "Tides", body, reached: 1200, skills: [], prequestions: [] } as unknown as Doc, (args) => (calls.push(args), { prequestions: [], annotations: [] }), async ({ click }) => {
+    await click("Skip");
+  });
+  expect(calls.find((a) => a[0] === "scope")).toEqual(["scope", "finish-read-on", "--no-ai"]);
+});
+
+test("a finish begun on the iPhone covers what he read there, though the Mac's own place is half way", async () => {
+  const { finishedTo } = await import("../src/Finish");
+  const body = "x".repeat(1000);
+  const doc = (over: object) => ({ body, prequestions: [{ q: "Q" }], ...over }) as unknown as Doc;
+  // He read it all there and saved his recall; its questions wait for the Mac.
+  expect(finishedTo(doc({ recall: { text: "All of it" } }), 400, [])).toBeUndefined();
+  // Partway there, further than here.
+  expect(finishedTo(doc({ recall: { text: "Most" }, reached: 700 }), 400, [])).toBe(700);
+  expect(finishedTo(doc({ recall: { text: "Most" }, reached: 700 }), 900, [])).toBe(900);
+  expect(finishedTo(doc({}), 400, [])).toBe(400);
+  // With no questions an older finish never said where he stopped, so a recall alone proves nothing.
+  expect(finishedTo(doc({ recall: { text: "Some" }, prequestions: [] }), 400, [])).toBe(400);
 });
 
 // Its key points came once the questions were up (Go on), so it wasn't left out: the source's end is not his miss.

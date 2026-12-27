@@ -1024,7 +1024,8 @@ for (const engine of ["chromium", "webkit"] as const)
 
     await link.scrollIntoViewIfNeeded();
 
-    const a = (await link.boundingBox())!;
+    // A link on two lines: the middle of its box is on neither, and the drag began beside it (food's month).
+    const a = await link.evaluate((e) => { const { x, y, width, height } = e.getClientRects()[0]!; return { x, y, width, height }; });
 
     const popup = page.getByRole("dialog", { name: "Highlight" });
 

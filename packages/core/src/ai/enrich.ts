@@ -1,4 +1,4 @@
-import { askedText, hasMark, markStatus, markText } from "../marks.ts";
+import { askedText, hasMark, markStatus, plannedText } from "../marks.ts";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -65,7 +65,7 @@ function draftSource(a: Annotation): Annotation | undefined {
   if (hasMark(a, "question") && a.card && markStatus(a, "question") === "done" && a.answers?.length)
     return { ...a, intent: "question", note: askedText(a) || undefined };
   if (hasMark(a, "apply") && reflections(a).length)
-    return { ...a, intent: "apply", note: markText(a, "apply") || undefined };
+    return { ...a, intent: "apply", note: plannedText(a) || undefined };
   if (hasMark(a, "card")) return { ...a, intent: "card" };
   if (hasMark(a, "keep")) return a;
 }

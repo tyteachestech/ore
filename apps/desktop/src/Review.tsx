@@ -116,7 +116,7 @@ function keepDraft(c: CardFull, text: string, conf?: number, firstTry?: string) 
  *  rating is logged at once, so leaving with Esc loses nothing. `quick` is the quick quiz window (D76):
  *  today's ring instead of the session bar, and leaving closes it with no end screen unless the goal
  *  just closed or nothing is left. */
-function Session({ pick, source, short = false, skills, onOpenSource, onDig, onClose, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
+function Session({ pick, source, short = false, skills, onOpenSource, onDig, onClose, onOver, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
   /** Skills to review, or null for all. */
   pick: string[] | null;
   /** The mole's two minutes after days away (D365): the session ends itself once two minutes are in. */
@@ -134,6 +134,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** Ends the session and opens that skill's Dig. */
   onDig?: (skill: string) => void;
   onClose: (again?: KeepGoing) => void;
+  /** Its end screen is up: a relaunch no longer comes back to it. */
+  onOver?: (over: boolean) => void;
   /** A rating taken back (⌘Z) or given again after Review closed: today's numbers changed. */
   onLogged?: () => void;
   notify: Notify;
@@ -147,6 +149,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [, draw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => s.watch(draw), [s]);
   const { queue, done, busy, end, start } = s;
+  const over = !!end;
+  useEffect(() => (onOver?.(over), () => onOver?.(false)), [over, onOver]);
   // Said only once the save has taken a moment, so a quick end never flashes it.
   const finishing = useLate(s.finishing, 600);
   const [card, setCard] = useState<CardFull | null>(null);

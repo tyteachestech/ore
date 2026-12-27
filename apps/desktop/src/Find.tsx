@@ -1,3 +1,4 @@
+import { plainDigits } from "../../../packages/core/src/small-digits";
 import { ArrowDown, ArrowUp, X } from "./icons";
 import { rectOf, reveal as layOut, slabOf } from "./slabs";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -10,8 +11,9 @@ import { OVER, paint, unpaint } from "./paint";
 
 const FOLD: Record<string, string> = { "’": "'", "‘": "'", "“": '"', "”": '"' };
 
-/** Case, curly quotes and whitespace folded one character for one, so offsets stay put. */
+/** Case, curly quotes, small digits (B₁₂) and whitespace folded one character for one, so offsets stay put. */
 export function fold(s: string): string {
+  s = plainDigits(s);
   // Whole-string lowercase when it keeps the length (almost always): a book folds in milliseconds,
   // where a callback per character took ~100 ms a keystroke.
   const lower = s.toLowerCase();

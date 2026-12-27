@@ -519,6 +519,11 @@ journey("phone: the end screen's count of misses is a 44 pt tap that lists each 
   await tap(page, back);
   await full.locator(".end-missed").waitFor({ state: "detached" });
   await open.waitFor();
+  // iOS drops the app overnight on this screen: that review is over, so it opens on Today, not in a new one.
+  await page.reload();
+  await page.getByRole("button", { name: "Start review" }).first().waitFor();
+  await page.waitForTimeout(400);
+  if (await full.count()) throw new Error("the app opened inside a new review after the last one had ended");
 }, "phone");
 
 journey("phone: finishing a source says its exercises are drafted on the Mac, not that they start tomorrow (Codex sweep 4)", async (page) => {
@@ -1246,6 +1251,11 @@ journey("phone: a double tap in Review acts once: the second tap never presses w
   await until("the next exercise", async () => (await card()) !== first);
   await page.waitForTimeout(400);
   if (!(await button("No idea").count())) throw new Error("a double tap on Good showed the next exercise's answer");
+  // iOS leaves :hover where the last tap was: the button that comes there looks as it does at rest, not pressed.
+  await button("No idea").hover();
+  await page.waitForTimeout(300);
+  const fill = await button("No idea").evaluate((b) => getComputedStyle(b).backgroundColor);
+  if (fill !== "rgba(0, 0, 0, 0)") throw new Error(`No idea is lit ${fill} under a finger already lifted`);
   // The last rating's second tap lands on Done, which comes where Hard was: the end screen stays.
   const end = full.locator(".review-end");
   for (let i = 0; !(await end.count()); i++) {

@@ -204,6 +204,16 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
     p.prepend(own, " ");
     note.remove();
   }
+  // A drawing typed in a table's cells ("|" beside "-------", a voice that steps down) keeps its places, as typed text:
+  // as a table its strokes stood between rules of their own.
+  for (const table of Array.from(document.querySelectorAll("table"))) {
+    const rows = Array.from(table.querySelectorAll("tr")).map((tr) => Array.from(tr.children).map((c) => (c.textContent ?? "").replace(/\s+/g, " ").trim()));
+    if (!rows.flat().includes("|") || !rows.flat().some((c) => /^-{5,}$/.test(c))) continue;
+    const width = (i: number) => Math.max(...rows.map((r) => r[i]?.length ?? 0));
+    const pre = document.createElement("pre");
+    pre.append(Object.assign(document.createElement("code"), { textContent: rows.map((r) => r.map((c, i) => c.padEnd(width(i))).join(" ").trimEnd()).join("\n") }));
+    table.replaceWith(pre);
+  }
   // A line break inside a heading is how the book set it, not a second line: Markdown would end the heading there
   // ("# THE" over "ELEMENTS OF STYLE", a heading of one word in the outline).
   for (const br of Array.from(document.querySelectorAll("h1 br, h2 br, h3 br, h4 br, h5 br, h6 br"))) br.replaceWith(document.createTextNode(" "));
@@ -230,7 +240,7 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
     notes.push(`[^${n}]: ${text}`);
   }
   // A notes section left with only its heading is not text to read.
-  for (const box of Array.from(document.querySelectorAll("section, aside, div, ol"))) if (/\b(?:doc-)?(?:foot|end|rear)notes\b/.test(kind(box)) && !box.querySelector("li, p, aside")) box.remove();
+  for (const box of Array.from(document.querySelectorAll("section, aside, div, ol"))) if ((/\b(?:doc-)?(?:foot|end|rear)notes\b/.test(kind(box)) || box.matches("div.footnotes")) && !box.querySelector("li, p, aside, img") && !Array.from(box.querySelectorAll(HEADS)).reduce((t, h) => t.replace(h.textContent!, ""), box.textContent ?? "").trim()) box.remove();
   // A page its notes were taken from, left with headings and labels ("Chapter 3") and no sentence, is not text to read.
   // Mostly notes, then: two taken for each line left, so a short page (a poem) that gave up one note stays.
   const taken = Number(document.body?.getAttribute(EMPTIED) ?? 0);
@@ -284,7 +294,8 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
     const after = (h: Element): Element | undefined => {
       for (const x of order.slice(order.indexOf(h) + 1)) {
         if (h.contains(x)) continue;
-        if (/^h[1-6]$/i.test(x.tagName)) return x;
+        // A chapter's name may stand in capitals as a plain paragraph ("SUBJECT AND PREPARATION" under "CHAPTER XVIII").
+        if (/^h[1-6]$/i.test(x.tagName) || (/^p$/i.test(x.tagName) && /^chapter/i.test(h.textContent!.trim()) && /^(?=.*\p{Lu}{3})[^\p{Ll}]{4,80}(?<![.:;,!?—])$/u.test(x.textContent!.trim()) && !x.querySelector("a[href], img, svg, math, table"))) return x;
         if (x.textContent?.trim()) return undefined;
       }
     };
@@ -304,7 +315,7 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
           break;
         }
       }
-      const level = Math.min(...[h, title].map((e) => Number(e.tagName[1])));
+      const level = Math.min(...[h, title].map((e) => Number(e.tagName[1]) || 6));
       const one = page.createElement(`h${level}`);
       const text = words ?? `${x}. ${(title.textContent ?? "").replace(/\s+/g, " ").trim()}`;
       // The number as a text of its own, so "1. Title" isn't escaped as if it started a list ("1\. Title").

@@ -29,9 +29,12 @@ export function markText(a: Marked & Pick<Annotation, "note" | "questionText" | 
   return (kind === "keep" ? a.note : kind === "question" ? a.questionText : a.plan) ?? "";
 }
 
-/** The question he asked on a passage: one typed in its note counts, unless it is a Key point too. */
-export const askedText = (a: Marked & Pick<Annotation, "note" | "questionText" | "plan">): string =>
-  markText(a, "question").trim() || (hasMark(a, "card") ? "" : a.note?.trim() ?? "");
+type Words = Marked & Pick<Annotation, "note" | "questionText" | "plan">;
+/** What he typed in the note of a passage marked Question or Try it counts as its question or plan, unless it is a Key point too. */
+const markOrNote = (a: Words, kind: "question" | "apply"): string =>
+  markText(a, kind).trim() || (hasMark(a, "card") ? "" : a.note?.trim() ?? "");
+export const askedText = (a: Words): string => markOrNote(a, "question");
+export const plannedText = (a: Words): string => markOrNote(a, "apply");
 
 export function markStatus(a: Marked & Pick<Annotation, "status" | "questionStatus" | "tryStatus">, kind: "question" | "apply"): AnnotationStatus {
   if (a.status === "deleted") return "deleted";

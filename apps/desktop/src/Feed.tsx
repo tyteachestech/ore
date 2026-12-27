@@ -489,7 +489,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
     body = (
       <>
         {failing.map(retryLine)}
-        {shown.length ? grid(shown.map((p) => row(p, true))) : checking ? <div className="empty-state"><Working label="Checking your feeds…" /></div> : (
+        {shown.length ? grid(shown.map((p) => row(p, true))) : checking ? <div className="empty-state"><Working label="Checking your feeds…" /></div> : emptyRecent(data, show) !== "unknown" && (
           <div className="empty-state">{emptyRecent(data, show) === "read" ? <>All read. <button className="link" onClick={() => setShow("all")}>Show all</button> to see them again.</> : EMPTY_RECENT[emptyRecent(data, show) as "kept" | "none"]}</div>
         )}
       </>
@@ -525,7 +525,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
                 </span>
               )}
             >
-              {g.posts.length ? g.posts.map((p) => row(p, false)) : <div className="group-empty" role="row"><span role="gridcell">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</span></div>}
+              {g.posts.length ? g.posts.map((p) => row(p, false)) : !g.feed.error && <div className="group-empty" role="row"><span role="gridcell">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</span></div>}
             </FeedGroup>
           ))}
         </SortableContext>

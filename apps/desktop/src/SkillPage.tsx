@@ -1686,7 +1686,7 @@ function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocke
     const t = text.trim();
     if (!t || saving) return;
     setSaving(true);
-    if (await append(t, "Recall")) {
+    if (await append(t, skill.name)) {
       recallDrafts.delete(key);
       onClose();
     }

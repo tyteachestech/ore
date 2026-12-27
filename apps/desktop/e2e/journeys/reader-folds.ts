@@ -207,7 +207,8 @@ journey("reader: in a long book with notes, a Notes row opens in place after the
   try {
     await page.reload();
     await openSource(page, title);
-    await page.locator(".marks").first().waitFor({ state: "attached" });
+    // Its 1,200 notes take 5 s to draw on a quick machine, twice that on a busy one.
+    await page.locator(".marks").first().waitFor({ state: "attached", timeout: 25_000 });
     const rows = page.locator(".doc .notes > .front-head");
     if ((await rows.count()) !== 40) throw new Error(`${await rows.count()} Notes rows for 40 parts: a part's notes were cut in two, or left out`);
     // The scroll bar dragged halfway down, into text not laid out yet.

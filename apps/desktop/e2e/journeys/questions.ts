@@ -41,6 +41,9 @@ journey("answer pieces: one click rewrites a piece in place, ⌘Z puts the old w
   await page.getByRole("menuitem", { name: "Answer…" }).click();
   const box = page.getByLabel("Your answer to Does this hold for kids?");
   await box.fill("Mostly yes.");
+  // The row's ⋯ came with the pointer, over the ends of the lines he typed.
+  await box.hover();
+  if (await page.locator(".skill-col .question").filter({ has: box }).locator(".question-actions").isVisible()) throw new Error("the row's ⋯ lies on the answer he is typing");
   await page.keyboard.press("Enter");
   const piece = page.getByRole("button", { name: "Edit: Mostly yes." });
   await piece.click();
