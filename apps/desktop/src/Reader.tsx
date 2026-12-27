@@ -2681,7 +2681,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const had = [...ranges.current.values()].some((r) => r.compareBoundaryPoints(Range.START_TO_START, range) <= 0 && r.compareBoundaryPoints(Range.END_TO_END, range) >= 0);
     ranges.current.set(tmp, range);
     if (!had) ink(range, intent);
-    if (way.current.looking && !lookedUp) { // a quiz's passage is marked for the quiz: he isn't reading there
+    if (way.current.looking && !lookedUp) {
       way.current.marked(scrollRef.current?.scrollTop ?? 0);
       savePlace.current();
     }
