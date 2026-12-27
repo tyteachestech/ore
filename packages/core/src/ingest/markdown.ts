@@ -3,6 +3,11 @@ import { flattenRuby, outsideCode } from "./check.ts";
 import { mathmlToTex } from "./mathml.ts";
 import { lineStart, passageText } from "../text-map.ts";
 
+// An address written out in the text is a link to the reader, just as it stands: "Jeffreys\_prior" led nowhere. On the
+// prototype, so Defuddle's own converter does it too.
+const escape = TurndownService.prototype.escape;
+TurndownService.prototype.escape = (text) => escape(text).replace(/https?:\/\/[^\s<>]+/g, (url) => url.replaceAll("\\_", "_"));
+
 // Plain HTML → Markdown (turndown, the converter Defuddle uses), without
 // Defuddle's article heuristics, which drop chapter headings and short chapters.
 export const td = new TurndownService({ headingStyle: "atx", bulletListMarker: "-", codeBlockStyle: "fenced", emDelimiter: "*" });
@@ -361,7 +366,7 @@ export function htmlToMarkdown(md: string): string {
   const pictures: string[] = [];
   const hold = (md: string) => `ORE0PICTURE${pictures.push(md) - 1}ORE0`;
   const held = outsideCode(md, (s) =>
-    s.replace(/<img\b[^>]*>/gi, (tag) => {
+    s.replace(/<img\b[^>]*>(?:\s*<\/img>)?/gi, (tag) => {
       const src = attr(tag, "src").replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
       return src ? hold(`![${attr(tag, "alt").replace(/[[\]\n]/g, " ")}](${src})`) : "";
     }).replace(/<picture\b[^>]*>([\s\S]*?)<\/picture>/gi, (_, inside: string) => inside.replace(/<source\b[^>]*>/gi, "").trim()),

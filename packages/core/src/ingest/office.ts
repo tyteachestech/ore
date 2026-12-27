@@ -88,7 +88,7 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   const input = (typeof Buffer !== "undefined" ? { buffer: Buffer.from(converted) } : { arrayBuffer: converted.buffer.slice(converted.byteOffset, converted.byteOffset + converted.byteLength) }) as { buffer: Buffer };
   // Code paragraphs (Word's and Pandoc's "Source Code" style) keep their lines and indent, fenced (F177);
   // comments come along at the end instead of vanishing (F187).
-  const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup"];
+  const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup", "p[style-name='Title'] => p.title"];
   const reading = mammoth.convertToHtml(input, { convertImage, styleMap });
   // A part that isn't XML fails inside mammoth as a rejection of its own promise library (bluebird),
   // handed to the unzipper's built-in promise a moment later. Where bluebird waits by microtask (a page's
@@ -107,6 +107,11 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   const { document } = parseHTML(`<html><body>${value}</body></html>`);
   // A code block reads as one fenced block: its line breaks as lines, inside <code> as turndown fences it.
   for (const pre of document.querySelectorAll("pre")) pre.innerHTML = `<code>${pre.innerHTML.replace(/<br\s*\/?>/g, "\n")}</code>`;
+  // The line in Word's Title style names the source: over the text it needs no second place in it.
+  const meta = coreProps(files);
+  const named = document.querySelector("p.title");
+  const title = meta.title ?? cleanTitle(named?.textContent?.trim());
+  if (named && named === document.body.firstElementChild && named.textContent?.trim() === title && !named.querySelector("img")) named.remove();
   const math = (i: string) => maths[Number(i)]?.tex ?? "";
   const drawn = await Promise.all(charts.map((path) => officeChart(files[path] ? strFromU8(files[path]) : "")));
   for (const { asset } of drawn) if (asset) assets.set(asset.name, asset);
@@ -117,8 +122,7 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
     .replace(/ORE0CHART(\d+)ORE0/g, (all, i: string) => drawn[Number(i)]?.markdown ?? all)
     .trim();
   if (!body) throw new Error("This Word file has no text to read.");
-  const meta = coreProps(files);
-  return { ...meta, title: meta.title ?? body.match(/^#+\s+(.+)$/m)?.[1]?.trim(), body: body + "\n", assets: [...assets.values()] };
+  return { ...meta, title: title ?? body.match(/^#+\s+(.+)$/m)?.[1]?.trim(), body: body + "\n", assets: [...assets.values()] };
 }
 
 /** The text paragraphs of a slide or notes XML, in order, with list levels as indented bullets. */

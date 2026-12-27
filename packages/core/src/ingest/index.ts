@@ -85,7 +85,7 @@ const PICTURE = /\[!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)\]\((?:[^()]|\([^()]*\))*
  *  text and an entity its character. A heading that is only a picture (a logo) is named by the picture's
  *  description, or not at all. Its own numbers and dashes stay ("1. Setup", "--verbose"). */
 function headingWords(heading: string): string {
-  const bare = heading.replace(PICTURE, " ");
+  const bare = heading.replace(PICTURE, " ").replace(/<\/?(?:a|b|br|center|code|em|font|i|img|kbd|picture|small|source|span|strong|sub|sup)\b[^>]*>/gi, "");
   // shownWords reads a whole line, where a leading "1." or ">" is a list's or a quote's mark: here it is the title's.
   let words = shownWords(`\uE002${bare}`)
     .replace("\uE002", "")
@@ -130,8 +130,14 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
   // Raw HTML the reader would hide (Codex sweep 4); turndown loads only for a file that has some.
   if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
   if (/\]\(<?http:\/\//.test(body)) body = (await import("./markdown.ts")).unlinkFileNames(body);
+  const title = one(data.title)?.trim() || email?.title || titleFromMarkdown(body, fallback);
+  // A logo and badges over the heading that is the title go under it too.
+  const over = body.match(new RegExp(`^((?:${PICTURE.source}|[\\s-])+)(# .+)\\n`, "i"));
+  if (over?.[2] === `# ${title}`) body = `${over[2]}\n\n${over[1]!.trim()}\n${body.slice(over[0].length)}`;
+  // A logo in the heading goes under it: the reader leaves out a first heading that is the title, not one with more in it.
+  if (body.startsWith(`# ${title} `)) body = body.replace(new RegExp(`^(# .*?)[ \\t]+((?:${PICTURE.source})[ \\t]*)\\n`, "i"), (all, head: string, logo: string) => (head === `# ${title}` ? `${head}\n\n${logo}\n` : all));
   return {
-    title: one(data.title)?.trim() || email?.title || titleFromMarkdown(body, fallback),
+    title,
     author: cleanAuthor(one(data.author) ?? one(data.authors) ?? email?.author),
     published: cleanDate(one(data.date) ?? one(data.published) ?? one(data.created) ?? email?.date),
     body,
@@ -520,7 +526,7 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   // An arXiv paper's PDF, the one he linked if he linked one: for a paper arXiv has no whole page of.
   const arxivPdf = opts.type !== "pdf" && arxivId(url) ? url.replace(/\/(?:abs|html)\//, "/pdf/") : undefined;
   const rw = arxivId(url) && !arxivPdf ? null : (await import("./links.ts")).rewrite(url);
-  if (rw?.kind === "readme") return readme(url, rw.owner, rw.repo);
+  if (rw?.kind === "readme") return readme(url, rw);
   // Every failure says what to do next: a page that won't open or parse can still be pasted as text.
   const host = new URL(url).host;
   // A Google Doc or deck that isn't shared answers its export link with a sign-in page or an error.
@@ -670,14 +676,22 @@ async function get(url: string, host: string, again = true): Promise<Response> {
 
 /** A GitHub repo's README as Markdown, its relative links and images pointed back at the repo. The
  *  API names the README whatever its spelling; when the API is refused, the usual names are tried. */
-async function readme(url: string, owner: string, repo: string): Promise<NewItem> {
-  const { absolutize } = await import("./links.ts");
-  const api = await fetch(`https://api.github.com/repos/${owner}/${repo}/readme`, { headers: { "user-agent": UA, accept: "application/vnd.github+json" } }).catch(() => null);
+async function readme(url: string, { owner, repo, file: one }: { owner: string; repo: string; file?: string }): Promise<NewItem> {
+  const { absolutize, absoluteTags, GH_MARKUP } = await import("./links.ts");
+  const api = one ? null : await fetch(`https://api.github.com/repos/${owner}/${repo}/readme`, { headers: { "user-agent": UA, accept: "application/vnd.github+json" } }).catch(() => null);
   const found = api?.ok ? ((await api.json()) as { download_url?: string }).download_url : undefined;
-  const tries = found ? [found] : ["README.md", "readme.md", "README.markdown", "README"].map((f) => `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/${f}`);
+  const tries = found ? [found] : (one ? [one] : ["README.md", "readme.md", "README.markdown", "README", "README.rst"].map((f) => `HEAD/${f}`)).map((f) => `https://raw.githubusercontent.com/${owner}/${repo}/${f}`);
   for (const raw of tries) {
     const res = await fetch(raw, { headers: { "user-agent": UA } }).catch(() => null);
     if (!res?.ok) continue;
+    if (GH_MARKUP.test(raw)) {
+      const [, ref, path] = raw.match(/^https:\/\/[^/]+\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/)!;
+      const page = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${ref}`, { headers: { "user-agent": UA, accept: "application/vnd.github.html+json" } }).catch(() => null);
+      if (!page?.ok) throw new Error(`Ore reads ${basename(path!)} as GitHub shows it, and GitHub didn’t answer just now. Try again in an hour, or open it in your browser and ${FROM_TAB}.`);
+      const html = absoluteTags(await page.text(), raw).replace(/<div class="highlight highlight-source-(\w+)[^>]*>\s*<pre[^>]*>([\s\S]*?)<\/pre>/g, '<div><pre><code class="language-$1">$2</code></pre>');
+      const d = await (await import("./web.ts")).htmlToDoc(html, raw);
+      return { type: "article", title: d.title === raw ? `${owner}/${repo}` : d.title, author: d.author ?? owner, url, body: d.markdown, source: { ext: "html", data: html } };
+    }
     const text = absolutize(await res.text(), raw);
     const file = await markdownFile(text, `${owner}/${repo}`);
     return { type: "markdown", ...file, author: file.author ?? owner, url, source: { ext: "md", data: text } };

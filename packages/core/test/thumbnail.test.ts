@@ -27,6 +27,8 @@ describe("thumbnails (D77)", () => {
     expect(pageImage("<head><meta content='https://cdn.x/t.png' name='twitter:image'></head>", base)).toBe("https://cdn.x/t.png");
     expect(pageImage('<head><link rel="apple-touch-icon" sizes="180x180" href="/icon.png"></head>', base)).toBe("https://example.com/icon.png");
     expect(pageImage('<head><link rel="icon" href="/favicon.ico"></head>', base)).toBeUndefined();
+    // PubMed Central's card is the library's notice, the same on every paper (food2 M26).
+    expect(pageImage('<head><meta name="og:image" content="https://cdn.ncbi.nlm.nih.gov/pmc/cms/images/pmc-card-share.jpg?_=0"></head>', base)).toBeUndefined();
     expect(pageImage('<head><meta property="og:image" content="data:image/png;base64,AAAA"></head>', base)).toBeUndefined();
   });
 
