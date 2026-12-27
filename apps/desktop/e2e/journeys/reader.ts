@@ -926,7 +926,8 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
   try {
     await page.reload();
     await openSource(page, "A book in two chapters");
-    const sign = page.getByRole("button", { name: /Recall this chapter/ }).first();
+    // Undo can reach the file before it reaches the page. Until then the first sign belongs to chapter 2.
+    const sign = page.getByRole("button", { name: /Recall this chapter/ }).and(page.locator('[data-spot="chapter:1"]'));
     await sign.scrollIntoViewIfNeeded();
     // It ends the chapter above and stands clear of the next one's title: it sat against it (month rehearsal).
     const clear = async () => {
@@ -1004,6 +1005,9 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.waitForTimeout(1000); // the reply's text is shown, and a save has gone
     const meanwhile = { note: (await field.innerText()).includes("Typed meanwhile."), file: ((await ore("notes", made.id)) as { text: string }).text.includes("Typed meanwhile.") };
     if (!meanwhile.note || !meanwhile.file) throw new Error(`words typed while the recall was saved are gone: ${JSON.stringify(meanwhile)}`);
+    const savedChapters = (await recalls()).map((r) => r.n);
+    if (savedChapters.length !== 1 || savedChapters[0] !== 1) throw new Error(`after Undo he recalled chapter 1 again, found ${JSON.stringify(savedChapters)}`);
+    if (await sign.isVisible()) throw new Error("Done still offers chapter 1 for recall");
     await release(page, "recall");
     // Written on the phone, or Ore closed before the feedback came: the Mac asks for it as he opens the source, and
     // leaves his note where he left it (month rehearsal, book M33 and M47).
