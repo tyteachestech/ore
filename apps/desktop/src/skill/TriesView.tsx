@@ -1,17 +1,20 @@
 // His tries: the list at the left by how far each has come, one open at the right. The plan is one sentence he can
 // change in place; under it, what happened the last time, and the line he takes from it into the next.
-import { useRef, useState } from "react";
-import { AddTry, PlanField, TechniqueStatus, TryLine, usesOf, type Sub, type Tries } from "../Forge";
+import { useEffect, useRef, useState } from "react";
+import { ExerciseText } from "../ExerciseText";
+import { AddTry, drafts, Pick as Tool, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, type Sub, type Tries } from "../Forge";
 import { Grow } from "../Grow";
 import { Hint } from "../Hint";
-import { ArrowRight, Plus } from "../icons";
+import { ArrowRight, Check, Plus } from "../icons";
 import { keepKeysIn } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
-import { PHONE, type Skill, type Try } from "../ore";
+import { Mole } from "../Mole";
+import { opt, ore, PHONE, type CardFull, type Skill, type Try } from "../ore";
 import { hasRehearsal, Rehearsal } from "../Rehearsal";
 import { passageText } from "../text";
 import { kept } from "../util";
 import { day } from "./drawn";
+import { moveRow } from "./rows";
 import { SourceLine, useSources } from "./sources";
 import { TryMark } from "./UseLine";
 
@@ -20,11 +23,12 @@ const STEPS = ["Idea", "Planned", "Used", "Used again", "Yours"] as const;
 export const stepOf = (t: Try): number => (t.status === "done" ? 4 : usesOf(t) >= 2 ? 3 : usesOf(t) === 1 ? 2 : t.when ? 1 : 0);
 /** A plan's line without the word its label already says, and with it again as it is saved ("When I…", "If they…"). */
 const bare = (s: string | undefined, word: string) => (s ?? "").replace(new RegExp(`^${word}\\s+`, "i"), "");
-const whole = (s: string, word: string) => (s ? `${word} ${s}` : "");
-/** What he was writing about a use, by try, kept through a closed page. */
-const drafts = kept<{ said: string; next?: string }>("ore.skill-try-drafts", 30 * 24 * 3600_000);
+const whole = (s: string, word: string, was: string | undefined) => (s && was && bare(was, word) !== was ? `${word} ${s}` : s);
+/** "Next time I'll" where he has changed it and not saved it yet, by try. What happened is Forge's `drafts`: Ten
+ *  minutes and Review ask for the same words. */
+const nexts = kept<string>("ore.try-next-drafts", 30 * 24 * 3600_000);
 
-export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet }: { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void }) {
+export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, onReview }: { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
   const [adding, setAdding] = useState(false);
   const all = tries.ts ?? [];
   const id = typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : null;
@@ -34,6 +38,11 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet }
     ["Planned", all.filter((x) => x.status === "open" && !x.active && stepOf(x) > 0)],
     ["Ideas", all.filter((x) => x.status === "open" && !x.active && stepOf(x) === 0)],
     ["Yours", all.filter((x) => x.status === "done")],
+  ];
+  const rowActions = (x: Try): MenuAction[] => [
+    ...(x.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(x) }] : x.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(x) }]),
+    ...(x.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(x) }]),
+    { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(x) },
   ];
   return (
     <div className="desk-split" data-one={one}>
@@ -47,52 +56,75 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet }
           <section key={name} aria-label={name}>
             <h3>{name}</h3>
             {list.map((x) => (
-              <button key={x.id} className="desk-row" data-kind="try" aria-current={one === undefined && x.id === t?.id ? "true" : undefined} onClick={() => onSub(`try:${x.id}`)}>
+              <WithMenu key={x.id} actions={rowActions(x)} hold>
+              <button className="desk-row" data-kind="try" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x.id === t?.id ? "true" : undefined} onClick={() => onSub(`try:${x.id}`)}>
                 <TryMark t={x} />
                 <span><span className="t"><TryLine t={x} /></span>{x.when && x.status !== "done" && <span className="s">{x.when}</span>}</span>
               </button>
+              </WithMenu>
             ))}
           </section>
         ))}
       </nav>}
-      {one === false ? null : t ? <One key={t.id} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} /> : tries.ts && !adding && (
+      {one && <TechniqueStatus tries={tries} />}
+      {one === false ? null : t ? <One key={t.id} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} onReview={onReview} /> : tries.ts && !adding && (
         <div className="desk-none"><p>What will you do differently next time?</p><button className="pill-btn" onClick={() => setAdding(true)}>Plan a try</button></div>
       )}
     </div>
   );
 }
 
-function One({ skill, t, tries, onSub, onPassage, onNotYet }: { onNotYet: () => void; skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void }) {
+function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotYet: () => void; skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void; onReview: (item: string) => void }) {
   const mine = t.status === "done";
   const step = stepOf(t);
   const [rehearsing, setRehearsing] = useState(false);
-  const kept0 = drafts.get(t.id);
-  const [writing, setWriting] = useState(!!t.active || !!kept0);
-  const [said, setSaidState] = useState(kept0?.said ?? "");
-  const [next, setNextState] = useState(kept0?.next ?? t.note ?? "");
-  const keep = (s: string, n: string) => (s.trim() || n !== (t.note ?? "") ? drafts.set(t.id, { said: s, next: n }) : drafts.delete(t.id));
-  const setSaid = (v: string) => (setSaidState(v), keep(v, next));
-  const setNext = (v: string) => (setNextState(v), keep(said, v));
+  const [writing, setWriting] = useState(!!t.active || !!drafts.get(t.id)?.trim());
+  const [said, setSaidState] = useState(() => drafts.get(t.id) ?? "");
+  const setSaid = (v: string) => (setSaidState(v), v ? drafts.set(t.id, v) : drafts.delete(t.id));
+  // The plan as it stands, until he writes another here: one changed on the iPhone meanwhile is the one he sees.
+  const [other, setOther] = useState<string | undefined>(() => nexts.get(t.id));
+  const next = other ?? t.note ?? "";
+  const setNext = (v: string | undefined) => (setOther(v), v !== undefined ? nexts.set(t.id, v) : nexts.delete(t.id));
   /** The use he just wrote up, by its place in the log: it arrives, once. */
   const [fresh, setFresh] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const field = useRef<HTMLTextAreaElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
   const source = useSources(t.point ? [] : [t.item]).get(t.item);
-  const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: undefined, reflection: t.reflection, when: undefined, line: undefined }] : [])];
+  const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: planOf(t) || undefined, reflection: t.reflection, when: t.when, line: t.line }] : [])];
+  const mole = useMoleLine(t, rounds);
+  // It became his while this page was open: the tool lands with a pop.
+  const was = useRef(mine);
+  const forged = mine && !was.current;
+  useEffect(() => void (mine || (was.current = false)), [mine]);
+  // The exercise may already exist from a key point or an answer, before his first use.
+  const [card, setCard] = useState<CardFull | null>(null);
+  useEffect(() => {
+    let live = true;
+    setCard(null);
+    ore<CardFull[]>("cards", opt("item", t.item)).then((cs) => live && setCard(cs.find((c) => c.state !== "retired" && (c.annotation === t.id || c.also?.includes(t.id))) ?? null), () => {});
+    return () => void (live = false);
+  }, [t.item, t.id, t.rev]);
 
   const save = async (isMine: boolean) => {
-    if (busy || (!said.trim() && !isMine)) return void field.current?.focus();
+    if (saving.current) return;
+    if (!said.trim() && !isMine) return void field.current?.focus();
+    saving.current = true;
     setBusy(true);
     const at = rounds.length;
-    const ok = await tries.did(t, said.trim(), isMine);
+    const sent = said, plan = other?.trim();
+    const ok = await tries.did(t, sent.trim(), isMine);
     // What he takes from it is the plan from here on; the one he used stays with that use.
-    if (ok && !isMine && next.trim() && next.trim() !== (t.note ?? "")) await tries.plan(t, { plan: next.trim() });
+    if (ok && !isMine && plan && plan !== (t.note ?? "") && (await tries.plan(t, { plan })) && nexts.get(t.id)?.trim() === plan) setNext(undefined);
+    saving.current = false;
     setBusy(false);
-    if (!ok) return;
-    drafts.delete(t.id);
-    setSaidState("");
+    // A save that failed leaves every word, and so does one that lands while he is already writing the next.
+    if (!ok || (drafts.get(t.id) ?? "") !== sent) return;
+    setSaid("");
     setWriting(false);
     setFresh(at);
+    requestAnimationFrame(() => again.current?.focus({ preventScroll: true }));
   };
   const actions: MenuAction[] = [
     ...(mine ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
@@ -110,7 +142,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet }: { onNotYet: () => 
   return (
     <article className="desk-one" data-kind="try" data-try={t.id}>
       <WithMenu actions={actions}>
-        <header><h1><TryLine t={t} /></h1><MoreButton label="Try actions" actions={actions} className="icon-btn" /></header>
+        <header><h1>{mine && <Tool fresh={forged} />}<TryLine t={t} /></h1><MoreButton label="Try actions" actions={actions} className="icon-btn" /></header>
       </WithMenu>
       <ol className="desk-steps" aria-label={`How far it has come: ${STEPS[step]}`}>
         {STEPS.map((s, i) => <li key={s} data-on={i <= step || undefined} aria-current={i === step ? "step" : undefined}>{s}</li>)}
@@ -118,22 +150,22 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet }: { onNotYet: () => 
 
       {!mine && (
         <div className="desk-plan">
-          <PlanField label="When" hint="the moment that starts it" value={bare(t.when, "When")} draftKey={`${t.id} when`} onSave={(when) => tries.plan(t, { when: whole(when, "When") })} />
-          <PlanField label="I’ll" hint="what you’ll do then" value={t.note ?? ""} draftKey={`${t.id} plan`} onSave={(plan) => (setNextState(plan), tries.plan(t, { plan }))} />
-          <PlanField label="If" hint="what might get in the way, and what you’ll do" value={bare(t.obstacle, "If")} draftKey={`${t.id} if`} onSave={(obstacle) => tries.plan(t, { obstacle: whole(obstacle, "If") })} />
+          <PlanField label="When" hint="the moment that starts it" value={bare(t.when, "When")} draftKey={`${t.id} when`} onSave={(when) => tries.plan(t, { when: whole(when, "When", t.when) })} />
+          <PlanField label="I’ll" hint="what you’ll do then" value={t.note ?? ""} draftKey={`${t.id} plan`} onSave={(plan) => tries.plan(t, { plan })} />
+          <PlanField label="If" hint="what might get in the way, and what you’ll do" value={bare(t.obstacle, "If")} draftKey={`${t.id} if`} onSave={(obstacle) => tries.plan(t, { obstacle: whole(obstacle, "If", t.obstacle) })} />
         </div>
       )}
       {!mine && !writing && (
         <div className="desk-acts">
           {!t.active && <button className="pill-btn small" onClick={() => void tries.pick(t)}>Try this now</button>}
-          <button className={t.active ? "pill-btn small" : "settings-btn"} onClick={() => (setNextState(t.note ?? ""), setWriting(true), requestAnimationFrame(() => field.current?.focus()))}>{fresh !== null ? "I did it again" : "I did it"}</button>
+          <button ref={again} className={t.active ? "pill-btn small" : "settings-btn"} onClick={() => (setWriting(true), requestAnimationFrame(() => field.current?.focus()))}>{fresh !== null ? "I did it again" : "I did it"}</button>
           <button className="btn ghost" onClick={() => setRehearsing(true)}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>
         </div>
       )}
       {!mine && writing && (
         <section className="desk-write" aria-label="How it went">
-          <label><span>What happened</span><Grow ref={field} className="field" rows={2} value={said} readOnly={busy} placeholder="What you did, and what they did" onChange={(e) => setSaid(e.target.value)} onKeyDown={enter} /></label>
-          <label><span>Next time I’ll</span><Grow className="field" value={next} readOnly={busy} onChange={(e) => setNext(e.target.value)} onKeyDown={enter} /></label>
+          <label><span>What happened</span><Grow ref={field} className="field" rows={2} value={said} placeholder="What you did, and what they did" onChange={(e) => setSaid(e.target.value)} onKeyDown={enter} /></label>
+          <label><span>Next time I’ll</span><Grow className="field" value={next} onChange={(e) => setNext(e.target.value)} onKeyDown={enter} /></label>
           <div className="desk-acts">
             {!PHONE && <button className="btn ghost" onClick={() => setRehearsing(true)}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>}
             <span className="fold-fill" />
@@ -153,10 +185,20 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet }: { onNotYet: () => 
                 <small>{day(u.ts)}{u.when ? ` · ${u.when}` : ""}</small>
                 {u.plan && <p className="did">{u.plan}</p>}
                 <p className="said">{u.reflection || "Used it"}</p>
+                {mole.of(u, i) ? (
+                  <p className="try-mole"><Mole bare size={24} mood={mole.spoke && i === rounds.length - 1 ? "nod" : "idle"} /><span>{mole.of(u, i)}</span></p>
+                ) : mole.thinks && i === rounds.length - 1 && (
+                  <p className="try-mole" role="status" aria-label="The mole is thinking"><Mole bare size={24} mood="thinking" /></p>
+                )}
                 {after && u.plan && after !== u.plan && <p className="next"><ArrowRight size={13} aria-label="Next time" /> {after}</p>}
               </div>
             );
           })}
+        </section>
+      )}
+      {card && (
+        <section className="desk-earned" aria-label="Exercise">
+          <Hint text="Review this source to answer it"><button onClick={() => onReview(t.item)}><Check size={14} aria-hidden="true" /><span>Exercise: <ExerciseText text={card.question} inline /></span><ArrowRight size={13} aria-hidden="true" /></button></Hint>
         </section>
       )}
       {!t.point && (

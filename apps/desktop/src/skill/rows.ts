@@ -1,0 +1,9 @@
+import type { KeyboardEvent } from "react";
+
+/** ↑ ↓ move between the rows of a list at the left (questions, tries), as in any list here; Enter or a click opens one. */
+export function moveRow(e: KeyboardEvent<HTMLElement>) {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const rows = [...(e.currentTarget.closest(".desk-list")?.querySelectorAll<HTMLElement>(".desk-row") ?? [])];
+  e.preventDefault();
+  rows[rows.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+}

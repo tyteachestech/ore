@@ -143,14 +143,14 @@ test("a line saved while he rehearses is the plan, not a change made elsewhere; 
 });
 
 test("the try page hides the passage during rehearsal and a paused attempt offers Resume", async () => {
-  const { TryPage } = await import("../src/Forge");
+  const { TriesView } = await import("../src/skill/TriesView");
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   const render = () => act(async () => root.render(<TooltipProvider>
-    <TryPage skill={{ name: "Speaking" } as never}
-      t={{ id: "real", status: "open", note: "Use a pause", exact: "Pause before answering", active: true } as never}
-      tries={{} as never} onSub={() => {}} onReview={() => {}} onPassage={() => {}} />
+    <TriesView one skill={{ name: "Speaking" } as never}
+      tries={{ ts: [{ id: "real", status: "open", note: "Use a pause", exact: "Pause before answering" }] } as never}
+      sub="try:real" onSub={() => {}} onNotYet={() => {}} onReview={() => {}} onPassage={() => {}} />
   </TooltipProvider>));
   const button = (s: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === s);
   try {

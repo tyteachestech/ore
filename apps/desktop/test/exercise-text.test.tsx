@@ -34,7 +34,7 @@ test("an exercise's math, code and source images are drawn; plain text stays as 
 });
 
 test("every place an exercise's question or answer is shown draws it with ExerciseText", () => {
-  for (const f of ["Review.tsx", "SkillPage.tsx", "Home.tsx", "Forge.tsx", "Exercises.tsx"]) {
+  for (const f of ["Review.tsx", "SkillPage.tsx", "Home.tsx", "skill/TriesView.tsx", "Exercises.tsx"]) {
     const src = readFileSync(join(import.meta.dir, "../src", f), "utf8");
     expect({ f, raw: src.match(/\{[\w.?]+\.(question|answer)\}\s*</g) }).toEqual({ f, raw: null });
   }

@@ -3,7 +3,7 @@ import { motionMs } from "./glide";
 
 const PANES = ".app > .sidebar:not([hidden], .peek), .app > .tutor, .mynotes";
 /** What holds its own place in the window while the page moves. */
-const PINNED = ".panel-toggle, .skill-rail-toggle, .radio-orb, .tutor-bubble, .main-tools";
+const PINNED = ".panel-toggle, .radio-orb, .tutor-bubble, .main-tools";
 let settle: (() => void) | null = null;
 
 const card = () => document.querySelector<HTMLElement>(".main > .reader > .reader-pane, .main:not(:has(> .reader > .reader-pane))");

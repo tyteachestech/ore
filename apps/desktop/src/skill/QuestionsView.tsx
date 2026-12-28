@@ -1,7 +1,6 @@
 // His questions: the list at the left, one open at the right. What he has so far, the readings that may answer it, and
 // his answer in one breath, which goes into the note at the part it belongs to.
-import { useEffect, useMemo, useState } from "react";
-import { change } from "../change";
+import { useMemo, useState } from "react";
 import { ExerciseText } from "../ExerciseText";
 import { Grow } from "../Grow";
 import { HeadSearch } from "../HeadSearch";
@@ -10,18 +9,20 @@ import { ArrowRight, AskIcon, Check, Plus } from "../icons";
 import { is, keepKeysIn, label, useKeymap } from "../keys";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ranked } from "../match";
-import { ore, opt, type AddedSource, type CardFull, type Question, type Research, type Skill } from "../ore";
-import { announce, AskQuestion, Piece, questionText, typedQuestion, type useQuestions } from "../Questions";
+import { ore, opt, type AddedSource, type Question, type Research, type Skill } from "../ore";
+import { addedAgain, importHistory } from "../import-actions";
+import { announce, AskQuestion, Piece, questionText, typedQuestion, useAnswer, type useQuestions } from "../Questions";
+import { spokenPassage } from "../math-md";
 import { passageText } from "../text";
-import { errorText, kept, type Notify } from "../util";
+import { errorText, type Notify } from "../util";
 import { useLate, Working } from "../Working";
 import type { NotePart } from "../../../../packages/core/src/note-parts";
 import { day } from "./drawn";
+import { moveRow } from "./rows";
 import { partFor, plain } from "./Margin";
 import { Picture, useSources } from "./sources";
 import { byNear, soFar } from "./Strip";
 
-const drafts = kept<string>("ore.skill-answer-drafts", 30 * 24 * 3600_000);
 type Edits = { setStatus: (q: Question, s: "open" | "done") => unknown; remove: (q: Question) => unknown };
 type Common = {
   skill: Skill;
@@ -58,10 +59,12 @@ export function QuestionsView({ one, open, onOpen, asking, onAsking, ...c }: Com
   const done = found.filter((q) => q.status === "done");
   const q = all.find((x) => x.id === open) ?? live[0] ?? done[0];
   const row = (x: Question) => (
-    <button key={x.id} className="desk-row" aria-current={one === undefined && x === q ? "true" : undefined} onClick={() => onOpen(x.id)} data-kind="question">
+    <WithMenu key={x.id} actions={questionActions(x, c)} hold>
+    <button className="desk-row" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x === q ? "true" : undefined} onClick={() => onOpen(x.id)} data-kind="question">
       {x.status === "done" ? <Check size={15} aria-label="Answered" /> : <AskIcon size={15} aria-hidden="true" />}
       <span><span className="t">{questionText(x)}</span>{x.status !== "done" && soFar(x) && <span className="s">{soFar(x)}</span>}</span>
     </button>
+    </WithMenu>
   );
   return (
     <div className="desk-split" data-one={one}>
@@ -89,6 +92,17 @@ export function QuestionsView({ one, open, onOpen, asking, onAsking, ...c }: Com
   );
 }
 
+/** What he can do to a question, from its row and on its page. */
+function questionActions(q: Question, { edits, onSource }: Pick<Common, "edits" | "onSource">, more: MenuAction[] = []): MenuAction[] {
+  const done = q.status === "done";
+  return [
+    ...(typedQuestion(q) ? [] : [{ id: "open", label: "Open passage", run: () => onSource(q.item, q.id) }]),
+    ...more,
+    { id: "status", label: done ? "Reopen" : "Mark answered", run: () => void edits.setStatus(q, done ? "open" : "done") },
+    askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void edits.remove(q) }, "Delete this question"),
+  ];
+}
+
 function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, strike, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; /** It stays open as it moves to Answered. */ onStay: () => void }) {
   const keys = useKeymap();
   const done = q.status === "done";
@@ -96,66 +110,37 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
   const may = q.matches.filter((m) => !credited.has(m.item));
   const own = typedQuestion(q);
   const sources = useSources(useMemo(() => [q.item, ...q.answers.flatMap((a) => a.item ?? []), ...q.matches.map((m) => m.item)], [q]));
-  const [text, setTextState] = useState(() => drafts.get(q.id) ?? "");
-  const setText = (t: string) => (setTextState(t), t ? drafts.set(q.id, t) : drafts.delete(q.id));
-  const [busy, setBusy] = useState(false);
   const home = partFor(cites, [...q.answers.map((a) => a.item).reverse(), own ? undefined : q.item, ...q.matches.map((m) => m.item)]);
   const [part, setPart] = useState<number | null>(null);
   const goes = part ?? (home >= 0 ? home : parts.length ? parts.length - 1 : -1);
-  // An exercise he already has from it is not asked for again.
-  const [card, setCard] = useState<CardFull | null>(null);
-  useEffect(() => {
-    let live = true;
-    ore<CardFull[]>("cards", opt("item", q.item)).then((cs) => live && setCard(cs.find((c) => c.state !== "retired" && (c.annotation === q.id || c.also?.includes(q.id))) ?? null), () => {});
-    return () => void (live = false);
-  }, [q]);
-  const t = text.trim();
-  const last = q.answers.at(-1);
-
   const line = (words: string) => {
     const from = q.answers.findLast((a) => a.item)?.item ?? (own ? undefined : q.item);
     const title = from && (sources.get(from)?.title ?? q.answers.find((a) => a.item === from)?.item_title ?? q.item_title);
     return `- ${words.replace(/\s*\n\s*/g, " ")}${from && title ? ` ([${title.replace(/[[\]]/g, "")}](ore:item/${from}))` : ""}`;
   };
   const toNote = (words: string) => (goes >= 0 ? append(line(words), parts[goes]!.heading, goes) : Promise.resolve(false));
-  const send = async (finish: boolean) => {
-    if (busy || !t) return;
-    setBusy(true);
-    onStay();
-    const how = !finish ? "contribution" : card ? "done" : "card";
-    const args = ["answer", q.id, opt("text", t), ...(finish ? [card ? "--done" : "--card"] : [])];
-    try {
-      const write = ore<Question>(...args);
-      qs.writing(write);
-      const saved = await write;
-      setText("");
+  const a = useAnswer({
+    q, notify, onRewrite: qs.reload, onWriting: qs.writing,
+    onSaved: (saved, how, words) => {
       // Its line in the note is part of the answer: one Undo takes back both.
-      const put = finish && goes >= 0 ? { line: line(t), heading: parts[goes]!.heading, at: goes } : null;
+      const put = how !== "contribution" && words && goes >= 0 ? { line: line(words), heading: parts[goes]!.heading, at: goes } : null;
       const step: Notify = !put ? notify : (message, kind, undo, redo) => notify(
         message, kind,
         undo && (async () => (await undo(), await strike(put.line))),
         redo && (async () => (await redo(), void (await append(put.line, put.heading, put.at, true)))),
       );
-      announce(q, { question: saved, added: saved.answers?.at(-1)?.ts, again: args }, how, step, qs.reload);
+      announce(q, saved, how, step, qs.reload);
       qs.reload();
-      if (put) await append(put.line, put.heading, put.at, true);
-    } catch (e) {
-      notify(errorText(e), "error");
-    }
-    setBusy(false);
-  };
-  const rewrite = (a: Question["answers"][number], to: string) => {
-    let ts = a.ts;
-    return change(notify, {
-      message: to ? "Changed your answer" : "Removed from your answer", kind: to ? "quiet" : "info", key: `answer ${q.id}`, out: qs.writing,
-      write: async (on) => {
-        if (to) return ore("answer", q.id, opt("edit", ts), opt("text", on ? to : a.text));
-        if (on) return ore("answer", q.id, opt("remove", ts));
-        const r = await ore<Question>("answer", q.id, opt("text", a.text), ...(a.item ? [opt("item", a.item)] : []), ...(a.quote ? [opt("quote", a.quote)] : []));
-        ts = r.answers?.at(-1)?.ts ?? ts;
-      },
-      settled: qs.reload,
-    });
+      if (put) void append(put.line, put.heading, put.at, true);
+    },
+  });
+  const { text, setText, busy, answers, card } = a;
+  const t = text.trim();
+  const last = answers.at(-1);
+  const send = (finish: boolean) => {
+    if (busy || !t) return;
+    onStay();
+    void a.send(!finish ? "contribution" : card ? "done" : "card");
   };
 
   const [found, setFound] = useState<Research["sources"] | null>(null);
@@ -167,28 +152,29 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
     try { setFound((await ore<Research>("research", q.id)).sources); } catch (e) { notify(errorText(e, "find sources"), "error"); }
     setSeeking(false);
   };
+  // D17: one click adds one source, filed under this skill and linked to the question; never added by itself.
   const add = async (url: string) => {
-    setAdding((a) => ({ ...a, [url]: "busy" }));
+    if (adding[url]) return;
+    const show = (to?: "busy" | "added") => setAdding(({ [url]: _, ...rest }) => (to ? { ...rest, [url]: to } : rest));
+    show("busy");
     try {
       const r = await ore<AddedSource>("add", url, opt("skill", skill.id), opt("for", q.id));
-      setAdding((a) => ({ ...a, [url]: "added" }));
-      notify(`Added “${r.title}”`, "info");
-      onAdded();
-      qs.reload();
+      const refresh = async () => { onAdded(); qs.reload(); };
+      const { undo, redo } = importHistory([r], ore, refresh);
+      show("added");
+      // The question stays linked. The Add button changes back only once Undo or Redo has succeeded.
+      const message = r.kept ? addedAgain(r.title, r.filed ?? [], !!r.restored, [skill], [skill.id]) : `Added “${r.title}”`;
+      notify(message, "info", undo && (() => undo().then(() => show())), redo && (() => redo().then(() => show("added"))));
+      await refresh();
     } catch (e) {
-      setAdding(({ [url]: _, ...a }) => a);
+      show();
       notify(errorText(e), "error");
     }
   };
   const openQuestion = () => onSource(q.item, q.id);
-  const actions: MenuAction[] = [
-    ...(own ? [] : [{ id: "open", label: "Open passage", run: openQuestion }]),
-    ...(done ? [] : [{ id: "research", label: "Find more to read", run: () => void seek() }]),
-    { id: "status", label: done ? "Reopen" : "Mark answered", run: () => void edits.setStatus(q, done ? "open" : "done") },
-    askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void edits.remove(q) }, "Delete this question"),
-  ];
+  const actions = questionActions(q, { edits, onSource }, done ? [] : [{ id: "research", label: "Find more to read", run: () => void seek() }]);
   const inNote = done && last ? partHolding(noteText, parts, last.text) : -1;
-  const pieces = done ? q.answers.slice(0, -1) : q.answers;
+  const pieces = done ? answers.slice(0, -1) : answers;
   const place = parts.length > 0 && (
     <MoreButton
       className="desk-goes" align="start" hint="The part of your note it goes in" label={`Goes in: ${plain(parts[goes]?.heading ?? "")}`}
@@ -217,7 +203,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
             ) : !busy && parts.length > 0 && (
               <div className="desk-put">{place}<button className="settings-btn" onClick={() => void toNote(last.text)}>Add to your note</button></div>
             )}
-            {card ? (
+            {card && card.state !== "retired" ? (
               <button onClick={() => onReview(q.item)}><Check size={14} aria-hidden="true" /><span>Exercise: <ExerciseText text={card.question} inline /></span><ArrowRight size={13} aria-hidden="true" /></button>
             ) : q.card && <p><Check size={14} aria-hidden="true" />An exercise is being written from it</p>}
           </div>
@@ -228,13 +214,13 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
         <section>
           <h2>{done ? "How you got there" : "So far"}</h2>
           <ul className="desk-pieces">
-            {(done ? pieces.slice(1) : pieces).map((a) => (
-              <li key={a.ts}>
-                {a.item ? <Hint text={`Open “${a.item_title}”`}><button className="pic" aria-label={`Open ${a.item_title}`} onClick={() => onSource(a.item!)}><Picture item={sources.get(a.item)} /></button></Hint> : <span className="pic own" aria-hidden="true">Your own try</span>}
+            {(done ? pieces.slice(1) : pieces).map((p) => (
+              <li key={p.ts}>
+                {p.item ? <Hint text={`Open “${p.item_title}”`}><button className="pic" aria-label={`Open ${p.item_title}`} onClick={() => onSource(p.item!)}><Picture item={sources.get(p.item)} /></button></Hint> : <span className="pic own" aria-hidden="true">Your own try</span>}
                 <div>
-                  <ul className="desk-piece"><Piece text={a.text} onEditing={() => {}} onSave={(to) => rewrite(a, to)} /></ul>
-                  {a.quote && <blockquote>{a.quote}</blockquote>}
-                  {a.item && <small>{a.item_title}</small>}
+                  <ul className="desk-piece">{done ? <li>{p.text}</li> : <Piece {...a.piece(p)} />}</ul>
+                  {p.quote && <blockquote>{p.quote}</blockquote>}
+                  {p.item && <small>{p.item_title}</small>}
                 </div>
               </li>
             ))}
@@ -245,23 +231,23 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
       {!done && (
         <section className="desk-write">
           <Grow
-            className="field" rows={2} aria-label="Your answer" value={text} readOnly={busy}
+            className="field" rows={2} aria-label={`Your answer to ${questionText(q, spokenPassage(q.exact))}`} value={text} readOnly={busy}
             placeholder={pieces.length ? "Put it together in one breath" : "What do you think so far?"}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               keepKeysIn(e);
               if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-              if (is(e.nativeEvent, "finish")) (e.preventDefault(), void send(true));
-              else if (e.key === "Enter" && !e.shiftKey && !e.metaKey) (e.preventDefault(), void send(false));
-              else if (e.key === "Escape") (e.preventDefault(), e.currentTarget.blur());
+              if (is(e.nativeEvent, "finish")) (e.preventDefault(), send(true));
+              else if (e.key === "Enter" && !e.shiftKey && !e.metaKey) (e.preventDefault(), send(false));
+              else if (e.key === "Escape") (e.preventDefault(), void a.commitPieces(), e.currentTarget.blur());
             }}
           />
           <div className="desk-acts">
             {place}
             <span className="fold-fill" />
-            <button className="settings-btn" disabled={busy || !t} onClick={() => void send(false)}>Add as a piece <kbd>↵</kbd></button>
+            <button className="settings-btn" disabled={busy || !t} onClick={() => send(false)}>Add as a piece <kbd>↵</kbd></button>
             <Hint text="It goes into your note, and an exercise is written from it" side="top">
-              <button className="pill-btn small" disabled={busy || !t} onClick={() => void send(true)}>That’s my answer <kbd>{label(keys.finish)}</kbd></button>
+              <button className="pill-btn small" disabled={busy || !t} onClick={() => send(true)}>That’s my answer <kbd>{label(keys.finish)}</kbd></button>
             </Hint>
           </div>
         </section>
@@ -288,7 +274,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
               {found.map((s) => (
                 <li key={s.url}>
                   <div><b>{s.title}</b><small>{s.site} · {s.type}</small><p>{s.why}</p></div>
-                  {adding[s.url] === "busy" ? <Working label="Adding…" /> : <button className="settings-btn" disabled={adding[s.url] === "added"} onClick={() => void add(s.url)}>{adding[s.url] === "added" ? "Added" : "Add"}</button>}
+                  {adding[s.url] === "busy" ? <Working label="Adding…" slow="A long page or video takes a minute." /> : <button className="settings-btn" disabled={adding[s.url] === "added"} onClick={() => void add(s.url)}>{adding[s.url] === "added" ? "Added" : "Add"}</button>}
                 </li>
               ))}
             </ul>

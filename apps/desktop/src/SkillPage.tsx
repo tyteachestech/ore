@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
 import { HeadSearch } from "./HeadSearch";
 import { ImportanceIcon, levelOf } from "./importance";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Grow } from "./Grow";
 import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
 import * as Popover from "@radix-ui/react-popover";
@@ -17,23 +17,21 @@ import { wordsFit } from "./fit-words";
 import { ProgressRing } from "./Ring";
 import { Gem, gemHint, levelRing, levelWords, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
-import { depthText, levelProgress, ore, opt, PHONE, type Item, type PartRecall as Recalled, type Question, type Skill, type SkillStats, type Tab } from "./ore";
+import { depthText, levelProgress, ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
 import { questionText, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
-import { Did, planOf, TryLine, useTries, type Sub } from "./Forge";
-import { afterStep, MINUTES, pickPart, planTen, type Ten, type TenStep } from "./ten-minutes";
-import { askable, markAsked, useAskable } from "./try-asked";
-import { passageText } from "./text";
-import { ExerciseText, Formulas } from "./ExerciseText";
-import { askDig, digLeft, DigPopup, digResult, useDigAsked } from "./Dig";
-import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } from "./PartRecall";
+import { useTries, type Sub } from "./Forge";
+import { MINUTES, type Ten, type TenStep } from "./ten-minutes";
+import { ExerciseText } from "./ExerciseText";
+import { digLeft } from "./Dig";
 import { DIG, noteParts, type NotePart } from "../../../packages/core/src/note-parts";
 import { store } from "./store";
 import { SkillDesk } from "./skill/SkillDesk";
 import { citesOf, plain } from "./skill/Margin";
 import { QuestionsView } from "./skill/QuestionsView";
+import { useSkillRecall } from "./skill/recall-run";
 import { cameWords, RecallMenu, useRecalls } from "./skill/RecallMenu";
 import { Strip } from "./skill/Strip";
 import { TriesView } from "./skill/TriesView";
@@ -116,49 +114,15 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     return holdScroll(el, want, restoring, "touchstart");
   }, [loaded, noteScroll]);
   const editor = useRef<NoteEditorHandle>(null);
-  // The closed-book popup: the D41 warm-up, or the Dig at his goal (D325).
-  const [recalling, setRecalling] = useState<"warm" | "goal" | null>(() => (digResult(skill.id) ? "goal" : null));
-  /** The part of the note he is writing from memory (D440), by its place among the parts. */
-  const [partAt, setPartAt] = useHeld<number | null>(`${skill.id} part`, null);
-  /** One run of recalls, part after part, and whether its recap shows. */
-  const [run, setRun] = useHeld<RecallRun>(`${skill.id} run`, newRun);
-  const [recap, setRecap] = useHeld(`${skill.id} recap`, false);
-  /** Ten minutes on this skill, while it runs (D442), and whether its recall is at Read what you missed. */
-  const [ten, setTen] = useHeld<Ten | null>(`${skill.id} ten`, null);
-  const [reading, setReading] = useState(false);
-  /** Bumped when the strip goes back to Recall: the recall starts again from its field, not where it was. */
-  const [round, setRound] = useState(0);
   // The iPhone's sheets: one open at a time, at its medium height first.
   const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(null);
   const [large, setLarge] = useState(false);
   const setSheet = (s: typeof sheet) => (setLarge(false), setSheetState(s));
   /** The sheet on screen: none while a screen it led to is over the page; back with Back, as he left it. */
   const onTop = phone.covered ? null : sheet;
-  // A session that ended by offering this skill's dig opens it here.
-  const digAsked = useDigAsked();
-  useEffect(() => {
-    if (!digAsked) return;
-    askDig(null);
-    if (digAsked === skill.id && skill.goal) setRecalling("goal");
-  }, [digAsked, skill.id, skill.goal]);
-  // The warm-up stays while he writes his first lines (it would vanish at the first keystroke, as if
-  // typing had closed something); it goes once a recall is saved, or on the next visit.
-  const [warmUp, setWarmUp] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (warmUp === null && notes.text !== null) setWarmUp(notes.text === "");
-  }, [warmUp, notes.text]);
-  const append = useCallback(
-    async (t: string, heading: string) => {
-      const ok = await notes.append(t, heading);
-      if (ok) setWarmUp(false);
-      return ok;
-    },
-    [notes],
-  );
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || recalling || partAt !== null || recap || ten) return;
+      if (blocked || recall.busy) return;
       if (isNotes(e)) {
         e.preventDefault();
         editor.current?.focus();
@@ -205,46 +169,13 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     for (const q of qs.qs ?? []) if (q.status === "open") for (const x of q.matches) m.set(x.item, [...(m.get(x.item) ?? []), questionText(q)]);
     onMatches(m);
   }, [qs.qs, onMatches]);
-  /** Back on the note, the caret goes into it where he was reading, once his place is back: the editor's own focus
-   *  scrolled to its caret at the top, and on a slow machine it landed after the place was put back (F2186). */
-  const focusNote = () => {
-    let n = 0;
-    // Focus he moves himself while it waits (F6 to the side column the moment the editor took the caret) stays his.
-    const from = document.activeElement;
-    const go = () => {
-      const now = document.activeElement;
-      if (now && now !== from && now !== document.body && !now.closest(".note-page")) return;
-      const ed = pageRef.current?.querySelector<HTMLElement>(".note-page [contenteditable='true']");
-      if (ed && !restoring.current) enterNote(ed);
-      else if (++n < 300) requestAnimationFrame(go);
-    };
-    requestAnimationFrame(go);
-  };
-  /** Focus into the note by key: the editor would scroll to its caret, and the reading place is his. */
-  const enterNote = (ed: HTMLElement) => {
-    const page = pageRef.current;
-    const y = page?.scrollTop ?? 0;
-    restoring.current = true;
-    ed.focus({ preventScroll: true });
-    // The caret starts in the first block he can see, so the first arrow key moves from where he is reading.
-    const line = page?.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0;
-    const first = y > 0 ? [...ed.querySelectorAll<HTMLElement>(":scope > :is(p, h1, h2, h3, h4)")].find((b) => b.getBoundingClientRect().top >= line) : null;
-    if (first) window.getSelection()?.collapse(first, 0);
-    let n = 0;
-    const hold = () => {
-      if (page && page.scrollTop !== y) page.scrollTop = y;
-      if (++n < 4) requestAnimationFrame(hold);
-      else restoring.current = false;
-    };
-    hold();
-  };
   const pinned = useRef(0);
   const [part, setPart] = useState(0);
   const spy = (el: HTMLElement) => {
     if (pinned.current && Date.now() - pinned.current < 400) return;
     pinned.current = 0;
     const hs = [...el.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")];
-    const top = (el.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0) + 86;
+    const top = 86;
     let at = 0;
     hs.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) at = i; });
     // At the foot of the page the last parts can't scroll up to the line: the last one in sight is where he is.
@@ -264,77 +195,17 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
   const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
   const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: p.heading })), [noteParts_]);
-  /** The part after `i` with lines under it, for "Next: recall …". */
-  const nextPart = (i: number) => noteParts_.findIndex((p, j) => j > i && p.lines.length > 0);
-  /** He is done with part `i`: what it showed goes (a recall started there again starts fresh). */
-  const leavePart = (i: number) => dropHeld(`${skill.id} ${i} `);
-  const endRecall = (i: number) => {
-    leavePart(i);
-    setPartAt(null);
-    // Back beside the part he recalled, once the note is drawn again (its editor is made over some frames): its Recall
-    // knows which drawn heading is that part.
-    let n = 0;
-    const back = () => {
-      const mark = noteCol.current?.querySelector<HTMLElement>(`.part-recall-mark[data-part="${i}"]`);
-      mark?.scrollIntoView({ block: "center" });
-      mark?.focus({ preventScroll: true });
-      // Asked again while the page behind the iPhone's sheet is still out of reach: that drops the focus (F2366).
-      if (mark && document.activeElement === mark) return;
-      if (++n < 120) requestAnimationFrame(back);
-      else if (!mark) toPart(i);
-    };
-    requestAnimationFrame(back);
-  };
-  const tenBtn = useRef<HTMLButtonElement>(null);
-  const nowTry = tries.ts?.find((t) => t.active);
-  /** Its try is asked about only if not asked today (Review's check-in) and not just written up (F2301). */
-  const askTry = useAskable(nowTry);
-  // Asked here, so Review's check-in leaves it for today.
-  useEffect(() => void (ten?.at === "try" && nowTry && markAsked(nowTry.id)), [ten?.at, nowTry?.id]);
-  /** Once run on this visit, the button stays where Stop puts focus back, even when its try was just asked (F2255). */
-  const [tenRan, setTenRan] = useState(false);
-  /** Something to do in it: a part to recall or a try to check in on. */
-  const canTen = !skill.archived && (pickPart(noteParts_, []) !== null || askTry || !!ten || tenRan);
-  /** Starts Ten minutes on the part he has gone longest without recalling. */
-  const startTen = async () => {
-    const recalls = await ore<Recalled[]>("recall-part", skill.id, "--list").catch(() => []);
-    const plan = planTen(pickPart(noteParts_, recalls), !!nowTry && askable(nowTry)); // read now: asked since the last draw
-    if (!plan) return notify("Nothing for Ten minutes yet: your try was asked about lately, and the note has no part to recall.", "info");
-    setTenRan(true);
-    // A recall or recap he started it from ends: Stop comes back to the note, not to that.
-    dropHeld(`${skill.id} `);
-    setPartAt(null);
-    setRecap(false);
-    setRun(newRun());
-    setTen(plan);
-  };
-  /** Stop or Esc: back on the note, at the button that started it. What he wrote in a recall stays a draft. */
-  const stopTen = () => {
-    if (ten?.part != null) leavePart(ten.part);
-    setTen(null);
-    setReading(false);
-    tenBack.current = true;
-  };
-  // After the commit that closed it: on the iPhone the page stays inert until its sheet has gone, and a focus
-  // asked for in the next frame could land before that and be dropped (F2255).
-  const tenBack = useRef(false);
-  useEffect(() => {
-    if (ten || !tenBack.current) return;
-    tenBack.current = false;
-    tenBtn.current?.focus();
-  }, [ten]);
-  const tenTo = (at: TenStep) => {
-    if (ten?.part != null && at !== "read") leavePart(ten.part);
-    setReading(false);
-    if (at === "recall") setRound((r) => r + 1);
-    setTen((t) => t && { ...t, at });
-  };
   const toPart = (i: number) => {
     pinned.current = Date.now();
     setPart(i);
     pageRef.current?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")[i]?.scrollIntoView({ block: "start" });
   };
   const cites = useMemo(() => citesOf(notes.text ?? "", noteParts_), [notes.text, noteParts_]);
+  const tenBtn = useRef<HTMLButtonElement>(null);
+  const recall = useSkillRecall({
+    skill, notes, parts: noteParts_, tries, blocked, readNext: shelf?.toread[0], notify, host: noteCol,
+    toPart, tenButton: () => tenBtn.current, onOpenSource, onOpenAt, onPassage: onQuestion, onReviewSkill,
+  });
   const drawing = useDrawingFocus(noteCol, skill, noteParts_, notes.text ?? "", notify);
   /** To these words in a part of the note, shown for a moment: where an answer went. */
   const toLine = (i: number, words?: string) => {
@@ -344,99 +215,12 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     at.scrollIntoView({ block: "center" });
     at.animate?.([{ background: "color-mix(in srgb, var(--question-solid) 34%, transparent)" }, { background: "transparent" }], { duration: 1800, easing: "ease-out" });
   };
-  /** Ten minutes, a recap or a recall: each takes the note's place (on the iPhone, a full sheet over it) until he leaves it. */
-  const focusView = ten ? (
-    <>
-      <TenStrip skill={skill} ten={ten} at={ten.at === "recall" && reading ? "read" : ten.at} onStep={tenTo} onStop={stopTen} />
-          {ten.at === "recall" && ten.part !== null && noteParts_[ten.part] ? (
-            <PartRecall
-              key={`ten ${ten.part} ${round}`}
-              skill={skill}
-              part={noteParts_[ten.part]!.heading}
-              lines={noteParts_[ten.part]!.lines}
-              at={ten.part}
-              blocked={blocked}
-              add={(t, h, at) => notes.append(t, h, at)}
-              onRun={setRun}
-              onOpenAt={onOpenAt ?? ((id) => onOpenSource(id))}
-              onNext={() => {}}
-              onRecap={() => tenTo("recap")}
-              onClose={stopTen}
-              ten={{
-                step: (s) => `${tenStep(ten, s)} · `,
-                onward: afterStep(ten, "recall") === "try" ? "Next: your try" : "Next: the recap",
-                go: () => tenTo(afterStep(ten, "recall")),
-                onPhase: setReading,
-              }}
-            />
-          ) : ten.at === "try" && nowTry ? (
-            <section className="part-recall ten-try" aria-labelledby="part-recall-title">
-              <p className="eyebrow">{tenStep(ten, "try")} · Your try</p>
-              <h2 id="part-recall-title"><TryLine t={nowTry} /></h2>
-              {nowTry.when && <p className="quiet">{nowTry.when}</p>}
-              {!nowTry.point && planOf(nowTry) && <p className="quiet">“<Formulas text={passageText(nowTry.exact, true)} />”</p>}
-              <p className="part-ask">Did you try it since last time? How did it go?</p>
-              <Did
-                key={nowTry.id}
-                t={nowTry}
-                skip="Not yet, go on"
-                onSave={async (text, mine) => {
-                  const ok = await tries.did(nowTry, text, mine);
-                  if (ok) setRun((r) => ({ ...r, tried: text }));
-                  return ok;
-                }}
-                onClose={() => tenTo("recap")}
-                onEscape={stopTen}
-              />
-            </section>
-          ) : (
-            <RecallRecap
-              ten
-              skill={skill}
-              run={run}
-              readNext={shelf?.toread[0]}
-              onDig={skill.goal ? () => (setTen(null), setRecalling("goal")) : undefined}
-              onReview={onReviewSkill && (() => (setTen(null), onReviewSkill()))}
-              onOpenSource={(id) => (setTen(null), onOpenSource(id))}
-              onClose={stopTen}
-            />
-          )}
-    </>
-  ) : recap ? (
-    <RecallRecap
-            skill={skill}
-            run={run}
-            readNext={shelf?.toread[0]}
-            onDig={skill.goal ? () => (setRecap(false), setRecalling("goal")) : undefined}
-            onReview={onReviewSkill && (() => (setRecap(false), onReviewSkill()))}
-            onOpenSource={(id) => (setRecap(false), onOpenSource(id))}
-            onClose={() => (setRecap(false), focusNote())}
-          />
-  ) : partAt !== null && noteParts_[partAt] ? (
-    <PartRecall
-            key={partAt}
-            skill={skill}
-            part={noteParts_[partAt].heading}
-            lines={noteParts_[partAt].lines}
-            at={partAt}
-            blocked={blocked}
-            next={nextPart(partAt) >= 0 ? noteParts_[nextPart(partAt)]!.heading : undefined}
-            add={(t, h, at) => notes.append(t, h, at)}
-            onRun={setRun}
-            onOpenAt={onOpenAt ?? ((id) => onOpenSource(id))}
-            onRecap={() => (leavePart(partAt), setPartAt(null), setRecap(true))}
-            onNext={() => (leavePart(partAt), setPartAt(nextPart(partAt)))}
-            onClose={() => endRecall(partAt)}
-          />
-  ) : null;
-  /** The iPhone's close (its X, a pull down): what each view's own Back does. */
-  const closeFocus = () => (ten ? stopTen() : recap ? (setRecap(false), focusNote()) : partAt !== null && endRecall(partAt));
   const shown = tries.open;
   // A try's page, or the Forge: also for a try that is gone (removed, or a link from before), once the tries are read.
   if (onSubPage)
     return (
       <div className="skill-page sub" data-color={skill.color} ref={subRef} tabIndex={-1}>
-        <TriesView one={!!shown} skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={() => onSub(null)} />
+        <TriesView one={!!shown} skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={() => onSub(null)} onReview={onReview} />
       </div>
     );
   return (
@@ -498,15 +282,15 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
           />
           {/* The note is the page (D438): read and written in place, as in Apple Notes. */}
           <section className="skill-note phone-skill-note" data-tone="note" ref={noteCol}>
-            {warmUp && (
+            {recall.warmUp && (
               <div className="warm-up">
                 <b>What do you already know about {skill.name}?</b>
-                <button className="warm-start" onClick={() => setRecalling("warm")}>Start</button>
+                <button className="warm-start" onClick={() => recall.whole("warm")}>Start</button>
               </div>
             )}
             <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
             <LinkedFrom target={ref} onOpen={onOpen} />
-            {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={(i) => (dropHeld(`${skill.id} `), setRun(newRun()), setPartAt(i))} last={(i) => cameWords(recalls.get(noteParts_[i]?.heading ?? ""))} />}
+            {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={recall.start} last={(i) => cameWords(recalls.get(noteParts_[i]?.heading ?? ""))} />}
           </section>
           {drawing}
           {phone.bar && parts.length > 1 && createPortal(
@@ -522,16 +306,16 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             <button onClick={() => onSub("forge")}><TryIcon size={20} aria-hidden="true" />Tries</button>
             {!skill.archived && noteParts_.length > 0 && (
               <RecallMenu
-                skill={skill} parts={noteParts_} drawings={[]} recalls={recalls} onPart={(i) => (dropHeld(`${skill.id} `), setRun(newRun()), setPartAt(i))}
-                onWhole={skill.goal ? () => setRecalling("goal") : undefined} onTen={canTen ? () => void startTen() : undefined}
+                skill={skill} parts={noteParts_} drawings={[]} recalls={recalls} onPart={recall.start}
+                onWhole={skill.goal ? () => recall.whole("goal") : undefined} onTen={recall.onTen}
                 trigger={<button ref={tenBtn}><Pickaxe size={20} aria-hidden="true" />Recall</button>}
               />
             )}
           </nav>
           {/* A recall, its recap or Ten minutes: a full sheet over the note, which stays out of sight until he compares (D441). */}
-          {focusView && !phone.covered && (
-            <PhoneSheet className="phone-skill-sheet phone-recall-sheet" color={skill.color} label={ten ? `Ten minutes on ${skill.name}` : `Recall in ${skill.name}`} title={ten ? "Ten minutes" : skill.name} large onLarge={(l) => !l && closeFocus()} onClose={closeFocus}>
-              {focusView}
+          {recall.view && !phone.covered && (
+            <PhoneSheet className="phone-skill-sheet phone-recall-sheet" color={skill.color} label={recall.ten ? `Ten minutes on ${skill.name}` : `Recall in ${skill.name}`} title={recall.ten ? "Ten minutes" : skill.name} large onLarge={(l) => !l && recall.close()} onClose={recall.close}>
+              {recall.view}
             </PhoneSheet>
           )}
           {onTop === "sources" && (
@@ -567,8 +351,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             </PhoneSheet>
           )}
       </>
-      {recalling === "warm" && <SkillRecall skill={skill} blocked={blocked} append={append} onClose={() => setRecalling(null)} />}
-      {recalling === "goal" && skill.goal && <DigPopup skill={skill} blocked={blocked} append={append} notify={notify} onPassage={onQuestion} onClose={() => setRecalling(null)} />}
+      {recall.popup}
     </div>
   );
 }

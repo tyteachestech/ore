@@ -72,7 +72,9 @@ import { CHIP_LOOKS, chipLook, DeleteSkill, setChipLook, SkillChips, SkillEditor
 import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
 import { keepInSync } from "./sync";
-import { count, errorText, focusQuietly, inOrder, inQuotes, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
+import { keepListScroll } from "./list-scroll";
+import { forgetView } from "./skill/SkillDesk";
+import { count, errorText, focusQuietly, inOrder, inQuotes, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
 import { setTheme, THEMES, useTheme } from "./theme";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
@@ -1167,6 +1169,14 @@ export function App() {
   };
 
   const onSkillPage = !openId && !!skill && skills.some((s) => s.id === skill);
+  // A skill opens on its note (D440); Back from a source opened there, on the tab he left. So the tab is let go of
+  // once he is on another skill or list.
+  const lastSkill = useRef(skill);
+  useEffect(() => {
+    if (openId || lastSkill.current === skill) return;
+    forgetView(lastSkill.current);
+    lastSkill.current = skill;
+  }, [openId, skill]);
   /** The sidebar row a source sits under (Finder, Linear): the skill he came from when it holds the
    *  source, else the source's first skill, else All sources. */
   const openItem = openId ? (items ?? []).find((i) => i.id === openId) : undefined;
@@ -1543,47 +1553,14 @@ export function App() {
   }, [movedTo, q, filters]);
 
   // Each list keeps where it was scrolled (Finder, Linear): back from a source, by Esc or ⌘[, or after
-  // a relaunch, he is where he left it. On a skill page the sources column scrolls, not the list.
-  const scrollAt = onSkillPage ? `skill:${skill}` : onHome ? "" : status;
+  // a relaunch, he is where he left it. A skill's page keeps its own (skill/SkillDesk.tsx).
+  const scrollAt = onSkillPage || onHome ? "" : status;
   const listShown = !openId && !onHome && items !== null;
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!listShown || !scrollAt || !list) return;
-    const el = list.closest<HTMLElement>(".skill-col") ?? list;
-    // The same element serves every tab: a list never scrolled (or left at the top) starts at the top.
-    const want = keptScrolls()[scrollAt] ?? 0;
-    el.scrollTop = want;
     // The row he has selected stays in view (Finder, Raindrop), though opening it moved it up (D110).
-    const sel = keyed && found ? document.getElementById(`row-${lineKey(found)}`) : null;
-    sel?.scrollIntoView({ block: "nearest" });
-    // What sits below the list (a skill page's questions) loads after it, so the place may not exist
-    // yet: keep putting it back as the content grows, until it fits or he scrolls himself. Until then
-    // a scroll is ours, clamped short, and saving it would lose his place.
-    let pending = !sel && el.scrollTop < want - 1;
-    const settle = () => {
-      if (!pending) return;
-      el.scrollTop = want;
-      if (el.scrollTop >= want - 1) stop();
-    };
-    const grows = new MutationObserver(settle);
-    const stop = () => {
-      pending = false;
-      grows.disconnect();
-    };
-    if (pending) grows.observe(el, { childList: true, subtree: true });
-    const giveUp = window.setTimeout(stop, 3000);
-    const on = () => {
-      if (!pending) keepScroll(scrollAt, el.scrollTop);
-    };
-    const mine = { passive: true } as const;
-    el.addEventListener("scroll", on, mine);
-    for (const t of ["wheel", "pointerdown", "keydown", "touchstart"]) el.addEventListener(t, stop, mine);
-    return () => {
-      stop();
-      clearTimeout(giveUp);
-      el.removeEventListener("scroll", on);
-      for (const t of ["wheel", "pointerdown", "keydown", "touchstart"]) el.removeEventListener(t, stop);
-    };
+    return keepListScroll(list, scrollAt, keyed && found ? document.getElementById(`row-${lineKey(found)}`) : null);
   }, [listShown, scrollAt]);
 
   const onListKey = (e: ReactKeyboardEvent) => {

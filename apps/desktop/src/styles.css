@@ -1506,7 +1506,7 @@ body.resizing iframe { pointer-events: none; }
 /* The Collected tab: Cards, Questions, Keeps as collapsible groups; one line per row. */
 .cp { display: flex; flex-direction: column; gap: 24px; padding-top: 6px; }
 .cp-head { display: flex; align-items: center; margin: 0 0 4px; padding: 0; }
-.cp-head.question { padding: 0; } /* not the skill page's .question row */
+.cp-head.question { padding: 0; }
 .cp-head .icon-btn { width: 20px; height: 20px; margin-left: auto; opacity: 0; }
 .cp-head:hover .icon-btn, .cp-head .icon-btn:focus-visible, .cp-head .icon-btn[aria-expanded="true"] { opacity: 1; }
 /* A group's name is a header, as the skill page's are (D226): 16px mono in text with its icon; the caret that folds it follows the name. */
@@ -1553,7 +1553,6 @@ body.resizing iframe { pointer-events: none; }
 .cp .qp { padding-top: 0; gap: 8px; }
 .cp .qp-icon { display: none; }
 .cp .qp-empty { margin: 0; padding: 6px 8px; }
-
 
 /* Mac Collected follows the source, with the toolbar's type filter over the same list. */
 .cp.in-context { gap: 12px; padding-top: 8px; container-type: inline-size; }
@@ -1630,9 +1629,6 @@ body.resizing iframe { pointer-events: none; }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="pink"] { --mark-c: var(--c-pink); }
 /* A colour in the ⋮⋮ menu's Color list, the size of the Turn into icons beside it. */
 .note-swatch.menu-swatch { width: 18px; height: 18px; flex: none; border-radius: 4px; font-size: 12px; }
-/* The skill note's column scrolls, which would clip the ⋮⋮ handle in the gutter: the column reaches into the
-   page's padding by the handle's width, and its text stays where it was. */
-.skill-col:has(.note-editor) { margin-left: -28px; padding-left: 28px; }
 /* Notion's ⋮⋮ block handle (editor/BlockHandle.tsx): in the gutter left of the block under the pointer. Its
    box reaches the text, so moving onto it never leaves the note and hides it. */
 .block-handle { position: absolute; z-index: 5; width: 28px; height: 24px; user-select: none; -webkit-user-select: none; }
@@ -1817,24 +1813,13 @@ body.resizing iframe { pointer-events: none; }
 .skill-importance:focus-visible, .skill-unarchive:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .skill-unarchive { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: 13px; }
 .skill-unarchive:hover { color: var(--text); background: var(--bg-hover); }
-.skill-col { min-height: 0; overflow-y: auto; overscroll-behavior: none; padding-bottom: var(--mole-room); display: flex; flex-direction: column; }
-/* Room for the rows' 6px hover bleed (.fold-body), which would otherwise give the column a horizontal scrollbar. */
-.skill-col { padding-inline: 6px; margin-inline: -6px; }
-.skill-col.side { container-type: inline-size; }
-.skill-card { flex: none; }
-.card-head { display: flex; align-items: center; gap: 6px; min-height: 30px; margin-bottom: 6px; }
-.card-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
-/* Each section's icon in its colour, so the three cards tell apart at a glance; Questions is the reader's Question purple. */
-.card-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
+
 .card-icon { flex: none; }
 [data-tone="note"] .card-icon { color: var(--keep-solid); }
 [data-tone="read"] .card-icon { color: var(--card-solid); }
 [data-tone="question"] .card-icon { color: var(--question-solid); }
 [data-tone="apply"] .card-icon { color: var(--apply-solid); }
-/* It loads after the page: the negative margin keeps it inside the header's own height, so nothing below jumps when it lands (F36). */
-.hero-strength { margin: -9px 0 -9px auto; flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 10px; text-align: left; }
-.hero-strength:hover, .hero-strength[aria-expanded="true"] { background: var(--bg-hover); }
-.hero-strength:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 .strength-pop { width: 320px; padding: 14px; }
 /* Fixed line boxes so the badge spans the text's ink: its top meets the title's cap height, its bottom
    the subtitle's baseline. `normal` line-height left 7px of air above the title and pushed the subtitle low. */
@@ -1883,8 +1868,6 @@ body:has(.hint) .full-text { display: none; }
 /* A section's search (D203): the header's magnifying glass, opened into a field the height of the buttons beside it. */
 .head-search { flex: none; margin-left: 0; width: min(200px, 45%); height: 26px; padding: 0 8px; gap: 6px; }
 .fold-fill { flex: 1; }
-.fold-body { margin: 0 -6px; }
-.fold-body > .quiet { color: var(--faint); margin: 4px 8px; }
 /* His goal under the skill's name (D103, in place of the why), edited in place like a Notion page description;
    Try it beside it opens the closed-book try. */
 .skill-goal-row { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 4px 0 0 -6px; }
@@ -1930,20 +1913,14 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 @media (prefers-reduced-motion: reduce) { .progress-ring circle, .progress-bar::before { transition: none; } }
 [data-color="gray"] .gem-ring .progress-ring { --ring: var(--text); }
 .gem-ring-lv { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 0 6px; height: 16px; line-height: 14px; background: var(--bg); border: 1px solid transparent; background: var(--bg-active); color: var(--muted); font-family: var(--round); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.strength-side { display: flex; flex-direction: column; gap: 4px; }
-.strength-line { display: none; }
 .near-goal { display: inline-flex; align-items: center; height: 18px; gap: 12px; color: var(--muted); font-family: var(--mono); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .near-goal > span { display: inline-flex; align-items: center; gap: 5px; color: var(--faint); font-size: 12px; }
-.hero-strength:is(:hover, [aria-expanded="true"]) .near-goal > span:not(.near-glow) { color: var(--muted); }
 .near-goal > .near-glow { color: var(--text); font-size: inherit; }
 .home-level .near-goal { gap: 10px; font-size: 12px; margin-left: 6px; }
 .home-solid { color: var(--text); font-family: var(--round); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.strength-big { font-family: var(--round); font-size: 30px; font-weight: 700; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
-.strength-legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .strength-depth { margin: 0; color: var(--muted); font-size: 12px; }
 .strength-depth b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
-.home-level:focus-visible, .strength-legend > span:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.strength-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.home-level:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .strength-growth { position: relative; margin: 0; }
 .strength-growth svg { display: block; width: 100%; height: 56px; }
@@ -1958,15 +1935,9 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 /* Narrow window: one column, questions and sources below the note, the whole page scrolling. */
 @media (max-width: 1000px) {
   .skill-page { display: block; overflow-y: auto; }
-  .skill-hero { padding: 20px 20px 16px; }
-  .skill-col:not(.skill-rail-lists) { overflow: visible; padding-bottom: 0; } /* the floating side panel scrolls by itself */
+  .skill-hero { padding: 20px 20px 16px; } /* the floating side panel scrolls by itself */
 }
-.question { padding: 2px 0; }
-/* Tries (D127, D322). On the skill page: the one he is trying now in one line (a box to check, what he'll do,
-   its cue, its stone), the waiting ones as grey stones. The rest is the Forge and each try's own page. */
-.try-check { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 4px; border: 1.5px solid var(--muted); /* edge: check */ color: var(--apply-solid); }
-.try-check:hover { border-color: var(--apply-solid); /* edge: check */ background: var(--bg-hover); }
-.try-check:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
+
 .stone { flex: none; color: var(--apply-solid); --skill: currentColor; overflow: visible; }
 .stone[data-waiting] { opacity: 0.6; }
 /* A use strikes the stone (a moment, D185): it jolts back to size on the spring and throws four sparks. */
@@ -1979,73 +1950,23 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 @keyframes tool-forged { from { transform: scale(0.3) rotate(-40deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stone .struck, .stone .spark, .skill-icon.glyph.tool.forged { animation: none; } }
 .skill-icon.glyph.tool { flex: none; width: 16px; height: 16px; -webkit-mask-size: 16px; mask-size: 16px; background: var(--apply-solid); }
-.try-now { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; min-height: 36px; }
-.try-now .try-check { margin-left: 6px; }
-.try-line { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 7px 8px; border-radius: 8px; text-align: left; }
-.try-line:hover { background: var(--bg-hover); }
-.try-line:focus-visible, .forge-open:focus-visible, .try-passage:focus-visible, .forge-door:focus-visible, button.try-stone:focus-visible, .tool-btn:focus-visible, .crumbs button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
-.try-do { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text); }
-.try-when { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--label); color: var(--faint); }
-.try-stone { display: grid; place-items: center; padding: 5px 8px; border-radius: 6px; }
-button.try-stone:hover { background: var(--bg-hover); }
-button.try-stone:hover .stone { opacity: 1; }
-.try-stones { display: flex; justify-content: flex-end; flex-wrap: wrap; padding: 2px 0; }
 .try-did { grid-column: 2 / -1; display: flex; align-items: flex-start; gap: 8px; margin: 2px 8px 6px; }
 .try-did .field { flex: 1; height: auto; min-height: 34px; padding: 7px 10px; line-height: 1.45; }
 .try-did:has(> .try-last) { flex-wrap: wrap; } /* above the field, never beside it */
 .try-last { width: 100%; margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-read); overflow-wrap: anywhere; }
-.try-last small { margin-right: 4px; font: 11px var(--label); color: var(--faint); }
-.try-now .try-did { flex-direction: column; align-items: stretch; } /* its column is too narrow for the buttons beside the words */
-.try-now .try-did .field { min-height: 60px; } /* two lines: its placeholder's */
+.try-last small { margin-right: 4px; font: 11px var(--label); color: var(--faint); } /* two lines: its placeholder's */
 .try-did-actions { display: flex; gap: 6px; padding-top: 4px; }
 .try-did-actions button[aria-disabled="true"] { opacity: 0.5; }
-.forge-door { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; font: 12px var(--label); color: var(--muted); }
-.forge-door:hover { background: var(--bg-hover); color: var(--text); }
 .tools { display: inline-flex; margin-left: 2px; }
-.tool-btn { display: grid; padding: 4px; border-radius: 6px; }
-.tool-btn:hover { background: var(--bg-hover); }
 /* The Forge and a try's page: one column of bands, each under a label. */
 .skill-page.sub { display: block; overflow-y: auto; }
 .skill-page.sub:focus { outline: none; }
-.forge { max-width: 760px; margin: 0 auto; padding: 26px 32px var(--mole-room); }
-.forge.try-page { max-width: 1040px; }
 .forge-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
-.forge > .quiet { margin: 22px 8px; color: var(--faint); }
-.crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; font: 12px var(--label); color: var(--faint); }
-.crumbs > * { flex: none; white-space: nowrap; }
-.crumbs button { padding: 2px 6px; border-radius: 6px; color: var(--muted); }
-/* The skill's name gives way: the crumbs keep one line, and where he is stays whole. The words are cut, not the
-   button: its iPhone touch area reaches past its edges. */
-.crumbs > button:first-child { flex: 0 1 auto; min-width: 0; }
-.crumbs > button:first-child span { display: block; overflow: hidden; text-overflow: ellipsis; }
-.crumbs button:first-child { margin-left: -6px; }
-.crumbs button:hover { background: var(--bg-hover); color: var(--text); }
-.crumbs [aria-current] { padding: 2px 6px; }
-.forge-band { margin-top: 22px; }
-.forge-band h2 { margin: 0 0 6px; padding: 0 8px; font: 400 12px var(--label); color: var(--muted); }
-.try-main .forge-band h2 { padding: 0; } /* a try's page has one left edge */
-.forge-row { display: flex; align-items: center; gap: 8px; min-height: 38px; padding-right: 6px; border-radius: 8px; }
-.forge-row:hover, .forge-row:focus-within { background: var(--bg-hover); }
-.forge-open { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 9px 8px; border-radius: 8px; text-align: left; }
-.forge-open .try-when { padding-top: 2px; }
-.crumbs svg, .forge-door svg { width: 16px; height: 16px; }
-.forge-row:not([data-state="now"]) .try-do { color: var(--text-read); }
-.forge-row .forge-pick, .forge-row .more { visibility: hidden; }
-.forge-row:hover :is(.forge-pick, .more), .forge-row:focus-within :is(.forge-pick, .more), .forge-row .more[aria-expanded="true"] { visibility: visible; }
+
 .forge-add { display: grid; grid-template-columns: 2fr 1fr auto; align-items: start; gap: 8px; margin: 4px 8px 8px; }
 .forge-add .field, .plan-line .field { height: auto; min-height: 34px; padding: 7px 10px; line-height: 1.45; }
-.try-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; }
 .try-title { margin: 14px 0 10px; font-size: 24px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
-/* The idea's way to being his: three stones, the struck ones green, a dotted line, the tool. */
-.try-path { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 20px; }
-.try-path-rule { width: 28px; border-top: 2px dotted var(--border-strong, var(--border)); }
-.try-path-end { display: grid; opacity: 0.35; }
-.try-path-end[data-reached] { opacity: 1; }
-.try-path-end .skill-icon.glyph.tool { width: 20px; height: 20px; -webkit-mask-size: 20px; mask-size: 20px; }
-.try-path-end:not([data-reached]) .skill-icon.glyph.tool { background: var(--muted); }
-.forge-goal { display: flex; align-items: center; gap: 7px; margin: 14px 0 0; font-size: 14px; color: var(--text-read); }
-.forge-goal svg { flex: none; color: var(--skill, var(--accent)); }
-.try-stone:active .stone, .tool-btn:active .tool { transform: scale(0.92); }
+
 /* The check-in before a session (D324): one question, the plan, how it went. */
 .checkin { max-width: 560px; margin: 8vh auto 0; }
 .checkin-wait { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
@@ -2055,19 +1976,13 @@ button.try-stone:hover .stone { opacity: 1; }
 .checkin-when { margin: 6px 0 0; font: 12px var(--label); color: var(--faint); }
 .checkin .try-did { margin: 22px 0 0; flex-direction: column; align-items: stretch; }
 .checkin .try-did .field { min-height: 72px; }
-:is(.checkin, .try-now, .phone) .try-did .field { flex: none; } /* over its buttons it is as tall as its words */
+:is(.checkin, .phone) .try-did .field { flex: none; } /* over its buttons it is as tall as its words */
 /* The mole's line under a use (D324): him, small, and one or two sentences. */
 .try-mole { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 0 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .try-mole svg { flex: none; margin-top: -3px; }
-.try-card { border-radius: 8px; }
-button.try-card { width: calc(100% + 16px); border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-button.try-card:hover { background: var(--bg-hover); }
-.try-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .plan { display: grid; gap: 8px; }
 .plan-line { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; }
 .plan-line > span { font: 12px var(--label); color: var(--faint); }
-.try-round { display: grid; gap: 2px; margin: 0 0 8px 8px; font-size: 14px; line-height: 1.45; color: var(--text-read); }
-.try-round small, .try-passage small { font: 11px var(--label); color: var(--faint); }
 /* The rehearsal borrows the plan's page and fields, one question at a time. */
 .try-rehearse { display: block; margin-bottom: 16px; }
 .rehearsal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 540px; margin: 16px auto 0; overflow-wrap: anywhere; line-height: 1.45; }
@@ -2090,68 +2005,14 @@ button.try-card:hover { background: var(--bg-hover); }
 .phone .rehearsal { font-size: 17px; }
 .phone .rehearsal :is(.plan-line .field, .settings-btn, .pill-btn.small), .phone .try-rehearse { min-height: 44px; height: auto; }
 .phone .rehearsal :is(.settings-btn, .pill-btn.small), .phone .try-rehearse { font-size: 15px; padding: 0 16px; }
-.try-go { margin-top: 20px; }
-.try-page > .try-cols .try-did { margin: 16px 0 0; }
-.try-passage { display: grid; gap: 4px; width: 100%; text-align: left; line-height: 1.45; color: var(--text-read); }
-.try-note { font-size: 13px; color: var(--muted); white-space: pre-wrap; }
-.try-passage:hover { background: var(--bg-hover); color: var(--text); }
-@media (max-width: 760px) {
-  .forge { padding: 16px 20px var(--mole-room); }
-  .try-cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .forge-row .forge-pick { visibility: visible; }
-}
-.question-quote { position: relative; display: block; width: 100%; text-align: left; padding: 7px 8px 7px 34px; border-radius: 8px; }
-.question-actions { padding-left: 26px; }
-/* In the panel a question is one compact row (D131, Tyler's pick A of five with E's circle): a purple circle at the
-   left is Answered; the question one line, its source under it; a purple square at the right says a source may answer
-   it; its actions appear on hover at the bottom right, Linear-style. */
-.skill-col.side .question { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); padding: 0; }
-.skill-col.side .question > :not(.q-check) { grid-column: 2; }
-.q-check { grid-row: 1; align-self: start; margin: 10px 0 0 6px; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--question-solid); /* edge: check */ color: var(--question-solid); }
-.q-check:hover { background: var(--question); }
-.q-check:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
-.question.done .q-check { border-color: transparent; }
-.question.done .q-check svg { animation: try-pop var(--t-3) var(--ease-spring); }
-@media (prefers-reduced-motion: reduce) { .question.done .q-check svg { animation: none; } }
-.skill-col.side .question-quote { display: flex; flex-direction: column; gap: 2px; padding: 6px 36px 6px 8px; }
-.skill-col.side .question-quote .note { margin: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.skill-col.side .question-quote .from { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.skill-col.side .question.done .question-quote .note { text-decoration: line-through; }
-/* On the phone a question gets two lines, as a title does (D256, F139): one line cut most of them mid-thought. */
-.phone .skill-col.side .question-quote .note { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; line-height: 1.3; }
-.q-lead { position: absolute; right: 8px; top: 9px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 4px; }
-.q-lead::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--question-solid); }
-.q-lead:hover { background: var(--bg-hover); }
-.q-lead:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
+
 .hint-lines { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.hint-lines .quiet { color: var(--muted); }
-/* The hover actions stop short of the lead mark, so it stays under the pointer. */
-.skill-col.side .question:has(.q-lead) .question-actions { right: 32px; }
-.skill-col.side .question-actions { position: absolute; top: 50%; translate: 0 -50%; right: 4px; margin: 0; padding: 2px; border-radius: 6px; background: var(--bg-hover); visibility: hidden; }
-.skill-col.side .question { border-radius: 8px; }
-.skill-col.side .question:hover { background: var(--bg-hover); }
-.skill-col.side .question-quote:hover { background: none; }
-.skill-col.side .question:hover .question-actions, .skill-col.side .question:focus-within .question-actions { visibility: visible; }
-.skill-col.side .question:has(.qa-box) .question-actions { display: none; } /* it stood on the answer he was typing */
-.skill-col.side .question-actions button { border-color: transparent; }
-/* With research or its answers open under it, the row's middle is over a result's Add: they stay by the question. */
-.skill-col.side .question:has(.found, .question-answers) .question-actions { top: 4px; translate: none; }
-.question-quote:hover { background: var(--bg-hover); }
-.question-quote .note { display: block; color: var(--text); margin-top: 2px; }
-.question-quote .note.passage { color: var(--muted); }
-.question-quote .from { display: block; color: var(--faint); font-size: 12px; margin-top: 2px; }
-.question > .quiet { margin: 0 8px 6px; font-size: 13px; color: var(--muted); }
-.question.done .note { color: var(--faint); }
-.question-actions { display: flex; gap: 6px; margin: 0 0 6px; }
-.question-actions button, .found button, .answered-toggle { font-size: 12px; color: var(--muted); padding: 2px 8px; border-radius: 6px; }
-.question-actions button:hover, .found button:hover, .answered-toggle:hover { color: var(--text); background: var(--bg-hover); }
-.question-actions button:disabled, .found button:disabled { color: var(--faint); background: none; }
+.hint-lines .quiet { color: var(--muted); } 
+
+.found button, .answered-toggle { font-size: 12px; color: var(--muted); padding: 2px 8px; border-radius: 6px; }
+.found button:hover, .answered-toggle:hover { color: var(--text); background: var(--bg-hover); }
+.found button:disabled { color: var(--faint); background: none; }
 .answered-toggle { margin: 4px 0 0 8px; border: 0; padding-left: 0; }
-.question-answers { margin: 0 0 6px; padding: 0 8px 0 50px; font-size: 13px; color: var(--text-read); line-height: 1.45; display: grid; gap: 3px; }
-.question.done .question-answers { color: var(--muted); }
-.question-src { padding: 0; font-size: 12px; color: var(--faint); }
-.question-src:hover { color: var(--text); text-decoration: underline; }
-.skill-col.side .qa-box { margin: 4px 8px 8px 34px; }
 .found { list-style: none; margin: 8px 0 0; padding: 0 0 0 12px; display: grid; }
 .found li { display: flex; gap: 12px; align-items: flex-start; }
 .found li > div { flex: 1; min-width: 0; }
@@ -3522,8 +3383,6 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
    (the text's own room is taken off below, after the rules that set it). */
 .phone .phone-finish { padding: 32px 16px calc(56px + var(--tools-lift) + var(--audio-bar)); }
 .phone .phone-finish button { width: 100%; height: 52px; border-radius: 999px; font: 600 17px var(--font); }
-/* A question's separator is its top edge: a rounded corner (for the Mac's hover) bent it into an arc on the phone. */
-.phone .skill-col.side .question { border-radius: 0; }
 /* A skill page's small controls keep their look and reach 44 pt with an unseen margin, as its question circles do. */
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-importance, .skill-goal, .skill-name button, .head-tab-btn) { position: relative; }
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-importance, .skill-goal, .skill-name button, .head-tab-btn)::after { content: ""; position: absolute; inset: -8px; }
@@ -3950,47 +3809,19 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) { padding: 8px 20px 40px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-page { display: block; overflow: visible; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 4px 0 20px; }
-/* The rocks in the order they grow (D272). Give them the full row and let the dotted lines shrink
-   before a four-digit count pushes the level past the edge (F1855). */
-.phone :is(.phone-skill, .phone-skill-sheet) .skill-hero .hero-strength { grid-column: 1 / -1; margin: -14px -12px -10px -12px; min-height: 44px; }
-.phone :is(.phone-skill, .phone-skill-sheet) .hero-strength > :is(.gem-ring, .strength-side) { display: none; }
-.phone :is(.phone-skill, .phone-skill-sheet) .strength-line { container: strength / inline-size; flex: 1; min-width: 0; display: flex; align-items: center; color: var(--muted); font-family: var(--mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.phone :is(.phone-skill, .phone-skill-sheet) .strength-step { flex: 1 0 auto; display: flex; align-items: center; gap: 4px; }
-.phone :is(.phone-skill, .phone-skill-sheet) .strength-step::after { content: ""; flex: 1; min-width: 8px; height: 2px; margin-right: 4px; border-radius: 2px; background: var(--track); }
-.phone :is(.phone-skill, .phone-skill-sheet) .strength-end { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 17px; font-weight: 600; }
-.phone :is(.phone-skill, .phone-skill-sheet) .strength-lv { margin-left: 8px; font-size: 11px; white-space: nowrap; }
-/* At larger text sizes, keep the whole progression visible and the 28 pt level ring intact. */
-@container strength (width < 24em) {
-  .phone :is(.phone-skill, .phone-skill-sheet) .strength-line > span { letter-spacing: -0.03em; }
-  .phone :is(.phone-skill, .phone-skill-sheet) .strength-step { gap: 2px; font-size: 11px; }
-  .phone :is(.phone-skill, .phone-skill-sheet) .strength-step::after { min-width: 4px; margin-right: 2px; }
-  .phone :is(.phone-skill, .phone-skill-sheet) .strength-end { gap: 4px; font-size: 14px; }
-  .phone :is(.phone-skill, .phone-skill-sheet) .strength-lv { margin-left: 4px; }
-}
+
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-name-row .skill-importance { margin-left: auto; margin-right: 6px; /* keep the touch area clear of the scrollbar */ z-index: 1; /* its 44 pt of touch lies over the goal line's, which has the rest of its width */ }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-goal span { white-space: normal; }
-.phone :is(.phone-skill, .phone-skill-sheet) .skill-col { padding-inline: 0; margin-inline: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) .phone-sources { padding: 0 6px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .phone-sources > .quiet { margin: 4px 2px; color: var(--faint); }
 .phone :is(.phone-skill, .phone-skill-sheet) .answered-toggle { min-height: 44px; }
 /* No folding on the phone: one scrolling page, as Notes' folder is. */
-/* Keep the entire Add target inside the page padding, clear of the scroll bar. */
-.phone :is(.phone-skill, .phone-skill-sheet) .card-head .icon-btn { width: 44px; height: 44px; margin: -9px 0; }
-.phone :is(.phone-skill, .phone-skill-sheet) :is(.q-check, .try-check) { position: relative; }
-/* A question's and a try's actions are their long press on the phone (Mail's rows): the hover buttons never show. */
-.phone :is(.phone-skill, .phone-skill-sheet) .question .question-actions { display: none; }
-.phone :is(.phone-skill, .phone-skill-sheet) .question { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.phone :is(.phone-skill, .phone-skill-sheet) :is(.q-check, .try-check)::before { content: ""; position: absolute; inset: -16px; /* from inside its 1.5px edge: 44 pt */ }
-.phone :is(.phone-skill, .phone-skill-sheet) :is(.forge-door, button.try-stone, .tool-btn, .crumbs button, .forge-pick, .forge .more) { position: relative; }
-.phone :is(.phone-skill, .phone-skill-sheet) :is(.forge-door, button.try-stone, .tool-btn, .crumbs button, .forge-pick, .forge .more)::after { content: ""; position: absolute; inset: -13px; }
-/* No hover on a phone: a row's actions always show. */
-.phone :is(.phone-skill, .phone-skill-sheet) .forge-row :is(.forge-pick, .more) { visibility: visible; }
+
+
 /* The scrollbar can cover the outer part of Add and the try’s menu while the page moves. */
-.phone :is(.phone-skill, .phone-skill-sheet) :is(.forge-head, .forge-row) { padding-right: 10px; }
+.phone :is(.phone-skill, .phone-skill-sheet) .forge-head { padding-right: 10px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .forge-head .icon-btn { width: 44px; height: 44px; margin: -9px; }
-.phone :is(.phone-skill, .phone-skill-sheet) .forge { padding: 8px 0 0; }
-.phone :is(.phone-skill, .phone-skill-sheet) :is(.try-line, .forge-open, .try-passage, .try-go, .plan-line) { min-height: 44px; }
-.phone :is(.phone-skill, .phone-skill-sheet) .try-line { align-items: center; }
+.phone :is(.phone-skill, .phone-skill-sheet) .plan-line { min-height: 44px; }
 /* A course as one row: its title, and under it the lesson a tap goes on with. */
 .phone-sources .phone-two { display: flex; flex-direction: column; gap: 2px; }
 .phone-two > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4517,7 +4348,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
    1. Every page gives at its top and bottom (the rubber band, iOS's own physics). The Mac's "no overscroll" rule is
       lifted here, and a page shorter than the screen is given one point to scroll, since iOS only bounces a scroller
       that has somewhere to go. The bars are outside the scrollers, so they never move. */
-.phone :is(.list, .reader-scroll, .mynotes-text, .skill-col, .quiz, .home, .review-body, .settings-main) { overscroll-behavior: auto; }
+.phone :is(.list, .reader-scroll, .mynotes-text, .quiz, .home, .review-body, .settings-main) { overscroll-behavior: auto; }
 .phone-page::before, .phone .review-body::before { content: ""; float: left; width: 0; height: calc(100% + 1px); }
 /* No grey flash on a tap: each row and button shows its own pressed state. */
 .phone { -webkit-tap-highlight-color: transparent; }
@@ -4771,99 +4602,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .popup .intents .intent:focus-visible { outline-offset: 1px; }
 .phone .popup .intents .intent { gap: 3px; }
 
-/* The skill page on the Mac (D437): the note is the page. */
-.mac .skill-hero { display: grid; grid-template-columns: var(--cols); justify-content: center; align-items: start; gap: 0; padding: 22px 40px 28px; }
-/* The icon starts where the note under it does (D467). */
-.mac .skill-hero > .skill-badge { grid-area: 1 / 1; }
-.mac.solo .skill-hero > .skill-badge { grid-column: 2; }
-.mac .skill-main { grid-column: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.mac .skill-bar > .icon-btn:last-child { margin-right: -6px; }
-.mac .skill-bar .view-menu { flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
-.mac .skill-bar .view-menu:hover { background: var(--bg-hover); color: var(--text); }
-.mac .skill-col.note-page > .skill-note { width: 100%; max-width: var(--note); }
-.mac .skill-col.note-page .note-editor { --note-size: 16px; }
-.mac .skill-col.note-page .ProseMirror > :first-child { margin-top: 0; }
-.skill-rail-toggle { position: fixed; z-index: 6; top: calc(var(--bar) - 1px); right: 12px; color: var(--muted); }
-.mac.solo .skill-rail .skill-rail-lists { padding-bottom: 28px; }
-.mac .skill-rail .forge-door { margin-right: -14px; }
-.mac .skill-rail .skill-card:is(:hover, :focus-within) .card-head :is(.icon-btn, .head-search) { opacity: 1; }
-.mac .skill-rail .try-now { position: relative; align-items: start; }
-.mac .skill-rail .try-now .try-check { margin-top: 10px; }
-.mac .skill-rail :is(.try-check, .q-check) { translate: 3px 0; }
-.mac .skill-rail .try-line { flex-direction: column; align-items: flex-start; gap: 2px; grid-column: 2 / -1; padding-left: 9px; padding-right: 32px; }
-.mac .skill-rail .try-do, .mac .skill-rail .try-when { white-space: normal; overflow: visible; max-width: none; }
-.mac .skill-rail .try-do, .mac .skill-rail .question-quote .note { color: var(--text-read); }
-.mac .skill-col.side.skill-rail-lists .question-quote .note { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 19px; }
-.mac .skill-tabs button { padding: 0 12px; font-size: 13px; white-space: nowrap; }
-.mac .skill-tabs > span:first-child button { margin-right: 6px; }
-.skill-rail-toggle[aria-expanded="true"] { color: var(--text); }
-/* The ⋯ has a strip of its own at the right, never the words; a source that may answer has its dot over it. */
-.mac .skill-col.side.skill-rail-lists .question-quote { padding-left: 9px; padding-right: 32px; }
-.mac .skill-rail .question-actions { padding: 0; }
-.mac .skill-rail .question-actions .more { width: 24px; height: 24px; padding: 0; }
-.mac .skill-rail .question:has(.q-lead) { min-height: 50px; }
-.mac .skill-rail .question .q-lead { right: 6px; top: 4px; }
-.mac .skill-rail .question:has(.q-lead) .question-actions { top: 25px; right: 4px; translate: none; }
-.mac .skill-goal > span { display: inline; white-space: normal; text-wrap: pretty; }
-.skill-page.mac.solo { --cols: minmax(0, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
-.mac .skill-hero > .skill-head-main { grid-area: 1 / 1 / auto / -1; margin-left: 78px; min-width: 0; display: flex; align-items: flex-start; gap: 24px; }
-.mac.solo .skill-hero > .skill-head-main { grid-column: 2; }
-.mac .skill-head-main > .skill-title { flex: 1 1 0; min-width: 0; }
-.mac.solo .skill-main { width: 100%; grid-column: 2; max-width: none; }
-.mac .skill-grid { position: relative; display: grid; grid-template-columns: var(--cols); justify-content: center; padding: 0 40px; flex: none; min-height: 0; }
-.mac .skill-bar::before { content: ""; position: absolute; z-index: -1; inset: 0 -8px 0 -30px; background: var(--bg); }
-.mac.solo .skill-rail .skill-rail-lists:last-child { padding-bottom: 0; }
-.mac.solo .skill-rail-lists { padding-inline: 16px; }
-.mac .skill-goal-row > :not(.skill-goal) { vertical-align: 1px; margin-left: 2px; }
-.skill-rail-toggle[aria-expanded="true"]:not(.open):not(:hover) { background: none; }
-.mac .skill-bar .head-search { margin: 0; flex: 0 1 200px; width: auto; min-width: 90px; }
-.mac .skill-goal:hover { background: var(--bg-hover); }
-.mac .skill-goal:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.mac .skill-goal-row .pill-btn { vertical-align: 1px; }
-.mac .skill-col.note-page .note-editor :is(h1, h2, h3) { scroll-margin-top: 0; }
-.skill-page.mac { --note: 640px; --cols: minmax(0, var(--note)) var(--gut) var(--rail); --rail: clamp(240px, calc(23vw - 32px), 300px); --gut: clamp(40px, calc(9vw - 60px), 72px); }
-.mac .skill-bar { flex: none; display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 5; box-sizing: border-box; margin-top: -6px; padding-top: 6px; height: 48px; padding-bottom: 10px; margin-bottom: -10px; }
-.mac .skill-main > .skill-col { overflow-y: auto; padding-bottom: var(--mole-room); flex: none; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-top: 26px; min-height: var(--col-min, 0px); }
-.mac .skill-main > .skill-col.skill-sources { padding-top: 22px; }
-.mac .skill-rail { grid-column: 3; min-height: 0; display: flex; flex-direction: column; position: sticky; top: 6px; align-self: start; height: var(--rail-h, 400px); margin-top: -2px; }
-.mac.solo .skill-rail { position: fixed; z-index: 60; top: 44px; right: 12px; width: 340px; border-radius: 12px; background: var(--bg-float); box-shadow: var(--float); padding: 12px 16px 12px 12px; height: auto; bottom: auto; max-height: calc(100vh - 56px); }
-.mac .skill-goal { flex: 0 1 auto; align-items: flex-start; display: inline; padding: 3px 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-left: 0; cursor: default; }
-.mac .skill-rail .q-check { translate: 3px -3px; }
-.mac .skill-rail .try-now > .try-stone { position: absolute; right: -4px; top: 5px; }
-.mac .skill-goal svg { margin-top: 3px; display: inline; margin: 0 7px 0 0; vertical-align: -4px; margin-left: -27px; }
-.mac .skill-rail .skill-card:has(p.quiet) .card-head :is(.icon-btn, .head-search) { opacity: 1; }
-.mac .skill-rail .fold-body > p.quiet { padding-right: 8px; padding-left: 29px; }
-.skill-page.mac:not(.sub) { overflow: visible; display: block; overflow-y: auto; overscroll-behavior: none; scroll-padding-top: 0; }
-/* The page is its own scroller, so the find bar stays at its top right as it scrolls to a match: placed in the scroll, it went
-   off the top with the page, and WebKit, giving its field the keys, scrolled back up to it (F2212). Its
-   room is given back below it, so nothing under it moves. */
-.skill-page.mac:not(.sub) > .find-bar { position: sticky; top: 8px; margin: 0 16px -36px auto; }
-.mac .skill-col.note-page .note-editor :is(h1, h2, h3), .mac .skill-sources .row { scroll-margin-top: 54px; }
-.mac .skill-main > .skill-col.note-page.long { padding-bottom: calc(100vh - 220px); }
-.mac .skill-bar::after { content: ""; position: absolute; left: -30px; right: -8px; top: 100%; background: linear-gradient(var(--bg), transparent); pointer-events: none; height: 24px; }
-.mac .skill-tabs { height: 32px; margin-left: 1px; }
-.mac .skill-sources .row .thumb { margin-left: -3px; }
-.mac .skill-name-row { margin-left: -8px; }
-.mac .skill-goal-row { align-items: flex-start; display: block; margin-top: 4px; line-height: 24px; padding-left: 27px; margin-left: -1px; }
-.mac .skill-rail .card-head :is(.icon-btn, .head-search) { opacity: 1; color: var(--faint); }
-/* Until his tries are read, what is under them would jump as they land, from under a press (F2262). A read of over a
-   second shows it anyway, with what is still loading (F1615). */
-.skill-rail-lists[data-waiting] > :not(:first-child) { animation: held 1s step-end; }
-@keyframes held { from { visibility: hidden; } }
-.mac .skill-rail .skill-rail-lists[data-cut] { padding-bottom: 34px; -webkit-mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 34px); mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 34px); }
-.mac .skill-rail .skill-rail-lists:last-child { padding-bottom: var(--mole-room); }
-.mac.solo .skill-rail .skill-rail-lists:last-child { padding-bottom: 0; }
-.mac .skill-rail .skill-rail-lists { gap: 20px; padding-inline: 16px; margin-inline: -16px; flex: 0 1 auto; min-height: 120px; padding-bottom: 0; -webkit-mask-image: none; mask-image: none; overscroll-behavior: auto; }
-@media (max-width: 880px) {
-  .mac .skill-bar:has(.head-search) .skill-tabs { display: none; }
-  .mac .skill-bar:has(.head-search) .head-search { flex: 1; }
-  .mac .skill-bar:has(.head-search) .fold-fill { display: none; }
-}
-@media (max-height: 600px) {
-  .mac.solo .skill-rail { overflow-y: auto; overscroll-behavior: contain; }
-  .mac.solo .skill-rail .skill-rail-lists { flex: none; max-height: none !important; overflow: visible; min-height: 0; -webkit-mask-image: none !important; mask-image: none !important; }
-  .mac.solo .skill-rail .skill-rail-lists[data-cut] { padding-bottom: 0; }
-}
 .skill-head-phone { display: contents; }
 
 /* The iPhone's skill page, the note is the page (D438; Apple Notes and Books, iOS 26):
@@ -4889,7 +4627,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 }
 .phone-skill-tools button { display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 999px; font-size: 16px; font-weight: 500; color: var(--text); }
 .phone-skill-tools button svg { color: var(--skill, var(--accent)); }
-.phone-skill-tools button.lav svg { color: var(--question-solid); }
 .phone-skill-tools button:active { background: var(--bg-hover); }
 
 .phone-sheet-layer { position: fixed; inset: 0; z-index: 60; }
@@ -4924,10 +4661,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .sheet-sec { margin: 18px 0 12px; font-size: 20px; font-weight: 600; }
 .sheet-body .phone-sources > .sheet-sec:first-of-type, .sheet-body .phone-sources > :first-child.sheet-sec { margin-top: 6px; }
 .phone .phone-sheet .phone-sources { padding: 0; }
-/* Questions in a sheet: its own head (tabs, search, +) is the sheet's title row's job, under it. */
-.phone .phone-sheet .skill-card.fold { margin: 0; }
-.phone .phone-sheet .question .question-actions { display: none; }
-.phone .phone-sheet .card-head .icon-btn { width: 44px; height: 44px; margin: -9px 0; }
+
 .phone .phone-sheet .answered-toggle { min-height: 44px; }
 
 /* Up next: Apple Books' shelf. Big pictures, 16:10, swiped along; the title on two lines, then where he is. */
@@ -4951,14 +4685,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone-parts .skill-part[aria-current] { color: color-mix(in srgb, var(--skill, var(--accent)) var(--word), var(--text)); font-weight: 600; }
 
 .phone .phone-skill .skill-goal { font-size: 17px; line-height: 24px; color: var(--muted); }
-/* His try, as the Mac's side column draws it: the action whole on its lines, when he tries it under it. */
-.phone .phone-skill .try-now { position: relative; align-items: start; }
-.phone .phone-skill .try-now .try-check { margin-top: 13px; }
-.phone .phone-skill .try-line { flex-direction: column; align-items: flex-start; gap: 3px; grid-column: 2 / -1; padding: 8px 32px 8px 9px; }
-.phone .phone-skill :is(.try-do, .try-when) { white-space: normal; overflow: visible; max-width: none; }
-.phone .phone-skill .try-do { font-size: 17px; line-height: 23px; color: var(--text); }
-.phone .phone-skill .try-when { font-size: 15px; line-height: 20px; color: var(--muted); }
-.phone .phone-skill .try-now > .try-stone { position: absolute; right: -4px; top: 9px; }
 /* The shelf's cards are not list rows. */
 .phone .phone-sources .phone-shelf li { overflow: visible; contain: none; }
 .phone .phone-sources .phone-shelf li button.shelf-card { display: block; min-height: 0; padding: 0; gap: 0; background: none; font-size: 17px; }
@@ -4966,23 +4692,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 /* The shelf runs to the sheet's edges, its first card on the text margin (as App Store's shelves do); a Done row sits on the sheet, not on a box of the page's colour. */
 .phone .phone-sheet .phone-sources ul.phone-shelf { margin: 0 -22px; padding: 0 22px 6px; }
 .phone .phone-sheet .phone-sources li button:not(.shelf-card) { background: none; }
-/* Questions in their sheet: each a lavender card (questions are lavender), the question at reading size, its source under it. */
-.phone .phone-skill-sheet .skill-col.side .question { margin-bottom: 12px; padding: 6px 4px; border-radius: 14px; background: color-mix(in srgb, var(--question) 50%, transparent); }
-.phone .phone-skill-sheet .skill-col.side .question-quote { padding: 8px 36px 8px 8px; gap: 4px; }
-.phone .phone-skill-sheet .skill-col.side .question-quote .note { font-size: 17px; line-height: 23px; font-weight: 500; }
-.phone .phone-skill-sheet .skill-col.side .question-quote .from { font-size: 15px; color: var(--muted); }
-.phone .phone-skill-sheet .skill-col.side .q-check { margin: 13px 0 0 8px; }
-.phone .phone-skill-sheet .skill-col.side .q-lead { top: 13px; }
-/* One tab says only what the sheet's title says: it gives its place to search and +. Open | Answered stay as tabs. */
-.phone .phone-skill-sheet .card-head .card-title:not(:has(.head-tab + .head-tab)) { visibility: hidden; }
-/* Its search and + sit in the sheet's head, beside Close, as the Sources sheet's do: the card's own head row leaves the list. The sheet, not the scrolling body, places it, so it stays put as the list scrolls. */
-.phone .phone-skill-sheet .sheet-body > .skill-col.side > .skill-card > .card-head:not(:has(.head-tab + .head-tab)) { position: absolute; z-index: 1; top: 24px; right: 62px; display: flex; align-items: center; gap: 4px; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; }
-.phone .phone-skill-sheet .sheet-body > .skill-col.side > .skill-card > .card-head .icon-btn { margin: 0; }
-/* While he searches, the field takes the title's place in the head. */
-.phone .phone-skill-sheet .sheet-body > .skill-col.side > .skill-card > .card-head:has(.head-search input) { left: 22px; }
-.phone .phone-skill-sheet .phone-sheet:has(.card-head .head-search input) .sheet-head h2 { visibility: hidden; }
-.phone .phone-skill-sheet .card-head .head-search:has(input) { flex: 1; }
-.phone .phone-skill-sheet .sheet-body > .skill-col.side > .skill-card > .card-head:not(:has(.head-tab + .head-tab)) > :is(.card-title, .fold-fill) { display: none; }
+
 .phone .phone-skill .warm-start { min-height: 44px; padding: 0 16px; }
 .phone .sheet-head :is(.icon-btn, .head-search > button) { width: 44px; height: 44px; }
 /* A skill sheet's search field, open, is a 44 pt field across the head where the title was, in Sources as in Questions
@@ -4994,10 +4704,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 /* While he types a search the grab steps aside: its reach lay over the middle of the field. */
 .phone .phone-skill-sheet .phone-sheet:has(.head-search input) .sheet-grab { display: none; }
 
-/* The Mac skill page as one note and one list (D440). */
-.mac .skill-back { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; margin-left: -8px; border-radius: 6px; font-size: 13px; color: var(--muted); }
-.mac .skill-back:hover { background: var(--bg-hover); color: var(--text); }
-.mac .skill-contents { margin-left: -6px; color: var(--faint); }
 .skill-contents-pop { width: 280px; max-height: min(420px, calc(100vh - 120px)); overflow-y: auto; padding: 6px; }
 .skill-contents-pop nav { display: flex; flex-direction: column; }
 .skill-contents-pop .skill-part { position: relative; text-align: left; border-radius: 6px; font-size: 13px; line-height: 18px; padding: 5px 8px 5px 22px; color: var(--muted); overflow-wrap: anywhere; }
@@ -5005,18 +4711,11 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .skill-contents-pop .skill-part:is(:hover, :focus-visible) { outline: none; background: var(--bg-hover); color: var(--text); }
 .skill-contents-pop .skill-part[aria-current] { color: var(--text); }
 .skill-contents-pop .skill-part[aria-current]::before { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--text); left: 8px; top: 11px; }
-.read-next-row { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; text-align: left; padding: 6px 12px 6px 37px; border-radius: 8px; }
-.read-next-row:hover { background: var(--bg-hover); }
-.read-next-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
-.read-next-row .t { color: var(--text-read); font-size: 14px; line-height: 19px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.read-next-row .p { color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.read-next-row.more .t { color: var(--muted); font-size: 13px; }
 /* With more gems than leave room beside them, the level goes under them whole, never broken down to a lone "3". */
 .skill-strength-line { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 36px; margin: 6px 0 0; padding: 4px 9px; border-radius: 8px; color: var(--muted); font-size: 13px; text-align: left; }
 .skill-strength-line:hover { background: var(--bg-hover); color: var(--text); }
 .skill-strength-line .gems { display: inline-flex; gap: 4px; flex: none; }
-.skill-strength-line .lv { min-width: 0; }
-.mac:not(.solo) .skill-strength-line { margin-right: 28px; } /* clear of the mole */
+.skill-strength-line .lv { min-width: 0; } /* clear of the mole */
 .skill-strength-pop { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: var(--radix-popper-available-height); }
 .skill-strength-pop h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .skill-strength-pop .what { margin: 0; color: var(--text-read); font-size: 13px; line-height: 19px; }
@@ -5025,10 +4724,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .skill-strength-pop .states b { font-weight: 600; }
 .skill-strength-pop .states .why { display: block; color: var(--muted); }
 .skill-strength-pop .pill-btn { align-self: flex-start; }
-/* Recall one part of the skill note (D440): a quiet word beside each heading; the recall takes the page. */
-.mac .skill-note { position: relative; }
 .part-recall-mark { position: absolute; transform: translateY(-50%); height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
-.mac .note-page .skill-note .ProseMirror :is(h1, h2, h3) { padding-right: 76px; /* room for Recall after a heading that fills its lines */ }
 .part-recall-mark:hover, .part-recall-mark:focus-visible { color: var(--text); background: color-mix(in srgb, var(--skill, var(--accent)) 18%, transparent); }
 .part-recall { max-width: var(--note); padding-bottom: 48px; }
 .part-recall.compared { max-width: 960px; }
@@ -5050,8 +4746,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .part-compare li + li { margin-top: 6px; }
 .part-compare li.left-out { border-radius: 4px; background: color-mix(in srgb, var(--skill, var(--accent)) 26%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--skill, var(--accent)) 26%, transparent); }
 .part-recall .part-verdict { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
-.mac .skill-main.recall-main { grid-column: 1 / -1; }
-.mac.solo .skill-main.recall-main { grid-column: 2; }
 .part-acts .btn.ghost { background: none; color: var(--muted); }
 .part-acts .btn.ghost:hover { background: var(--bg-hover); color: var(--text); }
 .part-missed + .part-missed { margin-top: 28px; }
@@ -5068,8 +4762,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .recap-choice .t { font-weight: 500; overflow-wrap: anywhere; }
 .recap-choice .p { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 
-/* Ten minutes (D442): the strip says where he is; Stop replaces the steps' own way back to the note. */
-.mac .skill-ten { margin-left: 10px; background: var(--bg-hover); vertical-align: 1px; }
 .ten-strip { display: flex; align-items: flex-start; gap: 12px; max-width: var(--note); margin: 0 0 24px; }
 .ten-segs { flex: 1; display: grid; gap: 6px; min-width: 0; }
 .ten-seg { display: flex; flex-direction: column; gap: 7px; padding: 4px 0 2px; border-radius: 6px; min-width: 0; text-align: left; }
@@ -5092,8 +4784,6 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .phone .part-recall-mark { height: 44px; padding: 0 10px; font-size: 13px; }
 /* Ten minutes under the goal, as the Mac has it beside Dig (D442); the toolbar has no room for a fourth tool at 375 pt. */
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-goal-row { flex-wrap: wrap; }
-.phone .skill-ten { display: inline-flex; align-items: center; min-height: 36px; margin: 4px 0 4px 6px; padding: 0 14px; border-radius: 999px; background: var(--bg-hover); font-size: 15px; font-weight: 500; position: relative; }
-.phone .skill-ten::after { content: ""; position: absolute; inset: -4px 0; }
 .phone .part-recall-mark:active { color: var(--text); background: color-mix(in srgb, var(--skill, var(--accent)) 18%, transparent); }
 .phone-recall-sheet .part-recall { padding-bottom: 24px; }
 .phone-recall-sheet .part-recall .skill-bar, .phone-recall-sheet .ten-strip > .btn { display: none; }
