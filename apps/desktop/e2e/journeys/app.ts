@@ -850,18 +850,18 @@ journey("skill page: the level's pill holds what he last saw while something cov
     await route.fulfill({ response, json });
   });
   await page.evaluate(() => {
-    localStorage.removeItem("ore.level-seen.learning");
+    localStorage.setItem("ore.level-seen.learning", "1 0");
     document.body.insertAdjacentHTML("beforeend", '<div id="cover" style="position:fixed;inset:0 0 0 300px;z-index:999"></div>');
   });
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
   await page.locator(".level-pill").waitFor();
   const before = await width();
   await page.waitForTimeout(1200); // twice as long as it takes to fill
-  if (await kept()) throw new Error("it filled under the cover, and he never saw it");
+  if ((await kept()) !== "1 0") throw new Error("it filled under the cover, and he never saw it");
   await page.evaluate(() => document.getElementById("cover")!.remove());
   await until("it starts to fill", async () => (await width()) !== before);
   await page.locator(".skill-strength-line").first().hover();
-  await until("its move is kept as seen", async () => !!(await kept()));
+  await until("its move is kept as seen", async () => (await kept()) !== "1 0");
 });
 
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {

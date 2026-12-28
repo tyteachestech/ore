@@ -29,7 +29,7 @@ import { Radio } from "./Radio";
 import { PickBar } from "./PickBar";
 import { useGlide } from "./glide";
 import { lift } from "./carry";
-import { morph, settleMorph } from "./morph";
+import { morph, morphing, settleMorph } from "./morph";
 import { FullText } from "./full-text";
 import { CHANNELS } from "./channels";
 import { stop as stopAmbience, toggle as playAmbience, ambienceState } from "./ambience";
@@ -995,7 +995,10 @@ export function App() {
       !!(document.querySelector(".sidebar:hover, .side-edge:hover, .side-toggle:hover, .sidebar[data-state=open], .sidebar [data-state=open]") || document.activeElement?.closest(".sidebar input"));
     const look = () => {
       clearTimeout(t);
-      t = window.setTimeout(() => !held() && morph(() => (leaveSidebar(), setPeek(false))), 300);
+      t = window.setTimeout(() => {
+        const go = () => (leaveSidebar(), setPeek(false));
+        if (!held()) morphing() ? go() : morph(go); // never cutting short what his click just opened
+      }, 300);
     };
     const events = ["pointerout", "pointerup", "keyup", "focusout"] as const;
     for (const e of events) document.addEventListener(e, look);

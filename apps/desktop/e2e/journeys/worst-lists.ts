@@ -152,9 +152,15 @@ journey("worst case: a skill's level stays on one line beside every kind of gem"
   });
   await page.locator(".side-main", { hasText: "Machine Learning" }).first().click();
   const level = page.locator(".skill-strength-line .lv", { hasText: "Level 2" });
-  for (const w of [900, 1280, 1728]) {
+  for (const w of [800, 900, 1280, 1728]) {
     await width(page, w);
     await level.waitFor();
+    // What is in the bar above it stands side by side, whole or gone (F-new-name-under-tabs).
+    const over = await page.locator(".desk-bar").evaluate((bar) => {
+      const shown = [...bar.querySelectorAll(".skill-badge, .skill-name button, .skill-importance, .desk-tabs")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+      return shown.some((r, i) => i > 0 && r.left < shown[i - 1]!.right - 1);
+    });
+    if (over) wrong.push(`at ${w} the bar's name, importance and tabs lie over each other`);
     const lines = await level.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(e.getBoundingClientRect().height / Math.max(...[...r.getClientRects()].map((x) => x.height))); });
     if (lines > 1) wrong.push(`at ${w} the level takes ${lines} lines`);
   }

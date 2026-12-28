@@ -130,7 +130,8 @@ export function LevelPill({ id, k, replay }: { id: string; k: Pick<Strength, "so
     });
   }, []);
   useLayoutEffect(() => {
-    const [level, share] = (load(seenKey(id)) ?? "0 0").split(" ").map(Number) as [number, number];
+    // Never seen here (a new device, or before this was kept): it is simply where it is.
+    const [level, share] = (load(seenKey(id)) ?? `${k.level} ${now}`).split(" ").map(Number) as [number, number];
     const done = () => (real.current = false, save(seenKey(id), `${k.level} ${now}`)); // once it has played: left before, it plays next time
     if (still() || k.level < level || (k.level === level && now <= share)) return setFill(null), done(); // a gem came loose: no show of it
     real.current = true;
@@ -138,7 +139,7 @@ export function LevelPill({ id, k, replay }: { id: string; k: Pick<Strength, "so
     setFill({ share, before: k.level > level });
     let wait = 0;
     // The page lives on under Review and behind its other tabs: the pill holds where it stood until he can see it.
-    const start = () => (seenOn(pill.current) ? play(share, now, k.level > level && (level > 0 || share > 0), done) : void (wait = window.setTimeout(start, 250)));
+    const start = () => (seenOn(pill.current) ? play(share, now, k.level > level, done) : void (wait = window.setTimeout(start, 250)));
     start();
     return () => (clearTimeout(wait), cancelAnimationFrame(frame.current));
   }, [id, k.level, now, play]);
@@ -151,7 +152,7 @@ export function LevelPill({ id, k, replay }: { id: string; k: Pick<Strength, "so
     <span ref={pill} className="level-pill">
       <span className="level-fill" style={{ width: `${(share * 100).toFixed(1)}%` }} />
       <Gem kind="cut" size={24} light={light} />
-      <span className="lv"><b>{c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `Level ${before ? had : k.level}`}</b>{k.next_level_at - k.solid} to go</span>
+      <span className="lv"><b>{c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `Level ${before ? had : k.level}`}</b>{!before && `${k.next_level_at - k.solid} to go`}</span>
     </span>
   );
 }

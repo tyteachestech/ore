@@ -19,6 +19,8 @@ function pictureOf(pane: HTMLElement) {
   return { el, scroll: () => [el, ...el.querySelectorAll("*")].forEach((x, i) => tops[i] && (x.scrollTop = tops[i]!)) };
 }
 
+/** Whether a slide is under way. */
+export const morphing = () => document.documentElement.hasAttribute("data-morph");
 /** Ends a slide still under way, so what opens next starts from where things stand. */
 export const settleMorph = () => settle?.();
 

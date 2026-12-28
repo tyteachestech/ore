@@ -6,14 +6,15 @@
 .desk-bar .skill-badge .skill-icon.glyph { width: 22px; height: 22px; -webkit-mask-size: 22px; mask-size: 22px; }
 
 .desk-bar .skill-name { margin: 0 0 0 8px; font-size: 17px; font-weight: 600; line-height: 26px; min-width: 0; }
-.desk-bar .skill-name button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.desk-bar .skill-name button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(260px, 100%); }
 .desk-tabs { flex: none; margin-left: 14px; }
 .desk-tabs .side-tabs button { padding: 0 12px; font-size: 13px; }
 .desk-bar .desk-recall { margin-left: 8px; }
 /* The smallest window: the sidebar already names the skill, and the list gives its width to the one that is open. */
 .desk-bar { container: desk-bar / inline-size; }
-@container desk-bar (max-width: 760px) { .desk-bar .skill-name button { max-width: 120px; } }
-@container desk-bar (max-width: 520px) { .desk-bar > :is(.skill-name, .skill-importance) { display: none; } .desk-tabs .side-tabs button { padding: 0 9px; } }
+@container desk-bar (max-width: 760px) { .desk-bar .skill-name button { max-width: min(120px, 100%); } }
+@container desk-bar (max-width: 620px) { .desk-bar > :is(.skill-name, .skill-importance) { display: none; } }
+@container desk-bar (max-width: 520px) { .desk-tabs .side-tabs button { padding: 0 9px; } }
 .desk-body { position: relative; flex: 1; min-height: 0; }
 .desk-note, .desk-pane { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
 .desk-note { container: desk / inline-size; }
