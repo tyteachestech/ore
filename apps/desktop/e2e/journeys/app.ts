@@ -840,28 +840,30 @@ journey("the sidebar slides from where it stood however long the page takes to l
   await until("a key ends it", async () => (await page.locator("[data-leaving], [data-morph]").count()) === 0);
 });
 
-journey("skill page: the level's pill holds what he last saw while something covers it, and the pointer on it never cuts its move short", async (page) => {
+journey("skill page: the level on the icon holds what he last saw while something covers it, then closes its ring and turns to the new number", async (page) => {
   const kept = () => page.evaluate(() => localStorage.getItem("ore.level-seen.learning"));
-  const width = () => page.locator(".level-fill").getAttribute("style");
+  const arc = () => page.locator(".skill-badge .progress-ring .on").getAttribute("stroke-dashoffset");
+  const number = () => page.locator(".skill-badge .skill-level").textContent();
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "stats") return route.fallback();
     const response = await route.fetch();
-    const json = ((await response.json()) as { strength: object }[]).map((s) => ({ ...s, strength: { ...s.strength, solid: 12, level: 1, next_level_at: 20 } }));
+    const json = ((await response.json()) as { strength: object }[]).map((s) => ({ ...s, strength: { ...s.strength, solid: 24, level: 2, next_level_at: 45 } }));
     await route.fulfill({ response, json });
   });
   await page.evaluate(() => {
-    localStorage.setItem("ore.level-seen.learning", "1 0");
+    localStorage.setItem("ore.level-seen.learning", "1 0.5");
     document.body.insertAdjacentHTML("beforeend", '<div id="cover" style="position:fixed;inset:0 0 0 300px;z-index:999"></div>');
   });
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
-  await page.locator(".level-pill").waitFor();
-  const before = await width();
-  await page.waitForTimeout(1200); // twice as long as it takes to fill
-  if ((await kept()) !== "1 0") throw new Error("it filled under the cover, and he never saw it");
+  await page.locator(".skill-badge .skill-level").waitFor();
+  const before = await arc();
+  if (Number(before) !== 0.5 || (await number()) !== "1") throw new Error(`it opens at ${before}, level ${await number()}, not where he left it`);
+  await page.waitForTimeout(1200); // longer than the ring takes to close
+  if ((await kept()) !== "1 0.5" || (await arc()) !== before) throw new Error("it filled under the cover, and he never saw it");
   await page.evaluate(() => document.getElementById("cover")!.remove());
-  await until("it starts to fill", async () => (await width()) !== before);
-  await page.locator(".skill-strength-line").first().hover();
-  await until("its move is kept as seen", async () => (await kept()) !== "1 0");
+  await until("the ring closes under the old number", async () => (await arc()) === "0" && (await number()) === "1", 2000);
+  await until("the new level is on it, its ring as far as it is", async () => (await number()) === "2" && Math.abs(Number(await arc()) - 0.84) < 0.01);
+  await until("its move is kept as seen", async () => /^2 0\.16/.test((await kept()) ?? ""));
 });
 
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {

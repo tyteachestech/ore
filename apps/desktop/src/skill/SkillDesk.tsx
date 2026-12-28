@@ -10,7 +10,7 @@ import { useTries, type Sub } from "../Forge";
 import { HeadSearch } from "../HeadSearch";
 import { toOpenTab } from "../HeadTabs";
 import { escTaken, Hint } from "../Hint";
-import { Archive, Plus } from "../icons";
+import { Archive, BookOpen, NoteIcon, Plus, Question as QuestionIcon, TryIcon, type Icon } from "../icons";
 import { ImportanceIcon, levelOf } from "../importance";
 import { is, isNotes } from "../keys";
 import { MoreButton } from "../Menu";
@@ -35,7 +35,7 @@ import "./skill.css";
 const DiagramFocus = lazy(() => import("./DiagramFocus"));
 
 type View = "note" | "read" | "questions" | "tries";
-const VIEWS: [View, string][] = [["note", "Note"], ["read", "Reading"], ["questions", "Questions"], ["tries", "Tries"]];
+const VIEWS: [View, string, Icon][] = [["note", "Note", NoteIcon], ["read", "Reading", BookOpen], ["questions", "Questions", QuestionIcon], ["tries", "Tries", TryIcon]];
 /** The room a drawing needs beside its text: under this the page is one column of text with drawings across it. */
 const WIDE = 1320, TEXT = 480, GAP = 48;
 
@@ -281,33 +281,42 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         />
       )}
       <header className="desk-bar" data-tauri-drag-region>
-        <BadgePicker size={34} skill={skill} k={stats?.strength} onChanged={onSkillChanged} notify={notify} />
-        <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
-        {skill.archived ? (
-          <button className="skill-unarchive" onClick={onBringBack}><Archive size={16} aria-hidden="true" />Bring back</button>
-        ) : (
-          <MoreButton className="skill-importance" label={`Importance: ${levelOf(skill).label}`} hint={`Importance: ${levelOf(skill).label}`} icon={<ImportanceIcon skill={skill} />} actions={importance} align="start" />
-        )}
-        <Tabs.Root value={view} onValueChange={(v) => show(v as View)} className="desk-tabs">
-          <Tabs.List className="side-tabs" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
-            {VIEWS.map(([id, name]) => <Tabs.Trigger key={id} value={id}>{name}</Tabs.Trigger>)}
-          </Tabs.List>
-        </Tabs.Root>
-        <span className="fold-fill" />
-        {onNote && parts.length > 1 && <Contents parts={parts.map((p) => ({ depth: p.depth, text: plain(p.heading) }))} part={part} onPick={toPart} />}
-        <Hint text={`Add a source to ${skill.name}`} keys="add">
-          <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={15} weight="bold" aria-hidden="true" /></button>
-        </Hint>
-        {!skill.archived && loaded && !inFocus && (!canRecall(skill, parts, drawings, recall.onTen) ? (
-          <button className="pill-btn small desk-recall" onClick={() => recall.whole("warm")}>Write what you know</button>
-        ) : (
-          <RecallMenu
-            skill={skill} parts={parts} drawings={drawings} recalls={recalls} onPart={recall.start}
-            onDrawing={(name) => (show("note"), requestAnimationFrame(() => drawFrom(name)))}
-            onWhole={skill.goal ? () => recall.whole("goal") : undefined}
-            onTen={recall.onTen}
-          />
-        ))}
+        <BadgePicker skill={skill} k={stats?.strength} onChanged={onSkillChanged} notify={notify} />
+        <div className="desk-head" data-tauri-drag-region>
+          <div className="desk-head-row" data-tauri-drag-region>
+            <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
+            {skill.archived ? (
+              <button className="skill-unarchive" onClick={onBringBack}><Archive size={16} aria-hidden="true" />Bring back</button>
+            ) : (
+              <MoreButton className="skill-importance" label={`Importance: ${levelOf(skill).label}`} hint={`Importance: ${levelOf(skill).label}`} icon={<ImportanceIcon skill={skill} />} actions={importance} align="start" />
+            )}
+            <Tabs.Root value={view} onValueChange={(v) => show(v as View)} className="desk-tabs">
+              <Tabs.List className="side-tabs" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
+                {VIEWS.map(([id, name, Mark]) => <Tabs.Trigger key={id} value={id}><Mark size={15} aria-hidden="true" />{name}</Tabs.Trigger>)}
+              </Tabs.List>
+            </Tabs.Root>
+            <span className="fold-fill" />
+            {onNote && parts.length > 1 && <Contents parts={parts.map((p) => ({ depth: p.depth, text: plain(p.heading) }))} part={part} onPick={toPart} />}
+            <Hint text={`Add a source to ${skill.name}`} keys="add">
+              <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={15} weight="bold" aria-hidden="true" /></button>
+            </Hint>
+            {!skill.archived && loaded && !inFocus && (!canRecall(skill, parts, drawings, recall.onTen) ? (
+              <button className="pill-btn small desk-recall" aria-label="Write what you know" onClick={() => recall.whole("warm")}>Write<span>what you know</span></button>
+            ) : (
+              <RecallMenu
+                skill={skill} parts={parts} drawings={drawings} recalls={recalls} onPart={recall.start}
+                onDrawing={(name) => (show("note"), requestAnimationFrame(() => drawFrom(name)))}
+                onWhole={skill.goal ? () => recall.whole("goal") : undefined}
+                onTen={recall.onTen}
+              />
+            ))}
+          </div>
+          <div className="desk-goal" data-tauri-drag-region>
+            <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
+            {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
+            <UseLine tries={tries.ts} onTry={openTry} />
+          </div>
+        </div>
       </header>
       <div className="desk-body">
         <div
@@ -321,11 +330,6 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           onMouseDown={clickBelow(editor)}
         >
           <div className="desk-sheet">
-            <div className="desk-goal" onMouseDown={(e) => e.stopPropagation()}>
-              <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
-              {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
-              <UseLine tries={tries.ts} onTry={openTry} />
-            </div>
             <div onMouseDown={(e) => e.stopPropagation()}>
               <Strip
                 toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}

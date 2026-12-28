@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { levelProgress, type Strength } from "./ore";
 import { ProgressRing } from "./Ring";
 import { load, save } from "./util";
@@ -86,75 +86,57 @@ export function Cutting({ go, still, size = 36, seam, polished }: { go: boolean;
   );
 }
 
-const FILL_MS = 600, seenKey = (id: string) => `ore.level-seen.${id}`;
-type Fill = { share: number; light?: number; before?: boolean };
-/** Where the level's pill stands `t` ms after it began to move from `was` to `now` (shares of a level). `up`: a level was
- *  finished on the way, so it fills whole, light crosses it, and the next one starts;
- *  `before` says it still shows the level he had. Null once it is there. */
-export function fillAt(t: number, was: number, now: number, up: boolean): Fill | null {
-  if (!up) return t >= FILL_MS ? null : { share: mix(was, now, easeOut(t / FILL_MS)) };
-  if (t < FILL_MS) return { share: mix(was, 1, easeOut(t / FILL_MS)), before: true };
-  if (t < FILL_MS + LIGHT_MS) return { share: 1, light: (t - FILL_MS) / LIGHT_MS, before: true };
-  const t2 = t - FILL_MS - LIGHT_MS;
-  return t2 >= FILL_MS ? null : { share: mix(0, now, easeOut(t2 / FILL_MS)) };
+export const FILL_MS = 600, POP_MS = 400;
+const seenKey = (id: string) => `ore.level-seen.${id}`;
+/** What the level's ring shows: the level and the share of it. `lap`: a finished level starts a new ring. */
+export type LevelShown = { level: number; share: number; lap: number };
+/** How the ring goes from what he last saw to now, each step `at` ms after it began. `up`: a level was finished on the way,
+ *  so the ring closes, the new number lands, and the next ring starts from nothing. */
+export function levelSteps(was: { level: number; share: number }, now: { level: number; share: number }): (LevelShown & { at: number })[] {
+  if (now.level <= was.level) return [{ at: 0, ...now, lap: 0 }];
+  const turned = FILL_MS + POP_MS;
+  return [
+    { at: 0, level: was.level, share: 1, lap: 0 },
+    { at: FILL_MS, level: now.level, share: 1, lap: 0 },
+    { at: turned, level: now.level, share: 0, lap: 1 },
+    { at: turned + 50, ...now, lap: 1 },
+  ];
 }
 
-/** From the keyboard and under Reduce Motion nothing moves (D461). */
+/** Under Reduce Motion and from the keyboard nothing moves (D461). */
 const still = () => document.documentElement.hasAttribute("data-keys") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Nothing lies over it and it is in the window. */
 const seenOn = (el: Element | null) => {
   const r = el?.getBoundingClientRect();
-  return !!r && !!el!.parentElement?.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  return !!r && !!el!.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
 };
 
-/** A skill's level as a pill that fills in the skill's colour, behind its words, as gems are cut (D473, his
- *  pick of ten). It moves when he has cut gems since he last saw it, from where it stood then; `replay` (the pointer on
- *  it) fills it again. From the keyboard and under Reduce Motion it is simply where it is. */
-export function LevelPill({ id, k, replay }: { id: string; k: Pick<Strength, "solid" | "ready" | "level" | "next_level_at">; replay?: boolean }) {
-  const now = levelProgress(k).share;
-  const [fill, setFill] = useState<Fill | null>(null);
-  const [had, setHad] = useState(k.level);
-  const pill = useRef<HTMLSpanElement>(null);
-  const frame = useRef(0);
-  /** A real move is waiting or playing: the pointer's replay never cuts it off. */
-  const real = useRef(false);
-  const play = useCallback((was: number, to: number, up: boolean, done?: () => void) => {
-    cancelAnimationFrame(frame.current);
-    let t0 = 0;
-    frame.current = requestAnimationFrame(function tick(at) {
-      t0 ||= at;
-      const next = fillAt(at - t0, was, to, up);
-      setFill(next);
-      if (next) frame.current = requestAnimationFrame(tick);
-      else done?.();
-    });
-  }, []);
+/** The level the ring round a skill's icon shows. When he has cut gems since he last saw it, it holds where it stood then
+ *  until `el` is in sight, and moves from there; the ring's own transition draws each step. */
+export function useLevelShown(id: string, k: Pick<Strength, "solid" | "level" | "next_level_at"> | undefined, el: { current: Element | null }): (LevelShown & { moving: boolean }) | null {
+  const level = k?.level, share = k && levelProgress(k).share;
+  const [shown, setShown] = useState<(LevelShown & { moving: boolean }) | null>(null);
   useLayoutEffect(() => {
-    // Never seen here (a new device, or before this was kept): it is simply where it is.
-    const [level, share] = (load(seenKey(id)) ?? `${k.level} ${now}`).split(" ").map(Number) as [number, number];
-    const done = () => (real.current = false, save(seenKey(id), `${k.level} ${now}`)); // once it has played: left before, it plays next time
-    if (still() || k.level < level || (k.level === level && now <= share)) return setFill(null), done(); // a gem came loose: no show of it
-    real.current = true;
-    setHad(level);
-    setFill({ share, before: k.level > level });
-    let wait = 0;
-    // The page lives on under Review and behind its other tabs: the pill holds where it stood until he can see it.
-    const start = () => (seenOn(pill.current) ? play(share, now, k.level > level, done) : void (wait = window.setTimeout(start, 250)));
-    start();
-    return () => (clearTimeout(wait), cancelAnimationFrame(frame.current));
-  }, [id, k.level, now, play]);
-  useEffect(() => {
-    if (replay && !real.current && !still()) play(0, now, false);
-  }, [replay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { share, light, before } = fill ?? { share: now };
-  const c = gemCount(k);
-  return (
-    <span ref={pill} className="level-pill">
-      <span className="level-fill" style={{ width: `${(share * 100).toFixed(1)}%` }} />
-      <Gem kind="cut" size={24} light={light} />
-      <span className="lv"><b>{c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `Level ${before ? had : k.level}`}</b>{!before && `${k.next_level_at - k.solid} to go`}</span>
-    </span>
-  );
+    if (level === undefined || share === undefined) return setShown(null);
+    const now = { level, share };
+    // Never seen here (a new device): it is simply where it is.
+    const [l, s] = (load(seenKey(id)) ?? `${level} ${share}`).split(" ").map(Number) as [number, number];
+    const done = () => (setShown({ ...now, lap: 0, moving: false }), save(seenKey(id), `${level} ${share}`));
+    if (still() || level < l || (level === l && share <= s)) return done(); // a gem came loose: no show of it
+    setShown({ level: l, share: s, lap: 0, moving: true });
+    const waits: number[] = [];
+    // The page lives on under Review: the ring holds until he can see it, and counts as seen once it has moved.
+    const start = () => {
+      if (!seenOn(el.current)) return void waits.push(window.setTimeout(start, 250));
+      const steps = levelSteps({ level: l, share: s }, now);
+      for (const { at, ...step } of steps) waits.push(window.setTimeout(() => setShown({ ...step, moving: true }), at));
+      waits.push(window.setTimeout(() => (setShown((v) => v && { ...v, moving: false }), save(seenKey(id), `${level} ${share}`)), steps.at(-1)!.at + FILL_MS));
+    };
+    // Once where it stood has been drawn: moved in the same frame, the ring would set off from empty.
+    const frame = requestAnimationFrame(() => waits.push(window.setTimeout(start)));
+    return () => (cancelAnimationFrame(frame), waits.forEach(clearTimeout));
+  }, [id, level, share, el]);
+  return shown;
 }
 
 /** The hover line for a skill's gems: what a cut gem is, the level, and the near goal. */

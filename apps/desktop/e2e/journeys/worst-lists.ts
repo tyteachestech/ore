@@ -151,10 +151,11 @@ journey("worst case: a skill's level stays on one line beside every kind of gem"
     await route.fulfill({ response, json });
   });
   await page.locator(".side-main", { hasText: "Machine Learning" }).first().click();
-  const level = page.locator(".skill-strength-line .lv", { hasText: "Level 2" });
-  for (const w of [800, 900, 1280, 1728]) {
+  const level = page.locator(".skill-strength-line .lv", { hasText: "26 to level 3" });
+  for (const w of [720, 800, 900, 1280, 1728]) {
     await width(page, w);
     await level.waitFor();
+    if (await page.locator(".desk-head-row").evaluate((e) => e.scrollWidth > e.clientWidth)) wrong.push(`at ${w} the header's first line runs out of the window`);
     // What is in the bar above it stands side by side, whole or gone (F3232).
     const over = await page.locator(".desk-bar").evaluate((bar) => {
       const shown = [...bar.querySelectorAll(".skill-badge, .skill-name button, .skill-importance, .desk-tabs")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);

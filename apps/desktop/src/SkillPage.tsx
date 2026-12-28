@@ -15,7 +15,7 @@ import { escTaken, Hint } from "./Hint";
 import { MoreButton, useTapCloses, type MenuAction } from "./Menu";
 import { wordsFit } from "./fit-words";
 import { ProgressRing } from "./Ring";
-import { Gem, gemHint, LevelPill, levelRing, levelWords, type GemKind } from "./Gem";
+import { Gem, GEM_WORD, gemCount, gemHint, levelRing, levelWords, useLevelShown, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { depthText, levelProgress, ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
 import { questionText, useQuestionEdits, useQuestions } from "./Questions";
@@ -394,9 +394,11 @@ export function holdScroll(el: HTMLElement, want: number, restoring: { current: 
 }
 
 /** The skill's badge opens the icon picker in place, as a Notion page icon does; picks save at once. */
-export function BadgePicker({ skill, k, onChanged, notify, size = 64 }: { size?: number; skill: Skill; k?: SkillStats["strength"]; onChanged: () => void; notify: Notify }) {
+export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillStats["strength"]; onChanged: () => void; notify: Notify }) {
   const [open, setOpen] = useState(false);
   useTapCloses(open, () => setOpen(false));
+  const badge = useRef<HTMLButtonElement>(null);
+  const lv = useLevelShown(skill.id, k, badge);
   // What each was last set to here: two picks in a row, the second before the first's re-read, undo to the first.
   const shown = useRef({ icon: skill.icon ?? "", color: skill.color ?? "" });
   useEffect(() => void (shown.current = { icon: skill.icon ?? "", color: skill.color ?? "" }), [skill.icon, skill.color]);
@@ -417,10 +419,11 @@ export function BadgePicker({ skill, k, onChanged, notify, size = 64 }: { size?:
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Hint text={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
         <Popover.Trigger asChild>
-          <button className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
-            {/* The icon wears the level's ring (D370): its container says how far the level is. */}
-            <ProgressRing size={size} share={k ? levelRing(k).share : 0} ghost={k ? levelRing(k).ghost : 0} />
+          <button ref={badge} className={`skill-badge${skill.color ? " tinted" : ""}`} data-moving={lv?.moving || undefined} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
+            {/* The icon wears its level (D370, D475): the ring says how far it is, the number which one. */}
+            <ProgressRing key={`${skill.id} ${lv ? lv.lap : "unread"}`} size={72} share={lv?.share ?? 0} ghost={k && !lv?.moving ? levelRing(k).ghost : 0} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
+            {!!lv?.level && <span key={lv.level} className="skill-level" data-landed={lv.moving || undefined} aria-hidden="true">{lv.level}</span>}
           </button>
         </Popover.Trigger>
       </Hint>
@@ -663,14 +666,14 @@ export function Contents({ parts, part, onPick }: { parts: { depth: number; text
   );
 }
 
-/** The skill's strength as one quiet line beside its goal: its gems and the level. It opens what
+/** The skill's strength as one quiet line beside its goal: the gems to its next level; the level is on its icon. It opens what
  *  they mean, in the words Review and Home use (D249), with a review of only this skill. */
 export function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onReview?: () => void }) {
   const k = s.strength;
   const [open, setOpen] = useState(false);
-  const [over, setOver] = useState(false);
   useTapCloses(open, () => setOpen(false));
   const p = levelProgress(k);
+  const c = gemCount(k);
   const level = levelWords(k); // before a gem is cut, the ones nearly cut lead (F2317)
   const rows: [GemKind, number, string, string, { seam?: boolean; polished?: boolean }?][] = [
     ["cut", k.polished ?? 0, "Polished", "cut, and passed as a remix", { polished: true }],
@@ -685,14 +688,15 @@ export function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Ski
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button className="skill-strength-line has-pill" onPointerEnter={(e) => setOver(e.pointerType === "mouse")} onPointerLeave={() => setOver(false)} aria-label={`How strong ${skill.name} is: ${gemHint(k, p.line)}`}>
-          <LevelPill id={skill.id} k={k} replay={over} />
+        <button className="skill-strength-line" aria-label={`How strong ${skill.name} is: ${gemHint(k, p.line)}`}>
+          <Gem kind={c.kind} size={18} />
+          <span className="lv">{c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `${k.next_level_at - k.solid} to level ${k.level + 1}`}</span>
         </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           onKeyDown={(e) => { if (e.key === "Escape" && !escTaken(e.nativeEvent)) { e.preventDefault(); setOpen(false); } }}
-          aria-label={`How strong ${skill.name} is`} className="popover strength-pop skill-strength-pop" data-color={skill.color} side="top" align="start" sideOffset={8} collisionPadding={12}>
+          aria-label={`How strong ${skill.name} is`} className="popover strength-pop skill-strength-pop" data-color={skill.color} side="bottom" align="start" sideOffset={8} collisionPadding={12}>
           <h2>How strong {skill.name} is</h2>
           <p className="what">A gem is one idea you hold. It is cut when you would still recall it three weeks from now.</p>
           <ul className="states">
