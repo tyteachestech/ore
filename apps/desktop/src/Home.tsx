@@ -743,7 +743,8 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   }
   return (
     <HoverCard.Root open={showFan} onOpenChange={preview} openDelay={300} closeDelay={150}>
-      <HoverCard.Trigger asChild>{tile}</HoverCard.Trigger>
+      {/* A press is for the tile or its ⋯: the questions already open go, so its menu never opens beside them. */}
+      <HoverCard.Trigger asChild onPointerDownCapture={() => setShowFan(false)}>{tile}</HoverCard.Trigger>
       {!onRing && <HoverCard.Portal>
         <HoverCard.Content className="skill-fan" side="bottom" align="start" sideOffset={6} collisionPadding={8} aria-label={`Next due in ${s.name}`}>
           {fan.map((c, i) => (

@@ -89,6 +89,22 @@ test("a manual reveal cancels the outstanding check and an ungraded answer stays
   expect((await checks.fact({ ...fact, show: true }))?.retry).toBe(false);
 });
 
+// F2975
+test("Show answer never waits for the grader: not on new words, and not while the last check is out", async () => {
+  const states: boolean[] = [];
+  const checks = reviewChecks((v) => states.push(v));
+  await checks.fact(fact, async () => grade(1));
+  const out = waiting();
+  let asked = 0;
+  const reading = checks.fact({ ...fact, typed: "other words", tried: true }, () => (asked++, out.check()));
+  const shown = checks.fact({ ...fact, typed: "other words", tried: true, show: true }, () => (asked++, out.check()));
+  expect(await Promise.race([shown, Bun.sleep(50)])).toEqual({ retry: false, read: null, fresh: true });
+  expect(states.at(-1)).toBe(false);
+  out.reply(grade(4));
+  expect(await reading).toBeUndefined();
+  expect(asked).toBe(1);
+});
+
 test("Explain accepts only the latest grade for exactly the current key points", async () => {
   const checks = reviewChecks(() => {});
   const late = waiting();
