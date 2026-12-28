@@ -1,5 +1,7 @@
 # The learning system, end to end (proposed, 2026-11-08)
 
+> The research behind the loop in [What Ore optimizes for](what-ore-optimizes-for.md), which is the current version. The "Ore today" column is from 2026-11-08: tries, the Forge and the Dig have shipped since (D148, D322, D324, D325, D412).
+
 Tyler, 2026-11-08, before a deeper pass on `daily-session.md`'s reward ideas: "if we don't have the fundamentals down, we might overfit the gamification metrics to a system that ends up changing." This doc maps the whole learn-and-apply loop the science asks for, marks what Ore has, and says which rewards are safe to tune now. Nothing here is decided; `DECISIONS.md` stays the source of truth.
 
 Sources: the Learning Science guidebook (`docs/guidebooks/learning-science/`, chapters cited as ch1 to ch9), `research/brief-learning-science.md`, `reviews/2026-11-02-science-pass.md`, `research/skill-strength.md`, `design/skill-goals-and-parts.md`.
