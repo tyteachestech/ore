@@ -6,12 +6,13 @@
 .desk-bar .skill-badge .skill-icon.glyph { width: 22px; height: 22px; -webkit-mask-size: 22px; mask-size: 22px; }
 
 .desk-bar .skill-name { margin: 0 0 0 8px; font-size: 17px; font-weight: 600; line-height: 26px; min-width: 0; }
-.desk-bar .skill-name button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(260px, 100%); }
+.desk-bar .skill-name button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .desk-tabs { flex: none; margin-left: 14px; }
 .desk-tabs .side-tabs button { padding: 0 12px; font-size: 13px; }
 .desk-bar .desk-recall { margin-left: 8px; }
 /* The smallest window: the sidebar already names the skill, and the list gives its width to the one that is open. */
 .desk-bar { container: desk-bar / inline-size; }
+@container desk-bar (max-width: 760px) { .desk-bar .skill-name button { max-width: 120px; } }
 @container desk-bar (max-width: 520px) { .desk-bar > :is(.skill-name, .skill-importance) { display: none; } .desk-tabs .side-tabs button { padding: 0 9px; } }
 .desk-body { position: relative; flex: 1; min-height: 0; }
 .desk-note, .desk-pane { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -59,6 +60,14 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk .skill-note { --words: 640px; --side: 372px; position: relative; padding: 0; margin: 0; background: none; border-radius: 0; }
 @container desk (max-width: 1080px) { .desk .skill-note { --words: 540px; --side: calc(100% - 540px - 36px); } }
 @container desk (max-width: 860px) { .desk .skill-note { --words: 640px; } .desk-margin { display: none; } }
+@container desk (max-width: 720px) {
+  .desk-cell.read { padding: 14px 16px; }
+  .desk-cell.read .desk-pic { display: none; }
+  .desk-cell.read .words { padding: 0; }
+  .desk-goal { flex-wrap: wrap; gap: 4px 16px; }
+  .desk-goal > :first-child { flex-basis: 100%; }
+}
+@container desk-pane (max-width: 720px) { .desk .row .row-q.said > span { display: none; } .desk .row .row-q.said { width: auto; } }
 .desk .skill-note .note-editor { --note-size: 16px; min-height: 40vh; }
 .desk .ProseMirror > * { max-width: var(--words); }
 .desk .ProseMirror > :first-child { margin-top: 0; }
@@ -272,6 +281,9 @@ button:hover > .desk-pic .thumb { filter: none; }
 /* The iPhone's skill page: the same three things to do under the goal, the note under them, and the four tabs as its
    toolbar. A list, or the one that is open, takes the whole width. */
 .phone .phone-skill .pocket .skill-goal-row { flex-wrap: nowrap; align-items: flex-start; }
+/* The icon stands on the first of its lines. */
+.phone .phone-skill .pocket .skill-goal:not(.editing) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; align-content: center; }
+.phone .phone-skill .pocket .skill-goal:not(.editing) svg { margin-top: 4px; }
 .phone .pocket-lines { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; margin: 0 0 -8px -8px; }
 .phone .pocket-lines .skill-strength-line { min-height: 44px; margin: 0; padding: 0 8px; font-size: 15px; }
 .phone .pocket-lines .gems > :not(:first-child) { display: none; }
