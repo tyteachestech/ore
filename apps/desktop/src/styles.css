@@ -1970,7 +1970,7 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .try-last { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-read); overflow-wrap: anywhere; }
 .try-last small { margin-right: 4px; font: 11px var(--label); color: var(--faint); } /* two lines: its placeholder's */
 .try-did-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.try-did-actions button[aria-disabled="true"] { opacity: 0.5; }
+.settings-btn[aria-disabled="true"] { opacity: 0.5; }
 .tools { display: inline-flex; margin-left: 2px; }
 /* The Forge and a try's page: one column of bands, each under a label. */
 .skill-page.sub { display: block; overflow-y: auto; }
