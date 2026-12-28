@@ -260,7 +260,8 @@ export function blockOf(n: Node | null | undefined, doc: Element): Element | nul
 const edge = (el: Element | null | undefined, last: boolean): Element | null => (el?.classList.contains("slab") ? edge(last ? el.lastElementChild : el.firstElementChild, last) ?? step(el, last ? -1 : 1) : el ?? null);
 const step = (el: Element, by: 1 | -1): Element | null => {
   const next = by > 0 ? el.nextElementSibling : el.previousElementSibling;
-  if (next) return edge(next, by < 0);
+  // Between two slabs a PDF's page mark can stand (`data-page`, Reader.tsx): no block, and never laid out.
+  if (next) return next.hasAttribute("data-page") ? step(next, by) : edge(next, by < 0);
   const up = el.parentElement;
   return up?.classList.contains("slab") ? step(up, by) : null;
 };

@@ -238,7 +238,7 @@ journey("review: Later, then Retire on the next exercise: ⌘Z twice puts that o
   await page.keyboard.press("Shift+Meta+Backspace");
   await until("Retire moves on", async () => (await q.innerText()) !== second);
   await page.keyboard.press("Meta+z");
-  await page.locator(".toast", { hasText: "Exercise restored" }).waitFor();
+  await until("⌘Z brings back the one retired", async () => (await q.innerText()) === second);
   await page.keyboard.press("Meta+z");
   await until("the second ⌘Z brings back the one put off", async () => (await q.innerText()) === first, 4000);
   await page.keyboard.press("Escape");

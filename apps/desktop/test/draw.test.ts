@@ -199,6 +199,12 @@ describe("keyboard maps (Tab, ⌘+arrow, ⌥+arrow)", () => {
     expect(m.nodes).toContain("Long-term memory");
   });
 
+  test("a typed map keeps a suffix's hyphen in the name, not in the arrow's label", () => {
+    const m = parseMap("Root ev -takes-> Plural -ler\nPlural -ler -comes before-> Case -de -> End");
+    expect(m.nodes).toEqual(["Root ev", "Plural -ler", "Case -de", "End"]);
+    expect(m.edges.map((e) => e.label)).toEqual(["takes", "comes before", ""]);
+  });
+
   test("a typed map draws (x) as an ellipse and {x} as a diamond", () => {
     const m = parseMap("(Sleep) -> {Enough?} -yes-> Memory");
     expect(m.nodes).toEqual(["Sleep", "Enough?", "Memory"]);

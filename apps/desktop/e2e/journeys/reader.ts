@@ -852,6 +852,28 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
   }
 });
 
+journey("reader: a checklist in a source shows its box alone, no bullet beside it, and the empty box as plain as a note's", async (page) => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-checklist-"));
+  const file = join(dir, "list.md");
+  writeFileSync(file, "# Before the interval\n\n- [x] check that it holds the mean\n- [ ] try it with ten\n- a plain line\n");
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await openSource(page, "Before the interval");
+    await page.locator(".doc li", { hasText: "a plain line" }).waitFor();
+    const seen = await page.locator(".doc li").evaluateAll((ls) => ls.map((l) => {
+      const box = l.querySelector("input");
+      return [getComputedStyle(l).listStyleType, box ? getComputedStyle(box).borderTopWidth !== "0px" && getComputedStyle(box).appearance : null].join(" ");
+    }));
+    if (seen.join() !== "none none,none none,disc ") throw new Error(`the checklist draws as: ${seen.join()}`);
+    // The tick is cut out of the box: drawn dark on it, it was gone in the light look, whose box is dark.
+    if (!(await page.locator(".doc li input:checked").evaluate((e) => getComputedStyle(e).maskImage.includes("svg")))) throw new Error("a ticked box shows no tick");
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 journey("reader: Arabic and Hebrew read right to left, their list numbers on the right, beside English left to right (Codex sweep 4)", async (page) => {
   const dir = mkdtempSync(join(tmpdir(), "ore-rtl-"));
   const file = join(dir, "rtl.md");

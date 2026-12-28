@@ -6,7 +6,7 @@ import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { still } from "./still";
 import { KeepIcon, AskIcon, KeyPointIcon, TryIcon, CaretRight, Plus, Stack } from "./icons";
 import { INTENTS, PHONE, type Annotation, type Intent } from "./ore";
-import { codeOf, passagesIn } from "./text";
+import { codeIn, passagesIn } from "./text";
 import { Formulas } from "./ExerciseText";
 import { rankScore } from "./match";
 import { focusQuietly, load, save } from "./util";
@@ -205,9 +205,9 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   const headings = useMemo(() => PHONE ? [] : sourceHeadings(body, true), [body]);
   const read = useMemo(() => passagesIn(body, true), [body]);
   const passage = (a: Annotation) => read(a.exact, a.anchor?.start ?? a.start);
-  const code = useMemo(() => (/`|~~~/.test(body) ? codeOf(body) : undefined), [body]);
+  const code = useMemo(() => codeIn(body), [body]);
   /** A highlight of nothing but code reads as it does on the page: its letters, its lines. */
-  const isCode = (a: Annotation, at = a.anchor?.start ?? a.start) => !!code && body.startsWith(a.exact, at) && ![...a.exact.matchAll(/\S/g)].some((m) => !code[at + m.index]);
+  const isCode = (a: Annotation) => code(a.exact, a.anchor?.start ?? a.start);
   const questionProps = { ...questions, annotations: anns, filter, read };
   const [shut, setShut] = useState<Set<string>>(() => new Set((load("ore.collected.shut") ?? "keep").split(",").filter(Boolean)));
   const setOpen = (g: string, open: boolean) => {
@@ -307,7 +307,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
           } else if (matches(a, i)) rows.push(row(i)(a));
         }
         if (!rows.length) continue;
-        const head = headingAt(headings, a.anchor?.start ?? a.start);
+        const head = headingAt(headings, a.anchor?.start ?? a.start, body);
         const key = head?.start ?? -1;
         const section = sections.get(key) ?? { title: head?.title, rows: [] };
         section.rows.push(...rows);

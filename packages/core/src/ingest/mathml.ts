@@ -63,8 +63,10 @@ function token(text: string): string {
     .trimEnd();
 }
 
+/** Functions set upright by their own command. As an index KaTeX wants one in braces ("x_{\max}"). */
+const NAMED = /^(sin|cos|tan|log|ln|exp|lim|max|min|sup|inf|det|sec|csc|cot|arg|deg|dim|gcd|ker)$/;
 // A prime raised is `^{\prime}`: `^'` is no TeX.
-const group = (s: string) => (/^[^\s{}']$|^\\[a-zA-Z]+$/.test(s) ? s : `{${s.replace(/^'+$/, (p) => "\\prime".repeat(p.length))}}`);
+const group = (s: string) => (/^[^\s{}']$|^\\[a-zA-Z]+$/.test(s) && !NAMED.test(s.slice(1)) ? s : `{${s.replace(/^'+$/, (p) => "\\prime".repeat(p.length))}}`);
 
 function tex(e: Element): string | null {
   const parts = (list: Element[]) => {
@@ -93,12 +95,12 @@ function tex(e: Element): string | null {
       return isGap(e) ? "\\," : "";
     case "annotation": case "annotation-xml": case "none": case "mprescripts":
       return "";
-    case "mi": {
+    case "mi": case "mo": {
       const t = (e.textContent ?? "").trim();
-      if (t.length > 1 && /^[A-Za-z]+$/.test(t)) return /^(sin|cos|tan|log|ln|exp|lim|max|min|sup|inf|det|sec|csc|cot|arg|deg|dim|gcd|ker)$/.test(t) ? `\\${t}` : `\\mathrm{${t}}`;
+      if (t.length > 1 && /^[A-Za-z]+$/.test(t)) return NAMED.test(t) ? `\\${t}` : `\\mathrm{${t}}`;
       return token(t);
     }
-    case "mn": case "mo":
+    case "mn":
       return token(e.textContent ?? "");
     case "mtext": case "ms": {
       const t = (e.textContent ?? "").replace(/\s+/g, " ").trim();

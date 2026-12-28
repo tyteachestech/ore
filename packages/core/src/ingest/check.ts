@@ -252,3 +252,8 @@ export const flattenRuby = (html: string): string =>
     for (let i = 0; i < parts.length; i += 2) out += text(parts[i]) + (parts[i + 1] !== undefined && text(parts[i + 1]) ? `（${text(parts[i + 1])}）` : "");
     return out;
   });
+
+/** Typewriter faces: Courier, Consolas, Menlo, anything "Mono" (the Monotype foundry's aside), TeX's (cmtt, sftt,
+ *  lmtt, Nimbus Mono), and the ones book tools set code in without "mono" in the name: M+ 1m and 1mn
+ *  (Asciidoctor's PDFs), Source Code Pro, Fira Code, Cascadia Code, Iosevka, Lucida Console, Letter Gothic, Hack. */
+export const MONO_FONT = /mono(?!type)|monaco|courier|consolas|menlo|inconsolata|typewriter|^(?:cm|sf|lm|ec|cmsl)tt|^nimbusmon|^m-?plus-?\d?(?:mn?(?![a-z])|code)|sourcecode|firacode|cascadia|iosevka|lucidacons|lettergothic|^hack(?![a-z])/i;

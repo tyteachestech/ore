@@ -134,6 +134,8 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
   if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
   if (/\]\(<?http:\/\//.test(body)) body = (await import("./markdown.ts")).unlinkFileNames(body);
   const title = one(data.title)?.trim() || email?.title || titleFromMarkdown(body, fallback);
+  // A tool's note over the first heading ("README.md is generated from README.Rmd"), which hid it from the two rules below; never Ore's own page marks.
+  body = body.replace(/^(?:<!--(?! (?:page|chapter|slide) \d)(?:(?!-->)[\s\S])*-->\s*)+(?=# )/, "");
   // A logo and badges over the heading that is the title go under it too.
   const over = body.match(new RegExp(`^((?:${PICTURE.source}|[\\s-])+)(# .+)\\n`, "i"));
   if (over?.[2] === `# ${title}`) body = `${over[2]}\n\n${over[1]!.trim()}\n${body.slice(over[0].length)}`;
@@ -156,8 +158,8 @@ async function vimeoDate(id: string): Promise<string | undefined> {
   return typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : undefined;
 }
 
-/** Video sites yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
-export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/)/;
+/** Video sites (and SoundCloud) yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
+export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/|(?:w\.)?soundcloud\.com\/(?:player\/?\?(?:.*&)?url=|(?!(?:player|discover|search|you|charts|pages|stations)(?![\w-]))[\w-]+\/(?!(?:sets|tracks|albums|reposts|likes|popular-tracks|followers|following|comments)(?![\w-]))[\w-]+))/;
 /** A podcast's own page on Apple Podcasts or Spotify: a list of episodes, which came in as an article of their blurbs. */
 const SHOW = /^https?:\/\/(?:podcasts\.apple\.com\/(?!.*[?&]i=)(?:.+\/)?id\d+|open\.spotify\.com\/(?:intl-\w+\/)?show\/)/;
 const PODCAST = /^https?:\/\/(?:podcasts\.apple\.com\/.+[?&]i=|open\.spotify\.com\/episode\/|overcast\.fm\/|pca\.st\/|(?:play\.)?pocketcasts\.com\/podcasts?\/)/;
@@ -490,7 +492,7 @@ async function wholePaper(paper: Paper, opts: AddOptions, hops = 0): Promise<New
     const pdf = paper.pdf && (await fromUrl(paper.pdf, opts, 3).catch(() => null));
     if (pdf && pdf.type === "pdf") return { ...pdf, title: paper.title || pdf.title, author: paper.author ?? pdf.author, published: paper.published ?? pdf.published };
   }
-  throw new Error(`That page holds only part of the text, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and add that page.`);
+  throw new Error(`That page holds only part of the text, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and ${paper.full ? "add that page" : "save it, then add that file"}.`);
 }
 
 async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem> {
@@ -798,16 +800,19 @@ export async function arxivListing(url: string, draft: NewItem): Promise<NewItem
   // One with no title in its markup has its link's.
   const stamp = /^(?:arXiv:\S+|https?:\/\/)/i.test(draft.title ?? "");
   if (!id || (draft.author && draft.published && !stamp)) return draft;
-  const res = await fetch(`https://export.arxiv.org/api/query?id_list=${id}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) }).catch(() => null);
-  const xml = res?.ok ? await res.text().catch(() => "") : "";
+  const read = (at: string) => fetch(at, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+  const xml = await read(`https://export.arxiv.org/api/query?id_list=${id}`);
   // An id arXiv can't find answers with an error entry ("Error", by "arXiv api core"), not a paper.
   const found = xml.match(/<entry>([\s\S]*?)<\/entry>/)?.[1] ?? "";
   const entry = /<id>[^<]*api\/errors/.test(found) ? "" : found;
   const xmlText = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-  const names = [...entry.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)].map((m) => xmlText(m[1]!)).filter(Boolean);
-  const published = entry.match(/<published>([^<]+)<\/published>/)?.[1]?.trim();
+  // The listing turns askers away when it is busy; the paper's own page says the same in its head.
+  const page = entry ? "" : await read(`https://arxiv.org/abs/${id}`);
+  const head = (name: string) => [...page.matchAll(new RegExp(`<meta name="citation_${name}" content="([^"]+)"`, "g"))].map((m) => xmlText(m[1]!));
+  const names = entry ? [...entry.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)].map((m) => xmlText(m[1]!)).filter(Boolean) : head("author").map((n) => n.replace(/^([^,]+), (.+)$/, "$2 $1"));
+  const published = entry ? entry.match(/<published>([^<]+)<\/published>/)?.[1]?.trim() : head("date")[0]?.replaceAll("/", "-");
   const author = byline(names);
-  const title = xmlText(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? "") || undefined;
+  const title = (entry ? xmlText(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? "") : head("title")[0]) || undefined;
   // With no listing, the paper's number says the month it came out (1602.07032, hep-th/9711200).
   const [, year, month] = id.match(/(?:^|\/)(\d{2})(\d{2})/)!;
   return { ...draft, title: stamp && title ? title : draft.title, author: author ?? draft.author, published: draft.published ?? published ?? `${Number(year) > 90 ? 19 : 20}${year}-${month}` };
@@ -1088,13 +1093,19 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
   const before = sameText(lib, md.body.trim() + "\n");
   if (before) return keep(lib, before, opts);
   const saved = await saveImages(md.body.trim() + "\n");
-  const body = saved.body;
+  const { title, body } = titled(md.title, saved.body);
   // A pasted page's charts, drawn as it was read (F744), beside the images it shows.
   const assets = [...((draft?.assets) ?? []), ...saved.assets];
-  const same = sameText(lib, body);
+  const same = sameText(lib, body) ?? (body === saved.body ? undefined : sameText(lib, saved.body));
   if (same) return keep(lib, same, opts);
-  const title = md.title || nameFromLine(firstWords(body));
   return createFiledItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
+}
+
+/** Pasted text under its title. A first line that is the whole title, on its own, is its heading: the reader leaves out
+ *  one that is the title. */
+function titled(given: string | undefined, body: string): { title: string; body: string } {
+  const title = given || nameFromLine(firstWords(body));
+  return { title, body: !given && !/[.,:;…]$/.test(title) && body.startsWith(title) && /^(?:\r?\n){2}/.test(body.slice(title.length)) ? `# ${body}` : body };
 }
 
 /** Pasted HTML as a Markdown source, its paste kept whole as the original (source.html), which a
@@ -1103,6 +1114,11 @@ async function pastedDraft(html: string): Promise<{ title: string; author?: stri
   // The clipboard holds only the selection's tags (`<meta charset><h1>…`), which a page reader can't place.
   const page = /<body[\s>]/i.test(html) ? html : `<!doctype html><html><head><meta charset="utf-8"></head><body>${html.replace(/^\s*<meta[^>]*>/i, "")}</body></html>\n`;
   return { ...(await pastedMarkdown(page)), source: { ext: "html", data: page } };
+}
+/** The same paste read again, as it was added. */
+async function pastedAgain(html: string) {
+  const draft = await pastedDraft(html);
+  return { ...draft, body: titled(draft.title, draft.body).body };
 }
 
 /** The pasted page as Markdown: read as a page is (math, tables, code), or, when that drops much of
@@ -1462,7 +1478,7 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
   // A pasted page (source.html beside a Markdown source) is read as it was pasted.
   const pasted = type === "markdown" && !url && kept === "source.html";
   const savedCaptions = savedVideoCaptions(item);
-  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item), savedCaptions) : !kept ? await fromUrl(url!, { savedCaptions, regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { savedCaptions, regions, titled: item.meta.title })))().catch(async (e: Error) => {
+  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedAgain(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item), savedCaptions) : !kept ? await fromUrl(url!, { savedCaptions, regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { savedCaptions, regions, titled: item.meta.title })))().catch(async (e: Error) => {
     // A recording that can't be heard again here, from its file or its link, keeps the transcript it has: nothing to paste.
     const { PASTE_STEP } = await import("./audio.ts");
     throw PASTE_STEP.test(e.message) ? new Error(e.message.replace(PASTE_STEP, " Its transcript is as it was.")) : e;

@@ -69,7 +69,7 @@ import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotati
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
 import { chunks, passagesIn, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
-import { alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
+import { VIDEO_END, alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
 import { byTime, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
 import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from "./listen";
@@ -626,8 +626,6 @@ const Slab = memo(function Slab({ n, full, md, from, video, dir, cells }: { n: n
   return <div className="slab away" data-slab={n} data-from={from} data-to={from + md.length} ref={ref}>{full && <Chunk md={md} video={video} dir={dir} cells={cells} />}</div>;
 });
 
-/** Where a page-with-video's transcript ends and the page's text starts (D92, `VIDEO_END` in core). */
-const VIDEO_END = "<!-- end of video transcript -->";
 
 /** Puts the page back with `put` each time its text changes height, until he moves it. `hold` does it now. */
 function heldUntilMoved(scroll: HTMLElement, doc: HTMLElement, put: () => void) {
@@ -2969,7 +2967,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const a = highlight && annOf(highlight);
     if (!a || !highlight) return p.notify("Couldn’t quote this highlight. Select the passage again.", "error");
     const start = a.anchor?.start ?? a.start;
-    const heading = headingAt(sourceHeadings(doc.body), start);
+    const heading = headingAt(sourceHeadings(doc.body), start, doc.body);
     setQuoting({ target: { kind: "item", id: p.id, highlight, title: heading?.title || doc.title }, words: passagesIn(doc.body)(a.exact, start) });
     p.onShowSide("note", true);
   };

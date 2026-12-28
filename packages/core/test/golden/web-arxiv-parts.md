@@ -6,7 +6,7 @@ url: https://arxiv.org/html/2401.00004
 author: Ines Obuya
 published: 2024-01
 captured_at: <time>
-text_sha256: f91e299519373717596045b51af0a1f1da428435a095b6b3d341495d4e9ca484
+text_sha256: f940d84b98a0a0392a222361833bff2db512e714aaa2775a819a4adf50adcbb4
 status: inbox
 skills: []
 topics: []
@@ -49,7 +49,7 @@ Algorithm 1 Launching alone
 
 The angle of the line is easier to draw than to say.
 
-![](assets/4a4a7fec54ce87a6.svg)
+![](assets/315930e2b641ccd1.svg)
 
 The pull follows the wind,
 

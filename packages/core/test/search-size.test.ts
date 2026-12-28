@@ -41,6 +41,14 @@ test("a long source's snippet finds a word with its accent off and a c++ as the 
   expect(snippetIn("Cramming and coffee at the Café, then C++ code", ["c++"])).toBe("…at the Café, then [C++] code");
 });
 
+test("a long source's snippet is the place where the words asked for stand together, not the first word that starts like one", async () => {
+  const { snippetIn } = await import("../src/db.ts");
+  const book = `The sound of approaching footsteps, or the rustling of the wind. ${"A line between. ".repeat(20)}The words foot, feet, mouse, mice change their vowel.`;
+  expect(snippetIn(book, ["foot", "feet"])).toContain("[foot], [feet], mouse");
+  // A word that begins another he asked for doesn't stand in for it.
+  expect(snippetIn(`The theme of the text. ${"A line between. ".repeat(20)}This is the theory of tides.`, ["the", "theory"])).toContain("[the] [theory] of tides");
+});
+
 // ⌘K lists some sources by title already: their matches took all 20 places and no other source showed (2026-12-11).
 test("sources left out of a search give their places to the rest", async () => {
   const lib = await tempLibrary();

@@ -25,7 +25,7 @@ const val = (n: Node | undefined, prop: string) => n?.kids.find((k) => k.tag ===
 const kid = (n: Node, tag: string) => n.kids.find((k) => k.tag === tag);
 
 const NARY: Record<string, string> = { "∑": "\\sum", "∏": "\\prod", "∫": "\\int", "∬": "\\iint", "∭": "\\iiint", "∮": "\\oint", "⋃": "\\bigcup", "⋂": "\\bigcap", "∐": "\\coprod" };
-const ACCENT: Record<string, string> = { "̂": "\\hat", "̃": "\\tilde", "̄": "\\bar", "⃗": "\\vec", "̇": "\\dot", "̈": "\\ddot", "̌": "\\check", "́": "\\acute", "̀": "\\grave", "̆": "\\breve" };
+const ACCENT: Record<string, string> = { "̂": "\\hat", "̃": "\\tilde", "̄": "\\bar", "\u0305": "\\bar", "⃗": "\\vec", "̇": "\\dot", "̈": "\\ddot", "̌": "\\check", "́": "\\acute", "̀": "\\grave", "̆": "\\breve" };
 const SYMBOL: Record<string, string> = { "α": "\\alpha", "β": "\\beta", "γ": "\\gamma", "δ": "\\delta", "ε": "\\epsilon", "θ": "\\theta", "λ": "\\lambda", "μ": "\\mu", "π": "\\pi", "σ": "\\sigma", "τ": "\\tau", "φ": "\\phi", "ω": "\\omega", "Δ": "\\Delta", "Σ": "\\Sigma", "Ω": "\\Omega", "∞": "\\infty", "≤": "\\le", "≥": "\\ge", "≠": "\\ne", "±": "\\pm", "×": "\\times", "÷": "\\div", "→": "\\to", "∈": "\\in", "≈": "\\approx", "∂": "\\partial", "∇": "\\nabla", "⋅": "\\cdot", "·": "\\cdot", "−": "-" };
 
 /** One OMML node as TeX, or null when it holds a part this doesn't know. */
@@ -71,7 +71,7 @@ function tex(n: Node): string | null {
     case "m:func": { const f = arg("m:fName"), e = arg("m:e"); if (f === null || e === null) return null; const name = f.trim(); return `${/^[a-z]+$/.test(name) ? `\\operatorname{${name}}` : name}{${e}}`; }
     case "m:limLow": { const e = arg("m:e"), l = arg("m:lim"); return e === null || l === null ? null : `${e.trim() === "lim" ? "\\lim" : `\\operatorname*{${e}}`}_{${l}}`; }
     case "m:limUpp": { const e = arg("m:e"), l = arg("m:lim"); return e === null || l === null ? null : `\\overset{${l}}{${e}}`; }
-    case "m:acc": { const e = arg("m:e"); const c = val(kid(n, "m:accPr"), "m:chr") ?? "̂"; return e === null ? null : `${ACCENT[c] ?? "\\hat"}{${e}}`; }
+    case "m:acc": { const e = arg("m:e"); const c = val(kid(n, "m:accPr"), "m:chr") ?? "̂"; return e === null ? null : ACCENT[c] ? `${ACCENT[c]}{${e}}` : `\\overset{${c}}{${e}}`; }
     case "m:bar": { const e = arg("m:e"); return e === null ? null : val(kid(n, "m:barPr"), "m:pos") === "bot" ? `\\underline{${e}}` : `\\overline{${e}}`; }
     case "m:groupChr": { const e = arg("m:e"); return e === null ? null : val(kid(n, "m:groupChrPr"), "m:pos") === "top" ? `\\overbrace{${e}}` : `\\underbrace{${e}}`; }
     case "m:m": {

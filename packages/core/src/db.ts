@@ -199,31 +199,41 @@ const oneSpace = (gap: string) => (gap.includes("\n") ? "\n" : " ");
  *  match: ⌘K took 31 s over a 6 MB book and 0.6 s over a 6-hour transcript (F926). */
 const LONG_ROW = 100_000;
 
-/** About twelve words around the first word of `body` that starts with one of `terms`, each such word in [ ], as
+/** About twelve words around the place in `body` where the most of `terms` stand together, a whole word before the start
+ *  of a longer one ("foot feet" is not [footsteps]), and the first such place. Each word that starts with one is in [ ], as
  *  snippet(fts, -1, '[', ']', '…', 12) gives them. A term ending in + or # ("c++") is that whole word, as the search
  *  keeps it; accents and case don't count, as FTS5's unicode61 has them. */
 export function snippetIn(body: string, terms: string[]): string {
+  terms = [...terms].sort((a, b) => b.length - a.length); // "theory" is the longer one's, not "the"'s
   const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const W = "[\\p{L}\\p{M}\\p{N}_]";
   const spelt = (t: string) => esc(fold(t)).replace(/[-\u2010\u2011]/g, "[^\\p{L}\\p{N}_]+");
-  const alt = terms.map((t) => (/[+#]$/.test(t) ? `${spelt(t)}(?![+#])` : `${spelt(t)}${W}*`)).join("|");
+  const alt = terms.map((t) => (/[+#]$/.test(t) ? `(${spelt(t)}(?![+#]))` : `(${spelt(t)}${W}*)`)).join("|");
   const word = new RegExp(`(?<!${W})(?:${alt})`, "giu");
   // Matched in the text folded letter for letter (é to e, the same length), so a place there is a place in the text.
   const folded = fold(body);
-  const m = word.exec(folded);
-  if (!m) return "";
-  const from = Math.max(0, m.index - 120), to = Math.min(body.length, m.index + 300);
+  // The words within 60 characters: about what the line below shows after its first.
+  let near: { at: number; term: number; worth: number }[] = [];
+  let start = -1, best = 0;
+  for (const x of folded.matchAll(word)) {
+    const term = x.findIndex((g, i) => i > 0 && g !== undefined) - 1;
+    near = [...near.filter((n) => x.index - n.at < 60), { at: x.index, term, worth: x[0].length === terms[term]!.length ? 2 : 1 }];
+    const worth = terms.reduce((sum, _, t) => sum + Math.max(0, ...near.filter((n) => n.term === t).map((n) => n.worth)), 0);
+    if (worth > best) (best = worth), (start = near[0]!.at);
+    if (terms.length === 1 || best === 2 * terms.length) break;
+  }
+  if (start < 0) return "";
+  const from = Math.max(0, start - 120), to = Math.min(body.length, start + 300);
   // A word keeps the line break before it, if there was one.
   const cut = (s: string) => s.replace(SPACES, oneSpace).split(/ |(?=\n)/);
-  const head = cut(body.slice(from, m.index));
-  const tail = cut(body.slice(m.index, to)).filter((w) => w.trim());
+  const head = cut(body.slice(from, start));
+  const tail = cut(body.slice(start, to)).filter((w) => w.trim());
   // The first word of a cut is likely half a word; the last piece of `head` is what sits right before the match ("(").
   const before = head.slice(from ? 1 : 0, -1).filter((w) => w.trim());
   const pre = before.slice(-4);
   const post = tail.slice(0, 12 - pre.length);
   const text = [...pre, head.at(-1)! + post[0]!, ...post.slice(1)].join(" ").replaceAll(" \n", "\n").trimStart();
   const fit = fold(text);
-  word.lastIndex = 0; // matchAll starts where the exec above left it
   let marked = "", at = 0;
   for (const x of fit.matchAll(word)) (marked += `${text.slice(at, x.index)}[${text.slice(x.index, x.index + x[0].length)}]`), (at = x.index + x[0].length);
   marked += text.slice(at);

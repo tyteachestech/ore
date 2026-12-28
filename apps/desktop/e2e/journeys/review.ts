@@ -238,7 +238,6 @@ journey("retiring an exercise in Review updates the strength of the skill page l
   await page.locator(".toast", { hasText: "Exercise retired" }).waitFor();
   await until("the open skill page counts the retired exercise out", async () => (await gems.getAttribute("aria-label")) !== before);
   await page.keyboard.press("Meta+z");
-  await page.locator(".toast", { hasText: "Exercise restored" }).waitFor();
   await until("Undo counts it back in", async () => (await gems.getAttribute("aria-label")) === before);
   await page.keyboard.press("Escape");
 });
@@ -435,6 +434,13 @@ journey("review: Esc keeps a half-typed answer and how sure he was, for when the
   await start(/Teaching/);
   await until("the answer is still there", async () => (await field.inputValue()) === "half an answer");
   await until("so is how sure he was", async () => (await page.getByRole("radio", { name: "Think so" }).getAttribute("aria-checked")) === "true");
+  // Retired, which leaves Review with nothing else to ask, and brought back, it is kept as before.
+  await page.keyboard.press("Shift+Meta+Backspace");
+  await page.locator(".toast", { hasText: "Exercise retired" }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast", { hasText: "Undone: Exercise retired" }).waitFor();
+  await start(/Teaching/);
+  await until("the answer is there after Undo and leaving", async () => (await field.inputValue()) === "half an answer");
   await field.fill("");
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });

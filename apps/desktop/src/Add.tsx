@@ -138,6 +138,13 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   const [value, setValue] = useState(draft?.value ?? "");
   // The skills he picked for a draft he left come back with it (Codex UX sweep 4), else the open skill's.
   const [picked, setPicked] = useState<string[]>(draft?.picked ?? (skill ? [skill.id] : []));
+  /** A skill he made here that is still being written: an add pressed meanwhile waits for it and goes in it. */
+  const making = useRef<Promise<Skill | undefined>>(undefined);
+  const create = (name: string) => (making.current = onCreate(name).finally(() => (making.current = undefined)));
+  const into = async () => {
+    const made = await making.current;
+    return made ? [...picked, made.id] : picked;
+  };
   /** Files chosen in the file panel: their lines go in as those files, beside any text (Codex UX sweep 4). */
   const [files, setFiles] = useState<string[]>(draft?.files ?? []);
   const [busy, setBusy] = useState(false);
@@ -176,11 +183,11 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   /** The link is the feed itself: adding it would be refused, so ↵ follows it. */
   const isFeed = !!feed && feed.url === one;
   /** `link`: the feed, when it isn't the one in the box (the link he copied, offered and taken with ↵). */
-  const follow = async (link = one) => {
+  const follow = async (link = one, chosen?: string[]) => {
     if (!link || busy) return;
     setBusy(true);
     setError(null);
-    const why = await onFollow(link, picked);
+    const why = await onFollow(link, chosen ?? (await into()));
     if (!open.current) return why ? notify(why, "error") : undefined;
     setBusy(false);
     if (!why) return close();
@@ -204,7 +211,8 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
     if (!what.length || busy) return;
     setBusy(true);
     setError(null);
-    const { failure, failed, cancelled } = await onAdd(what, picked, false);
+    const chosen = await into();
+    const { failure, failed, cancelled } = await onAdd(what, chosen, false);
     // What he typed stands if none of it went in, or if what failed was a Browser tab or a copied link beside it;
     // else the box keeps only what didn't go in: the rest is already added, and a retry mustn't add it twice.
     const stands = what === list ? failed.length === what.length : !!value.trim();
@@ -212,14 +220,14 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
     /** Closed while it ran: what didn't go in, failed or cancelled, is back in the box, at the next open or after what
      *  he left since. */
     const late = () => {
-      if (failed.length && rest.trim()) left[box].push({ value: rest, pasted: stands ? pasted : null, picked, files });
+      if (failed.length && rest.trim()) left[box].push({ value: rest, pasted: stands ? pasted : null, picked: chosen, files });
       if (failure) notify(failure, "error");
     };
     if (!open.current) return late();
     // ↵ before the preview knew the link is a feed itself, which can't be added as a source: follow it (D107).
     // Still busy while it looks, so nothing else starts meanwhile.
     const link = what.length === 1 && what[0]!.kind === "link" ? what[0]!.url : null;
-    if (failure && !cancelled && link && (await ore<FoundFeed>("feed", "find", link).catch(() => null))?.url === link) return open.current ? follow(link) : late();
+    if (failure && !cancelled && link && (await ore<FoundFeed>("feed", "find", link).catch(() => null))?.url === link) return open.current ? follow(link, chosen) : late();
     if (!open.current) return late();
     setBusy(false);
     ref.current?.focus(); // the button he pressed was disabled while it ran, and took the keys with it
@@ -309,7 +317,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
           ) : <Detected list={list} peek={peek} />}
           <span className="right">
             <span className="add-skills" ref={skillsRef}>
-              <SkillPicker skills={skills} value={picked} title="the new source" disabled={busy} onChange={(next) => setPicked(next)} onCreate={onCreate} returnFocus={ref}>
+              <SkillPicker skills={skills} value={picked} title="the new source" disabled={busy} onChange={(next) => setPicked(next)} onCreate={create} returnFocus={ref}>
                 {picked.length ? (
                   <SkillChips ids={picked} skills={skills} />
                 ) : (

@@ -138,11 +138,11 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
   // (F2305: it stayed open, and that ↵ unticked the skill). Picked without typing, it stays open for more.
   const found = () => void (returnFocus && typed && setOpen(false));
   const create = async () => {
+    found(); // before the skill is made: a quick second ↵ is the add box's, which waits for it (`into`, Add.tsx)
     const made = await onCreate(typed);
     if (!made) return;
     setQuery("");
     toggle(made);
-    found();
   };
   // A row opens on click and a list takes arrow keys: what happens in here stays in here (the
   // portal still bubbles React events up to the row).

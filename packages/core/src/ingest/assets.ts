@@ -18,7 +18,7 @@ const [MOMENT, LONGEST] = [15, 30];
 /** Smaller than this is a tracking pixel or a spacer. */
 const MIN_IMAGE = 100;
 
-const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg", "image/avif": "avif" };
+const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg", "image/avif": "avif" };
 
 /** The file name an image is saved under: its content's hash, so the same image is stored once. */
 export const assetName = (data: Uint8Array, ext: string) => `${createHash("sha256").update(data).digest("hex").slice(0, 16)}.${ext}`;

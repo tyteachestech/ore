@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { notebookToDoc } from "../src/ingest/notebook.ts";
 import { cleanAuthor, cleanDate, cleanTitle, elsewhere, forwardsTo, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
-import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, transcriptOf, undoPageText, undoReimport } from "../src/ingest/index.ts";
+import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, transcriptOf, undoPageText, undoReimport, VIDEO_SITE } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
 import { setChapterRecall } from "../src/notes.ts";
@@ -41,6 +41,7 @@ import { chapterLines } from "../src/ai/recall.ts";
 import { srtToVtt, videoError, vttToBody } from "../src/ingest/youtube.ts";
 import { strFromU8, strToU8, unzlibSync, unzipSync, zipSync } from "fflate";
 import { epubToDoc } from "../src/ingest/epub.ts";
+import { saveImages } from "../src/ingest/assets.ts";
 import { liveLinks } from "../src/ingest/markdown.ts";
 import { lineFor } from "../src/text-map.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -584,6 +585,110 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).toMatch(/\[Figure 1\]\([^)]*\) shows it\./);
   });
 
+  // Month 6. The pages are written for Ore, in the markup of the ones each came from.
+  const SPREAD = "<p>The spread of a set of numbers says how far a value lies from the middle, and a wide spread makes one value say less about the next.</p>".repeat(6);
+
+  test("a table's cells keep the formulas KaTeX drew in them, and one whose code runs over a line is still a formula", async () => {
+    // Distill's article on Bayesian optimization: "is expensive to evaluate", "a box constraint: ."
+    const drawn = (tex: string) => `<span><span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>f</mi></mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="strut" style="height:0.6em;"></span><span class="mord mathit">f</span></span></span></span>`;
+    const page = `<html><head><title>Search</title></head><body><article><h1>Search</h1>${SPREAD}<table><tbody><tr><th><h3>In general</h3></th><th><h3>In a mine</h3></th></tr><tr><td>${drawn("f")} is costly to try.</td><td>One range: ${drawn("0 \\leq x \\leq 6")}.</td></tr></tbody></table><p>Our regret is ${drawn("a -\n   b")} here. <span class="katex-display">${drawn("y = f(x)")}</span></p>${SPREAD}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/search")).markdown;
+    expect(md).toContain("| In general | In a mine |\n| --- | --- |\n| $$f$$ is costly to try. | One range: $$0 \\leq x \\leq 6$$. |");
+    expect(md).toContain("Our regret is $$a - b$$ here.");
+    expect(md).toContain("\n$$\ny = f(x)\n$$\n");
+  });
+
+  test("a letter with a line over it keeps the line, and a formula a book builds from tables is one formula", async () => {
+    // Think Stats, as HeVeA makes every book: "the sample mean, x", "MSE = | 1 m | ∑(x − µ)²".
+    const cell = (inside: string) => `<td class="dcell">${inside}</td>`;
+    const mean = '<span style="text-decoration:overline">x</span>';
+    const over = (a: string, b: string) => `<table class="display"><tr>${cell(a)}</tr><tr><td class="hbar"></td></tr><tr>${cell(b)}</tr></table>`;
+    const page = `<html><head><title>Estimation</title></head><body><article><h1>Estimation</h1>${SPREAD}<p>Use the sample mean, ${mean}, as an estimate, and <span style="text-decoration:overline">AB</span> as a side.</p><table class="display dcenter"><tr>${cell("<i>MSE</i>&nbsp;=&nbsp;")}${cell(over("1", "<i>m</i>"))}${cell(`&nbsp;∑(${mean}&nbsp;−&nbsp;µ)<sup>2</sup>`)}</tr></table>
+      <table class="display dcenter"><tr>${cell("one")}${cell("two")}</tr><tr>${cell("three")}${cell("four")}</tr></table>${SPREAD}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/estimation")).markdown;
+    expect(md).toContain("the sample mean, x\u0304, as an estimate, and AB as a side.");
+    const tex = /\n\$\$\n(.+)\n\$\$\n/.exec(md)?.[1];
+    expect(tex).toBe("\\mathrm{MSE} = \\frac{1}{m} ∑(x\u0304 − µ)^{2}");
+    expect(() => katex.renderToString(tex!, { displayMode: true, throwOnError: true, strict: "ignore" })).not.toThrow();
+    // One it can't read as a formula keeps its cells.
+    expect(md).toContain("| three | four |");
+  });
+
+  test("a PubMed Central paper keeps the percent signs in its formulas, and its displayed equations are formulas with their numbers", async () => {
+    // PMC13321366: "would result in 47 of the world population"; each equation was a small table.
+    const math = (inside: string, display = "inline") => `<math display="${display}"><mrow>${inside}</mrow></math>`;
+    const row = (inside: string) => `<mtable><mtr><mtd columnalign="right"><mrow>${inside}</mrow></mtd></mtr></mtable>`;
+    const max = "<msub><mi>x</mi><mrow><mo>max</mo></mrow></msub>";
+    const page = `<html><head><title>Large cities</title></head><body><main id="main-content"><article><section class="body main-article-body"><section id="s1"><h2 class="pmc_sec_title">1. Growth</h2>${SPREAD}<p>It would hold ${math("<mn>47</mn><mo>%</mo>")} of the world, up (${math("<mo>+</mo><mn>4.8</mn><mi>%</mi>")}).</p>
+      <table class="disp-formula p" id="eqn5"><tr><td class="formula">${math(row(`<mi>a</mi><mo>=</mo><mo>log</mo><mo>(</mo>${max}<mo>)</mo>`), "block")}</td><td class="label">[5]</td></tr></table>${SPREAD}</section></section></article></main></body></html>`;
+    const md = (await htmlToDoc(page, "https://pmc.ncbi.nlm.nih.gov/articles/PMC3/")).markdown;
+    expect(md).toMatch(/hold \$\$47\\%\$\$ of the world, up \(\$\$\+ ?4\.8\\%\$\$\)\./);
+    const tex = /\n\$\$\n(.+)\n\$\$\n/.exec(md)?.[1];
+    expect(tex).toBe("a = \\log ( x_{\\max} ) \\tag*{[5]}");
+    expect(() => katex.renderToString(tex!, { displayMode: true, throwOnError: true })).not.toThrow();
+    expect(md).not.toContain("|");
+  });
+
+  test("a chart drawn in an arXiv paper's page keeps the words on its axes and in its legend", async () => {
+    // 2602.21495, Figures 5 and 6: words laid over the drawing as HTML, which a saved drawing shows only when they say so.
+    const words = (inside: string) => `<g transform="translate(5,20)"><foreignObject width="60" height="8" overflow="visible"><span class="ltx_foreignobject_container"><span class="ltx_foreignobject_content">${inside}</span></span></foreignObject></g>`;
+    const eta = '<math class="ltx_Math" alttext="\\eta" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\\eta</annotation></semantics></math>';
+    const page = `<html><head><title>Tolls</title></head><body><article class="ltx_document"><h1 class="ltx_title ltx_title_document">Tolls</h1>${SPREAD}<figure class="ltx_figure"><svg class="ltx_picture" width="300" height="120" viewBox="0 0 300 120"><path d="M 0 0 L 250 90" stroke="#000"></path>${words(`Discomfort ${eta}`)}${words("Static-RO")}</svg><figcaption class="ltx_caption">Figure 5: Revenue.</figcaption></figure>${SPREAD}</article></body></html>`;
+    const { assets } = await htmlToDoc(page, "https://arxiv.org/html/2401.00021");
+    const svg = new TextDecoder().decode(assets![0]!.data);
+    expect(svg.match(/<foreignObject[^>]*><span xmlns="http:\/\/www\.w3\.org\/1999\/xhtml"|<foreignObject[^>]*><span [^>]*xmlns="http:\/\/www\.w3\.org\/1999\/xhtml"/g)).toHaveLength(2);
+    expect(svg).toMatch(/Discomfort <math [^>]*xmlns="http:\/\/www\.w3\.org\/1998\/Math\/MathML"[^>]*><semantics><mi>η<\/mi>/);
+    expect(svg).toContain("Static-RO");
+  });
+
+  test("an arXiv paper with a title set its own way keeps the page's title, its authors' raised marks, and its authors when the listing is busy", async () => {
+    // 2606.17530, added by its HTML link: titled "https://arxiv.org/html/2606.17530", by no one.
+    const dagger = '<math class="ltx_Math" alttext="\\dagger" display="inline"><semantics><mo>†</mo><annotation encoding="application/x-tex">\\dagger</annotation></semantics></math>';
+    const page = (title: string) => `<html><head><title>${title}</title></head><body><article class="ltx_document"><div class="ltx_titlepage"><p class="ltx_p">Dana Li<sup class="ltx_sup">1,2,${dagger}</sup>, Yun Moss<sup class="ltx_sup">3</sup>, Han Reed<sup class="ltx_sup">5,*</sup></p></div><section class="ltx_section"><h2 class="ltx_title ltx_title_section"><span class="ltx_tag">1</span>Introduction</h2>${SPREAD}</section></article></body></html>`;
+    const url = "https://arxiv.org/html/2401.00022";
+    const about = `<meta name="citation_title" content="Transit gains &amp; tolls" /><meta name="citation_author" content="Li, Dana" /><meta name="citation_author" content="Moss, Yun" /><meta name="citation_date" content="2024/01/16" />`;
+    serve({ [url]: { body: page("Transit gains and tolls"), type: HTML }, "https://arxiv.org/abs/2401.00022": { body: about, type: HTML } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ title: "Transit gains and tolls", author: "Dana Li and Yun Moss", published: "2024-01-16" });
+    expect(item.body).toContain("Dana Li$${}^{\\text{1,2,†}}$$, Yun Moss³, Han Reed$${}^{\\text{5,*}}$$");
+    // One LaTeXML named by its first section has the title of the paper's own page.
+    serve({ [url]: { body: page("1Introduction"), type: HTML }, "https://arxiv.org/abs/2401.00022": { body: about, type: HTML } });
+    expect((await addSource(await tempLibrary(), url)).meta.title).toBe("Transit gains & tolls");
+  });
+
+  test("phonetic letters an arXiv paper typed in TIPA come in as the sounds they stand for", async () => {
+    // 2005.03774: /ð/ read "/D/", and /oʎu/ "/oLu/", with no sign that anything was wrong.
+    const error = (command: string) => `<span class="ltx_ERROR undefined">\\${command}</span>`;
+    const page = `<html><head><title>Sounds</title></head><body><article class="ltx_document"><h1 class="ltx_title ltx_title_document">Sounds</h1>${SPREAD}<p class="ltx_p">Take /${error("textipa")}D/. DNA and /D/ stay. Say ${error("textipa")}["kA:t D@] or /${error("texttslig")}u${error("textlengthmark")}k/, not /${error("textbarglotstop")}/.</p><table class="ltx_tabular"><tr><th>word</th><th>IPA</th></tr><tr><td>olho</td><td><span class="ltx_text">/</span>${error("textipa")}<span class="ltx_text">oLu/</span></td></tr><tr><td>black</td><td><span>/</span>${error("textipa")}<span>\\\u0361textteshligaahppes/</span></td></tr></table>${SPREAD}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://arxiv.org/html/2401.00023")).markdown;
+    expect(md).toContain("Take /ð/. DNA and /D/ stay. Say \\[ˈkɑːt ðə\\] or /t͡suːk/, not /\\\\textbarglotstop/.");
+    expect(md).toContain("| olho | /oʎu/ |");
+    expect(md).toContain("| black | /t͡ʃaahppes/ |");
+  });
+
+  test("a link to a table or an equation goes to the line above it, not to its section's heading", async () => {
+    const page = `<html><head><title>Sounds</title></head><body><article><h1>Sounds</h1>${SPREAD}<h2>Stages</h2><p>Speech starts early (<a href="#t1">Table 1</a>), as (<a href="#e4">4</a>) says.</p><p>Babies tell voices apart.</p><div id="t1"><table><tr><th>Stage</th><th>Age</th></tr><tr><td>1</td><td>0 to 3 months</td></tr></table></div><p>We then bound the sum.</p><table id="e4" class="ltx_equation ltx_eqn_table"><tr class="ltx_eqn_row"><td class="ltx_eqn_cell"><math alttext="a=b"><mi>a</mi></math></td><td class="ltx_eqn_cell ltx_eqn_eqno"><span class="ltx_tag ltx_tag_equation">(4)</span></td></tr></table>${SPREAD}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/sounds")).markdown;
+    expect(md).toContain("[Table 1](#babies-tell-voices-apart)");
+    expect(md).toContain("([4](#we-then-bound-the-sum))");
+  });
+
+  test("in a table's cell, paragraphs stand apart and a boxed list reads as one line", async () => {
+    // Wikipedia's IPA article: "phonemic transcription.Also commonly seen", "- ⫽ ⫽ - { }".
+    const page = `<html><head><title>Marks</title></head><body><article><h1>Marks</h1>${SPREAD}<table><tr><th>Mark</th><th>Use</th></tr><tr><td><div class="plainlist"><ul><li>// //</li><li>{ }</li></ul></div></td><td>More abstract.<div class="paragraphbreak"></div>Also seen are braces.</td></tr><tr><td>[ ]</td><td><p>One.</p><p>Two.</p></td></tr></table>${SPREAD}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/marks")).markdown;
+    expect(md).toContain("| // //; { } | More abstract. Also seen are braces. |");
+    expect(md).toMatch(/\| One\. +Two\. \|/);
+  });
+
+  test("a formula alone on a line of pasted text is shown on its own", async () => {
+    const item = await addText(await tempLibrary(), "Why divide by n-1\n\nThe sum is smallest at the mean:\n\n$$\\sum_{i=1}^{n}(x_i-a)^2$$\n\nwhere $$a$$ is any point, for $5 of coffee and $3 of cake.\n\n```\n$$code$$\n```\n");
+    expect(item.body).toContain("\n\n$$\n\\sum_{i=1}^{n}(x_i-a)^2\n$$\n\nwhere $$a$$ is any point, for $5 of coffee and $3 of cake.");
+    expect(item.body).toContain("```\n$$code$$\n```");
+    // In a list's item it keeps the item's indent.
+    expect(inlineMath("- The sum:\n\n  $$x^2$$\n\n  is least.")).toBe("- The sum:\n\n  $$\n  x^2\n  $$\n\n  is least.");
+  });
+
   test("formulas come in as the reader's KaTeX can draw them: a number sign, LaTeX boxes and leftovers, words in MathML", async () => {
     // Written for Ore, in the markup of OpenStax's statistics book (course M22 and M25) and of LaTeXML (science M15).
     const words = "The spread of a set of numbers says how far a value lies from the middle, and a wide spread makes one value say less about the next.";
@@ -939,7 +1044,7 @@ describe("import coverage: web pages", () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Sugars</title></head><body><article><h1>Sugars</h1>${words}<p>See <a href="2-1-sugars#table-1">Table 2.1</a> and <a href="2-2-fats#table-1">Table 2.2</a>.</p><h2>Enzymes</h2>${words}<div id="table-1"><table><thead><tr><th>Enzyme</th><th>Product</th></tr></thead><tbody><tr><td>Amylase</td><td><ul><li>Maltose</li><li>Glucose</li></ul></td></tr></tbody></table></div>${words}</article></body></html>`;
     const md = (await htmlToDoc(page, "https://example.org/pages/2-1-sugars")).markdown;
-    expect(md).toContain("See [Table 2.1](#enzymes) and [Table 2.2](https://example.org/pages/2-2-fats#table-1).");
+    expect(md).toContain("See [Table 2.1](#enough-words-around-it-that-the-page-reads~8) and [Table 2.2](https://example.org/pages/2-2-fats#table-1).");
     expect(md).toContain("| Amylase | Maltose; Glucose |");
   });
 
@@ -994,8 +1099,8 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("Figure 2. Mean grass height in open plots");
     expect(md.match(/!\[/g)).toHaveLength(2);
     expect(md).toContain("([**Figure 1**](#figure-1-the-outer-bank-with-a-fenced))");
-    expect(md).toContain("([Dahl, 2008](#dahl-m-2008-geese-on-the-tideline-meadow); [Okoro et al., 2009](#okoro-p-vale-s-j-quill-t-2009), 2011)");
-    // A figure's number or a year is no note's mark.
+    expect(md).toContain("([Dahl, 2008](#dahl-m-2008-geese-on-the-tideline-meadow); [Okoro et al., 2009](#okoro-p-vale-s-j-quill-t-2009), [2011](#okoro-p-vale-s-j-2011-winter-grazing))");
+    // A figure's number or a year is no note's mark, and a year alone leads to its reference as the names do.
     expect(md).not.toContain("[^");
     expect(md.match(/^#.*/gm)).toEqual(["## Abstract", "## 1 Introduction", "## 2 Results", "### 2.1 Plant species", "## References"]);
     expect(md.slice(md.indexOf("## References"))).toBe(`## References
@@ -1013,7 +1118,7 @@ describe("import coverage: web pages", () => {
     const md = doc.markdown;
     expect([doc.title, doc.author, doc.published]).toEqual(["Bees Count Their Flowers at Dawn", "Ada Marsh, Tomas Reed", "2019-05-04"]);
     expect(md).toStartWith("## Abstract\n");
-    expect(md).toContain("striped walls [^1]–[^3], and later in the open [^4].");
+    expect(md).toContain("striped walls[^1]–[^3], and later in the open[^4].");
     // One the text names only inside a range (2) is there too, so the numbers after it are the paper's own.
     expect(md.slice(md.indexOf("## References"))).toBe(`## References
 
@@ -1025,6 +1130,9 @@ describe("import coverage: web pages", () => {
 
 [^4]: Quill T (2014) Counting outdoors. Journal of Small Flights 17: 5–9.
 `);
+    // An older one names a range in one link: every other mark in the paper went, and left "[,]".
+    const older = await htmlToDoc(web("plos-paper.html").replace(/(<a href="#pone\.0000001-Dahl1" class="ref-tip">)\[1\]<\/a>.*?\[3\]<\/a>/, "[$11–3</a>]").replace(/(<a [^>]*class="ref-tip">)\[(\d)\]<\/a>/g, "[$1$2</a>]"), url);
+    expect(older.markdown).toContain("striped walls \\[[^1][^2][^3]\\], and later in the open \\[[^4]\\].");
     expect([...md.match(/!\[[^\]]*\]\([^)]*\)/g)!]).toEqual(["Figure 1", "Figure 2", "Table 1"].map((n) => `![${n}](https://journals.plos.org/plosone/article/figure/image?size=large&id=10.1371/journal.pone.0000001.${n[0]!.toLowerCase().replace("f", "g")}00${n.at(-1)})`));
     expect(md).toContain("\n### Counts by hour (Table 1).\n");
     expect(md).not.toMatch(/Download|larger image|View Article|thumbnail/);
@@ -2271,9 +2379,62 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("on many slopes.[^1] That is no small gain");
     expect(b).toContain("[^1]: Twice as fast is the best case, on a slope shaped like a long narrow valley.");
     expect(b).not.toMatch(/^#+ Footnotes$/m);
-    expect(b).toContain("the same thing as \\[3\\] and a note kept beside its mark, still inside one sentence");
+    expect(b).toContain("the same thing as \\[3\\], still inside one sentence");
     expect(b).toContain("Written for Ore in the markup");
     expect(b).toContain("both of them stop.");
+  });
+
+  const filler = Array.from({ length: 6 }, (_, i) => `<p>Pot ${i + 1} stood by the window for a month, turned each week so that its stems grew straight and its leaves faced the light evenly.</p>`).join("");
+  const post = async (body: string) => (await htmlToDoc(`<html><head><title>Water</title></head><body><article><h1>Water</h1>${filler}${body}</article></body></html>`, "https://example.org/garden/water.html")).markdown;
+
+  test("Distill's later template keeps its notes and citations as notes, its code as code and every figure", async () => {
+    // Exploring Bayesian Optimization: 15 figures gone, its notes run into their sentences and its code into one paragraph.
+    const md = await post(`<d-article><p>Hard water leaves a crust on the soil<d-footnote>Only of the tap<d-cite key="reed"></d-cite>.</d-footnote>. Rain does not<d-cite key="marsh, reed"></d-cite>.</p>
+      <figure class="gif-slider"><d-figure><img src="crust/0.png"></d-figure></figure><p>The slider shows the crust grow.</p><figure><d-figure id="taps"></d-figure></figure>
+      <d-code block language="python">
+          def tap():
+            return 1
+      </d-code><p>So wait a day<d-footnote>Or two.</d-footnote>.</p></d-article>
+      <d-appendix><d-footnote-list></d-footnote-list><d-citation-list><h3>References</h3><ol class="references"><li id="marsh">Marsh, On rain, 1999.</li><li id="reed">Reed, On taps, 2004.</li></ol></d-citation-list></d-appendix>`);
+    expect(md).toContain("a crust on the soil[^1]. Rain does not[^3][^4].");
+    expect(md).toContain("![](https://example.org/garden/crust/0.png)\n\nThe slider shows the crust grow.\n\n*An interactive figure was here. Open the original page to use it.*");
+    expect(md).toContain("```python\ndef tap():\n  return 1\n```");
+    expect(md).toContain("So wait a day[^2].");
+    // A list near the top whose sentences cite is no table of contents; one of nothing but links to the page's parts is.
+    const cited = (words: string) => `<ul>${["hard", "soft", "rain"].map((w) => `<li><a href="#${w}">${w}</a>${words}</li>`).join("")}</ul>`;
+    const top = async (list: string) => (await htmlToDoc(`<html><head><title>Water</title></head><body><article><h1>Water</h1><p>Three kinds stand by the window.</p>${list}${filler}${filler}</article></body></html>`, "https://example.org/garden/water.html")).markdown;
+    expect(await top(cited(" water leaves a crust on the soil of every pot in the window"))).toContain("water leaves a crust");
+    expect(await top(cited(""))).not.toContain("soft");
+    expect(md).toContain("[^1]: Only of the tap[^4].\n\n[^2]: Or two.\n\n[^3]: Marsh, On rain, 1999.\n\n[^4]: Reed, On taps, 2004.");
+  });
+
+  test("a note's mark that is a raised number with no link leads to its note", async () => {
+    // Brookings: "a natural vacancy rate of 12%1", and the notes twice at the end.
+    const mark = (n: number) => `<a id="citation-${n}" class="citation" aria-describedby="citation-tooltip-${n}"><sup>${n}</sup></a>`;
+    const md = await post(`<p>Clay holds 12%${mark(1)} more water than it did in 2006${mark(2)} and sand less.</p><ol><li id="footnote-0">By weight.</li><li id="footnote-1">A wet year.</li></ol>`);
+    expect(md).toEndWith("Clay holds 12%[^1] more water than it did in 2006[^2] and sand less.\n\n[^1]: By weight.\n\n[^2]: A wet year.\n");
+  });
+
+  test("a citation's year that is its link stays a year, and every reference stays in its list", async () => {
+    // Wilke's book (bookdown): "(Hullman, Resnick, and Adar ²)".
+    const cite = (who: string, year: number) => `<span class="citation">(${who} <a href="#ref-${who}">${year}</a>)</span>`;
+    const md = await post(`<p>Clay holds water ${cite("Marsh", 2015)}, sand does not ${cite("Reed", 2018)}.</p><h3>References</h3><div id="refs" class="references"><div id="ref-Marsh"><p>Marsh, A. 2015. “On Clay.”</p></div><div id="ref-Reed"><p>Reed, T. 2018. “On Sand.”</p></div><div id="ref-Vale"><p>Vale, S. 2020. “On Loam.”</p></div></div>`);
+    expect(md).toContain("Clay holds water (Marsh [2015](#marsh-a-2015-on-clay)), sand does not (Reed [2018](#reed-t-2018-on-sand)).");
+    expect(md).toEndWith("### References\n\nMarsh, A. 2015. “On Clay.”\n\nReed, T. 2018. “On Sand.”\n\nVale, S. 2020. “On Loam.”\n");
+  });
+
+  test("a picture a third as wide as the page, or under an address like docs/authoring, is no icon or portrait", async () => {
+    const md = await post(`<p>Weigh one almond.</p><div><img src="one.png" alt="One almond" style="width:30.0%"></div><p>Then set two tables side by side.</p><p><img src="../../docs/authoring/images/two.png" alt="Two tables"></p>`);
+    expect(md).toContain("![One almond](https://example.org/garden/one.png)");
+    expect(md).toContain("![Two tables](https://example.org/docs/authoring/images/two.png)");
+  });
+
+  test("a chart a script draws in a figure leaves a line where it stood, and words beside a picture stand once", async () => {
+    // The New York Fed's blog.
+    const md = await post(`<p>The chart shows the crust.</p><figure class="wdg-c3-chart"><div class="labels"><p>Percentage points</p></div><script type="application/json">{"rows":[[1,2]]}</script><div id="chart-e1b856560b"></div><figcaption>Source: our pots.</figcaption></figure>
+      <div class="wp-block-media-text"><figure class="wp-block-media-text__media"><img width="90" height="90" src="ada.jpg" alt=""></figure><div class="wp-block-media-text__content"><p>Ada Marsh is a research gardener who keeps pots by the window all year.</p></div></div>`);
+    expect(md).toMatch(/Percentage points\n\n\*An interactive figure was here\. Open the original page to use it\.\*\n\nSource: our pots\./);
+    expect(md.split("Ada Marsh is a research gardener")).toHaveLength(2);
   });
 
   test("a Sphinx page's footnotes, in a table, a definition list or a box of their own, are notes their marks lead to", async () => {
@@ -2288,7 +2449,6 @@ describe("import coverage: web pages", () => {
       `<aside class="footnote-list brackets"><aside class="footnote brackets" id="n1"><span class="label">[<a href="#r1">1</a>]</span><p>Only of the tap.</p></aside>
        <aside class="footnote brackets" id="n2"><span class="label">[2]</span><span class="backrefs">(<a href="#r2">1</a>,<a href="#r3">2</a>)</span><p>Rain is softer.</p></aside></aside>`,
     ];
-    const filler = Array.from({ length: 6 }, (_, i) => `<p>Pot ${i + 1} stood by the window for a month, turned each week so that its stems grew straight and its leaves faced the light evenly.</p>`).join("");
     for (const notes of kinds) {
       const { markdown } = await htmlToDoc(`<html><head><title>Water</title></head><body><article><h1>Water</h1>${filler}
         <p>Hard water leaves a crust ${mark(1, "r1")} on the soil, and soft water ${mark(2, "r2")} does not.</p><p>A barrel ${mark(2, "r3")} costs little.</p>
@@ -2602,6 +2762,38 @@ describe("import coverage: files", () => {
     expect(await add("notes.txt", notes)).toContain("2. The vote  \n   30 by lot -> 9 -> 40  \n   No family could plan that far ahead, since nobody knew who would choose in the end.\n- the doge swore an oath\n- his family paid\n");
     const filled = "The river is low in June, and the towpath is dry as far as the old mill\nwhere the ferry used to cross. In winter the water comes up to the second\nstep and the ferry stays tied to its post until the ice has gone from the\nweir.\n";
     expect((await add("filled.txt", filled)).trim()).toBe(filled.trim());
+  });
+
+  test("a .txt of notes keeps lines set in columns, a gloss under its words, and no others", async () => {
+    // Month 6: a learner's Turkish notes, written here with other words. Every run of blanks shrank to one.
+    const lib = await tempLibrary();
+    const path = join(mkdtempSync(join(tmpdir(), "ore-notes-")), "notes.txt");
+    writeFileSync(path, `Finnish, from Aino's lessons\n\n1. Order\nAino  kirja-n   lu-ki.\nAino  book-ACC  read-PST\n'Aino read the book.'\nThe verb is last here.  It need not be.\nIt can move.  Ask her.\n\n-  first a word\n-  then an ending\n`);
+    const { body } = await addSource(lib, path);
+    expect(body).toContain("1. Order\n```\nAino  kirja-n   lu-ki.\nAino  book-ACC  read-PST\n```\n'Aino read the book.'  \nThe verb is last here.  It need not be.\nIt can move.  Ask her.\n\n-  first a word\n-  then an ending");
+    // Blanks typed by a slip line up with nothing.
+    const slips = join(mkdtempSync(join(tmpdir(), "ore-notes-")), "slips.txt");
+    writeFileSync(slips, `Slips\n\nThe keeper counts  the boats at dusk.\nShe writes the number on the  board.\n`);
+    expect((await addSource(lib, slips)).body).not.toContain("```");
+  });
+
+  test("Word: a footnote's mark is its note's, a comment's says it is one and who wrote it, and struck-out words and a gloss's small capitals stay so", async () => {
+    // Month 6: a lesson plan from Google Docs. Footnote 1 and comment 1 were both a bare "[1]", over two dead lists.
+    const src = unzipSync(readFileSync(file("word-code.docx")));
+    const run = (words: string, props = "") => `<w:r><w:rPr>${props}</w:rPr><w:t xml:space="preserve">${words}</w:t></w:r>`;
+    const line = `<w:p>${run("Not ")}${run("the tide are high", "<w:strike/>")}${run(". read-")}${run("pst", "<w:smallCaps/>")}${run(" by ")}${run("Reed", "<w:smallCaps/>")}</w:p>`;
+    src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replace("<w:body>", `<w:body>${line}`));
+    const { body } = await docxToDoc(zipSync(src));
+    expect(body).toStartWith("Not ~~the tide are high~~. read-PST by Reed\n");
+    expect(body).toContain("retrieval improves memory.[^1]");
+    expect(body).toContain("Commented learning passage.[^comment-1]");
+    expect(body).toEndWith("\n\n[^1]: FOOTNOTE EVIDENCE: spacing separates practice.\n\n[^comment-1]: Reviewer: COMMENT EVIDENCE: check the study sample.\n");
+    // A comment on a raised 2 leaves the 2.
+    const up = '<w:vertAlign w:val="superscript"/>';
+    for (const props of [up, ""]) {
+      const raised = strFromU8(src["word/document.xml"]!).replace("<w:body>", `<w:body><w:p>${run("E = mc")}${run("2", up)}<w:r><w:rPr>${props}</w:rPr><w:commentReference w:id="0"/></w:r></w:p>`);
+      expect((await docxToDoc(zipSync({ ...src, "word/document.xml": strToU8(raised) }))).body).toMatch(/^E = mc²\[\^comment-\d\]$/m);
+    }
   });
 
   test("Word: a list that starts some levels in has no empty bullets, and a dash and a login name no one", async () => {
@@ -3046,7 +3238,8 @@ describe("import coverage: files", () => {
     const caption = (words: string): Drawn => [9, words, { down: 40 }];
     const shows = "Figure 1. How many cascades each group threw in every block, on both of the days.";
     const steps = Array.from({ length: 9 }, (_, i) => `${i + 1}. Open box ${i + 1}`);
-    const { body } = await pdfToDoc(drawn([[...before, ...loose(labels), caption(shows)], [...before, ...loose(formula), caption("Figure 2. The same.")], [...before, ...loose(steps), caption("Figure 3. The boxes.")], [...before, ...loose(labels), caption("Figure 1 shows how many cascades each group threw.")]]));
+    // The last page has no caption, and its numbers no even step: an axis would say by itself that a chart is missing.
+    const { body } = await pdfToDoc(drawn([[...before, ...loose(labels), caption(shows)], [...before, ...loose(formula), caption("Figure 2. The same.")], [...before, ...loose(steps), caption("Figure 3. The boxes.")], [...before, ...loose(labels.map((w) => (w === "15" ? "12" : w))), caption("Figure 1 shows how many cascades each group threw.")]]));
     expect(body).toContain(`[missing figure: it is in the original. Its words: ${labels.join(" · ")}]\n\nFigure 1.`);
     expect(body.match(/missing figure/g)).toHaveLength(1);
     for (const own of [formula, steps]) expect(body).toContain(own.join("\n\n"));
@@ -3252,6 +3445,66 @@ describe("import coverage: files", () => {
     expect(body.match(/^(?:#|<!-- ch).*$/gm)).toEqual(["<!-- chapter 1 -->", "## Chapter 1: Boats and Tides", "<!-- chapter 2 -->", "## Chapter 2: Lamps and Oil", "<!-- chapter 3 -->", "## Chapter 3: The Long Night"]);
   });
 
+  test("PDF: footnotes set only a little smaller than the text go under it, and a sentence runs on past them", async () => {
+    // Two economists' papers: notes at nine tenths of the text's size were paragraphs in the middle of its sentences.
+    const { body } = await pdfToDoc(drawn([
+      [...dusk(8), [10, "The board is wiped at dawn by whoever"], [6, "12", { down: 60 }], [9, "The chalk is kept dry in a tin under the lamp.", { down: 3, x: 80 }]],
+      [[10, "takes the first watch of the day."], ...dusk(8)],
+    ]));
+    expect(body).toContain("wiped at dawn by whoever takes the first watch of the day.");
+    expect(body).toMatch(/^12 The chalk is kept dry in a tin under the lamp\.$/m);
+  });
+
+  test("PDF: the short last line of an abstract in small print stays with it", async () => {
+    // A Fed letter's abstract lost its last word: set at the left of its narrow last line, it was read as a margin note.
+    const small = (words: string, x = 60): Drawn => [8, words, { x }];
+    const { body } = await pdfToDoc(drawn([[...dusk(3, { x: 100 }), [8, "We count the boats that come in at dusk and find that the crews who write their numbers", { down: 30, x: 60 }], small("down at once forget fewer of them than the crews who wait until the lamps are lit and"), small("dawn."), [10, DUSK, { down: 30, x: 100 }], ...dusk(12, { x: 100 })]]));
+    expect(body).toContain("until the lamps are lit and dawn.");
+  });
+
+  test("PDF: a name's accents drawn apart from their letters come back onto them, and no other mark does", async () => {
+    // TeX's older fonts: "Magn´e Mogstad", "Rodr´ıguez-Clare".
+    const { body } = await pdfToDoc(drawn([[...dusk(3), [10, "By Magn´e Berg, J¨org Lund and Franc¸ois, who keep the crew´s old board.", { down: 30 }], ...dusk(3, { down: 12 })]]));
+    expect(body).toContain("Magné Berg, Jörg Lund and");
+    expect(body).toContain("François");
+    expect(body).toContain("crew´s old");
+    // A program's own "~" is no letter's accent.
+    const code = (await pdfToDoc(drawn([[...dusk(6), [10, "Fit it with", { down: 24 }], [10, "weight\u0098age", { font: "Courier", down: 0, x: 130 }], [10, DUSK, { down: 24 }], ...dusk(5)]]))).body;
+    expect(code).toMatch(/weight[˜~]age/);
+  });
+
+  test("PDF: a chart's axis is part of a figure, not a list of numbers in the text", async () => {
+    // A Fed paper's charts: "0", "300", "600" and "900" stood between two paragraphs.
+    const { body } = await pdfToDoc(drawn([[...dusk(4), ...["900", "600", "300", "0"].map((n): Drawn => [9, n, { down: 40 }]), [10, DUSK, { down: 60 }], ...dusk(6)]]));
+    expect(body).toMatch(/^\[missing figure: it is in the original\. Its words: 900 · 600 · 300 · 0\]$/m);
+  });
+
+  test("PDF: a table whose rows lead to their numbers with dots, a row's name on two lines, is offered as a table", async () => {
+    const row = (name: string, n: number, down = 14): Drawn[] => [[10, `${name} . . . . . . . . . . . .`, { down }], [10, `${n}.1`, { down: 0, x: 300 }], [10, `${n}.2`, { down: 0, x: 400 }]];
+    const doc = await pdfToDoc(drawn([[...dusk(4), ...row("1st", 1, 40), [10, "Quartile"], ...row("2nd", 2), [10, "Quartile"], ...row("3rd", 3), [10, "Quartile"], ...row("4th", 4), [10, "Quartile"], ...dusk(4, { down: 30 })]]));
+    expect(doc.structure).toEqual(["tables"]);
+  });
+
+  test("PDF: a glossed sentence stays whole, each gloss under its word", async () => {
+    // A grammar draws a word, its gloss under it, then the next word: read so, the sentence was nowhere.
+    const pairs = (x: number, word: string, gloss: string, first = false): Drawn[] => [[10, word, { down: first ? 24 : -12, x }], [10, gloss, { down: 12, x }]];
+    const { body } = await pdfToDoc(drawn([[...dusk(4), ...pairs(90, "nanuq", "bear", true), ...pairs(150, "taku-vaa", "see-3SG"), ...pairs(230, "umiaq", "boat"), [10, DUSK, { down: 24 }], ...dusk(4)]]));
+    expect(body).toContain("```\nnanuq  taku-vaa  umiaq\nbear   see-3SG   boat\n```");
+    // Two authors side by side, each over where they work, are no such sentence.
+    const authors = (await pdfToDoc(drawn([[...dusk(1), ...pairs(90, "Ada Marsh", "Dusk College", true), ...pairs(250, "Bo Lund", "Harbour School"), [10, DUSK, { down: 24 }], ...dusk(6)]]))).body;
+    expect(authors).not.toContain("```");
+  });
+
+  test("PDF: a section whose bookmark is garbled is found by its number and keeps the page's own title", async () => {
+    // "5.4 lan]EskaleutEskaleut", an index entry run into the bookmark: that was its heading's place, and it had none.
+    const garbled = strFromU8(new Uint8Array(readFileSync(file("nested-outline.pdf"))), true).replace("(2.1 Data)", "(2.1 a]Da)");
+    const { body } = await pdfToDoc(strToU8(garbled, true));
+    expect(body).toContain("\n### 2.1 Data\n");
+    // A paragraph that opens with the number is no heading.
+    const opens = strToU8(garbled.replace("(2.1 Data)", "(2.1 Data. The keeper counts the boats at dusk and writes the number on the board by the door.)"), true);
+    expect((await pdfToDoc(opens)).body).not.toMatch(/^#+ 2\.1 Data\. The/m);
+  });
+
   /** The same pages, set wide: slides. */
   const slides = (pages: Drawn[][]) => strToU8(strFromU8(drawn(pages)).replaceAll("[0 0 612 792]", "[0 0 1056 792]"));
 
@@ -3266,6 +3519,28 @@ describe("import coverage: files", () => {
     expect(body.match(/^#.*$/gm)).toEqual(["### Error Bars, a Digression", "### What Every Location Is", "### Histogram of the Population", "### Two Kinds of Walker"]);
     expect(body).toContain("Shows how the data varies and how sure we are of it.\n\nWhen the bars do not overlap the means differ at the ninety-five percent level.");
     expect(body).toContain("```\nclass Location(object):\n    def getX(self):\n        return self.x\n```\n\nImmutable type");
+  });
+
+  test("PDF: a slide keeps its title when the slides before it have the same one", async () => {
+    const slide = (words: string, i: number): Drawn[] => [[28, i < 4 ? "What the Board Says" : `Watch ${words.split(" ")[1]}`, { down: 0 }], [28, words, { down: 90 }], [28, "and the crew signs below it", { down: 34 }], [28, "before it goes home.", { down: 34 }]];
+    const { body } = await pdfToDoc(slides(["The boats are the first number,", "The lamps are the second,", "The tides are the third,", "The hour is the last,", "The dawn crew counts again,", "The noon crew sleeps,", "The dusk crew lights the lamps,", "The night crew listens,"].map(slide)));
+    expect(body.match(/What the Board Says/g)).toHaveLength(4);
+  });
+
+  test("PDF: a slide's words in two columns are read a row at a time, and its list of words a line each", async () => {
+    // A morphology lecture: "sincere cruel sane" stood before "-ity -ty -ness", and a list of words was one sentence.
+    const column = (words: string[], x: number, down: number): Drawn[] => words.map((w, i) => [24, w, { down: i ? 34 : down, x }]);
+    const { body } = await pdfToDoc(slides([
+      [[38, "Adjectives to Nouns", { down: 0 }], ...column(["sincere", "cruel", "sane"], 100, 90), ...column(["-ity", "-ty", "-ness"], 400, -68)],
+      [[38, "Words to Take Apart", { down: 0 }], ...column(["unhappiness", "rewritable", "boathouse", "lamplighter"], 100, 90)],
+      [[38, "What the Board Says", { down: 0 }], [24, "The keeper counts the boats at dusk", { down: 90 }], [24, "and writes the number on the board."]],
+    ]));
+    expect(body).toMatch(/^sincere -ity\s+cruel -ty\s+sane -ness$/m);
+    expect(body).toMatch(/^unhappiness\s*\n+rewritable\s*\n+boathouse\s*\n+lamplighter$/m);
+    expect(body).toContain("at dusk and writes the number");
+    // Two lists side by side are two lists.
+    const lists = (await pdfToDoc(slides([[[38, "For and Against", { down: 0 }], ...column(["1. cheap", "2. quick", "3. calm"], 100, 90), ...column(["1. dear", "2. slow", "3. loud"], 400, -68)], [[38, "Next", { down: 0 }], [24, "The keeper counts the boats", { down: 90 }]]]))).body;
+    expect(lists).not.toContain("cheap 1. dear");
   });
 
   test("PDF: slides printed two to a page keep every title, lose the foot of each, and are by the one named on the first", async () => {
@@ -4052,7 +4327,7 @@ describe("import coverage: awkward files", () => {
     expect(gmail.body).toBe("Hi all,\n\nA line that the mail app wrapped on its own since it ran past the width of\nthe message goes on as one.\n\n--  \nTomas Reyes  \nDeputy Head\n");
     expect((await addText(lib, `${forward("Begin forwarded message:\n")}Hello, this one came through Apple Mail.`)).meta).toMatchObject(names);
     // Notes that only begin with such a word are not one.
-    expect((await addText(lib, "Subject: to change\n\nThe plan may move.")).body).toStartWith("Subject: to change");
+    expect((await addText(lib, "Subject: to change\n\nThe plan may move.")).body).toContain("Subject: to change");
   });
 
   test("a pasted ChatGPT answer keeps its headings, tables, math, code and images", async () => {
@@ -4094,6 +4369,13 @@ describe("import coverage: awkward files", () => {
     const [curve] = images(item.body);
     expect(curve?.path).toMatch(/^assets\/[0-9a-f]{16}\.png$/);
     expect(readFileSync(join(item.dir, curve!.path))).toEqual(png);
+    // A paste saved before its first line became its heading is the same paste.
+    const lib = await tempLibrary();
+    const paste = "Spacing\n\nForgetting makes the next recall harder.\n\n![curve](https://images.example.org/curve.png)\n";
+    const now = await addText(lib, paste);
+    const old = await createItem(lib, { type: "markdown", title: "Spacing", body: now.body.replace(/^# /, "") });
+    rmSync(now.dir, { recursive: true });
+    expect((await addText(lib, paste)).meta.id).toBe(old.meta.id);
   });
 
   test("Finder's own files are refused, not saved as a source", async () => {
@@ -4384,6 +4666,13 @@ describe("import coverage: what the reader shows", () => {
     expect(readFileSync(join(item.dir, item.body.match(/!\[\]\((assets\/[0-9a-f]{16}\.png)\)/)![1]!))).toEqual(drawn);
     expect(item.body).toContain("![gone](https://cdn.example.com/gone.png)");
     expect(item.body).toContain("![pixel](https://example.com/pixel.gif)"); // a tracking pixel isn't saved
+  });
+
+  test("a picture written into the page as image/jpg, which is no type's name, is saved like any other", async () => {
+    // The Census Bureau's monthly releases: the chart stayed as 187,000 characters of text over an empty gap.
+    const { body, assets } = await saveImages(`![Permits](data:image/jpg;base64,${Buffer.alloc(300, 7).toString("base64")})`);
+    expect(assets.map((a) => a.data.length)).toEqual([300]);
+    expect(body).toBe(`![Permits](assets/${assets[0]!.name})`);
   });
 
   test("article video files become safe links with their poster and caption", async () => {
@@ -5124,6 +5413,18 @@ FOOD           | A  | B<br/>\n\n_______________|____|___<br/>\n\n<i>Leaves:     
     expect(body).toContain(`[^${a}]: Or in a dry February.\n`);
     expect(body).toContain(`[^${b}]: With a flat spade.\n`);
     expect(body).toMatch(new RegExp(`\\[\\^${c}\\]: From the quarry\\. See note .*A.* for the month\\.`));
+  });
+
+  test("EPUB: a note nothing leads back from, in a box labelled with its mark's number, is a note", () => {
+    // Project Gutenberg's Language (Sapir): 206 notes at the end of the book, 149 of their marks plain "[58]".
+    const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
+    const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
+    const note = (n: number, text: string) => `<div class="footnote"><a id="fn-${n}"><span class="fn-label">Footnote ${n}:</span></a> ${text}</div>`;
+    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March<span class="fn-marker"><a href="#fn-58">[58]</a></span> each year.</p>${note(58, "Or in a dry February.")}${note(59, "With a flat spade.")}<p>`));
+    const { body } = epubToDoc(zipSync(files));
+    const n = /cut in March\[\^(\d+)\] each year\./.exec(body)?.[1];
+    expect(body).toContain(`[^${n}]: Or in a dry February.\n`);
+    expect(body).toContain("Footnote 59: With a flat spade.");
   });
 
   test("EPUB: Project Gutenberg's own heading over a chapter's notes goes with them, and a drawing typed in a table's cells keeps its places", () => {
@@ -7574,6 +7875,26 @@ test("PowerPoint: a raised or lowered number keeps its place, and an ordinal sta
   expect(body).toContain("- 9.5 × 10¹² km, CO₂\n- the 21st century, 10^N steps");
 });
 
+test("PowerPoint: equations come in as formulas, one Ore can't read as a marked gap, and a program as code", async () => {
+  // Month 6: a deck's every formula was dropped without a word ("where is what the line predicts."), its code a bulleted list.
+  const deck = unzipSync(new Uint8Array(readFileSync(file("deck-pictures.pptx"))));
+  const text = (words: string, face = "") => `<a:r><a:rPr lang="en-US">${face && `<a:latin typeface="${face}"/>`}</a:rPr><a:t>${words}</a:t></a:r>`;
+  const letter = (c: string) => `<m:r><a:rPr lang="en-US" i="1"><a:latin typeface="Cambria Math"/></a:rPr><m:t>${c}</m:t></m:r>`;
+  const math = (inner: string) => `<a14:m xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">${inner}</a14:m>`;
+  const mean = `<m:acc><m:accPr><m:chr m:val="\u0305"/></m:accPr><m:e>${letter("y")}</m:e></m:acc>`;
+  const shape = (...lines: string[]) => `<p:sp><p:txBody>${lines.map((l) => `<a:p>${l}</a:p>`).join("")}</p:txBody></p:sp>`;
+  const table = `<p:graphicFrame><a:tbl>${[text("Slope"), math(`<m:oMath><m:sSub><m:e>${letter("b")}</m:e><m:sub>${letter("1")}</m:sub></m:sSub></m:oMath>`)].map((c) => `<a:tr><a:tc><a:txBody><a:p>${c}</a:p></a:txBody></a:tc></a:tr>`).join("")}</a:tbl></p:graphicFrame>`;
+  deck["ppt/slides/slide1.xml"] = strToU8(strFromU8(deck["ppt/slides/slide1.xml"]!).replace("</p:spTree>", `<mc:AlternateContent><mc:Choice Requires="a14">${shape(
+    text("As small as possible:"), math(`<m:oMathPara><m:oMath>${letter("S=")}${mean}</m:oMath></m:oMathPara>`),
+    text("where ") + math(`<m:oMath>${mean}</m:oMath>`) + text(" is the mean."), text("and ") + math("<m:oMath><m:oddPart/></m:oMath>") + text(" is not."), `${text("two")}<a:br/>${text("lines")}`,
+  )}</mc:Choice><mc:Fallback>${shape(text(" "))}</mc:Fallback></mc:AlternateContent>${shape(text("for n in tides:", "Courier New"), text("    print(n)", "Courier New"))}${table}</p:spTree>`));
+  const path = join(mkdtempSync(join(tmpdir(), "ore-pptx-")), "formulas.pptx");
+  writeFileSync(path, zipSync(deck));
+  const { body } = await addSource(await tempLibrary(), path);
+  expect(body).toContain("- As small as possible:\n\n$$\nS=\\bar{y}\n$$\n\n- where $$\\bar{y}$$ is the mean.\n- and [missing formula: it is in the original] is not.\n- two lines\n\n```\nfor n in tides:\n    print(n)\n```");
+  expect(body).toMatch(/\| Slope \|\n\| --- \|\n\| \$\$\{b\}_\{1\}\$\$ \|/);
+});
+
 test("PowerPoint: a large figure that comes again on three slides is kept on each; only a small repeated logo is left out (office-05)", async () => {
   const { unzipSync, strFromU8 } = await import("fflate");
   const deck = unzipSync(new Uint8Array(readFileSync(file("deck-pictures.pptx"))));
@@ -8125,16 +8446,106 @@ describe("shapes the live check found", () => {
     expect((await addTab(lib, { tab: { browser: "Safari", url: link, title: "Geese and grass", html } })).meta.id).toBe(had.meta.id);
     serve({ [link]: { body: html, type: HTML } });
     expect(abstractOf(html.replace(frame, `<iframe src="${pdf}#page=3"></iframe>`), link)?.pdf).toBe(pdf);
-    // An abstract's page keeps both ways to the paper, and another site's frame is no paper.
+    // An abstract's page keeps both ways to the paper, and another site's frame says nothing of a longer page's paper.
     const both = html.replace("<main>", '<meta name="citation_full_html_url" content="/8.full"><main><div class="article abstract-view"></div>');
     expect(abstractOf(both, link)).toEqual({ full: "https://preprints.example/8.full", pdf });
-    expect(abstractOf(html.replace(frame, '<iframe src="https://other.example/repository/object/8/download/15/widget"></iframe>'), link)).toBeUndefined();
+    expect(abstractOf(html.replace(frame, `<iframe src="https://other.example/repository/object/8/download/15/widget"></iframe>${prose("geese", 40)}`), link)).toBeUndefined();
     // A page that says it holds the full text is the paper, however short.
     expect(abstractOf(html.replace("<main>", '<main><div class="article fulltext-view"></div>'), link)).toBeUndefined();
     await expect(addSource(await tempLibrary(), link)).rejects.toThrow(`only part of the text, and Ore couldn’t fetch the rest. Open ${pdf} in your browser`);
     // A page that holds the paper's text beside its PDF is the paper.
     expect(abstractOf(shown(`<main>${frame}${prose("geese", 120)}</main>`), link)).toBeUndefined();
-    expect(abstractOf(shown(`<main>${prose("geese", 2)}</main>`), link)).toBeUndefined();
+    expect(abstractOf(shown(`<main>${prose("geese", 40)}</main>`), link)).toBeUndefined();
+  });
+
+  test("a page that holds only an abstract and names its PDF brings in the paper, or says to save the PDF and add it", async () => {
+    // NBER, the Federal Reserve, a journal, a publisher's page of a free book: no frame, no mark that says "abstract".
+    const link = "https://papers.example/w8";
+    const pdf = "https://papers.example/files/w8.pdf";
+    const html = page("Geese and grass", `<main><h1>Geese and grass</h1>${prose("geese", 2)}<p>Copy to Clipboard</p></main>`, `<meta name="citation_title" content="Geese and grass"><meta name="citation_author" content="Marsh, Ada"><meta name="citation_pdf_url" content="/files/w8.pdf">`);
+    serve({ [link]: { body: html, type: HTML }, [pdf]: { body: readFileSync(file("paper.pdf")), type: "application/pdf" } });
+    expect((await addSource(await tempLibrary(), link)).meta).toMatchObject({ type: "pdf", url: link, title: "Geese and grass", author: "Ada Marsh" });
+    serve({ [link]: { body: html, type: HTML } });
+    await expect(addSource(await tempLibrary(), link)).rejects.toThrow(`only part of the text, and Ore couldn’t fetch the rest. Open ${pdf} in your browser and save it, then add that file.`);
+    // The paper's own page, where one is named, is read before its PDF.
+    expect(abstractOf(html.replace("<meta ", `<meta name="citation_full_html_url" content="/w8/full"><meta `), link)?.full).toBe(new URL("/w8/full", link).href);
+    // Language Science Press names a book's BibTeX file as its full text.
+    expect(abstractOf(html.replace("<meta ", `<meta name="citation_fulltext_html_url" content="/w8/cite"><meta `), link)).toEqual({ pdf, title: "Geese and grass", author: "Ada Marsh", published: undefined });
+    // One that says it is the whole text itself is the text, however short.
+    expect(abstractOf(html.replace("<meta ", `<meta name="citation_full_html_url" content="${link}"><meta `), link)).toBeUndefined();
+  });
+
+  test("scikit-learn's fold-out boxes keep their sentences, under their names in bold", async () => {
+    const box = (id: string, name: string, body: string) => `<details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3" id="${id}"><summary class="sd-summary-title sd-card-header"><span class="sd-summary-text">${name}<a class="headerlink" href="#${id}" title="Link to this dropdown">#</a></span></summary><div class="sd-summary-content sd-card-body docutils">${body}</div></details>`;
+    const { markdown } = await htmlToDoc(page("Testing a model", `<main><article><h1>Testing a model</h1>${prose("models")}${box("held-out", "Held-out data", '<p class="sd-card-text">Fit the scaler on the training half only:</p><pre>scaler.fit(X_train)</pre><p class="sd-card-text">A pipeline does it for you.</p>')}${prose("scores")}</article></main>`), "https://learn.example/cv.html");
+    expect(markdown).toContain("**Held-out data**\n\nFit the scaler on the training half only:\n\n```\nscaler.fit(X_train)\n```\n\nA pipeline does it for you.\n");
+  });
+
+  test("a Quarto page's boxes are quotes under their titles, and its live cells are code", async () => {
+    const box = (kind: string, title: string, body: string) => `<div class="callout callout-style-default callout-${kind.toLowerCase()} callout-titled"><div class="callout-header d-flex align-content-center"><div class="callout-icon-container"><i class="callout-icon"></i></div><div class="callout-title-container flex-fill"><span class="screen-reader-only">${kind}</span>${title}</div></div><div class="callout-body-container callout-body"><p>${body}</p></div></div>`;
+    const { markdown } = await htmlToDoc(page("Intervals", `<main><h1>Intervals</h1>${prose("nets")}${box("Warning", "Common mistake", "It is not a probability.")}${box("Note", "", "Nets have holes.")}<p>Run the snippet.</p><div id="qwebr-insertion-location-2"></div>${prose("fish")}</main><script>\nqwebrCellDetails = [{"code":"x <- 1","id":1},{"code":"set.seed(2)\\nmean(samp)","id":2}];\n</script>`), "https://book.example/ci.html");
+    expect(markdown).toContain("> **Common mistake**\n>\n> It is not a probability.\n");
+    expect(markdown).toContain("> **Note**\n>\n> Nets have holes.\n");
+    expect(markdown).toMatch(/Run the snippet\.\n\n```\w*\nset\.seed\(2\)\nmean\(samp\)\n```\n/);
+  });
+
+  test("a simulation in a box named interactive leaves a line where it stood, not its buttons", async () => {
+    const { markdown } = await htmlToDoc(page("Chance", `<main><h1>Chance</h1>${prose("coins")}<div class="interactive-wrapper"><div id="coin"></div><div><div class="button-1">Flip the Coin</div></div></div><div class="interactive-wrapper"><div id="a"></div><p>Words of the lesson stay.</p></div>${prose("dice")}</main>`), "https://chance.example/coins");
+    expect(markdown).toContain("\n\n*An interactive figure was here. Open the original page to use it.*\n\n");
+    expect(markdown).not.toContain("Flip the Coin");
+    expect(markdown).toContain("Words of the lesson stay.");
+  });
+
+  test("a chapter whose page is titled as its whole book is named by its own heading, and the book's first page by the book", async () => {
+    // bookdown sets the book's name as every page's title, over the chapter's.
+    const html = page("Charts for All", `<div><h1><a href="./">Charts for All</a></h1></div><main><h1><span class="header-section-number">16</span> Showing doubt</h1>${prose("doubt")}</main>`);
+    expect((await htmlToDoc(html, "https://books.example/charts/doubt.html")).title).toBe("16 Showing doubt");
+    expect((await htmlToDoc(html, "https://books.example/charts/index.html")).title).toBe("Charts for All");
+    // A site's name before a page's own, where the page heads itself one level down (WALS).
+    const doc = await htmlToDoc(page("WAX Online - Chapter Word Order", `<main><h2>Chapter Word Order</h2>${prose("order")}<h2>1. Six types</h2>${prose("types")}</main>`), "https://wax.example/chapter/81");
+    expect(doc.title).toBe("Chapter Word Order");
+    expect(doc.markdown).not.toContain("Chapter Word Order");
+  });
+
+  test("a page whose data names only its creators has them as authors, never the site", async () => {
+    const made = (creator: unknown) => htmlToDoc(page("Counting homes", `<main><h1>Counting homes</h1>${prose("homes")}</main>`, `<meta property="og:site_name" content="Brook"><script type="application/ld+json">${JSON.stringify({ "@type": "NewsArticle", headline: "Counting homes", creator })}</script>`), "https://brook.example/homes");
+    expect((await made(["Asha Rao", "Elena Pell"])).author).toBe("Asha Rao, Elena Pell");
+    expect((await made(["Brook"])).author).toBeUndefined();
+    expect((await made({ "@type": "Organization", name: "Brook Institute" })).author).toBeUndefined();
+  });
+
+  test("the words an OpenStax page teaches are bold, and a Tumblr post ends without who liked it", async () => {
+    const { markdown } = await htmlToDoc(page("Words", `<main><article><h1>Words</h1><p>A <span data-type="term" id="t1">lexicon</span> is a stock of words, wrote <span data-type="term" class="no-emphasis" id="t2">Skinner</span>.</p>${prose("words")}<ol class="notes"><li class="note like tumblelog_asl without_commentary"><a href="https://asl.example/">asl</a> liked this</li><li class="note reblog tumblelog_two"><a href="https://two.example/">two</a> reblogged this</li></ol></article></main>`), "https://words.example/post/1");
+    expect(markdown).toContain("A **lexicon** is a stock of words, wrote Skinner.");
+    expect(markdown).not.toMatch(/liked this|reblogged/);
+  });
+
+  test("a SoundCloud episode is heard by its link, and a page that only plays one says so", async () => {
+    const track = "https://soundcloud.com/lingo/26-soft-c";
+    const player = "https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F53&visual=true";
+    for (const url of [track, player]) expect(VIDEO_SITE.test(url)).toBe(true);
+    for (const url of ["https://soundcloud.com/lingo", "https://soundcloud.com/lingo/sets/all", "https://soundcloud.com/discover/new"]) expect(VIDEO_SITE.test(url)).toBe(false);
+    for (const url of ["https://soundcloud.com/lingo/likes-and-loves", "https://soundcloud.com/you-me/first"]) expect(VIDEO_SITE.test(url)).toBe(true);
+    for (const url of ["https://soundcloud.com/pages/contact", "https://soundcloud.com/stations/track"]) expect(VIDEO_SITE.test(url)).toBe(false);
+    const { markdown } = await htmlToDoc(page("Soft C", `<main><article><h1>Soft C</h1><iframe src="${player}"></iframe>${prose("letters")}</article></main>`), "https://lingo.example/post/26");
+    expect(markdown).toContain(`*A recording was here, which isn’t in this text. To read its words, add its own link: [the recording on SoundCloud](${player}).*`);
+  });
+
+  test("a course's list of lecture videos says to add a lecture by its own page, and a lecture is its own lecturer's", async () => {
+    const at = "https://ocw.mit.edu/courses/6-1/video_galleries/lectures/";
+    const card = (n: number) => `<div class="video-gallery-card"><a class="video-link" href="/courses/6-1/resources/lecture-${n}/">Lecture ${n}</a></div>`;
+    await expect(htmlToDoc(page("Lecture Videos", `<main>${card(1)}${card(2)}</main>`), at)).rejects.toThrow("That page is a list of 2 videos, with no text of its own. Open the one you want on ocw.mit.edu and add its own page.");
+    const lecture = (by: string) => htmlToDoc(page("Lecture 4", `<a class="course-info-instructor">Prof. Eric Gray</a><a class="course-info-instructor">Prof. John Good</a><div class="video-page"><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe><div class="description"><p>Random walks and what they are for, with dice.</p>${by}</div></div>`), "https://ocw.mit.edu/courses/6-1/resources/lecture-4/");
+    expect((await lecture("<p><strong>Instructor:</strong> John Good</p>")).author).toBe("John Good");
+    expect((await lecture("")).author).toBe("Prof. Eric Gray and Prof. John Good");
+  });
+
+  test("a README's title stands once under a tool's note, its logo below it", async () => {
+    const lib = await tempLibrary();
+    serve({});
+    const { body, meta } = await addText(lib, "<!-- README.md is generated from README.Rmd. -->\n\n# penguins <a href='https://p.example/'><img src='https://p.example/logo.png' /></a>\n\nThe goal of penguins is data.\n");
+    expect(meta.title).toBe("penguins");
+    expect(body).toStartWith("# penguins\n\n[![](");
   });
 
   test("a figure whose class says its picture covers its box stays, and the page's heading is the title", async () => {

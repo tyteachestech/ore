@@ -4,6 +4,9 @@ import { plainSkeleton, type TextIndex } from "./text";
 // Transcript words (D49) located in the rendered reader text, so playback time maps to a DOM range
 // and a DOM point maps back to a time. Built from the same TextIndex the highlights use.
 
+/** Where a page-with-video's transcript ends and the page's text starts (D92, `VIDEO_END` in core). */
+export const VIDEO_END = "<!-- end of video transcript -->";
+
 /** Matched words only, in order: skeleton offsets of each word's first and last char, and its start time. */
 type WordMap = { pos: Int32Array; end: Int32Array; time: Float64Array };
 
@@ -76,6 +79,8 @@ export function skeletonRange(idx: TextIndex, from: number, to: number, range = 
 
 /** A transcript's spoken time for a passage: the last `[mm:ss]` stamp at or before it, as the player shows it. */
 export function stampBefore(body: string, at: number): string | undefined {
+  // A page's own text under its video isn't said in it.
+  if (body.slice(0, at).includes(VIDEO_END)) return undefined;
   let sec: number | undefined;
   for (const m of body.slice(0, at + 12).matchAll(/\[(?:(\d+):)?(\d+):(\d{2})(?:\.\d+)?\]/g)) {
     if (m.index > at) break;
