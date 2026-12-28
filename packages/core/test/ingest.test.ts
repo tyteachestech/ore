@@ -292,6 +292,8 @@ describe("ingest", () => {
     expect(a.meta.title).toBe("Why divide by n − 1? (an answer)");
     expect(a.body.trim()).toBe(`# ${text}`);
     expect((await addText(lib, text)).meta.id).toBe(a.meta.id);
+    // Windows ends its lines another way: the same paste still.
+    expect((await addText(lib, text.replaceAll("\n", "\r\n"))).meta.id).toBe(a.meta.id);
     // A pasted page read again keeps it.
     const page = await addText(lib, "<p>Why divide</p><p>The spread is too small.</p>", { html: true });
     expect((await reimportSource(lib, page.meta.id)).item.body).toBe(page.body);

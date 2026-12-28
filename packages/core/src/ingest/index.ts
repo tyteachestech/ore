@@ -1105,7 +1105,7 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
  *  one that is the title. */
 function titled(given: string | undefined, body: string): { title: string; body: string } {
   const title = given || nameFromLine(firstWords(body));
-  return { title, body: !given && !/[.,:;…]$/.test(title) && body.startsWith(`${title}\n\n`) ? `# ${body}` : body };
+  return { title, body: !given && !/[.,:;…]$/.test(title) && body.startsWith(title) && /^(?:\r?\n){2}/.test(body.slice(title.length)) ? `# ${body}` : body };
 }
 
 /** Pasted HTML as a Markdown source, its paste kept whole as the original (source.html), which a

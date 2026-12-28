@@ -282,10 +282,9 @@ const RECORD = /^[#*\s\d.]*(?:references|bibliography|(?:(?:general|subject|name
 const LETTER = /^#+\s+\p{L}\s*$/u;
 /** Which lines stand under such a heading. */
 export function recordLines(body: string): boolean[] {
-  const prose = proseLines(body);
   let record = false;
-  return body.split("\n").map((line, i) => {
-    if (HEADING.test(prose[i]!)) record = RECORD.test(line) || (record && LETTER.test(line));
+  return proseLines(body).map((line) => {
+    if (HEADING.test(line)) record = RECORD.test(line) || (record && LETTER.test(line));
     return record;
   });
 }

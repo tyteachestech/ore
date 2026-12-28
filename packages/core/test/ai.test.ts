@@ -1432,7 +1432,9 @@ describe("AI adapter", () => {
     fakeClaude([none, none]);
     await expect(enrichItem(lib, id)).rejects.toThrow(/unknown highlight ids: 01NOPE/);
     expect(inputOf(2)).not.toContain(good);
-    fakeClaude([enrichOut([], [draft(bad), draft(bare), noteDraft("Why drivers?")])]);
+    // One good exercise from his notes is enough, a broken one beside it or not: it came again on every run.
+    const half = enrichOut([], [draft(bad), draft(bare), noteDraft("Why drivers?"), noteDraft(" ")]);
+    fakeClaude([half, half]);
     await enrichItem(lib, id);
     expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false);
   });

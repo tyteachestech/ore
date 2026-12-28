@@ -496,7 +496,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       });
       if (questions.some((p, i) => p !== meta.prequestions![i])) meta = { ...meta, prequestions: questions };
     }
-    if (notes !== null && !lost.some((d) => d.from_notes)) meta = { ...meta, notes_drafted: sha256(notes) };
+    if (notes !== null && (data.drafts.some((d) => d.from_notes) || !lost.some((d) => d.from_notes))) meta = { ...meta, notes_drafted: sha256(notes) };
     const names = (drafts: Draft[], id: string) => drafts.some((d) => d.annotation === id || d.also.includes(id));
     // A draft left out under an id that is none of his was for some highlight: only those with a draft of their own are planned.
     const astray = lost.some((d) => d.annotation && !pendingIds.has(d.annotation));
