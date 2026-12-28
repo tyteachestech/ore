@@ -2604,6 +2604,28 @@ describe("import coverage: files", () => {
     expect((await add("filled.txt", filled)).trim()).toBe(filled.trim());
   });
 
+  test("a .txt of notes keeps lines set in columns, a gloss under its words, and no others", async () => {
+    // Month 6: a learner's Turkish notes, written here with other words. Every run of blanks shrank to one.
+    const lib = await tempLibrary();
+    const path = join(mkdtempSync(join(tmpdir(), "ore-notes-")), "notes.txt");
+    writeFileSync(path, `Finnish, from Aino's lessons\n\n1. Order\nAino  kirja-n   lu-ki.\nAino  book-ACC  read-PST\n'Aino read the book.'\nThe verb is last here.  It need not be.\nIt can move.  Ask her.\n\n-  first a word\n-  then an ending\n`);
+    const { body } = await addSource(lib, path);
+    expect(body).toContain("1. Order\n```\nAino  kirja-n   lu-ki.\nAino  book-ACC  read-PST\n```\n'Aino read the book.'  \nThe verb is last here.  It need not be.\nIt can move.  Ask her.\n\n-  first a word\n-  then an ending");
+  });
+
+  test("Word: a footnote's mark is its note's, a comment's says it is one and who wrote it, and struck-out words and a gloss's small capitals stay so", async () => {
+    // Month 6: a lesson plan from Google Docs. Footnote 1 and comment 1 were both a bare "[1]", over two dead lists.
+    const src = unzipSync(readFileSync(file("word-code.docx")));
+    const run = (words: string, props = "") => `<w:r><w:rPr>${props}</w:rPr><w:t xml:space="preserve">${words}</w:t></w:r>`;
+    const line = `<w:p>${run("Not ")}${run("the tide are high", "<w:strike/>")}${run(". read-")}${run("pst", "<w:smallCaps/>")}${run(" by ")}${run("Reed", "<w:smallCaps/>")}</w:p>`;
+    src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replace("<w:body>", `<w:body>${line}`));
+    const { body } = await docxToDoc(zipSync(src));
+    expect(body).toStartWith("Not ~~the tide are high~~. read-PST by Reed\n");
+    expect(body).toContain("retrieval improves memory.[^1]");
+    expect(body).toContain("Commented learning passage.[^comment-1]");
+    expect(body).toEndWith("\n\n[^1]: FOOTNOTE EVIDENCE: spacing separates practice.\n\n[^comment-1]: Reviewer: COMMENT EVIDENCE: check the study sample.\n");
+  });
+
   test("Word: a list that starts some levels in has no empty bullets, and a dash and a login name no one", async () => {
     // Harvard's coding manual for its food questionnaire: titled "-" by "tmassood".
     const src = unzipSync(readFileSync(file("document1.docx")));
@@ -7572,6 +7594,26 @@ test("PowerPoint: a raised or lowered number keeps its place, and an ordinal sta
   writeFileSync(join(dir, "powers.pptx"), zipSync(deck));
   const { body } = await addSource(await tempLibrary(), join(dir, "powers.pptx"));
   expect(body).toContain("- 9.5 × 10¹² km, CO₂\n- the 21st century, 10^N steps");
+});
+
+test("PowerPoint: equations come in as formulas, one Ore can't read as a marked gap, and a program as code", async () => {
+  // Month 6: a deck's every formula was dropped without a word ("where is what the line predicts."), its code a bulleted list.
+  const deck = unzipSync(new Uint8Array(readFileSync(file("deck-pictures.pptx"))));
+  const text = (words: string, face = "") => `<a:r><a:rPr lang="en-US">${face && `<a:latin typeface="${face}"/>`}</a:rPr><a:t>${words}</a:t></a:r>`;
+  const letter = (c: string) => `<m:r><a:rPr lang="en-US" i="1"><a:latin typeface="Cambria Math"/></a:rPr><m:t>${c}</m:t></m:r>`;
+  const math = (inner: string) => `<a14:m xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">${inner}</a14:m>`;
+  const mean = `<m:acc><m:accPr><m:chr m:val="\u0305"/></m:accPr><m:e>${letter("y")}</m:e></m:acc>`;
+  const shape = (...lines: string[]) => `<p:sp><p:txBody>${lines.map((l) => `<a:p>${l}</a:p>`).join("")}</p:txBody></p:sp>`;
+  const table = `<p:graphicFrame><a:tbl>${[text("Slope"), math(`<m:oMath><m:sSub><m:e>${letter("b")}</m:e><m:sub>${letter("1")}</m:sub></m:sSub></m:oMath>`)].map((c) => `<a:tr><a:tc><a:txBody><a:p>${c}</a:p></a:txBody></a:tc></a:tr>`).join("")}</a:tbl></p:graphicFrame>`;
+  deck["ppt/slides/slide1.xml"] = strToU8(strFromU8(deck["ppt/slides/slide1.xml"]!).replace("</p:spTree>", `<mc:AlternateContent><mc:Choice Requires="a14">${shape(
+    text("As small as possible:"), math(`<m:oMathPara><m:oMath>${letter("S=")}${mean}</m:oMath></m:oMathPara>`),
+    text("where ") + math(`<m:oMath>${mean}</m:oMath>`) + text(" is the mean."), text("and ") + math("<m:oMath><m:oddPart/></m:oMath>") + text(" is not."), `${text("two")}<a:br/>${text("lines")}`,
+  )}</mc:Choice><mc:Fallback>${shape(text(" "))}</mc:Fallback></mc:AlternateContent>${shape(text("for n in tides:", "Courier New"), text("    print(n)", "Courier New"))}${table}</p:spTree>`));
+  const path = join(mkdtempSync(join(tmpdir(), "ore-pptx-")), "formulas.pptx");
+  writeFileSync(path, zipSync(deck));
+  const { body } = await addSource(await tempLibrary(), path);
+  expect(body).toContain("- As small as possible:\n\n$$\nS=\\bar{y}\n$$\n\n- where $$\\bar{y}$$ is the mean.\n- and [missing formula: it is in the original] is not.\n- two lines\n\n```\nfor n in tides:\n    print(n)\n```");
+  expect(body).toMatch(/\| Slope \|\n\| --- \|\n\| \$\$\{b\}_\{1\}\$\$ \|/);
 });
 
 test("PowerPoint: a large figure that comes again on three slides is kept on each; only a small repeated logo is left out (office-05)", async () => {

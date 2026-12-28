@@ -337,7 +337,7 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array, next = ""
     if (code[m.index] === 1 || mask[m.index]) continue;
     const end = m.index + m[0].length;
     if (md[end - 1] !== "]" && !/^[^\]\s]*\]/.test(next)) continue;
-    if (md[end] === ":") {
+    if (md[end] === ":" && /^[\s>]*(?:[-*+]\s+)?$/.test(md.slice(md.lastIndexOf("\n", m.index) + 1, m.index))) {
       mask.fill(1, m.index, m.index + 2);
       mask[end - 1] = 1;
     } else mask.fill(1, m.index, end);

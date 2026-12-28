@@ -6,7 +6,7 @@ import type { PDFPageProxy, TextItem } from "pdfjs-dist/types/src/display/api";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { pdfData } from "./pdf-data.ts";
-import { authorList, cleanDate, cleanTitle, lineBreakSpace } from "./check.ts";
+import { authorList, cleanDate, cleanTitle, lineBreakSpace, MONO_FONT } from "./check.ts";
 import { recognizedPages } from "./ocr.ts";
 import type { Box, Cell, Region } from "./paddle.ts";
 import { pageFigures, png, unseenText } from "./pdf-figures.ts";
@@ -153,10 +153,6 @@ function toItem(it: TextItem, font: (name: string) => string, place: (at: number
 /** Math fonts set every variable in italic: that is notation, not emphasis. */
 const MATH_FONT = /^(?:cmmi|cmsy|cmex|cmbsy|msam|msbm|eufm|rsfs|stmary|wasy)|math|symbol/i;
 const BOLD_FONT = /bold|black|heavy|semibold|demi|[-_](?:bd|blk|medi)|^cm(?:ss)?bx|^sfbx|^r[pt]xb/i;
-/** Typewriter faces: Courier, Consolas, Menlo, anything "Mono" (the Monotype foundry's aside), TeX's (cmtt, sftt,
- *  lmtt, Nimbus Mono), and the ones book tools set code in without "mono" in the name: M+ 1m and 1mn
- *  (Asciidoctor's PDFs), Source Code Pro, Fira Code, Cascadia Code, Iosevka, Lucida Console, Letter Gothic, Hack. */
-const MONO_FONT = /mono(?!type)|monaco|courier|consolas|menlo|inconsolata|typewriter|^(?:cm|sf|lm|ec|cmsl)tt|^nimbusmon|^m-?plus-?\d?(?:mn?(?![a-z])|code)|sourcecode|firacode|cascadia|iosevka|lucidacons|lettergothic|^hack(?![a-z])/i;
 const ITALIC_FONT = /italic|oblique|ita(?:l)?$|[-_]it(?:[A-Z]|$)|^cmti|^cmsl|^cmssi|^sfti|^sfsl|^r[pt]xb?(?:i|sl)$/i;
 
 /** Bold and italic from the font's name ("NimbusRomNo9L-Medi", "Helvetica-BoldOblique", TeX's

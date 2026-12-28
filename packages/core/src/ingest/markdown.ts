@@ -14,6 +14,8 @@ export const td = new TurndownService({ headingStyle: "atx", bulletListMarker: "
 // Images show only once saved beside the source (src `assets/…`, D96); any other image is dropped.
 // Ruby as its letters with their reading in brackets (an EPUB in Japanese), not spaced apart (Codex sweep 4).
 td.addRule("ruby", { filter: (n) => n.nodeName === "RUBY", replacement: (_c, n) => flattenRuby((n as HTMLElement).outerHTML) });
+// Words struck out are wrong, or taken back: plain, a mistake read as if it were right.
+td.addRule("struck", { filter: ["del", "s"], replacement: (words) => (words.trim() ? `~~${words}~~` : "") });
 td.addRule("text-only", { filter: (n) => /^(svg|script|style)$/i.test(n.nodeName), replacement: () => "" });
 td.addRule("saved-image", {
   filter: "img",

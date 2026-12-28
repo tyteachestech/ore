@@ -342,8 +342,9 @@ export const rehypeNotes = (runs: [number, number][]) => (tree: Hast) => {
   tree.children = out;
 };
 
-/** A footnote's marker as a link to its note. A "!" right before one keeps to itself: with the link it read as a picture. */
-const MARKER = /((?<!\\)!)?\[\^([^\]\s]+)\](?![(:])/g;
+/** A footnote's marker as a link to its note. A "!" right before one keeps to itself: with the link it read as a picture.
+ *  One before a colon is a note's own only where its line opens with it: in "a mistake[^1]: the first" it is a mark. */
+const MARKER = /((?<!\\)!)?\[\^([^\]\s]+)\](?!\(|(?<=^[\s>]*(?:[-*+]\s+)?\[\^[^\]\s]+\]):)/g;
 const linked = (_: string, bang: string | undefined, l: string) => `${bang ? "\\!" : ""}[^${l}](#fn-${encodeURIComponent(l)})`;
 
 /** Footnotes (`[^7]` and `[^7]: …`) as links that keep their text, so they work in any slice of a
