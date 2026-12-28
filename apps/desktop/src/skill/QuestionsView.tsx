@@ -4,15 +4,17 @@ import { useEffect, useMemo, useState } from "react";
 import { change } from "../change";
 import { ExerciseText } from "../ExerciseText";
 import { Grow } from "../Grow";
+import { HeadSearch } from "../HeadSearch";
 import { Hint } from "../Hint";
 import { ArrowRight, AskIcon, Check, Plus } from "../icons";
 import { is, keepKeysIn, label, useKeymap } from "../keys";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
+import { ranked } from "../match";
 import { ore, opt, type AddedSource, type CardFull, type Question, type Research, type Skill } from "../ore";
 import { announce, AskQuestion, Piece, questionText, typedQuestion, type useQuestions } from "../Questions";
 import { passageText } from "../text";
 import { errorText, kept, type Notify } from "../util";
-import { Working } from "../Working";
+import { useLate, Working } from "../Working";
 import type { NotePart } from "../../../../packages/core/src/note-parts";
 import { day } from "./drawn";
 import { partFor, plain } from "./Margin";
@@ -45,8 +47,15 @@ export function partHolding(text: string, parts: NotePart[], words: string): num
 
 export function QuestionsView({ one, open, onOpen, asking, onAsking, ...c }: Common & { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void }) {
   const all = c.qs.qs ?? [];
-  const live = byNear(all);
-  const done = all.filter((q) => q.status === "done");
+  const loading = !c.qs.failed && (c.qs.qs === null || c.qs.retrying);
+  const late = useLate(loading, 300);
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const find = query.trim();
+  /** Searched (D203): by the question first, then its source and what he has answered. */
+  const found = useMemo(() => (find ? ranked(all, find, (q) => [questionText(q), q.item_title, ...q.answers.map((a) => a.text)]) : all), [all, find]);
+  const live = find ? found.filter((q) => q.status !== "done") : byNear(all);
+  const done = found.filter((q) => q.status === "done");
   const q = all.find((x) => x.id === open) ?? live[0] ?? done[0];
   const row = (x: Question) => (
     <button key={x.id} className="desk-row" aria-current={one === undefined && x === q ? "true" : undefined} onClick={() => onOpen(x.id)} data-kind="question">
@@ -56,12 +65,19 @@ export function QuestionsView({ one, open, onOpen, asking, onAsking, ...c }: Com
   );
   return (
     <div className="desk-split" data-one={one}>
-      {one !== true && <nav className="desk-list" aria-label="Questions">
+      {one !== true && <nav className="desk-list" aria-label="Questions" data-tone="question">
         <div className="desk-list-head"><h2>Questions</h2>
+          {(all.length > 6 || searching) && <HeadSearch label="Search questions" value={query} onChange={setQuery} open={searching} setOpen={setSearching} onKeys={(e) => {
+            if (e.key !== "ArrowDown" && e.key !== "Enter") return;
+            e.preventDefault();
+            e.currentTarget.closest(".desk-list")?.querySelector<HTMLElement>(".desk-row")?.focus();
+          }} />}
           <Hint text="Ask a question"><button className="icon-btn" aria-label="Ask a question" onClick={() => onAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>
         </div>
         {asking && <AskQuestion skills={[c.skill.id]} notify={c.notify} onDone={(added) => (onAsking(false), added && (c.qs.reload(), c.onAdded()))} />}
         {c.qs.failed && <div className="empty-state err" role="alert"><p>{c.qs.failed}</p><button className="pill-btn" onClick={c.qs.retry}>Try again</button></div>}
+        {loading && late && <p className="quiet"><Working label="Loading questions…" /></p>}
+        {find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
         {live.map(row)}
         {done.length > 0 && <h3>Answered</h3>}
         {done.map(row)}
