@@ -7353,6 +7353,18 @@ test("a Markdown file's picture that isn't beside it stays as written, never a l
   expect(item.body).not.toContain("file:");
 });
 
+test("PowerPoint: a raised or lowered number keeps its place, and an ordinal stays a word", async () => {
+  const { unzipSync, strFromU8 } = await import("fflate");
+  const deck = unzipSync(new Uint8Array(readFileSync(file("deck-pictures.pptx"))));
+  const run = (t: string, baseline?: number) => `<a:r><a:rPr lang="en-US"${baseline === undefined ? "" : ` baseline="${baseline}"`}/><a:t>${t}</a:t></a:r>`;
+  const line = (...runs: string[]) => `<p:sp><p:txBody><a:p>${runs.join("")}</a:p></p:txBody></p:sp>`;
+  deck["ppt/slides/slide1.xml"] = strToU8(strFromU8(deck["ppt/slides/slide1.xml"]!).replace("</p:spTree>", `${line(run("9.5 × 10"), run("12", 30000), run(" km, CO", 0), run("2", -25000))}${line(run("the 21"), run("st", 30000), run(" century, 10"), run("N", 30000), run(" steps"))}</p:spTree>`));
+  const dir = mkdtempSync(join(tmpdir(), "ore-pptx-"));
+  writeFileSync(join(dir, "powers.pptx"), zipSync(deck));
+  const { body } = await addSource(await tempLibrary(), join(dir, "powers.pptx"));
+  expect(body).toContain("- 9.5 × 10¹² km, CO₂\n- the 21st century, 10^N steps");
+});
+
 test("PowerPoint: a large figure that comes again on three slides is kept on each; only a small repeated logo is left out (office-05)", async () => {
   const { unzipSync, strFromU8 } = await import("fflate");
   const deck = unzipSync(new Uint8Array(readFileSync(file("deck-pictures.pptx"))));
