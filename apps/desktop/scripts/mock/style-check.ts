@@ -15,6 +15,9 @@ const RAMP = [11, 12, 13, 14, 15, 16, 17, 20, 24, 28, 30, 40];
 const url = process.argv[2] ?? "http://localhost:1420/";
 
 async function audit(page: Page, screen: string) {
+  // At rest: a skill's icon leans in under the pointer, which the last click left on its row (D-new-skill-flair).
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
   const found = await page.evaluate((ramp) => {
     const out: string[] = [];
     const name = (el: Element) => el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : "");
