@@ -48,7 +48,7 @@ Tyler wants Ore to be addicting. The test for every pull: does the learner come 
 - **Competence is the engine.** The strongest reward is seeing yourself get better. Show it, and make it felt: motion and sound over a sentence to read (D352).
 - **Reward what today's session did**: a memory kept, a hard one won back, a try made, a reflection written. The backlog never empties, so it is never a score or a debt.
 - **Every session is winnable in ten minutes**, starts in one step, ends well, and counts even when cut short. A missed day costs nothing.
-- **Give short-term and long-term progress each a place**: what changed today, and how far the skill has come since the start. Real use shows as progress beside memory. **(guess: today only memory counts)**
+- **Give short-term and long-term progress each a place**: what changed today, and how far the skill has come since the start. Real use is its own kind of progress, shown beside memory and never mixed into gems (Tyler, 2026-12-28; not built yet, today only memory shows).
 - **Curiosity pulls forward.** An open question, a try waiting to be used, a next reading with a reason.
 - **Effort is respected.** When it is hard, say why hard helps. A miss is part of learning.
 - **Plan for week eight.** Novelty fades; growth in the skill is what stays fresh.
