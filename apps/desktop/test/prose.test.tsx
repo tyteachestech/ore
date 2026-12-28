@@ -42,6 +42,8 @@ test("a line of English that opens with an Arabic word runs left to right, and a
   const list = full("- الرَّحْمَن - Al Rahman or El Rahman instead of Ar-Raḥmān\n- مكتبة - shop\n- أهلا وسهلا");
   expect(list.match(/dir="\w+"/g)).toEqual(['dir="ltr"', 'dir="ltr"', 'dir="ltr"', 'dir="auto"']);
   expect(full("الشمس - the sun, a solar letter")).toStartWith('<p dir="ltr">');
+  // An Arabic list's item stays the list's way, however much English it holds.
+  expect(full("- الثقة + التصحيح = hypercorrection\n- أثر الاختبار يتفوق على إعادة القراءة")).not.toContain('dir="ltr"');
   expect(renderToStaticMarkup(<>{prose("الشمس - the sun, a solar letter")}</>)).toStartWith('<p dir="ltr">');
   expect(full("تطبيق Ore يقرأ الكتب والمقالات")).toStartWith('<p dir="auto">');
   expect(full("1. بيت\n2. مدرسة")).toStartWith('<ol dir="rtl">');

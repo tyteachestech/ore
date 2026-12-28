@@ -14,8 +14,8 @@ export function inlineMath(md: string): string {
       if (/^\s*(```|~~~)/.test(line)) fence = !fence;
       if (fence || !line.includes("$")) return line;
       // One alone on its line is shown on its own, which the reader reads by marks on lines of their own.
-      const own = /^\s{0,3}\$\$([^$]+)\$\$\s*$/.exec(line)?.[1];
-      if (own) return `$$\n${own.trim()}\n$$`;
+      const own = /^(\s{0,3})\$\$([^$]+)\$\$\s*$/.exec(line);
+      if (own) return ["$$", own[2]!.trim(), "$$"].map((l) => own[1] + l).join("\n");
       // Inline code keeps its dollars too (a shell path in backticks), and so does a web address (Substack's pictures):
       // only the text between them is read.
       return line

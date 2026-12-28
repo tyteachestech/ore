@@ -190,6 +190,12 @@ test("a skill made in the box and ↵ again at once: the add waits for the skill
     await act(async () => made({ ...skills[0]!, id: "teaching-english", name: "Teaching English" }));
     expect(names).toEqual(["Teaching English"]);
     expect(t.adds.map((a) => a.skills)).toEqual([["teaching-english"]]);
+    // Closed meanwhile, and the add failed: what is back in the box is in that skill too.
+    await t.press("Escape");
+    await t.end({ failure: "The site is down.", failed: t.adds[0]!.list });
+    await t.reopen();
+    await t.press("Enter");
+    expect(t.adds.at(-1)!.skills).toEqual(["teaching-english"]);
     await t.end({});
   } finally {
     await t.close();

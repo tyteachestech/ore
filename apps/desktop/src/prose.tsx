@@ -23,12 +23,12 @@ const opensRtl = new RegExp(`^[^\\p{L}]*${RTL}`, "u");
 const rtl = new RegExp(RTL, "gu");
 /** Each block takes its direction from its own first letter (`dir="auto"`), as a browser does with a page that
  *  says its own: Arabic and Hebrew read right to left, list numbers on the right, beside English ones (Codex sweep 4).
- *  A line that opens with an Arabic word but is mostly English ("الشمس - the sun, a solar letter"), or stands in a list
- *  that is (`list`), runs left to right as the English does. */
+ *  A line that opens with an Arabic word but is mostly English ("الشمس - the sun, a solar letter") runs left to right as
+ *  the English does; an item goes by its whole `list`. */
 const dirOf = (text: string, list?: string): "auto" | "ltr" => {
   if (!opensRtl.test(text)) return "auto";
   const share = (t: string) => t.match(rtl)!.length / t.match(/\p{L}/gu)!.length;
-  return share(text) <= 0.5 || (list && share(text) < 1 && share(list) <= 0.5) ? "ltr" : "auto";
+  return share(text) < 1 && share(list ?? text) <= 0.5 ? "ltr" : "auto";
 };
 const AUTO_DIR = new Set(["p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th"]);
 type HastNode = { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: HastNode[] };

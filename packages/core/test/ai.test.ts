@@ -1449,6 +1449,11 @@ describe("AI adapter", () => {
     const now = findItem(lib, id);
     expect([now.meta.planned, pendingPrequestions(now, listCards(lib)).map((p) => p.n)]).toEqual([[kept], [2]]);
     expect(listCards(lib).map((c) => c.question)).toEqual(["Why agents, in AI?", draft(kept).question]);
+    // One under a mistyped id was some highlight's: none it may be is planned.
+    const typo = enrichOut([], [preqDraft(2, "Why workflows, in AI?"), draft("01NOPE")]);
+    fakeClaude([typo, typo]);
+    await enrichItem(lib, id);
+    expect(findItem(lib, id).meta.planned).toEqual([kept]);
   });
 
   test("a prequestion's draft before the item is done is never saved, and the prequestions are", async () => {

@@ -289,9 +289,10 @@ function splitMargins(items: Item[], body: number): { items: Item[]; notes: stri
 }
 
 const SUPER: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "−": "⁻", "-": "⁻", "+": "⁺" };
-/** TeX's older fonts draw an accent on its own, before its letter ("Magn´e", "Rodr´ıguez"), a cedilla after it. */
+/** TeX's older fonts draw an accent on its own, before its letter ("Magn´e", "Rodr´ıguez"), a cedilla after it. Code
+ *  keeps its own ("weight~age"). */
 const ACCENTS: Record<string, string> = { "´": "\u0301", "`": "\u0300", "ˆ": "\u0302", "˜": "\u0303", "¨": "\u0308", "ˇ": "\u030c", "˘": "\u0306", "¯": "\u0304", "˚": "\u030a", "˝": "\u030b", "¸": "\u0327" };
-const accented = (t: string) => t.replace(/(?<=\p{L})´(?=(?:s|m|ll|re)(?!\p{L}))|(?:(?<=\p{L}[\uE000-\uE003]*)|(?<!\S)(?=.\p{Lu}\p{Ll}))([´`ˆ˜¨ˇ˘¯˚˝])([\uE000-\uE003]*)([A-Za-zı])|([cCsStT])(¸)/gu, (all, before?: string, marks = "", on?: string, under?: string, after?: string) => {
+const accented = (t: string) => t.replace(/\uE004[^\uE005]*\uE005|(?<=\p{L})´(?=(?:s|m|ll|re)(?!\p{L}))|(?:(?<=\p{L}[\uE000-\uE003]*)|(?<!\S)(?=.\p{Lu}\p{Ll}))([´`ˆ˜¨ˇ˘¯˚˝])([\uE000-\uE003]*)([A-Za-zı])|([cCsStT])(¸)/gu, (all, before?: string, marks = "", on?: string, under?: string, after?: string) => {
   const one = ((on ?? under ?? "").replace("ı", "i") + (ACCENTS[before ?? after ?? ""] ?? "")).normalize("NFC");
   return one.length === 1 ? marks + one : all;
 });
@@ -430,7 +431,7 @@ function cellRows(lines: Line[]): Line[] {
   for (let i = 0, end; i < rows.length; i = end) {
     for (end = i + 1; end < rows.length && under(rows[end - 1], rows[end]!); end++);
     const table = rows.slice(i, end);
-    if (table.length < 3 || table[0]!.length < 2 || table.flat().some((l) => l.code || !/[\p{L}\p{N}]/u.test(plain(l.text)) || plain(l.text).length > 24)) continue;
+    if (table.length < 3 || table[0]!.length < 2 || table.flat().some((l) => l.code || !/[\p{L}\p{N}]/u.test(plain(l.text)) || plain(l.text).length > 24 || BULLET.test(plain(l.text)) || NUMBER.test(plain(l.text)))) continue;
     const at = Math.min(...table.flat().map((l) => out.indexOf(l)));
     const joined = table.map((r) => ({ ...r[0]!, text: r.map((l) => l.text).join(" "), end: r.at(-1)!.end, spaced: true }));
     out.splice(at, 0, ...joined);
@@ -1496,7 +1497,8 @@ function glosses(items: Item[], blocks: string[]): Item[] {
     const pairs = [];
     let end = k;
     for (let p = pair(k); p && (!pairs.length || (Math.abs(p.top.y - pairs[0]!.top.y) < 1 && p.top.x > pairs.at(-1)!.top.x)); p = pair(end)) pairs.push(p), (end = p.gloss.end);
-    if (pairs.length < 2) {
+    // Authors side by side, each over where they work, are no sentence.
+    if (pairs.length < 2 || pairs.every((p) => /^\p{Lu}\S*(?: \p{Lu}\S*)+$/u.test(p.top.text))) {
       k++;
       continue;
     }
@@ -1698,7 +1700,8 @@ function markChapters(paras: Para[][], outline: { title: string; page: number; d
     const page = paras[on]!;
     // A bookmark with broken words ("5.4 lan]EskaleutEskaleut") is the heading with its number.
     const section = sections && at < 0 ? full.match(/^\d+(?:\.\d+)+ /)?.[0] : undefined;
-    if (section) at = find(on, (got) => got.startsWith(section));
+    // A paragraph that only opens with the number is no heading.
+    if (section) at = find(on, (got) => got.startsWith(section) && got.length <= 100 && !/[.!?] \S/.test(got.slice(section.length)));
     const line = at >= 0 ? page[at]!.text : null;
     // A section is marked only on its own line: the page shows it, the outline only names it.
     if (sections && line === null) return;

@@ -489,7 +489,10 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       if (questions.some((p, i) => p !== meta.prequestions![i])) meta = { ...meta, prequestions: questions };
     }
     if (notes !== null && !lost.some((d) => d.from_notes)) meta = { ...meta, notes_drafted: sha256(notes) };
-    if (plain.length) meta = { ...meta, planned: [...new Set([...(meta.planned ?? []), ...plain.filter((a) => liveHighlights.has(a.id) && !lost.some((d) => d.annotation === a.id || d.also.includes(a.id))).map((a) => a.id)])] };
+    const names = (drafts: Draft[], id: string) => drafts.some((d) => d.annotation === id || d.also.includes(id));
+    // A draft left out under an id that is none of his was for some highlight: only those with a draft of their own are planned.
+    const astray = lost.some((d) => d.annotation && !pendingIds.has(d.annotation));
+    if (plain.length) meta = { ...meta, planned: [...new Set([...(meta.planned ?? []), ...plain.filter((a) => liveHighlights.has(a.id) && !names(lost, a.id) && (!astray || names(data.drafts, a.id))).map((a) => a.id)])] };
     if (meta !== fresh.meta) {
       meta = parseItemMeta(meta);
       saveAutomaticUpdate(lib, fresh, stringifyFrontmatter(meta, fresh.body));

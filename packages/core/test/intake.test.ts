@@ -685,6 +685,8 @@ describe("import coverage: web pages", () => {
     const item = await addText(await tempLibrary(), "Why divide by n-1\n\nThe sum is smallest at the mean:\n\n$$\\sum_{i=1}^{n}(x_i-a)^2$$\n\nwhere $$a$$ is any point, for $5 of coffee and $3 of cake.\n\n```\n$$code$$\n```\n");
     expect(item.body).toContain("\n\n$$\n\\sum_{i=1}^{n}(x_i-a)^2\n$$\n\nwhere $$a$$ is any point, for $5 of coffee and $3 of cake.");
     expect(item.body).toContain("```\n$$code$$\n```");
+    // In a list's item it keeps the item's indent.
+    expect(inlineMath("- The sum:\n\n  $$x^2$$\n\n  is least.")).toBe("- The sum:\n\n  $$\n  x^2\n  $$\n\n  is least.");
   });
 
   test("formulas come in as the reader's KaTeX can draw them: a number sign, LaTeX boxes and leftovers, words in MathML", async () => {
@@ -2769,6 +2771,10 @@ describe("import coverage: files", () => {
     writeFileSync(path, `Finnish, from Aino's lessons\n\n1. Order\nAino  kirja-n   lu-ki.\nAino  book-ACC  read-PST\n'Aino read the book.'\nThe verb is last here.  It need not be.\nIt can move.  Ask her.\n\n-  first a word\n-  then an ending\n`);
     const { body } = await addSource(lib, path);
     expect(body).toContain("1. Order\n```\nAino  kirja-n   lu-ki.\nAino  book-ACC  read-PST\n```\n'Aino read the book.'  \nThe verb is last here.  It need not be.\nIt can move.  Ask her.\n\n-  first a word\n-  then an ending");
+    // Blanks typed by a slip line up with nothing.
+    const slips = join(mkdtempSync(join(tmpdir(), "ore-notes-")), "slips.txt");
+    writeFileSync(slips, `Slips\n\nThe keeper counts  the boats at dusk.\nShe writes the number on the  board.\n`);
+    expect((await addSource(lib, slips)).body).not.toContain("```");
   });
 
   test("Word: a footnote's mark is its note's, a comment's says it is one and who wrote it, and struck-out words and a gloss's small capitals stay so", async () => {
@@ -3456,6 +3462,9 @@ describe("import coverage: files", () => {
     expect(body).toContain("Magné Berg, Jörg Lund and");
     expect(body).toContain("François");
     expect(body).toContain("crew´s old");
+    // A program's own "~" is no letter's accent.
+    const code = (await pdfToDoc(drawn([[...dusk(6), [10, "Fit it with", { down: 24 }], [10, "weight\u0098age", { font: "Courier", down: 0, x: 130 }], [10, DUSK, { down: 24 }], ...dusk(5)]]))).body;
+    expect(code).toMatch(/weight[˜~]age/);
   });
 
   test("PDF: a chart's axis is part of a figure, not a list of numbers in the text", async () => {
@@ -3475,6 +3484,9 @@ describe("import coverage: files", () => {
     const pairs = (x: number, word: string, gloss: string, first = false): Drawn[] => [[10, word, { down: first ? 24 : -12, x }], [10, gloss, { down: 12, x }]];
     const { body } = await pdfToDoc(drawn([[...dusk(4), ...pairs(90, "nanuq", "bear", true), ...pairs(150, "taku-vaa", "see-3SG"), ...pairs(230, "umiaq", "boat"), [10, DUSK, { down: 24 }], ...dusk(4)]]));
     expect(body).toContain("```\nnanuq  taku-vaa  umiaq\nbear   see-3SG   boat\n```");
+    // Two authors side by side, each over where they work, are no such sentence.
+    const authors = (await pdfToDoc(drawn([[...dusk(1), ...pairs(90, "Ada Marsh", "Dusk College", true), ...pairs(250, "Bo Lund", "Harbour School"), [10, DUSK, { down: 24 }], ...dusk(6)]]))).body;
+    expect(authors).not.toContain("```");
   });
 
   test("PDF: a section whose bookmark is garbled is found by its number and keeps the page's own title", async () => {
@@ -3482,6 +3494,9 @@ describe("import coverage: files", () => {
     const garbled = strFromU8(new Uint8Array(readFileSync(file("nested-outline.pdf"))), true).replace("(2.1 Data)", "(2.1 a]Da)");
     const { body } = await pdfToDoc(strToU8(garbled, true));
     expect(body).toContain("\n### 2.1 Data\n");
+    // A paragraph that opens with the number is no heading.
+    const opens = strToU8(garbled.replace("(2.1 Data)", "(2.1 Data. The keeper counts the boats at dusk and writes the number on the board by the door.)"), true);
+    expect((await pdfToDoc(opens)).body).not.toMatch(/^#+ 2\.1 Data\. The/m);
   });
 
   /** The same pages, set wide: slides. */
@@ -3517,6 +3532,9 @@ describe("import coverage: files", () => {
     expect(body).toMatch(/^sincere -ity\s+cruel -ty\s+sane -ness$/m);
     expect(body).toMatch(/^unhappiness\s*\n+rewritable\s*\n+boathouse\s*\n+lamplighter$/m);
     expect(body).toContain("at dusk and writes the number");
+    // Two lists side by side are two lists.
+    const lists = (await pdfToDoc(slides([[[38, "For and Against", { down: 0 }], ...column(["1. cheap", "2. quick", "3. calm"], 100, 90), ...column(["1. dear", "2. slow", "3. loud"], 400, -68)], [[38, "Next", { down: 0 }], [24, "The keeper counts the boats", { down: 90 }]]]))).body;
+    expect(lists).not.toContain("cheap 1. dear");
   });
 
   test("PDF: slides printed two to a page keep every title, lose the foot of each, and are by the one named on the first", async () => {
@@ -4345,6 +4363,13 @@ describe("import coverage: awkward files", () => {
     const [curve] = images(item.body);
     expect(curve?.path).toMatch(/^assets\/[0-9a-f]{16}\.png$/);
     expect(readFileSync(join(item.dir, curve!.path))).toEqual(png);
+    // A paste saved before its first line became its heading is the same paste.
+    const lib = await tempLibrary();
+    const paste = "Spacing\n\nForgetting makes the next recall harder.\n\n![curve](https://images.example.org/curve.png)\n";
+    const now = await addText(lib, paste);
+    const old = await createItem(lib, { type: "markdown", title: "Spacing", body: now.body.replace(/^# /, "") });
+    rmSync(now.dir, { recursive: true });
+    expect((await addText(lib, paste)).meta.id).toBe(old.meta.id);
   });
 
   test("Finder's own files are refused, not saved as a source", async () => {
@@ -8436,6 +8461,8 @@ describe("shapes the live check found", () => {
     expect((await addSource(await tempLibrary(), link)).meta).toMatchObject({ type: "pdf", url: link, title: "Geese and grass", author: "Ada Marsh" });
     serve({ [link]: { body: html, type: HTML } });
     await expect(addSource(await tempLibrary(), link)).rejects.toThrow(`only part of the text, and Ore couldn’t fetch the rest. Open ${pdf} in your browser and save it, then add that file.`);
+    // Where the paper has a page of its own, that is read first.
+    for (const name of ["full_html", "fulltext_html"]) expect(abstractOf(html.replace("<meta ", `<meta name="citation_${name}_url" content="/w8/full"><meta `), link)).toMatchObject({ full: `${link}/full`, pdf });
     // One that says it is the whole text itself is the text, however short.
     expect(abstractOf(html.replace("<meta ", `<meta name="citation_full_html_url" content="${link}"><meta `), link)).toBeUndefined();
   });
@@ -8490,6 +8517,8 @@ describe("shapes the live check found", () => {
     const player = "https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F53&visual=true";
     for (const url of [track, player]) expect(VIDEO_SITE.test(url)).toBe(true);
     for (const url of ["https://soundcloud.com/lingo", "https://soundcloud.com/lingo/sets/all", "https://soundcloud.com/discover/new"]) expect(VIDEO_SITE.test(url)).toBe(false);
+    for (const url of ["https://soundcloud.com/lingo/likes-and-loves", "https://soundcloud.com/you-me/first"]) expect(VIDEO_SITE.test(url)).toBe(true);
+    for (const url of ["https://soundcloud.com/pages/contact", "https://soundcloud.com/stations/track"]) expect(VIDEO_SITE.test(url)).toBe(false);
     const { markdown } = await htmlToDoc(page("Soft C", `<main><article><h1>Soft C</h1><iframe src="${player}"></iframe>${prose("letters")}</article></main>`), "https://lingo.example/post/26");
     expect(markdown).toContain(`*A recording was here, which isn’t in this text. To read its words, add its own link: [the recording on SoundCloud](${player}).*`);
   });

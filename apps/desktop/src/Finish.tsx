@@ -10,7 +10,7 @@ import { spoken } from "./math-md";
 import { Hint } from "./Hint";
 import { is } from "./keys";
 import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Prequestion, type Skill } from "./ore";
-import { stampBefore } from "./transcript";
+import { stampBefore, VIDEO_END } from "./transcript";
 import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
 import { Spinner, OVER_MS, useLate, Working } from "./Working";
 
@@ -832,9 +832,10 @@ function Missed({ items }: { items?: string[] }) {
   );
 }
 
-/** Where a text he stopped partway through got to: the last heading before that point (not the title, nor one over its first words). */
+/** Where a text he stopped partway through got to: the last heading before that point (not the title, one over its first
+ *  words, or a chapter of the video above the text). */
 function headingBefore(body: string, at: number, title: string): string | undefined {
-  const words = /^(?!\s*$|#|<!--).+$/m.exec(body)?.index ?? 0;
+  const words = Math.max(/^(?!\s*$|#|<!--).+$/m.exec(body)?.index ?? 0, body.lastIndexOf(VIDEO_END, at));
   const all = [...body.slice(words, at).matchAll(/^#{1,4}[ \t]+.+$/gm)].map((m) => passageText(m[0])).filter((h) => h !== title.trim());
   const h = all[all.length - 1];
   return h ? `where you stopped in “${h}”` : undefined;

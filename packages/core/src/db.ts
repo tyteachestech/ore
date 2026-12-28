@@ -204,6 +204,7 @@ const LONG_ROW = 100_000;
  *  snippet(fts, -1, '[', ']', '…', 12) gives them. A term ending in + or # ("c++") is that whole word, as the search
  *  keeps it; accents and case don't count, as FTS5's unicode61 has them. */
 export function snippetIn(body: string, terms: string[]): string {
+  terms = [...terms].sort((a, b) => b.length - a.length); // "theory" is the longer one's, not "the"'s
   const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const W = "[\\p{L}\\p{M}\\p{N}_]";
   const spelt = (t: string) => esc(fold(t)).replace(/[-\u2010\u2011]/g, "[^\\p{L}\\p{N}_]+");

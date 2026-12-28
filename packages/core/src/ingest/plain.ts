@@ -152,8 +152,11 @@ function columns(block: string, text: (words: string) => string): string {
     if (runs.at(-1)?.set === set) runs.at(-1)!.lines.push(line);
     else runs.push({ lines: [line], set });
   }
-  if (!runs.some((r) => r.set && r.lines.length > 1)) return text(block);
-  return runs.map((r) => (r.set && r.lines.length > 1 ? "```\n" + r.lines.join("\n") + "\n```" : text(r.lines.join("\n")))).join("\n");
+  // Two lines whose gaps end at the same place: a slip's two blanks line up with nothing.
+  const starts = (line: string) => [...line.matchAll(/(?<=\S)(?:\t+| {2,})(?=\S)/g)].map((m) => (m[0].startsWith("\t") ? -1 : m.index + m[0].length));
+  for (const r of runs) r.set &&= r.lines.some((l, i) => i > 0 && starts(l).some((at) => starts(r.lines[i - 1]!).includes(at)));
+  if (!runs.some((r) => r.set)) return text(block);
+  return runs.map((r) => (r.set ? "```\n" + r.lines.join("\n") + "\n```" : text(r.lines.join("\n")))).join("\n");
 }
 
 /**

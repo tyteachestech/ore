@@ -217,6 +217,9 @@ test("a heading over the source's first words is never the place he read to", as
   const titled = `# Lecture 1\n\n## Abstract\n\n${more}\n\n## Greedy algorithms\n\n${more}`;
   expect(await said("finish-titled", titled.indexOf("## Greedy") - 40, titled)).toBe("Everything, in your own words.");
   expect(await said("finish-second-heading", body.indexOf("## Greedy") + 40)).toBe("Everything up to where you stopped in “Greedy algorithms”, in your own words.");
+  // A chapter of the page's video isn't over the text below it.
+  const video = `${more}\n\n## Dams\n\n${more}\n\n<!-- end of video transcript -->\n\n`;
+  expect(await said("finish-under-video", video.length + 200, `${video}${more}\n\n## Beavers\n\n${more}`)).toBe("Everything, in your own words.");
 });
 
 test("a finish partway, before its questions are made, saves where he stopped for them", async () => {
