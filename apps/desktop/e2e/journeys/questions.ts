@@ -559,8 +559,11 @@ journey("adding a research result again can be undone and retried from the quest
   const path = `${FIXTURES}/obsidian-note.md`;
   const made = await ore("add", path, "--no-enrich", "--skill=ai") as { id: string; title: string };
   await ore("archive", made.id);
+  let found = () => {};
+  const searched = new Promise<void>((go) => (found = go));
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "research") return route.fallback();
+    await searched;
     await route.fulfill({ json: { sources: [{ title: made.title, url: path, site: "Notes", type: "article", why: "An example" }] } });
   });
   try {
@@ -569,6 +572,10 @@ journey("adding a research result again can be undone and retried from the quest
     // In the skill page's side column a question's actions are in its menu (D437).
     await question.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Begin research" }).click();
+    // It lay over the question's words while it ran (month 5, historian M17).
+    const [waits, words] = await Promise.all([page.locator(".skill-col .question").first().getByText("Finding sources…").boundingBox(), question.boundingBox()]);
+    if (waits!.y < words!.y + words!.height) throw new Error("“Finding sources…” lies over the question");
+    found();
     const result = page.locator(".found");
     await result.getByRole("button", { name: "Add", exact: true }).click();
     await result.getByRole("button", { name: "Added", exact: true }).waitFor();

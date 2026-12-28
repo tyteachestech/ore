@@ -33,6 +33,7 @@ test("a part's lines leave out the toggle and callout markup the editor writes, 
     "![](images/curve.png)",
     "",
     "![The forgetting curve](images/curve2.png)",
+    "![Diagram](diagrams/map.excalidraw)", // the name Ore gives every drawing, not a line of his (month 5, historian M18)
     "",
   ].join("\n");
   expect(noteParts(note)[0]!.lines).toEqual([

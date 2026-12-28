@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { snapEdge, type Side } from "./snap";
 import { edgeTurn, type Band, type EdgeTurn } from "./edge-turn";
-import { inTalk, talkBox } from "./Marks";
+import { inBox, ownBox } from "./Marks";
 import { PHONE, type Intent } from "./ore";
 
 // The open highlight's two edges, to drag (Kindle, Apple Books on iPhone): a stem the height of the line
@@ -25,7 +25,7 @@ function spotsOf(range: Range, box: DOMRect): Record<Side, Spot> | null {
   const a = rects[0];
   const b = rects.at(-1);
   if (!a || !b) return null;
-  const at = (r: DOMRect, x: number): Spot => ({ left: x - box.left, top: r.top - box.top, height: r.height, visibility: inTalk(r, range) ? undefined : "hidden" });
+  const at = (r: DOMRect, x: number): Spot => ({ left: x - box.left, top: r.top - box.top, height: r.height, visibility: inBox(r, range) ? undefined : "hidden" });
   return { start: at(a, a.left), end: at(b, b.right) };
 }
 
@@ -53,9 +53,9 @@ export function Grab(p: {
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(box);
-    const talk = talkBox(p.range);
-    talk?.addEventListener("scroll", measure, { passive: true });
-    return () => (ro.disconnect(), talk?.removeEventListener("scroll", measure));
+    const own = ownBox(p.range);
+    own?.addEventListener("scroll", measure, { passive: true });
+    return () => (ro.disconnect(), own?.removeEventListener("scroll", measure));
   }, [p.range]);
 
   useEffect(() => () => drag.current?.turn?.stop(), []);

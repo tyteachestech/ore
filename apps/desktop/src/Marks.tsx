@@ -10,13 +10,15 @@ import type { Intent } from "./ore";
 
 export type Mark = { key: string; kinds?: Intent[]; kind: Intent | "evidence"; range: Range; open: () => void };
 
-/** Where a line of a lesson's transcript can show: the box the transcript scrolls in. None in any other text. */
-export const talkBox = (at: Range) => at.startContainer.parentElement?.closest(".vc-transcript") ?? null;
-/** Whether a line, by its middle, is in sight in its transcript's box; in any other text, always. */
-export const inTalk = (line: { top: number; height: number }, at: Range) => {
-  const box = talkBox(at)?.getBoundingClientRect();
-  const mid = line.top + line.height / 2;
-  return !box || (mid >= box.top && mid <= box.bottom);
+/** The box of its own a line scrolls in: a lesson's transcript, or a table (D305). None in any other text. */
+export const ownBox = (at: Range) => at.startContainer.parentElement?.closest(".vc-transcript, .doc table") ?? null;
+/** Whether a line, by its middle, is in sight in its own box, clear of a table's header row; in any other text, always. */
+export const inBox = (line: { top: number; height: number }, at: Range) => {
+  const el = ownBox(at);
+  if (!el) return true;
+  const box = el.getBoundingClientRect(), mid = line.top + line.height / 2;
+  const head = at.startContainer.parentElement!.closest("thead") ? 0 : (el.querySelector("thead")?.offsetHeight ?? 0);
+  return mid >= box.top + head && mid <= box.bottom;
 };
 
 const STEP = 20; // icons that start on the same line sit side by side, leftwards, one 20px button apart (F21)
@@ -40,8 +42,8 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
       for (const m of marks) {
         const r = m.range.getClientRects()[0];
         if (!r || !r.height) continue;
-        // In a video's transcript, which scrolls in its own box: a mark shows only while its line does.
-        if (!inTalk(r, m.range)) continue;
+        // In a box that scrolls by itself a mark shows only while its line does.
+        if (!inBox(r, m.range)) continue;
         const top = r.top - b.top + r.height / 2;
         const row = rows.filter((t) => Math.abs(t - top) < 4).length;
         // Show the other marks where the margin has room. A single button still
@@ -59,12 +61,11 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
     // A slice of a long text laid out or parked (slabs.ts) moves no box, but its marks now have a place, or none.
     const again = () => (frame ||= requestAnimationFrame(measure));
     article.addEventListener("slabs", again);
-    // The transcript's own scroll, which doesn't bubble.
-    const inner = article.querySelector(".vc-transcript");
-    inner?.addEventListener("scroll", again, { passive: true });
+    // The scroll of a box inside the text (a transcript, a table), which doesn't bubble.
+    article.addEventListener("scroll", again, { passive: true, capture: true });
     return () => {
       article.removeEventListener("slabs", again);
-      inner?.removeEventListener("scroll", again);
+      article.removeEventListener("scroll", again, true);
       ro.disconnect();
       cancelAnimationFrame(frame);
     };

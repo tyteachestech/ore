@@ -214,11 +214,21 @@ function parts(b: Block, schema: Schema): { lead: Fragment; rest: PMNode[] } | n
   return null;
 }
 
+/** A heading with the blocks under it, to the next heading as high: what a toggle heading made of it folds (Notion). */
+function section(doc: PMNode, b: Block): Block {
+  const height = (n: PMNode) => (n.type.name === "heading" || n.type.name === "toggle" ? Number(n.attrs.level) || 9 : 9);
+  const { parent } = doc.resolve(b.from);
+  let to = b.to;
+  for (let i = doc.resolve(b.from).index() + 1; i < parent.childCount && height(parent.child(i)) > height(b.node); i++) to += parent.child(i).nodeSize;
+  return { ...b, to };
+}
+
 /** Turn into, on one block or on each selected one: lists made side by side join into one list. */
 export function turnInto(state: EditorState, b: Block, kind: Kind): Transaction | null {
   const us = units(state.doc, b);
   if (us.length === 1) {
-    const tr = turnOne(state, us[0]!, kind);
+    const one = us[0]!;
+    const tr = turnOne(state, /^th/.test(kind) && one.node.type.name === "heading" ? section(state.doc, one) : one, kind);
     if (tr) joinLists(tr, tr.mapping.map(b.from, -1), tr.mapping.map(b.to, 1));
     if (tr) keepWords(state, tr);
     if (!tr || !(state.selection instanceof BlockSelection)) return tr;
@@ -285,7 +295,7 @@ function turnOne(state: EditorState, b: Block, kind: Kind): Transaction | null {
   const p = parts(b, schema);
   if (!p) return null;
   const { lead } = p;
-  let rest = p.rest;
+  let rest = [...p.rest, ...state.doc.slice(b.from + b.node.nodeSize, b.to).content.content];
   const listKind = kind === "bullet" || kind === "number" || kind === "todo";
   // An item turned into a plain block hands its nested items on to the list after it.
   const handed: PMNode[] = [];

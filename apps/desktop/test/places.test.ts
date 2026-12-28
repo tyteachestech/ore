@@ -159,3 +159,18 @@ test("a place refused as he typed is taken when he leaves, unless he has read on
     expect(get("place")).toBe(readOn ? "7:0 on" : "5:0 w");
   }
 });
+
+test("where he scrolled a lecture's transcript in its own box to travels both ways, though the page itself never moved", async () => {
+  const page = at("1:0.5 video", 0.2);
+  put("moved", T(0));
+  standAt("a", 900, page.place);
+  keepSpot("a", { ...page, talk: "40:0 dark energy" });
+  await sendPlaces();
+  expect(sent.at(-1)).toEqual(expect.arrayContaining(["--talk", "40:0 dark energy"]));
+  const here = get("moved")!;
+  keepSpot("a", { ...page, talk: "40:0.02 dark energy" });
+  keepSpot("a", page); // the page saved again, the box as it was
+  expect([get("moved"), get("talk")]).toEqual([here, "40:0 dark energy"]);
+  takePlaces([{ id: "a", at: new Date(Date.now() + 60_000).toISOString(), pos: 0.4, place: page.place!, talk: "62:0 lambda" }]);
+  expect(get("talk")).toBe("62:0 lambda");
+});

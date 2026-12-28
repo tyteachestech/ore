@@ -31,6 +31,8 @@ test("a number in a table cell never breaks at its minus sign, and words in one 
 test("a dash typed as -- never breaks over a line's end, in a talk's text and in a long book's (month rehearsal, maker M12)", () => {
   const full = (md: string) => renderToStaticMarkup(<ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={[rehypeAutoDir]}>{md}</ReactMarkdown>);
   expect(full("such a talk-- way *too heavy--the* crime")).toBe('<p dir="auto">such a talk<span class="dash">--</span> way <em>too heavy<span class="dash">--</span>the</em> crime</p>');
+  // An arrow too: a line began "> 45" (month 5, historian M2).
+  expect(full("30 -> 9 --> 40, a well-known count")).toBe('<p dir="auto">30 <span class="dash">-&gt;</span> 9 <span class="dash">--&gt;</span> 40, a well-known count</p>');
   expect(full("run `a--b` now")).toBe('<p dir="auto">run <code>a--b</code> now</p>');
   expect(prose("such a talk-- way too heavy")).toBeNull();
 });

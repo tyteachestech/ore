@@ -71,7 +71,7 @@ export const rehypeMath = () => (tree: Hast, file: unknown) => {
     else n.children?.forEach((c) => !has(c, "katex-display") && settle(c));
     for (let i = 0; i < (n.children?.length ?? 0); i++) {
       const [before, math, after] = [n.children![i - 1], n.children![i]!, n.children![i + 1]];
-      if (!has(math, "katex")) continue;
+      if (!has(math, "katex") && math.tagName !== "img") continue; // some publishers send a small formula as a picture
       const open = (before?.type === "text" && OPENING.exec(before.value!)?.[0]) || "";
       const end = (after?.type === "text" && TOUCHING.exec(after.value!)?.[0]) || "";
       if (!open && !end) continue;

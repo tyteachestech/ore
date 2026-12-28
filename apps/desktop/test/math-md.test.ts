@@ -61,6 +61,8 @@ test("a formula keeps the punctuation that touches it, breaks where it can, and 
   // And the bracket or quote that opens right before it, which stood alone at a line's end.
   const held = (md: string) => [...doc(md).querySelectorAll(".math-end")].map((e) => [...e.childNodes].map((c) => (c.nodeType === 3 ? c.textContent : "x")).join(""));
   expect(held("a multiplier ($$e^{rt}$$). So [“$$x$$”] and f($$y$$ + 1) and $$a$$($$b$$)")).toEqual(["(x).", "[“x”]", "(x", "(x)"]);
+  // So does one that came as a picture (PLOS writes a negative z so): the line after it began ", p = 0.9569" (month 5, ecologist M1).
+  expect(ends("at *z* = ![](z.png), *p* = 0.9569, and ![](a.png) alone")).toEqual([","]);
   // In braces it is drawn as without them, so it breaks at each + and =; two groups side by side stay two.
   const bases = (md: string) => doc(`So ${md} is`).querySelectorAll(".katex-base").length;
   expect(bases("$${u=1+x+y}$$")).toBe(4);
