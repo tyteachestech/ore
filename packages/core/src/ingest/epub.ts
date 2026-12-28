@@ -133,6 +133,16 @@ function linkedNote(a: Element, target: Element, from: string, at: string, find:
   return note;
 }
 
+/** A note no link leads back from, in a box named so whose label says its mark's number (Project Gutenberg's Language:
+ *  `<div class="footnote"><a id="fn-58">Footnote 58:</a> …`). */
+function labelledNote(a: Element, target: Element): Element | undefined {
+  const box = target.closest('div[class~="footnote"], aside[class~="footnote"]');
+  const n = target.textContent!.trim().match(/^(?:Footnote )?\[?(\d+)\]?[:.]?$/i)?.[1];
+  if (!box || !n || target.tagName !== "A" || a.textContent!.trim().replace(/^\[|\]$/g, "") !== n) return undefined;
+  target.setAttribute(BACK, "");
+  return box;
+}
+
 /** Joins again the words a book's floated quote splits, set mid-word in the paragraph it stands beside (F2309:
  *  "“BusinBusiness 101 is surprisingess 101”"). The quote goes when the chapter says it anyway, else after the paragraph. */
 function floatedQuotes(document: Document) {
@@ -769,7 +779,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     };
     const note = (a: Element) => {
       const to = find(a.getAttribute("href")!, path);
-      return to && (NOTE.test(kind(to.target)) ? to.target : linkedNote(a, to.target, path, to.at, find));
+      return to && (NOTE.test(kind(to.target)) ? to.target : (linkedNote(a, to.target, path, to.at, find) ?? labelledNote(a, to.target)));
     };
     // The page's own kind, from its body and the blocks that hold it: a heading marked "title" names the heading, not the page.
     const types = Array.from(page.querySelectorAll(":is(body, section, article, div, nav, aside)[epub\\:type], :is(body, section, article, div, nav, aside)[role]")).flatMap((e) => kind(e).replace(/\bdoc-/g, "").split(/\s+/).filter(Boolean));

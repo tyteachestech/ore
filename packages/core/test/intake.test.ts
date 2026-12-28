@@ -5183,6 +5183,18 @@ FOOD           | A  | B<br/>\n\n_______________|____|___<br/>\n\n<i>Leaves:     
 
   test("EPUB: chapters named in Japanese whose zip does not say its names are UTF-8 are found (F1360)", async () => {
     const item = await addSource(await tempLibrary(), file("unflagged-names.epub"));
+
+  test("EPUB: a note nothing leads back from, in a box labelled with its mark's number, is a note", () => {
+    // Project Gutenberg's Language (Sapir): 206 notes at the end of the book, 149 of their marks plain "[58]".
+    const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
+    const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
+    const note = (n: number, text: string) => `<div class="footnote"><a id="fn-${n}"><span class="fn-label">Footnote ${n}:</span></a> ${text}</div>`;
+    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March<span class="fn-marker"><a href="#fn-58">[58]</a></span> each year.</p>${note(58, "Or in a dry February.")}${note(59, "With a flat spade.")}<p>`));
+    const { body } = epubToDoc(zipSync(files));
+    const n = /cut in March\[\^(\d+)\] each year\./.exec(body)?.[1];
+    expect(body).toContain(`[^${n}]: Or in a dry February.\n`);
+    expect(body).toContain("Footnote 59: With a flat spade.");
+  });
     expect(item.meta.title).toBe("川の本");
     expect(item.body).toContain("川は春になるとあふれる。町は丘の上へ移った。");
     expect(item.body).toContain("泉は四月にあらわれる。");
