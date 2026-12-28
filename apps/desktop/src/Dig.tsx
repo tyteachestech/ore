@@ -274,7 +274,7 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
                         {v.ideas.map((i) => (
                           <Hint key={i.id} text={<>{STATE[i.state!]}: “<Formulas text={passageText(i.text, true)} />”</>}>
                             <button className="dig-idea" data-state={i.state} aria-label={`${STATE[i.state!]}: ${spokenPassage(i.text)}`} onClick={() => (close(), (result = { skill: skill.id, dig: dig! }), onPassage({ item: i.item, id: i.id }))}>
-                              <Stone size={16} uses={i.state === "own" ? 2 : 0} waiting={i.state === "missed"} />
+                              <Stone size={16} uses={i.state === "own" ? 2 : i.state === "nudge" ? 1 : 0} waiting={i.state === "missed"} />
                             </button>
                           </Hint>
                         ))}

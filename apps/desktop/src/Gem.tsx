@@ -24,16 +24,15 @@ const clamp = (n: number) => Math.max(0, Math.min(1, n));
 /** How far each state is cut: 0 a pebble, 1 a gem. */
 const FORM: Record<GemKind, number> = { rough: 0, ready: 0.55, cut: 1, dull: 1, empty: 1 };
 
-/** The facets of a stone `cut` that far, under a light standing at `lx` (-0.5: up and to the left), each `hue`% its own colour. */
-export function facets(cut: number, lx = -0.5, hue: number | ((facet: number) => number) = mix(62, 100, cut)) {
+/** The facets of a stone `cut` that far, under a light standing at `lx` (-0.5: up and to the left), `hue`% its own colour. */
+export function facets(cut: number, lx = -0.5, hue = mix(62, 100, cut)) {
   const at = (i: number): P => [+mix(ROUGH[i]![0], CUT[i]![0], cut).toFixed(2), +mix(ROUGH[i]![1], CUT[i]![1], cut).toFixed(2)];
   const len = Math.hypot(lx, -0.6, 0.75);
   return FACETS.map(([a, b, c, nx, ny, nz], i) => {
     let lit = (nx * lx + ny * -0.6 + nz * 0.75) / len;
     if (i > 4) lit = 0.12 + lit * 0.85;
     lit = mix(0.36 + lit * 0.2, lit, cut);
-    const own = typeof hue === "number" ? hue : hue(i);
-    const base = own < 100 ? `color-mix(in srgb, ${C} ${Math.round(own)}%, #85858c)` : C;
+    const base = hue < 100 ? `color-mix(in srgb, ${C} ${Math.round(hue)}%, #85858c)` : C;
     const tone = lit < 0.45 ? `color-mix(in srgb, ${base} ${Math.round(mix(52, 100, clamp(lit / 0.45)))}%, #000)` : `color-mix(in srgb, #fff ${Math.round(((lit - 0.45) / 0.55) ** 1.5 * 72)}%, ${base})`;
     return <path key={i} d={`M${at(a)}L${at(b)}L${at(c)}Z`} fill={tone} stroke={tone} />;
   });

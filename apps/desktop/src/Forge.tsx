@@ -51,14 +51,17 @@ export function Stone({ uses = 0, waiting = false, size = 14 }: { uses?: number;
     if (uses > was) setHit((h) => ({ hits: h.hits + 1, from: filled(was) }));
     before.current = uses;
   }, [uses]);
+  const on = filled(uses), faces = facets(0, undefined, 100);
   return (
     <svg className="stone" data-waiting={waiting || undefined} width={size * 1.2} height={size} viewBox="2.4 4 19 15.8" aria-hidden="true">
       <g key={hits} className={hits ? "struck" : undefined} strokeLinejoin="round" strokeWidth={0.5}>
-        {facets(0, undefined, waiting ? 0 : 100).map((f, i) => {
-          const at = ACROSS.indexOf(i);
-          const on = at < filled(uses);
-          return waiting ? f : cloneElement(f, { className: !on ? "unlit" : hits && at >= from ? "lit" : undefined, style: { "--at": at - from } });
-        })}
+        {waiting ? facets(0, undefined, 0) : (
+          <>
+            {/* One layer, so the seams between them don't show through. */}
+            <g className="unlit">{faces.filter((_, i) => ACROSS.indexOf(i) >= on)}</g>
+            {faces.map((f, i) => ACROSS.indexOf(i) < on && cloneElement(f, hits && ACROSS.indexOf(i) >= from ? { className: "lit", style: { "--at": ACROSS.indexOf(i) - from } } : {}))}
+          </>
+        )}
       </g>
       {hits > 0 && SPARKS.map(([dx, dy], i) => <circle key={`${hits}-${i}`} className="spark" fill="currentColor" cx={12} cy={11.8} r={0.8} style={{ "--dx": `${dx}px`, "--dy": `${dy}px` } as CSSProperties} />)}
     </svg>

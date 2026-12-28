@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Stone } from "../src/Forge";
 import { askShare, QuestionMark } from "../src/skill/Marks";
 
-const unlit = (uses: number, waiting = false) => renderToStaticMarkup(<Stone uses={uses} waiting={waiting} />).split('class="unlit"').length - 1;
+const unlit = (uses: number, waiting = false) => (/<g class="unlit">(.*?)<\/g>/.exec(renderToStaticMarkup(<Stone uses={uses} waiting={waiting} />))?.[1] ?? "").split("<path").length - 1;
 
 test("a try's stone is lit half by the first use and whole by the second", () => {
   expect([0, 1, 2, 5].map((n) => unlit(n))).toEqual([8, 4, 0, 0]);

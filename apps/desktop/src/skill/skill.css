@@ -52,6 +52,8 @@
 .desk-cell.read { padding: 10px; gap: 14px; }
 .desk-cell:hover { background: var(--bg-hover); }
 .desk-cell > svg { flex: none; margin-top: 2px; }
+/* None yet: the icon stands where the mark will. */
+.desk-cell[data-kind] > svg { width: 28px; height: 28px; margin: 0; }
 .skill-page [data-kind="try"] > svg { color: var(--apply-solid); }
 :is(.desk, .pocket, .phone-skill-sheet) [data-kind="question"] > svg { color: var(--question-solid); }
 .desk-cell .words { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -307,7 +309,6 @@ button:hover > .desk-pic .thumb { filter: none; }
 .pocket .desk-cell:active { background: var(--bg-hover); }
 .pocket .desk-cell.read { padding: 12px 14px; gap: 12px; }
 .pocket .desk-cell .desk-pic { width: 88px; }
-.pocket .desk-cell > svg { margin: 0; width: 28px; }
 .pocket .desk-cell .t { font-size: 16px; line-height: 21px; }
 .pocket .desk-cell .s { font-size: 14px; line-height: 19px; -webkit-line-clamp: 1; }
 
