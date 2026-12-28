@@ -44,7 +44,7 @@ export const ABBREV = /(?:^|[\s(\[“"'])(?:\p{Lu}|(?:\p{L}\.)+\p{L}|Mr|Mrs|Ms|M
  *  one. One goes on after an abbreviation, and before a lowercase word. A full-width stop needs no space after it, but
  *  one inside a quote does: 「行こう。」と彼は言った。 is one sentence. */
 const sentences = (l: string): string[] =>
-  l.split(/(?<=[.!?。！？][)\]"'”’」』）】*_]*)\s+(?!\p{Ll})|(?<=[。！？][）】*_]*)(?![\s。！？」』）】”’*_])/u).reduce<string[]>((out, s) => (ABBREV.test(out.at(-1) ?? "") ? [...out.slice(0, -1), `${out.at(-1)} ${s}`] : [...out, s]), []);
+  l.split(/(?<=[.!?][)\]"'”’*_]*)\s+(?!\p{Ll})|(?<=[。！？][」』）】”’*_]*)\s+|(?<=[。！？][）】*_]*)(?![\s。！？」』）】”’*_])/u).reduce<string[]>((out, s) => (ABBREV.test(out.at(-1) ?? "") ? [...out.slice(0, -1), `${out.at(-1)} ${s}`] : [...out, s]), []);
 
 /** A dig kept in the note (D325; "Goal try" before it). A recall itself, under a date, which is no cue for another. */
 export const DIG = /^(?:Goal try|Dig), (\d{4}-\d{2}-\d{2})$/;

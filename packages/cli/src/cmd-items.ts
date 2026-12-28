@@ -24,7 +24,7 @@ import {
   hasPageText,
   undoPageText,
   redoPageText,
-  enrichLogs, listCards, markEnrichSkipped, needsExercises, type Item, type Library,
+  allAsked, enrichLogs, listCards, markEnrichSkipped, needsExercises, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
   addCourse, type CourseAdded, courseLessons, isCourseUrl, isPlaylistUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
   readPlaces, savePlace, type Place,
@@ -183,6 +183,7 @@ const shownJson = async (lib: Library, item: Item, annotations: AnchoredAnnotati
   ...(item.meta.type !== "youtube" && !item.meta.video && { audio: audioOf(item, lib) ?? undefined }),
   ...(hasPageText(item) && { page_text: true }),
   ...(canReimport(item) && { reimport: true }),
+  ...(item.meta.prequestions?.some((p) => p.asked_by) && allAsked(item, listCards(lib)) && { all_asked: true }),
   ...(item.meta.owed?.length && { fills_here: await canFill(item) }),
 });
 export type ShownSource = Awaited<ReturnType<typeof shownJson>>;

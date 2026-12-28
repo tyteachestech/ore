@@ -1068,6 +1068,7 @@ describe("import coverage: web pages", () => {
     // One entry without its label, one with it as plain text, one whose number only the list item gives, one only the mark that leads there says.
     for (const li of [(n: number, who: string) => `<li id="R${n}">${n === 2 ? "" : `<span class="label">${n}.</span>`}<cite>${who} M. Harbours.</cite></li>`,
       (n: number, who: string) => `<li id="R${n}">${n === 4 ? `${n}. ` : `<span class="label">${n}.</span>`}<cite>${who} M. Harbours.</cite></li>`,
+      (n: number, who: string) => `<li id="R${n}"><!-- ref --><span class="label"><b>${n}</b>.</span><cite>${who} M. Harbours.</cite></li>`,
       (n: number, who: string) => `<li id="R${n}" value="${n}"><cite>${who} M. Harbours.</cite></li>`,
       (n: number, who: string) => `<li id="R${n}">${n === 4 ? "" : `<span class="label">${n}.</span>`}<cite>${who} M. Harbours.</cite></li>`]) {
       const mixed = (await htmlToDoc(page.replace(/<p>.*<\/p><\/section>/s, `<p>${words} Rest takes months.${mark(1, "1–3")} ${words}</p><p>Most were small.${mark(4, "4 5")} ${words}</p></section>`).replace(/<li id="R1">.*<\/li>/s, list.map(([n, who]) => li(n, who)).join("")), "https://pmc.ncbi.nlm.nih.gov/articles/PMC5/")).markdown;
@@ -2760,6 +2761,10 @@ describe("import coverage: files", () => {
     // Text set in Cambria whose letters the file names rightly stays as it is.
     const hebrew = await pdfToDoc(drawn([[...dusk(3), [10, "mely", { font: "Cambria-Roman", down: 40 }], ...dusk(3)]]));
     const own = await pdfToDoc(drawn([[...dusk(3), [10, "mely", { font: "Cambria-Hebrew", down: 40 }], ...dusk(3)]]));
+    // Cambria Math has no Hebrew: there it is a sign nothing names, marked as one.
+    const math = await pdfToDoc(strToU8(strFromU8(drawn([[...dusk(3), [10, "mely", { font: "Cambria-Hebrew", down: 40 }], ...dusk(3)]])).replaceAll("/BaseFont /Cambria ", "/BaseFont /CambriaMath ")));
+    expect(math.body).not.toMatch(/[\u0590-\u05ff]/);
+    expect(math.body).toContain("\ufffd");
     expect(own.body).toContain([..."ylem"].map((c) => String.fromCharCode(0x570 + c.charCodeAt(0))).join(""));
     expect(hebrew.body).toContain([..."ylem"].map((c) => String.fromCharCode(0x570 + c.charCodeAt(0))).join(""));
   });

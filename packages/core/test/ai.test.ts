@@ -13,7 +13,7 @@ import { lastRead, recapAt } from "../src/ai/recap.ts";
 import { mentions } from "../src/mentions.ts";
 import { research } from "../src/ai/research.ts";
 import { addCellCard } from "../src/cell.ts";
-import { enrichError, enrichItem, needsEnrich, pendingHighlights, pendingItems, pendingPrequestions } from "../src/ai/enrich.ts";
+import { allAsked, enrichError, enrichItem, needsEnrich, pendingHighlights, pendingItems, pendingPrequestions } from "../src/ai/enrich.ts";
 import { chapterRecallFeedback, recallFeedback } from "../src/ai/recall.ts";
 import { anchorEvidence, checkPrequestion, finishScope, scopeFinish, setCovered, writeKeyPoints } from "../src/ai/check.ts";
 import { addHighlight, addPoint, findAnnotation, readAnnotations, reviseAnnotation } from "../src/annotations.ts";
@@ -1272,7 +1272,7 @@ describe("AI adapter", () => {
     const r = await enrichItem(lib, id);
     expect(calls()).toBe(2);
     expect(r.cards.map((c) => c.prequestion)).toEqual([2]);
-    expect(r.already_asked).toBe(1);
+    expect(r.all_asked).toBeUndefined(); // it drafted one
     expect(findItem(lib, id).meta.prequestions!.map((p) => [p.asked_by, p.skipped])).toEqual([[has.meta.id, undefined], [undefined, undefined]]);
     expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false); // nor the next day
     const finished = findItem(lib, id);
@@ -1282,6 +1282,11 @@ describe("AI adapter", () => {
     expect(pendingPrequestions(finished, [...other, { ...has, meta: { ...has.meta, state: "retired" } }])).toEqual(pending);
     expect(pendingPrequestions(finished, [...other, { ...has, question: "How wide is the margin?" }])).toEqual(pending);
     expect(finished.meta.prequestions![0]?.asked_ai).toEqual(r.ai);
+    // Only a source with every question asked, and nothing else to draft, needs no exercise of its own.
+    const both = { ...finished, meta: { ...finished.meta, prequestions: [finished.meta.prequestions![0]!] } };
+    expect(allAsked(both, listCards(lib))).toBe(true);
+    expect(allAsked(both, other)).toBe(false);
+    expect(allAsked({ ...both, meta: { ...both.meta, prequestions: [...both.meta.prequestions, { q: "Later?", skipped: "past" }] } }, listCards(lib))).toBe(false);
   });
 
   test("an exercise edited during Finish leaves its opening question pending for the next run", async () => {

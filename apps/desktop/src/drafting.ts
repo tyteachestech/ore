@@ -53,14 +53,14 @@ async function redraft(runs: [id: string, title: string][], ore: Ore, notify: No
 
 /** One source's run: whether it had something to draft from (or was rightly skipped). What it says waits for `back`. */
 async function draft(id: string, title: string, ore: Ore, notify: Notify, back: Promise<unknown> = Promise.resolve()): Promise<boolean> {
-  const r = (await ore("enrich", id)) as { item?: unknown; cards?: unknown[]; already_asked?: number; skipped?: string } | null;
+  const r = (await ore("enrich", id)) as { item?: unknown; cards?: unknown[]; all_asked?: boolean; skipped?: string } | null;
   // An answer that is no drafting result (real-use round 8) is a failure, with its Try again, never "drafted".
   // (No answer at all is the mock with its AI off; the CLI always prints one.)
   if (r && !r.skipped && (typeof r.item !== "string" || !Array.isArray(r.cards))) throw new TypeError("ore enrich gave no drafting result");
   undrafted.delete(id);
   // A run with something to draft from that drafted nothing: say so, and what gives it something.
   const none = !!r && !r.skipped && !r.cards?.length;
-  if (none) void back.then(() => notify(r.already_asked ? allAsked(title) : `No exercises came from ${inQuotes(title)}: mark a Key point to draft some.`, "info", undefined, undefined, undefined, false, "drafting"));
+  if (none) void back.then(() => notify(r.all_asked ? allAsked(title) : `No exercises came from ${inQuotes(title)}: mark a Key point to draft some.`, "info", undefined, undefined, undefined, false, "drafting"));
   else wakeOpenScreens(); // Home counts what starts tomorrow
   return !none;
 }

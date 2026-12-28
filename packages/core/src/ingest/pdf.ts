@@ -106,8 +106,8 @@ const TEX_SYMBOLS = "−·×∗÷⋄±∓⊕⊖⊗⊘⊙○∘•≍≡⊆⊇≤
 const TEX_ITALIC = "\ufffdΔΘΛΞΠΣΥΦΨΩαβγδϵζηθικλμνξπρστυϕχ";
 
 /** Cambria Math's glyphs that no character names, by their number in the font: where a PDF made from Word gives only that,
- *  it reads as the character of the same number, "(1 − α)" as "ሺ1 െ 𝛼ሻ" (arXiv 1907.00345), in scripts Cambria never had.
- *  A run of glyphs each. */
+ *  it reads as the character of the same number, "(1 − α)" as "ሺ1 െ 𝛼ሻ" (arXiv 1907.00345), in scripts Cambria never had
+ *  (Cambria Math itself has no Hebrew or Arabic either). A run of glyphs each. */
 const CAMBRIA: [from: number, names: string][] = [
   [0x5ec, "∫"], [0x723, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"], [0x7d9, "αβγδεζηθικλμνξοπρσςτυφχψω"],
   [0xb34, "0123456789+−="], [0xbba, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"], [0xc08, "αβγδεζηθικλμνξοπρσςτυφχψω"],
@@ -141,7 +141,7 @@ function toItem(it: TextItem, font: (name: string) => string, place: (at: number
   // A letter TeX's fonts leave unnamed is marked as one, so "TD(λ)" with its λ lost never reads as "TD()".
   const tex = name.replace(/^[A-Z]{6}\+/, "");
   const symbols = /^(?:cmsy|txsy)|cm_maths_symbols/i.test(tex) ? TEX_SYMBOLS : /^cmmi/i.test(tex) ? TEX_ITALIC : /^cm(?:r|bx|ti)\d/i.test(tex) ? "" : undefined;
-  const word = /^cambria/i.test(tex) ? it.str.replace(/[\u05ec\u0700-\u137f]/g, (c) => named(c, CAMBRIA) ?? "\ufffd") : /^symbol/i.test(tex) ? it.str.replace(/[\uf020-\uf0ff]/g, (c) => named(c, SYMBOL) ?? c) : it.str;
+  const word = /^cambria/i.test(tex) ? it.str.replace(/math/i.test(tex) ? /[\u0590-\u137f]/g : /[\u05ec\u0700-\u137f]/g, (c) => named(c, CAMBRIA) ?? "\ufffd") : /^symbol/i.test(tex) ? it.str.replace(/[\uf020-\uf0ff]/g, (c) => named(c, SYMBOL) ?? c) : it.str;
   const raw = symbols === undefined ? word : it.str.replace(/[\0-\x08\x0b-\x1f]/g, (c) => symbols[c.charCodeAt(0)] || "\ufffd");
   // Wingdings draws a list's squares, arrows and ticks on letters: "§" there is a bullet, not a section sign.
   const str = /wingdings/i.test(name) && /^[§Øünqvlþ\uF06C\uF06E\uF071\uF075-\uF077\uF095-\uF0A2]$/.test(raw) ? "•" : visible(raw).replace(/[\uFB50-\uFDFF\uFE70-\uFEFE]+/g, (s) => s.normalize("NFKC"));

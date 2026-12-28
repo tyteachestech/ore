@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { addHighlight, anchorAnnotations } from "../src/annotations.ts";
 import { addCourse, type CoursePlan } from "../src/ingest/course.ts";
 import { addSource, embeddedVideo, reimportSource, transcriptOf } from "../src/ingest/index.ts";
+import { readCaptions } from "../src/ingest/youtube.ts";
 import { createItem, findItem, setItemArchived } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -114,13 +115,18 @@ describe("adding a page with a video", () => {
       await expect(reimportSource(lib, item.meta.id)).rejects.toThrow(/transcript/);
       expect(findItem(lib, item.meta.id).body).toContain("Welcome to the tour.");
     }
-    // A page's own whole captions are better than YouTube's odd ones.
+    // One that stops inside its last cue is half a talk: refused, not saved as if it were whole.
+    for (const cut of ["00:00:07.000 --> 00:00:08.000\n", "00:00:07.000 --> 00:0", "00:00:0"]) {
+      serve({}, track(cue(3, "Hm."), undefined, [cut]));
+      await expect(addSource(await tempLibrary(), url)).rejects.toThrow(/transcript/);
+    }
+    // One saved on the iPhone holds no words until the Mac brings them: any track is better.
+    expect(readCaptions(track(cue(3, "")), [], "WEBVTT\n")).toContain("The end of the talk.");
+    // A page's own captions, when YouTube's can't be read at all.
     const page = "https://ocw.mit.edu/courses/tour/";
     const player = `<video data-setup='{"sources": [{"src": "https://www.youtube.com/embed/abcdefghijk"}]}'><track kind="captions" src="/own.vtt" srclang="en"></video>`;
-    serve({ [page]: article(TEXT + player + embed("abcdefghijk")), "https://ocw.mit.edu/own.vtt": track(cue(3, "In the middle.")) }, track(cue(3, "")));
+    serve({ [page]: article(TEXT + player.replace('"captions"', '"Captions"') + embed("abcdefghijk")), "https://ocw.mit.edu/own.vtt": track(cue(3, "In the middle.")) }, "WEBVTT\n");
     expect((await addSource(await tempLibrary(), page)).body).toContain("In the middle.");
-    serve({ [page]: article(TEXT + player + embed("abcdefghijk")) }, track(cue(3, "")));
-    expect((await addSource(await tempLibrary(), page)).body).toContain("The end of the talk.");
   });
 
   test("a page that only wraps its video is the video; a plain page stays an article", async () => {

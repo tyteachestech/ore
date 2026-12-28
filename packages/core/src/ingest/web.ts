@@ -383,9 +383,15 @@ function numberedReferences(document: Document) {
     items.forEach((li, i) => {
       // Its number, which the note has.
       if (label(li) === numbers[i]) {
-        let opens: Node = li;
-        while (opens.nodeType === 1) opens = [...opens.childNodes].find((n) => n.textContent!.trim())!;
-        opens.textContent = opens.textContent!.replace(/^\s*\[?\d{1,4}[.\]]\s*/, "");
+        let left = li.textContent!.match(/^\s*\[?\d{1,4}[.\]]\s*/)![0].length;
+        const take = (n: Node) => {
+          if (n.nodeType === 1) return void [...n.childNodes].forEach(take);
+          if (n.nodeType !== 3 || !left) return;
+          const words = n.textContent!;
+          n.textContent = words.slice(left);
+          left = Math.max(0, left - words.length);
+        };
+        take(li);
       }
       while (notes.children.length + 1 < numbers[i]!) notes.appendChild(Object.assign(document.createElement("li"), { id: `reference-${notes.children.length + 1}`, textContent: "Not in the page’s list." }));
       li.id = ids.get(numbers[i]!) ?? `reference-${numbers[i]}`;

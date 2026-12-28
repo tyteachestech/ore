@@ -1251,7 +1251,7 @@ test("Review this source on a finished source with no exercises offers to draft 
   expect(t.said.at(-1)).toBe("Exercises for “DNS” drafted.");
   stop();
   // None, as ones he has already ask its questions: nothing failed, and there is nothing to draft.
-  const v = await open({ begin: false, queue: [], shown: { title: "DNS", status: "done", prequestions: [{ q: "Why names?", asked_by: "C" }] } });
+  const v = await open({ begin: false, queue: [], shown: { title: "DNS", status: "done", all_asked: true } });
   v.s.source = "K";
   v.s.begin();
   for (let i = 0; i < 6; i++) await tick();

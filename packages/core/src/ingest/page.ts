@@ -37,19 +37,17 @@ export async function pageTracks(html: string, page: string, video: string): Pro
   const player = [...parseHTML(html).document.querySelectorAll("video, video-js")].find((v) => v.outerHTML.includes(youtubeId(video)!));
   // English first, then the one the player starts with.
   const rank = (t: Element) => (/^en/i.test(t.getAttribute("srclang") ?? "") ? 0 : t.hasAttribute("default") ? 1 : 2);
-  return [...(player?.querySelectorAll('track[kind="captions"]') ?? [])].sort((a, b) => rank(a) - rank(b))
+  return [...(player?.querySelectorAll("track") ?? [])].filter((t) => t.getAttribute("kind")?.toLowerCase() === "captions").sort((a, b) => rank(a) - rank(b))
     .map((t) => URL.parse(t.getAttribute("src") ?? "", page)).filter((at) => at && /^https?:$/.test(at.protocol)).map((at) => at!.href);
 }
 
 async function pageCaptions(tracks: string[], video: string, savedCaptions?: string): Promise<YoutubeDoc | undefined> {
-  let odd: YoutubeDoc | undefined;
   for (const at of tracks) {
     const vtt = await fetch(at).then((r) => (r.ok ? r.text() : "")).catch(() => "");
-    const read = /^\uFEFF?WEBVTT/.test(vtt) ? readCaptions(vtt, [], savedCaptions) : undefined;
-    if (read && !read.odd) return { title: "", url: video, vtt, body: read.body };
-    if (read) odd ??= { title: "", url: video, vtt, ...read };
+    const body = /^\uFEFF?WEBVTT/.test(vtt) ? readCaptions(vtt, [], savedCaptions) : undefined;
+    if (body) return { title: "", url: video, vtt, body };
   }
-  return odd;
+  return undefined;
 }
 
 /** The page's text without a first line that only repeats its title (a lesson page's heading). */
@@ -85,11 +83,7 @@ export async function pageDraft(html: string, url: string, opts: { title?: strin
   const link = required ?? embeddedVideo(html);
   const tracks = link ? await pageTracks(html, url, link) : [];
   // A lesson's own video is heard when it has no captions; a video the page only embeds is not (D122).
-  let y = link ? await fetchYoutube(link, { listen: !!required, savedCaptions: opts.savedCaptions }).catch(async (e) => (await pageCaptions(tracks, link, opts.savedCaptions)) ?? (required ? Promise.reject(e) : null)) : null;
-  if (y?.odd && tracks.length) {
-    const own = await pageCaptions(tracks, link!, opts.savedCaptions);
-    if (own && !own.odd) y = own;
-  }
+  const y = link ? await fetchYoutube(link, { listen: !!required, savedCaptions: opts.savedCaptions }).catch(async (e) => (await pageCaptions(tracks, link, opts.savedCaptions)) ?? (required ? Promise.reject(e) : null)) : null;
   const title = opts.title ?? w?.title ?? url;
   // A page with its own captions stays the source, even if YouTube starts serving its captions again on reimport.
   if (y && (!w || (!tracks.length && !hasText(w.markdown)))) return { type: "youtube", title, url: y.url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };

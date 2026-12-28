@@ -6,8 +6,6 @@ import { decodeCharacterReferences } from "../text-map.ts";
 import { scriptLanguage } from "./language.ts";
 
 export interface YoutubeDoc {
-  /** A cue in its captions can't be read: another copy of them, when there is one, is better. */
-  odd?: boolean;
   title: string;
   author?: string;
   published?: string;
@@ -169,13 +167,20 @@ export function cutsOffCaptions(saved: string | undefined, incoming: string): bo
 
 export type Chapter = { start_time: number; title: string };
 
-/** A downloaded track's text. One with a cue that can't be read (`odd`) still comes in when it is all there is, never in
- *  place of a copy he has: that may hold more, and his highlights. Undefined when it holds no words, or fewer than his. */
-export function readCaptions(vtt: string, chapters: Chapter[] = [], saved?: string): { body: string; odd: boolean } | undefined {
-  const whole = vttToBody(vtt, chapters, "download"), odd = !whole.trim();
-  const body = odd ? vttToBody(vtt, chapters) : whole;
-  if (!body.trim() || cutsOffCaptions(saved, vtt) || (odd && saved && saved !== vtt)) return undefined;
-  return { body, odd };
+/** Whether a track stops inside its last cue: no words after its times, or its times cut short. */
+const stopsShort = (vtt: string) => {
+  const last = vtt.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split(/\n\n+/).at(-1)!.split("\n");
+  return last.at(-1)!.includes("-->") || /^[\d:.\s>-]+$/.test(last.at(-1)!) && !last.some((l) => l.includes("-->"));
+};
+
+/** A downloaded track's text. On a first add a cue that can't be read is passed over (a track that stops short is
+ *  refused); such a track never replaces a copy he has, which may hold more, and his highlights. */
+export function readCaptions(vtt: string, chapters: Chapter[] = [], saved = ""): string | undefined {
+  const whole = vttToBody(vtt, chapters, "download").trim() !== "";
+  // A video added on the iPhone has a track with no words until the Mac fills it in.
+  const usable = vttWords(saved).length ? (whole || saved === vtt) && !cutsOffCaptions(saved, vtt) : whole || !stopsShort(vtt);
+  const body = usable ? vttToBody(vtt, chapters) : "";
+  return body.trim() ? body : undefined;
 }
 
 // Paragraphs of roughly 30–60 s, each opening with [mm:ss]. A video's chapters become headings, so
@@ -319,8 +324,7 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
     published: d ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : undefined,
     url: info.webpage_url ?? url,
     vtt,
-    body: transcript.body + description(info.description),
-    odd: transcript.odd,
+    body: transcript + description(info.description),
   };
 }
 
