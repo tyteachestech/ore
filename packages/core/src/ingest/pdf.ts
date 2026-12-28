@@ -1470,6 +1470,53 @@ function spliceMath(items: Item[], ins: (i: Item) => boolean, text: string): Ite
   return out;
 }
 
+/** A linguist's glossed sentence is drawn a word at a time, each word's gloss under it before the next: read so, the
+ *  sentence was nowhere. It becomes one block, the words on a line and each gloss under its word. */
+function glosses(items: Item[], blocks: string[]): Item[] {
+  /** Each item of a glossed sentence, the first with the block it becomes. */
+  const taken = new Map<Item, Item | undefined>();
+  const drawn = items.filter((i) => i.str.trim());
+  /** The words from `k` on, set side by side on one level. */
+  const level = (k: number) => {
+    const first = drawn[k]!;
+    let end = k + 1;
+    while (drawn[end] && !drawn[end - 1]!.eol && drawn[end]!.size === first.size && Math.abs(drawn[end]!.y - first.y) < 1 && drawn[end]!.x >= drawn[end - 1]!.end - 1) end++;
+    return { x: first.x, y: first.y, end, text: drawn.slice(k, end).map((i, n, all) => (n && i.x > all[n - 1]!.end + 1 ? " " : "") + i.str).join("").trim() };
+  };
+  const pair = (k: number) => {
+    const word = drawn[k], top = word?.size && !word.math && !word.mono ? level(k) : undefined;
+    const under = top && drawn[top.end];
+    if (!word || !under || under.math || under.size !== word.size || Math.abs(under.x - word.x) > 1 || word.y - under.y < word.size * 0.9 || word.y - under.y > word.size * 1.5) return;
+    const gloss = level(top.end);
+    // A column of prose, or of a table's sentences, has more words to a line.
+    return [top, gloss].every(({ text }) => /\p{L}/u.test(text) && text.split(" ").length <= 3) ? { top, gloss } : undefined;
+  };
+  const wide = (t: string) => t.replace(/\p{M}/gu, "").length;
+  for (let k = 0; k < drawn.length; ) {
+    const pairs = [];
+    let end = k;
+    for (let p = pair(k); p && (!pairs.length || (Math.abs(p.top.y - pairs[0]!.top.y) < 1 && p.top.x > pairs.at(-1)!.top.x)); p = pair(end)) pairs.push(p), (end = p.gloss.end);
+    if (pairs.length < 2) {
+      k++;
+      continue;
+    }
+    // Its "a." stands before it on the line.
+    let from = k;
+    while (drawn[from - 1] && !taken.has(drawn[from - 1]!) && drawn[from - 1]!.str.length < 8 && drawn[from - 1]!.x < drawn[from]!.x && Math.abs(drawn[from - 1]!.y - drawn[k]!.y) < 1) from--;
+    let words = drawn.slice(from, k).map((i) => i.str).join(" ");
+    let under = "";
+    for (const { top, gloss } of pairs) {
+      const at = Math.max(wide(words), wide(under)) + (words ? 2 : 0);
+      words += " ".repeat(at - wide(words)) + top.text;
+      under += " ".repeat(at - wide(under)) + gloss.text;
+    }
+    for (const i of drawn.slice(from, end)) taken.set(i, undefined);
+    taken.set(drawn[from]!, { ...drawn[from]!, str: BLOCK + (blocks.push("```\n" + words + "\n" + under + "\n```") - 1) + BLOCK_, letters: 0, size: 0, eol: true, font: "" });
+    k = end;
+  }
+  return items.flatMap((i, n) => (taken.has(i) ? taken.get(i) ?? [] : taken.get(items[n + 1]!) ? { ...i, eol: true } : i));
+}
+
 /** Inline LaTeX that KaTeX draws. */
 function draws(tex: string): boolean {
   try {
@@ -1753,7 +1800,8 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     const scan = (pageImages[i] === true || scanned) && bare(own).length < 20 && bare(own).replace(/\p{N}/gu, "").length < 3;
     const before = blocks.length;
     const page = i + 1;
-    const lines = pageLines(swapRegions(p.items, regions.filter((r) => r.page === page), blocks, scan), deck);
+    const read = swapRegions(p.items, regions.filter((r) => r.page === page), blocks, scan);
+    const lines = pageLines(deck || unread[i] ? read : glosses(read, blocks), deck);
     if (unread[i] || (scan && blocks.length === before)) needsRecognition.push(page);
     return lines;
   });
