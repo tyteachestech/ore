@@ -142,6 +142,20 @@ function unpaged(text: string): string {
 /** A block whose spacing is its meaning: a table in columns, a drawing of boxes and arrows. */
 const DRAWN = /\S {3,}\S|[-=]{2,}>|[+|][-=+]{2,}|[-=]{3,}[+|>]|<[-=]{2,}|\|.*\|/;
 
+/** A line of notes set in columns by two blanks or more, or a tab: neither a sentence's own two after its stop, nor a list mark's. */
+const COLUMNS = /^(?!\s*(?:[-*+•]|\w{1,3}[.)])\s+(?:\S+\s)*\S+$).*(?<![.!?:]["”’')]?)(?<=\S)(?:\t+| {2,})\S/;
+/** Lines one after another in columns (a gloss under its words, a sound table) keep them: `text` writes the others. */
+function columns(block: string, text: (words: string) => string): string {
+  const runs: { lines: string[]; set: boolean }[] = [];
+  for (const line of block.split("\n")) {
+    const set = COLUMNS.test(line);
+    if (runs.at(-1)?.set === set) runs.at(-1)!.lines.push(line);
+    else runs.push({ lines: [line], set });
+  }
+  if (!runs.some((r) => r.set && r.lines.length > 1)) return text(block);
+  return runs.map((r) => (r.set && r.lines.length > 1 ? "```\n" + r.lines.join("\n") + "\n```" : text(r.lines.join("\n")))).join("\n");
+}
+
 /**
  * A plain text as Markdown that reads the same: chapter lines and margin headings become headings, a page's
  * running head and foot go, a drawn table is a table, other drawings keep their spacing. `title`, `author` and
@@ -205,7 +219,8 @@ export function plainText(raw: string, prose: (words: string) => string = (w) =>
       const cut = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)![0].length));
       return "```\n" + lines.map((l) => l.slice(cut)).join("\n") + "\n```";
     }
-    return prose(setIn ? lines.map((l) => l.trimStart()).join("\n") : byHand ? kept(b) : b);
+    if (byHand) return columns(b, (words) => prose(kept(words)));
+    return prose(setIn ? lines.map((l) => l.trimStart()).join("\n") : b);
   });
   // Lines of one grammar or example stand in one block, as they did.
   const joined = out.join("\n\n").replace(/\n```\n\n```\n/g, "\n\n");

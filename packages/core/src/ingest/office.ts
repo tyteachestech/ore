@@ -4,10 +4,10 @@ import { parseHTML } from "linkedom";
 import { posix } from "node:path";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
-import { cleanTitle, fileAuthor, raised } from "./check.ts";
-import { td } from "./markdown.ts";
+import { cleanTitle, fileAuthor, MONO_FONT, raised } from "./check.ts";
+import { fenced, td } from "./markdown.ts";
 import { officeChart } from "./office-charts.ts";
-import { markEquations } from "./omml.ts";
+import { markEquations, ommlToTex } from "./omml.ts";
 
 const EQUATION = "This Word file contains an equation Ore cannot read yet. Open it in Word or Pages and export it as a PDF, then add that copy.";
 
@@ -90,7 +90,7 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   const input = (typeof Buffer !== "undefined" ? { buffer: Buffer.from(converted) } : { arrayBuffer: converted.buffer.slice(converted.byteOffset, converted.byteOffset + converted.byteLength) }) as { buffer: Buffer };
   // Code paragraphs (Word's and Pandoc's "Source Code" style) keep their lines and indent, fenced (F177);
   // comments come along at the end instead of vanishing (F187).
-  const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup", "p[style-name='Title'] => p.title:fresh",
+  const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup", "p[style-name='Title'] => p.title:fresh", "strike => del", "small-caps => span.caps",
     // Word's own styles for a list inside a list ("List Bullet 2"): mammoth ended the list around it, and step 4 was step 1.
     ...[2, 3, 4, 5].flatMap((n) => [["Bullet", "ul"], ["Number", "ol"]].map(([name, list]) => `p[style-name='List ${name} ${n}'] => ${"ul|ol > li > ".repeat(n - 1)}${list} > li:fresh`))];
   const reading = mammoth.convertToHtml(input, { convertImage, styleMap });
@@ -124,6 +124,11 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
       if (!outer.children.length) outer.remove();
     }
   }
+  // A gloss's label in small capitals ("read-PST") reads in capitals; a name's or a heading's letters stay as typed.
+  for (const caps of document.querySelectorAll("span.caps")) {
+    const label = caps.textContent ?? "";
+    if (!/\p{Lu}|\p{L}{5}|\s/u.test(label) && !/\p{L}$/u.test(caps.previousSibling?.textContent ?? "")) caps.textContent = label.toUpperCase();
+  }
   (await import("./web.ts")).raisedText(document as unknown as Document);
   // The line in Word's Title style names the source: over the text it needs no second place in it.
   const meta = coreProps(files);
@@ -134,10 +139,29 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   for (const mark of words?.querySelectorAll("sup:has(a)") ?? []) mark.remove();
   const title = meta.title ?? cleanTitle(words?.textContent?.replace(/ORE0MATH(\d+)ORE0/g, (_, i: string) => math(i)).replace(/ORE0CHART\d+ORE0/g, "").trim());
   if (named && named === document.body.firstElementChild && named.textContent?.trim() === title && !named.querySelector("img, a[href]")) named.remove();
+  // A note is read from its mark, as on a web page. So is a comment, whose mark says it is one and whose words say who wrote them.
+  const comments = files["word/comments.xml"] ? strFromU8(files["word/comments.xml"]) : "";
+  const labels = new Map<string, string>();
+  for (const mark of document.querySelectorAll('sup > a[id*="-ref-"]')) {
+    const id = mark.getAttribute("href")!.slice(1);
+    const number = mark.textContent!.match(/\d+/)![0];
+    if (!labels.has(id)) labels.set(id, id.startsWith("comment-") ? `comment-${number}` : number);
+    mark.parentElement!.replaceWith(`ORE0NOTE${labels.get(id)}ORE0`);
+  }
+  const notes = [...labels].map(([id, label]) => {
+    const at = document.getElementById(id);
+    const note = at?.nodeName === "DT" ? at.nextElementSibling : at;
+    note?.querySelector(`a[href="#${id.replace("-", "-ref-")}"]`)?.remove();
+    const comment = at?.nodeName === "DT" ? [...comments.matchAll(/<w:comment\b[^>]*>/g)].find(([tag]) => tag.includes(` w:id="${id.slice(8)}"`))?.[0] : "";
+    const by = xmlText(comment?.match(/\bw:author="([^"]*)"/)?.[1] ?? "");
+    return `[^${label}]: ${by && `${by}: `}${note ? td.turndown(note as unknown as HTMLElement).trim().replace(/\s*\n\s*/g, " ") : ""}`;
+  });
+  for (const id of labels.keys()) document.getElementById(id)?.closest("ol, dl")?.remove();
   const drawn = await Promise.all(charts.map((path) => officeChart(files[path] ? strFromU8(files[path]) : "")));
   for (const { asset } of drawn) if (asset) assets.set(asset.name, asset);
-  const body = td
-    .turndown(document.body as unknown as HTMLElement)
+  const body = [td.turndown(document.body as unknown as HTMLElement), ...notes]
+    .join("\n\n")
+    .replace(/ORE0NOTE([\w-]+?)ORE0/g, "[^$1]")
     .replace(/^ORE0MATH(\d+)ORE0$/gm, (all, i: string) => (maths[Number(i)]?.display ? ["$$", math(i), "$$"].join("\n") : all))
     .replace(/ORE0MATH(\d+)ORE0/g, (_, i: string) => "$$" + math(i) + "$$")
     .replace(/ORE0CHART(\d+)ORE0/g, (all, i: string) => drawn[Number(i)]?.markdown ?? all)
@@ -146,19 +170,49 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   return { ...meta, title: title ?? body.match(/^#+\s+(.+)$/m)?.[1]?.trim(), body: body + "\n", assets: [...assets.values()] };
 }
 
-/** The text paragraphs of a slide or notes XML, in order, with list levels as indented bullets. */
-function paragraphs(xml: string): { text: string; level: number }[] {
-  const out: { text: string; level: number }[] = [];
+/** A slide's line: `code` as typed, where it is set in a typewriter face; `display`, an equation on its own. */
+type SlideLine = { text: string; level: number; code?: string; display?: string };
+
+/** The text paragraphs of a slide or notes XML, in order, with their list levels. An equation (`<a14:m>`) is its TeX, or
+ *  a marked gap where Ore can't read it. */
+function paragraphs(xml: string): SlideLine[] {
+  const out: SlideLine[] = [];
   for (const m of xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>|<a:p\s[^>]*>([\s\S]*?)<\/a:p>/g)) {
     const p = m[0];
-    const text = [...p.matchAll(/<a:(r|fld)\b[^>]*>([\s\S]*?)<\/a:\1>/g)].reduce((before, [, , run = ""]) => {
+    const runs = [...p.matchAll(/<a:(r|fld)\b[^>]*>([\s\S]*?)<\/a:\1>|<a14:m\b[^>]*>([\s\S]*?)<\/a14:m>|<a:br\b/g)];
+    let display: string | undefined;
+    const text = runs.reduce((before, [all, , run = "", math]) => {
+      if (all === "<a:br") return before + " ";
+      if (math !== undefined) {
+        const tex = ommlToTex(math);
+        if (tex && math.includes("<m:oMathPara")) display = tex;
+        return before + (tex ? `$$${tex}$$` : tex === null ? "[missing formula: it is in the original]" : "");
+      }
       const t = xmlText(run.match(/<a:t>([\s\S]*?)<\/a:t>/)?.[1] ?? "");
       const step = Number(run.match(/<a:rPr\b[^>]*\bbaseline="(-?\d+)/)?.[1] ?? 0);
       // PowerPoint raises an ordinal's letters by itself ("21st"); a power with no raised letters says it is one ("10^N").
       if (!step || !t.trim() || /^(?:st|nd|rd|th|TM|SM)$/i.test(t)) return before + t;
       return before + (raised(step > 0 ? "sup" : "sub", t) ?? (/(?:^|[^\p{L}])\p{L}$|[\d)]$/u.test(before) ? `${step > 0 ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : t));
     }, "").replace(/\s+/g, " ").trim();
-    if (text) out.push({ text, level: Number(p.match(/<a:pPr[^>]*\blvl="(\d)"/)?.[1] ?? 0) });
+    const typed = runs.map(([all, , run = ""]) => (all === "<a:br" ? "\n" : xmlText(run.match(/<a:t>([\s\S]*?)<\/a:t>/)?.[1] ?? ""))).join("");
+    const code = runs.every(([, , run, math]) => math === undefined && (!run || MONO_FONT.test((run.match(/<a:latin\b[^>]*\btypeface="([^"]*)"/)?.[1] ?? "").replaceAll(" ", ""))));
+    if (text) out.push({ text, level: Number(p.match(/<a:pPr[^>]*\blvl="(\d)"/)?.[1] ?? 0), code: code ? typed : undefined, display: text === `$$${display}$$` ? display : undefined });
+  }
+  return out;
+}
+
+/** A shape's lines as Markdown: bullets, a program as one block, an equation on its own lines. */
+function slideText(shape: string): string[] {
+  const out: string[] = [];
+  let code: string[] = [];
+  for (const p of [...paragraphs(shape), undefined]) {
+    if (p?.code !== undefined) {
+      code.push(p.code);
+      continue;
+    }
+    if (code.length) out.push(fenced("", code.join("\n")));
+    code = [];
+    if (p) out.push(p.display ? `$$\n${p.display}\n$$` : `${"  ".repeat(p.level)}- ${p.text}`);
   }
   return out;
 }
@@ -203,11 +257,12 @@ export async function pptxToDoc(data: Uint8Array): Promise<OfficeDoc> {
     }
     // Text shapes, native tables and charts share the slide's document order.
     const content = [...xml.matchAll(/<p:(sp|graphicFrame)\b[^>]*>([\s\S]*?)<\/p:\1>/g)].flatMap((m) => {
-      if (m[1] === "sp") return isTitle(m[2]!) ? [] : paragraphs(m[2]!).map((p) => `${"  ".repeat(p.level)}- ${p.text}`);
+      if (m[1] === "sp") return isTitle(m[2]!) ? [] : slideText(m[2]!);
       const chart = charts.get(m[2]!.match(/<c:chart\b[^>]*\br:id="([^"]+)"/)?.[1] ?? "");
       if (chart) return [chart];
       return [...m[2]!.matchAll(/<a:tbl\b[^>]*>([\s\S]*?)<\/a:tbl>/g)].map((t) => {
-        const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const maths: string[] = [];
+        const escape = (text: string) => text.replace(/\$\$(.+?)\$\$/g, (math) => `ORE0MATH${maths.push(math.replaceAll("|", "\\vert ")) - 1}ORE0`).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const rows = [...t[1]!.matchAll(/<a:tr\b[^>]*>([\s\S]*?)<\/a:tr>/g)].map((r) => {
           const cells = [...r[1]!.matchAll(/<a:tc\b([^>]*)>([\s\S]*?)<\/a:tc>/g)].map((c) => {
             if (/\b(?:hMerge|vMerge)="(?:1|true)"/.test(c[1]!)) return "";
@@ -217,7 +272,7 @@ export async function pptxToDoc(data: Uint8Array): Promise<OfficeDoc> {
           });
           return `<tr>${cells.join("")}</tr>`;
         });
-        return td.turndown(`<table>${rows.join("")}</table>`);
+        return td.turndown(`<table>${rows.join("")}</table>`).replace(/ORE0MATH(\d+)ORE0/g, (_, i: string) => maths[Number(i)]!);
       });
     });
     const notesRel = read(posix.join(posix.dirname(path), "_rels", posix.basename(path) + ".rels")).match(/Target="([^"]*notesSlide[^"]*)"/)?.[1];
@@ -226,7 +281,7 @@ export async function pptxToDoc(data: Uint8Array): Promise<OfficeDoc> {
       ? [...read(packageTarget(posix.dirname(path), notesRel)).matchAll(/<p:sp>([\s\S]*?)<\/p:sp>/g)].filter((s) => /<p:ph\b[^>]*type="body"/.test(s[1]!)).flatMap((s) => paragraphs(s[1]!)).map((p) => p.text)
       : [];
     const n = slides.length + 1;
-    first ??= title || undefined;
+    first ??= title.replaceAll("$$", "") || undefined;
     const parts = [`<!-- slide ${n} -->`, `## ${title || `Slide ${n}`}`];
     if (content.length) parts.push(content.join("\n\n").replace(/^( *- .*)\n\n(?= *- )/gm, "$1\n"));
     for (const pic of pictures[i]!) {
