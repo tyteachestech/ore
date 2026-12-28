@@ -301,7 +301,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
               <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={15} weight="bold" aria-hidden="true" /></button>
             </Hint>
             {!skill.archived && loaded && !inFocus && (!canRecall(skill, parts, drawings, recall.onTen) ? (
-              <button className="pill-btn small desk-recall" onClick={() => recall.whole("warm")}>Write what you know</button>
+              <button className="pill-btn small desk-recall" aria-label="Write what you know" onClick={() => recall.whole("warm")}>Write<span>what you know</span></button>
             ) : (
               <RecallMenu
                 skill={skill} parts={parts} drawings={drawings} recalls={recalls} onPart={recall.start}

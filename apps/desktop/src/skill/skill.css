@@ -15,7 +15,8 @@
 @container desk-bar (max-width: 720px) { .desk-head-row > :is(.skill-name, .skill-importance) { display: none; } .desk-tabs { margin-left: 0; }
   .desk-goal { flex-wrap: wrap; gap: 0 6px; } .desk-goal > :is(.skill-goal-row, .skill-goal-edit) { flex: 1 0 100%; } .desk-bar .desk-goal .skill-strength-line:not(.desk-used) { margin-left: -8px; } }
 @container desk-bar (max-width: 520px) { .desk-bar .desk-tabs .side-tabs button { padding: 0 5px; } .desk-bar .desk-recall { margin-left: 2px; } }
-@container desk-bar (max-width: 620px) { .desk-bar .side-tabs button { padding: 0 9px; } .desk-tabs .side-tabs svg { display: none; } }
+@container desk-bar (max-width: 620px) { .desk-bar .side-tabs button { padding: 0 9px; } .desk-tabs .side-tabs svg, .desk-recall > span { display: none; } }
+.desk-recall:has(> span) { gap: 0.28em; }
 .desk-body { position: relative; flex: 1; min-height: 0; }
 .desk-note, .desk-pane { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
 .desk-note { container: desk / inline-size; }
