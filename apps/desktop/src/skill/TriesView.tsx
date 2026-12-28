@@ -2,7 +2,7 @@
 // change in place; under it, what happened the last time, and the line he takes from it into the next.
 import { useEffect, useRef, useState } from "react";
 import { ExerciseText } from "../ExerciseText";
-import { AddTry, drafts, Pick as Tool, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, type Sub, type Tries } from "../Forge";
+import { AddTry, drafts, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, type Sub, type Tries } from "../Forge";
 import { Grow } from "../Grow";
 import { Hint } from "../Hint";
 import { ArrowRight, Check, Plus } from "../icons";
@@ -14,9 +14,9 @@ import { hasRehearsal, Rehearsal } from "../Rehearsal";
 import { passageText } from "../text";
 import { kept } from "../util";
 import { day } from "./drawn";
+import { TryMark } from "./Marks";
 import { moveRow } from "./rows";
 import { SourceLine, useSources } from "./sources";
-import { TryMark } from "./UseLine";
 
 const STEPS = ["Idea", "Planned", "Used", "Used again", "Yours"] as const;
 /** How far it has come, as one of the steps. */
@@ -63,7 +63,7 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
             {list.map((x) => (
               <WithMenu key={x.id} actions={rowActions(x)} hold>
               <button className="desk-row" data-kind="try" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x.id === t?.id ? "true" : undefined} onClick={() => onSub(`try:${x.id}`)}>
-                <TryMark t={x} />
+                <TryMark t={x} size={22} />
                 <span><span className="t"><TryLine t={x} /></span>{x.when && x.status !== "done" && <span className="s">{x.when}</span>}</span>
               </button>
               </WithMenu>
@@ -149,7 +149,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
   return (
     <article className="desk-one" data-kind="try" data-try={t.id}>
       <WithMenu actions={actions}>
-        <header><h1>{mine && <Tool fresh={forged} />}<TryLine t={t} /></h1><MoreButton label="Try actions" actions={actions} className="icon-btn" /></header>
+        <header><TryMark t={t} size={30} fresh={forged} /><h1><TryLine t={t} /></h1><MoreButton label="Try actions" actions={actions} className="icon-btn" /></header>
       </WithMenu>
       <ol className="desk-steps" aria-label={`How far it has come: ${STEPS[step]}`}>
         {STEPS.map((s, i) => <li key={s} data-on={i <= step || undefined} aria-current={i === step ? "step" : undefined}>{s}</li>)}

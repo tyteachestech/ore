@@ -1404,6 +1404,9 @@ for (const [skill, name] of [
   await settled(page);
   await warning.waitFor({ state: "detached" });
   await page.getByRole("status").filter({ hasText: "Loading questions" }).waitFor({ state: "hidden" });
+  // Its two layers lie on one disc (a list's rule for its words once stacked them).
+  const off = await page.locator(".question-mark > span").evaluateAll((layers) => layers.filter((l) => Math.abs(l.getBoundingClientRect().top - l.parentElement!.getBoundingClientRect().top) > 1).length);
+  if (off) throw new Error(`${off} layers of question marks stand off their disc`);
   const done = row.getByLabel("Answered");
   const stale = skill ? !await done.isVisible() : !await piece.isVisible();
   if (!skill) await page.keyboard.press("Escape");

@@ -113,6 +113,7 @@ const SOLID: Record<string, string> = {
   Keep: "pencil_2_fill",
   KeyPoint: "diamond_2_fill",
   Ask: "question_fill",
+  Answered: "check_circle_fill",
   Try: "flask_fill",
   Note: "notebook_fill",
   Read: "book_2_fill",

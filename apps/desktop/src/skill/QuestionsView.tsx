@@ -5,7 +5,7 @@ import { ExerciseText } from "../ExerciseText";
 import { Grow } from "../Grow";
 import { HeadSearch } from "../HeadSearch";
 import { Hint } from "../Hint";
-import { ArrowRight, AskIcon, Check, Plus } from "../icons";
+import { ArrowRight, Check, Plus } from "../icons";
 import { is, keepKeysIn, label, useKeymap } from "../keys";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ranked } from "../match";
@@ -18,6 +18,7 @@ import { errorText, settleFocus, type Notify } from "../util";
 import { useLate, Working } from "../Working";
 import { DIG, type NotePart } from "../../../../packages/core/src/note-parts";
 import { day } from "./drawn";
+import { QuestionMark } from "./Marks";
 import { moveRow, toFirstRow } from "./rows";
 import { partFor, plain } from "./Margin";
 import { Picture, useSources } from "./sources";
@@ -64,7 +65,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
   const row = (x: Question) => (
     <WithMenu key={x.id} actions={questionActions(x, c)} hold>
     <button className="desk-row" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x === q ? "true" : undefined} onClick={() => onOpen(x.id)} data-kind="question">
-      {x.status === "done" ? <Check size={15} aria-label="Answered" /> : <AskIcon size={15} aria-hidden="true" />}
+      <QuestionMark q={x} size={22} />
       <span><span className="t">{questionText(x)}</span>{x.status !== "done" && soFar(x) && <span className="s">{soFar(x)}</span>}</span>
     </button>
     </WithMenu>
@@ -197,6 +198,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
     <article className="desk-one" data-kind="question" ref={page}>
       <WithMenu actions={actions}>
         <header>
+          <QuestionMark q={q} size={30} />
           <h1>{questionText(q)}</h1>
           <MoreButton label="Question actions" actions={actions} className="icon-btn" />
         </header>

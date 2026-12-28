@@ -29,8 +29,18 @@
 .desk-goal .skill-goal-row, .desk-goal .skill-goal-edit { margin: 0 0 0 -6px; }
 .desk-goal .skill-strength-line { flex: none; margin-top: 0; margin-bottom: 0; }
 
-.desk-mark { flex: none; display: inline-grid; place-items: center; width: 17px; height: 19px; color: var(--apply-solid); }
-.desk-mark .tool { font-size: 15px; width: 15px; height: 15px; }
+/* A try's stone and a question's disc: they fill with what he has done (Marks.tsx). */
+.desk-mark { flex: none; position: relative; display: inline-grid; place-items: center; width: var(--mark); height: var(--mark); }
+.try-mark { color: var(--apply-solid); }
+.question-mark { color: var(--question-solid); border-radius: 50%; background: color-mix(in srgb, currentColor 22%, transparent); }
+.question-mark svg { display: block; width: var(--mark); height: var(--mark); }
+.question-mark > * { grid-area: 1 / 1; }
+.question-mark .fill { clip-path: inset(var(--left) 0 0 0); }
+.question-mark .rest { clip-path: inset(0 0 calc(100% - var(--left)) 0); }
+.question-mark > span { transition: clip-path var(--t-moment) var(--ease-out); }
+.desk-mark[data-landed] { animation: mark-landed var(--t-moment) var(--ease-spring); }
+@keyframes mark-landed { from { transform: scale(0.7); } }
+.desk-mark .skill-icon.glyph.tool { width: var(--mark); height: var(--mark); -webkit-mask-size: contain; mask-size: contain; }
 .desk-goal .desk-used { display: inline-flex; align-items: center; gap: 6px; }
 .desk-used-pop button { justify-content: flex-start; align-items: flex-start; gap: 9px; line-height: 19px; }
 .desk-used-pop button > span:not(.desk-mark) { flex: 1; min-width: 0; }
@@ -94,7 +104,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk-source { align-items: center; }
 .desk-source:hover, .desk-hang:hover { background: var(--bg-hover); }
 .desk-source .desk-pic { width: 64px; border-radius: 4px; }
-.desk-source-words, .desk-hang > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.desk-source-words, .desk-hang > span:not(.desk-mark) { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .desk-margin .t { font-size: 13px; line-height: 18px; color: var(--text-read); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .desk-margin .s { font-size: 12px; line-height: 17px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .desk-hang > svg { flex: none; margin-top: 2px; }
@@ -131,7 +141,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk-row:hover { background: var(--bg-hover); }
 .desk-row[aria-current] { background: var(--bg-active); }
 .desk-row > svg { flex: none; margin-top: 2px; }
-.desk-row > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.desk-row > span:not(.desk-mark) { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 /* Two lines, then "…": open, it is there in full. */
 .desk-row .t { font-size: 13px; line-height: 18px; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .desk-row .s { font-size: 12px; line-height: 16px; color: var(--muted); }
@@ -203,8 +213,9 @@ button:hover > .desk-pic .thumb { filter: none; }
 /* How far a try has come, in words along one line. */
 .desk-steps { list-style: none; display: flex; gap: 6px; margin: 18px 0 24px; padding: 0; max-width: 520px; }
 .desk-steps li { flex: 1; padding-top: 9px; font-size: 12px; line-height: 16px; color: var(--faint); position: relative; }
-.desk-steps li::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 2px; background: var(--track); transition: background var(--t-4) var(--ease-out); }
-.desk-steps li[data-on]::before { background: var(--apply-solid); }
+.desk-steps li::before, .desk-steps li::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 2px; background: var(--track); }
+.desk-steps li::after { background: var(--apply-solid); clip-path: inset(0 100% 0 0 round 2px); transition: clip-path var(--t-moment) var(--ease-out); }
+.desk-steps li[data-on]::after { clip-path: inset(0 0 0 0 round 2px); }
 .desk-steps li[aria-current] { color: var(--text); font-weight: 500; }
 .desk-plan { display: grid; gap: 4px; margin-left: -10px; }
 .desk-plan .plan-line { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: baseline; gap: 0; padding: 0; margin: 0; border: 0; }
@@ -273,7 +284,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .focus-other .focus-stage { cursor: default; }
 .focus-missed button[aria-pressed="true"] { background: var(--bg-active); }
 @media (max-width: 1000px) { .focus-main { grid-template-columns: minmax(0, 1fr) 260px; } }
-@media (prefers-reduced-motion: reduce) { .focus, .desk-answer .now, .desk-log > div[data-new] { animation: none; } .focus-el { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .focus, .desk-answer .now, .desk-log > div[data-new] { animation: none; } .focus-el, .question-mark > span, .desk-steps li::after { transition: none; } .desk-mark[data-landed] { animation: none; } }
 .desk-bar .skill-badge.skill-badge { width: 36px; height: 36px; border-radius: 50%; background: none; }
 .desk-bar .skill-badge > .progress-ring { position: absolute; inset: 0; }
 .desk-bar .skill-badge .skill-icon.glyph.glyph { width: 20px; height: 20px; -webkit-mask-size: 20px; mask-size: 20px; }
@@ -296,7 +307,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .pocket .desk-cell:active { background: var(--bg-hover); }
 .pocket .desk-cell.read { padding: 12px 14px; gap: 12px; }
 .pocket .desk-cell .desk-pic { width: 88px; }
-.pocket .desk-cell > :is(svg, .desk-mark) { margin: 0; width: 22px; }
+.pocket .desk-cell > svg { margin: 0; width: 28px; }
 .pocket .desk-cell .t { font-size: 16px; line-height: 21px; }
 .pocket .desk-cell .s { font-size: 14px; line-height: 19px; -webkit-line-clamp: 1; }
 
