@@ -4802,6 +4802,8 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .ten-strip ~ .part-recall .skill-bar { display: none; }
 .ten-try .part-ask { margin: 16px 0 8px; }
 .ten-try .try-did { margin-top: 0; }
+.ten-try .try-did .field { min-height: 38px; padding: 7px 10px; }
+.ten-try .try-did label:first-of-type .field { min-height: 64px; }
 /* The iPhone (D443): Recall beside each heading at a thumb's size; the recall, its recap and Ten
    minutes in a full sheet whose close is their way back, so their own Back and Stop go. */
 .phone .phone-skill-note { position: relative; }

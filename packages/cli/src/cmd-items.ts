@@ -585,8 +585,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   tried: {
-    usage: '<try> [--text "<how it went>"] [--next "<plan>" | --again] [--undo] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
-    options: { text: { type: "string" }, next: { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, line: { type: "boolean" } },
+    usage: '<try> [--text "<how it went>"] [--next "<plan>" [--if-plan "<the plan it replaces>"] | --again] [--undo] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
+    options: { text: { type: "string" }, next: { type: "string" }, "if-plan": { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, line: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.line) {
@@ -594,7 +594,7 @@ export const itemCommands: Record<string, Command> = {
         const r = await tryLine(lib, need(ref, "<try>"));
         return { data: r, text: `${r.line.text}\n(${r.line.ai.vendor} ${r.line.ai.model} ${r.line.ai.prompt_version})` };
       }
-      const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), again: !!f.again, undo: !!f.undo });
+      const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), ifPlan: str(f["if-plan"]), again: !!f.again, undo: !!f.undo });
       const enrich = card ? startEnrich(lib, [item.meta.id]) : "skipped";
       const view = tryView(item, tried);
       return { data: { ...view, enrich }, text: `Try ${tried.id}: ${view.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };

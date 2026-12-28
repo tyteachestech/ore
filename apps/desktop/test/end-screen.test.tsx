@@ -12,6 +12,12 @@ for (const k of ["window", "document", "HTMLElement", "Node", "MutationObserver"
 const g = globalThis as Record<string, unknown>;
 g.IS_REACT_ACT_ENVIRONMENT = true;
 let reduce = false;
+let inSight = true;
+g.IntersectionObserver = class {
+  constructor(private seen: (es: { isIntersecting: boolean }[]) => void) {}
+  observe() { this.seen([{ isIntersecting: inSight }]); }
+  disconnect() {}
+};
 g.ResizeObserver = class { observe() {} disconnect() {} };
 g.matchMedia = () => ({ matches: reduce, addEventListener() {}, removeEventListener() {} });
 g.requestAnimationFrame = (fn: (t: number) => void) => setTimeout(() => fn(performance.now()), 16);
@@ -104,6 +110,13 @@ test("the end asks for the plan he is on from memory, shows the real one beside 
   await again.done();
   markPlanAsked("t2");
   expect((await mount(saying([trying({ id: "t2" })]))).q(".end-plan")).toBe(0);
+});
+
+test("a plan he never scrolled to is asked for again at the next end", async () => {
+  inSight = false;
+  try { expect((await mount(saying([trying({ id: "below" })]))).q(".end-plan")).toBe(1); } finally { inSight = true; }
+  expect((await mount(saying([trying({ id: "below" })]))).q(".end-plan")).toBe(1);
+  expect((await mount(saying([trying({ id: "below" })]))).q(".end-plan")).toBe(0);
 });
 
 test("an empty Enter on the plan is Done, and a held one is nothing", async () => {

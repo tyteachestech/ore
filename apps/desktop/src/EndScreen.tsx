@@ -51,11 +51,17 @@ function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: string; onDone
   const real = useRef<HTMLDListElement>(null);
   // In a window the screen outgrows, the plan comes up from under the foot's bar, as the field does on focus.
   useEffect(() => void real.current?.scrollIntoView({ block: "nearest" }), [shown]);
-  useEffect(() => markPlanAsked(t.id), [t.id]);
+  // Asked once he can see it: in a short window it starts under the foot's bar, and Done there is no answer to it.
+  const ask = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const seen = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && markPlanAsked(t.id), { rootMargin: "0px 0px -96px", threshold: 1 });
+    seen.observe(ask.current!);
+    return () => seen.disconnect();
+  }, [t.id]);
   const show = () => (setShown(true), onShown());
   return (
     <section className="end-plan" aria-label="Your plan, from memory">
-      <p className="end-plan-ask"><Stone uses={usesOf(t)} size={16} /> <span>What’s your plan{skill ? ` for ${skill}` : ""}? Say it from memory.</span></p>
+      <p ref={ask} className="end-plan-ask"><Stone uses={usesOf(t)} size={16} /> <span>What’s your plan{skill ? ` for ${skill}` : ""}? Say it from memory.</span></p>
       {!shown ? (
         <>
           <Grow className="field" aria-label="Your plan, from memory" placeholder={t.when ? "When…, I’ll…" : "I’ll…"} value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => PHONE || e.currentTarget.scrollIntoView({ block: "nearest" })}

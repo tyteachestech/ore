@@ -160,6 +160,8 @@ export interface TriedInput {
   reflection?: string;
   /** "Next time I'll…": the round closes into `uses` and the try is open again with this as its plan. */
   next?: string;
+  /** With `next`: the plan he saw as he wrote it. Refused when it was changed elsewhere since. */
+  ifPlan?: string;
   /** He used it and keeps going: the round closes into `uses` and the try stays open with the same plan. */
   again?: boolean;
   /** One step back (Undo): a tried try goes back to "to try" and its reflection goes too; a try
@@ -187,6 +189,7 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
         : save({ status: "open", reflection: undefined, line: undefined, done_at: undefined });
       return { tried, item, card: false };
     }
+    if (next && input.ifPlan !== undefined && input.ifPlan !== (plan ?? "")) throw new Error(PLAN_CHANGED);
     const tried = next || input.again
       ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, uses: [...(annotation.uses ?? []), { ts: nowIso(), plan: planned, reflection, ...(annotation.when ? { when: annotation.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
       : save({ status: "done", done_at: status === "done" ? annotation.done_at : nowIso(), ...(reflection ? { reflection, ...(reflection !== annotation.reflection ? { line: undefined } : {}) } : {}) });

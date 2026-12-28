@@ -106,14 +106,23 @@ const owed = new Set<string>();
 
 /** Writes a use of a try: how it went, and whether it is his now or stays in the works, with `next` as its plan from
  *  here on (left out: the same plan). With its way back. */
-export const writeUse = (t: Pick<Try, "id">, text: string, mine: boolean, next?: string) => ({
+export const writeUse = (t: Pick<Try, "id" | "note">, text: string, mine: boolean, next?: string) => ({
   msg: `${mine ? "Yours now" : "Used"}${text ? " · reflection saved" : ""}`,
-  run: () => ore("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : [next ? opt("next", next) : "--again"])),
+  run: async () => {
+    await ore("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"])).catch(e => {
+      const message = errorText(e);
+      throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
+    });
+    for (const heard of useStands) heard(t.id, true);
+  },
   undo: async () => {
     await ore("tried", t.id, "--undo");
     if (!mine) await ore("tried", t.id, "--undo");
+    for (const heard of useStands) heard(t.id, false);
   },
 });
+/** Told when a use is written, and when ⌘Z takes it back: the debrief on screen says which. */
+const useStands = new Set<(id: string, stands: boolean) => void>();
 
 const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p.plan !== undefined ? [opt("plan", p.plan)] : []), ...(p.when !== undefined ? [opt("when", p.when)] : []), ...(p.obstacle !== undefined ? [opt("if", p.obstacle)] : [])];
 
@@ -306,6 +315,19 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape }: { t: Try; on
   const [next, setNext] = useState(() => nexts.get(t.id) ?? "");
   /** Saved: the plan from here on, over what the mole says back. */
   const [saved, setSaved] = useState<string | null>(null);
+  // ⌘Z puts his two answers back in their fields, and ⇧⌘Z saves them again.
+  const told = useRef<string | null>(null);
+  useEffect(() => {
+    const heard = (id: string, stands: boolean) => {
+      if (id !== t.id || told.current === null) return;
+      if (stands) (drafts.delete(id), nexts.delete(id));
+      else (v && drafts.set(id, v), next && nexts.set(id, next));
+      setSaved(stands ? told.current : null);
+    };
+    useStands.add(heard);
+    return () => void useStands.delete(heard);
+  }, [t.id, v, next]);
+  useEffect(() => { if (saved === null && told.current !== null) field.current?.focus(); }, [saved]);
   const field = useRef<HTMLTextAreaElement>(null);
   const nextField = useRef<HTMLTextAreaElement>(null);
   const home = useRef<HTMLElement | null>(null);
@@ -318,6 +340,7 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape }: { t: Try; on
   const save = (mine: boolean) => {
     if (saving.current) return;
     saving.current = true;
+    told.current = null;
     setPending(true);
     const text = v.trim(), plan = next.trim();
     void onSave(text, mine, !mine && plan && plan !== (t.note ?? "") ? plan : undefined).then((ok) => {
@@ -325,10 +348,10 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape }: { t: Try; on
       setPending(false);
       if (!ok || (drafts.get(t.id) ?? "") !== v || (nexts.get(t.id) ?? "") !== next) return;
       drafts.delete(t.id);
-      nexts.delete(t.id);
+      if (!mine) nexts.delete(t.id); // a tool has no next plan: the words wait for "Try it again"
       if (!field.current) return;
       // The mole answers words, and only the Mac's AI writes his line.
-      if (text && !mine && !PHONE) setSaved(plan || planOf(t));
+      if (text && !mine && !PHONE) setSaved((told.current = plan || planOf(t)));
       else onClose();
     });
   };
