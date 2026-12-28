@@ -1443,11 +1443,12 @@ describe("AI adapter", () => {
     const id = (await createItem(lib, { type: "article", title: "Agents", body })).meta.id;
     await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: "2026-10-25T00:00:00Z", status: "done", reached: body.indexOf("More"), prequestions: [{ q: "Why agents?" }, { q: "Why workflows?" }] }));
     const [kept, lost] = ["Agents direct their own tool use.", "Workflows follow fixed paths."].map((exact) => addHighlight(findItem(lib, id), { exact, intent: "keep" }).id) as [string, string];
-    const broken = enrichOut([], [preqDraft(1, "Why agents, in AI?"), { ...preqDraft(2, "Why workflows, in AI?"), kind: "card" }, draft(kept), { ...draft(lost), question: " " }]);
+    const broken = enrichOut([], [preqDraft(1, "Why agents, in AI?"), preqDraft(1, "Why agents at all?"), { ...preqDraft(2, "Why workflows, in AI?"), kind: "card" }, draft(kept), { ...draft(lost), question: " " }]);
     fakeClaude([broken, broken]);
     await enrichItem(lib, id);
     const now = findItem(lib, id);
     expect([now.meta.planned, pendingPrequestions(now, listCards(lib)).map((p) => p.n)]).toEqual([[kept], [2]]);
+    expect(listCards(lib).map((c) => c.question)).toEqual(["Why agents, in AI?", draft(kept).question]);
   });
 
   test("a prequestion's draft before the item is done is never saved, and the prequestions are", async () => {
@@ -1815,6 +1816,25 @@ describe("a partway finish (D100)", () => {
     // A book's next chapter may open with no heading, and a comment in code is none.
     expect(await made(`## References\n\n${refs}\n\n<!-- chapter 2 -->\n\n${more}`)).not.toBeNull();
     expect(await made(`\`\`\`python\n# References\n\`\`\`\n\n${more}`)).not.toBeNull();
+  });
+
+  // Month 6: "stopped in “F”", a letter of Sapir's index; a paper's declarations; a reference sent as where he stopped.
+  test("a book's index and a paper's declarations are nothing left to read, and a reference is never where he stopped", async () => {
+    const lib = await tempLibrary();
+    const scope = async (rest: string, stop: string) => {
+      const { meta: { id }, body } = await createItem(lib, { type: "epub", title: `Speech ${rest.length}`, body: `# Speech\n\nEvery child learns its speech from the people around it.\n\n${rest}\n` });
+      await scopeFinish(lib, id, { reached: body.indexOf(stop) + stop.length });
+      return finishScope(findItem(lib, id));
+    };
+    const entries = "1.  Accent, [(26)](#a) importance of\n".repeat(20);
+    expect(await scope(`# Index\n\n## A\n\n${entries}\n## F\n\n${entries}`, "## A")).toBeNull();
+    const said = "The authors declare what the journal asks them to. ".repeat(6);
+    const heads = ["Author contributions", "Conflict of interest", "Competing interests", "Data, Materials, and Software Availability", "Data Availability Statement", "Supporting Information"];
+    expect(await scope(heads.map((h) => `### ${h}\n\n${said}`).join("\n\n"), "around it.")).toBeNull();
+    const refs = "Been, V. (2019). Supply skepticism.";
+    expect((await scope(`## Bibliography\n\n${refs}\n\n## Figures\n\n${"A figure's note. ".repeat(40)}`, refs))!.stopped_after).toBe("Every child learns its speech from the people around it.");
+    // Letters that are no index are parts of the text.
+    expect(await scope(`## A\n\n${"Aspiration is a puff of air. ".repeat(20)}`, "around it.")).not.toBeNull();
   });
 
   test("where he stopped is never a scrap a figure's number cut off", async () => {
