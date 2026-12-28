@@ -181,8 +181,9 @@ test("where he scrolled a lecture's transcript in its own box to travels both wa
   takePlaces([{ id: "a", at: new Date(Date.now() + 90_000).toISOString(), pos: 0.4, talk: "62:0 lambda" }]);
   expect(get("scroll")).toBe("0");
   followTalk("a");
+  keepSpot("a", at(null, 0.3, 0)); // the sound moves the transcript on, the page still at its top
   await sendPlaces();
-  expect(sent.at(-1)).toEqual(expect.arrayContaining(["--pos", "0.000"]));
+  expect(sent.at(-1)).toEqual(expect.arrayContaining(["--pos", "0"]));
   // He played on there, so the transcript follows the sound again.
   takePlaces([{ id: "a", at: new Date(Date.now() + 120_000).toISOString(), pos: 0.5, place: page.place! }]);
   expect(get("talk")).toBeFalsy();

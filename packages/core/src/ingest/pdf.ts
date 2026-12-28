@@ -226,7 +226,7 @@ function dropLineNumbers(pages: Item[][]): void {
   let last = -Infinity;
   for (const run of counted) {
     const from = Number(run[0]!.str) - last;
-    if (!(from > 0 && from <= 3) && !(run.length > 4 && run.filter((i) => runs.has(i)).length * 4 >= run.length)) continue;
+    if (!(from > 0 && from <= 3) && !(run.length > 4 && run.filter((i) => runs.has(i)).length * 4 > run.length)) continue;
     last = Number(run.at(-1)!.str);
     for (const i of run) i.str = "";
   }

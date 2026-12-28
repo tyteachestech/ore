@@ -61,8 +61,6 @@ export function followTalk(id: string): void {
   const k = keys(id);
   if (!load(k.talk)) return;
   save(k.talk, "");
-  // The page never moved: how far the talk was read is no place on it.
-  if (!(Number(load(k.scroll)) > 0 && load(k.place))) save(k.pos, "0.000");
   if (load(k.moved)) movedNow(id);
 }
 
@@ -77,10 +75,12 @@ function movedNow(id: string): void {
 /** Saves to the library where he has moved to: as he leaves a source, the window or the app. One that fails is saved
  *  the next time he does or the list is read; it costs a scroll, not worth a word. */
 export const sendPlaces = () => Promise.all(unsent().map(async (id) => {
-  const k = keys(id), moved = load(k.moved), place = Number(load(k.scroll)) > 0 && load(k.place);
+  const k = keys(id), moved = load(k.moved), down = Number(load(k.scroll)) > 0, place = down && load(k.place);
   if (!moved) return;
+  // With the page at its top, how far the sound has carried the transcript is no place on it.
+  const pos = down || load(k.talk) ? load(k.pos) : null;
   const more = Object.entries({ "--at": place, "--talk": load(k.talk), "--stopped": load(k.stopped), "--read": load(k.read) }).flatMap(([flag, v]) => (v ? [flag, v] : []));
-  await ore("place", id, "--pos", load(k.pos) ?? "0", "--moved", moved, ...more).then(() => load(k.moved) === moved && setUnsent(id, false), () => {});
+  await ore("place", id, "--pos", pos ?? "0", "--moved", moved, ...more).then(() => load(k.moved) === moved && setUnsent(id, false), () => {});
 }));
 
 /** Takes the places he moved to later on another device. */

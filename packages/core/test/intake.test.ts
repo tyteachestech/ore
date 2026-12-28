@@ -1956,6 +1956,8 @@ describe("import coverage: web pages", () => {
     const unseen = await kites(`<p>The keel holds. <span hidden>The tail is only a memory of the string.</span></p><blockquote class="pullquote"><p>The tail is only a memory of the string.</p></blockquote>${HAND}<p>It rose 10.5% higher.</p><blockquote class="pullquote"><p>5%</p></blockquote>${HAND}`);
     expect(unseen).toMatch(/^> The tail is only a memory/m);
     expect(unseen).toMatch(/^> 5%/m);
+    for (const style of ["display:  none", "visibility:hidden"]) expect(await kites(`<p>The keel holds. <span style="${style}">The tail is only a memory of the string.</span></p><blockquote class="pullquote"><p>The tail is only a memory of the string.</p></blockquote>${HAND}`)).toMatch(/^> The tail is only a memory/m);
+    expect(await kites(`<p>They cried: Up — up — away!</p><blockquote class="pullquote"><p>Up — up — away!</p></blockquote>${HAND}`)).toMatch(/^> Up — up/m);
     expect(near).toContain("4szRHy_CT7s");
   });
 
@@ -8442,6 +8444,8 @@ describe("PDFs the fifth month met", () => {
     const rows = (from: number, words: string[]): Drawn[] => words.flatMap((w, i): Drawn[] => [[11, w, { down: 24, x: 90 }], [11, String(from + i), { down: 0, x: from > 9 ? 31.77 : 50.12 }]]);
     expect(await read(rows(1, ["Gulls", "Terns", "Skuas", "Auks"]), page(1), page(13))).toMatch(/Gulls ?1 .*Auks ?4/);
     expect(await read(page(1), page(13), page(25), rows(1997, ["Gulls", "terns that came back to the harbour in the last week of spring", "Auks"]))).toMatch(/1997[^]*1998[^]*1999/);
+    const long = "terns that came back to the harbour in the last week of spring";
+    expect(await read(page(1), page(13), page(25), rows(1997, ["Gulls", long, "Auks", "Skuas", "Knots", long, "Ruffs", "Stilts"]))).toMatch(/1997[^]*2004/);
     const table: Drawn[] = Array.from({ length: 24 }, (_, n): Drawn[] => [[10, String(n + 1), { x: n > 8 ? 72 : 77.56 }], [10, `Boat ${n + 1} of the harbour, counted at dusk by the keeper`, { down: 0, x: 100 }]]).flat();
     expect(await read(table)).toContain("24 Boat 24");
   });

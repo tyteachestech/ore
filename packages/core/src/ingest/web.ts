@@ -2108,14 +2108,18 @@ function embeddedPosts(doc: Document) {
 function pullQuotes(doc: Document) {
   const words = (e: Element) => e.textContent!.replace(/[‘’“”"']/g, "").replace(/\s+/g, " ").trim().replace(/[.,;:…]+$/, "").toLowerCase();
   const own = (e: Element) => e.closest("article, main");
-  const hidden = '[hidden], [aria-hidden="true"], [style*="display:none" i], [style*="display: none" i]';
+  const hides = (e: Element) => e.matches('[hidden], [aria-hidden="true"]') || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(e.getAttribute("style") ?? "");
+  const hidden = (p: Element) => {
+    for (let e: Element | null = p; e; e = e.parentElement) if (hides(e)) return true;
+    return [...p.querySelectorAll("*")].some(hides);
+  };
   for (const quote of doc.querySelectorAll('[class*="pullquote" i], [class*="pull-quote" i]')) {
     const said = words(quote);
     // A few words, or a number, stand in many a paragraph that doesn't say this one.
-    if (said.split(" ").length < 5 || quote.querySelector("img, picture, svg, video, audio, iframe, table")) continue;
+    if ((said.match(/[\p{L}\p{N}]+/gu) ?? []).length < 5 || quote.querySelector("img, picture, svg, video, audio, iframe, table")) continue;
     const again = Array.from(doc.querySelectorAll("p")).some((p) => own(p) === own(quote) && !quote.contains(p) && !p.contains(quote) &&
-      !p.closest(`header, footer, aside, nav, template, ${hidden}`) && !p.querySelector(hidden) &&
-      words(p).split(said).some((_, i, parts) => i > 0 && !/[\p{L}\p{N}−+±-]$/u.test(parts[i - 1]!) && !/^[\p{L}\p{N}%]/u.test(parts[i]!)));
+      !p.closest("header, footer, aside, nav, template") &&
+      words(p).split(said).some((_, i, parts) => i > 0 && !/[\p{L}\p{N}−+±-]$/u.test(parts[i - 1]!) && !/^[\p{L}\p{N}%]/u.test(parts[i]!)) && !hidden(p));
     if (again) quote.remove();
   }
 }
