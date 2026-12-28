@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { locate, quoteSelector } from "../anchoring.ts";
 import { readAnnotations, sentenceAt } from "../annotations.ts";
-import { LINK_LINE, passageText, readTo, stopsPartway } from "../text-map.ts";
+import { LINK_LINE, passageText, readTo, recordLines, stopsPartway } from "../text-map.ts";
 import { findItem, updateItemMeta, updatePrequestion, type AiStamp, type Evidence, type Item, type KeyPoint, type Prequestion } from "../items.ts";
 import type { Library } from "../library.ts";
 import { runAgent } from "./adapter.ts";
@@ -184,9 +184,10 @@ export function finishScope(item: Item): { stopped_after: string | null; leave_o
   const reached = stoppedAt(item, item.meta.reached);
   const leave_out = item.meta.leave_out?.text ?? null;
   if (reached === undefined) return leave_out ? { stopped_after: null, leave_out } : null;
-  // A heading at his place opens what he has not read, and a picture or a link alone names no place.
+  // A heading at his place opens what he has not read, and a picture, a link alone or a reference names no place.
   const lines = item.body.slice(0, reached).split("\n");
-  while (lines.length > 1 && (/^#{1,6}\s/.test(lines.at(-1)!) || LINK_LINE.test(lines.at(-1)!) || !passageText(lines.at(-1)!))) lines.pop();
+  const record = recordLines(item.body);
+  while (lines.length > 1 && (record[lines.length - 1] || /^#{1,6}\s/.test(lines.at(-1)!) || LINK_LINE.test(lines.at(-1)!) || !passageText(lines.at(-1)!))) lines.pop();
   const read = lines.join("\n").length;
   const sentence = (back: number) => sentenceAt(item.body, Math.max(0, read - back));
   return { stopped_after: passageText(item.body.slice(sentence(20).start, sentence(1).end)), leave_out };

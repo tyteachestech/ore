@@ -274,20 +274,30 @@ export function passageText(md: string, drawn = false): string {
 
 /** A line that is one link and nothing else, in a list or not. */
 export const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
-/** What starts a new part: a heading (not the letter over a part of an index), or a book's next chapter. */
-const HEADING = /^(?:#{1,6}\s(?!\s*\p{L}\s*$)|\*\*[^*]+\*\*\s*$|<!-- chapter \d+ -->)/u;
-/** What heads the end of a paper, a wiki page or a book: kept for the record or to look things up in, not read. */
-const RECORD = /^[#*\s\d.]*(?:(?:(?:general|subject|name|author) )?index|references|bibliography|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?)[:.]?[*\s]*$/i;
+/** What starts a new part: a heading, or a book's next chapter. */
+const HEADING = /^(?:#{1,6}\s|\*\*[^*]+\*\*\s*$|<!-- chapter \d+ -->)/;
+/** What heads the end of a paper, a book or a wiki page: kept for the record, not read. */
+const RECORD = /^[#*\s\d.]*(?:references?|bibliography|(?:(?:general|subject|name|author) )?index|further reading|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?|(?:supplementary|supporting|associated) (?:materials?|information|data)|(?:ethics|funding) statement|(?:author contributions?|(?:competing|conflicts? of) interests?|(?:data|code|data and code|data, materials, and software) availability)(?: statement)?)[:.]?[*\s]*$/i;
+/** A letter of a book's index. */
+const LETTER = /^#+\s+\p{L}\s*$/u;
+/** Which lines stand under such a heading. */
+export function recordLines(body: string): boolean[] {
+  const prose = proseLines(body);
+  let record = false;
+  return body.split("\n").map((line, i) => {
+    if (HEADING.test(prose[i]!)) record = RECORD.test(line) || (record && LETTER.test(line));
+    return record;
+  });
+}
 /** Whether a finish at `reached` stops partway (D100): more is left than the last few lines (credits, a sign-off).
  *  Lines that are only a link ("Other posts in this series"), references, footnotes, thanks and an index hold nothing to read,
  *  so they don't count. */
 export function stopsPartway(body: string, reached: number): boolean {
-  const prose = proseLines(body);
-  let at = 0, left = 0, record = false;
+  const record = recordLines(body);
+  let at = 0, left = 0;
   for (const [i, line] of body.split("\n").entries()) {
     const end = at + line.length;
-    if (HEADING.test(prose[i]!)) record = RECORD.test(line);
-    if (end >= reached && !record && !LINK_LINE.test(line) && !/^\[\^[^\]\s]+\]:/.test(line)) left += end + 1 - Math.max(at, reached);
+    if (end >= reached && !record[i] && !LINK_LINE.test(line) && !/^\[\^[^\]\s]+\]:/.test(line)) left += end + 1 - Math.max(at, reached);
     if (left > 400) return true;
     at = end + 1;
   }
