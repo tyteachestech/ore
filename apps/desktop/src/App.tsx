@@ -29,7 +29,7 @@ import { Radio } from "./Radio";
 import { PickBar } from "./PickBar";
 import { useGlide } from "./glide";
 import { lift } from "./carry";
-import { morph } from "./morph";
+import { morph, morphing, settleMorph } from "./morph";
 import { FullText } from "./full-text";
 import { CHANNELS } from "./channels";
 import { stop as stopAmbience, toggle as playAmbience, ambienceState } from "./ambience";
@@ -975,7 +975,7 @@ export function App() {
   const peekTimer = useRef(0);
   const peekIn = useCallback(() => {
     clearTimeout(peekTimer.current);
-    peekTimer.current = window.setTimeout(() => setPeek(true), 200);
+    peekTimer.current = window.setTimeout(() => (settleMorph(), setPeek(true)), 200);
   }, []);
   const peekOut = useCallback(() => clearTimeout(peekTimer.current), []);
   /** The sidebar is going away with focus in it: focus goes to the view's list where it has one (Tyler,
@@ -995,7 +995,10 @@ export function App() {
       !!(document.querySelector(".sidebar:hover, .side-edge:hover, .side-toggle:hover, .sidebar[data-state=open], .sidebar [data-state=open]") || document.activeElement?.closest(".sidebar input"));
     const look = () => {
       clearTimeout(t);
-      t = window.setTimeout(() => !held() && (leaveSidebar(), setPeek(false)), 300);
+      t = window.setTimeout(() => {
+        const go = () => (leaveSidebar(), setPeek(false));
+        if (!held()) morphing() ? go() : morph(go); // never cutting short what his click just opened
+      }, 300);
     };
     const events = ["pointerout", "pointerup", "keyup", "focusout"] as const;
     for (const e of events) document.addEventListener(e, look);

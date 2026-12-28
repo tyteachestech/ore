@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { motionMs } from "./glide";
 
-const PANES = ".app > .sidebar:not([hidden], .peek), .app > .tutor, .mynotes";
+const PANES = ".app > .sidebar:not([hidden]), .app > .tutor, .mynotes";
 /** What holds its own place in the window while the page moves. */
 const PINNED = ".panel-toggle, .radio-orb, .tutor-bubble, .main-tools";
 let settle: (() => void) | null = null;
@@ -19,6 +19,11 @@ function pictureOf(pane: HTMLElement) {
   return { el, scroll: () => [el, ...el.querySelectorAll("*")].forEach((x, i) => tops[i] && (x.scrollTop = tops[i]!)) };
 }
 
+/** Whether a slide is under way. */
+export const morphing = () => document.documentElement.hasAttribute("data-morph");
+/** Ends a slide still under way, so what opens next starts from where things stand. */
+export const settleMorph = () => settle?.();
+
 /** A side pane opens or closes (the sidebar, the Reader's panel, the tutor): the pane slides in from its edge or off
  *  it, and the page glides to its new width beside it. The change itself lands at once, laid out one time, so a click
  *  or a key while it moves does what it always does, and a key ends the slide. The sidebar, only hidden when it
@@ -31,7 +36,7 @@ export function morph(change: () => void) {
   const page = card();
   const was = page?.getBoundingClientRect();
   const open = new Map([...document.querySelectorAll<HTMLElement>(PANES)].map((el) => [el, { box: el.getBoundingClientRect(), home: el.parentElement!, top: el.scrollTop, picture: el.matches(".sidebar") ? null : pictureOf(el) }]));
-  /** Floated out by the pointer, the sidebar is already in view where it docks. */
+  /** Floated out by the pointer, the sidebar is already in view where it docks, and let go it sinks back the way it came. */
   const floated = !!document.querySelector(".app > .sidebar.peek");
   flushSync(change);
   root.dataset.morph = "";
@@ -42,16 +47,16 @@ export function morph(change: () => void) {
   const now = new Set(document.querySelectorAll<HTMLElement>(PANES));
   /** Off the edge the pane sits on; the floating tutor shrinks to the mole it came from. */
   const away = (el: Element, box: DOMRect): Keyframe =>
-    el.matches(".float") ? { opacity: 0, transform: "scale(0.96)", transformOrigin: "100% 100%" } : { transform: `translateX(${el.matches(".sidebar") ? -box.right : innerWidth - box.left}px)` };
+    el.matches(".float") ? { opacity: 0, transform: "scale(0.96)", transformOrigin: "100% 100%" } : floated && el.matches(".sidebar") ? { opacity: 0, transform: "translateX(-24px)" } : { transform: `translateX(${el.matches(".sidebar") ? -box.right : innerWidth - box.left}px)` };
   const rest: Keyframe = { opacity: 1, transform: "none" };
 
-  for (const el of now) if (!open.has(el) && !(floated && el.matches(".sidebar"))) moves.push(el.animate([away(el, el.getBoundingClientRect()), rest], timing));
+  for (const el of now) if (!open.has(el)) moves.push(el.animate([away(el, el.getBoundingClientRect()), rest], timing));
   for (const [el, { box, home, top, picture }] of open) {
     if (now.has(el) || (!picture && !el.isConnected)) continue;
     const leaving = picture?.el ?? el;
     if (picture) home.append(leaving);
     leaving.inert = true;
-    leaving.dataset.leaving = "";
+    leaving.dataset.leaving = floated && el.matches(".sidebar") ? "float" : "";
     const place = { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` };
     Object.assign(leaving.style, place);
     if (picture) picture.scroll();
@@ -91,6 +96,9 @@ export function morph(change: () => void) {
   };
   settle = done;
   addEventListener("keydown", done, true);
+  // Laying the page out at its new width can take longer than the whole slide: it starts from the first frame he sees.
+  for (const m of moves) m.pause();
+  requestAnimationFrame(() => requestAnimationFrame(() => settle === done && moves.forEach((m) => m.play())));
   // Pressed again before it lands, the first is settled at once and the next starts from there.
   void Promise.allSettled(moves.map((m) => m.finished)).then(done);
 }

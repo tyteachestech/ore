@@ -118,7 +118,7 @@ kbd {
 }
 /* The title bar's strip stays the sidebar's colour as it scrolls (Notion, Linear): rows stop under it,
    never showing through the traffic lights, the sidebar toggle and Back. */
-.sidebar:not(.peek)::before {
+.sidebar:not(.peek, [data-leaving="float"])::before {
   content: ""; position: sticky; top: calc(-1 * (var(--titlebar) + 6px)); z-index: 2; display: block;
   height: var(--titlebar); margin: calc(-1 * (var(--titlebar) + 6px)) -8px 6px; background: var(--bg-side);
 }
@@ -131,12 +131,12 @@ kbd {
 .app.sizing, .app.sizing * { cursor: col-resize !important; user-select: none; -webkit-user-select: none; }
 /* Collapsed: a strip on the left edge floats the sidebar out over the content (Notion, Arc). */
 .side-edge { position: fixed; top: var(--titlebar); bottom: 0; left: 0; width: 10px; z-index: 4; }
-.sidebar.peek {
+:is(.sidebar.peek, .app > .sidebar[data-leaving="float"]) {
   position: fixed; top: calc(var(--titlebar) + 2px); bottom: 10px; left: 0; width: var(--sidebar); z-index: 8;
   padding-top: 6px; border-left: none; border-radius: 0 12px 12px 0;
   background: var(--bg-raised); box-shadow: var(--float);
-  animation: peek-in var(--t-2) ease-out;
 }
+.sidebar.peek { animation: peek-in var(--t-2) ease-out; }
 @keyframes peek-in { from { opacity: 0; transform: translateX(-12px); } }
 @media (prefers-reduced-motion: reduce) { .sidebar.peek { animation: none; } }
 /* Back / forward sit right of the sidebar toggle (Notion, Arc). */
@@ -1828,7 +1828,16 @@ body.resizing iframe { pointer-events: none; }
 /* No per-place nudge: an emoji tile centres the glyph's box like the sidebar does. Measured on his Retina screen
    (2026-10-29) each emoji's ink sits up to ~1px off that centre in its own direction (🎯 low, 💰 high), so a nudge
    only trades one for another. */
-button.skill-badge:hover { filter: brightness(1.2); }
+/* A skill's icon leans in under the pointer, wherever its row stands. On its own page it does so on the spring, and
+   the level's ring draws round again (D473). */
+:is(.side-item, .home-skill) .mark > .skill-icon { transition: scale var(--t-3) var(--ease-out), rotate var(--t-3) var(--ease-out); }
+.skill-badge > :is(.skill-icon, .initial) { transition: scale var(--t-4) var(--ease-spring), rotate var(--t-4) var(--ease-spring); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sidebar:not(.sorting) .side-item:hover .mark > .skill-icon, .home-skill:hover .mark > .skill-icon { scale: 1.18; rotate: -8deg; }
+  .skill-badge:hover > :is(.skill-icon, .initial) { scale: 1.22; rotate: -10deg; }
+  .skill-badge:hover > .progress-ring .on { animation: ring-draw var(--t-moment) var(--ease-out); }
+}
+@keyframes ring-draw { from { stroke-dashoffset: 1; } }
 .skill-badge.tinted { background: color-mix(in srgb, var(--skill) 17%, transparent); }
 .skill-badge .initial { font-weight: 700; color: color-mix(in srgb, var(--skill) var(--word), var(--text)); }
 /* The player's controls take a click 4px above and below what they draw (D282; Dice UI's hitbox): one row,
@@ -4713,8 +4722,15 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 /* With more gems than leave room beside them, the level goes under them whole, never broken down to a lone "3". */
 .skill-strength-line { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 36px; margin: 6px 0 0; padding: 4px 9px; border-radius: 8px; color: var(--muted); font-size: 13px; text-align: left; }
 .skill-strength-line:hover { background: var(--bg-hover); color: var(--text); }
-.skill-strength-line .gems { display: inline-flex; gap: 4px; flex: none; }
 .skill-strength-line .lv { min-width: 0; } /* clear of the mole */
+.skill-strength-line.has-pill, .skill-strength-line.has-pill:hover { padding: 0; border-radius: 999px; background: none; }
+/* The level: its colour fills the pill from the left behind the words. */
+.level-pill { position: relative; display: flex; align-items: center; gap: 8px; min-width: 216px; height: 36px; padding: 0 16px 0 8px; border-radius: 999px; background: var(--track); color: var(--text); overflow: hidden; transition: background-color var(--t-1) var(--ease-out); }
+.skill-strength-line:hover .level-pill { background: color-mix(in srgb, var(--text) 7%, var(--track)); }
+.level-pill > * { position: relative; flex: none; }
+.level-fill.level-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: color-mix(in srgb, var(--skill, var(--accent)) 38%, transparent); }
+.level-pill .lv { flex: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 14px; white-space: nowrap; }
+.level-pill b { font-size: 15px; font-weight: 600; }
 .skill-strength-pop { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: var(--radix-popper-available-height); }
 .skill-strength-pop h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .skill-strength-pop .what { margin: 0; color: var(--text-read); font-size: 13px; line-height: 19px; }
@@ -4820,10 +4836,11 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 :root[data-morph] .app > .main { overflow: visible; }
 :root[data-morph] [data-morph] { background: none !important; box-shadow: none !important; }
 :root[data-morph] :is(.app > .sidebar:not(.peek), .app > .tutor:not(.float), .mynotes) { z-index: 2; }
-:root[data-morph] :is(.app > .sidebar:not(.peek), .app > .tutor:not(.float)) { background: var(--bg-side); }
+:root[data-morph] :is(.app > .sidebar:not(.peek, [data-leaving="float"]), .app > .tutor:not(.float)) { background: var(--bg-side); }
 :root[data-morph] .app > .sidebar:not(.peek, [data-leaving]) { position: relative; }
 :root[data-morph] .app > .sidebar[data-leaving] { display: block; }
 :root[data-morph] .app [data-leaving] { position: fixed; z-index: 2; margin: 0; pointer-events: none; }
+:root[data-morph] .app > .sidebar[data-leaving="float"] { z-index: 8; }
 @media (prefers-reduced-motion: reduce) {
   .overlay, .overlay .panel, .review, .main > *, .preq-body, .front-body { transition: none !important; }
   :is(.pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle, .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start) { scale: none !important; }
