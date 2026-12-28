@@ -1200,7 +1200,11 @@ journey("phone: the bin on a highlight that has a note asks first, and a shake b
       await Bun.sleep(250);
       return false;
     }, 10000);
-    await tap(page, page.locator(".phone-tools .collected-chip"));
+    const button = page.locator(".phone-tools .collected-chip");
+    if (!await button.locator("svg").evaluate((icon) => getComputedStyle(icon).pointerEvents === "none")) {
+      throw new Error("The replaceable Collected icon can take the tap instead of its button");
+    }
+    await tap(page, button);
     await tap(page, row.first());
     await field.waitFor();
   };
