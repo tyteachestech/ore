@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { afterAnswer, cardQuotes as quotesOf, type Annotation, type CardFull, type ReviewEntry } from "../src/ore";
-import { passagesIn } from "../src/text";
+import { codeIn, passagesIn } from "../src/text";
 
 const due = (id: string, over: Partial<ReviewEntry> = {}): ReviewEntry => ({ id, state: "live", skills: [], relearn: false, due: null, retrievability: 0, ...over });
 
@@ -34,4 +34,12 @@ test("a passage marked inside code keeps its dollars in review: it was never a f
   const exact = "echo $$ is the PID; kill $$ ends the shell";
   const body = `Two commands: \`${exact}\`.`;
   expect(cardQuotes(card({ annotation: "h1" }), [{ ...ann("h1", exact), start: body.indexOf(exact) }], body)[0]!.text).toBe(exact);
+});
+
+test("a passage marked inside code stands in code letters in review, and one with prose in it doesn't", () => {
+  const code = 'get_ci(level = 0.95, type = "percentile")';
+  const body = `Then ask for it:\n\n\`\`\`r\n${code}\n\`\`\`\n\nWith \`get_ci\` you are done.`;
+  const at = (id: string, exact: string) => ({ ...ann(id, exact), start: body.indexOf(exact) });
+  const quotes = quotesOf(card({ annotation: "h1", also: ["h2"] }), [at("h1", code), at("h2", "With `get_ci` you")], passagesIn(body, true), codeIn(body));
+  expect(quotes.map((q) => [q.text, q.code])).toEqual([[code, true], ["With get_ci you", undefined]]);
 });

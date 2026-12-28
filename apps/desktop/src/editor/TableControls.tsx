@@ -64,6 +64,18 @@ export function TableControls({ view, host, menu }: { view: () => EditorView | u
       el.removeEventListener("scroll", scroll, true);
     };
   }, [host]);
+  // The table grows under them too: a diagram in a row he moved is drawn a moment later, a cell he types in wraps.
+  const table = at?.table;
+  useEffect(() => {
+    const v = viewNow.current();
+    const el = host.current;
+    const wrap = table !== undefined && v && tableAt(v, table) ? (v.nodeDOM(table) as HTMLElement | null) : null;
+    const grid = wrap?.querySelector("table");
+    if (!v || !el || !grid) return;
+    const seen = new ResizeObserver(() => now.current && !busy.current && setAt(again(v, el, now.current)));
+    seen.observe(grid);
+    return () => seen.disconnect();
+  }, [host, table]);
 
   const run = (edit: TableEdit, a: At, row = a.row, col = a.col) => () => {
     const v = view();

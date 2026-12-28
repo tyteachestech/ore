@@ -274,12 +274,12 @@ export function passageText(md: string, drawn = false): string {
 
 /** A line that is one link and nothing else, in a list or not. */
 export const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
-/** What starts a new part: a heading, or a book's next chapter. */
-const HEADING = /^(?:#{1,6}\s|\*\*[^*]+\*\*\s*$|<!-- chapter \d+ -->)/;
-/** What heads the end of a paper or a wiki page: kept for the record, not read. */
-const RECORD = /^[#*\s\d.]*(?:references|bibliography|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?)[:.]?[*\s]*$/i;
+/** What starts a new part: a heading (not the letter over a part of an index), or a book's next chapter. */
+const HEADING = /^(?:#{1,6}\s(?!\s*\p{L}\s*$)|\*\*[^*]+\*\*\s*$|<!-- chapter \d+ -->)/u;
+/** What heads the end of a paper, a wiki page or a book: kept for the record or to look things up in, not read. */
+const RECORD = /^[#*\s\d.]*(?:(?:(?:general|subject|name|author) )?index|references|bibliography|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?)[:.]?[*\s]*$/i;
 /** Whether a finish at `reached` stops partway (D100): more is left than the last few lines (credits, a sign-off).
- *  Lines that are only a link ("Other posts in this series"), references, footnotes and thanks hold nothing to read,
+ *  Lines that are only a link ("Other posts in this series"), references, footnotes, thanks and an index hold nothing to read,
  *  so they don't count. */
 export function stopsPartway(body: string, reached: number): boolean {
   const prose = proseLines(body);

@@ -36,7 +36,7 @@ import { spoken } from "./math-md";
 import { daysSince, MOMENT_MOOD, momentFor, type Moment } from "./moment";
 import { Trap } from "./Trap";
 import { stampBefore } from "./transcript";
-import { passagesIn } from "./text";
+import { codeIn, passagesIn } from "./text";
 import { Evidence } from "./Evidence";
 import { Occluded } from "./Occluded";
 import { cue, cueLevels, cueSource } from "./cue";
@@ -56,7 +56,8 @@ const GEM_SAYS: Record<CardGem["kind"], string> = {
 const TWO_MINUTES_MS = 120_000;
 type Phase = "answer" | "checked" | "edit";
 /** The passage a card came from, shown after the answer (see `passage` in Review). */
-type Passage = { item: string; title: string; quotes: { text: string; at: string; time?: string }[] };
+type Passage = { item: string; title: string; quotes: { text: string; at: string; time?: string; code?: boolean }[] };
+const Quote = ({ q }: { q: Passage["quotes"][number] }) => <blockquote>{q.code ? <code>{q.text}</code> : <Formulas text={q.text} />}</blockquote>;
 /** An exercise as he had it on screen when he put it off: ⌘Z brings it back so (D192). */
 type Shown = {
   card: CardFull; phase: "answer" | "checked"; answer: string; skippedFact?: string; conf?: number; inHead: boolean; cued: number; tried: boolean; firstTry: string; grade: Grade | null; read: Grade | null; marks: (boolean | undefined)[] | null;
@@ -422,7 +423,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         const read = passagesIn(s.body, true);
         if (c.evidence?.length)
           return setPassage({ item: c.item, title: s.title, quotes: c.evidence.map((e) => ({ text: read(e.exact, e.start).replace(/\[\d+(:\d\d)+(\.\d+)?\]\s*/g, ""), at: `q:${e.start}:${e.end}`, time: stampBefore(s.body, e.start) })) });
-        setPassage({ item: c.item, title: s.title, quotes: cardQuotes(c, s.annotations, read) });
+        setPassage({ item: c.item, title: s.title, quotes: cardQuotes(c, s.annotations, read, codeIn(s.body)) });
       },
       (e) => {
         if (at !== checks.turn) return;
@@ -1288,7 +1289,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                             <CaretLeft size={14} weight="bold" aria-hidden="true" />
                           </button>
                         </Hint>
-                        <blockquote><Formulas text={passage.quotes[quoteAt]!.text} /></blockquote>
+                        <Quote q={passage.quotes[quoteAt]!} />
                         <Hint text="Next passage" keys="passage-next" side="top">
                           <button aria-label="Next passage" disabled={quoteAt === passage.quotes.length - 1} onClick={() => setQuoteAt(quoteAt + 1)}>
                             <CaretRight size={14} weight="bold" aria-hidden="true" />
@@ -1296,7 +1297,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                         </Hint>
                       </div>
                     ) : (
-                      passage.quotes[0] && <blockquote><Formulas text={passage.quotes[0].text} /></blockquote>
+                      passage.quotes[0] && <Quote q={passage.quotes[0]} />
                     )}
                     <figcaption>
                       <span>

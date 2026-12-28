@@ -301,11 +301,13 @@ export function afterAnswer(q: ReviewEntry[], again: boolean, retryDue?: string)
 }
 
 /** The highlights a card was planned from (D118: `annotation`, then `also`), as review shows them after the answer. */
-export function cardQuotes(c: Pick<CardFull, "annotation" | "also">, annotations: Annotation[], read: (exact: string, start?: number) => string): { text: string; at: string }[] {
+export function cardQuotes(c: Pick<CardFull, "annotation" | "also">, annotations: Annotation[], read: (exact: string, start?: number) => string, isCode?: (exact: string, start: number) => boolean): { text: string; at: string; code?: boolean }[] {
   const ids = new Set([c.annotation, ...(c.also ?? [])].filter((id): id is string => !!id));
   return [...ids].flatMap((id) => {
     const a = annotations.find((x) => x.id === id && x.status !== "deleted");
-    return a ? [{ text: read(a.exact, a.anchor?.start ?? a.start), at: a.id }] : [];
+    if (!a) return [];
+    const start = a.anchor?.start ?? a.start;
+    return isCode?.(a.exact, start) ? [{ text: a.exact, at: a.id, code: true }] : [{ text: read(a.exact, start), at: a.id }];
   });
 }
 

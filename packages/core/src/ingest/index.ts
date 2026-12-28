@@ -1088,12 +1088,13 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
   const before = sameText(lib, md.body.trim() + "\n");
   if (before) return keep(lib, before, opts);
   const saved = await saveImages(md.body.trim() + "\n");
-  const body = saved.body;
+  const title = md.title || nameFromLine(firstWords(saved.body));
+  // A first line that is the whole title, on its own, is its heading: the reader leaves out one that is the title.
+  const body = !md.title && !/[.,:;…]$/.test(title) && saved.body.startsWith(`${title}\n\n`) ? `# ${saved.body}` : saved.body;
   // A pasted page's charts, drawn as it was read (F744), beside the images it shows.
   const assets = [...((draft?.assets) ?? []), ...saved.assets];
   const same = sameText(lib, body);
   if (same) return keep(lib, same, opts);
-  const title = md.title || nameFromLine(firstWords(body));
   return createFiledItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
 }
 

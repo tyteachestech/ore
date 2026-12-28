@@ -484,6 +484,17 @@ journey("note tables: / makes one, Tab adds a row, the column grip deletes a col
   await page.mouse.move(tool.x + 4, tool.y + tool.height / 2, { steps: 6 });
   await page.mouse.up();
   await until("the column moved first", async () => (await cells())[0]!.join() === "Cost,Tool");
+  // The table grows while the pointer rests on it (a cell that wraps, a diagram drawn late): the + stays under it.
+  await page.locator(".note-editor .note-table td", { hasText: "Memory" }).click();
+  await page.keyboard.press("End");
+  const long = " that lasts".repeat(30);
+  await page.keyboard.insertText(long);
+  await until("the + is under the grown table", async () => {
+    const [t, add] = [await page.locator(".note-editor .note-table table").boundingBox(), await page.locator(".table-add.rows").boundingBox()];
+    return !!t && !!add && add.y >= t.y + t.height - 1;
+  });
+  for (let i = 0; i < long.length; i++) await page.keyboard.press("Backspace");
+  await until("the cell is short again", async () => (await cells())[3]!.join() === ",Memory");
   await page.locator(".note-editor .note-table td", { hasText: "Memory" }).hover();
   await page.locator(".table-add.rows").click();
   await until("+ added a row", async () => (await cells()).length === 5);
