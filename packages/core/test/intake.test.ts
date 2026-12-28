@@ -3068,7 +3068,8 @@ describe("import coverage: files", () => {
     const caption = (words: string): Drawn => [9, words, { down: 40 }];
     const shows = "Figure 1. How many cascades each group threw in every block, on both of the days.";
     const steps = Array.from({ length: 9 }, (_, i) => `${i + 1}. Open box ${i + 1}`);
-    const { body } = await pdfToDoc(drawn([[...before, ...loose(labels), caption(shows)], [...before, ...loose(formula), caption("Figure 2. The same.")], [...before, ...loose(steps), caption("Figure 3. The boxes.")], [...before, ...loose(labels), caption("Figure 1 shows how many cascades each group threw.")]]));
+    // The last page has no caption, and its numbers no even step: an axis would say by itself that a chart is missing.
+    const { body } = await pdfToDoc(drawn([[...before, ...loose(labels), caption(shows)], [...before, ...loose(formula), caption("Figure 2. The same.")], [...before, ...loose(steps), caption("Figure 3. The boxes.")], [...before, ...loose(labels.map((w) => (w === "15" ? "12" : w))), caption("Figure 1 shows how many cascades each group threw.")]]));
     expect(body).toContain(`[missing figure: it is in the original. Its words: ${labels.join(" · ")}]\n\nFigure 1.`);
     expect(body.match(/missing figure/g)).toHaveLength(1);
     for (const own of [formula, steps]) expect(body).toContain(own.join("\n\n"));
@@ -3274,6 +3275,57 @@ describe("import coverage: files", () => {
     expect(body.match(/^(?:#|<!-- ch).*$/gm)).toEqual(["<!-- chapter 1 -->", "## Chapter 1: Boats and Tides", "<!-- chapter 2 -->", "## Chapter 2: Lamps and Oil", "<!-- chapter 3 -->", "## Chapter 3: The Long Night"]);
   });
 
+  test("PDF: footnotes set only a little smaller than the text go under it, and a sentence runs on past them", async () => {
+    // Two economists' papers: notes at nine tenths of the text's size were paragraphs in the middle of its sentences.
+    const { body } = await pdfToDoc(drawn([
+      [...dusk(8), [10, "The board is wiped at dawn by whoever"], [6, "12", { down: 60 }], [9, "The chalk is kept dry in a tin under the lamp.", { down: 3, x: 80 }]],
+      [[10, "takes the first watch of the day."], ...dusk(8)],
+    ]));
+    expect(body).toContain("wiped at dawn by whoever takes the first watch of the day.");
+    expect(body).toMatch(/^12 The chalk is kept dry in a tin under the lamp\.$/m);
+  });
+
+  test("PDF: the short last line of an abstract in small print stays with it", async () => {
+    // A Fed letter's abstract lost its last word: set at the left of its narrow last line, it was read as a margin note.
+    const small = (words: string, x = 60): Drawn => [8, words, { x }];
+    const { body } = await pdfToDoc(drawn([[...dusk(3, { x: 100 }), [8, "We count the boats that come in at dusk and find that the crews who write their numbers", { down: 30, x: 60 }], small("down at once forget fewer of them than the crews who wait until the lamps are lit and"), small("dawn."), [10, DUSK, { down: 30, x: 100 }], ...dusk(12, { x: 100 })]]));
+    expect(body).toContain("until the lamps are lit and dawn.");
+  });
+
+  test("PDF: a name's accents drawn apart from their letters come back onto them, and no other mark does", async () => {
+    // TeX's older fonts: "Magn´e Mogstad", "Rodr´ıguez-Clare".
+    const { body } = await pdfToDoc(drawn([[...dusk(3), [10, "By Magn´e Berg, J¨org Lund and Franc¸ois, who keep the crew´s old board.", { down: 30 }], ...dusk(3, { down: 12 })]]));
+    expect(body).toContain("Magné Berg, Jörg Lund and");
+    expect(body).toContain("François");
+    expect(body).toContain("crew´s old");
+  });
+
+  test("PDF: a chart's axis is part of a figure, not a list of numbers in the text", async () => {
+    // A Fed paper's charts: "0", "300", "600" and "900" stood between two paragraphs.
+    const { body } = await pdfToDoc(drawn([[...dusk(4), ...["900", "600", "300", "0"].map((n): Drawn => [9, n, { down: 40 }]), [10, DUSK, { down: 60 }], ...dusk(6)]]));
+    expect(body).toMatch(/^\[missing figure: it is in the original\. Its words: 900 · 600 · 300 · 0\]$/m);
+  });
+
+  test("PDF: a table whose rows lead to their numbers with dots, a row's name on two lines, is offered as a table", async () => {
+    const row = (name: string, n: number, down = 14): Drawn[] => [[10, `${name} . . . . . . . . . . . .`, { down }], [10, `${n}.1`, { down: 0, x: 300 }], [10, `${n}.2`, { down: 0, x: 400 }]];
+    const doc = await pdfToDoc(drawn([[...dusk(4), ...row("1st", 1, 40), [10, "Quartile"], ...row("2nd", 2), [10, "Quartile"], ...row("3rd", 3), [10, "Quartile"], ...row("4th", 4), [10, "Quartile"], ...dusk(4, { down: 30 })]]));
+    expect(doc.structure).toEqual(["tables"]);
+  });
+
+  test("PDF: a glossed sentence stays whole, each gloss under its word", async () => {
+    // A grammar draws a word, its gloss under it, then the next word: read so, the sentence was nowhere.
+    const pairs = (x: number, word: string, gloss: string, first = false): Drawn[] => [[10, word, { down: first ? 24 : -12, x }], [10, gloss, { down: 12, x }]];
+    const { body } = await pdfToDoc(drawn([[...dusk(4), ...pairs(90, "nanuq", "bear", true), ...pairs(150, "taku-vaa", "see-3SG"), ...pairs(230, "umiaq", "boat"), [10, DUSK, { down: 24 }], ...dusk(4)]]));
+    expect(body).toContain("```\nnanuq  taku-vaa  umiaq\nbear   see-3SG   boat\n```");
+  });
+
+  test("PDF: a section whose bookmark is garbled is found by its number and keeps the page's own title", async () => {
+    // "5.4 lan]EskaleutEskaleut", an index entry run into the bookmark: that was its heading's place, and it had none.
+    const garbled = strFromU8(new Uint8Array(readFileSync(file("nested-outline.pdf"))), true).replace("(2.1 Data)", "(2.1 a]Da)");
+    const { body } = await pdfToDoc(strToU8(garbled, true));
+    expect(body).toContain("\n### 2.1 Data\n");
+  });
+
   /** The same pages, set wide: slides. */
   const slides = (pages: Drawn[][]) => strToU8(strFromU8(drawn(pages)).replaceAll("[0 0 612 792]", "[0 0 1056 792]"));
 
@@ -3288,6 +3340,25 @@ describe("import coverage: files", () => {
     expect(body.match(/^#.*$/gm)).toEqual(["### Error Bars, a Digression", "### What Every Location Is", "### Histogram of the Population", "### Two Kinds of Walker"]);
     expect(body).toContain("Shows how the data varies and how sure we are of it.\n\nWhen the bars do not overlap the means differ at the ninety-five percent level.");
     expect(body).toContain("```\nclass Location(object):\n    def getX(self):\n        return self.x\n```\n\nImmutable type");
+  });
+
+  test("PDF: a slide keeps its title when the slides before it have the same one", async () => {
+    const slide = (words: string, i: number): Drawn[] => [[28, i < 4 ? "What the Board Says" : `Watch ${words.split(" ")[1]}`, { down: 0 }], [28, words, { down: 90 }], [28, "and the crew signs below it", { down: 34 }], [28, "before it goes home.", { down: 34 }]];
+    const { body } = await pdfToDoc(slides(["The boats are the first number,", "The lamps are the second,", "The tides are the third,", "The hour is the last,", "The dawn crew counts again,", "The noon crew sleeps,", "The dusk crew lights the lamps,", "The night crew listens,"].map(slide)));
+    expect(body.match(/What the Board Says/g)).toHaveLength(4);
+  });
+
+  test("PDF: a slide's words in two columns are read a row at a time, and its list of words a line each", async () => {
+    // A morphology lecture: "sincere cruel sane" stood before "-ity -ty -ness", and a list of words was one sentence.
+    const column = (words: string[], x: number, down: number): Drawn[] => words.map((w, i) => [24, w, { down: i ? 34 : down, x }]);
+    const { body } = await pdfToDoc(slides([
+      [[38, "Adjectives to Nouns", { down: 0 }], ...column(["sincere", "cruel", "sane"], 100, 90), ...column(["-ity", "-ty", "-ness"], 400, -68)],
+      [[38, "Words to Take Apart", { down: 0 }], ...column(["unhappiness", "rewritable", "boathouse", "lamplighter"], 100, 90)],
+      [[38, "What the Board Says", { down: 0 }], [24, "The keeper counts the boats at dusk", { down: 90 }], [24, "and writes the number on the board."]],
+    ]));
+    expect(body).toMatch(/^sincere -ity\s+cruel -ty\s+sane -ness$/m);
+    expect(body).toMatch(/^unhappiness\s*\n+rewritable\s*\n+boathouse\s*\n+lamplighter$/m);
+    expect(body).toContain("at dusk and writes the number");
   });
 
   test("PDF: slides printed two to a page keep every title, lose the foot of each, and are by the one named on the first", async () => {
