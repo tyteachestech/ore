@@ -1,4 +1,3 @@
-import { parseHTML } from "linkedom";
 import { pageNodes } from "./json-ld.ts";
 import type { NewItem } from "../items.ts";
 import { cutsOffCaptions, fetchYoutube, vttToBody, type YoutubeDoc, youtubeId } from "./youtube.ts";
@@ -33,7 +32,8 @@ export function embeddedVideo(html: string): string | undefined {
 
 /** The page's own captions of the video it plays (the `<track>` in MIT OpenCourseWare's player for it, never another
  *  player's), for when the video's site won't give its. */
-export function pageTracks(html: string, page: string, video: string): string[] {
+export async function pageTracks(html: string, page: string, video: string): Promise<string[]> {
+  const { parseHTML } = await import("linkedom");
   const player = [...parseHTML(html).document.querySelectorAll("video, video-js")].find((v) => v.outerHTML.includes(youtubeId(video)!));
   // English first, then the one the player starts with.
   const rank = (t: Element) => (/^en/i.test(t.getAttribute("srclang") ?? "") ? 0 : t.hasAttribute("default") ? 1 : 2);
@@ -81,7 +81,7 @@ export async function pageDraft(html: string, url: string, opts: { title?: strin
   if (w && url.startsWith("file:")) w.markdown = (await import("./markdown.ts")).unlinkFileNames(w.markdown);
   const required = opts.video ?? w?.lessonVideo;
   const link = required ?? embeddedVideo(html);
-  const tracks = link ? pageTracks(html, url, link) : [];
+  const tracks = link ? await pageTracks(html, url, link) : [];
   // A lesson's own video is heard when it has no captions; a video the page only embeds is not (D122).
   const y = link ? await fetchYoutube(link, { listen: !!required, savedCaptions: opts.savedCaptions }).catch(async (e) => (await pageCaptions(tracks, link, opts.savedCaptions)) ?? (required ? Promise.reject(e) : null)) : null;
   const title = opts.title ?? w?.title ?? url;
