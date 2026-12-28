@@ -6,7 +6,7 @@ Tyler confirmed this order of priorities on December 14, 2026 ([decision log](..
 
 | Role | What the learner should be able to say |
 | --- | --- |
-| The outcome | “I can do something better in my work, and I can show you what changed.” |
+| The outcome | “I can do something better in my work or my life, and I can show you what changed.” |
 | Why I return | “I enjoy learning this way. I want to come back.” |
 | What I remember | “I can explain the idea in my own words when I need it.” |
 | Where I learn | “Everything I need to learn and improve is in one place.” |

@@ -2,11 +2,11 @@
 
 The requirements every design starts from and is judged by. Read it before designing or changing anything the learner sees, does or is rewarded for. The [North Star](north-star.md) says where Ore is going; this page says what a design has to do to get there. [Decisions](../DECISIONS.md) win where they differ.
 
-> **Draft, 2026-12-28. Not yet confirmed by Tyler.** Built from what Tyler has said since October. Lines marked **(guess)** are a best reading, waiting on an answer.
+Built from what Tyler has said since October, with the open points settled on 2026-12-28 (D471).
 
 ## In one sentence
 
-Ore helps an ambitious adult get better at the things they care about **as fast as the science allows, and enjoy it enough to come back every day**. Better means they do something differently in their work or life. **(guess: "life" and "as fast as possible" are new here; the North Star says "in my work")**
+Ore helps an ambitious adult get better at the things they care about **as fast as the science allows, and enjoy it enough to come back every day**. Better means they do something differently in their work or their life: a goal can be about anything they care about, and so can the examples and tries.
 
 When two of these pull apart, the higher one wins:
 
@@ -39,7 +39,7 @@ Learning a skill is mostly trying it and reflecting, not only remembering it (D1
 | **Use and reflect** | Does it for real, then says how it went | Saying "Not yet" is fine. Reflecting takes one or two short answers and ends in "Next time I'll…", which becomes the next try (D148) |
 | **See it** | Notices what got better | Names one true thing: what they now remember, explain or do differently |
 
-The step people skip is from knowing to doing. When a design could strengthen recall or real use, and both are open, strengthen real use. **(guess)**
+The step people skip is from knowing to doing. So every session comes back to the current try, one tap to skip. "Did you try it?" is still asked at most once a day and not just after a write-up (D456); the rest of the time the session shows the plan or the next try.
 
 ## Hooked in a good way
 
@@ -57,7 +57,7 @@ Ore has no streaks, XP, quotas, badges, leaderboards, random rewards or guilt (D
 
 ## How it feels
 
-- **A calm productivity app on the surface, with the game in its structure.** Goals, a visible next step, feedback and progress do the work a game does. The look stays with Linear, Raycast and T3 Code. **(guess: how "more like a game, but subtle, classy" and "push more towards productivity app" fit together)**
+- **A calm productivity app on the surface, with the game in its structure.** Goals, a visible next step, feedback and progress do the work a game does. The look stays with Linear, Raycast and T3 Code. This is how Tyler's "more like a game but in a subtle, classy" way and "push more towards productivity app" fit together.
 - **Quiet all day, with a few hero moments.** Everyday feedback is small. Rare milestones earn animation and sound, and they feel like gaining, never like a countdown or a caption ([key moments](brand.md)).
 - **Show before tell.** A picture, icon or glyph over words; one short line at rest and the detail on hover or click. Too much text is the most common reason a design was sent back.
 - **Everything on screen has a job** in learning (the purpose rule, root `AGENTS.md`).
