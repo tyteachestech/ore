@@ -43,20 +43,20 @@ export function partHolding(text: string, parts: NotePart[], words: string): num
   return want.length < 8 || !plain(text).toLowerCase().includes(want) ? -1 : parts.findIndex((p) => plain(p.lines.join(" ")).toLowerCase().includes(want));
 }
 
-export function QuestionsView({ open, onOpen, asking, onAsking, ...c }: Common & { open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void }) {
+export function QuestionsView({ one, open, onOpen, asking, onAsking, ...c }: Common & { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void }) {
   const all = c.qs.qs ?? [];
   const live = byNear(all);
   const done = all.filter((q) => q.status === "done");
   const q = all.find((x) => x.id === open) ?? live[0] ?? done[0];
   const row = (x: Question) => (
-    <button key={x.id} className="desk-row" aria-current={x === q ? "true" : undefined} onClick={() => onOpen(x.id)} data-kind="question">
+    <button key={x.id} className="desk-row" aria-current={one === undefined && x === q ? "true" : undefined} onClick={() => onOpen(x.id)} data-kind="question">
       {x.status === "done" ? <Check size={15} aria-label="Answered" /> : <AskIcon size={15} aria-hidden="true" />}
       <span><span className="t">{questionText(x)}</span>{x.status !== "done" && soFar(x) && <span className="s">{soFar(x)}</span>}</span>
     </button>
   );
   return (
-    <div className="desk-split">
-      <nav className="desk-list" aria-label="Questions">
+    <div className="desk-split" data-one={one}>
+      {one !== true && <nav className="desk-list" aria-label="Questions">
         <div className="desk-list-head"><h2>Questions</h2>
           <Hint text="Ask a question"><button className="icon-btn" aria-label="Ask a question" onClick={() => onAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>
         </div>
@@ -65,8 +65,8 @@ export function QuestionsView({ open, onOpen, asking, onAsking, ...c }: Common &
         {live.map(row)}
         {done.length > 0 && <h3>Answered</h3>}
         {done.map(row)}
-      </nav>
-      {q ? <One key={q.id} q={q} onStay={() => onOpen(q.id)} {...c} /> : c.qs.qs && !asking && (
+      </nav>}
+      {one === false && (q || asking) ? null : q ? <One key={q.id} q={q} onStay={() => onOpen(q.id)} {...c} /> : c.qs.qs && !asking && (
         <div className="desk-none"><p>What do you want to be able to answer about {c.skill.name}?</p><button className="pill-btn" onClick={() => onAsking(true)}>Ask a question</button></div>
       )}
     </div>

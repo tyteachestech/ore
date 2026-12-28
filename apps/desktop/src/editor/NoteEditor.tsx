@@ -1409,6 +1409,8 @@ function followRenames(live: Live) {
   );
 }
 
+/** How wide a drawing is drawn on the iPhone's skill page. */
+const POCKET = 860;
 /** A drawing on the skill page was opened: what it shows, and the way into its editor. */
 export const DIAGRAM_OPEN = "ore:diagram-open";
 export type DiagramOpened = { name: string; dom: HTMLElement; scene: NonNullable<Diagram["scene"]>; byKey: boolean; edit: () => void };
@@ -1432,7 +1434,7 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
   dom.append(inner);
   // On the Mac's skill page a drawing steps into focus to be read, walked through or drawn from memory
   // (skill/DiagramFocus.tsx), where Edit opens the editor. An empty one goes straight to the editor.
-  const desk = () => dom.closest<HTMLElement>(".skill-page.desk");
+  const desk = () => dom.closest<HTMLElement>(".skill-page:is(.desk, .pocket)");
   let asked: { byKey: boolean } | null = null;
   let missed = false;
   const open = (byKey = false) => {
@@ -1486,6 +1488,8 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
     dom.setAttribute("aria-label", `Diagram: ${alt.replace(/\|\d+x\d+$/, "") || name}. Enter steps into it`);
     dom.setAttribute("aria-description", m.outlineOf(scene));
     return () => {
+      // On the iPhone it keeps a width its words can be read at, and is swiped along inside the page.
+      if (PHONE) return m.previewAt(scene, POCKET).svg;
       const beside = Number(dom.closest<HTMLElement>(".desk-note")?.dataset.beside ?? 0);
       const side = beside > 0 && !sizeOf(alt) && m.fitsBeside(scene, beside);
       dom.toggleAttribute("data-beside", side);

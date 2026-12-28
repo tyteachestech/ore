@@ -7,7 +7,7 @@ import { Hint } from "../Hint";
 import { ArrowRight, Plus } from "../icons";
 import { keepKeysIn } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
-import type { Skill, Try } from "../ore";
+import { PHONE, type Skill, type Try } from "../ore";
 import { hasRehearsal, Rehearsal } from "../Rehearsal";
 import { passageText } from "../text";
 import { kept } from "../util";
@@ -24,7 +24,7 @@ const whole = (s: string, word: string) => (s ? `${word} ${s}` : "");
 /** What he was writing about a use, by try, kept through a closed page. */
 const drafts = kept<{ said: string; next?: string }>("ore.skill-try-drafts", 30 * 24 * 3600_000);
 
-export function TriesView({ skill, tries, sub, onSub, onPassage, onNotYet }: { skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void }) {
+export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet }: { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void }) {
   const [adding, setAdding] = useState(false);
   const all = tries.ts ?? [];
   const id = typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : null;
@@ -36,8 +36,8 @@ export function TriesView({ skill, tries, sub, onSub, onPassage, onNotYet }: { s
     ["Yours", all.filter((x) => x.status === "done")],
   ];
   return (
-    <div className="desk-split">
-      <nav className="desk-list" aria-label="Tries">
+    <div className="desk-split" data-one={one}>
+      {one !== true && <nav className="desk-list" aria-label="Tries">
         <div className="desk-list-head forge-head"><h2>Tries</h2>
           <Hint text="Add something to try"><button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>
         </div>
@@ -47,15 +47,15 @@ export function TriesView({ skill, tries, sub, onSub, onPassage, onNotYet }: { s
           <section key={name} aria-label={name}>
             <h3>{name}</h3>
             {list.map((x) => (
-              <button key={x.id} className="desk-row" data-kind="try" aria-current={x.id === t?.id ? "true" : undefined} onClick={() => onSub(`try:${x.id}`)}>
+              <button key={x.id} className="desk-row" data-kind="try" aria-current={one === undefined && x.id === t?.id ? "true" : undefined} onClick={() => onSub(`try:${x.id}`)}>
                 <TryMark t={x} />
                 <span><span className="t"><TryLine t={x} /></span>{x.when && x.status !== "done" && <span className="s">{x.when}</span>}</span>
               </button>
             ))}
           </section>
         ))}
-      </nav>
-      {t ? <One key={t.id} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} /> : tries.ts && !adding && (
+      </nav>}
+      {one === false ? null : t ? <One key={t.id} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} /> : tries.ts && !adding && (
         <div className="desk-none"><p>What will you do differently next time?</p><button className="pill-btn" onClick={() => setAdding(true)}>Plan a try</button></div>
       )}
     </div>
@@ -135,7 +135,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet }: { onNotYet: () => 
           <label><span>What happened</span><Grow ref={field} className="field" rows={2} value={said} readOnly={busy} placeholder="What you did, and what they did" onChange={(e) => setSaid(e.target.value)} onKeyDown={enter} /></label>
           <label><span>Next time I’ll</span><Grow className="field" value={next} readOnly={busy} onChange={(e) => setNext(e.target.value)} onKeyDown={enter} /></label>
           <div className="desk-acts">
-            <button className="btn ghost" onClick={() => setRehearsing(true)}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>
+            {!PHONE && <button className="btn ghost" onClick={() => setRehearsing(true)}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>}
             <span className="fold-fill" />
             {!said.trim() && <button className="settings-btn" onClick={onNotYet}>Not yet</button>}
             {usesOf(t) >= 2 && <Hint text="You do this now without planning it" side="top"><button className="settings-btn" disabled={busy} onClick={() => void save(true)}>It’s mine</button></Hint>}

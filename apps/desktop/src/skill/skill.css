@@ -38,8 +38,8 @@
 .desk-cell.read { padding: 10px; gap: 14px; }
 .desk-cell:hover { background: var(--bg-hover); }
 .desk-cell > svg { flex: none; margin-top: 2px; }
-.desk [data-kind="try"] > svg { color: var(--apply-solid); }
-.desk [data-kind="question"] > svg { color: var(--question-solid); }
+.skill-page [data-kind="try"] > svg { color: var(--apply-solid); }
+:is(.desk, .pocket, .phone-skill-sheet) [data-kind="question"] > svg { color: var(--question-solid); }
 .desk-cell .words { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .desk-cell.read .words { padding: 4px 6px 0 0; }
 .desk-cell .t { font-size: 14px; font-weight: 500; line-height: 19px; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -262,3 +262,78 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk-bar .skill-badge > .progress-ring { position: absolute; inset: 0; }
 .desk-bar .skill-badge .skill-icon.glyph.glyph { width: 19px; height: 19px; -webkit-mask-size: 19px; mask-size: 19px; }
 .desk .skill-back { display: inline-flex; align-items: center; gap: 6px; }
+
+/* The iPhone's skill page: the same three things to do under the goal, the note under them, and the four tabs as its
+   toolbar. A list, or the one that is open, takes the whole width. */
+.phone .phone-skill .pocket .skill-goal-row { flex-wrap: nowrap; }
+.phone .pocket-lines { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; margin: 0 0 -8px -8px; }
+.phone .pocket-lines .skill-strength-line { min-height: 44px; margin: 0; padding: 0 8px; font-size: 15px; }
+.phone .pocket-lines .gems > :not(:first-child) { display: none; }
+.phone .pocket-lines .desk-used { display: inline-flex; align-items: center; gap: 6px; }
+.pocket .desk-strip { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 -6px 30px; border-radius: 16px; background: var(--bg-raised); overflow: hidden; }
+.pocket .desk-cell { align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border-radius: 0; background: none; }
+.pocket .desk-cell:active { background: var(--bg-hover); }
+.pocket .desk-cell.read { padding: 12px 14px; gap: 12px; }
+.pocket .desk-cell .desk-pic { width: 88px; }
+.pocket .desk-cell > :is(svg, .desk-mark) { margin: 0; width: 22px; }
+.pocket .desk-cell .t { font-size: 16px; line-height: 21px; }
+.pocket .desk-cell .s { font-size: 14px; line-height: 19px; -webkit-line-clamp: 1; }
+
+/* A drawing keeps a width its words can be read at and is swiped along, off both edges of the page. */
+.phone .pocket .note-editor .note-diagram { margin: 4px -20px; padding: 0 20px; border-radius: 0; background: none; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.phone .pocket .note-editor .note-diagram:is(:focus, :focus-visible, :hover) { outline: none; }
+.phone .pocket .note-editor .note-diagram-view { width: max-content; }
+.phone .pocket .note-editor .note-diagram svg { width: 860px; max-width: none; max-height: none; height: auto; }
+.phone .pocket .part-recall-mark small { display: none; }
+
+.phone .phone-skill-tools { height: 60px; border-radius: 24px; }
+.phone .phone-skill-tools button { flex-direction: column; gap: 3px; border-radius: 20px; font-size: 12px; }
+.phone .desk-recall-pop { width: min(360px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto; border-radius: 18px; }
+.phone .desk-recall-pop button { align-items: center; min-height: 48px; font-size: 16px; }
+.phone .desk-recall-pop small { font-size: 13px; }
+
+.phone .desk-split { display: block; min-height: 0; padding: 0; }
+.phone .desk-list { position: static; max-height: none; margin: 0 -8px; padding: 0; }
+.phone .desk-list-head { height: 44px; padding-left: 10px; }
+.phone .sub .desk-list-head h2 { font-size: 28px; font-weight: 700; letter-spacing: -0.3px; }
+.phone .phone-skill-sheet .desk-list-head h2 { visibility: hidden; }
+.phone .phone-skill-sheet .desk-list-head { margin-top: -50px; padding-right: 48px; }
+.phone .desk-list-head .icon-btn { width: 44px; height: 44px; }
+.phone .desk-list h3 { font-size: 14px; margin: 22px 10px 4px; }
+.phone .desk-row { min-height: 56px; padding: 11px 10px; gap: 12px; }
+.phone .desk-row .t { font-size: 16px; line-height: 21px; }
+.phone .desk-row .s { font-size: 14px; line-height: 19px; }
+.phone .desk-one { margin: 0; padding: 4px 0 24px; border-radius: 0; background: none; }
+.phone .desk-one h1 { font-size: 24px; line-height: 30px; }
+.phone .desk-one h2 { font-size: 14px; }
+.phone .desk-one .icon-btn { width: 44px; height: 44px; margin: -7px -8px -7px 0; }
+.phone .desk-asked { font-size: 15px; line-height: 21px; }
+.phone .desk-steps li { font-size: 12px; }
+.phone .desk-plan .plan-line .field { font-size: 17px; line-height: 24px; min-height: 44px; padding: 10px; }
+.phone .desk-write .field { font-size: 17px; line-height: 24px; }
+.phone .desk-write .desk-acts { flex-wrap: wrap; }
+.phone .desk-acts kbd { display: none; }
+.phone .desk-acts > :is(button, .hint-wrap > button) { min-height: 44px; padding-inline: 16px; font-size: 15px; }
+.phone .desk-goes { min-height: 44px; font-size: 15px; }
+.phone .desk-write .desk-goes { flex: 1 0 100%; display: block; text-align: left; }
+.phone .desk-log .said, .phone .desk-piece .qa-piece { font-size: 17px; line-height: 24px; }
+.phone .desk-log p, .phone .desk-earned :is(button, p) { font-size: 15px; line-height: 21px; }
+.phone .desk-earned button { min-height: 44px; }
+.phone .desk-pieces > li { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+.phone .desk-pieces .pic { width: 72px; }
+.phone .desk-pieces .pic.own { height: 44px; }
+.phone .desk-from .t, .phone .desk-from .s { font-size: 15px; line-height: 21px; }
+.phone .desk-answer { display: block; }
+.phone .desk-answer .now { margin-top: 20px; }
+.phone .sheet-head .skill-back { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 17px; font-weight: 500; color: var(--text); }
+
+/* A drawing opened: the stage over the whole screen, its walk along the foot. */
+.phone .focus { z-index: 80; }
+.phone .focus-head { height: auto; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px 8px; }
+.phone .focus-head .icon-btn { width: 44px; height: 44px; }
+.phone .focus-head .settings-btn { min-height: 40px; padding-inline: 14px; font-size: 15px; }
+.phone .focus-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.phone .focus-side, .phone .focus-zoom { display: none; }
+.phone .focus-steps { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: none; max-width: none; justify-content: space-between; font-size: 16px; }
+.phone .focus-steps .icon-btn { width: 48px; height: 48px; }
+.phone .focus-steps span { min-width: 0; flex: 1; }

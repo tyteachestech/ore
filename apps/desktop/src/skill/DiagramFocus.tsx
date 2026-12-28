@@ -8,6 +8,7 @@ import { Defs, Element } from "../draw/render";
 import type { DiagramOpened } from "../editor/NoteEditor";
 import { Hint } from "../Hint";
 import { ArrowLeft, ArrowRight, Check, CornersOut, Minus, Plus, X } from "../icons";
+import { PHONE } from "../ore";
 import { Trap } from "../Trap";
 import type { Notify } from "../util";
 import { keepDrawn } from "./drawn";
@@ -78,7 +79,7 @@ function Stage({ els, files, pieces, lit, faint, look, label, onPiece, still: fi
     first.current = false;
     if (!look) return go(null, all);
     // Close enough to read at the size the note's own words have, and never past what shows it whole.
-    const s = Math.max(all.s, Math.min(1, (size.w - 120) / look.w, (size.h - 180) / look.h));
+    const s = PHONE ? 1 : Math.max(all.s, Math.min(1, (size.w - 120) / look.w, (size.h - 180) / look.h));
     go({ x: look.x + look.w / 2, y: look.y + look.h / 2, s }, all);
   }, [look?.x, look?.y, look?.w, look?.h, !size]);
 
@@ -221,6 +222,8 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
   const raw = useMemo(() => fromScene(scene), [scene]);
   const pieces = useMemo(() => piecesOf(raw), [raw]);
   const els = useMemo(() => {
+    // On the iPhone it opens whole, as the way round it, and is read by zooming or walking through.
+    if (PHONE) return raw;
     const b = boundsOf(raw) ?? { x: 0, y: 0, w: 1, h: 1 };
     const room = Math.min((innerWidth - (innerWidth > 1000 ? 340 : 280) - 64) / b.w, (innerHeight - 170) / b.h, 1.4);
     return legible(raw, room, 13).els;
@@ -315,9 +318,9 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
           <span className="fold-fill" />
           {mode === "look" && (
             <>
-              <button className="btn ghost" onClick={() => (close(), edit())}>Edit</button>
+              {!PHONE && <button className="btn ghost" onClick={() => (close(), edit())}>Edit</button>}
               <button className="settings-btn" aria-pressed={step !== null} onClick={() => setStep(step === null ? 0 : null)}>Walk through</button>
-              <button className="pill-btn small" onClick={() => draw()}>{mine.length ? "Go on drawing" : "Draw from memory"}</button>
+              {!PHONE && <button className="pill-btn small" onClick={() => draw()}>{mine.length ? "Go on drawing" : "Draw from memory"}</button>}
             </>
           )}
           {mode === "draw" && (
@@ -367,7 +370,7 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
         ) : (
           <div className="focus-main">
             <div className="focus-room">
-              <Stage els={els} files={files} pieces={pieces} lit={step} look={step === null ? null : pieces[step]?.view ?? null} label={title} onPiece={setStep} />
+              <Stage els={els} files={files} pieces={pieces} lit={step} look={step === null ? null : (PHONE ? pieces[step]?.box : pieces[step]?.view) ?? null} label={title} onPiece={setStep} />
               {step !== null && (
                 <div className="focus-steps" role="group" aria-label="Walk through">
                   <Hint text={<>Back <kbd>←</kbd></>} side="top"><button className="icon-btn" aria-label="Back one piece" disabled={step === 0} onClick={() => go(-1)}><ArrowLeft size={15} aria-hidden="true" /></button></Hint>

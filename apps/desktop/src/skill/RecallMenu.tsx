@@ -1,7 +1,7 @@
 // Recall, from one button: a part of the note, one of its drawings, or the whole skill. Each says what came the last
 // time, which is all this page keeps of it.
 import * as Popover from "@radix-ui/react-popover";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { escTaken } from "../Hint";
 import { digLeft } from "../Dig";
 import { ore, type PartRecall as Recalled, type Skill } from "../ore";
@@ -24,13 +24,15 @@ export function useRecalls(skill: string): Map<string, Recalled> {
 /** What came last time, as evidence: how many of its lines, and when. */
 export const cameWords = (r: Recalled | undefined): string => (r ? `${r.came.length ? `${r.came.length} ${r.came.length === 1 ? "line" : "lines"} came` : "Tried"} · ${day(r.at)}` : "");
 
-export function RecallMenu({ skill, parts, drawings, recalls, onPart, onDrawing, onWhole, onTen }: {
+export function RecallMenu({ skill, parts, drawings, recalls, onPart, onDrawing, onWhole, onTen, trigger }: {
   skill: Skill;
   parts: NotePart[];
   drawings: { name: string; title: string }[];
   recalls: Map<string, Recalled>;
   onPart: (i: number) => void;
-  onDrawing: (name: string) => void;
+  onDrawing?: (name: string) => void;
+  /** The iPhone's own button for it, on its toolbar. */
+  trigger?: ReactNode;
   onWhole?: () => void;
   onTen?: () => void;
 }) {
@@ -38,7 +40,7 @@ export function RecallMenu({ skill, parts, drawings, recalls, onPart, onDrawing,
   const pick = (f: () => void) => () => (setOpen(false), f());
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild><button className="pill-btn small desk-recall">Recall</button></Popover.Trigger>
+      <Popover.Trigger asChild>{trigger ?? <button className="pill-btn small desk-recall">Recall</button>}</Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           className="popover desk-recall-pop" align="end" sideOffset={6} collisionPadding={12} aria-label="Recall from memory"
@@ -55,7 +57,7 @@ export function RecallMenu({ skill, parts, drawings, recalls, onPart, onDrawing,
           {drawings.length > 0 && <hr />}
           {drawings.map((d) => {
             const last = lastDrawn(skill.id, d.name);
-            return <button key={d.name} onClick={pick(() => onDrawing(d.name))}><span>Draw “{d.title}”</span><small>{last ? `${last.came.length} ${last.came.length === 1 ? "piece" : "pieces"} came · ${day(last.at)}` : ""}</small></button>;
+            return <button key={d.name} onClick={pick(() => onDrawing?.(d.name))}><span>Draw “{d.title}”</span><small>{last ? `${last.came.length} ${last.came.length === 1 ? "piece" : "pieces"} came · ${day(last.at)}` : ""}</small></button>;
           })}
           {(onWhole || onTen) && <hr />}
           {onWhole && <button onClick={pick(onWhole)}><span>{digLeft(skill.id) ? "Go on with your Dig" : "The whole skill"}</span></button>}
