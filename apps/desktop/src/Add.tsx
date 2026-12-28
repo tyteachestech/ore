@@ -138,6 +138,13 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   const [value, setValue] = useState(draft?.value ?? "");
   // The skills he picked for a draft he left come back with it (Codex UX sweep 4), else the open skill's.
   const [picked, setPicked] = useState<string[]>(draft?.picked ?? (skill ? [skill.id] : []));
+  /** A skill he made here that is still being written: an add pressed meanwhile waits for it and goes in it. */
+  const making = useRef<Promise<Skill | undefined>>(undefined);
+  const create = (name: string) => (making.current = onCreate(name).finally(() => (making.current = undefined)));
+  const into = async () => {
+    const made = await making.current;
+    return made ? [...picked, made.id] : picked;
+  };
   /** Files chosen in the file panel: their lines go in as those files, beside any text (Codex UX sweep 4). */
   const [files, setFiles] = useState<string[]>(draft?.files ?? []);
   const [busy, setBusy] = useState(false);
@@ -180,7 +187,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
     if (!link || busy) return;
     setBusy(true);
     setError(null);
-    const why = await onFollow(link, picked);
+    const why = await onFollow(link, await into());
     if (!open.current) return why ? notify(why, "error") : undefined;
     setBusy(false);
     if (!why) return close();
@@ -204,7 +211,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
     if (!what.length || busy) return;
     setBusy(true);
     setError(null);
-    const { failure, failed, cancelled } = await onAdd(what, picked, false);
+    const { failure, failed, cancelled } = await onAdd(what, await into(), false);
     // What he typed stands if none of it went in, or if what failed was a Browser tab or a copied link beside it;
     // else the box keeps only what didn't go in: the rest is already added, and a retry mustn't add it twice.
     const stands = what === list ? failed.length === what.length : !!value.trim();
@@ -309,7 +316,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
           ) : <Detected list={list} peek={peek} />}
           <span className="right">
             <span className="add-skills" ref={skillsRef}>
-              <SkillPicker skills={skills} value={picked} title="the new source" disabled={busy} onChange={(next) => setPicked(next)} onCreate={onCreate} returnFocus={ref}>
+              <SkillPicker skills={skills} value={picked} title="the new source" disabled={busy} onChange={(next) => setPicked(next)} onCreate={create} returnFocus={ref}>
                 {picked.length ? (
                   <SkillChips ids={picked} skills={skills} />
                 ) : (

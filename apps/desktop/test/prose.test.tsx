@@ -36,3 +36,13 @@ test("a dash typed as -- never breaks over a line's end, in a talk's text and in
   expect(full("run `a--b` now")).toBe('<p dir="auto">run <code>a--b</code> now</p>');
   expect(prose("such a talk-- way too heavy")).toBeNull();
 });
+
+test("a line of English that opens with an Arabic word runs left to right, and an Arabic line in an English list keeps its own way", () => {
+  const full = (md: string) => renderToStaticMarkup(<ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={[rehypeAutoDir]}>{md}</ReactMarkdown>);
+  const list = full("- الرَّحْمَن - Al Rahman or El Rahman instead of Ar-Raḥmān\n- مكتبة - shop\n- أهلا وسهلا");
+  expect(list.match(/dir="\w+"/g)).toEqual(['dir="ltr"', 'dir="ltr"', 'dir="ltr"', 'dir="auto"']);
+  expect(full("الشمس - the sun, a solar letter")).toStartWith('<p dir="ltr">');
+  expect(renderToStaticMarkup(<>{prose("الشمس - the sun, a solar letter")}</>)).toStartWith('<p dir="ltr">');
+  expect(full("تطبيق Ore يقرأ الكتب والمقالات")).toStartWith('<p dir="auto">');
+  expect(full("1. بيت\n2. مدرسة")).toStartWith('<ol dir="rtl">');
+});
