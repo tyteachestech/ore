@@ -4,9 +4,9 @@ import { DOMParser, parseHTML } from "linkedom";
 import { posix } from "node:path";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
-import { authorList, cleanDate, cleanTitle } from "./check.ts";
+import { authorList, cleanDate, cleanTitle, removeSoftHyphens, SOFT_HYPHEN } from "./check.ts";
 import { BACK_START, FRONT_END, backPages, frontPages, pageKind, type PageFacts } from "./front-matter.ts";
-import { BLOCK, headingPlaces, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
+import { BLOCK, headingPlaces, headingSlug, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
 import { drawnMath, picturedMath } from "./mathml.ts";
 
 export interface EpubDoc {
@@ -33,7 +33,9 @@ function parse(xhtml: string): Document {
     // After a note's number ("1 .&amp;#9;From the introduction"): a space too.
     .replace(/([>.)\d][ \t\r\n]*)&amp;#x?9;/gi, "$1 ")
     .replace(/(>[ \t]*)&amp;#x?9;((?:[\da-z]{1,3}[.)]|[•·–-])?)(?:&amp;#x?9;)?/gi, "$1$2 ").replace(new RegExp(`<(?!(?:${VOID})\\b)([a-zA-Z][\\w:-]*)([^<>]*?)\\s*/>`, "g"), "<$1$2></$1>");
-  return parseHTML(html).document as unknown as Document;
+  const doc = parseHTML(html).document as unknown as Document;
+  if (SOFT_HYPHEN.test(html)) removeSoftHyphens(doc);
+  return doc;
 }
 
 const kind = (e: Element) => `${e.getAttribute("epub:type") ?? ""} ${e.getAttribute("role") ?? ""}`;
@@ -339,6 +341,17 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
 function linkPlaces(docs: Map<string, Document>): string[] {
   const seen = new Map<string, number>();
   const pages = new Map([...docs.values()].map((page) => [page, headingPlaces(page, seen)]));
+  // The heading right after each anchor, in its file or the next, with no text or picture between.
+  const next = new Map<Element, { page: Document; at: Element }>();
+  let after: { page: Document; at: Element } | undefined;
+  const back = (page: Document, n: Node) => {
+    const e = n.nodeType === 1 ? (n as Element) : undefined;
+    if (e?.matches(HEADS)) after = { page, at: e };
+    else if (e?.matches("img, svg") || (n.nodeType === 3 && n.textContent!.trim())) after = undefined;
+    else for (const child of Array.from(n.childNodes).reverse()) back(page, child);
+    if (e?.id && after) next.set(e, after);
+  };
+  for (const page of [...docs.values()].reverse()) if (page.body) back(page, page.body);
   const lines = new Map<Element, number>();
   const heads: string[] = [];
   for (const [from, page] of docs) {
@@ -354,6 +367,10 @@ function linkPlaces(docs: Map<string, Document>): string[] {
       } catch {
         continue;
       }
+      // Project Gutenberg sets a chapter's anchor, empty, at the end of the line before its heading, or of the file before it.
+      const named = target ? next.get(target) : undefined;
+      const words = headingSlug(a.textContent);
+      if (named && words && `${headingSlug(named.at.textContent ?? "")}-`.startsWith(`${words}-`)) [to, target] = [named.page, named.at];
       const place = target && pages.get(to!)!(target);
       if (!place || place.head.contains(a)) continue;
       if (!place.line || place.line.contains(a)) {
@@ -406,11 +423,12 @@ function outlineFromToc(docs: Map<string, Document>, toc: { file: string; id?: s
     const want = squash(e.label);
     if (want.length < 1 || want.length > 200) continue;
     // A chapter's number and its title as two headings ("1", then "The Roots of Artificial Intelligence") that
-    // the contents names as one ("1. The Roots of Artificial Intelligence") are one heading, as the contents says.
+    // the contents names as one ("1. The Roots of Artificial Intelligence") are one heading, as the contents says. The
+    // title may be a plain line in the heading's own group (Standard Ebooks).
     for (const h of Array.from(body.querySelectorAll(HEADS))) {
       const next = h.nextElementSibling;
       const [a, b] = [squash(h.textContent), squash(next?.textContent)];
-      if (!next || !/^h[1-6]$/i.test(next.tagName) || !a || !b || a + b !== want) continue;
+      if (!next || !(/^h[1-6]$/i.test(next.tagName) || next.parentElement!.matches("hgroup")) || !a || !b || a + b !== want) continue;
       const [x, y] = [h.textContent!.trim(), next.textContent!.trim()];
       const label = e.label.trim();
       h.append(label.startsWith(x) && label.endsWith(y) && label.length > x.length + y.length ? label.slice(x.length, label.length - y.length) : " ", ...Array.from(next.childNodes));
@@ -512,6 +530,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   const opfPath = read("META-INF/container.xml").match(/full-path="([^"]+)"/)?.[1];
   if (!opfPath) throw new Error("EPUB container.xml has no rootfile");
   const opf = new DOMParser().parseFromString(read(opfPath), "text/xml");
+  removeSoftHyphens(opf as unknown as Document);
   // An element by its name without its prefix: a package may write `<opf:item>` or `<dc:Title>` (deep import pass).
   const all = Array.from(opf.querySelectorAll("*")) as Element[];
   const tags = (tag: string) => {
@@ -657,6 +676,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
       }
     } else if (e.getAttribute("media-type") === "application/x-dtbncx+xml") {
       const ncx = new DOMParser().parseFromString(read(file), "text/xml");
+      removeSoftHyphens(ncx as unknown as Document);
       for (const point of Array.from(ncx.getElementsByTagName("navPoint"))) {
         const src = point.getElementsByTagName("content")[0]?.getAttribute("src") ?? null;
         const label = point.getElementsByTagName("text")[0]?.textContent;

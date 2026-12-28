@@ -10,7 +10,7 @@ const decoded = (s: string) => {
   }
 };
 
-/** Where a source came from: its web address, else the file kept at capture (source.epub, …). */
+/** Where a source came from: its web address, else the file kept at capture (source.epub, …). A plain paste is already on the page. Its saved Markdown shows nothing more. */
 export function originalLabel(item: Item): string | null {
   if (item.url) {
     try {
@@ -22,6 +22,7 @@ export function originalLabel(item: Item): string | null {
       return item.url;
     }
   }
+  if (item.type === "markdown" && item.source_file?.endsWith(".md")) return null;
   // The file's own name ("chapter-3.pdf"), as Finder shows it, not "Original PDF".
   return item.source_file?.split("/").pop() ?? null;
 }

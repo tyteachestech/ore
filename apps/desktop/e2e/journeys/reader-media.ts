@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Page } from "playwright";
-import { AGENTS, fadedEdges, FIXTURES, highlightMenu, hold, itemFile, journey, LIB, openSource, ore, pointAt, release, reveal, select, settled, TESTING, textFile, until } from "../harness";
+import { AGENTS, fadedEdges, FIXTURES, highlightMenu, hold, itemFile, journey, LIB, loaded, openSource, ore, pointAt, release, reveal, select, settled, TESTING, textFile, until } from "../harness";
 
 // F129
 journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
@@ -528,6 +528,75 @@ journey("original: a Korean PDF's page is drawn with its words, not blank (F379)
     await page.reload();
   }
 });
+
+journey("original: a page with a 600 dpi picture is drawn, and one that took the window down leaves the source open the next time", async (page) => {
+  // Month rehearsal, clinician M5: the window died on the page, and again each time he opened the source.
+  const made = (await ore("add", join(FIXTURES, "big-picture.pdf"), "--no-enrich")) as { id: string; title: string };
+  const before = await page.evaluate(() => [localStorage.getItem("ore.sidetab"), localStorage.getItem("ore.mynotes")]);
+  // Even on a fast machine, let the background layout reader finish only after Next.
+  // It finds nothing in this PDF, so the text and the page he chose should stay put.
+  let turned = false;
+  const path = /\/ore$/;
+  await page.route(path, async (route) => {
+    const [command, id] = route.request().postDataJSON().args as string[];
+    if (turned || id !== made.id) return route.fallback();
+    if (command === "tables") return route.fulfill({ json: { tables: "reading" } });
+    if (command !== "show") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), tables: "reading" } });
+  });
+  try {
+    await page.reload();
+    await openSource(page, made.title);
+    const show = page.getByRole("button", { name: "Show side panel" });
+    if (await show.count()) await show.click();
+    await page.getByRole("tab", { name: "Original" }).click();
+    await page.locator('.original canvas[data-page="1"]').waitFor();
+    await until("the text's picture is in", () => page.locator(".doc img").first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
+    await loaded(page, 20_000);
+    const next = page.getByRole("button", { name: "Next page" });
+    const reading = page.locator(".pdf-tables");
+    await reading.waitFor();
+    await next.click();
+    const picture = page.locator('.original canvas[data-page="2"]');
+    await picture.waitFor({ timeout: 30_000 });
+    turned = true;
+    await reading.waitFor({ state: "detached", timeout: 20_000 });
+    await loaded(page, 20_000);
+    if (!(await picture.isVisible())) throw new Error("an unchanged table scan took back Next page");
+    // Reading on to the picture and turning back by hand leaves the text on 2 and the PDF on 1.
+    const pane = page.locator(".reader-scroll");
+    await pane.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await loaded(page, 20_000);
+    await page.getByRole("button", { name: "Previous page" }).click();
+    await page.locator('.original canvas[data-page="1"]').waitFor();
+    // Scroll and turn in the same frame. The text's queued follow must not undo the later click.
+    await next.evaluate((button) => {
+      document.querySelector(".reader-scroll")!.scrollTop = 0;
+      (button as HTMLButtonElement).click();
+    });
+    await loaded(page, 20_000);
+    const pager = await page.locator(".original-pager span").innerText();
+    if (pager !== "2 / 2") throw new Error(`the earlier scroll undid Next page: ${pager}`);
+    await picture.waitFor({ timeout: 30_000 });
+    // The window dies while page 1 is drawn: nothing cleared what was being drawn.
+    await page.evaluate((f) => localStorage.setItem("ore.original-drawing", `${f}#1`), ((await ore("show", made.id)) as { source_file: string }).source_file);
+    await page.reload();
+    await openSource(page, made.title);
+    await page.getByText("This page can’t be shown here").waitFor();
+    // A file of one page has no other to turn to: it is tried again where it stands.
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.locator('.original canvas[data-page="1"]').waitFor();
+  } finally {
+    await page.unroute(path);
+    await page.evaluate(([tab, notes]) => {
+      for (const [k, v] of [["ore.sidetab", tab], ["ore.mynotes", notes]] as const) v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
+    }, before);
+    await settled(page);
+    await ore("archive", made.id);
+    await settled(page);
+  }
+}, "webkit");
 
 journey("original: a JPEG 2000 scan's page shows ink, in WebKit, which runs pdf.js's JavaScript decoder", async (page) => {
   const made = (await ore("add", join(FIXTURES, "laplace-scan-pages19-20.pdf"), "--no-enrich")) as { id: string; title: string };

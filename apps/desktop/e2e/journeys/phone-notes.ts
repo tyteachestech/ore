@@ -314,11 +314,11 @@ journey("phone: a skill's sheet keeps the page behind out of reach, closes by Es
 
 // D443: the Mac's Recall a part, Read what you missed, recap and Ten minutes (D441, D442) on the iPhone.
 const PARTS_NOTE = "## Retrieval\n\nPulling information out of memory beats putting it back in.\n\nA test with feedback beats a second read.\n\n## Spacing\n\nGaps between sessions make memory last longer.\n";
-const withParts = (page: Page, run: () => Promise<void>) =>
+const withParts = (page: Page, run: () => Promise<void>, note = PARTS_NOTE) =>
   phoneWith(page, async () => {
     const dir = join(PHONE_LIB, "skills", "learning");
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "notes.md"), PARTS_NOTE);
+    writeFileSync(join(dir, "notes.md"), note);
     return dir;
   }, run);
 const openLearning = async (page: Page) => {
@@ -329,8 +329,12 @@ const openLearning = async (page: Page) => {
 };
 
 journey("phone: Recall a part of the skill note in a full sheet: he marks what he left out (no AI on the phone), reads where a source says it, and his draft outlives the sheet", async (page) => {
+  const repeated = "Pulling information out of memory beats putting it back in.";
   await withParts(page, async () => {
     await openLearning(page);
+    // A note just long enough to scroll brings the scrollbar over the heading's right edge in Mac WebKit.
+    await page.locator(".phone-skill").evaluate((el) => el.scrollTop = 1);
+    await fits44(page, ".phone-skill .skill-importance", "Importance beside a scrolling note");
     const mark = page.getByRole("button", { name: "Recall Retrieval from memory" });
     await fits44(page, ".part-recall-mark", "Recall beside a heading");
     await tap(page, mark);
@@ -344,9 +348,14 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
     await sheet.getByRole("heading", { name: "Retrieval: tap what you left out" }).waitFor();
     await sheet.getByText("AI runs on your Mac for now.").waitFor();
     await fits44(page, ".phone-sheet .part-line", "A line to mark");
-    await tap(page, sheet.getByRole("button", { name: "Pulling information out of memory beats putting it back in." }));
+    const copies = sheet.getByRole("button", { name: repeated, exact: true });
+    await tap(page, copies.nth(1));
+    if (await copies.first().getAttribute("aria-pressed") !== "false" || await copies.nth(1).getAttribute("aria-pressed") !== "true")
+      throw new Error("marking the second of two equal sentences should leave the first alone");
     await tap(page, sheet.getByRole("button", { name: "Left out one line" }));
     await sheet.getByText("You marked this line as left out.").waitFor();
+    const marked = await sheet.locator(".part-compare li").evaluateAll((els) => els.flatMap((e, i) => e.classList.contains("left-out") ? [i + 1] : []));
+    if (marked.join() !== "4") throw new Error(`marked the second copy on line 4, saved lines ${marked}`);
     // The marked line's bullet stays in line with the others (it sat 6 pt left in the Simulator check of #873).
     const lefts = await sheet.locator(".part-compare li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
     if (new Set(lefts).size > 1) throw new Error(`the verdict's lines start at ${lefts.join(", ")}`);
@@ -384,7 +393,24 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
     await fits44(page, ".phone-sheet .recap-choice", "A recap's next step");
     await tap(page, sheet.getByRole("button", { name: "Back to the note" }));
     await sheet.waitFor({ state: "detached" });
-  });
+    // Mark both copies this time. Both positions matter in the comparison, the passage needs reading only once.
+    await tap(page, mark);
+    await sheet.locator("textarea").fill("A test with feedback.");
+    await tap(page, sheet.getByRole("button", { name: /Compare with my note/ }));
+    await tap(page, copies.first());
+    await tap(page, copies.nth(1));
+    await tap(page, sheet.getByRole("button", { name: "Left out 2 lines" }));
+    await sheet.getByText("You marked these lines as left out.").waitFor();
+    if (await sheet.locator(".part-compare li.left-out").count() !== 2) throw new Error("lost one of the two marks");
+    await tap(page, sheet.getByRole("button", { name: "Read about what you missed" }));
+    await source.first().waitFor();
+    if (await source.count() !== 1) throw new Error("the same passage came back twice for two copies of one sentence");
+    await tap(page, sheet.getByRole("button", { name: "End with a recap" }));
+    await sheet.getByRole("heading", { name: "What next for Learning?" }).waitFor();
+    if (await sheet.getByText(`Left out: “${repeated}”`, { exact: true }).count() !== 1) throw new Error("the recap should name the missed sentence once");
+    await tap(page, sheet.getByRole("button", { name: "Back to the note" }));
+    await sheet.waitFor({ state: "detached" });
+  }, PARTS_NOTE.replace(repeated, `Quiz yourself. ${repeated}`).replace("second read.", `second read. ${repeated}`));
 }, "phone");
 
 journey("phone: Ten minutes sits under the goal and runs in a full sheet; each step names its minutes, and Close stops it with focus back on its button (D442)", async (page) => {

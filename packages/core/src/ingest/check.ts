@@ -1,3 +1,6 @@
+/** The page is only part of the source. A browser's visible text would save the same incomplete copy. */
+export class IncompletePage extends Error {}
+
 // What comes back from a page is checked before it becomes a source: a bot check, a login wall or a
 // page with next to no text is refused with what to do next, never saved as if it were the content.
 // Metadata a page gets wrong (a sentence as the author, a list of dates) is left blank instead.
@@ -72,14 +75,15 @@ export const webAddress = (to: string | null | undefined, page: string) => {
 };
 
 /** Where a page that is only a forwarding note sends the reader (`<meta http-equiv="refresh" content="0; url=…">`); none
- *  when it holds text of its own (a live blog that reloads itself) or names no other web address. */
+ *  when it holds text of its own (a live blog that reloads itself), unless it sends to a file, or names no other web address. */
 export function forwardsTo(html: string, url: string): string | undefined {
   // A page's note to browsers with scripts off (`<noscript>`) sends no one else.
   const tag = (html.slice(0, 20_000).replace(/<noscript\b[\s\S]*?<\/noscript>|<!--[\s\S]*?-->/gi, "").match(/<meta\b[^>]*>/gi) ?? []).find((m) => /http-equiv\s*=\s*["']?refresh\b/i.test(m));
   const to = tag?.match(/\bcontent\s*=\s*(["'])\s*[0-5](?:\.\d+)?\s*[;,]\s*url\s*=\s*['"]?(.*?)['"]?\s*\1/i)?.[2]?.replace(/&amp;/g, "&");
-  if (!to || html.replace(/<(script|style|noscript|title)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " ").trim().length > 500) return undefined;
   const at = webAddress(to, url);
-  return at?.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at : undefined;
+  // One that sends on to a file is only a note, whatever it says around it (Standard Ebooks asks for a donation).
+  if (!at || (!/\.(?:epub|pdf)$/i.test(new URL(at).pathname) && html.replace(/<(script|style|noscript|title)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " ").trim().length > 500)) return undefined;
+  return at.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at : undefined;
 }
 
 /** Who wrote a paper, as it is cited: "A", "A and B", or "A et al." past two. */
@@ -131,8 +135,9 @@ export function outsideCode(md: string, change: (text: string) => string): strin
   return out + change(md.slice(at));
 }
 
-const SET = "0123456789+−–-=()abcdefghijklmnopqrstuvwxyz";
-const RAISED = { sup: "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖ ʳˢᵗᵘᵛʷˣʸᶻ", sub: "₀₁₂₃₄₅₆₇₈₉₊₋₋₋₌₍₎ₐ   ₑ  ₕᵢⱼₖₗₘₙₒₚ ᵣₛₜᵤᵥ ₓ  " };
+// The colon is Wikipedia's, before the page it cites ("³⁶˸¹⁹⁵⁶").
+const SET = "0123456789+−–-=():abcdefghijklmnopqrstuvwxyz";
+const RAISED = { sup: "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁻⁼⁽⁾˸ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖ ʳˢᵗᵘᵛʷˣʸᶻ", sub: "₀₁₂₃₄₅₆₇₈₉₊₋₋₋₌₍₎ ₐ   ₑ  ₕᵢⱼₖₗₘₙₒₚ ᵣₛₜᵤᵥ ₓ  " };
 /** A short power or index in the letters that are set raised or lowered; none when one of its characters has none. */
 export function raised(kind: "sup" | "sub", text: string): string | undefined {
   // The numbers of several notes ("12,13") stay apart.
@@ -218,6 +223,22 @@ export function cleanDate(d: string | undefined): string | undefined {
   const s = d?.trim();
   if (!s || s.length > 40 || (s.replace(/(:\d\d(?:\.\d+)?) ?[+-]\d{4}$/, "$1").match(/\d{4}/g) ?? []).length !== 1 || Number.isNaN(Date.parse(s))) return undefined;
   return s;
+}
+
+/** A discretionary break shouldn't split a search word. It can be data in code,
+ *  a URL or a file name, so edit only prose and its labels after parsing entities. */
+export const SOFT_HYPHEN = /\u00ad|&shy;|&#(?:0*173|x0*ad);/i;
+export function removeSoftHyphens(doc: Document) {
+  const text = doc.createTreeWalker(doc, 4 /* SHOW_TEXT */);
+  for (let n = text.nextNode(); n; n = text.nextNode()) {
+    if (n.nodeValue?.includes("\u00ad") && !n.parentElement?.closest("pre,code,kbd,samp,script,style,textarea,math,svg"))
+      n.nodeValue = n.nodeValue.replaceAll("\u00ad", "");
+  }
+  for (const label of doc.querySelectorAll('meta[property="og:title"],meta[name="twitter:title"],meta[name="dc.title" i],img[alt]')) {
+    const key = label.matches("img") ? "alt" : "content";
+    const value = label.getAttribute(key);
+    if (value?.includes("\u00ad")) label.setAttribute(key, value.replaceAll("\u00ad", ""));
+  }
 }
 
 /** Ruby (a reading set over Japanese or Chinese letters) as the letters with their reading after them in

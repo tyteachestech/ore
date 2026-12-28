@@ -1,4 +1,4 @@
-import { askedText, hasMark, markStatus, plannedText } from "../marks.ts";
+import { askedText, hasMark, markStatus, triedText } from "../marks.ts";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -43,6 +43,8 @@ export const EnrichOutput = z.strictObject({
       evidence: z.array(z.string()).default([]),
     }),
   ),
+  // Prequestions an exercise he already has asks, each with that exercise's question as `skill_cards` gives it.
+  already_asked: z.array(z.strictObject({ prequestion: z.number().int(), exercise: z.string() })).default([]),
   // D75: open questions (from `open_questions`) this document answers, with the exact sentence that does.
   question_matches: z.array(z.strictObject({ question: z.string(), quote: z.string().min(1) })).max(3).default([]),
 });
@@ -65,7 +67,7 @@ function draftSource(a: Annotation): Annotation | undefined {
   if (hasMark(a, "question") && a.card && markStatus(a, "question") === "done" && a.answers?.length)
     return { ...a, intent: "question", note: askedText(a) || undefined };
   if (hasMark(a, "apply") && reflections(a).length)
-    return { ...a, intent: "apply", note: plannedText(a) || undefined };
+    return { ...a, intent: "apply", note: triedText(a) || undefined };
   if (hasMark(a, "card")) return { ...a, intent: "card" };
   if (hasMark(a, "keep")) return a;
 }
@@ -102,13 +104,12 @@ export function pendingHighlights(item: Pick<Item, "meta" | "dir">, cards: Card[
 
 // D118: what the skills already ask, so the plan never writes a card twice. The source's own, then newest first,
 // with a cap for the prompt.
-function skillCards(cards: Card[], item: Item): string[] {
+function skillCards(cards: Card[], item: Item): Card[] {
   const mine = new Set(item.meta.skills);
   return cards
     .filter((c) => c.meta.state !== "retired" && (c.meta.item === item.meta.id || c.meta.skills.some((s) => mine.has(s))))
     .sort((a, b) => Number(b.meta.item === item.meta.id) - Number(a.meta.item === item.meta.id) || b.meta.created.localeCompare(a.meta.created))
-    .slice(0, 80)
-    .map((c) => c.question);
+    .slice(0, 80);
 }
 
 // D75: open questions a newly captured source might answer: those of its skills (all, when it has
@@ -130,7 +131,12 @@ export function pendingPrequestions(item: Pick<Item, "meta">, cards: Card[]): { 
   if (item.meta.status !== "done") return [];
   const drafted = new Set(cards.filter((c) => c.meta.item === item.meta.id && c.meta.from === "prequestion").map((c) => c.meta.prequestion));
   // A prequestion left out of a partway finish (D100) gets no card.
-  return (item.meta.prequestions ?? []).map((p, i) => ({ n: i + 1, q: p.q, skipped: !!p.skipped })).filter((p) => !p.skipped && !drafted.has(p.n)).map(({ n, q }) => ({ n, q }));
+  return (item.meta.prequestions ?? []).flatMap((p, i) => {
+    if (p.skipped || drafted.has(i + 1)) return [];
+    // A match is only good while the other exercise still asks the same question.
+    if (p.asked_by && cards.some((c) => c.meta.id === p.asked_by && c.meta.state !== "retired" && sha256(c.question) === p.asked_hash)) return [];
+    return [{ n: i + 1, q: p.q }];
+  });
 }
 
 // Older runs could save a whole set of bracketed error placeholders. Only replace these before any answers, skips or completion.
@@ -145,6 +151,11 @@ function needsQuestions({ meta }: Item): boolean {
 export function needsExercises(item: Pick<Item, "meta" | "dir">, cards: Card[], now = new Date()): boolean {
   return pendingHighlights(item, cards, now).length > 0 || pendingNotes(item) !== null || pendingPrequestions(item, cards).length > 0;
 }
+/** A finished source that lacks no exercise because ones he has already ask its opening questions, every one of them. */
+export function allAsked(item: Pick<Item, "meta" | "dir">, cards: Card[], now = new Date()): boolean {
+  const asked = item.meta.prequestions ?? [];
+  return item.meta.status === "done" && asked.some((p) => p.asked_by) && !asked.some((p) => p.skipped) && !needsExercises(item, cards, now);
+}
 export const needsEnrich = (item: Item, cards: Card[], now = new Date()): boolean => needsQuestions(item) || needsExercises(item, cards, now);
 
 export interface EnrichResult {
@@ -156,6 +167,8 @@ export interface EnrichResult {
   topics: string[];
   topics_created: string[];
   cards: { id: string; kind: string; content_type: string; question: string; answer: string; rubric: string[]; annotation?: string; from?: "notes" | "prequestion" | "tutor"; prequestion?: number }[];
+  /** Nothing was drafted, as exercises he has ask every opening question (`allAsked`). */
+  all_asked?: boolean;
   ai?: { vendor: string; model: string; prompt_version: string };
   /** What the AI run spent (absent when nothing needed drafting). */
   usage?: Usage;
@@ -288,7 +301,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const first = needsQuestions(item);
   const questions = first ? openQuestions(lib, item) : [];
   const questionIds = new Set(questions.map((q) => q.id));
-  const told = { scope: finishScope(item), skill_cards: skillCards(allCards, item) };
+  const exerciseIdByQuestion = new Map(skillCards(allCards, item).map((c) => [c.question, c.meta.id]));
+  const told = { scope: finishScope(item), skill_cards: [...exerciseIdByQuestion.keys()] };
   const read = passagesIn(item.body);
   const { data, ai, usage } = await runAgent(lib, {
     prompt: "enrich",
@@ -329,7 +343,10 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       const fromPreq = d.drafts.filter((x) => x.prequestion !== null);
       if (fromPreq.some((x) => x.from_notes || x.annotation !== null || x.kind !== "prompt")) return "prequestion drafts must be prompts with annotation null and from_notes false";
       const got = fromPreq.map((x) => x.prequestion!).sort((a, b) => a - b);
-      const due = preqNs.filter((n) => !optional.has(n) || got.includes(n));
+      const strayAsked = d.already_asked.find((a) => !preqNs.includes(a.prequestion) || !exerciseIdByQuestion.has(a.exercise));
+      if (strayAsked) return `already_asked: a number from prequestions_to_draft and a question copied exactly from skill_cards; got ${strayAsked.prequestion}, "${strayAsked.exercise}"`;
+      const asked = new Set(d.already_asked.map((a) => a.prequestion));
+      const due = preqNs.filter((n) => !asked.has(n) && (!optional.has(n) || got.includes(n)));
       if (got.join() !== due.join()) return `exactly one prompt per number in prequestions_to_draft (${due.join(", ") || "none"}); got ${got.join(", ") || "none"}`;
       const bad = d.drafts.flatMap((x) => (!x.from_notes && x.prequestion === null ? [x.annotation ?? ""] : [])).filter((id) => !pendingIds.has(id));
       if (bad.length) return `drafts reference unknown highlight ids: ${bad.join(", ")}`;
@@ -405,9 +422,28 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       });
       if (found.length) meta = { ...meta, question_matches: [...(meta.question_matches ?? []), ...found] };
     }
-    // A partway finish (D100): one with no draft lies past where he stopped, or in what he left out.
-    const outside = new Set(preqs.filter((p) => !data.drafts.some((d) => d.prequestion === p.n)).map((p) => p.q));
-    if (outside.size && JSON.stringify(finishScope(fresh)) === JSON.stringify(told.scope)) meta = { ...meta, prequestions: meta.prequestions?.map((p) => (outside.has(p.q) ? { ...p, skipped: told.scope!.leave_out ? "left_out" : "past" } : p)) };
+    const existing = listCards(lib);
+    const preqOpen = new Set(pendingPrequestions(fresh, existing)
+      .filter((p) => preqs.some((sent) => sent.n === p.n && sent.q === p.q)).map((p) => p.n));
+    if (preqOpen.size && meta.prequestions) {
+      const sameScope = JSON.stringify(finishScope(fresh)) === JSON.stringify(told.scope);
+      const questions = meta.prequestions.map((p, i) => {
+        if (!preqOpen.has(i + 1)) return p;
+        const { asked_by, asked_hash, asked_ai, ...pending } = p;
+        const match = data.already_asked.find((a) => a.prequestion === i + 1);
+        if (match) {
+          // A late match is neither a new exercise nor a reason to skip this part of the source.
+          const id = exerciseIdByQuestion.get(match.exercise)!;
+          if (!existing.some((c) => c.meta.id === id && c.meta.state !== "retired" && c.question === match.exercise)) return asked_by ? pending : p;
+          return { ...pending, asked_by: id, asked_hash: sha256(match.exercise), asked_ai: ai };
+        }
+        // A partway finish (D100): an omitted question lies past his place or in what he left out.
+        if (sameScope && told.scope && !data.drafts.some((d) => d.prequestion === i + 1))
+          return { ...pending, skipped: told.scope.leave_out ? "left_out" as const : "past" as const };
+        return asked_by ? pending : p;
+      });
+      if (questions.some((p, i) => p !== meta.prequestions![i])) meta = { ...meta, prequestions: questions };
+    }
     if (notes !== null) meta = { ...meta, notes_drafted: sha256(notes) };
     if (plain.length) meta = { ...meta, planned: [...new Set([...(meta.planned ?? []), ...plain.filter((a) => liveHighlights.has(a.id)).map((a) => a.id)])] };
     if (meta !== fresh.meta) {
@@ -420,10 +456,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     }
     // Highlights (as a card's own or one it groups), the note version and prequestions drafted by an earlier
     // run, or one that overlapped this one, are skipped; one run may give a highlight two drafts.
-    const existing = listCards(lib);
     const already = new Set(existing.flatMap((c) => [c.meta.annotation, ...(c.meta.also ?? [])]).filter(Boolean));
     const notesDone = notes !== null && fresh.meta.notes_drafted === sha256(notes);
-    const preqOpen = new Set(pendingPrequestions(fresh, existing).map((p) => p.n));
     const points = new Set(pending.filter((a) => a.point).map((a) => a.id));
     const source = (d: Draft) =>
       d.from_notes ? { from: "notes" as const } : d.prequestion !== null ? { from: "prequestion" as const, prequestion: d.prequestion } : { annotation: d.annotation! };
@@ -449,6 +483,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       topics: meta.topics,
       topics_created: created,
       cards: cards.map((c) => ({ id: c.meta.id, kind: c.meta.kind, content_type: c.meta.content_type, question: c.question, answer: c.answer, rubric: c.rubric, annotation: c.meta.annotation, from: c.meta.from, prequestion: c.meta.prequestion })),
+      ...(!cards.length && allAsked({ meta, dir: fresh.dir }, existing, now) && { all_asked: true }),
       ai,
       usage: looked.usage ? addUsage(usage, looked.usage) : usage,
     };

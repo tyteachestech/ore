@@ -1,6 +1,6 @@
 // Links whose page is not the thing to read, pointed at what is: a GitHub repo at its README, a
 // file on GitHub, nbviewer or Colab at its raw text, a shared Google Doc, Drive file, Slides deck or Sheet at its export, an
-// arXiv abstract or PDF at the paper's full HTML, a Project Gutenberg book's page at its EPUB. Others pass through.
+// arXiv abstract or PDF at the paper's full HTML, a Project Gutenberg or Standard Ebooks book's page at its EPUB. Others pass through.
 
 import { outsideCode } from "./check.ts";
 
@@ -27,6 +27,7 @@ const GSHEETS = /^https?:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/;
 export const arxivId = (url: string): string | undefined =>
   url.match(/^https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf|html)\/((?:\d{4}\.\d{4,5})|(?:[a-z-]+(?:\.[A-Za-z-]+)?\/\d{7}))(?:v\d+)?(?:\.pdf)?\/?(?:[?#].*)?$/)?.[1]!.replace(/\.[A-Za-z-]+\//, "/");
 const GUTENBERG = /^https?:\/\/(?:(?:www|m)\.)?gutenberg\.org\/ebooks\/(\d+)\/?(?:[?#].*)?$/;
+const STANDARD_EBOOKS = /^https?:\/\/(?:www\.)?standardebooks\.org\/ebooks\/((?!.*\/(?:text|downloads)(?:\/|$))[\w-]+(?:\/[\w-]+)+)\/?(?:[?#].*)?$/;
 /** github.com paths that are site pages, not repos. */
 const GH_PAGES = new Set(["orgs", "topics", "settings", "marketplace", "explore", "features", "pricing", "sponsors", "collections", "trending"]);
 
@@ -49,6 +50,7 @@ export function rewrite(url: string): Rewrite | null {
   if (paper) return { kind: "fetch", url: `https://arxiv.org/html/${paper}${url.match(/(?<=\d)v\d+(?=(?:\.pdf)?\/?(?:[?#]|$))/)?.[0] ?? ""}` };
   // The page lists the book's downloads: the one with its pictures and chapters.
   if ((m = url.match(GUTENBERG))) return { kind: "fetch", url: `https://www.gutenberg.org/ebooks/${m[1]}.epub3.images` };
+  if ((m = url.match(STANDARD_EBOOKS))) return { kind: "fetch", url: `https://standardebooks.org/ebooks/${m[1]}/downloads/${m[1]!.replaceAll("/", "_")}.epub` };
   return null;
 }
 

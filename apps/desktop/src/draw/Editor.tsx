@@ -333,11 +333,8 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     const v = live.current.view;
     const { w, h } = size();
     const m = 60 / v.zoom;
-    // the style panel covers the canvas's left edge while something is selected
-    const panel = root.current?.querySelector(".draw-style")?.getBoundingClientRect();
-    const left = panel && svg.current ? Math.max(0, panel.right - svg.current.getBoundingClientRect().left) / v.zoom : 0;
     let { x, y } = v;
-    if (b.x - m - left < x) x = b.x - m - left;
+    if (b.x - m < x) x = b.x - m;
     if (b.x + b.w + m > x + w / v.zoom) x = b.x + b.w + m - w / v.zoom;
     if (b.y - m < y) y = b.y - m;
     if (b.y + b.h + m > y + h / v.zoom) y = b.y + b.h + m - h / v.zoom;
@@ -1000,7 +997,8 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     e.preventDefault();
     if (live.current.editing) endEdit("away");
     root.current?.focus({ preventScroll: true });
-    (e.target as Element).setPointerCapture?.(e.pointerId);
+    // On the canvas, not the shape pressed: a dragged shape is drawn anew, and its capture went with it.
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     const p = toScene(e.clientX, e.clientY);
     const els = live.current.els;
     if (e.button === 1 || space || tool === "hand") {
@@ -1439,6 +1437,10 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   // sheet it would cover a quarter of the canvas he is about to draw on, and the next shape takes the last style anyway.
   // Not while a drawing tool is picked (D416): with the tool kept, the panel sat where the next shape starts.
   const showStyle = selected.length > 0 && tool === "select";
+  // At the left, but not over what is picked: it opened between the two clicks of a double-click, and the second one
+  // recoloured the box he meant to type in. A selection that reaches both sides keeps it at the left.
+  const under = showStyle ? selBox() : null;
+  const styleRight = !!under && under.x < 210 && under.x + under.w < root.current!.clientWidth - 210;
   const current = selected[0];
   const value = <K extends keyof Style>(k: K): Style[K] => (current && k in current ? (current[k as keyof El] as Style[K]) : style[k]);
   /** `step: false` restyles without an undo step: a custom colour being dragged records one step when
@@ -1872,7 +1874,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       {/* Shown whenever something is picked, as Excalidraw and tldraw show theirs (Tyler 2026-12-12); S still opens the
           same rows at the pointer. */}
       {showStyle && (
-        <div className="draw-style" aria-label="Style" onMouseDown={keepFocus}>
+        <div className={`draw-style${styleRight ? " right" : ""}`} aria-label="Style" onMouseDown={keepFocus}>
           {styleRows(false, "all")}
         </div>
       )}

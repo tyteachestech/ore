@@ -2,7 +2,7 @@ import { ReadIcon, AskIcon, TryIcon, Archive, ArrowLeft, BookOpen, Check, ListBu
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
 import { ranked } from "./match";
-import { kindLabel } from "./filters";
+import { kindLabel, kindOf } from "./filters";
 import { HeadSearch } from "./HeadSearch";
 import { ImportanceIcon, levelOf } from "./importance";
 import { HeadTab, HeadTabs, toOpenTab } from "./HeadTabs";
@@ -29,7 +29,7 @@ import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
 import { errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
-import { Did, Forge, Tools, TryingNow, TryPage, TryLine, useTries, type Sub } from "./Forge";
+import { Did, Forge, planOf, Tools, TryingNow, TryPage, TryLine, useTries, type Sub } from "./Forge";
 import { afterStep, MINUTES, pickPart, planTen, type Ten, type TenStep } from "./ten-minutes";
 import { askable, markAsked, useAskable } from "./try-asked";
 import { passageText } from "./text";
@@ -559,6 +559,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
               <p className="eyebrow">{tenStep(ten, "try")} · Your try</p>
               <h2 id="part-recall-title"><TryLine t={nowTry} /></h2>
               {nowTry.when && <p className="quiet">{nowTry.when}</p>}
+              {!nowTry.point && planOf(nowTry) && <p className="quiet">“<Formulas text={passageText(nowTry.exact, true)} />”</p>}
               <p className="part-ask">Did you try it since last time? How did it go?</p>
               <Did
                 key={nowTry.id}
@@ -1294,8 +1295,8 @@ function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: 
 }
 
 /** A source's line under Read next: where he is in it, and what it is. */
-export function readLine(i: Pick<Item, "status" | "type" | "author">): string {
-  return [i.status === "reading" ? "Reading" : "Not started", kindLabel(i.type), i.author].filter(Boolean).join(" · ");
+function readLine(i: Item): string {
+  return [i.status === "reading" ? "Reading" : "Not started", kindLabel(kindOf(i)), i.author].filter(Boolean).join(" · ");
 }
 
 /** The skill's strength as one quiet line at the foot of the side column (D440): its gems and the level. It opens what

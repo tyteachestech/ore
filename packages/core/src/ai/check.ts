@@ -16,7 +16,8 @@ export const KeyPointsOutput = z.strictObject({
   ),
 });
 
-export const CheckOutput = z.strictObject({ covered: z.array(z.boolean()) });
+/** `asked`: whether the question itself asks for the point, judged by a reader who didn't write it. */
+export const CheckOutput = z.strictObject({ asked: z.array(z.boolean()), covered: z.array(z.boolean()) });
 
 /** Each quote located in the body and stored as a selector; quotes that do not anchor are dropped
  *  (D56), as are repeats. */
@@ -82,7 +83,8 @@ export async function writeKeyPoints(lib: Library, ref: string) {
   return { item: meta.id, prequestions: meta.prequestions ?? [], ai };
 }
 
-// D56: which key points his closed-book answer covers. Proposed by AI; his flips (setCovered) win.
+// D56: which key points his closed-book answer covers. Proposed by AI; his flips (setCovered) win. A point the question
+// never asked for and he didn't say is no miss of his: it goes, as long as one is left.
 export async function checkPrequestion(lib: Library, ref: string, n: number) {
   const item = findItem(lib, ref);
   const p = item.meta.prequestions?.[n - 1];
@@ -96,15 +98,18 @@ export async function checkPrequestion(lib: Library, ref: string, n: number) {
     cwd: lib.root,
     schema: CheckOutput,
     input: { question: p.q, key_points: points.map((k) => k.text), answer: after },
-    check: (d) => (d.covered.length === points.length ? null : `covered must have exactly ${points.length} entries, one per key point`),
+    check: (d) => (d.asked.length === points.length && d.covered.length === points.length ? null : `asked and covered must each have exactly ${points.length} entries, one per key point`),
   });
+  const all = points.map((_, i) => i);
+  const fair = all.filter((i) => data.asked[i] || data.covered[i]);
+  const kept = fair.length ? fair : all;
   const before = JSON.stringify(p.check ?? null);
   return updatePrequestion(lib, item.meta.id, n, (cur) => {
     if (cur.after !== after) throw new Error("the answer changed while checking; check again");
     if (cur.q !== p.q || JSON.stringify(cur.points?.map((k) => k.text)) !== JSON.stringify(points.map((k) => k.text))) throw new Error("the question or key points changed while checking; check again");
     // His own marks, set while this check ran, win over its late reply (D56).
     if (cur.check?.edited && JSON.stringify(cur.check) !== before) return cur;
-    return { ...cur, check: { covered: data.covered, ai } };
+    return { ...cur, points: kept.map((i) => cur.points![i]!), check: { covered: kept.map((i) => data.covered[i]!), ai } };
   });
 }
 

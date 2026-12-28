@@ -135,16 +135,16 @@ export async function planCourse(url: string): Promise<CoursePlan> {
 /** A lesson as a source: its page's text and its video's transcript in one source (D92), the video
  *  alone when the page has nothing to read, the page alone when there is no video. A playlist's
  *  lesson is only its video. */
-export async function lessonDraft(l: Omit<CourseLesson, "title"> & { title?: string }): Promise<Omit<NewItem, "course" | "skills">> {
+export async function lessonDraft(l: Omit<CourseLesson, "title"> & { title?: string }, savedCaptions?: string): Promise<Omit<NewItem, "course" | "skills">> {
   // A TED talk is the source its own link makes: its transcript to read, played on ted.com.
   if (TED_TALK.test(l.url)) {
-    const y = await fetchYoutube(l.url, { listen: true });
+    const y = await fetchYoutube(l.url, { listen: true, savedCaptions });
     return { type: "article", title: l.title ?? y.title, url: l.url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };
   }
   const html = l.url === l.video ? "" : await get(l.url).catch((e) => (l.video ? "" : Promise.reject(e)));
   // The course's name for the lesson, not the video's ("Lesson 2B: … | AI Fluency course"); a lesson
   // added by its own link is named by its page.
-  const d = await pageDraft(html, l.url, { title: l.title, video: l.video ?? (await academyVideo(html, l.url)) });
+  const d = await pageDraft(html, l.url, { title: l.title, savedCaptions, video: l.video ?? (await academyVideo(html, l.url)) });
   // A lesson that is all exercise on its page (a quiz, something to try) holds only the site's footer (D96).
   const why = d.type === "article" && !d.video && refusal(d.title, d.body, new URL(l.url).host);
   if (why) throw new Error(why);

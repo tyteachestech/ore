@@ -50,13 +50,17 @@ journey("All sources: a row dragged onto a sidebar skill is filed there, and ⌘
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = page.locator(".row", { hasText: TESTING }).first();
   await row.waitFor();
+  await loaded(page);
   const under = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === TESTING)!;
   const targets = page.locator(".sidebar .side-item[data-drop-skill]:not([data-drop-skill=''])");
   const ids = await targets.evaluateAll((els) => els.map((el) => el.getAttribute("data-drop-skill")!));
   const k = ids.findIndex((id) => !under.skills.includes(id));
   const name = (await targets.nth(k).innerText()).trim();
-  // Sources earlier journeys left can push the row below the window, where the pointer can't press it.
-  await row.scrollIntoViewIfNeeded();
+  // Scroll even a plain off-screen row into reach. OnScreen replaces it with the row with menus,
+  // so a scroll that holds the first node while it waits for a stable box can lose it mid-scroll.
+  await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await row.and(page.locator("[data-menu-row]")).waitFor();
+  await atRest(row);
   const from = (await row.boundingBox())!;
   const to = (await targets.nth(k).boundingBox())!;
   await page.mouse.move(from.x + 26, from.y + from.height / 2);
@@ -1819,6 +1823,10 @@ journey("sidebar: No skill pressed as Ore opens, before the sources are read, li
     await page.reload();
     await noSkill.waitFor();
     await loaded(page);
+    // A busy index can skip the optional save on launch. Seed the old list before changing it.
+    await ore("ls", "--all");
+    const saved = await ore("ls", "--cached", "--all") as { items: { id: string; status: string }[] } | null;
+    if (!saved?.items.some((i) => i.id === made.id && i.status !== "done")) throw new Error("the saved list needs the unfinished source");
     // Finished since that list was saved (on the iPhone, or by an agent): the next launch shows the saved one first.
     await ore("status", made.id, "done");
     await page.addInitScript('window.__ORE_HOLD = { "ls --cached": Array(8).fill("manual"), "ls --all": Array(8).fill("manual") }');

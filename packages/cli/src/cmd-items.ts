@@ -4,7 +4,7 @@ import { NO_SKILL } from "@ore/core/no-skill";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
 import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
 import {
-  missedPassages, readPartRecalls, recallPart,
+  missedPassages, PartMarks, readPartRecalls, recallPart,
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
   checkItemSkills, ImportFilingSchema,
@@ -24,7 +24,7 @@ import {
   hasPageText,
   undoPageText,
   redoPageText,
-  enrichLogs, listCards, markEnrichSkipped, needsExercises, type Item, type Library,
+  allAsked, enrichLogs, listCards, markEnrichSkipped, needsExercises, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
   addCourse, type CourseAdded, courseLessons, isCourseUrl, isPlaylistUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
   readPlaces, savePlace, type Place,
@@ -55,7 +55,10 @@ const enrichFailure = (logs: ReturnType<typeof enrichLogs>, i: Pick<Item, "meta"
 function undrafted(lib: Library, logs: ReturnType<typeof enrichLogs>, row: SourceRow): { undrafted?: string } {
   const { id, status } = row.meta;
   const why = status === "done" && !row.unavailable ? logs(id).enrich_error : undefined;
-  return why && needsExercises(row, listCards(lib, id)) ? { undrafted: why } : {};
+  if (!why) return {};
+  // An opening question may be covered by an exercise from another source in the skill.
+  const cards = row.meta.prequestions?.some(p => p.asked_by) ? listCards(lib) : listCards(lib, id);
+  return needsExercises(row, cards) ? { undrafted: why } : {};
 }
 
 const originalView = (item: Item) => {
@@ -180,6 +183,7 @@ const shownJson = async (lib: Library, item: Item, annotations: AnchoredAnnotati
   ...(item.meta.type !== "youtube" && !item.meta.video && { audio: audioOf(item, lib) ?? undefined }),
   ...(hasPageText(item) && { page_text: true }),
   ...(canReimport(item) && { reimport: true }),
+  ...(item.meta.prequestions?.some((p) => p.asked_by) && allAsked(item, listCards(lib)) && { all_asked: true }),
   ...(item.meta.owed?.length && { fills_here: await canFill(item) }),
 });
 export type ShownSource = Awaited<ReturnType<typeof shownJson>>;
@@ -557,8 +561,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   try: {
-    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--if-fields <json>] [--if-version <version>] [--pick | --undo-pick <undoPick>] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
-    options: { "if-fields": { type: "string" }, "if-version": { type: "string" }, "undo-pick": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
+    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--if-fields <json>] [--pick | --undo-pick <undoPick>] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
+    options: { "if-fields": { type: "string" }, "undo-pick": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.skill !== undefined) {
@@ -574,7 +578,7 @@ export const itemCommands: Record<string, Command> = {
         try { ifFields = JSON.parse(str(f["if-fields"]) ?? ""); }
         catch { throw new Error("--if-fields needs the previous plan lines as JSON."); }
       }
-      const saved = await planTry(lib, need(ref, "<try>"), { ifFields, ifVersion: str(f["if-version"]), plan: str(f.plan), when: str(f.when), obstacle: str(f.if), pick: !!f.pick, undoPick: str(f["undo-pick"]) });
+      const saved = await planTry(lib, need(ref, "<try>"), { ifFields, plan: str(f.plan), when: str(f.when), obstacle: str(f.if), pick: !!f.pick, undoPick: str(f["undo-pick"]) });
       const { tried } = saved;
       return { data: savedTry(saved), text: `Try ${tried.id}: ${f.pick ? "trying now" : f["undo-pick"] ? "choice undone" : "plan saved"} · used ${useCount(tried)}×` };
     },
@@ -635,7 +639,7 @@ export const itemCommands: Record<string, Command> = {
   },
 
   "recall-part": {
-    usage: '<skill> --part "<heading>" [--at <n>] --text "<the part from memory>" | <skill> --list   one part of the skill note written from memory (D440): the AI (job grade) marks which of the part\'s lines came and at most two central ones left out; kept in the skill\'s part-recalls.json with the lines as they stood. --at: the part\'s place among the note\'s headings (levels 1 to 3, from 1), for two parts of one name. --list: the part recalls kept. --missed "<line>": where the skill\'s own sources say a line he left out (its best passage, or none; a search, no AI). --left-out \'<JSON list of lines>\': the lines he marked left out himself, in the part\'s words ([] for none), kept as marked with no AI (the iPhone). Never a grade, never due',
+    usage: '<skill> --part "<heading>" [--at <n>] --text "<the part from memory>" | <skill> --list   one part of the skill note written from memory (D440): the AI (job grade) marks which of the part\'s lines came and at most two central ones left out; kept in the skill\'s part-recalls.json with the lines as they stood. --at: the part\'s place among the note\'s headings (levels 1 to 3, from 1), for two parts of one name. --list: the part recalls kept. --missed "<line>": where the skill\'s own sources say a line he left out (its best passage, or none; a search, no AI). --left-out \'<JSON list of lines>\': the lines he marked left out himself, in the part\'s words ([] for none, or {"lines":["A","A"],"left_out":[2]} for the second of two equal lines in the part as shown), kept as marked with no AI (the iPhone). Never a grade, never due',
     options: { part: { type: "string" }, at: { type: "string" }, text: { type: "string" }, list: { type: "boolean" }, missed: { type: "string" }, "left-out": { type: "string" } },
     async run([skill], f) {
       const lib = openLibrary();
@@ -649,9 +653,9 @@ export const itemCommands: Record<string, Command> = {
         return { data: all, text: all.map((r) => `${r.at.slice(0, 10)} ${r.part}: ${r.came.length} of ${r.lines.length} came`).join("\n") || "No part recalled yet." };
       }
       const marked = str(f["left-out"]);
-      const mine = marked === undefined ? undefined : (JSON.parse(marked) as unknown);
-      if (mine !== undefined && !(Array.isArray(mine) && mine.every((l) => typeof l === "string"))) throw new Error("--left-out takes a JSON list of the part's lines");
-      const r = await recallPart(lib, id, need(f.part as string | undefined, "--part"), need(f.text as string | undefined, "--text"), place(f.at), mine);
+      const mine = marked === undefined ? undefined : PartMarks.safeParse(JSON.parse(marked));
+      if (mine && !mine.success) throw new Error("--left-out takes a JSON list of the part's lines");
+      const r = await recallPart(lib, id, need(f.part as string | undefined, "--part"), need(f.text as string | undefined, "--text"), place(f.at), mine?.data);
       return { data: r, text: [`${r.came.length} of ${r.lines.length} lines came`, ...r.left_out.map((n) => `Left out: ${r.lines[n - 1]}`)].join("\n") };
     },
   },

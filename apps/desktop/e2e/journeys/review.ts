@@ -645,10 +645,13 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
   if (!(await guard.innerText()).includes("2 of 2 key points are marked missed. Press Good again to keep it.")) throw new Error(`the guard says: ${await guard.innerText()}`);
   if ((await q.innerText()) !== was) throw new Error("one press of Good over a miss moved on");
   if (await page.locator(".review-moment").count()) throw new Error("a rating that only waits showed a moment");
-  // A double click is one decision, not two: Good pressed again at once still waits.
-  await page.getByRole("button", { name: "Easy", exact: true }).dblclick();
-  await page.waitForTimeout(300);
-  if ((await q.innerText()) !== was || !(await guard.innerText()).includes("Press Easy again")) throw new Error("a double click on Easy over a miss recorded it");
+  // One decision, whether the second click comes at once or reaches the app past
+  // the half-second guard but is still identified as part of the double click.
+  for (const [name, delay] of [["Easy", 0], ["Good", 550]] as const) {
+    await page.getByRole("button", { name, exact: true }).dblclick({ delay });
+    await page.waitForTimeout(300);
+    if (!(await guard.count()) || (await q.innerText()) !== was || !(await guard.innerText()).includes(`Press ${name} again`)) throw new Error(`a double click on ${name} over a miss recorded it`);
+  }
   // Marking both points as got means Good no longer goes over the marks: the wait and its reason go.
   const got = page.getByRole("button", { name: /Mark as got$/ });
   const missed = page.getByRole("button", { name: /Mark as missed$/ });

@@ -38,7 +38,8 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
       ctx.update(linkSchema.key, (prev) => (c) => {
         const spec = prev(c);
         const ore = { tag: "a[data-ore-href]", getAttrs: (dom: HTMLElement) => { const href = dom.getAttribute("data-ore-href"); return isOre(href) ? { href, title: dom.getAttribute("title") } : false; } };
-        return { ...spec, parseDOM: [ore, ...(spec.parseDOM ?? [])] };
+        // Not inclusive: what he types after a link is his own words, not the link's name.
+        return { ...spec, inclusive: false, parseDOM: [ore, ...(spec.parseDOM ?? [])] };
       });
       ctx.get(listenerCtx).updated((c) => onChange(c.get(serializerCtx)(c.get(editorViewCtx).state.doc)));
     })

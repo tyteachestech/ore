@@ -4,7 +4,7 @@ import { createElement, type ReactNode } from "react";
 // Markdown syntax tree only for this narrow grammar. Preserve its inter-block newlines for
 // selection and anchoring. Anything ambiguous goes through the usual parser, never raw HTML.
 export function prose(md: string): ReactNode[] | null {
-  if (/[\u0000\r\t&<>@*_~`$\[\]\\|]|www\.|:\/\//i.test(md)) return null;
+  if (/[\u0000\r\t&<>@*_~`$\[\]\\|]|--|www\.|:\/\//i.test(md)) return null;
   const out: ReactNode[] = [];
   let end = md.length;
   while (end && md[end - 1] === "\n") end--;
@@ -25,12 +25,17 @@ type HastNode = { type: string; tagName?: string; value?: string; properties?: R
 export const textOf = (n: HastNode): string => n.value ?? n.children?.map(textOf).join("") ?? "";
 /** A cell that holds one number, "(3.09E-04)" or "2020-2025": kept on one line, or it breaks at its minus sign. */
 const NUMBER = /^[([<>≤≥~±+−-]*\d\S{0,15}$/;
+/** Where "--" is not a dash: code, and math (KaTeX draws in spans). */
+const NO_DASH = new Set(["code", "span"]);
 export const rehypeAutoDir = () => (tree: HastNode) => {
   const walk = (n: HastNode) => {
     if (n.type === "element" && AUTO_DIR.has(n.tagName!)) n.properties = { ...n.properties, dir: "auto", ...(n.tagName === "td" && NUMBER.test(textOf(n).trim()) && { className: "number" }) };
     // A list's or quote's own `auto` would skip its items (each has its own), so it is set from its first letter.
     else if (n.type === "element" && (n.tagName === "ol" || n.tagName === "ul" || n.tagName === "blockquote"))
       n.properties = { ...n.properties, dir: /^[^\p{L}]*[\p{sc=Arabic}\p{sc=Hebrew}\p{sc=Syriac}\p{sc=Thaana}\p{sc=Nko}]/u.test(textOf(n)) ? "rtl" : "ltr" };
+    // A dash typed as "--" (every MIT and TED transcript) stays whole: a line that starts with its second "-" reads as a bullet.
+    if (n.children && !NO_DASH.has(n.tagName!)) n.children = n.children.flatMap((c) => (c.type !== "text" || !c.value!.includes("--") ? [c] : c.value!.split(/(--+)/).filter(Boolean).map((value): HastNode =>
+      value === "--" || value === "---" ? { type: "element", tagName: "span", properties: { className: "dash" }, children: [{ type: "text", value }] } : { type: "text", value })));
     n.children?.forEach(walk);
   };
   walk(tree);

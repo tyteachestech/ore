@@ -2,7 +2,7 @@ import { zlibSync } from "fflate";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { PDFPageProxy } from "pdfjs-dist/types/src/display/api";
 
-// A PDF's figures (D122): the pictures its pages draw, saved as PNGs and shown after the page's text.
+// A PDF's figures (D122): the pictures its pages draw, saved as PNGs and shown by their captions, or after the page's text.
 // Pictures that touch are one figure (a diagram built of tiles, a grid of photos), drawn together.
 // Left out: icons and bullets (under 40 pt, unless strips of one picture), a page's own scan behind its text,
 // and anything on three or more pages (a logo, a header band). Figures drawn as vector paths (most
@@ -38,7 +38,7 @@ const spot = (font: string, y: number) => `${font}|${Math.round(y)}`;
 export const unseenText = (unseen: Set<string>, font: string, y: number) => [-0.5, 0, 0.5].some((d) => unseen.has(spot(font, y + d)));
 
 /** The page's figures as RGBA, whether an image covers most of the page, the text a placed figure's box hides (its
- *  own PDF's page around it, a draft's), and the character each font's own table can't name ("\ufffd" for a full stop)
+ *  own PDF's page around it, a draft's), the character each font's own table can't name ("\ufffd" for a full stop)
  *  where its place in a plain font says which it is. `shown`: the page as it is shown, when it is stored on its side. */
 export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; place: (at: number[]) => number[] } = { view: page.view, place: (at) => at }) {
   const ops = await page.getOperatorList();
@@ -186,7 +186,7 @@ function draw(group: Placed[]) {
       }
     }
   }
-  return { width: W, height: H, rgba };
+  return { width: W, height: H, rgba, box: { l: x0, b: y1 - h, r: x0 + w, t: y1 } };
 }
 
 const CRC = new Uint32Array(256).map((_, n) => {

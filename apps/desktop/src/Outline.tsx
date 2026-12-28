@@ -3,6 +3,7 @@ import { ask, drawn, rectOf, reveal } from "./slabs";
 import { sourceHeadings } from "./source-headings";
 import { PHONE } from "./ore";
 import { Trap } from "./Trap";
+import { useFocusWhileMounted } from "./util";
 import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
 
 /** Most lines the collapsed outline shows; deeper levels drop out until it fits. */
@@ -272,12 +273,6 @@ export function ReadingSections(place: Place) {
   const { scroll, onJump } = place;
   const { progress, current, headings } = useReadingPlace(place);
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const close = () => setOpen(false);
-  useSwipeDown(box, close, PHONE && open, true);
-  useEffect(() => {
-    if (open) requestAnimationFrame(() => (box.current?.querySelector<HTMLElement>("button.on") ?? box.current?.querySelector<HTMLElement>("button"))?.focus());
-  }, [open]);
   const name = sectionName(headings, current);
   const r = 6, c = 2 * Math.PI * r;
   const percent = Math.round(progress * 100);
@@ -292,28 +287,38 @@ export function ReadingSections(place: Place) {
       {ring}{percent}% read
     </span>
   );
-  const top = Math.min(...headings.map((x) => x.level));
   return (
     <>
       <button className="read-sections" aria-label={`${percent}% read. ${name ? `In ${name}. ` : ""}Sections`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         {ring}Sections
       </button>
-      {open && sheetLayer(
-        <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, close)}>
-          <Trap>
-            <div ref={box} className="panel sheet sections-sheet" role="dialog" aria-modal="true" aria-label="Sections" tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
-              <h2>Sections</h2>
-              <div className="pick-list">
-                {headings.map((h, i) => (
-                  <button key={i} className={`pick-row${i === current ? " on" : ""}`} aria-current={i === current ? "location" : undefined} style={{ paddingLeft: 12 + (h.level - top) * 14 }} onClick={() => { close(); jumpTo(scroll, h, onJump); }}>
-                    <span className="name">{h.title}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </Trap>
-        </div>
-      )}
+      {open && <SectionsSheet headings={headings} current={current} scroll={scroll} close={() => setOpen(false)} pick={(h) => jumpTo(scroll, h, onJump)} />}
     </>
+  );
+}
+
+function SectionsSheet({ headings, current, scroll, close, pick }: { headings: Heading[]; current: number; scroll: Place["scroll"]; close: () => void; pick: (h: Heading) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const top = Math.min(...headings.map((h) => h.level));
+  useSwipeDown(box, close, PHONE, true);
+  useFocusWhileMounted(box, () => scroll.current, true, false);
+  useEffect(() => {
+    requestAnimationFrame(() => (box.current?.querySelector<HTMLElement>("button.on") ?? box.current?.querySelector<HTMLElement>("button"))?.focus());
+  }, []);
+  return sheetLayer(
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, close)}>
+      <Trap>
+        <div ref={box} className="panel sheet sections-sheet" role="dialog" aria-modal="true" aria-label="Sections" data-gives-back="" tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
+          <h2>Sections</h2>
+          <div className="pick-list">
+            {headings.map((h, i) => (
+              <button key={i} className={`pick-row${i === current ? " on" : ""}`} aria-current={i === current ? "location" : undefined} style={{ paddingLeft: 12 + (h.level - top) * 14 }} onClick={() => { close(); pick(h); }}>
+                <span className="name">{h.title}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </Trap>
+    </div>
   );
 }

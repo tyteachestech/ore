@@ -18,7 +18,7 @@ test("Home returns focus to a clicked source and falls back after skills load", 
   function Screen({ skillsLoading }: { skillsLoading: boolean }) {
     const [open, setOpen] = useState(false);
     return open ? <button onClick={() => { comingBackHome(); setOpen(false); }}>Back</button> : (
-      <Home items={[item]} recent={[item.id]} skills={[]} skillsLoading={skillsLoading} reload={0}
+      <Home items={[item]} skills={[]} skillsLoading={skillsLoading} reload={0}
         onReview={() => {}} onOpenSource={() => setOpen(true)} onOpenSkill={() => {}} onSettings={() => {}} notify={quiet} />
     );
   }
@@ -49,7 +49,7 @@ test("Home opens the newest active plan in its own Forge, even the day it was ma
     args.join(" ") === "tries --now" ? tries : today } });
   let opened: unknown[] = [];
   const render = () => act(async () => root.render(<TooltipProvider>
-    <Home items={[item]} recent={[]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
+    <Home items={[item]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
       onOpenSkill={(...args) => { opened = args; }} onSettings={() => {}} notify={quiet} />
   </TooltipProvider>));
   await render();
@@ -83,7 +83,7 @@ test("Hide follows only this plan across visits. Undo and Show plan both restore
   } } });
   let undo: (() => Promise<unknown>) | undefined;
   const render = () => act(async () => root.render(<TooltipProvider>
-    <Home key={id} items={[item]} recent={[]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
+    <Home key={id} items={[item]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
       onOpenSkill={() => {}} notify={(_message, _kind, back) => { undo = back; return quiet(""); }} />
   </TooltipProvider>));
   const button = (text: string) => [...slot.querySelectorAll("button")].find((b) => b.textContent === text);
@@ -120,7 +120,7 @@ test("Home keeps review, waiting, goal and rest days ahead of a try, and leaves 
     today = { ...base, ...state };
     rememberToday(today);
     await act(async () => root.render(<TooltipProvider>
-      <Home key={expected} items={[]} recent={[]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
+      <Home key={expected} items={[]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
         onOpenSkill={() => {}} onSettings={() => {}} notify={quiet} />
     </TooltipProvider>));
     expect(slot.textContent).toContain(expected);

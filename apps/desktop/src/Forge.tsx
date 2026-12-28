@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { PICK_CHANGED, PLAN_CHANGED } from "../../../packages/core/src/marks";
+import { PICK_CHANGED, PLAN_CHANGED, triedText } from "../../../packages/core/src/marks";
 import { CaretRight, Plus, Target } from "./icons";
 import { Rehearsal, hasRehearsal } from "./Rehearsal";
 import { Grow } from "./Grow";
@@ -25,8 +25,8 @@ import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding
 /** Where the skill page is: itself, its Forge, or one try's page. */
 export type Sub = null | "forge" | `try:${string}`;
 
-/** What he'll do: his plan, else what he wrote on the passage, unless that is a Key point's note (core's `plannedText`). */
-export const planOf = (t: Try): string => t.note || (t.marks?.includes("card") ? "" : t.passage_note ?? "");
+/** What he'll do, in his words (core's `triedText`; a listed try's `note` is its plan). */
+export const planOf = (t: Try): string => triedText({ intent: "apply", marks: t.marks ?? ["apply"], note: t.passage_note, plan: t.note, when: t.when });
 /** A try in a line: what he'll do, else the passage he marked, its formulas drawn. */
 export const TryLine = ({ t }: { t: Try }) => <>{planOf(t) || <Formulas text={passageText(t.exact, true)} />}</>;
 /** The same where it is said and not drawn (a button's name). */
@@ -217,12 +217,9 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
     },
     plan: async (t: Try, p: { plan?: string; when?: string; obstacle?: string }, rehearsal = false) => {
       // Every write checks the lines it replaces, including the actual
-      // predecessor of a queued edit. Only rehearsal needs the whole revision.
-      let guard = rehearsal;
+      // predecessor of a queued edit.
       const write = async (patch: typeof p, inverse: typeof p) => {
-        const version = guard ? [opt("if-version", `${t.rev}/${t.ts}`)] : [];
-        guard = false;
-        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), ...version, opt("if-fields", JSON.stringify(inverse))).catch(e => {
+        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), opt("if-fields", JSON.stringify({ ...inverse, status: t.status }))).catch(e => {
           const message = errorText(e);
           throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
         });
@@ -234,7 +231,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
         message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`,
         before, after: p, write,
       }), false);
-      if (!ok && rehearsal) await reload();
+      if (!ok && rehearsal) await reload(); // so it can show the line that changed beside his
       return ok;
     },
     /** A tool goes back to being tried. */
@@ -290,14 +287,16 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
   useEffect(() => void (home.current = field.current?.closest<HTMLElement>("[data-try]") ?? null), []);
   useFocusWhileMounted(field, () => (home.current?.isConnected ? home.current.querySelector<HTMLElement>("button") : null));
   // A save that fails leaves the box open with every word.
-  // One save at a time: a second press while the first is out would write the same use twice. Its toast shows at
-  // once; the buttons stay enabled so focus stays on the one he pressed if the save fails.
+  // Announce and dim both actions while the write is out. Keep focus on the one he pressed if it fails.
+  const [pending, setPending] = useState(false);
   const saving = useRef(false);
   const save = (mine: boolean) => {
     if (saving.current) return;
     saving.current = true;
+    setPending(true);
     void onSave(v.trim(), mine).then((ok) => {
       saving.current = false;
+      setPending(false);
       if (!ok || (drafts.get(t.id) ?? "") !== v) return;
       drafts.delete(t.id);
       if (!field.current) return;
@@ -335,11 +334,11 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
       <div className="try-did-actions">
         {/* Save, not "Again": he looked for Save, and Again is Review's lowest rating (F2312). */}
         <Hint text={<>{skip ? "Save how it went" : "Save: it stays the one you’re trying"} <kbd>↵</kbd></>}>
-          <button className="settings-btn" onClick={() => save(false)}>Save</button>
+          <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(false)}>Save</button>
         </Hint>
         {canMine && (
           <Hint text="You can do this now: it becomes a tool beside your goal">
-            <button className="settings-btn" onClick={() => save(true)}>It’s mine</button>
+            <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(true)}>It’s mine</button>
           </Hint>
         )}
         {skip && (
@@ -762,7 +761,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
             <Hint text="Open this passage">
               <button className="try-passage" data-find="" onClick={() => onPassage(t)}>
                 <span className="exact">“<Formulas text={passageText(t.exact, true)} />”</span>
-                {t.passage_note && planOf(t) !== t.passage_note && <span className="try-note">{t.passage_note}</span>}
+                {t.passage_note && !planOf(t).endsWith(t.passage_note.trim()) && <span className="try-note">{t.passage_note}</span>}
                 <small>{t.item_title}{t.section && t.section !== t.item_title ? ` › ${t.section}` : ""}</small>
               </button>
             </Hint>

@@ -58,7 +58,7 @@ test("golden: the Ask eval leaves out exactly the pages whose words were rewritt
 for (const c of CASES)
   test(`golden: ${c.name}`, async () => {
     if (c.serve) serve(c.serve);
-    const item = c.paste ? await addText(await tempLibrary(), readFileSync(c.add, "utf8"), { html: true }) : await addSource(await tempLibrary(), c.add);
+    const item = c.paste ? await addText(await tempLibrary(), readFileSync(c.add, "utf8"), { html: c.paste === "html" }) : await addSource(await tempLibrary(), c.add);
     // Only the id and the time of capture change from run to run.
     const doc = readFileSync(join(item.dir, "doc.md"), "utf8")
       .replace(/^id: .+$/m, "id: <id>")

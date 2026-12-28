@@ -72,3 +72,9 @@ test("exercises that land while Home stands open wake it, so its line counts the
   await draftExercises("a", "A", async () => ({ item: "a", cards: [{}] }), notify);
   expect(timesWoken()).toBe(was + 1);
 });
+
+test("a finish whose questions he already has exercises for says so, not to mark a Key point", async () => {
+  await draftExercises("k", "K", async () => ({ item: "k", cards: [], all_asked: true }), notify);
+  await Bun.sleep(1);
+  expect(said).toEqual(["“K” needs no new exercises: ones you have already ask its questions."]);
+});

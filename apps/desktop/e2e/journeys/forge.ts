@@ -225,7 +225,8 @@ journey("forge: Again pressed twice while its use is being saved keeps one use (
     const again = page.getByRole("button", { name: "Save", exact: true });
     await again.click();
     await until("the use's write is out", () => isHeld(page, "tried"));
-    await again.click({ timeout: 1000 }).catch(() => {});
+    if (!(await again.isDisabled())) throw new Error("Save still offers another press while its write is out");
+    await again.click({ force: true });
     await release(page, "tried");
     await until("the use is saved", async () => ((await tryById(id))?.uses?.length ?? 0) > 0);
     await Bun.sleep(500);

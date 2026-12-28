@@ -20,14 +20,14 @@ import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, outsideCode, refusal, unanswered, wordCount } from "./check.ts";
+import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, IncompletePage, outsideCode, refusal, unanswered, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, isPlaylistUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
 import { languageTag, scriptLanguage, soundLanguage } from "./language.ts";
 import { arxivId } from "./links.ts";
 import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
-import { fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
+import { cutsOffCaptions, fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
 export { courseCoverFile, epubCover, makeCourseCover, makeThumbnail, pageImage, thumbnailFile } from "./thumbnail.ts";
 export { transcriptOf, vttWords, youtubeId } from "./youtube.ts";
 export { embeddedVideo, pageDraft, TRANSCRIPT_HEADING, VIDEO_END } from "./page.ts";
@@ -41,6 +41,8 @@ const epubToDoc = async (bytes: Uint8Array) => (await import("./epub.ts")).epubT
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
 export interface AddOptions {
+  /** On reimport a page can offer another track if the video's download stopped early. */
+  savedCaptions?: string;
   /** The title a recording heard again has, whose script says its language when the kept copy's name doesn't. */
   titled?: string;
   /** An inbox entry may be retried independently on the phone and Mac. */
@@ -102,14 +104,14 @@ function headingWords(heading: string): string {
 
 /** An email's own lines on top of it, as a mail app copies them ("From: …", "Subject: …", a long one carried on, set in,
  *  below), or forwards them, under a line that says so: its subject, sender and day name the source, as frontmatter does,
- *  and its text starts after them. A line broken where its next word still fit (a signature's) was broken by its writer. */
+ *  and its text starts after them. The subject alone is enough over a reply or a greeting. A line broken where its next word still fit (a signature's) was broken by its writer. */
 function emailHead(text: string): { title: string; author?: string; date?: string; body: string } | undefined {
   const head = /^\s*(?:[- ]*(?:begin )?(?:forwarded|original) message:?[- ]*\n\s*)?(?:(?:From|To|Cc|Bcc|Reply-To|Subject|Date|Sent): .*\n(?:[ \t]+\S.*\n)*)+\s*\n/i.exec(text)?.[0];
   const line = (name: string) => new RegExp(`^(?:${name}): (.+)$`, "m").exec(head?.replace(/\n[ \t]+(?=\S)/g, " ") ?? "")?.[1]!.trim();
   const title = line("Subject")?.replace(/^(?:(?:re|fwd?): *)+/i, "");
   const from = line("From");
-  if (!title || !from) return undefined;
-  return { title, author: from.replace(/\s*(?:<[^>]*>|\([^)]*\)|\[[^\]]*\])$/, "").replace(/^"(.*)"$/, "$1"), date: /^(?:\p{L}+, )?(.*?\d{4}(?![\p{L}\d])(?:[-/]\d\d?[-/]\d\d?)?)/u.exec(line("Date|Sent") ?? "")?.[1], body: text.slice(head!.length).replace(/^(.*\S) *\n(?=(\S+))/gm, (all, line: string, next: string) => (line.length + next.length < 60 ? `${line}  \n` : all)) };
+  if (!title || (!from && !/^Subject: *(?:re|fwd?):/im.test(head!) && !/^\S.{0,40},\n/.test(text.slice(head!.length)))) return undefined;
+  return { title, author: from?.replace(/\s*(?:<[^>]*>|\([^)]*\)|\[[^\]]*\])$/, "").replace(/^"(.*)"$/, "$1"), date: /^(?:\p{L}+, )?(.*?\d{4}(?![\p{L}\d])(?:[-/]\d\d?[-/]\d\d?)?)/u.exec(line("Date|Sent") ?? "")?.[1], body: text.slice(head!.length).replace(/^(.*\S) *\n(?=(\S+))/gm, (all, line: string, next: string) => (line.length + next.length < 60 ? `${line}  \n` : all)) };
 }
 
 /** A Markdown file's own YAML frontmatter (Obsidian, Jekyll, Hugo notes) isn't text to read: it comes
@@ -323,7 +325,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     throw new Error("That’s a podcast or blog feed, not one episode or post. Add the link of the episode or post you want instead.");
   // An article that embeds a video keeps both: its text, then the video's transcript (D92). A Claude
   // Academy lesson names its video in a script, not the page; the video is the lesson's, so it must load.
-  const page = await pageDraft(text, base ?? `file://${name}`, { video: base ? await academyVideo(text, base) : undefined });
+  const page = await pageDraft(text, base ?? `file://${name}`, { savedCaptions: opts.savedCaptions, video: base ? await academyVideo(text, base) : undefined });
   if (page.type !== "article") return page;
   // A page that is an episode comes in as its episode, the page kept beside it (D215).
   const heard = !page.video && opts.episode !== false && base && /^https?:/.test(base) ? await asEpisode(text, base, { ...page, url }, opts) : null;
@@ -494,7 +496,7 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   if (opts.type === "youtube" || (!opts.type && isYoutubeUrl(url))) {
     // No yt-dlp and no way to get it (the iPhone): the video now, its transcript owed (D227).
     if (process.env.ORE_NO_TOOLS && isYoutubeUrl(url) && youtubeId(url) && !ytDlp()) return { type: "youtube", ...(await owedVideo(url)), body: "", source: { ext: "vtt", data: "WEBVTT\n" }, owed: ["transcript"] };
-    const y = await fetchYoutube(url, { listen: true, onProgress: opts.onProgress });
+    const y = await fetchYoutube(url, { listen: true, onProgress: opts.onProgress, savedCaptions: opts.savedCaptions });
     return { type: "youtube", title: y.title, url: y.url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };
   }
   const refused = refuseLink(url);
@@ -515,7 +517,7 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   }
   if (VIDEO_SITE.test(url)) {
     // Played on its own site (the reader's player is YouTube's); the transcript reads like an article.
-    const o = { listen: true, onProgress: opts.onProgress };
+    const o = { listen: true, onProgress: opts.onProgress, savedCaptions: opts.savedCaptions };
     // vimeo.com asks yt-dlp for a sign-in even for a video anyone can watch; its player's address doesn't (F2194),
     // but names no date, which Vimeo's own oEmbed answer does.
     const vimeo = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)?.[1];
@@ -573,7 +575,9 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   // Audio is titled by the link he added: a redirect lands on a CDN's opaque file name.
   const name = AUDIO_TYPES.includes(kind) ? decodeURIComponent(new URL(url).pathname.split("/").pop() || urlName) : urlName;
   const html = kind === "html" ? decodeText(bytes) : undefined;
-  const next = html !== undefined && hops < 3 ? forwarded(html, res.url || url, url) : undefined;
+  // A link named as a file may answer with a page that sends on to it (Standard Ebooks' "Your Download Has Started!").
+  const sends = html ?? (bytes[0] === 0x3c ? decodeText(bytes) : undefined);
+  const next = sends !== undefined && hops < 3 ? forwarded(sends, res.url || url, url) : undefined;
   if (next) {
     const page = await fromUrl(next, opts, hops + 1);
     // Kept under the link he added, as a redirect's page is, so that link added again finds it. A video plays by its own.
@@ -935,10 +939,15 @@ export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   // The paper behind its abstract's page is longer than the page.
   if ((await import("./web.ts")).abstractOf(html, at)) return { title: w.title, author: w.author, type: "article" };
   const why = refusal(w.title, w.markdown, host);
-  // A page that is a video with a few lines about it comes in as the video, by the add's own measure of a few (page.ts).
-  const { embeddedVideo, hasText } = await import("./page.ts");
-  if (!hasText(w.markdown) && (w.lessonVideo ?? embeddedVideo(html))) return { title: w.title, author: w.author, type: "youtube" };
-  // An episode's page reads as an article here: only its title and author are shown, as for an episode link.
+  // As in pageDraft, a short page with its own captions stays the source. A plain wrapper is the video.
+  if (!hasText(w.markdown)) {
+    const { embeddedVideo, pageTracks } = await import("./page.ts");
+    const video = w.lessonVideo ?? embeddedVideo(html);
+    if (video) return { title: w.title, author: w.author, type: (await pageTracks(html, at, video)).length ? "article" : "youtube" };
+  }
+  // An episode can have just a title and a download button. Its length is the recording's.
+  if (why && (await import("./audio.ts")).pageAudio(html, at))
+    return { title: (await import("./web.ts")).episodeHeading(html, at, w.title), author: w.author, type: "article" };
   return why ? { refused: why } : { title: w.title, author: w.author, words: listedWords(w.markdown), type: "article" };
 }
 
@@ -1042,6 +1051,7 @@ async function tabDraft(tab: Tab, host: string): Promise<NewItem> {
       const d = await fromBytes(new TextEncoder().encode(tab.html), "html", host, tab.url);
       if (d.type !== "article" || d.video || !tab.text || wordCount(d.body) >= wordCount(tab.text) / 3) return d;
     } catch (e) {
+      if (e instanceof IncompletePage) throw e;
       why = (e as Error).message;
     }
   }
@@ -1421,6 +1431,11 @@ function videoAgain(item: Item, kept: string): NewItem {
   return { type: "article", title: item.meta.title, body: vttToBody(vtt), source: { ext: extname(kept).slice(1), file: join(item.dir, kept) }, transcript: vtt };
 }
 
+function savedVideoCaptions(item: Item): string | undefined {
+  const path = join(item.dir, item.meta.video ? "transcript.vtt" : "source.vtt");
+  return existsSync(path) ? decodeText(readFileSync(path)) : undefined;
+}
+
 /** Fetches a source's original again and puts its new text in place: the same source (id, cards,
  *  notes, progress, title he gave it), its highlights re-anchored where their passage still is, and
  *  the ones whose passage is gone removed, except questions (his own words, listed on the skill page).
@@ -1439,7 +1454,8 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
   const regions = read ?? layoutOf(item.dir);
   // A pasted page (source.html beside a Markdown source) is read as it was pasted.
   const pasted = type === "markdown" && !url && kept === "source.html";
-  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item)) : !kept ? await fromUrl(url!, { regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { regions, titled: item.meta.title })))().catch(async (e: Error) => {
+  const savedCaptions = savedVideoCaptions(item);
+  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item), savedCaptions) : !kept ? await fromUrl(url!, { savedCaptions, regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { savedCaptions, regions, titled: item.meta.title })))().catch(async (e: Error) => {
     // A recording that can't be heard again here, from its file or its link, keeps the transcript it has: nothing to paste.
     const { PASTE_STEP } = await import("./audio.ts");
     throw PASTE_STEP.test(e.message) ? new Error(e.message.replace(PASTE_STEP, " Its transcript is as it was.")) : e;
@@ -1521,6 +1537,15 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
   }
   const step = stash ? ulid() : undefined;
   return withLock(paths.lock(lib), () => {
+    // A second reimport can finish while this one fetches. Check the copy on disk under
+    // the write lock, before stashing or replacing a page or a standalone video's captions.
+    const current = readItemDir(item.dir);
+    if (current.meta.video && !draft.video && existsSync(join(item.dir, "transcript.vtt")))
+      throw new Error("Couldn’t bring back the page with its video transcript. The source was left as it was. Try again later.");
+    const source = draft.source;
+    const incoming = draft.video ? draft.transcript : source?.ext === "vtt" && "data" in source ? (typeof source.data === "string" ? source.data : decodeText(new Uint8Array(source.data))) : undefined;
+    if (incoming && cutsOffCaptions(savedVideoCaptions(current), incoming))
+      throw new Error("The transcript lacks part of the saved copy. The source was left as it was. Try again later.");
     pruneStashes(lib);
     if (step) {
       const dir = join(stashes(lib, item.meta.id), step);
@@ -1541,8 +1566,6 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
     // Compare against the actual old body, not its possibly stale hash after a hand edit.
     // Otherwise restoring the captured text can skip reanchoring highlights added to that edit.
     // A lesson read from its course page again (lessonOf) gains its page's link.
-    // Read again under the lock: a background enrich may have written its questions while this one read.
-    const current = readItemDir(item.dir);
     const now = current.meta;
     const added = tail ? recordEnd(lib, item.meta.id, draft.body.length - tail.length, tail) : undefined;
     const meta = { ...now, text_sha256: sha256(current.body), type: draft.type, url: course ? (draft.url ?? url) : url, video: draft.video, page_added: added, author: now.author || draft.author?.trim() || undefined, published: draft.published?.trim() || now.published, structure: draft.structure, owed: undefined, owed_error: undefined, chapter_recalls: followChapters(now.chapter_recalls, item.body, draft.body, draft.type) };

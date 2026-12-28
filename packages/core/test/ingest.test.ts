@@ -3,7 +3,7 @@ import { strToU8, zipSync } from "fflate";
 import { writeFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addSnippet, addSource, addText } from "../src/ingest/index.ts";
-import { vttToBody, vttWords, youtubeId } from "../src/ingest/youtube.ts";
+import { cutsOffCaptions, vttToBody, vttWords, youtubeId } from "../src/ingest/youtube.ts";
 import { findItem, listItems, sourceFile } from "../src/items.ts";
 import { readAnnotations } from "../src/annotations.ts";
 import { sha256 } from "../src/fsutil.ts";
@@ -31,6 +31,44 @@ Next idea &amp; more.
 `;
 
 describe("ingest", () => {
+  test("a comment's arrow is no caption, and one with half its times keeps its words", () => {
+    const vtt = "WEBVTT\n\n<!-- Sign in -->\nSign in\n\n00:01.000 -->\nHalf timed.\n\n00:02.500 --> 00:05.000 align:start\nWatch here.\n";
+    expect(vttToBody(vtt)).toBe("[00:01] Half timed. Watch here.\n");
+    expect(vttWords(vtt).map((w) => w.w)).toEqual(["Half", "timed.", "Watch", "here."]);
+  });
+
+  test("downloaded captions keep complete cues or refuse the whole track before reimport", () => {
+    const track = "WEBVTT\nKind: captions\n\nNOTE recorded outside\n\nSTYLE\n::cue { color: lime }\n\nREGION\nid:top\n\nintro\n00:00.100 --> 00:01.000 align:start\nFirst words.\n";
+    const read = (vtt: string) => vttToBody(vtt, [], "download").trim();
+    expect(read(track.replaceAll("\n", "\r\n"))).toBe("[00:00] First words.");
+    expect(read(ROLLING_VTT)).toBe(vttToBody(ROLLING_VTT).trim());
+    for (const broken of ["bad --> 00:04.000\nNext.", "00:02.000 --> bad\nNext.", "00:04.000 --> 00:03.000\nNext.", "00:02.000 -> 00:04.000\nNext.", "00:02.000 --> 00:04.000\n"]) {
+      expect(read(track + "\n" + broken)).toBe("");
+    }
+    expect(read(track + "00:02.000 --> 00:04.000\nWithout a cue break.")).toBe("");
+    const blank = track + "\n00:02.000 --> 00:03.000\n ";
+    // A spacer during playback can clear the previous line. At the end it may be a cut-off download.
+    expect(read(blank + "\n\n00:04.000 --> 00:05.000\nMore.")).toBe("[00:00] First words. More.");
+    expect(read(blank)).toBe("");
+    expect(read(blank + "<c>&nbsp;</c>\n\nNOTE end\n")).toBe("");
+    for (const space of ["&#160;", "&#xA0;", "&#X0020;", "&#9;", "&thinsp;", "&#x200B;", "&rlm;", "\u200b"]) {
+      expect(read(blank + "<c>" + space + "</c>")).toBe("");
+    }
+    // An encoded letter or a word after the space still makes a complete last cue.
+    expect(read(blank + "&#x4E00;")).toContain("First words.");
+    expect(read(blank + "&#160;\nMore.")).toContain("More.");
+    // A provider can send new timings or headers. A partial repeat must still count as a cut.
+    const retimed = ROLLING_VTT.replace("00:00:00.320", "00:00:00.350").replace("Kind: captions\n", "");
+    expect(cutsOffCaptions(ROLLING_VTT, retimed)).toBe(false);
+    expect(cutsOffCaptions(ROLLING_VTT, retimed + "\n00:43.000 --> 00:44.000\nNext idea &amp; more.")).toBe(false);
+    const complete = read(retimed);
+    for (let i = 0; i < retimed.length; i++) {
+      const cut = retimed.slice(0, i), body = read(cut);
+      // All but the last full stop is every word.
+      if (body && body !== complete && body + "." !== complete) expect(cutsOffCaptions(ROLLING_VTT, cut)).toBe(true);
+    }
+  });
+
   test("VTT rolling captions → de-duplicated paragraphs with [mm:ss]", () => {
     expect(vttToBody(ROLLING_VTT)).toBe("[00:00] Welcome to the talk about spaced repetition.\n\n[00:40] Next idea & more.\n");
   });

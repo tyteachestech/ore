@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Hint } from "./Hint";
+import { planOf } from "./Forge";
 import { Grow } from "./Grow";
 import { keepKeysIn } from "./keys";
 import { PHONE, type Skill, type Try } from "./ore";
@@ -15,10 +16,11 @@ const lines = {
 };
 type Plan = Record<keyof typeof lines, string>;
 const fields = Object.keys(lines) as (keyof Plan)[];
-type Draft = { step: number; answers: string[]; original: Plan; edit: Plan };
+/** `edit`: the lines he typed in here; `original`: what each of those was before. The rest stay the plan's own. */
+type Draft = { step: number; answers: string[]; original: Partial<Plan>; edit: Partial<Plan> };
 const practice = kept<Draft>("ore.try-rehearsals", 30 * 24 * 3600_000);
 export const hasRehearsal = (id: string) => !!practice.get(id);
-const planOf = (t: Try): Plan => ({ when: t.when ?? "", plan: t.note ?? "", obstacle: t.obstacle ?? "" });
+const linesOf = (t: Try): Plan => ({ when: t.when ?? "", plan: t.note ?? "", obstacle: t.obstacle ?? "" });
 
 // A rehearsal is a private draft. Only an explicit plan edit reaches the library.
 // No review rating, use, or reflection can come from this screen.
@@ -29,9 +31,9 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
   onClose: () => void;
 }) {
   const [draft, set] = useState<Draft>(() => practice.get(t.id) ?? {
-    step: 0, answers: ["", "", "", ""], original: planOf(t), edit: planOf(t),
+    step: 0, answers: ["", "", "", ""], original: {}, edit: {},
   });
-  const { step, answers, edit, original } = draft;
+  const { step, answers, original } = draft;
   const panel = useRef<HTMLElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
@@ -47,26 +49,27 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
     setFailed(false);
   }
 
-  const current = planOf(t);
-  const changed = fields.filter((key) => edit[key].trim() !== original[key].trim());
-  const conflict = fields.some((key) => current[key] !== original[key] && current[key] !== edit[key].trim());
-  // Carry untouched fields forward. Keep the learner’s own edits visible for comparing before saving.
-  function comparePlan() {
-    const next = { ...current };
-    for (const key of changed) next[key] = edit[key];
-    update({ original: current, edit: next });
-  }
+  const current = linesOf(t);
+  // A line typed back to what it was is the plan's own again; a space at its end is his typing, until the plan's own words change.
+  const edit = Object.fromEntries(fields.flatMap((key) => {
+    const v = draft.edit[key], was = original[key];
+    return v === undefined || v === was || (v.trim() === was?.trim() && current[key] !== was) ? [] : [[key, v]];
+  })) as Partial<Plan>;
+  const plan = { ...current, ...edit };
+  const changed = fields.filter((key) => key in edit && plan[key].trim() !== original[key]?.trim());
+  // Only a line he typed in here can clash: any other is shown as the plan has it now.
+  const clash = changed.filter((key) => current[key] !== original[key] && current[key] !== plan[key].trim());
   const final = step === steps.length - 1;
   // A try made from a highlight has no When yet, and its rehearsal still ends: kept as it is, or saved with what
   // he added (it could only be paused before). I'll is always needed; When only once he has given or cleared one.
-  const ready = final ? !conflict && (!changed.length || (!!edit.plan.trim() && (!!edit.when.trim() || !changed.includes("when")))) : !!answers[step]?.trim();
+  const ready = final ? !clash.length && (!changed.length || (!!plan.plan.trim() && (!!plan.when.trim() || !changed.includes("when")))) : !!answers[step]?.trim();
 
   async function advance() {
     if (!ready || saving.current) return;
     if (!final) return update({ step: step + 1 });
     saving.current = true;
     setBusy(true);
-    const patch = Object.fromEntries(changed.map((key) => [key, edit[key].trim()]));
+    const patch = Object.fromEntries(changed.map((key) => [key, plan[key].trim()]));
     const ok = !changed.length || await onPlan(patch).catch(() => false);
     saving.current = false;
     setBusy(false);
@@ -75,7 +78,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
     onClose();
   }
 
-  const idea = t.point ? t.note : passageText(t.exact, true) || t.note;
+  const idea = [planOf(t), t.point ? "" : passageText(t.exact, true)].filter(Boolean).join("\n\n");
   const prompts = [
     "What technique would you use? Recall it from memory.",
     "Check your answer against the idea. Why would it work here?",
@@ -113,20 +116,20 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
             {fields.map((key, i) => (
               <label className="plan-line" key={key}>
                 <span>{lines[key].label}</span>
-                <Grow ref={i === 0 ? field : undefined} className="field" value={edit[key]} readOnly={busy}
+                <Grow ref={i === 0 ? field : undefined} className="field" value={plan[key]} readOnly={busy}
                   placeholder={lines[key].hint}
-                  onChange={(e) => update({ edit: { ...edit, [key]: e.target.value } })} />
+                  onChange={(e) => update({ original: { ...original, ...(key in edit ? {} : { [key]: current[key] }) }, edit: { ...edit, [key]: e.target.value } })} />
               </label>
             ))}
           </div>
-          {conflict && <div role="alert">
+          {clash.length > 0 && <div role="alert">
             <p>Your plan changed elsewhere. Compare the latest version below with your edits above.</p>
-            <dl>{fields.filter((key) => current[key] !== original[key]).map((key) => (
+            <dl>{clash.map((key) => (
               <div key={key}><dt>{lines[key].label}</dt><dd>{current[key] || "Cleared"}</dd></div>
             ))}</dl>
             <div className="rehearsal-choices">
-              <button className="settings-btn" onClick={comparePlan}>Keep my edits</button>
-              <button className="settings-btn" onClick={() => update({ original: current, edit: current })}>Use latest plan</button>
+              <button className="settings-btn" onClick={() => update({ original: current, edit })}>Keep my edits</button>
+              <button className="settings-btn" onClick={() => update({ original: {}, edit: {} })}>Use latest plan</button>
             </div>
           </div>}
           {failed && <p role="alert">Couldn’t save the plan. Your draft is here. Try again.</p>}

@@ -7,7 +7,7 @@ import { slugify } from "./ids.ts";
 import { nowIso } from "./ids.ts";
 import { findItem, updateItemMeta, type Item } from "./items.ts";
 import { proseLines } from "./links.ts";
-import { partHeads } from "./note-parts.ts";
+import { noteLines, partHeads } from "./note-parts.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { loadSkills } from "./skills.ts";
@@ -39,7 +39,7 @@ export function appendNoteText(current: string, text: string, heading: string, g
   const h = `## ${heading.trim()}`;
   const lines = current.split("\n");
   // Headings in fenced code are code: a recall never lands inside a code block.
-  const prose = proseLines(current);
+  const prose = noteLines(current);
   // A part of the skill note he recalled (D441): the part-th part heading, at its own level, if it still
   // has that name; its end is the next heading of its level or above.
   const p = part === undefined ? undefined : partHeads(prose)[part];

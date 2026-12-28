@@ -2,7 +2,7 @@ import { markText } from "../../../packages/core/src/marks";
 import { draftKey, FIELDS, type Highlights } from "./highlights";
 import { visible, type Doc, type Item } from "./ore";
 import { store as windowStore, type Store } from "./store";
-import { errorText } from "./util";
+import { errorText, save } from "./util";
 
 /** What he sets by hand in the page's head: his until the write that crossed a read is in. */
 const head = (d: Pick<Item, "title" | "author" | "skills">) => ({ title: d.title, author: d.author, skills: d.skills });
@@ -75,7 +75,10 @@ export function readerSource(io: {
           }
           io.first(d);
           // Its row in the lists reads again once this lands (`opened` touches it, store.ts).
-          if (!d.preview) void io.run("opened", id).catch((e) => page.warn(errorText(e)));
+          if (d.preview) return;
+          // For Continue reading, at once and to the minute: the library's own stamp waits ten between two (`markOpened`).
+          save(`ore.opened.${id}`, new Date().toISOString());
+          void io.run("opened", id).catch((e) => page.warn(errorText(e)));
         },
         (e) => {
           if (at !== generation) return;

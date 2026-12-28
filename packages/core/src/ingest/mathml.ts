@@ -2,13 +2,15 @@
 // The book's own TeX annotation is taken where it gives one; else the presentation markup is converted.
 // Anything this can't read returns null, and the formula comes in as its text, as before.
 
+import katex from "katex";
+
 const SYMBOL: Record<string, string> = {
   "∑": "\\sum", "∏": "\\prod", "∫": "\\int", "∮": "\\oint", "≤": "\\le", "≥": "\\ge", "≠": "\\ne", "≈": "\\approx", "≡": "\\equiv",
   "±": "\\pm", "∓": "\\mp", "×": "\\times", "÷": "\\div", "·": "\\cdot", "⋅": "\\cdot", "∞": "\\infty", "→": "\\to", "←": "\\leftarrow",
   "⇒": "\\Rightarrow", "⇔": "\\Leftrightarrow", "↔": "\\leftrightarrow", "∈": "\\in", "∉": "\\notin", "⊂": "\\subset", "⊆": "\\subseteq",
   "∪": "\\cup", "∩": "\\cap", "∅": "\\emptyset", "∀": "\\forall", "∃": "\\exists", "¬": "\\neg", "∧": "\\land", "∨": "\\lor", "∂": "\\partial",
   "∇": "\\nabla", "√": "\\surd", "∝": "\\propto", "∼": "\\sim", "≅": "\\cong", "⊥": "\\perp", "∥": "\\parallel", "∠": "\\angle", "°": "^\\circ",
-  "…": "\\ldots", "⋯": "\\cdots", "′": "'", "″": "''", "−": "-", "⁡": "", "⁢": "", "⁣": ",", "⁤": "+",
+  "…": "\\ldots", "⋯": "\\cdots", "′": "'", "″": "''", "−": "-", "⁡": "", "⁢": "", "⁣": ",", "⁤": "+", "\u200b": "",
   α: "\\alpha", β: "\\beta", γ: "\\gamma", δ: "\\delta", ε: "\\epsilon", ϵ: "\\epsilon", ζ: "\\zeta", η: "\\eta", θ: "\\theta", ι: "\\iota", κ: "\\kappa",
   λ: "\\lambda", μ: "\\mu", ν: "\\nu", ξ: "\\xi", π: "\\pi", ρ: "\\rho", σ: "\\sigma", τ: "\\tau", υ: "\\upsilon", φ: "\\phi", ϕ: "\\phi", χ: "\\chi",
   ψ: "\\psi", ω: "\\omega", Γ: "\\Gamma", Δ: "\\Delta", Θ: "\\Theta", Λ: "\\Lambda", Ξ: "\\Xi", Π: "\\Pi", Σ: "\\Sigma", Φ: "\\Phi", Ψ: "\\Psi", Ω: "\\Omega",
@@ -61,7 +63,8 @@ function token(text: string): string {
     .trimEnd();
 }
 
-const group = (s: string) => (/^[^\s{}]$|^\\[a-zA-Z]+$/.test(s) ? s : `{${s}}`);
+// A prime raised is `^{\prime}`: `^'` is no TeX.
+const group = (s: string) => (/^[^\s{}']$|^\\[a-zA-Z]+$/.test(s) ? s : `{${s.replace(/^'+$/, (p) => "\\prime".repeat(p.length))}}`);
 
 function tex(e: Element): string | null {
   const parts = (list: Element[]) => {
@@ -245,6 +248,20 @@ const DRAWN: [RegExp, string][] = [
   // A macro's argument in TeX (`#1`), a number sign in a page's formula.
   [/(?<!\\|color\{)#(?!\d)/g, "\\#"],
 ];
+const unknown = new Map<string, boolean>();
+/** Whether a formula has a command the reader's KaTeX doesn't know, and `DRAWN` doesn't say another way. */
+export const unknownTex = (tex: string): boolean =>
+  (DRAWN.reduce((t, [from, to]) => t.replace(from, to), tex).replace(/\\\\/g, " ").match(/\\[a-zA-Z]+/g) ?? []).some((command) => {
+    if (!unknown.has(command)) {
+      try {
+        katex.renderToString(command);
+        unknown.set(command, false);
+      } catch (e) {
+        unknown.set(command, /Undefined control sequence/.test(String(e)));
+      }
+    }
+    return unknown.get(command);
+  });
 /** A text's formulas as the reader's KaTeX can draw them. */
 export const drawnMath = (md: string): string =>
   md.replace(/^[\s>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[\s>]*\1|`[^`\n]+`|\$\$((?:(?!\$\$|\n\s*\n)[\s\S])+)\$\$/gm, (all, _, tex: string | undefined) => {

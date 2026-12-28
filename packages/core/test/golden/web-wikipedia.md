@@ -6,7 +6,7 @@ url: https://en.wikipedia.org/wiki/Spaced_repetition
 author: Wikipedia
 published: 2026-10-06T12:38:10Z
 captured_at: <time>
-text_sha256: de58560dc1e0e4ca3f020aec64f7aaa5e555624fa356be7d4c71818fa0aeaf85
+text_sha256: 2bf2794d96f615e08e6d48d90bc739acaf2f782f3d76c303d66b5569a93c2e8f
 status: inbox
 skills: []
 topics: []
@@ -110,6 +110,11 @@ In this method, flashcards are sorted into groups according to how well the lear
 ### Audio instruction
 
 Graduated-interval recall is a type of spaced repetition published by [Paul Pimsleur](https://en.wikipedia.org/wiki/Paul_Pimsleur "Paul Pimsleur") in 1967.[^43] It is used in the [Pimsleur language learning system](https://en.wikipedia.org/wiki/Pimsleur_Language_Programs "Pimsleur Language Programs") and is particularly suited to programmed audio instruction due to the very short times (measured in seconds or minutes) between the first few repetitions, as compared to other forms of spaced repetition which may not require such precise timings. The intervals published in Pimsleur's paper were: 5 seconds, 25 seconds, 2 minutes, 10 minutes, 1 hour, 5 hours, 1 day, 5 days, 25 days, 4 months, and 2 years.
+
+## Further reading
+
+- Kail, R. V., & Cavanaugh J. C. (2007). "Spaced Retrieval". *Human Development: A Life-Span View* (5th ed.). Belmont, CA: Wadsworth.
+- Wozniak, Piotr (February 1999). ["Effective learning: Twenty rules of formulating knowledge"](https://www.supermemo.com/en/archives1990-2015/articles/20rules). – advice on making flashcards for spaced repetition.
 
 ## References
 

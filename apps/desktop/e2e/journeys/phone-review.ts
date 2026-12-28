@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { ownClock, atRest, doubleTap, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { ownClock, atRest, fits44, doubleTap, readerStill, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
 // F2059. The phone's commands share a runtime. Confirm
 // that a pending answer leaves the actual queue usable and the buttons reachable.
@@ -48,7 +48,7 @@ journey("phone: the check-in before a session asks about what he is trying, its 
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const ask = page.locator(".checkin");
   await ask.waitFor();
-  const cue = await page.locator(".checkin-when").innerText();
+  const cue = await page.locator(".checkin-when").first().innerText();
   if (cue !== "When I finish explaining") throw new Error(`the check-in's cue reads "${cue}"`); // month rehearsal, mind M12
   const small = await page.locator(".review").evaluate((root) => [...root.querySelectorAll<HTMLElement>("button")].map((b) => ({ r: b.getBoundingClientRect(), name: b.getAttribute("aria-label") ?? b.textContent })).filter(({ r }) => r.width < 44 || r.height < 44).map(({ r, name }) => `${name} ${Math.round(r.width)}×${Math.round(r.height)}`));
   if (small.length) throw new Error(`taps under 44 pt at the check-in: ${small.join(", ")}`);
@@ -666,7 +666,7 @@ journey("phone: the reader's bars go as he scrolls down, stay away as he scrolls
     await until("the whole bar clears the bottom edge and the progress ring advances", async () =>
       await bar.evaluate((el) => el.getBoundingClientRect().top >= innerHeight) && Number(await remaining()) < start);
     await scroll(-200);
-    await Bun.sleep(400);
+    await readerStill(page);
     if (!(await hidden())) throw new Error("a scroll back up brought the bars over the text");
     // Tap a line already in view. pointAt scrolled a distant paragraph here immediately before the
     // tap, so the reader correctly treated it as a tap that stops scrolling (F748).
@@ -729,7 +729,9 @@ journey("phone: Sections opens low with the text above it, pulls up to the top o
     await tap(page, page.getByRole("button", { name: "Back" }));
   });
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".read-sections"));
+  // Opened from a keyboard, or with the reader in focus: closing gives focus back.
+  await page.locator("button.read-sections").focus();
+  await page.keyboard.press("Enter");
   const sheet = page.locator(".sections-sheet");
   await sheet.waitFor();
   await Bun.sleep(300);
@@ -737,6 +739,9 @@ journey("phone: Sections opens low with the text above it, pulls up to the top o
   await swipe(page, [195, was.y + was.height / 2], [195, was.y + was.height / 2 - 200]);
   await Bun.sleep(300);
   if (Math.abs((await sheet.boundingBox())!.y - was.y) > 1) throw new Error("a short outline's sheet grew with nothing more to show");
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  await until("Sections has focus again", () => page.locator("button.read-sections").evaluate((b) => b === document.activeElement));
 }, "phone");
 
 journey("phone: the phone ticks under his finger on four moments and no others: a long-press menu opening, a row's swipe passing its mark, a rating, a highlight made (D332)", async (page) => {
@@ -915,13 +920,21 @@ journey("phone: the app reopens in the Forge or on the try he was on, not back o
   await page.getByLabel("I’ll…").fill("Sketch the idea from memory before rereading");
   await page.getByLabel("When…").fill("After the morning standup");
   await tap(page, page.locator(".forge-add").getByRole("button", { name: "Add" }));
-  await tap(page, page.locator(".phone-skill .forge .forge-open").filter({ hasText: "Sketch the idea" }).first());
+  const open = page.locator(".phone-skill .forge .forge-open").filter({ hasText: "Sketch the idea" }).first();
+  await open.waitFor();
+  // Keep the actions clear of the scrollbar on both the list and the try it opens.
+  await page.locator(".phone-skill").evaluate((el) => el.scrollTop = 1);
+  await fits44(page, ".phone-skill .forge-head .icon-btn", "Add something to try beside the scrollbar");
+  await fits44(page, ".phone-skill .forge-row .more", "A try’s menu beside the scrollbar");
+  await tap(page, open);
   await page.locator(".phone-skill .try-main").waitFor();
   const title = (await page.locator(".phone-skill .try-title").innerText()).trim();
   await page.reload();
   await page.locator(".phone-app").waitFor();
   await page.locator(".phone-skill .try-main").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload on a try came back to the skill's page"); });
   if ((await page.locator(".phone-skill .try-title").innerText()).trim() !== title) throw new Error("it reopened on another try");
+  await page.locator(".phone-skill").evaluate((el) => el.scrollTop = 1);
+  await fits44(page, ".phone-skill .try-page .forge-head .more", "Try actions beside the scrollbar");
   // The plan disappears while he practises. His words survive the web view closing at large text.
   await tap(page, page.locator(".phone-skill .try-rehearse"));
   const attempt = page.locator(".phone-skill .rehearsal");
@@ -990,7 +1003,23 @@ journey("phone: after a rating scrolled down a long answer, the next exercise op
     const rate = page.getByRole("button", { name: typed ? "Again" : "Good", exact: true });
     await rate.waitFor();
     await body.evaluate((b) => (b.scrollTop = 600));
-    await tap(page, rate);
+    if (i === 0) await tap(page, rate);
+    else {
+      // A finger sliding to its rating sees the dot land (120 ms, DayLine), even on a fast save.
+      const start = await rate.evaluate((b) => {
+        const { left, width, top, height } = b.getBoundingClientRect();
+        const x = left + width / 2, y = top + height / 2;
+        const send = (type: string, clientX: number) => b.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "touch", clientX, clientY: y }));
+        send("pointerdown", x + 18);
+        send("pointermove", x);
+        const t = performance.now();
+        send("pointerup", x);
+        return t;
+      });
+      await rate.waitFor({ state: "detached" });
+      const ms = await page.evaluate((t) => performance.now() - t, start);
+      if (ms < 120) throw new Error(`a finger's rating vanished after ${Math.round(ms)}ms, before the dot landed`);
+    }
     await until("the next exercise is up", async () => (await sure.count()) > 0 && (await question()) !== was);
     const top = await body.evaluate((b) => b.scrollTop);
     if (top > 1) throw new Error(`the next exercise opened ${top}px down its screen, below the start of its question`);

@@ -144,6 +144,11 @@ function entity(ref: string): string | null {
   return named === false ? null : named;
 }
 
+/** Read character references as the Reader does, leaving unknown ones intact. */
+export function decodeCharacterReferences(text: string): string {
+  return text.replace(REFERENCE, (ref) => entity(ref) ?? ref);
+}
+
 /** What of Markdown source shows on the page: `mask` 1 hides a character, `sub` gives one that shows
  *  as other text (a character reference), `code` marks code. Syntax is looked for outside code only, so a
  *  `# comment`, `List<String>` or `echo $$` in code stays text. Emphasis, code and link brackets are left

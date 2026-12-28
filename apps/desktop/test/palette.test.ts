@@ -76,6 +76,9 @@ test("a search snippet shows the source's words without its Markdown", () => {
   expect(words("graph TD; cache --> store, [tested] twice")).toBe("<p>graph TD; cache --&gt; store, <mark>tested</mark> twice</p>");
   // A heading's marks inside the line, at the start of a cut, and left alone where the cut ends.
   expect(words("…## Chapter 1\nPractice [tests] you.\n## Chapter 2\nIt lasts.\n##…")).toBe("<p>…Chapter 1 Practice <mark>tests</mark> you. Chapter 2 It lasts. …</p>");
+  // A to-do's box in a note, open or done (month rehearsal: "evidence. * [ ] Try this on my…"); a box in the words stays.
+  expect(words("a lot of [testing].\n\n* [ ] Try this on my plan\n* [x] Ask Sam")).toBe("<p>a lot of <mark>testing</mark>. Try this on my plan Ask Sam</p>");
+  expect(words("the [test] is [ ] or [x]")).toBe("<p>the <mark>test</mark> is [ ] or [x]</p>");
   // A # or > that is part of the words stays, and so do brackets that are no link's.
   expect(words("see [1] on C# and a > b [tests]")).toBe("<p>see [1] on C# and a &gt; b <mark>tests</mark></p>");
   // A match written with small digits or an accent is marked like any other.

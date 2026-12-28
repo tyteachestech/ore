@@ -2542,7 +2542,6 @@ export function App() {
             empty={sourcesReady && !listError && items?.length === 0}
             skills={skills}
             skillsLoading={skillsLoading}
-            recent={recent}
             reload={homeTick}
             blocked={overlay}
             onReview={(pick, short) => startReview(pick, undefined, short)}

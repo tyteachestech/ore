@@ -221,6 +221,8 @@ journey("Home: every Continue reading picture sits in one wide box, a page from 
     // The title sits over the line, not beside it, and a long one still ends inside the row.
     const [t, m, r] = [await box("A very long title about", ".title"), await box("A very long title about", ".home-meta"), (await row("A very long title about").boundingBox())!];
     if (!(m.y >= t.y + t.height - 1 && t.x + t.width <= r.x + r.width - 24)) throw new Error("the detail line is not under the title, or a long title runs under the row's ⋯");
+    // With room on the line a course's name shows whole (month rehearsal, maker M2). The page is loaded again below.
+    if (await row("Building Effective Agents").locator(".home-meta > span").last().evaluate((el) => { el.textContent = "Poor design… and how to make it better"; return el.scrollWidth > el.clientWidth; })) throw new Error("a course's name is cut with room beside it");
     // In a narrow column what doesn't fit drops whole: nothing on the line is cut to a stub.
     await page.addStyleTag({ content: ".home-cont { max-width: 300px !important; flex: none !important; }" });
     const long = await box("A very long title about", ".title");
@@ -230,15 +232,15 @@ journey("Home: every Continue reading picture sits in one wide box, a page from 
       return [...el.children].filter((c) => { const b = c.getBoundingClientRect(); return b.top < line.bottom - 2 && b.right > line.right + 1; }).map((c) => c.textContent);
     });
     if (stub.length) throw new Error(`in a narrow column these run off the line instead of dropping: ${stub.join(", ")}`);
-    // A missing cover gives the title room even beside real artwork (F1501).
+    // A source with no picture keeps the picture's place, so every title starts in one column (D341, D447; month rehearsal, thinker M12).
     rmSync(files[2]!);
     await page.reload();
     const plain = "A very long title about";
     await row(plain).locator(".thumb.none").waitFor();
     const icon = await box(plain, ".thumb-at");
     const title = await box(plain, ".title");
-    if (!near(icon.width, 30) || !near((await box(TESTING, "img.thumb")).width, 96) || !near(title.x + 66, (await box(TESTING, ".title")).x)) {
-      throw new Error(`the missing cover takes ${icon.width}px beside a real one`);
+    if (!near(icon.width, 96) || !near(title.x, (await box(TESTING, ".title")).x)) {
+      throw new Error(`the title of a source with no picture starts at ${title.x}, not under the others`);
     }
   } finally {
     for (const f of files) rmSync(f, { force: true });
@@ -347,9 +349,12 @@ journey("Home: Back puts Home where it was scrolled, and focus on the row or til
 journey("Home: ⌘-click and ⇧-click pick Continue reading rows, ⋯ acts on them all, Esc clears; a row dragged onto a sidebar skill is filed there, as in the source lists (F9, F10)", async (page) => {
   await openSource(page, AGENTS);
   await openSource(page, TESTING);
+  // Opened again within ten minutes: the library keeps the first time (`markOpened`), this device the last.
+  await openSource(page, AGENTS);
   await page.getByRole("button", { name: /^Home/ }).click();
   const rows = page.locator(".home-read");
   await rows.nth(1).waitFor();
+  if (!(await rows.nth(0).innerText()).startsWith(AGENTS)) throw new Error(`first is not the source he just left: ${await rows.nth(0).innerText()}`);
   const picked = () => page.locator(".home-read.sel").count();
   await rows.nth(0).click({ modifiers: ["Meta"] });
   await rows.nth(1).click({ modifiers: ["Shift"] });

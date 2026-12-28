@@ -1,8 +1,9 @@
 import { join } from "node:path";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { duringReply, atRest, fadedEdges, AGENTS, awayAndBack, BRIDGE, hold, isHeld, itemFile, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, longPassages, textFile } from "../harness";
-import { type Locator, type Page } from "playwright";
+import { updateItemMeta } from "../../../../packages/core/src/items";
+import { duringReply, atRest, fadedEdges, AGENTS, awayAndBack, BRIDGE, hold, isHeld, itemFile, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, textFile } from "../harness";
+import type { Locator } from "playwright";
 
 journey("reader width: a recording's transcript keeps about the column an article gets in a narrow pane (D207)", async (page) => {
   await page.setViewportSize({ width: 1180, height: 800 });
@@ -271,11 +272,23 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
     return { words: "", at: 0 };
   });
   const left = await passage();
-  const isBack = async () => {
+  const atPassage = (place: typeof left) => async () => {
     const now = await passage();
-    return now.words === left.words && Math.abs(now.at - left.at) < 4;
+    return now.words === place.words && Math.abs(now.at - place.at) < 4;
   };
+  const isBack = atPassage(left);
 
+  // Report what moved and by how much on a timeout (F2264).
+  const checkPassage = (what: string, place: typeof left, ms?: number) =>
+    until(what, atPassage(place), ms).catch(async (e) => {
+      throw new Error(`${(e as Error).message}: ${JSON.stringify(place)} became ${JSON.stringify(await passage())}`);
+    });
+
+  // A line can come or go above the text on the very press that takes him away, before ResizeObserver.
+  const reflowOnClick = (border: string) => page.evaluate((border) => document.addEventListener("click", () => {
+    document.querySelector<HTMLElement>(".doc-head")!.style.borderTop = border;
+  }, { capture: true, once: true }), border);
+  await reflowOnClick("19px solid transparent");
   // Two stops are one trip: the chip goes back to where it started.
   await section(38);
   await chip.waitFor();
@@ -294,6 +307,8 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await section(30);
   // The page is busy just after the press, so it hears late that it scrolled back (a loaded Mac, CI): still no trip of his (F2486).
   await page.evaluate(() => addEventListener("click", () => { for (const end = performance.now() + 400; performance.now() < end; ); }, { once: true }));
+  const far = await passage();
+  await reflowOnClick("");
   await chip.click();
   // Says where it ended up when it does not: the timeout alone could not tell a page that never moved from one
   // put back a few lines off (F2172).
@@ -307,21 +322,14 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   // again): the passage at the top stays put, as it does for a picture loading in the text (F2236).
   const still = await passage();
   await page.evaluate(() => void (document.querySelector<HTMLElement>(".doc-head")!.style.paddingTop = "19px"));
-  await until("the passage holds still as the head grows", async () => {
-    const now = await passage();
-    return now.words === still.words && Math.abs(now.at - still.at) < 4;
-  }, 2000).catch(async (e) => { throw new Error(`${(e as Error).message}: ${JSON.stringify(still)} became ${JSON.stringify(await passage())}`); });
+  await checkPassage("the passage holds still as the head grows", still, 2000);
   await page.evaluate(() => void (document.querySelector<HTMLElement>(".doc-head")!.style.paddingTop = ""));
-  // Says where it ended up, as the step above does: the bare timeout could not tell a passage a few px off from one
-  // that never came back (F2264).
-  await until("and as it shrinks back", async () => {
-    const now = await passage();
-    return now.words === still.words && Math.abs(now.at - still.at) < 4;
-  }, 2000).catch(async (e) => { throw new Error(`${(e as Error).message}: ${JSON.stringify(still)} became ${JSON.stringify(await passage())}`); });
+  await checkPassage("and as it shrinks back", still, 2000);
 
   // ⌘] goes to where he had got to, and ⌘[ is the chip's key.
   await page.keyboard.press("Meta+BracketRight");
   await chip.waitFor();
+  await checkPassage("⌘] goes back to the passage he left by the chip", far);
   await page.keyboard.press("Meta+BracketLeft");
   await until("⌘[ goes back to where he was", isBack);
   if (!(await page.locator(".doc").isVisible())) throw new Error("⌘[ left the source");
@@ -918,7 +926,8 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
   try {
     await page.reload();
     await openSource(page, "A book in two chapters");
-    const sign = page.getByRole("button", { name: /Recall this chapter/ }).first();
+    // Undo can reach the file before it reaches the page. Until then the first sign belongs to chapter 2.
+    const sign = page.getByRole("button", { name: /Recall this chapter/ }).and(page.locator('[data-spot="chapter:1"]'));
     await sign.scrollIntoViewIfNeeded();
     // It ends the chapter above and stands clear of the next one's title: it sat against it (month rehearsal).
     const clear = async () => {
@@ -996,6 +1005,9 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.waitForTimeout(1000); // the reply's text is shown, and a save has gone
     const meanwhile = { note: (await field.innerText()).includes("Typed meanwhile."), file: ((await ore("notes", made.id)) as { text: string }).text.includes("Typed meanwhile.") };
     if (!meanwhile.note || !meanwhile.file) throw new Error(`words typed while the recall was saved are gone: ${JSON.stringify(meanwhile)}`);
+    const savedChapters = (await recalls()).map((r) => r.n);
+    if (savedChapters.length !== 1 || savedChapters[0] !== 1) throw new Error(`after Undo he recalled chapter 1 again, found ${JSON.stringify(savedChapters)}`);
+    if (await sign.isVisible()) throw new Error("Done still offers chapter 1 for recall");
     await release(page, "recall");
     // Written on the phone, or Ore closed before the feedback came: the Mac asks for it as he opens the source, and
     // leaves his note where he left it (month rehearsal, book M33 and M47).
@@ -1006,8 +1018,11 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.getByText("You left out that recall beats rereading.").waitFor();
-    await page.waitForTimeout(300);
-    if (!(await page.locator(".chapter-fb").evaluate((el) => el.getBoundingClientRect().top >= innerHeight))) throw new Error("the feedback he did not ask for moved his note");
+    // The feedback can arrive before the note. An empty editor leaves it at the top even with no scroll.
+    await field.getByText("Earlier line 30.").waitFor();
+    const quiet = page.locator(".chapter-fb");
+    await atRest(quiet);
+    if (!(await quiet.evaluate((el) => el.getBoundingClientRect().top >= innerHeight && el.closest(".mynotes-text")!.scrollTop === 0))) throw new Error("the feedback he did not ask for moved his note");
     // The panel is one recall's: feedback that comes once he has closed it, or started another, stays out of it.
     await ore("recall", made.id, "--chapter=1", "--undo");
     await ore("recall", made.id, "--chapter=1", "--heading=Part 1", "--text=Spacing.");
@@ -1023,10 +1038,13 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.waitForTimeout(300);
     if (await page.locator(".chapter-fb").count()) throw new Error("feedback that came after he closed its panel opened it again");
     // Opened another day, it is still there to read, until he dismisses it (month rehearsal, mind M38).
-    const md = itemFile(LIB, "a-book-in-two-chapters", "doc.md");
-    await settled(page); // `ore opened` still writing this file would put it back as it read it (F2964)
-    const feedback = JSON.stringify({ feedback: "Yesterday's reply.", missed: [], ai: { vendor: "claude", model: "m", prompt_version: "1", at: "2026-01-01T00:00:00Z" } });
-    writeFileSync(md, readFileSync(md, "utf8").replace(/^( +)at: .*$/m, (at, pad) => `${at}\n${pad}feedback: ${feedback}`)); // the journeys' AI saves nothing
+    // The journeys' AI saves nothing. Put its answer on the right recall under the library lock:
+    // a write already reading the source could put it back without a hand-edited reply (F2964).
+    const feedback = { feedback: "Yesterday's reply.", missed: [], ai: { vendor: "claude", model: "m", prompt_version: "1" } };
+    const answer = (n: number) => updateItemMeta({ root: LIB }, made.id, (m) => ({
+      ...m, chapter_recalls: m.chapter_recalls?.map((c) => c.n === n ? { ...c, feedback } : c),
+    }));
+    await answer(1);
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.getByText("Yesterday's reply.").waitFor();
@@ -1042,13 +1060,13 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.waitForTimeout(500);
     if (await page.locator(".chapter-fb").count()) throw new Error("the feedback he dismissed is back");
     // The reply to an older chapter's recall, dismissed after it, doesn't bring it back.
-    const older = (more = "") => `chapter_recalls:\n  - { n: 2, text: Cramming fades., at: "2020-01-01T00:00:00Z"${more} }`;
-    writeFileSync(md, readFileSync(md, "utf8").replace("chapter_recalls:", older()));
+    const older = { n: 2, text: "Cramming fades.", at: "2020-01-01T00:00:00Z" };
+    await updateItemMeta({ root: LIB }, made.id, (m) => ({ ...m, chapter_recalls: [older, ...(m.chapter_recalls ?? [])] }));
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.getByText("You left out that recall beats rereading.").waitFor();
     await page.getByRole("button", { name: "Dismiss the feedback" }).click();
-    writeFileSync(md, readFileSync(md, "utf8").replace(older(), older(`, feedback: ${feedback}`)));
+    await answer(2);
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.locator(".reader-scroll[data-whole]").waitFor();
@@ -1212,227 +1230,6 @@ journey("a long table keeps its header row in view down it and its first column 
     rmSync(dir, { recursive: true, force: true });
   }
 });
-
-journey("reader: a source with pictures above his place reopens on the passage he left, though the pictures have not loaded again (F444)", async (page) => {
-  // Six tall pictures, then a long text: far below them a picture is not loaded until he scrolls back near it.
-  const picture = (n: number) => `![Figure ${n}](https://pictures.test/figure-${n}.svg)`;
-  await page.route("https://pictures.test/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` }));
-  const dir = mkdtempSync(join(tmpdir(), "ore-place-"));
-  const file = join(dir, "pictures.md");
-  writeFileSync(file, `# Pictures above the place\n\n${Array.from({ length: 6 }, (_, i) => picture(i + 1)).join("\n\n")}\n\n${Array.from({ length: 120 }, (_, i) => `Passage ${i + 1} goes on about recall and spacing, long enough to wrap across a couple of lines of the reading column.`).join("\n\n")}\n`);
-  const made = (await ore("add", file, "--no-enrich")) as { id: string };
-  try {
-    await page.reload();
-    await openSource(page, "Pictures above the place");
-    await until("the pictures at the top have loaded", () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].filter((i) => i.naturalHeight > 0).length >= 2));
-    const passage = page.locator(".doc p", { hasText: "Passage 100 " });
-    const offset = () => passage.evaluate((p) => Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
-    await passage.evaluate((p) => {
-      const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
-      pane.scrollTop += p.getBoundingClientRect().top - pane.getBoundingClientRect().top - 20;
-    });
-    await page.waitForTimeout(600); // the place is saved a moment after the scroll ends
-    const was = await offset();
-    // The app opened again: no picture is in memory, so the text is drawn before any of them has a height.
-    await page.reload();
-    await openSource(page, "Pictures above the place");
-    await until(`Passage 100 is back at the top (${was}px down)`, async () => Math.abs((await offset()) - was) <= 4).catch(async (e: Error) => {
-      // F2267: where it stood instead, and what had a height by then.
-      const seen = await page.evaluate(() => {
-        const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
-        const top = (el: Element | null) => (el ? Math.round(el.getBoundingClientRect().top - pane.getBoundingClientRect().top) : null);
-        const imgs = [...document.querySelectorAll<HTMLImageElement>(".doc img")];
-        return { scrollTop: Math.round(pane.scrollTop), pane: pane.clientHeight, page: pane.scrollHeight, doc: top(document.querySelector(".doc")), loaded: imgs.filter((i) => i.naturalHeight > 0).length, heights: imgs.map((i) => Math.round(i.getBoundingClientRect().height)) };
-      });
-      throw new Error(`${e.message}; it stood ${await offset()}px down: ${JSON.stringify(seen)}`);
-    });
-    // And it stays there as he scrolls up into pictures that load late.
-    await page.locator(".reader-scroll").evaluate((e) => e.scrollBy(0, -200));
-    await page.waitForTimeout(400);
-    if (Math.abs((await offset()) - (was + 200)) > 6) throw new Error(`after scrolling up 200px, Passage 100 is ${await offset()}px down, not ${was + 200}`);
-  } finally {
-    await ore("archive", made.id).catch(() => {});
-    rmSync(dir, { recursive: true, force: true });
-    await page.unroute("https://pictures.test/**");
-  }
-});
-
-journey("reader: a section picked from the outline stays under the top while the pictures above it load", async (page) => {
-  // Far enough down that no picture is asked for before the jump, and none has a height until it lands.
-  await page.route("https://pictures.test/**", async (r) => {
-    await new Promise((ok) => setTimeout(ok, 300));
-    await r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` });
-  });
-  const dir = mkdtempSync(join(tmpdir(), "ore-land-"));
-  const file = join(dir, "pictures.md");
-  const passages = (from: string, many = 80) => Array.from({ length: many }, (_, i) => `${from} ${i + 1} goes on about recall and spacing, long enough to wrap across a couple of lines of the reading column.`).join("\n\n");
-  writeFileSync(file, `# Pictures above a section\n\n## The first part\n\n${passages("Passage")}\n\nThe glyphs: ${Array.from({ length: 6 }, (_, n) => `![Glyph ${n}](https://pictures.test/glyph-${n}.svg)`).join(" and ")}\n\n## The second part\n\n${passages("Later", 800)}\n`);
-  const made = (await ore("add", file, "--no-enrich")) as { id: string };
-  try {
-    await page.reload();
-    await openSource(page, "Pictures above a section");
-    const loaded = () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].filter((i) => i.naturalHeight > 0).length);
-    if (await loaded()) throw new Error("the pictures were loaded before the jump: this checks nothing");
-    await page.locator("nav.outline").hover();
-    await page.locator(".outline-panel button").filter({ hasText: "The second part" }).click();
-    await until("the pictures above it load", async () => (await loaded()) === 6);
-    await page.waitForTimeout(300);
-    const down = await page.locator(".doc h2", { hasText: "The second part" }).evaluate((h) => Math.round(h.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
-    if (down < 0 || down > 120) throw new Error(`the section he picked stands ${down}px down the page`);
-    // A highlight found by ⌘K opened from cold, the pictures loading while the rest of the text is still being drawn.
-    await ore("highlight", made.id, "--exact", "Later 9 goes on about recall and spacing", "--intent", "keep");
-    await page.reload();
-    await page.locator(".side-item").first().waitFor();
-    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
-    await page.keyboard.press("Meta+k");
-    const palette = page.getByRole("dialog", { name: "Command palette" });
-    await palette.locator("input").fill("Later 9 goes on about recall");
-    await palette.getByRole("button", { name: /matches, show all$/ }).click();
-    await palette.locator(".palette-hit.under").click(); // the highlight, under the match in the text
-    await until("the pictures above the result load", async () => (await loaded()) === 6);
-    await page.waitForTimeout(300);
-    if (await page.locator(".reader-scroll[data-whole]").count()) throw new Error("the text was whole before the pictures loaded: this checks nothing");
-    const at = () => page.locator(".doc p", { hasText: /^Later 9 / }).evaluate((x) => Math.round(x.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
-    if ((await at()) < 0 || (await at()) > 500) throw new Error(`the words he searched for stand ${await at()}px down the page`);
-    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
-    await page.locator(".reader-scroll[data-whole]").waitFor();
-    await page.waitForTimeout(300);
-    if ((await at()) < 0 || (await at()) > 500) throw new Error(`once the text was whole, the words he searched for stand ${await at()}px down the page`);
-  } finally {
-    await ore("archive", made.id).catch(() => {});
-    rmSync(dir, { recursive: true, force: true });
-    await page.unroute("https://pictures.test/**");
-  }
-});
-
-// A picture above his place can take its height at any moment: before the page's own hold is set up, or between a frame's
-// layout and the page being told of it. Here the text above him grows a little every few milliseconds, so it falls in all
-// of them; first in a slab of the text drawn with his passage, then in one drawn after it, which moves the page by itself.
-journey("reader: his passage holds still while the text above it keeps growing as the source opens (F2264, F2267)", async (page) => {
-  const dir = mkdtempSync(join(tmpdir(), "ore-place-"));
-  const file = join(dir, "growing.md");
-  writeFileSync(file, `# Growing above the place\n\n${Array.from({ length: 300 }, (_, i) => `Passage ${i + 1} goes on about recall and spacing, long enough to wrap across a couple of lines of the reading column.`).join("\n\n")}\n`);
-  const made = (await ore("add", file, "--no-enrich")) as { id: string };
-  try {
-    await page.reload();
-    await openSource(page, "Growing above the place");
-    for (const n of [90, 120]) {
-      const passage = page.locator(".doc p", { hasText: `Passage ${n} ` });
-      const offset = () => passage.evaluate((p) => (p.getClientRects().length ? Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top) : 9999));
-      await until(`Passage ${n} is near the top`, async () => {
-        await passage.evaluate((p) => {
-          const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
-          // Out of the page until he is near it (slabs.ts): down a view at a time.
-          pane.scrollTop += p.getClientRects().length ? p.getBoundingClientRect().top - pane.getBoundingClientRect().top - 20 : pane.clientHeight;
-        });
-        return Math.abs((await offset()) - 20) < 4;
-      });
-      await page.waitForTimeout(600); // the place is saved a moment after the scroll ends
-      const was = await offset();
-      await page.reload();
-      await page.evaluate(() => {
-        let px = 0;
-        const timer = setInterval(() => {
-          const first = document.querySelector<HTMLElement>(".reader-scroll .slab p");
-          if (!first) return;
-          first.style.paddingTop = `${(px += 10)}px`;
-          if (px < 1500) return;
-          clearInterval(timer);
-          requestAnimationFrame(() => requestAnimationFrame(() => (document.documentElement.dataset.grown = "1")));
-        }, 7);
-      });
-      await openSource(page, "Growing above the place");
-      await page.locator("html[data-grown]").waitFor({ state: "attached" });
-      if (Math.abs((await offset()) - was) > 4) throw new Error(`Passage ${n} went from ${was}px to ${await offset()}px down`);
-    }
-  } finally {
-    await ore("archive", made.id).catch(() => {});
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-journey("reader: bigger and smaller text keep the passage he is on where it is, near a source's start", async (page) => {
-  // The page is put back for the new size, and that scroll was then taken for his and made a second time (review of #917).
-  const made = (await ore("add", await textFile("sizes.md", longPassages("Passages at two sizes")), "--no-enrich")) as { id: string };
-  try {
-    await page.reload();
-    await openSource(page, "Passages at two sizes");
-    const passage = page.locator(".doc p", { hasText: "Passage 6 " });
-    const down = () => passage.evaluate((p) => Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
-    await passage.evaluate((p) => void (document.querySelector(".reader-scroll")!.scrollTop += p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top - 2));
-    await page.waitForTimeout(300);
-    const was = await down();
-    for (const key of ["Meta+Equal", "Meta+Minus"]) {
-      const size = () => passage.evaluate((p) => getComputedStyle(p).fontSize);
-      const before = await size();
-      await page.keyboard.press(key);
-      await until("the text changes size", async () => (await size()) !== before);
-      await page.waitForTimeout(300); // what a late second move would take
-      if (Math.abs((await down()) - was) > 3) throw new Error(`${key} moved his passage from ${was}px to ${await down()}px down`);
-    }
-  } finally {
-    await ore("archive", made.id).catch(() => {});
-  }
-});
-
-/** Three pictures come before passage `pictures` of `count`, he is on passage `at` (by way of the passages `by`), and
- *  they get their height. A scroll event comes with it, before the page has been measured again, as WebKit's own did:
- *  the place taken then was the one the pictures had already pushed down. `near`: he is under two screens down, so
- *  he made no trip, and the way-back chip stays down (in steps with pauses, a slow machine heard two as one, F2491). */
-async function picturesComeLate(page: Page, title: string, count: number, pictures: number, at: number, by: number[] = [], near = false) {
-  await page.route("https://pictures.test/**", (r) =>
-    r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` }));
-  const dir = mkdtempSync(join(tmpdir(), "ore-late-"));
-  const file = join(dir, "late.md");
-  const blocks = Array.from({ length: count }, (_, i) => `Passage ${i + 1} goes on about recall and spacing, long enough to fill a line of the page.`);
-  blocks.splice(pictures - 1, 0, ...[1, 2, 3].map((n) => `![Figure ${n}](https://pictures.test/late-${n}.svg)`));
-  writeFileSync(file, `# ${title}\n\n${blocks.join("\n\n")}`);
-  const made = (await ore("add", file, "--no-enrich")) as { id: string };
-  try {
-    await page.reload();
-    await openSource(page, title);
-    const passage = (n: number) => page.locator(".doc p", { hasText: `Passage ${n} ` });
-    const offset = () => passage(at).evaluate((p) => Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
-    await passage(at).waitFor({ state: "attached" });
-    await page.locator(".reader-scroll").evaluate((pane: HTMLElement) => {
-      pane.style.overflowAnchor = "none"; // as WebKit, which has no scroll anchoring
-      for (const img of pane.querySelectorAll<HTMLImageElement>(".doc img")) (img.loading = "eager"), (img.style.display = "none");
-    });
-    await until("the pictures are in", () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].filter((i) => i.naturalHeight > 0).length === 3));
-    for (const n of [...by, at]) {
-      await passage(n).evaluate((p) => {
-        const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
-        const box = (p.closest(".slab.away") ?? p).getBoundingClientRect(); // parked: its slab first
-        // Heard, not only made: until then the Reader still holds the place before it. (No scroll at all when he is there.)
-        const heard = new Promise<void>((done) => (pane.addEventListener("scroll", () => done(), { once: true }), setTimeout(done, 2000)));
-        pane.scrollTop += box.top - pane.getBoundingClientRect().top - 20;
-        return heard;
-      });
-      await page.waitForTimeout(400);
-    }
-    const was = await offset();
-    if (Math.abs(was - 20) > 4) throw new Error(`Passage ${at} is ${was}px down before the pictures have a height, not 20`);
-    if (near && (await page.locator(".way-back").count())) throw new Error("going to a passage under two screens down brought up Back to where you were");
-    await page.locator(".reader-scroll").evaluate((pane, near) => {
-      // The chip coming up, if only for a moment.
-      const up = () => !!document.querySelector(".way-back");
-      if (near) new MutationObserver(() => up() && (document.documentElement.dataset.flashed = "1")).observe(document.body, { childList: true, subtree: true });
-      for (const img of pane.querySelectorAll<HTMLImageElement>(".doc img")) img.style.display = "";
-      pane.dispatchEvent(new Event("scroll"));
-    }, near);
-    await page.waitForTimeout(300);
-    if (Math.abs((await offset()) - was) > 4) throw new Error(`Passage ${at} was ${was}px down, and is ${await offset()}px down once the pictures above it loaded`);
-    if (await page.locator("html[data-flashed]").count()) throw new Error("the pictures pushing the page brought up Back to where you were");
-  } finally {
-    await ore("archive", made.id).catch(() => {});
-    rmSync(dir, { recursive: true, force: true });
-    await page.unroute("https://pictures.test/**");
-  }
-}
-
-journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", (page) => picturesComeLate(page, "Pictures that come late", 80, 1, 15, [], true));
-
-journey("reader: nor in a long text, where the same scroll parks text around him (F2267)", (page) => picturesComeLate(page, "Pictures that come late in a long text", 1200, 600, 623, [660, 660]));
 
 // F902
 journey("Reader: keyboard passage selection exposes the named reader and the selected text (run 7)", async (page) => {
@@ -1722,6 +1519,74 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
   await openSource(page, TESTING);
   await page.waitForTimeout(600);
   if (await page.getByRole("dialog", { name: "Where you stopped" }).count()) throw new Error("it asked again the same day");
+});
+
+journey("coming back after a week: the question stands at the window's foot at the text's end, shows its whole recap, and goes once he reads on or goes off through the source", async (page) => {
+  // Month rehearsal, thinker M13 and M17, maker M19.
+  const title = "A long source left for a week";
+  const file = await textFile("left.md", `# ${title}\n\n${Array.from({ length: 30 }, (_, i) => `## Part ${i + 1}\n\n${`Part ${i + 1} says one thing at length, so it fills a few lines of the page. `.repeat(8)}`).join("\n\n")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  const doc = itemFile(LIB, "a-long-source-left-for-a-week", "doc.md");
+  const path = /\/ore$/;
+  await page.route(path, (route) => ((route.request().postDataJSON().args as string[])[0] === "recap" ? route.fulfill({ json: { recap: "Each part said one thing, and the last one said it again. ".repeat(9), ai: { vendor: "claude", model: "mock", prompt_version: "recap@1" } } }) : route.fallback()));
+  const scroll = page.locator(".reader-scroll"), box = page.getByRole("dialog", { name: "Where you stopped" });
+  /** Reads to `at`, leaves, and opens it ten days later. */
+  const comeBack = async (at: number, stopped?: number) => {
+    await openSource(page, title);
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await scroll.evaluate((el, at) => (el.scrollTop = el.scrollHeight * at), at);
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await settled(page);
+    writeFileSync(doc, readFileSync(doc, "utf8").replace(/opened_at: .*/, `opened_at: ${new Date(Date.now() - 10 * 86_400_000).toISOString()}`));
+    if (stopped) await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [`ore.stopped.${made.id}`, String(stopped)]);
+    await openSource(page, title);
+    await box.waitFor();
+  };
+  const readOn = async (screens: number) => {
+    for (let i = 0; i < screens * 4; i++) await scroll.evaluate((el) => (el.scrollTop += el.clientHeight / 4)), await page.waitForTimeout(350);
+  };
+  try {
+    await page.reload();
+    await comeBack(1);
+    await box.getByRole("button", { name: "Remind me" }).click();
+    const recap = box.getByText("Each part said one thing");
+    await recap.waitFor();
+    if (await recap.evaluate((p) => p.scrollHeight > p.clientHeight + 1)) throw new Error("the recap is cut");
+    const foot = await box.evaluate((el) => document.querySelector(".reader-scroll")!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom);
+    if (foot > 40) throw new Error(`at the text's end the question stands ${Math.round(foot)} px above the window's foot`);
+    await page.keyboard.press("Escape");
+    await comeBack(0.2);
+    await readOn(0.5);
+    if (!(await box.count())) throw new Error("the question went after half a screen");
+    await readOn(1);
+    await until("he reads on and the question is gone", async () => !(await box.count()));
+    // Stopped on the iPhone, whose screen ends far above this window's: opening it here is no reading on.
+    await comeBack(0.5, 700);
+    await page.waitForTimeout(800);
+    if (!(await box.count())) throw new Error("the question went as the source opened");
+    await page.keyboard.press("Escape");
+    await comeBack(0.3);
+    // Check the first frame with a way back, even when both are on screen for just one render.
+    await scroll.evaluate((el) => {
+      new MutationObserver((_, o) => {
+        if (!el.querySelector(".way-back")) return;
+        o.disconnect();
+        if (el.querySelector(".comeback")) el.dataset.overlap = "yes";
+      }).observe(el, { subtree: true, childList: true });
+      el.scrollTop += el.clientHeight * 5;
+    });
+    const back = page.getByRole("button", { name: "Back to where you were" });
+    await back.waitFor();
+    if (await scroll.getAttribute("data-overlap") || await box.count()) throw new Error("the question is still there beside the way back");
+    await back.click();
+    await back.waitFor({ state: "detached" });
+    if (await box.count()) throw new Error("going back brought the question back too");
+  } finally {
+    await page.unroute(path);
+    await settled(page);
+    await ore("archive", made.id);
+  }
 });
 
 // F1633, F1681

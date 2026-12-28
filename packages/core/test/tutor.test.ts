@@ -12,7 +12,7 @@ import { addHighlight } from "../src/annotations.ts";
 import { BACK_START, FRONT_END } from "../src/ingest/front-matter.ts";
 import { recordReview } from "../src/study.ts";
 import { createItem, findItem, renameItem, setItemArchived, updateItemMeta } from "../src/items.ts";
-import { addSkill, fileItemSkills, setSkillLook } from "../src/skills.ts";
+import { loadSkills, addSkill, fileItemSkills, setSkillLook } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // A fake `claude` that replays canned outputs in order and keeps what it was sent.
@@ -264,7 +264,7 @@ describe("tutor: replies", () => {
     const { lib, a } = await library();
     fakeClaude([{ reply: "It drops back to box one [1].", citations: [{ passage: "P2", quote: "A card you miss goes back to the first box." }], general: false, hint: false, steps: [], exercise: null, card: null }]);
     const r = await tutor(lib, "what happens to a card I miss?", { item: a.meta.id });
-    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "tutor@25" });
+    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "tutor@26" });
     expect(r.general).toBe(false);
     const c = r.citations[0] as Citation;
     expect(c).toMatchObject({ n: 1, item: a.meta.id, heading: "The Leitner system" });
@@ -533,6 +533,34 @@ describe("tutor: replies", () => {
     expect((sent()[2] as unknown as { learner?: { known?: string[] } }).learner).toEqual({ known: ["How long do you knead?"] });
   });
 
+  test("asked from Home, it is told his skills and what he read and reviewed lately, not only what his words turn up", async () => {
+    const { lib, a, b, c } = await library();
+    const at = (n: number) => new Date(2026, 2, n, 12).toISOString();
+    await fileItemSkills(lib, a.meta.id, ["learning"]);
+    await updateItemMeta(lib, a.meta.id, (m) => ({ ...m, status: "done" as const, opened_at: at(1), finished_at: at(2) }));
+    await updateItemMeta(lib, c.meta.id, (m) => ({ ...m, status: "reading" as const, opened_at: at(5) }));
+    await updateItemMeta(lib, b.meta.id, (m) => ({ ...m, status: "inbox" as const, opened_at: undefined })); // added, never opened
+    const card = (question: string) => writeNewCard(lib, { kind: "card", item: a.meta.id, skills: ["learning"], topics: [], content_type: "fact", question, answer: "x", rubric: [] });
+    const [first, second] = [card("Where does a missed card go?"), card("What moves a card up a box?")];
+    card("Never asked yet?");
+    for (const [x, n] of [[first, 3], [second, 4], [first, 6]] as const) await recordReview(lib, x.meta.id, { rating: 3, confidence: 2, now: new Date(at(n)) });
+    fakeClaude([{ ...OK, reply: "Boxes." }, { ...OK, reply: "Here." }]);
+    await tutor(lib, "What have I been learning?");
+    expect((sent()[0] as unknown as { learner: unknown }).learner).toEqual({
+      lately: {
+        skills: loadSkills(lib).skills.map((s) => s.name),
+        read: [
+          { title: c.meta.title, day: "2026-03-05", finished: false },
+          { title: "Flashcard boxes", day: "2026-03-02", finished: true, skills: ["Learning"] },
+        ],
+        reviewed: ["Where does a missed card go?", "What moves a card up a box?"],
+      },
+    });
+    // From a source, what he brings to that source goes instead (D379).
+    await tutor(lib, "What is this?", { item: c.meta.id });
+    expect("learner" in sent()[1]!).toBe(false);
+  });
+
   test("it is told how far he has read: the furthest of where the app saw him, his last highlight and a finish partway; all of it once he has finished (D382)", async () => {
     const lib = await tempLibrary();
     const body = ["# One", "First part. It says a few plain things about boxes.", "# Two", "Second part. It says more, and ends on this sentence here.", "# Three", "Third part. The twist is that the boxes were empty all along, and nobody had thought to look inside a single one of them before the very last day of the course."].join("\n\n");
@@ -583,7 +611,7 @@ describe("tutor: replies", () => {
     await expect(tutor(lib, "and then?", { item: a.meta.id })).rejects.toThrow("invalid tutor output twice");
     const lines = readFileSync(join(lib.root, ".ore/logs/tutor.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatchObject({ runs: 2, searched: false, moved: 1, dropped: 0, model: "claude-fake-1", prompt: "tutor@25" });
+    expect(lines[0]).toMatchObject({ runs: 2, searched: false, moved: 1, dropped: 0, model: "claude-fake-1", prompt: "tutor@26" });
     expect(lines[0].ms).toBeGreaterThanOrEqual(0);
     expect(Date.parse(lines[0].ts)).not.toBeNaN();
     expect(lines[1].error).toContain("invalid tutor output twice");

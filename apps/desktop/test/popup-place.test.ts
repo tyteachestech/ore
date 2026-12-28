@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { marginPlace, popupPlace } from "../src/popup-place";
+import { GAP, marginPlace, popupPlace } from "../src/popup-place";
 
 const line = (top: number, left = 100, width = 500) => ({ top, bottom: top + 24, left, width });
 const view = { top: 0, bottom: 800 };
@@ -37,6 +37,18 @@ describe("highlight popup place (D112)", () => {
     const at = { top: 52, bottom: 700 };
     expect(popupPlace(line(192), line(662), at, 120, {})).toMatchObject({ y: 566, below: true });
     expect(popupPlace(line(150), line(600), at, 120, { x: 300, y: 300 })).toMatchObject({ y: 314, below: true });
+  });
+  test("open, it keeps its side of a tall passage as a field comes and goes, instead of jumping across the screen (month rehearsal, maker M10)", () => {
+    const at = { top: 16, bottom: 780 };
+    const [first, last] = [line(210), line(700)];
+    // It opened above; Question adds a field that doesn't fit there: it comes down over the passage's top, no further.
+    expect(popupPlace(first, last, at, 160)).toMatchObject({ y: 196, below: false });
+    expect(popupPlace(first, last, at, 208, { was: "above" })).toMatchObject({ y: 224, below: false });
+    // It opened at the foot with that field; the field gone, it stays where it stood.
+    expect(popupPlace(first, last, at, 208)).toMatchObject({ y: 558, below: true });
+    expect(popupPlace(first, last, at, 160, { was: "below", y: 558 - GAP })).toMatchObject({ y: 558, below: true });
+    // A short passage is never covered: there it still changes sides.
+    expect(popupPlace(line(192), line(192), at, 208, { was: "above" })).toMatchObject({ y: 230, below: true });
   });
   test("no pointer (keyboard, margin mark): centred under the last line", () => {
     expect(popupPlace(line(300), line(356, 100, 200), view, 80)).toEqual({ y: 394, x: 200, below: true });

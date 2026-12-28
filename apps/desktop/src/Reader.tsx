@@ -37,7 +37,7 @@ import { inTextField, is, isLoose, label, useKeymap } from "./keys";
 import { more } from "./more";
 import { wayBack } from "./way-back";
 import { Comeback } from "./Comeback";
-import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
+import { COMEBACK_KEEP_MS, COMEBACK_READ_ON_CHARS, comebackDue } from "./comeback-due";
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
@@ -78,7 +78,7 @@ import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
 import { errorText, focusQuietly, inQuotes, kept, load, onLeave, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
-import { marginPlace, popupPlace, type Aim } from "./popup-place";
+import { GAP, marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
 import { addAudiobook, AUDIOBOOK_SLOT, audiobookBusy, audiobookChanged, pickAudiobook, useAudiobookChanged } from "./Audiobook";
 import type { Progress } from "./Toast";
@@ -1482,7 +1482,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   const changes = useLibraryChanges();
   const filling = useFilling(p.id);
-  const [comeback, setComeback] = useState<{ to: number } | null>(null);
+  const [comeback, setComeback] = useState<{ to: number; from?: number } | null>(null);
   const [tries, setTries] = useState(0);
   const [readingSource] = useState(() => readerSource({
     // The note was requested alongside the source, so retry it after the same local scan.
@@ -1542,8 +1542,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** The PDF's tables and formulas were read into its text: show it, with the way back. */
   const tablesRead = (r: { changed: boolean; regions: number; step?: string; removed?: unknown[]; unplaced?: unknown[] }) => {
-    // Every PDF is read once the reader is here: one it changed nothing in says nothing.
-    if (!r.changed) return (p.reload(), p.onChanged());
+    // With no change to the text, only the progress line goes. Remounting the Reader
+    // here took back a page he had turned to in Original while the scan was out.
+    if (!r.changed) {
+      setDoc((cur) => cur && { ...cur, tables: "read", tables_error: undefined, tables_step: undefined });
+      p.onChanged();
+      return;
+    }
     const lost = lostText(r);
     reimported(p.id, `Read this PDF's headings, tables and formulas into the text${lost ? `. ${lost}` : ""}`, r.step);
   };
@@ -1847,6 +1852,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const back = scrollRef.current && docEl.current ? placeOf(scrollRef.current, docEl.current) : () => {};
     return () => (back(), wayPut());
   }), []);
+  const syncPlace = useRef<(() => void) | null>(null);
   // So does a narrower pane (window resize, side panel opened or dragged): the place is taken on
   // each scroll and put back after each resize.
   useEffect(() => {
@@ -1875,6 +1881,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       }
       take();
     };
+    syncPlace.current = onScroll;
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
     const onUnfold = () => {
       unfolded.current = true;
@@ -1902,6 +1909,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // parked was a guess, and the next reflow put the page there (F969).
     doc?.addEventListener("slabs", take);
     return () => {
+      syncPlace.current = null;
       doc?.removeEventListener("slabs", take);
       doc?.removeEventListener("unfold", onUnfold);
       ro.disconnect();
@@ -1993,24 +2001,29 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [writing, panelShown, ready, video]);
   /** The page of the original being read: the last page mark (`Body`) that has passed the top third of the view. */
   const [page, setPage] = useState(1);
+  const pageInView = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || !ready) return 1;
+    const marks = docEl.current?.querySelectorAll<HTMLElement>("[data-page]") ?? [];
+    const line = el.getBoundingClientRect().top + el.clientHeight / 3;
+    let lo = 0, hi = marks.length; // the marks are in reading order: find the first one still below the line
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((marks[mid]!.nextElementSibling?.getBoundingClientRect().top ?? Infinity) <= line) lo = mid + 1;
+      else hi = mid;
+    }
+    // A deck scrolled to its end is on its last slide, though that short slide's mark never reaches the line.
+    // (A PDF's page is long, so its end shows the page above too, and the line decides.)
+    if (deck && marks.length && el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2) lo = marks.length;
+    return lo ? Number(marks[lo - 1]!.dataset.page) : 1;
+  }, [ready, deck]);
   useEffect(() => {
     const el = scrollRef.current;
     if (!originalShown || !ready || !el) return;
     let frame = 0;
     const read = () => {
       frame = 0;
-      const marks = docEl.current?.querySelectorAll<HTMLElement>("[data-page]") ?? [];
-      const line = el.getBoundingClientRect().top + el.clientHeight / 3;
-      let lo = 0, hi = marks.length; // the marks are in reading order: find the first one still below the line
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if ((marks[mid]!.nextElementSibling?.getBoundingClientRect().top ?? Infinity) <= line) lo = mid + 1;
-        else hi = mid;
-      }
-      // A deck scrolled to its end is on its last slide, though that short slide's mark never reaches the line.
-      // (A PDF's page is long, so its end shows the page above too, and the line decides.)
-      if (deck && marks.length && el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2) lo = marks.length;
-      setPage(lo ? Number(marks[lo - 1]!.dataset.page) : 1);
+      setPage(pageInView());
     };
     const onScroll = () => (frame ||= requestAnimationFrame(read));
     read();
@@ -2019,7 +2032,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       el.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
     };
-  }, [originalShown, ready, shownBody, deck]);
+  }, [originalShown, ready, shownBody, pageInView]);
   /** The passage he clicked while the Original tab shows a PDF: the tab lights where it sits on its page (D315). */
   const [lit, setLit] = useState<{ page: number; text: string } | null>(null);
   /** The passage to light once the Original tab opens: Show on the page from a highlight's popup. */
@@ -2467,6 +2480,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const first = rects[0] ?? range.getBoundingClientRect();
     const box = page.getBoundingClientRect();
     const view = scrollRef.current ? band() : { top: 0, bottom: innerHeight };
+    if (PHONE) {
+      // The bars float over the scroller. A new Question field can push the next tap
+      // under Back, even when the popup still fits inside the scroller itself.
+      const bar = page.closest(".phone-source")?.querySelector(".phone-bar");
+      const tools = readerRef.current?.querySelector(".phone-tools");
+      if (bar) view.top = Math.max(view.top, bar.getBoundingClientRect().bottom);
+      if (tools) view.bottom = Math.min(view.bottom, tools.getBoundingClientRect().top);
+    }
     const height = popupRef.current?.offsetHeight ?? 80;
     const last = rects.at(-1) ?? first;
     const place = marginForHighlight(aim.up === false ? last : first, view, height);
@@ -2504,6 +2525,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const page = pageRef.current;
     if (!popup?.id || !page) return;
+    // Its first size is measured here, so its side is settled only after that.
+    let settled = false;
     const reposition = () => {
       const range = rangeOf(popup.id);
       // The text moved under the pointer: keep the side, centre on the passage again. A passage taller than the view
@@ -2511,8 +2534,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const { up, y } = aimRef.current;
       // Scrolled out of sight in the transcript's box, it leaves the popup by the edge it went under.
       if (!range || !inTalk(range.getBoundingClientRect(), range)) return;
-      const at = popupAt(range, { up, y: y === undefined ? y : y + page.getBoundingClientRect().top });
-      if (at) setPopup((cur) => (cur && sameId(cur.id, popup.id) ? { ...cur, ...at } : cur));
+      const top = page.getBoundingClientRect().top;
+      const keep = settled;
+      settled = true;
+      setPopup((cur) => {
+        if (!cur || !sameId(cur.id, popup.id)) return cur;
+        const at = popupAt(range, !keep ? { up, y: y === undefined ? y : y + top } : cur.below ? { up, y: cur.top + top - GAP, was: "below" } : { up, was: "above" });
+        return at ? { ...cur, ...at } : cur;
+      });
     };
     const obs = new ResizeObserver(reposition);
     obs.observe(page);
@@ -3458,6 +3487,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
       keepSpot(p.id, { scroll: el.scrollTop, place, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
       noteReached();
+      // Read on from where it opened: `to` is another screen's foot when he stopped on his other device.
+      if (comeback && Math.abs(Number(load(`ore.stopped.${p.id}`)) - (comeback.from ??= Number(load(`ore.stopped.${p.id}`)))) > COMEBACK_READ_ON_CHARS) endComeback();
     };
     scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
   };
@@ -3642,8 +3673,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const lines = !byId && !heading && el ? Array.from(el.querySelectorAll("p, li:not(:has(> p))")) : [];
       const line = lines[lineFor(lines.map((l) => l.textContent ?? ""), dec(id))];
       let to = byId ?? heading ?? line;
-      // A figure's caption shows under its picture (or pictures), not alone.
-      if (line && /^.{0,20}\bfig/i.test(line.textContent!)) for (let b; (b = blockBefore(to!)) && b.querySelector("img") && !b.textContent!.trim(); ) to = b;
+      // A figure's caption, or a table's saved as a picture, shows under its picture (or pictures), not alone.
+      if (line && /^.{0,20}\b(?:fig|table)/i.test(line.textContent!)) for (let b; (b = blockBefore(to!)) && b.querySelector("img") && !b.textContent!.trim(); ) to = b;
       if (to) {
         markPlace(hasPlace() && (to !== heading || lookedUp(heading!.textContent ?? "")));
         unfold(to);
@@ -3674,7 +3705,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Back to page do. Caught first, so the app's view history only takes over once these run out.
   /** Each a passage, not a distance down the page: the text above it can be laid out at another height since (slabs.ts). */
   type Stop = { at: number; /** He was there to look something up: going to it again is no more. */ look: boolean; put: () => void };
-  const stop = (el: HTMLElement): Stop => ({ at: el.scrollTop, look: way.current.looking, ...((docEl.current ?? drawing.current) ? { put: placeHeld(el, (docEl.current ?? drawing.current)!).put } : { put: ((y) => () => void (el.scrollTop = y))(el.scrollTop) }) });
+  const stop = (el: HTMLElement): Stop => {
+    // A line above him can change in the same frame as the press, before ResizeObserver. Hold the
+    // passage before history and the chip take his place, on the way out and on the way back.
+    syncPlace.current?.();
+    const at = el.scrollTop, text = docEl.current ?? drawing.current;
+    return { at, look: way.current.looking, put: text ? placeHeld(el, text).put : () => void (el.scrollTop = at) };
+  };
   const places = useRef<{ back: Stop[]; fwd: Stop[] }>({ back: [], fwd: [] });
   // Reader handles Go before the library does. Publish both the passage stack and
   // the return chip so the native menu never takes a working shortcut away.
@@ -3692,7 +3729,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const el = scrollRef.current;
     if (!el) return;
     his.current = false;
-    if (places.current.back.at(-1)?.at !== el.scrollTop) places.current = { back: [...places.current.back, stop(el)], fwd: [] };
+    const from = stop(el);
+    if (places.current.back.at(-1)?.at !== from.at) places.current = { back: [...places.current.back, from], fwd: [] };
     // Before a long text is whole there is no way back to keep yet: where he was is kept for it (the first jump's).
     if (!docEl.current && drawing.current) earlyFrom.current = { was: earlyFrom.current?.was ?? placeHeld(el, drawing.current), look };
     leave(look);
@@ -3772,8 +3810,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     el.focus({ preventScroll: true });
   };
   // Not on the iPhone, whose AI runs on the Mac for now: Remind me could only fail there. Not over Back to current.
-  const comebackShown = !!comeback && !PHONE && ready && !closedBook && !listen && !away;
-  const chipShown = !!backTo && !comebackShown && !closedBook && !listen && !words && !(PHONE && panelShown);
+  const endComeback = () => {
+    comebacks.delete(p.id);
+    if (!document.activeElement || document.activeElement === document.body || document.activeElement.closest(".comeback")) scrollRef.current?.focus({ preventScroll: true });
+    setComeback(null);
+  };
+  // The way back takes its place in the same render, before the effect forgets the question.
+  useEffect(() => void (comeback && backTo && endComeback()), [backTo, comeback]); // eslint-disable-line react-hooks/exhaustive-deps
+  const comebackShown = !!comeback && !backTo && !PHONE && ready && !closedBook && !listen && !away;
+  const chipShown = !!backTo && !closedBook && !listen && !words && !(PHONE && panelShown);
   // The toasts stand above the chip: told to them (Toast.tsx), who move only while a toast shows.
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("ore:way-back", { detail: chipShown }));
@@ -4486,7 +4531,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       fit={fit}
     />
   );
-  const suggested = doc.suggested_skill;
+  const lower = (name: string) => name.trim().toLowerCase();
+  // Not the skill it is in already: a course filed it, or he did, after the AI named one.
+  const suggested = doc.skills.some((s) => lower(p.skills.find((k) => k.id === s)?.name ?? s) === lower(doc.suggested_skill?.name ?? "")) ? undefined : doc.suggested_skill;
   /** Accept or dismiss the skill enrich suggested, with Undo: `ore suggested-skill undo` takes back just
    *  what the accept filed (and a skill it made), and the suggestion returns either way. */
   const suggestion = async (action: "accept" | "dismiss", undoable = true) => {
@@ -4865,16 +4912,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <button onClick={() => p.setFinishing(true)}>Finish</button>
             </div>
           )}
+          <div className="page-room" />
           {/* Back after a break (D408): where he stopped, asked at the foot of the text. */}
           {comebackShown && (
             <Comeback
               item={p.id}
               to={comeback.to}
-              onClose={() => {
-                comebacks.delete(p.id);
-                setComeback(null);
-                scrollRef.current?.focus({ preventScroll: true });
-              }}
+              onClose={endComeback}
             />
           )}
           {/* Back to where you were: in the scrolling text, so a wheel or a finger on it still scrolls the page. */}
@@ -5113,7 +5157,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           bodyRef={sideBody} onBodyMouseDown={sideTab === "note" ? clickBelow(notesField) : undefined}>
           {originalShown && pdf ? (
             <Suspense fallback={null}>
-              <Original file={pdf} page={page} lit={lit} />
+              <Original key={pdf} file={pdf} page={page} pageInView={pageInView} lit={lit} />
             </Suspense>
           ) : originalShown && deck ? (
             <Suspense fallback={null}>
@@ -5232,6 +5276,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}
           onCancel={() => {
             p.setFinishing(false);
+            // The iPhone's Finish leaves its quiz to the Mac (F738), which opens at the end he read to.
+            sendPlaces();
             scrollRef.current?.focus({ preventScroll: true });
           }}
           onDone={p.onDone}

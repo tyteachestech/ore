@@ -1,4 +1,4 @@
-import { hasMark, markStatus, plannedText } from "../marks.ts";
+import { hasMark, markStatus, triedText, withMarkText } from "../marks.ts";
 import { z } from "zod";
 import { findAnnotation, reviseAnnotation, type TryLine } from "../annotations.ts";
 import type { Library } from "../library.ts";
@@ -27,7 +27,7 @@ export async function tryLine(lib: Library, ref: string): Promise<{ id: string; 
     input: {
       skill: skills[0] ? { name: skills[0].name, goal: skills[0].goal ?? null } : null,
       passage: a.point ? null : a.exact,
-      plan: (open ? plannedText(a) || undefined : last?.plan) ?? null,
+      plan: triedText(open ? a : { ...withMarkText(a, "apply", last?.plan ?? ""), when: last?.when }) || null,
       when: (open ? a.when : last?.when) ?? null,
       obstacle: a.obstacle ?? null,
       rounds: (open ? (a.uses ?? []) : (a.uses ?? []).slice(0, -1)).map((u) => ({ plan: u.plan ?? null, when: u.when ?? null, went: u.reflection ?? null })),

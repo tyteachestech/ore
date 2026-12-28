@@ -627,15 +627,19 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     return () => (window.removeEventListener("pointerdown", now, true), window.removeEventListener("keydown", now, true));
   }, [landed]);
 
-  const rate = (rating: number, keys = false) => {
+  const rate = (rating: number, keys = false, click?: React.MouseEvent) => {
     if (!card || phase !== "checked" || s.busy) return;
     // D237: his rating is the one recorded (D21), but Good or Easy over a miss, by his own marks, takes a second
     // press, so a slip of the finger can't turn a gem that should come loose into a cut one.
     // The second press is a decision, so one that lands within the first's double click doesn't count. With nothing
     // to go by yet (the check still running, or no mark of his own), there is no guard: that rating is his alone.
-    if (card.kind !== "card" && suggested !== undefined && rating >= suggested + 2 && (guard !== rating || Date.now() - guardAt.current < GUARD_MS)) {
-      if (guard !== rating) guardAt.current = Date.now();
-      return void setGuard(rating);
+    if (card.kind !== "card" && suggested !== undefined && rating >= suggested + 2) {
+      if (guard !== rating) {
+        guardAt.current = Date.now();
+        return void setGuard(rating);
+      }
+      // Consume the second click of the same press, even when it reached us late.
+      if ((click?.detail ?? 0) > 1 || Date.now() - guardAt.current < GUARD_MS) return click?.preventDefault();
     }
     const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: s.longestGap });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
@@ -938,7 +942,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       <RateLine key={card.id} next={card.history?.next ?? null} at={landed ?? preview ?? suggested ?? 3} landed={landed} color={skillOf(entry.skills[0] ?? "").color} onAim={setPreview} onPick={rate}>
         {(place) => RATINGS.map((r, i) => (
           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
-            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-on={i + 1 === (landed ?? preview ?? suggested ?? 3) || undefined} data-armed={guard === i + 1 || undefined} disabled={busy} style={place(i)} onClick={(e) => rate(i + 1, !e.detail)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPreview(i + 1)}>
+            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-on={i + 1 === (landed ?? preview ?? suggested ?? 3) || undefined} data-armed={guard === i + 1 || undefined} disabled={busy} style={place(i)} onClick={(e) => rate(i + 1, !e.detail, e)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPreview(i + 1)}>
               <span>{r}</span>
             </button>
           </Hint>
