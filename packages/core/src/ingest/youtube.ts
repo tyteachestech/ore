@@ -50,8 +50,8 @@ type Cue = { start: number; end: number; lines: string[] };
 
 function cues(vtt: string, source: "file" | "download" = "file"): Cue[] {
   const out: Cue[] = [];
-  // An HTML comment also ends in "-->". Only a pair of timestamps introduces spoken words.
-  const time = (s: string) => /^\d+:[0-5]\d(?::[0-5]\d)?(?:\.\d+)?$/.test(s) ? seconds(s) : NaN;
+  // An HTML comment also ends in "-->". Only timestamps introduce spoken words. Some files write 00:05,000, as SRT does.
+  const time = (s: string) => /^\d+:[0-5]\d(?::[0-5]\d)?(?:[.,]\d+)?$/.test(s) ? seconds(s.replace(",", ".")) : NaN;
   // Playing a saved file can still use its readable lines. A download may replace a whole transcript:
   // one broken cue rejects the track so the page's own captions get their turn.
   for (const block of vtt.replace(/\r\n?/g, "\n").split(/\n\n+/)) {
@@ -62,10 +62,14 @@ function cues(vtt: string, source: "file" | "download" = "file"): Cue[] {
       continue;
     }
     const [from, to] = lines[timing]!.split("-->");
-    const start = time(from!.trim()), end = time(to!.trim().split(/\s/)[0]!);
+    const marks = [from!.trim(), to!.trim().split(/\s/)[0]!];
+    let [start, end] = marks.map(time) as [number, number];
     if (!Number.isFinite(start) || !Number.isFinite(end)) {
       if (source === "download") return [];
-      continue;
+      // A time that can't be read never takes the words with it: they go where the last ones were.
+      if (!marks.some((m) => /^[\d:.,]*\d[\d:.,]*$/.test(m))) continue;
+      if (!Number.isFinite(start)) start = out.at(-1)?.start ?? 0;
+      if (!Number.isFinite(end)) end = start;
     }
     const payload = lines.slice(timing + 1);
     // YouTube uses a single space to roll a caption away. No payload at all can be a truncated download.
@@ -151,12 +155,14 @@ export function vttWords(vtt: string): Word[] {
 const spoken = (text: string) => decodeCharacterReferences(text).replace(/\p{Default_Ignorable_Code_Point}/gu, "").toLowerCase()
   .match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]|[\p{L}\p{M}\p{N}]+/gu) ?? [];
 
-/** The most words in a row `part` leaves out of `all`, where it has none of its own; its last word may be cut. */
-function leftOut(all: string[], part: string[]): number | undefined {
+const spokenIn = (track: Cue[]) => spoken(captionLines(track).map((l) => l.text).join(" "));
+
+/** The most words in a row `part` leaves out of `all`, where it has none of its own. `cut`: its last word may be cut. */
+function leftOut(all: string[], part: string[], cut = false): number | undefined {
   let at = 0, most = 0;
   for (const [i, w] of part.entries()) {
     const from = at;
-    while (at < all.length && !(all[at] === w || (i === part.length - 1 && all[at]!.startsWith(w)))) at++;
+    while (at < all.length && !(all[at] === w || (cut && i === part.length - 1 && all[at]!.startsWith(w)))) at++;
     if (at === all.length) return undefined;
     most = Math.max(most, at++ - from);
   }
@@ -168,18 +174,15 @@ function leftOut(all: string[], part: string[]): number | undefined {
 export function cutsOffCaptions(saved: string | undefined, incoming: string): boolean {
   if (!saved || saved === incoming) return false;
   const old = cues(saved), next = cues(incoming);
-  const speech = (track: Cue[]) => decodeCharacterReferences(captionLines(track).map((l) => l.text).join(" "))
-    .replace(/\p{Default_Ignorable_Code_Point}/gu, "").replace(/\s+/g, " ").trim();
-  const before = speech(old), after = speech(next);
-  if (before === after) return false;
-  if (before.startsWith(after)) return true;
+  const all = spokenIn(old), said = spokenIn(next);
+  if (all.join(" ") === said.join(" ")) return false;
   // A word or two gone here and there is a tidied "um"; more in a row, or another last word, is a piece lost.
-  const all = spoken(before), said = spoken(after), gap = leftOut(all, said);
+  const gap = leftOut(all, said, true);
   if (gap !== undefined && (gap > 2 || all.at(-1) !== said.at(-1))) return true;
   // Half a repeated line looks like new speech. Compare the lines before deduplication
   // too, without time tags, including one the download stopped in the middle of.
   const lines = (track: Cue[]) => track.flatMap((c) => c.lines).map((l) => l.replace(/<[^>]*(?:>|$)/g, ""))
-    .join(" ").replace(/\s+/g, " ").trim();
+    .join(" ").replace(/\s+/g, " ").trim().toLowerCase();
   const full = lines(old), part = lines(next);
   return full.startsWith(part) && (full !== part || /<[^>]*$/.test(incoming));
 }
@@ -196,10 +199,9 @@ const stopsShort = (vtt: string) => {
  *  refused); such a track never replaces a copy he has, which may hold more, and his highlights. Nor does `another`
  *  track than the video's first, in another language or misheard, unless it has every word of his. */
 export function readCaptions(vtt: string, chapters: Chapter[] = [], saved = "", another = false): string | undefined {
-  const words = (track: string) => spoken(captionLines(cues(track)).map((l) => l.text).join(" "));
   const strict = vttToBody(vtt, chapters, "download"), whole = strict.trim() !== "";
   // A video added on the iPhone has a track with no words until the Mac fills it in.
-  const usable = vttWords(saved).length ? (whole || saved === vtt) && !cutsOffCaptions(saved, vtt) && (!another || leftOut(words(vtt), words(saved)) !== undefined)
+  const usable = vttWords(saved).length ? (whole || saved === vtt) && !cutsOffCaptions(saved, vtt) && (!another || leftOut(spokenIn(cues(vtt)), spokenIn(cues(saved))) !== undefined)
     : whole || (!stopsShort(vtt) && cues(vtt).some((c) => c.lines.some(visible)));
   return usable ? (whole ? strict : vttToBody(vtt, chapters)) : undefined;
 }

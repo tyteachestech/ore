@@ -20,7 +20,7 @@ export function proseLines(text: string): string[] {
 
 /** A note's prose lines without its comments, which nothing shows: a `## ` in one is no part. */
 export const noteLines = (text: string): string[] =>
-  proseLines(text).join("\n").replace(/^ {0,3}<!--[\s\S]*?-->/gm, (c) => c.replace(/[^\n]/g, "")).split("\n");
+  proseLines(text).join("\n").replace(/^[ \t]*(?:(?:[-*+]|\d+[.)]|>)[ \t]+)*<!--[\s\S]*?-->/gm, (c) => c.replace(/[^\n]/g, "")).split("\n");
 
 /** One part of a skill note: a heading and the lines under it, up to the next heading of its level or above.
  *  A part's lines are the ones with words in them, list marks and quote marks taken off, a paragraph as its sentences, so a line is an idea to recall. */

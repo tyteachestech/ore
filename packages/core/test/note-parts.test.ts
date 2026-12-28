@@ -80,7 +80,7 @@ test("a paragraph is its sentences, each a line he can have left out", () => {
 test("a comment with several sentences stays out of the lines to recall", () => {
   expect(noteParts("## My topic\n\n<!-- First thought. Second thought. -->\n\nAn idea.")[0]!.lines).toEqual(["An idea."]);
   // Over several lines too: a heading inside is no part, and a recall still lands under the part it was for.
-  const note = "## My topic\n\n<!-- First thought.\nSecond thought.\n\n## Hidden\n-->\n\nAn idea.\n\n- <!-- Not this. -->\n\n## Next\n\nMore.";
+  const note = "## My topic\n\n<!-- First thought.\nSecond thought.\n\n## Hidden\n-->\n\nAn idea.\n\n- <!-- Not this.\n  Nor this. -->\n\n## Next\n\nMore.";
   expect(noteParts(note).map((p) => [p.heading, p.lines])).toEqual([["My topic", ["An idea."]], ["Next", ["More."]]]);
   expect(appendNoteText(note, "Recalled.", "Next", undefined, 1)).toBe(`${note}\n\nRecalled.`);
   // A comment's marks in code are code.

@@ -1112,8 +1112,8 @@ describe("import coverage: web pages", () => {
     // Never half a guideline: a chapter that doesn't come is named, with what to do.
     serve({ [`${at}`]: { body: overview, type: HTML }, [`${at}/chapter/Recommendations`]: { body: recommendations, type: HTML } });
     await expect(addSource(await tempLibrary(), at)).rejects.toThrow("NICE didn’t send this guideline’s chapter “Context”, so Ore didn’t add the guideline without it. Try again in a minute, or add its PDF from https://www.nice.org.uk/guidance/ng1.");
-    // Even a 200 response may be a shell, just a heading, or a redirect back to the overview.
-    for (const missing of [overview, ...[" ", "<h2>Context</h2><p>&nbsp;</p>"].map((body) => `<html><body><div class="js-in-page-nav-target">${body}</div></body></html>`)]) {
+    // Even a 200 response may be cut short, a shell, just a heading, or a redirect back to the overview.
+    for (const missing of [context.slice(0, context.indexOf("Fog comes") + 20), overview, ...[" ", "<h2>Context</h2><p>&nbsp;</p>"].map((body) => `<html><body><div class="js-in-page-nav-target">${body}</div></body></html>`)]) {
       serve({ [at]: { body: overview, type: HTML }, [`${at}/chapter/Recommendations`]: { body: recommendations, type: HTML }, [`${at}/chapter/Context`]: { body: missing, type: HTML } });
       await expect(addSource(await tempLibrary(), at)).rejects.toThrow("NICE didn’t send this guideline’s chapter “Context”");
     }

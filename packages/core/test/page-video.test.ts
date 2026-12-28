@@ -127,12 +127,42 @@ describe("adding a page with a video", () => {
     const talk = (...said: string[]) => ["WEBVTT", ...said.map((t, i) => `00:00:0${i}.000 --> 00:00:0${i + 1}.000\n${t}`)].join("\n\n");
     const um = talk("So um welcome to the tour.", "We we begin now.");
     expect(cutsOffCaptions(um, talk("So welcome to the tour.", "We begin now."))).toBe(false);
+    expect(cutsOffCaptions(um, talk("So um welcome to the tour.", "We we begin now"))).toBe(false);
     // Captions that rolled, and no longer do.
     expect(cutsOffCaptions(talk("hello everyone", "hello everyone\nwelcome to the tour", "welcome to the tour\nthe end"), talk("Hello everyone.", "Welcome to the tour.", "The end."))).toBe(false);
+    // A repeated line cut short, its first copy in capitals.
+    expect(cutsOffCaptions(talk("hello everyone", "hello everyone\nwelcome to the tour", "welcome to the tour\nthe end"), talk("Hello everyone", "hello everyone\nwelcome to the tour", "welcome to"))).toBe(true);
     // YouTube's own hearing of half the talk, or a language close to his.
     expect(readCaptions(talk("So hmm welcome to the tour."), [], um, true)).toBeUndefined();
     expect(readCaptions(talk("a casa de la mar", "e o barco"), [], talk("la casa de la mar", "y el barco"), true)).toBeUndefined();
     expect(readCaptions(talk("So, um, welcome to the tour.", "We, we begin now."), [], um, true)).toContain("We, we begin now.");
+    expect(readCaptions(talk("Yes or nothing."), [], talk("Yes or no."), true)).toBeUndefined();
+  });
+
+  test("a captions file with a time that can't be read keeps every word, added or read again", async () => {
+    const url = "https://example.com/talk.vtt";
+    const file = (time: string, first = "Welcome to the tour.") => `WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n${first}\n\n${time}\nThe answer is here.\n`;
+    for (const time of ["00:00:05,000 --> 00:00:07,000", "00:00:05.000 -->", "5.000 --> 7.000", "00:00:60.000 --> 00:01:02.000", "00:00:05:000 --> 00:00:07:000", "00:00:05.000 --> bad"]) {
+      const lib = await tempLibrary();
+      serve({ [url]: file(time) });
+      const item = await addSource(lib, url);
+      expect(item.body, time).toContain("The answer is here.");
+      expect(item.body).not.toContain("NaN");
+      serve({ [url]: file(time, "Welcome to our tour.") });
+      expect((await reimportSource(lib, item.meta.id)).item.body).toMatch(/our tour\. The answer is here\./);
+    }
+    // A comment ends in an arrow too, and is not spoken.
+    serve({ [url]: file("<!-- a note -->\nNot said.\n\n00:00:05.000 --> 00:00:07.000") });
+    expect((await addSource(await tempLibrary(), url)).body).not.toContain("Not said");
+    // The saved copy is read in its own encoding.
+    const lib = await tempLibrary();
+    const wide = (s: string) => new Uint8Array(Buffer.from(`\ufeff${s}`, "utf16le"));
+    const send = (s: string) => void (globalThis.fetch = (async () => new Response(wide(s), { headers: { "content-type": "text/vtt" } })) as unknown as typeof fetch);
+    send(file("00:00:05.000 --> 00:00:07.000"));
+    const item = await addSource(lib, url);
+    expect(item.body).toContain("The answer is here.");
+    send(file("00:00:05.000 --> 00:00:07.000").split("\n\n").slice(0, 2).join("\n\n"));
+    await expect(reimportSource(lib, item.meta.id)).rejects.toThrow(/transcript/);
   });
 
   test("a page's captions in another language never replace the ones he has", async () => {

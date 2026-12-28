@@ -31,10 +31,10 @@ Next idea &amp; more.
 `;
 
 describe("ingest", () => {
-  test("a caption needs both times, even when a comment or an empty timestamp has the same arrow", () => {
-    const vtt = "WEBVTT\n\n<!-- Sign in -->\nSign in\n\n00:01.000 -->\nNot timed\n\n00:02.500 --> 00:05.000 align:start\nWatch here.\n";
-    expect(vttToBody(vtt)).toBe("[00:02] Watch here.\n");
-    expect(vttWords(vtt).map((w) => w.w)).toEqual(["Watch", "here."]);
+  test("a comment's arrow is no caption, and one with half its times keeps its words", () => {
+    const vtt = "WEBVTT\n\n<!-- Sign in -->\nSign in\n\n00:01.000 -->\nHalf timed.\n\n00:02.500 --> 00:05.000 align:start\nWatch here.\n";
+    expect(vttToBody(vtt)).toBe("[00:01] Half timed. Watch here.\n");
+    expect(vttWords(vtt).map((w) => w.w)).toEqual(["Half", "timed.", "Watch", "here."]);
   });
 
   test("downloaded captions keep complete cues or refuse the whole track before reimport", () => {
@@ -64,7 +64,8 @@ describe("ingest", () => {
     const complete = read(retimed);
     for (let i = 0; i < retimed.length; i++) {
       const cut = retimed.slice(0, i), body = read(cut);
-      if (body && body !== complete) expect(cutsOffCaptions(ROLLING_VTT, cut)).toBe(true);
+      // All but the last full stop is every word.
+      if (body && body !== complete && body + "." !== complete) expect(cutsOffCaptions(ROLLING_VTT, cut)).toBe(true);
     }
   });
 

@@ -1433,7 +1433,7 @@ function videoAgain(item: Item, kept: string): NewItem {
 
 function savedVideoCaptions(item: Item): string | undefined {
   const path = join(item.dir, item.meta.video ? "transcript.vtt" : "source.vtt");
-  return existsSync(path) ? readFileSync(path, "utf8") : undefined;
+  return existsSync(path) ? decodeText(readFileSync(path)) : undefined;
 }
 
 /** Fetches a source's original again and puts its new text in place: the same source (id, cards,

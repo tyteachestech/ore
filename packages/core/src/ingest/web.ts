@@ -1633,8 +1633,9 @@ async function niceGuideline(doc: Document, url: string): Promise<string | undef
   if (!now) for (const page of await Promise.all(chapters.slice(1).map(async (a) => {
     const at = new URL(a.getAttribute("href")!, url).href;
     const html = await fetch(at, { headers: { "user-agent": "Mozilla/5.0 (Macintosh)" }, signal: AbortSignal.timeout(15000) })
-      .then((r) => r.ok ? r.text() : "").catch(() => "");
-    const d = html ? parseHTML(html).document as unknown as Document : null;
+      .then((r) => r.status === 200 ? r.text() : "").catch(() => "");
+    // A download cut short still parses, and reads as a chapter that ends there.
+    const d = html.includes("</html>") ? parseHTML(html).document as unknown as Document : null;
     if (d && SOFT_HYPHEN.test(html)) removeSoftHyphens(d);
     return chapter(d, a).innerHTML;
   }))) article.insertAdjacentHTML("beforeend", page);
