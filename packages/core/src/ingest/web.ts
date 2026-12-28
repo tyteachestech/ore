@@ -1814,11 +1814,11 @@ function highWire(doc: Document, url: string): { author?: string } | undefined {
  *  `H<sub>2</sub>O` "H2O". Digits and signs take their raised or lowered letters, as a PDF's powers do (D121); an
  *  ordinal's letters (1<sup>st</sup>) and a line of small print (`<sub>1. This code was…</sub>`) are plain text.
  *  A note's mark (a link, or the target of one) is left to the footnote readers. */
-function raisedText(doc: Document) {
+export function raisedText(doc: Document, marks = [...doc.querySelectorAll("sup, sub")]) {
   const french = /^fr\b/i.test(doc.documentElement.getAttribute("lang") ?? "");
   // A note's mark or target is one a link on the page leads to: Wikipedia gives every element an id.
   const led = new Set([...doc.querySelectorAll('a[href*="#"]')].map((a) => a.getAttribute("href")!.replace(/^[^#]*#/, "")));
-  for (const el of [...doc.querySelectorAll("sup, sub")]) {
+  for (const el of marks) {
     // Gwern marks how long ago a year was, in small letters after it ("2008<sub>18ya</sub>"): it read as "200818ya".
     if (/^\d+ya$/.test(el.textContent ?? "") && el.querySelector('[title$=" ago."]')) {
       el.remove();

@@ -1442,6 +1442,14 @@ describe("import coverage: web pages", () => {
     expect(body).toContain("[^1]: The ferry ran until the first bridge.");
   });
 
+  test("EPUB: a power and an index stay raised and lowered, and a note's mark stays its note's", () => {
+    const { body } = epubToDoc(smallBook({
+      "one.xhtml": `<h2>Loads</h2><p>The span holds 10<sup>6</sup> N and the paint is TiO<sub>2</sub>.<sup><a href="#n1" id="r1" epub:type="noteref">1</a></sup></p><p id="n1" epub:type="footnote">1. Tested in June. <a href="#r1" epub:type="backlink">↩</a></p>`,
+    }));
+    expect(body).toContain("holds 10⁶ N and the paint is TiO₂.[^1]");
+    expect(body).toContain("[^1]: Tested in June.");
+  });
+
   test("EPUB: an e-book made from an old book's scan has no date of its own; a publisher's keeps its date", () => {
     const dated = (source: string) => {
       const files = unzipSync(smallBook({ "a.xhtml": "<h2>One</h2><p>The river is low in June.</p>" }));
@@ -2462,6 +2470,19 @@ describe("import coverage: files", () => {
     expect(cleanTitle(" Retrieval  practice ")).toBe("Retrieval practice");
   });
 
+  test("a .txt of notes keeps the lines its writer ended; one an editor filled to a width keeps its paragraphs", async () => {
+    const lib = await tempLibrary();
+    const dir = mkdtempSync(join(tmpdir(), "ore-notes-"));
+    const add = async (name: string, text: string) => {
+      writeFileSync(join(dir, name), text);
+      return (await addSource(lib, join(dir, name))).body;
+    };
+    const notes = "Notes from the bridge book, which had to go back to the library on Friday\n\n2. The vote\n   30 by lot -> 9 -> 40\n   No family could plan that far ahead, since nobody knew who would choose in the end.\n- the doge swore an oath\n- his family paid\n";
+    expect(await add("notes.txt", notes)).toContain("2. The vote  \n   30 by lot -> 9 -> 40  \n   No family could plan that far ahead, since nobody knew who would choose in the end.\n- the doge swore an oath\n- his family paid\n");
+    const filled = "The river is low in June, and the towpath is dry as far as the old mill\nwhere the ferry used to cross. In winter the water comes up to the second\nstep and the ferry stays tied to its post until the ice has gone from the\nweir.\n";
+    expect((await add("filled.txt", filled)).trim()).toBe(filled.trim());
+  });
+
   test("Word: a list that starts some levels in has no empty bullets, and a dash and a login name no one", async () => {
     // Harvard's coding manual for its food questionnaire: titled "-" by "tmassood".
     const src = unzipSync(readFileSync(file("document1.docx")));
@@ -2478,6 +2499,20 @@ describe("import coverage: files", () => {
     src["word/numbering.xml"] = strToU8(strFromU8(src["word/numbering.xml"]!).replaceAll('"bullet"', '"decimal"'));
     src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replaceAll('w:val="3"', 'w:val="1"'));
     expect((await docxToDoc(zipSync(src))).body).toMatch(/blank:\n\n1\. +code the first\n2\. +or use 999\n/);
+  });
+
+  test("Word: raised and lowered characters stay so, and steps go on after a list set under one of them", async () => {
+    const src = unzipSync(readFileSync(file("document1.docx")));
+    const lists = [["ListNumber", "List Number", "decimal"], ["ListBullet2", "List Bullet 2", "bullet"]] as const;
+    src["word/numbering.xml"] = strToU8(`<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${lists.map(([id, , kind], n) => `<w:abstractNum w:abstractNumId="${n}"><w:lvl w:ilvl="0"><w:numFmt w:val="${kind}"/><w:pStyle w:val="${id}"/></w:lvl></w:abstractNum>`).join("")}${lists.map((_, n) => `<w:num w:numId="${n + 1}"><w:abstractNumId w:val="${n}"/></w:num>`).join("")}</w:numbering>`);
+    src["word/styles.xml"] = strToU8(strFromU8(src["word/styles.xml"]!).replace("</w:styles>", `${lists.map(([id, name], n) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:pPr><w:numPr><w:numId w:val="${n + 1}"/></w:numPr></w:pPr></w:style>`).join("")}</w:styles>`));
+    const line = (style: string, words: string) => `<w:p><w:pPr><w:pStyle w:val="${style}"/></w:pPr><w:r><w:t>${words}</w:t></w:r></w:p>`;
+    const set = (to: string, words: string) => `</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="${to}"/></w:rPr><w:t>${words}</w:t></w:r><w:r><w:t xml:space="preserve">`;
+    const steps = [line("ListNumber", "Sample the soil."), line("ListNumber", "Spread the hay."), line("ListBullet2", "cut it in July"), line("ListBullet2", "spread it in a day"), line("ListNumber", "Mow in August.")].join("");
+    src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replace("<w:body>", `<w:body>${line("Normal", `At 8 kg ha${set("superscript", "−1")} of P${set("subscript", "2")}O${set("subscript", "5")}.`)}${steps}`));
+    const { body } = await docxToDoc(zipSync(src));
+    expect(body).toStartWith("At 8 kg ha⁻¹ of P₂O₅.\n");
+    expect(body).toMatch(/\n1\. +Sample the soil\.\n2\. +Spread the hay\.\n +- +cut it in July\n +- +spread it in a day\n3\. +Mow in August\.\n/);
   });
 
   test("Word: the line in the Title style names the source, not its first section's heading, and stands once", async () => {

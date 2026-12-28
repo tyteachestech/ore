@@ -8,6 +8,7 @@ import { authorList, cleanDate, cleanTitle, removeSoftHyphens, SOFT_HYPHEN } fro
 import { BACK_START, FRONT_END, backPages, frontPages, pageKind, type PageFacts } from "./front-matter.ts";
 import { BLOCK, headingPlaces, headingSlug, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
 import { drawnMath, picturedMath } from "./mathml.ts";
+import { raisedText } from "./web.ts";
 
 export interface EpubDoc {
   title?: string;
@@ -249,6 +250,8 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
   const BLOCKS = "p, li, td, blockquote, div, dd, dt, section, aside";
   const left = taken ? Array.from(document.body!.querySelectorAll(BLOCKS)).filter((e) => !e.querySelector(BLOCKS) && !e.closest(HEADS) && e.textContent?.trim()) : [];
   if (taken && !notes.length && taken >= 2 * left.length && !left.some((e) => (e.textContent?.match(/\S+/g) ?? []).length > 4)) return { md: "", notes, pictures: true };
+  // A heading's stay: links in the book already lead to its plain words. One with an id may be a note's own number.
+  raisedText(document, Array.from(document.querySelectorAll("sup, sub")).filter((e) => !e.id && !e.closest(HEADS)));
   const raw = td.turndown(document.body as unknown as HTMLElement).trim();
   const pictures = !notes.length && !raw.replace(/!\[[^\]]*\]\([^)]*\)|OREGAP\d+OREGAP/g, "").trim();
   // A mark the book sets in brackets ("[12]", Designing for Behavior Change) is a raised number like any other.

@@ -90,7 +90,9 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   const input = (typeof Buffer !== "undefined" ? { buffer: Buffer.from(converted) } : { arrayBuffer: converted.buffer.slice(converted.byteOffset, converted.byteOffset + converted.byteLength) }) as { buffer: Buffer };
   // Code paragraphs (Word's and Pandoc's "Source Code" style) keep their lines and indent, fenced (F177);
   // comments come along at the end instead of vanishing (F187).
-  const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup", "p[style-name='Title'] => p.title:fresh"];
+  const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup", "p[style-name='Title'] => p.title:fresh",
+    // Word's own styles for a list inside a list ("List Bullet 2"): mammoth ended the list around it, and step 4 was step 1.
+    ...[2, 3, 4, 5].flatMap((n) => [["Bullet", "ul"], ["Number", "ol"]].map(([name, list]) => `p[style-name='List ${name} ${n}'] => ${"ul|ol > li > ".repeat(n - 1)}${list} > li:fresh`))];
   const reading = mammoth.convertToHtml(input, { convertImage, styleMap });
   // A part that isn't XML fails inside mammoth as a rejection of its own promise library (bluebird),
   // handed to the unzipper's built-in promise a moment later. Where bluebird waits by microtask (a page's
@@ -131,6 +133,7 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   for (const mark of words?.querySelectorAll("sup:has(a)") ?? []) mark.remove();
   const title = meta.title ?? cleanTitle(words?.textContent?.replace(/ORE0MATH(\d+)ORE0/g, (_, i: string) => math(i)).replace(/ORE0CHART\d+ORE0/g, "").trim());
   if (named && named === document.body.firstElementChild && named.textContent?.trim() === title && !named.querySelector("img, a[href]")) named.remove();
+  (await import("./web.ts")).raisedText(document as unknown as Document);
   const drawn = await Promise.all(charts.map((path) => officeChart(files[path] ? strFromU8(files[path]) : "")));
   for (const { asset } of drawn) if (asset) assets.set(asset.name, asset);
   const body = td
