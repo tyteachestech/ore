@@ -155,7 +155,7 @@ journey("worst case: a skill's level stays on one line beside every kind of gem"
   for (const w of [900, 1280, 1728]) {
     await width(page, w);
     await level.waitFor();
-    const lines = await level.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+    const lines = await level.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(e.getBoundingClientRect().height / Math.max(...[...r.getClientRects()].map((x) => x.height))); });
     if (lines > 1) wrong.push(`at ${w} the level takes ${lines} lines`);
   }
   none(wrong);

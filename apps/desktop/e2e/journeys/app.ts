@@ -840,6 +840,30 @@ journey("the sidebar slides from where it stood however long the page takes to l
   await until("a key ends it", async () => (await page.locator("[data-leaving], [data-morph]").count()) === 0);
 });
 
+journey("skill page: the level's pill holds what he last saw while something covers it, and the pointer on it never cuts its move short", async (page) => {
+  const kept = () => page.evaluate(() => localStorage.getItem("ore.level-seen.learning"));
+  const width = () => page.locator(".level-fill").getAttribute("style");
+  await page.route(/\/ore$/, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "stats") return route.fallback();
+    const response = await route.fetch();
+    const json = ((await response.json()) as { strength: object }[]).map((s) => ({ ...s, strength: { ...s.strength, solid: 12, level: 1, next_level_at: 20 } }));
+    await route.fulfill({ response, json });
+  });
+  await page.evaluate(() => {
+    localStorage.removeItem("ore.level-seen.learning");
+    document.body.insertAdjacentHTML("beforeend", '<div id="cover" style="position:fixed;inset:0 0 0 300px;z-index:999"></div>');
+  });
+  await page.getByRole("button", { name: "Learning", exact: true }).first().click();
+  await page.locator(".level-pill").waitFor();
+  const before = await width();
+  await page.waitForTimeout(1200); // twice as long as it takes to fill
+  if (await kept()) throw new Error("it filled under the cover, and he never saw it");
+  await page.evaluate(() => document.getElementById("cover")!.remove());
+  await until("it starts to fill", async () => (await width()) !== before);
+  await page.locator(".skill-strength-line").first().hover();
+  await until("its move is kept as seen", async () => !!(await kept()));
+});
+
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {
   // axe-core (MPL-2.0) runs in the page on the rules a row's shape can break: a button inside a button or an
   // option, and a grid's rows and cells. The whole app under every rule is another pass (keyboard-a11y memo).

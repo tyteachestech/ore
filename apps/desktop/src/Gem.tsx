@@ -24,10 +24,8 @@ const clamp = (n: number) => Math.max(0, Math.min(1, n));
 /** How far each state is cut: 0 a pebble, 1 a gem. */
 const FORM: Record<GemKind, number> = { rough: 0, ready: 0.55, cut: 1, dull: 1, empty: 1 };
 
-/** The facets of a stone `cut` that far, under a light standing at `lx` (-0.5: up and to the left), `hue`% its own colour.
- *  `on`: how much of its light a facet has, by its number (the level's gem, filling). Its lit faces
- *  hold their colour, not white: on a light page a white face would read as an empty one. */
-export function facets(cut: number, lx = -0.5, hue = mix(62, 100, cut), on?: (i: number) => number) {
+/** The facets of a stone `cut` that far, under a light standing at `lx` (-0.5: up and to the left), `hue`% its own colour. */
+export function facets(cut: number, lx = -0.5, hue = mix(62, 100, cut)) {
   const at = (i: number): P => [+mix(ROUGH[i]![0], CUT[i]![0], cut).toFixed(2), +mix(ROUGH[i]![1], CUT[i]![1], cut).toFixed(2)];
   const len = Math.hypot(lx, -0.6, 0.75);
   return FACETS.map(([a, b, c, nx, ny, nz], i) => {
@@ -35,8 +33,7 @@ export function facets(cut: number, lx = -0.5, hue = mix(62, 100, cut), on?: (i:
     if (i > 4) lit = 0.12 + lit * 0.85;
     lit = mix(0.36 + lit * 0.2, lit, cut);
     const base = hue < 100 ? `color-mix(in srgb, ${C} ${Math.round(hue)}%, #85858c)` : C;
-    const full = lit < 0.45 ? `color-mix(in srgb, ${base} ${Math.round(mix(52, 100, clamp(lit / 0.45)))}%, #000)` : `color-mix(in srgb, #fff ${Math.round(((lit - 0.45) / 0.55) ** 1.5 * (on ? 34 : 72))}%, ${base})`;
-    const tone = on ? `color-mix(in srgb, ${full} ${Math.round(mix(24, 100, on(i)))}%, var(--track))` : full;
+    const tone = lit < 0.45 ? `color-mix(in srgb, ${base} ${Math.round(mix(52, 100, clamp(lit / 0.45)))}%, #000)` : `color-mix(in srgb, #fff ${Math.round(((lit - 0.45) / 0.55) ** 1.5 * 72)}%, ${base})`;
     return <path key={i} d={`M${at(a)}L${at(b)}L${at(c)}Z`} fill={tone} stroke={tone} />;
   });
 }
@@ -90,55 +87,72 @@ export function Cutting({ go, still, size = 36, seam, polished }: { go: boolean;
 }
 
 const FILL_MS = 600, seenKey = (id: string) => `ore.level-seen.${id}`;
-type Fill = { share: number; light?: number };
-/** Where the level's gem stands `t` ms after it began to move from `was` to `now` (shares of a level). `up`: a level was
- *  finished on the way, so it fills whole, light crosses it, and the next one starts. Null once it is there. */
+type Fill = { share: number; light?: number; before?: boolean };
+/** Where the level's pill stands `t` ms after it began to move from `was` to `now` (shares of a level). `up`: a level was
+ *  finished on the way, so it fills whole, light crosses it, and the next one starts;
+ *  `before` says it still shows the level he had. Null once it is there. */
 export function fillAt(t: number, was: number, now: number, up: boolean): Fill | null {
   if (!up) return t >= FILL_MS ? null : { share: mix(was, now, easeOut(t / FILL_MS)) };
-  if (t < FILL_MS) return { share: mix(was, 1, easeOut(t / FILL_MS)) };
-  if (t < FILL_MS + LIGHT_MS) return { share: 1, light: (t - FILL_MS) / LIGHT_MS };
+  if (t < FILL_MS) return { share: mix(was, 1, easeOut(t / FILL_MS)), before: true };
+  if (t < FILL_MS + LIGHT_MS) return { share: 1, light: (t - FILL_MS) / LIGHT_MS, before: true };
   const t2 = t - FILL_MS - LIGHT_MS;
   return t2 >= FILL_MS ? null : { share: mix(0, now, easeOut(t2 / FILL_MS)) };
 }
 
-/** A skill's level as one gem (D-new-skill-flair): its eight faces light in turn as gems are cut, and the last one
- *  finishes the level. It moves when he has cut gems since he last saw it, from where it stood then; `replay` (the
- *  pointer on it) fills it again. Under Reduce Motion it is simply where it is. */
-export function LevelGem({ id, k, size = 32, replay }: { id: string; k: Pick<Strength, "solid" | "level" | "next_level_at">; size?: number; replay?: boolean }) {
+/** From the keyboard and under Reduce Motion nothing moves (D461). */
+const still = () => document.documentElement.hasAttribute("data-keys") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Nothing lies over it and it is in the window. */
+const seenOn = (el: Element | null) => {
+  const r = el?.getBoundingClientRect();
+  return !!r && !!el!.parentElement?.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+};
+
+/** A skill's level as a pill that fills in the skill's colour, behind its words, as gems are cut (D-new-skill-flair, his
+ *  pick of ten). It moves when he has cut gems since he last saw it, from where it stood then; `replay` (the pointer on
+ *  it) fills it again. From the keyboard and under Reduce Motion it is simply where it is. */
+export function LevelPill({ id, k, replay }: { id: string; k: Pick<Strength, "solid" | "ready" | "level" | "next_level_at">; replay?: boolean }) {
   const now = levelProgress(k).share;
   const [fill, setFill] = useState<Fill | null>(null);
+  const [had, setHad] = useState(k.level);
+  const pill = useRef<HTMLSpanElement>(null);
   const frame = useRef(0);
-  const play = useCallback((was: number, to: number, up: boolean, seen?: () => void) => {
+  /** A real move is waiting or playing: the pointer's replay never cuts it off. */
+  const real = useRef(false);
+  const play = useCallback((was: number, to: number, up: boolean, done?: () => void) => {
     cancelAnimationFrame(frame.current);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setFill(null), seen?.();
     let t0 = 0;
-    setFill({ share: was });
     frame.current = requestAnimationFrame(function tick(at) {
       t0 ||= at;
       const next = fillAt(at - t0, was, to, up);
       setFill(next);
       if (next) frame.current = requestAnimationFrame(tick);
-      else seen?.();
+      else done?.();
     });
   }, []);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   useLayoutEffect(() => {
     const [level, share] = (load(seenKey(id)) ?? "0 0").split(" ").map(Number) as [number, number];
-    const seen = () => save(seenKey(id), `${k.level} ${now}`); // once it has played: left before, it plays next time
-    if (k.level > level) play(share, now, share > 0 || level > 0, seen);
-    else if (k.level === level && now > share) play(share, now, false, seen);
-    else setFill(null), seen(); // a gem came loose: no show of it
+    const done = () => (real.current = false, save(seenKey(id), `${k.level} ${now}`)); // once it has played: left before, it plays next time
+    if (still() || k.level < level || (k.level === level && now <= share)) return setFill(null), done(); // a gem came loose: no show of it
+    real.current = true;
+    setHad(level);
+    setFill({ share, before: k.level > level });
+    let wait = 0;
+    // The page lives on under Review and behind its other tabs: the pill holds where it stood until he can see it.
+    const start = () => (seenOn(pill.current) ? play(share, now, k.level > level && (level > 0 || share > 0), done) : void (wait = window.setTimeout(start, 250)));
+    start();
+    return () => (clearTimeout(wait), cancelAnimationFrame(frame.current));
   }, [id, k.level, now, play]);
   useEffect(() => {
-    if (replay) play(0, now, false);
+    if (replay && !real.current && !still()) play(0, now, false);
   }, [replay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { share, light } = fill ?? { share: now, light: undefined };
+  const { share, light, before } = fill ?? { share: now };
+  const c = gemCount(k);
   return (
-    <svg className="gem level-gem" width={size} height={size} viewBox="1 1 22 22" aria-hidden="true">
-      <g strokeLinejoin="round" strokeWidth={0.5}>
-        {facets(1, light === undefined ? undefined : -0.5 + Math.sin(clamp(light) * 2 * Math.PI) * 1.6, 100, (i) => clamp(share * FACETS.length - i))}
-      </g>
-    </svg>
+    <span ref={pill} className="level-pill">
+      <span className="level-fill" style={{ width: `${(share * 100).toFixed(1)}%` }} />
+      <Gem kind="cut" size={24} light={light} />
+      <span className="lv"><b>{c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `Level ${before ? had : k.level}`}</b>{k.next_level_at - k.solid} to go</span>
+    </span>
   );
 }
 

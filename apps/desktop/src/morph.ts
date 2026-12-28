@@ -19,6 +19,9 @@ function pictureOf(pane: HTMLElement) {
   return { el, scroll: () => [el, ...el.querySelectorAll("*")].forEach((x, i) => tops[i] && (x.scrollTop = tops[i]!)) };
 }
 
+/** Ends a slide still under way, so what opens next starts from where things stand. */
+export const settleMorph = () => settle?.();
+
 /** A side pane opens or closes (the sidebar, the Reader's panel, the tutor): the pane slides in from its edge or off
  *  it, and the page glides to its new width beside it. The change itself lands at once, laid out one time, so a click
  *  or a key while it moves does what it always does, and a key ends the slide. The sidebar, only hidden when it
