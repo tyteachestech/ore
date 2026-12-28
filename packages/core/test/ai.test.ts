@@ -1756,6 +1756,17 @@ describe("a partway finish (D100)", () => {
     expect(finishScope(findItem(lib, id))!.stopped_after).toBe(code);
   });
 
+  test("with only a book's index left, its letters as headings, he read it all; a chapter after it is still to read", async () => {
+    const lib = await tempLibrary();
+    const text = `# XI. Literature\n\nThe last line.\n\n<!-- chapter 15 -->\n\n# Index\n\n## A\n\n${"Accent, 26, 36\n\n".repeat(40)}## F\n\n${"French, 12, 90\n\n".repeat(40)}`;
+    const at = text.indexOf("Accent");
+    const [book, more] = [text, `${text}# Afterword\n\n${"What came after. ".repeat(40)}`].map((body, i) => createItem(lib, { type: "markdown", title: `Book ${i}`, body }));
+    const ids = [(await book!).meta.id, (await more!).meta.id];
+    for (const id of ids) await scopeFinish(lib, id, { reached: at });
+    expect(finishScope(findItem(lib, ids[0]!))).toBeNull();
+    expect(finishScope(findItem(lib, ids[1]!))).not.toBeNull();
+  });
+
   test("with only references, footnotes and thanks left, he read it all; a section after them is still to read", async () => {
     const lib = await tempLibrary();
     const refs = Array.from({ length: 12 }, (_, i) => `${i + 1}. Author, A. A paper about sleep and memory. *Journal* **2009**, *${i}*, 1–9.`).join("\n\n");

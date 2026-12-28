@@ -285,6 +285,17 @@ describe("ingest", () => {
     expect(addText(lib, "  \n ")).rejects.toThrow("text is empty");
   });
 
+  test("pasted text whose first line is its title has it as its heading, said once; the same paste again is the same source", async () => {
+    const lib = await tempLibrary();
+    const text = "Why divide by n − 1? (an answer)\n\nThe spread around your own mean is too small.";
+    const a = await addText(lib, text);
+    expect(a.meta.title).toBe("Why divide by n − 1? (an answer)");
+    expect(a.body.trim()).toBe(`# ${text}`);
+    expect((await addText(lib, text)).meta.id).toBe(a.meta.id);
+    // A short first sentence is the text's own, and a line that runs on is no title line.
+    for (const t of ["Spacing beats cramming.\n\nMore.", "One line\nand the next"]) expect((await addText(lib, t)).body.trim()).toBe(t);
+  });
+
   test("text that is only invisible characters is empty, not a source with a blank name (F557)", async () => {
     const lib = await tempLibrary();
     await expect(addText(lib, "\u200b\u200d\n\ufeff\u2060 \u00ad")).rejects.toThrow("text is empty");

@@ -31,13 +31,13 @@ type Result = { failure: string | null; failed: Entry[]; cancelled: boolean };
 const skills = [{ id: "learning", name: "Learning" }, { id: "ai", name: "AI" }] as Parameters<typeof AddBox>[0]["skills"];
 
 /** An Add box whose add waits until the test says how it went. */
-async function addBox() {
+async function addBox(onCreate: Parameters<typeof AddBox>[0]["onCreate"] = async () => undefined) {
   const adds: { list: Entry[]; skills: string[]; done: (r: Result) => void }[] = [];
   let shown = true;
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const render = () => act(async () => root.render(<TooltipProvider>{shown && (
     <AddBox skill={null} skills={skills} have={[]} notify={quiet}
-      onCreate={async () => undefined} onFollow={async () => null} onPickFiles={async () => []}
+      onCreate={onCreate} onFollow={async () => null} onPickFiles={async () => []}
       onAdd={(list, picked) => new Promise((done) => adds.push({ list, skills: picked, done }))}
       onClose={() => { shown = false; void render(); }}
     />
@@ -47,14 +47,13 @@ async function addBox() {
   const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>(".add-box button")].find((b) => b.textContent?.includes(name))!;
   return {
     adds, field, button,
-    async type(text: string) {
+    async type(text: string, f: HTMLInputElement | HTMLTextAreaElement = field()!) {
       await act(async () => {
-        const f = field()!;
-        Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(f, text);
+        Object.getOwnPropertyDescriptor((f.tagName === "INPUT" ? w.HTMLInputElement : w.HTMLTextAreaElement).prototype, "value")!.set!.call(f, text);
         f.dispatchEvent(new w.Event("input", { bubbles: true }) as unknown as Event);
       });
     },
-    press: (key: string) => act(async () => void field()!.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }) as unknown as Event)),
+    press: (key: string, on: Element = field()!) => act(async () => void on.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }) as unknown as Event)),
     click: (b: HTMLButtonElement) => act(async () => b.click()),
     end: (r: Partial<Result>, n = -1) => act(async () => adds.at(n)!.done({ failure: null, failed: [], cancelled: false, ...r })),
     async reopen() {
@@ -172,6 +171,26 @@ test("a link to a PDF is named in the box, and its site's feed is not offered in
     await act(() => Bun.sleep(600));
     expect(foot()).toContain("Link · Rosenshine Principles.pdf");
     expect(foot()).not.toMatch(/Follow|American Federation/);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a skill made in the box and ↵ again at once: the add waits for the skill and goes in it", async () => {
+  let made!: (k: (typeof skills)[number]) => void;
+  const names: string[] = [];
+  const t = await addBox((name) => (names.push(name), new Promise((done) => (made = done))));
+  try {
+    await t.type("A lesson plan of mine");
+    await t.click(document.querySelector<HTMLButtonElement>('button[aria-label^="Skills for"]')!);
+    const find = document.querySelector<HTMLInputElement>(".skill-picker input")!;
+    await t.type("Teaching English", find);
+    await t.press("Enter", find);
+    await t.press("Enter", document.activeElement!); // wherever his keys are now
+    await act(async () => made({ ...skills[0]!, id: "teaching-english", name: "Teaching English" }));
+    expect(names).toEqual(["Teaching English"]);
+    expect(t.adds.map((a) => a.skills)).toEqual([["teaching-english"]]);
+    await t.end({});
   } finally {
     await t.close();
   }
