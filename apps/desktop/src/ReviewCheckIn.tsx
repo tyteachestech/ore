@@ -88,8 +88,8 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
 }
 
 function Question({ t, notify, pass }: { t: Try; notify: Notify; pass: () => void }) {
-  const save = async (text: string, mine: boolean) => {
-    const use = writeUse(t, text, mine);
+  const save = async (text: string, mine: boolean, next?: string) => {
+    const use = writeUse(t, text, mine, next);
     if (!(await change(notify, { message: use.msg, kind: "quiet", write: (on) => (on ? use.run() : use.undo()) }))) return false;
     if (text) askMole(t.id);
     return true;
@@ -103,7 +103,7 @@ function Question({ t, notify, pass }: { t: Try; notify: Notify; pass: () => voi
       </h1>
       {t.when && <p className="checkin-when">{t.when}</p>}
       {!t.point && planOf(t) && <p className="checkin-when">“<Formulas text={passageText(t.exact, true)} />”</p>}
-      <Did t={t} skip="Not yet" onSave={save} onClose={pass} />
+      <Did t={t} skip="Not yet" onward="Start review" onSave={save} onClose={pass} />
     </div>
   );
 }

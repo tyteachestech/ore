@@ -12,6 +12,7 @@ for (const k of ["window", "document", "HTMLElement", "Node", "MutationObserver"
 const g = globalThis as Record<string, unknown>;
 g.IS_REACT_ACT_ENVIRONMENT = true;
 let reduce = false;
+g.ResizeObserver = class { observe() {} disconnect() {} };
 g.matchMedia = () => ({ matches: reduce, addEventListener() {}, removeEventListener() {} });
 g.requestAnimationFrame = (fn: (t: number) => void) => setTimeout(() => fn(performance.now()), 16);
 g.cancelAnimationFrame = (id: number) => clearTimeout(id);
@@ -33,7 +34,7 @@ afterEach(async () => {
   reduce = false;
   for (const done of [...open]) await done();
 });
-async function mount(e: never, roll = 0, quick = false) {
+async function mount(e: never, roll = 0, quick = false, onDone: () => void = () => {}) {
   const body = document.createElement("div");
   body.className = "review-body";
   document.body.appendChild(body);
@@ -42,7 +43,7 @@ async function mount(e: never, roll = 0, quick = false) {
   const random = Math.random;
   Math.random = () => roll;
   try {
-    await act(async () => root.render(<TooltipProvider><EndScreen end={e} skills={skills} quick={quick} onDone={() => {}} onAgain={() => {}} /></TooltipProvider>));
+    await act(async () => root.render(<TooltipProvider><EndScreen end={e} skills={skills} quick={quick} onDone={onDone} onAgain={() => {}} onDig={() => {}} /></TooltipProvider>));
   } finally {
     Math.random = random;
   }
@@ -75,6 +76,45 @@ test("under Reduce Motion the whole ending stands at once, Done holding the keys
   expect([s.q(".ahead[data-go]"), s.q(".end-mole[data-waits]"), s.q(".gem-cutting[data-cutting]")]).toEqual([1, 0, 0]);
   expect(text(s.body, ".end-says .says-line")).toBe("Goal met. You rock.");
   expect(document.activeElement?.className).toContain("quiz-go");
+});
+
+const trying = (over = {}) => ({ id: "t1", ts: days(-9), status: "open", intent: "apply", note: "Ask what they need", when: "When I open a call", activeSkill: "writing", ...over });
+const saying = (tries: unknown[], dig?: unknown) => ({ ...(end([]) as object), tries, dig }) as never;
+const inBox = (s: { body: HTMLElement }) => s.body.querySelector<HTMLTextAreaElement>(".end-plan textarea")!;
+
+test("the end asks for the plan he is on from memory, shows the real one beside what he said, and asks once in a few days", async () => {
+  reduce = true;
+  g.localStorage = undefined;
+  const { markPlanAsked } = await import("../src/try-asked");
+  const s = await mount(saying([trying()], { skill: "ai", goal: "Explain it" }));
+  expect(text(s.body, ".end-plan-ask")).toContain("What’s your plan for Writing?");
+  expect(s.body.textContent).not.toContain("Ask what they need"); // from memory
+  expect(s.q(".review-dig")).toBe(0); // one ask at a time
+  expect(document.activeElement).toBe(inBox(s) as never);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(inBox(s), "Ask first");
+    inBox(s).dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  await act(async () => void inBox(s).dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }) as never));
+  expect([...s.body.querySelectorAll(".end-plan dd")].map((d) => d.textContent)).toEqual(["Ask first", "I open a call", "Ask what they need"]);
+  expect(document.activeElement?.className).toContain("quiz-go");
+  await s.done();
+  const again = await mount(saying([trying()]));
+  expect([again.q(".end-plan"), document.activeElement?.className.includes("quiz-go")]).toEqual([0, true]);
+  await again.done();
+  markPlanAsked("t2");
+  expect((await mount(saying([trying({ id: "t2" })]))).q(".end-plan")).toBe(0);
+});
+
+test("an empty Enter on the plan is Done, and a held one is nothing", async () => {
+  reduce = true;
+  let left = 0;
+  const s = await mount(saying([trying({ id: "t3" })]), 0, false, () => left++);
+  const enter = (repeat: boolean) => act(async () => void inBox(s).dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true, repeat }) as never));
+  await enter(true);
+  expect(left).toBe(0);
+  await enter(false);
+  expect(left).toBe(1);
 });
 
 test("what he recalled is said as it was: all of it, one, none, and a day caught up short of its goal", async () => {

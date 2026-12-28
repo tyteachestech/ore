@@ -3,7 +3,7 @@ import { dropAhead, orAhead } from "./ahead";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
-import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today } from "./ore";
+import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today, type Try } from "./ore";
 import { Stale } from "./history";
 import { errorText, type Forget, type Notify } from "./util";
 
@@ -24,7 +24,7 @@ export type KeepGoing = { pick: null; source?: string };
 
 /** The session receipt, and today before and after it (for the ring and level-ups). `dig`: a skill ready to be
  *  explained whole (D325), offered once on the end screen; null when none. */
-export type End = { /** What Keep going opens. */ again: KeepGoing; session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
+export type End = { /** What Keep going opens. */ again: KeepGoing; session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** What he is trying now, in the skills he reviewed. */ tries?: Try[]; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
 
 /** A rating as he gave it: the exercise, his answer and how sure he was, and the AI's grade if it gave one (D21). */
 export type Answer = {
@@ -575,13 +575,15 @@ export class ReviewSession<S> {
       }
       // So is the dig a finished session may offer (D325): one skill, of the ones he reviewed; the Mac's mole reads it.
       const dig = quick || source || PHONE ? null : run<{ skill: string; goal: string } | null>("dig", "--ready", ...(pick ?? []).map((s) => opt("skill", s))).catch(() => null);
+      // The try whose plan the end asks for (D-new-say-the-plan): where the check-in asks, never after a short or single-source review.
+      const tries = quick || source || this.short ? [] : run<Try[]>("tries", "--now", ...pickArgs(pick)).catch(() => []);
       // Home draws the Today it last read until a fresh one lands (F125): hand it this one,
       // so Done doesn't show the morning's progress and then push the list down when the goal line appears.
       const today = await run<Today>("today");
       rememberToday(today);
       // Left after midnight: the ring is the new day's, which this session added only what it rated since to.
       if (this.dayTurned()) this.newDay(today, Math.min(this.turnedMs, today.active_ms));
-      this.end = { again: { pick: null, source: this.queue?.length && !this.practising ? source : undefined }, session: receipt, today, before: this.before, dig: await dig, turned: this.turned };
+      this.end = { again: { pick: null, source: this.queue?.length && !this.practising ? source : undefined }, session: receipt, today, before: this.before, dig: await dig, tries: await tries, turned: this.turned };
       this.changed();
     } catch (e) {
       // The end itself wasn't written: his ratings and minutes are, and Try again ends this same session, so it

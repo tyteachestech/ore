@@ -172,13 +172,14 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
           <h2 id="part-recall-title"><TryLine t={nowTry} /></h2>
           {nowTry.when && <p className="quiet">{nowTry.when}</p>}
           {!nowTry.point && planOf(nowTry) && <p className="quiet">“<Formulas text={passageText(nowTry.exact, true)} />”</p>}
-          <p className="part-ask">Did you try it since last time? How did it go?</p>
+          <p className="part-ask">Did you try it since last time?</p>
           <Did
             key={nowTry.id}
             t={nowTry}
             skip="Not yet, go on"
-            onSave={async (text, mine) => {
-              const ok = await tries.did(nowTry, text, mine);
+            onward="Next: the recap"
+            onSave={async (text, mine, next) => {
+              const ok = await tries.did(nowTry, text, mine, next);
               if (ok) setRun((r) => ({ ...r, tried: text }));
               return ok;
             }}

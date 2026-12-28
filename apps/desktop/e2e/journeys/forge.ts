@@ -368,6 +368,8 @@ journey("dig: a finished session offers one skill's dig; he explains the goal fr
   for (const exact of ["Effortful retrieval, the kind that feels a little hard, produces larger gains than easy retrieval.", "The advantage only appears after a delay"]) marks.push((await ore("highlight", src.id, "--exact", exact, "--intent", "card")) as { id: string });
   await ore("skills", "set", "learning", "--goal", GOAL);
   try {
+    // A plan to say from memory comes before a dig: his were asked for lately.
+    await page.evaluate((rows) => localStorage.setItem("ore.try-plan-asked", JSON.stringify(rows)), ((await ore("tries")) as { id: string }[]).map((t) => [t.id, { v: true, at: Date.now() }]));
     await page.reload();
     await page.locator(".side-item").first().waitFor();
     // The end of a session: one line for the one skill ready to dig, and a click opens it on the skill's page.
