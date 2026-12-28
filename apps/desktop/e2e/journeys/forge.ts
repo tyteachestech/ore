@@ -208,11 +208,11 @@ journey("forge: ⌘Z while a plan edit is still being written takes back that ed
 
 journey("forge: Again pressed twice while its use is being saved keeps one use (Codex UX sweep)", async (page) => {
   // The button reads Save since F2312; the title keeps the guard phrase of F460.
+  const before = await newTry(page, "Creativity", "Read one poem aloud"); // the one he is on, so this one offers Try this now
   const id = await newTry(page, "Creativity", "Write three bad first lines");
   try {
-    const go = page.getByRole("button", { name: "Try this now" });
-    if (await go.count()) await go.click();
-    if (!(await whatHappened(page).count())) await page.getByRole("button", { name: "I did it", exact: true }).click();
+    await page.getByRole("button", { name: "Try this now" }).click();
+    // The try he is on opens its write-up by itself once the pick is saved, and "I did it" goes (F-new-pick-opens).
     await whatHappened(page).fill("Two were usable.");
     await hold(page, "tried");
     const again = tryPage(page).getByRole("button", { name: /^Save/ });
@@ -227,7 +227,7 @@ journey("forge: Again pressed twice while its use is being saved keeps one use (
     if (n !== 1) throw new Error(`one use was saved ${n} times`);
   } finally {
     await page.locator(".sidebar .side-item").first().click().catch(() => {});
-    await ore("annotate", id, "--status", "deleted");
+    for (const t of [id, before]) await ore("annotate", t, "--status", "deleted");
   }
 });
 
