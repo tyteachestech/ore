@@ -876,6 +876,8 @@ img.doc-thumb { cursor: zoom-in; }
 }
 .doc p, .doc ul, .doc ol, .doc blockquote, .doc pre, .doc table { margin: 0 0 1.05em; }
 .doc p, .doc li { text-wrap: pretty; }
+/* WebKit counts a formula among the words wrong there: lines broke with three quarters of them empty. */
+.doc :is(p, li):has(.katex, .math-end) { text-wrap: auto; }
 .doc h1, .doc h2, .doc h3, .doc h4 { color: var(--text); line-height: 1.3; margin: 1.6em 0 0.45em; font-weight: 650; }
 .doc > :first-child, .doc > .slab:first-child > :first-child { margin-top: 0.6em; }
 .doc > .slab:first-child { margin-top: 0; }
@@ -1004,7 +1006,7 @@ img.doc-thumb { cursor: zoom-in; }
 /* KaTeX lays 2px past a number's end (its Safari fix), so a formula that fits could slide, and faded over its number. */
 .katex .katex-tag .vlist-t2 { margin-right: 0; }
 /* A formula in a line of text: WebKit lets a line end after it whatever follows, so the punctuation that touches it is
-   held to it; its own breaks, at + and =, stay. */
+   held to it (a formula sent as a picture too); its own breaks, at + and =, stay. */
 .math-end { white-space: nowrap; }
 .math-end .katex-html { white-space: normal; }
 /* A long piece of one (a fraction, a root) that is wider than the column scrolls on its own, or the whole page slid

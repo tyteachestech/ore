@@ -33,9 +33,10 @@ export const rehypeAutoDir = () => (tree: HastNode) => {
     // A list's or quote's own `auto` would skip its items (each has its own), so it is set from its first letter.
     else if (n.type === "element" && (n.tagName === "ol" || n.tagName === "ul" || n.tagName === "blockquote"))
       n.properties = { ...n.properties, dir: /^[^\p{L}]*[\p{sc=Arabic}\p{sc=Hebrew}\p{sc=Syriac}\p{sc=Thaana}\p{sc=Nko}]/u.test(textOf(n)) ? "rtl" : "ltr" };
-    // A dash typed as "--" (every MIT and TED transcript) stays whole: a line that starts with its second "-" reads as a bullet.
-    if (n.children && !NO_DASH.has(n.tagName!)) n.children = n.children.flatMap((c) => (c.type !== "text" || !c.value!.includes("--") ? [c] : c.value!.split(/(--+)/).filter(Boolean).map((value): HastNode =>
-      value === "--" || value === "---" ? { type: "element", tagName: "span", properties: { className: "dash" }, children: [{ type: "text", value }] } : { type: "text", value })));
+    // A dash typed as "--" (every MIT and TED transcript) or an arrow as "->" stays whole: a line that starts with its
+    // second "-" reads as a bullet, and one with its ">" as a quote.
+    if (n.children && !NO_DASH.has(n.tagName!)) n.children = n.children.flatMap((c) => (c.type !== "text" || !/-[->]/.test(c.value!) ? [c] : c.value!.split(/(-+>|--+)/).filter(Boolean).map((value): HastNode =>
+      /^(--|---|-+>)$/.test(value) ? { type: "element", tagName: "span", properties: { className: "dash" }, children: [{ type: "text", value }] } : { type: "text", value })));
     n.children?.forEach(walk);
   };
   walk(tree);

@@ -1701,9 +1701,19 @@ journey("reader: a passage looked up, by a link in the text or in search, leaves
 journey("Reader: a formula, a line of code and a table wider than the column fade at the edge that hides more, and a short one doesn't", async (page) => {
   const row = (cell: (i: number) => string) => `|${Array.from({ length: 14 }, (_, i) => ` ${cell(i)} |`).join("")}`;
   await page.getByRole("button", { name: "+ Add" }).click();
-  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\n\\begin{equation}\na + b \\tag{3}\n\\end{equation}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThis table is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n$$\n\\begin{align} a &= b \\\\ c &= d \\end{align}\n$$\n\nThat is all.`);
+  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\n\\begin{equation}\na + b \\tag{3}\n\\end{equation}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThis table is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n$$\n\\begin{align} a &= b \\\\ c &= d \\end{align}\n$$\n\nThe flux is $$F = \\sigma T^4$$ with $$\\sigma = 5.67 \\times 10^{-8}\\ \\mathrm{W\\,m^{-2}\\,K^{-4}}$$, so twice as hot means $$2^4 = 16$$ times the power from each square metre.\n\nThat is all.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("That is all.").waitFor();
+  // A sentence with formulas fills its lines: "times the power" stood alone on one (month 5, astronomer M9).
+  const spare = await page.locator(".doc p").filter({ hasText: "twice as hot" }).evaluate((p) => {
+    const tall = (w: number) => ((p.style.width = `${w}px`), p.getBoundingClientRect().height);
+    const widths = Array.from({ length: 30 }, (_, i) => 400 + i * 5), ours = widths.map(tall);
+    p.style.setProperty("text-wrap", "auto");
+    const least = widths.map(tall);
+    p.removeAttribute("style");
+    return widths.filter((_, i) => ours[i]! > least[i]! + 4);
+  });
+  if (spare.length) throw new Error(`a sentence with formulas takes a line more than it needs at ${spare.join(", ")}px`);
   const formula = page.locator(".doc .katex-display");
   const scrollTo = (box: Locator, part: number) => box.evaluate((el, part) => { el.scrollLeft = (el.scrollWidth - el.clientWidth) * part; }, part);
   const code = page.locator(".doc pre.code-block > code");
