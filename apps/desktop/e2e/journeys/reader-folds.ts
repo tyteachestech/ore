@@ -151,7 +151,9 @@ journey("reader: a part's notes sit under one shut Notes row that opens in place
     if (await page.locator(".doc .katex-display").first().isVisible()) throw new Error("a note's formula shows in the text while its row is shut");
     // A mark still shows its note where he is reading.
     await page.locator(".doc a.fn").first().hover();
-    await page.locator(".tip.note").getByText("The harbour ledger of 1911 gives the hours").waitFor();
+    // The mark of a note's own note is left out: it read "the last boat.^2" (month 5, historian M4).
+    const said = await page.locator(".tip.note").textContent();
+    if (said !== "The harbour ledger of 1911 gives the hours: dusk until the last boat.") throw new Error(`the note's preview reads "${said}"`);
     await page.mouse.move(5, 5);
     await page.locator(".tip.note").waitFor({ state: "detached" });
     // Open: every note of the run and a note's second paragraph with it, and the row has not moved under the pointer.
@@ -172,7 +174,7 @@ journey("reader: a part's notes sit under one shut Notes row that opens in place
     await page.keyboard.press("Enter");
     await until("Enter on the row shuts it", async () => !(await first.isVisible()));
     // A click on a mark goes to its note, opening the row it is under.
-    await page.locator(".doc a.fn").nth(2).click();
+    await page.locator(".doc a.fn").nth(3).click();
     await until("the mark's click opens its notes", () => last.getByText("Three accounts agree").isVisible());
     if (await first.isVisible()) throw new Error("a click on the third mark opened the first part's notes");
     // A highlight dragged across a shut row takes its notes too (they are between its ends in the text): the row

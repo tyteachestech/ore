@@ -140,12 +140,12 @@ function noteFor(mark: Element): Element | undefined {
   return all.find((n) => mark.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) ?? all[0];
 }
 
-/** The note's text without its number, for the preview a mark shows. */
+/** The note's text without its number or the marks of its own notes, for the preview a mark shows. */
 function noteText(mark: Element): string {
-  const back = noteFor(mark);
-  const block = back?.closest("p, li");
-  if (!back || !block) return "";
-  return (block.textContent ?? "").slice((back.textContent ?? "").length).replace(/^[:\s]+/, "").trim();
+  const block = noteFor(mark)?.closest("p, li")?.cloneNode(true) as Element | undefined;
+  if (!block) return "";
+  block.querySelectorAll("a.fn, a.fn-back").forEach((a) => a.remove());
+  return (block.textContent ?? "").replace(/^[:\s]+/, "").trim();
 }
 
 /** The tallest a hover preview gets (`.tip`, six lines), to keep it in the window. */
