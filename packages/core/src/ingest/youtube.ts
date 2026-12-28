@@ -6,6 +6,8 @@ import { decodeCharacterReferences } from "../text-map.ts";
 import { scriptLanguage } from "./language.ts";
 
 export interface YoutubeDoc {
+  /** A cue in its captions can't be read: another copy of them, when there is one, is better. */
+  odd?: boolean;
   title: string;
   author?: string;
   published?: string;
@@ -167,6 +169,15 @@ export function cutsOffCaptions(saved: string | undefined, incoming: string): bo
 
 export type Chapter = { start_time: number; title: string };
 
+/** A downloaded track's text. One with a cue that can't be read (`odd`) still comes in when it is all there is, never in
+ *  place of a copy he has: that may hold more, and his highlights. Undefined when it holds no words, or fewer than his. */
+export function readCaptions(vtt: string, chapters: Chapter[] = [], saved?: string): { body: string; odd: boolean } | undefined {
+  const whole = vttToBody(vtt, chapters, "download"), odd = !whole.trim();
+  const body = odd ? vttToBody(vtt, chapters) : whole;
+  if (!body.trim() || cutsOffCaptions(saved, vtt) || (odd && saved && saved !== vtt)) return undefined;
+  return { body, odd };
+}
+
 // Paragraphs of roughly 30–60 s, each opening with [mm:ss]. A video's chapters become headings, so
 // the reader's outline jumps through it; a paragraph never runs across one. A caption's line ends where the
 // screen does, so both go where a sentence starts: a chapter to the start nearest its time, within 10 s. Captions
@@ -299,8 +310,8 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
   } else if (opts.listen) vtt = await listen(bin, info.webpage_url ?? url, info.language ?? scriptLanguage(info.title), opts.onProgress);
   else throw new Error("This video has no captions, so there’s no transcript to read. If you have one, paste it here instead.");
   // A 200 response can be an empty track or a sign-in page. The description alone is no transcript.
-  const transcript = vttToBody(vtt, info.chapters ?? [], "download");
-  if (!transcript.trim() || cutsOffCaptions(opts.savedCaptions, vtt)) throw new Error("The video’s transcript is empty or damaged. Try again later or paste the transcript instead.");
+  const transcript = readCaptions(vtt, info.chapters ?? [], opts.savedCaptions);
+  if (!transcript) throw new Error("The video’s transcript is empty or damaged. Try again later or paste the transcript instead.");
   const d = info.upload_date;
   return {
     title: info.title,
@@ -308,7 +319,8 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
     published: d ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : undefined,
     url: info.webpage_url ?? url,
     vtt,
-    body: transcript + description(info.description),
+    body: transcript.body + description(info.description),
+    odd: transcript.odd,
   };
 }
 

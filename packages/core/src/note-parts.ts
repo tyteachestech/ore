@@ -41,9 +41,10 @@ function words(l: string): string {
 export const ABBREV = /(?:^|[\s(\[“"'])(?:\p{Lu}|(?:\p{L}\.)+\p{L}|Mr|Mrs|Ms|Mx|Dr|Prof|Sr|Jr|St|Mt|Gen|Gov|Col|Capt|Lt|Sgt|Rev|Hon|Pres|Sen|Rep|No|Nos|Vol|Fig|Figs|Eq|Ch|Sec|pp?|vs|al|Inc|Ltd|Co|Corp|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.\s*$/u;
 
 /** A line's sentences: in prose each is an idea of its own, where a whole paragraph counted as recalled for its first
- *  one. One goes on after an abbreviation, and before a lowercase word. A full-width stop needs no space. */
+ *  one. One goes on after an abbreviation, and before a lowercase word. A full-width stop needs no space after it, but
+ *  one inside a quote does: 「行こう。」と彼は言った。 is one sentence. */
 const sentences = (l: string): string[] =>
-  l.split(/(?<=[.!?][)\]"'”’*_]*)\s+(?!\p{Ll})|(?<=[。！？][」』）】”’*_]*)\s*(?![。！？」』）】”’*_])/u).reduce<string[]>((out, s) => (ABBREV.test(out.at(-1) ?? "") ? [...out.slice(0, -1), `${out.at(-1)} ${s}`] : [...out, s]), []);
+  l.split(/(?<=[.!?。！？][)\]"'”’」』）】*_]*)\s+(?!\p{Ll})|(?<=[。！？][）】*_]*)(?![\s。！？」』）】”’*_])/u).reduce<string[]>((out, s) => (ABBREV.test(out.at(-1) ?? "") ? [...out.slice(0, -1), `${out.at(-1)} ${s}`] : [...out, s]), []);
 
 /** A dig kept in the note (D325; "Goal try" before it). A recall itself, under a date, which is no cue for another. */
 export const DIG = /^(?:Goal try|Dig), (\d{4}-\d{2}-\d{2})$/;

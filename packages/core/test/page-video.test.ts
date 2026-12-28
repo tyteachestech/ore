@@ -97,6 +97,32 @@ describe("adding a page with a video", () => {
     expect((await reimportSource(lib, item.meta.id)).item.body).toContain("A new tour.");
   });
 
+  test("a video with one caption that can't be read comes in; read again, that track never replaces the copy he has", async () => {
+    const cue = (i: number, t: string) => `00:00:0${i}.000 --> 00:00:0${i + 1}.000\n${t}`;
+    const track = (odd: string, first = "Welcome to the tour.", last: string[] = []) => ["WEBVTT", cue(1, first), odd, cue(5, "The end of the talk."), ...last].join("\n\n");
+    const url = "https://www.youtube.com/watch?v=abcdefghijk";
+    for (const odd of [cue(3, ""), cue(3, "one\n\ntwo"), "00:00:04.000 --> 00:00:03.500\nhm", cue(3, "A --> B"), "blank last"]) {
+      const made = (first?: string) => (odd === "blank last" ? track(cue(3, "Hm."), first, [cue(7, " ")]) : track(odd, first));
+      const lib = await tempLibrary();
+      serve({}, made());
+      const item = await addSource(lib, url);
+      expect(item.body).toContain("Welcome to the tour.");
+      expect(item.body).toContain("The end of the talk.");
+      // The same track is no loss; a changed one with the odd caption may be.
+      expect((await reimportSource(lib, item.meta.id)).item.body).toContain("The end of the talk.");
+      serve({}, made("Another start."));
+      await expect(reimportSource(lib, item.meta.id)).rejects.toThrow(/transcript/);
+      expect(findItem(lib, item.meta.id).body).toContain("Welcome to the tour.");
+    }
+    // A page's own whole captions are better than YouTube's odd ones.
+    const page = "https://ocw.mit.edu/courses/tour/";
+    const player = `<video data-setup='{"sources": [{"src": "https://www.youtube.com/embed/abcdefghijk"}]}'><track kind="captions" src="/own.vtt" srclang="en"></video>`;
+    serve({ [page]: article(TEXT + player + embed("abcdefghijk")), "https://ocw.mit.edu/own.vtt": track(cue(3, "In the middle.")) }, track(cue(3, "")));
+    expect((await addSource(await tempLibrary(), page)).body).toContain("In the middle.");
+    serve({ [page]: article(TEXT + player + embed("abcdefghijk")) }, track(cue(3, "")));
+    expect((await addSource(await tempLibrary(), page)).body).toContain("The end of the talk.");
+  });
+
   test("a page that only wraps its video is the video; a plain page stays an article", async () => {
     const lib = await tempLibrary();
     serve({ "https://example.com/watch": article(`<p>Watch the tour of the Claude Platform below, in a short video with every piece explained by the team that builds it.</p>${"<p>A few words.</p>".repeat(4)}` + embed("abcdefghijk")), "https://example.com/read": article(TEXT) });

@@ -81,5 +81,7 @@ test("a comment with several sentences stays out of the lines to recall", () => 
 });
 
 test("a paragraph without spaces between Japanese sentences has one idea per sentence", () => {
-  expect(noteParts("## Weather\n\n寒かった。雪が降った。「見えた？」晴れた！")[0]!.lines).toEqual(["寒かった。", "雪が降った。", "「見えた？」", "晴れた！"]);
+  expect(noteParts("## Weather\n\n寒かった。雪が降った。（見えた？）晴れた！")[0]!.lines).toEqual(["寒かった。", "雪が降った。", "（見えた？）", "晴れた！"]);
+  // What someone said, and who said it, is one idea.
+  expect(noteParts("## Weather\n\n「行こう。」と彼は言った。“走吧。”他说。「見えた？」 晴れた！")[0]!.lines).toEqual(["「行こう。」と彼は言った。", "“走吧。”他说。", "「見えた？」", "晴れた！"]);
 });

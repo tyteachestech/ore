@@ -496,7 +496,7 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   if (opts.type === "youtube" || (!opts.type && isYoutubeUrl(url))) {
     // No yt-dlp and no way to get it (the iPhone): the video now, its transcript owed (D227).
     if (process.env.ORE_NO_TOOLS && isYoutubeUrl(url) && youtubeId(url) && !ytDlp()) return { type: "youtube", ...(await owedVideo(url)), body: "", source: { ext: "vtt", data: "WEBVTT\n" }, owed: ["transcript"] };
-    const y = await fetchYoutube(url, { listen: true, onProgress: opts.onProgress });
+    const y = await fetchYoutube(url, { listen: true, onProgress: opts.onProgress, savedCaptions: opts.savedCaptions });
     return { type: "youtube", title: y.title, url: y.url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };
   }
   const refused = refuseLink(url);
@@ -517,7 +517,7 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
   }
   if (VIDEO_SITE.test(url)) {
     // Played on its own site (the reader's player is YouTube's); the transcript reads like an article.
-    const o = { listen: true, onProgress: opts.onProgress };
+    const o = { listen: true, onProgress: opts.onProgress, savedCaptions: opts.savedCaptions };
     // vimeo.com asks yt-dlp for a sign-in even for a video anyone can watch; its player's address doesn't (F2194),
     // but names no date, which Vimeo's own oEmbed answer does.
     const vimeo = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)?.[1];
@@ -1454,7 +1454,7 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
   const regions = read ?? layoutOf(item.dir);
   // A pasted page (source.html beside a Markdown source) is read as it was pasted.
   const pasted = type === "markdown" && !url && kept === "source.html";
-  const savedCaptions = item.meta.video || (course && type === "youtube") ? savedVideoCaptions(item) : undefined;
+  const savedCaptions = savedVideoCaptions(item);
   const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item), savedCaptions) : !kept ? await fromUrl(url!, { savedCaptions, regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { savedCaptions, regions, titled: item.meta.title })))().catch(async (e: Error) => {
     // A recording that can't be heard again here, from its file or its link, keeps the transcript it has: nothing to paste.
     const { PASTE_STEP } = await import("./audio.ts");

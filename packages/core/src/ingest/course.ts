@@ -138,7 +138,7 @@ export async function planCourse(url: string): Promise<CoursePlan> {
 export async function lessonDraft(l: Omit<CourseLesson, "title"> & { title?: string }, savedCaptions?: string): Promise<Omit<NewItem, "course" | "skills">> {
   // A TED talk is the source its own link makes: its transcript to read, played on ted.com.
   if (TED_TALK.test(l.url)) {
-    const y = await fetchYoutube(l.url, { listen: true });
+    const y = await fetchYoutube(l.url, { listen: true, savedCaptions });
     return { type: "article", title: l.title ?? y.title, url: l.url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };
   }
   const html = l.url === l.video ? "" : await get(l.url).catch((e) => (l.video ? "" : Promise.reject(e)));
