@@ -134,6 +134,8 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
   if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
   if (/\]\(<?http:\/\//.test(body)) body = (await import("./markdown.ts")).unlinkFileNames(body);
   const title = one(data.title)?.trim() || email?.title || titleFromMarkdown(body, fallback);
+  // A tool's note over the first heading ("README.md is generated from README.Rmd"), which hid it from the two rules below; never Ore's own page marks.
+  body = body.replace(/^(?:<!--(?! (?:page|chapter|slide) \d)(?:(?!-->)[\s\S])*-->\s*)+(?=# )/, "");
   // A logo and badges over the heading that is the title go under it too.
   const over = body.match(new RegExp(`^((?:${PICTURE.source}|[\\s-])+)(# .+)\\n`, "i"));
   if (over?.[2] === `# ${title}`) body = `${over[2]}\n\n${over[1]!.trim()}\n${body.slice(over[0].length)}`;
@@ -156,8 +158,8 @@ async function vimeoDate(id: string): Promise<string | undefined> {
   return typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : undefined;
 }
 
-/** Video sites yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
-export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/)/;
+/** Video sites (and SoundCloud) yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
+export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/|(?:w\.)?soundcloud\.com\/(?:player\/?\?(?:.*&)?url=|(?!player\b|discover\b|search\b|you\b|charts\b)[\w-]+\/(?!(?:sets|tracks|albums|reposts|likes|popular-tracks|followers|following|comments)\b)[\w-]+))/;
 /** A podcast's own page on Apple Podcasts or Spotify: a list of episodes, which came in as an article of their blurbs. */
 const SHOW = /^https?:\/\/(?:podcasts\.apple\.com\/(?!.*[?&]i=)(?:.+\/)?id\d+|open\.spotify\.com\/(?:intl-\w+\/)?show\/)/;
 const PODCAST = /^https?:\/\/(?:podcasts\.apple\.com\/.+[?&]i=|open\.spotify\.com\/episode\/|overcast\.fm\/|pca\.st\/|(?:play\.)?pocketcasts\.com\/podcasts?\/)/;
@@ -490,7 +492,7 @@ async function wholePaper(paper: Paper, opts: AddOptions, hops = 0): Promise<New
     const pdf = paper.pdf && (await fromUrl(paper.pdf, opts, 3).catch(() => null));
     if (pdf && pdf.type === "pdf") return { ...pdf, title: paper.title || pdf.title, author: paper.author ?? pdf.author, published: paper.published ?? pdf.published };
   }
-  throw new Error(`That page holds only part of the text, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and add that page.`);
+  throw new Error(`That page holds only part of the text, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and ${paper.full ? "add that page" : "save it, then add that file"}.`);
 }
 
 async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem> {
