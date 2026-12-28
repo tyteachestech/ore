@@ -107,7 +107,7 @@ const seenOn = (el: Element | null) => {
   return !!r && !!el!.parentElement?.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
 };
 
-/** A skill's level as a pill that fills in the skill's colour, behind its words, as gems are cut (D-new-skill-flair, his
+/** A skill's level as a pill that fills in the skill's colour, behind its words, as gems are cut (D473, his
  *  pick of ten). It moves when he has cut gems since he last saw it, from where it stood then; `replay` (the pointer on
  *  it) fills it again. From the keyboard and under Reduce Motion it is simply where it is. */
 export function LevelPill({ id, k, replay }: { id: string; k: Pick<Strength, "solid" | "ready" | "level" | "next_level_at">; replay?: boolean }) {

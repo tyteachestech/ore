@@ -155,7 +155,7 @@ journey("worst case: a skill's level stays on one line beside every kind of gem"
   for (const w of [800, 900, 1280, 1728]) {
     await width(page, w);
     await level.waitFor();
-    // What is in the bar above it stands side by side, whole or gone (F-new-name-under-tabs).
+    // What is in the bar above it stands side by side, whole or gone (F3232).
     const over = await page.locator(".desk-bar").evaluate((bar) => {
       const shown = [...bar.querySelectorAll(".skill-badge, .skill-name button, .skill-importance, .desk-tabs")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
       return shown.some((r, i) => i > 0 && r.left < shown[i - 1]!.right - 1);

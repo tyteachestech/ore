@@ -1829,7 +1829,7 @@ body.resizing iframe { pointer-events: none; }
    (2026-10-29) each emoji's ink sits up to ~1px off that centre in its own direction (🎯 low, 💰 high), so a nudge
    only trades one for another. */
 /* A skill's icon leans in under the pointer, wherever its row stands. On its own page it does so on the spring, and
-   the level's ring draws round again (D-new-skill-flair). */
+   the level's ring draws round again (D473). */
 :is(.side-item, .home-skill) .mark > .skill-icon { transition: scale var(--t-3) var(--ease-out), rotate var(--t-3) var(--ease-out); }
 .skill-badge > :is(.skill-icon, .initial) { transition: scale var(--t-4) var(--ease-spring), rotate var(--t-4) var(--ease-spring); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
