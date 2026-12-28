@@ -192,3 +192,31 @@ test("D253/D261: every emotion draws the same paths from the smallest return not
     }
   } finally { await act(async () => root.unmount()); body.remove(); }
 });
+
+test("a deliberate tickle of the moustache earns a chuckle, separate from the hat wave", async () => {
+  const body = document.createElement("div"); document.body.append(body);
+  const root = createRoot(body);
+  reduced.matches = false;
+  let now = performance.now();
+  try {
+    await act(async () => root.render(<Mole bare playful />));
+    const miner = body.querySelector("svg")!;
+    miner.getBoundingClientRect = () => new w.DOMRect(180, 180, 40, 33);
+    const move = (x: number, y: number) => {
+      w.document.dispatchEvent(new w.PointerEvent("pointermove", { pointerType: "mouse", clientX: x, clientY: y }));
+      now += 80;
+      const current = [...frames.values()];
+      frames.clear();
+      for (const cb of current) cb(now);
+    };
+    move(145, 145); move(235, 145); move(145, 145);
+    move(208, 204); move(192, 204); move(208, 204);
+    expect(miner.getAttribute("data-mood")).toBe("idle");
+    move(192, 204);
+    expect(miner.getAttribute("data-mood")).toBe("chuckle");
+  } finally {
+    await act(async () => root.unmount());
+    reduced.matches = true;
+    body.remove();
+  }
+});

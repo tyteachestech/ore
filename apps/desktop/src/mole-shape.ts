@@ -1,7 +1,7 @@
 /** The miner Tyler picked in Ore-Mole.gif. One silhouette in 100 units, its feet at 94.
  * The eyes and moustache are holes, so they pick up the surface under him, even inside a button. */
 export const REST = {
-  look: 0.48, up: 0.14, turn: 0.48, open: 1, wink: 0, smile: 0, nod: 0, tip: 0, glow: 0, beat: 0, puff: 0, sink: 0,
+  look: 0.48, up: 0.14, turn: 0.48, open: 1, wink: 0, smile: 0, nod: 0, brim: 0, lean: 0, tip: 0, glow: 0, beat: 0, puff: 0, sink: 0,
 };
 export type Pose = typeof REST;
 export const BRIM = "M-34 -7 C-32 -24 -19 -35 0 -35 C17 -35 31 -24 34 -7 C43 -5.8 48.5 -2 48.5 1.1 C48.5 4 46.6 4.8 41 4.6 C15 3.6 -15 3.6 -41 4.6 C-46.6 4.8 -48.5 4 -48.5 1.1 C-48.5 -2 -43 -5.8 -34 -7 Z";
@@ -9,8 +9,10 @@ export const BRIM = "M-34 -7 C-32 -24 -19 -35 0 -35 C17 -35 31 -24 34 -7 C43 -5.
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const round = (x: number) => Math.round(x * 100) / 100;
 const pair = (x: number, y: number) => round(x) + " " + round(y);
+// A hundredth of scale shifts the brim by half a unit. Keep subpixel steps even at 4×.
+const scale = (v: number) => Math.round(v * 10000) / 10000;
 const place = (x: number, y: number, angle = 0, sx = 1, sy = 1) =>
-  "translate(" + pair(x, y) + ")rotate(" + round(angle) + ")scale(" + pair(sx, sy) + ")";
+  "translate(" + pair(x, y) + ")rotate(" + round(angle) + ")scale(" + scale(sx) + " " + scale(sy) + ")";
 
 /** Each curve has the same control points in both poses, even through a blink or a half smile. */
 function outline(a: number[], b?: number[], t = 0) {
@@ -43,10 +45,12 @@ export function drawing(p: Pose) {
   const g = clamp(p.look, -1.08, 1.08), u = clamp(p.up, -1.05, 1.05), turn = clamp(p.turn, -1, 1);
   const smile = clamp(p.smile), tip = clamp(p.tip, 0, 1.12), dip = clamp(p.nod, -0.65, 1.2);
   const beat = clamp(p.beat, -0.6, 1.16), puff = clamp(p.puff, -0.3, 1.18);
-  const cap = place(49.6 - 1.6 * turn + 2.6 * tip, 43.2 + dip * 3.6 - tip * 5.7 - u * 1.35 + smile * 0.65 + beat * 1.8,
-    -5.3 - turn * 10.5 + tip * 21 + beat * 1.6, 1 + dip * 0.022 + beat * 0.01 - tip * 0.013, 1 - dip * 0.064 - tip * 0.023 + u * 0.022 - beat * 0.045);
-  const x = 50 + 2 * g, y = 66 + dip * 2 + smile * 1.7;
-  const top = 29 + dip * 5.1 + tip * 11.2 + smile * 2.5 - u * 1.75 + beat * 1.7;
+  // His feet stay planted. His hat and whiskers trail a nod, then catch up on the landing.
+  const lean = clamp(p.lean, -1.1, 1.1), lag = clamp(p.brim - dip, -0.8, 0.8);
+  const cap = place(49.6 - 1.6 * turn + 2.6 * tip + 4 * lean, 43.2 + dip * 4.5 + lag * 4 - tip * 5.7 - u * 1.35 + smile * 0.65 + beat * 1.8,
+    -5.3 - turn * 10.5 + tip * 21 + beat * 1.6 + lean * 9, 1 + dip * 0.022 + beat * 0.01 - tip * 0.013, 1 - dip * 0.064 - tip * 0.023 + (u - REST.up) * 0.022 - beat * 0.045);
+  const x = 50 + 2 * g + 3 * lean, y = 66 + dip * 2.8 + smile * 1.7;
+  const top = 29 + dip * 5.1 + tip * 5.4 + smile * 2.5 - u * 1.75 + beat * 1.7;
   const width = 40.5 + 2.5 * dip - 1.2 * beat + 1.2 * smile, base = 25 + dip * 3 + beat * 2;
   const head = outline([x, top,
     x + 23, top, x + width, y - 18, x + width, y,
@@ -58,12 +62,12 @@ export function drawing(p: Pose) {
   const drop = round(90 * clamp(p.sink));
   return {
     head, cap, drop,
-    face: place(50 + 9.6 * g, 54.9 - 5 * u + 4.6 * dip + tip * 2.4 + beat * 1.1, clamp(-2 - 13 * g + tip * 4, -15, 13)),
+    face: place(50 + 9.6 * g + 3.5 * lean, 54.9 - 5 * u + 5.3 * dip + tip * 2.4 + beat * 1.1, clamp(-2 - 13 * g + tip * 4 + lean * 7, -19, 17)),
     leftEye: place(-dist, -0.6 * g, tilt, 1 + 0.05 * g, 1 + 0.04 * g),
     rightEye: place(dist, 0.6 * g, tilt, 1 - 0.05 * g, 1 - 0.04 * g),
     left: wink ? lid(open * (1 - wink), smile) : right, right,
     moustache: outline(WHISKERS, CURL, clamp(smile * 0.9 + puff * 0.65)),
-    curl: place(1.45 * g, 13.6 + 0.8 * u - 0.8 * dip + beat * 0.7 - 1.4 * smile, 1.5 * g - 1.65 * puff, 0.938 + 0.05 * puff - 0.112 * g * g, 0.98 - 0.085 * smile),
+    curl: place(1.45 * g - wink * 0.8, 13.6 + lag * 1.8 - wink * 0.85 + 0.8 * u - 0.8 * dip + beat * 0.7 - 1.4 * smile, 1.5 * g - 1.65 * puff + wink * 6, 0.938 + 0.05 * puff - 0.112 * g * g, 0.98 - 0.085 * smile - 0.11 * lag),
     lens: place(5 + 7 * g, -17), lamp: round(6.3 * clamp(p.glow, 0, 1.24) * (1 + beat * 0.12)),
     opacity: round(clamp(p.glow * 2.8)),
   };
