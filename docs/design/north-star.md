@@ -15,7 +15,7 @@ Tyler confirmed this order of priorities on December 14, 2026 ([decision log](..
 
 Tyler is the first learner. Design for someone like him working toward a specific skill, with 10 minutes to an hour, an endless backlog and frequent interruptions. Some days they have time for one question. Some weeks the chance to use an idea never comes. Both are normal.
 
-The [daily session](daily-session.md) describes how a day fits together. The [settled decisions](../DECISIONS.md) govern the app, especially D1, D122 and D144. The example, evaluation plan and development priorities below illustrate the direction and remain open for discussion.
+[What Ore optimizes for](what-ore-optimizes-for.md) turns this into requirements for a design. The [daily session](daily-session.md) describes how a day fits together. The [settled decisions](../DECISIONS.md) govern the app, especially D1, D122 and D144. The example, evaluation plan and development priorities below illustrate the direction and remain open for discussion.
 
 ## What progress looks like
 
