@@ -186,6 +186,7 @@ test("a skill made in the box and ↵ again at once: the add waits for the skill
     const find = document.querySelector<HTMLInputElement>(".skill-picker input")!;
     await t.type("Teaching English", find);
     await t.press("Enter", find);
+    await act(async () => new Promise((done) => setTimeout(done, 0))); // the closed picker gives the field its keys back on a timer
     await t.press("Enter", document.activeElement!); // wherever his keys are now
     await act(async () => made({ ...skills[0]!, id: "teaching-english", name: "Teaching English" }));
     expect(names).toEqual(["Teaching English"]);
