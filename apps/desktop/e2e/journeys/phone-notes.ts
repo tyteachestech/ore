@@ -1200,15 +1200,22 @@ journey("phone: the bin on a highlight that has a note asks first, and a shake b
       await Bun.sleep(250);
       return false;
     }, 10000);
-    await tap(page, page.locator(".phone-tools .collected-chip"));
+    const button = page.locator(".phone-tools .collected-chip");
+    if (!await button.locator("svg").evaluate((icon) => getComputedStyle(icon).pointerEvents === "none")) {
+      throw new Error("The replaceable Collected icon can take the tap instead of its button");
+    }
+    await tap(page, button);
     await tap(page, row.first());
     await field.waitFor();
   };
   // A note saved as the popup closes (a tap away): what Remove would take with it.
   await open();
+  // A note pops the icon. Replacing its button can lose the next tap (F3105).
+  const collected = await page.locator(".phone-tools .collected-chip").elementHandle();
   await field.fill("Worth keeping: asked before it goes.");
   await page.touchscreen.tap(195, 120);
   await page.locator(".popup").waitFor({ state: "detached" });
+  if (!await collected.evaluate((el) => el.isConnected)) throw new Error("Collected lost its tap target as the icon popped");
   await open();
   await tap(page, page.locator(".popup").getByRole("button", { name: "Remove highlight" }));
   const sure = page.locator(".popup").getByRole("button", { name: "Remove it and its note" });

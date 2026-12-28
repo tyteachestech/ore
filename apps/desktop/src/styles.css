@@ -3770,6 +3770,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-tools .collected { flex: 1 0 auto; position: static; transform: none; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
 /* Only the icon pops, so it never grows over Note's tap (F1268). */
 .phone-tools .collected-chip.pop { animation: none; }
+.phone-tools .collected-chip svg { pointer-events: none; } /* The button owns the tap even when the icon pops. */
 @media (prefers-reduced-motion: no-preference) {
   .phone-tools .collected-chip.pop svg { animation: collected-pop var(--t-4) var(--ease-out) 800ms both; }
 }
