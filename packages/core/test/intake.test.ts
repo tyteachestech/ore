@@ -1953,6 +1953,9 @@ describe("import coverage: web pages", () => {
     expect(kept).toContain("Let the line run.");
     const near = await kites(`<p>Lift fell by 5% in the gust.</p><blockquote class="pullquote"><p>−5%</p></blockquote>${HAND}<div class="pullquote"><p>See it fly.</p><iframe src="https://www.youtube.com/embed/4szRHy_CT7s"></iframe></div><p>See it fly.</p>${HAND}`);
     expect(near).toContain("−5%");
+    const unseen = await kites(`<p>The keel holds. <span hidden>The tail is only a memory of the string.</span></p><blockquote class="pullquote"><p>The tail is only a memory of the string.</p></blockquote>${HAND}<p>It rose 10.5% higher.</p><blockquote class="pullquote"><p>5%</p></blockquote>${HAND}`);
+    expect(unseen).toMatch(/^> The tail is only a memory/m);
+    expect(unseen).toMatch(/^> 5%/m);
     expect(near).toContain("4szRHy_CT7s");
   });
 
@@ -8119,6 +8122,7 @@ describe("shapes the live check found", () => {
     const had = await addSource(lib, pdf);
     expect((await addTab(lib, { tab: { browser: "Safari", url: link, title: "Geese and grass", html } })).meta.id).toBe(had.meta.id);
     serve({ [link]: { body: html, type: HTML } });
+    expect(abstractOf(html.replace(frame, `<iframe src="${pdf}#page=3"></iframe>`), link)?.pdf).toBe(pdf);
     // An abstract's page keeps both ways to the paper, and another site's frame is no paper.
     const both = html.replace("<main>", '<meta name="citation_full_html_url" content="/8.full"><main><div class="article abstract-view"></div>');
     expect(abstractOf(both, link)).toEqual({ full: "https://preprints.example/8.full", pdf });

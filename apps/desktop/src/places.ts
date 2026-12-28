@@ -61,6 +61,8 @@ export function followTalk(id: string): void {
   const k = keys(id);
   if (!load(k.talk)) return;
   save(k.talk, "");
+  // The page never moved: how far the talk was read is no place on it.
+  if (!(Number(load(k.scroll)) > 0 && load(k.place))) save(k.pos, "0.000");
   if (load(k.moved)) movedNow(id);
 }
 

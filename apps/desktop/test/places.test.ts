@@ -180,6 +180,9 @@ test("where he scrolled a lecture's transcript in its own box to travels both wa
   // He never moved the page itself there: it opens at its top, not as far down as the talk was read (Codex's review).
   takePlaces([{ id: "a", at: new Date(Date.now() + 90_000).toISOString(), pos: 0.4, talk: "62:0 lambda" }]);
   expect(get("scroll")).toBe("0");
+  followTalk("a");
+  await sendPlaces();
+  expect(sent.at(-1)).toEqual(expect.arrayContaining(["--pos", "0.000"]));
   // He played on there, so the transcript follows the sound again.
   takePlaces([{ id: "a", at: new Date(Date.now() + 120_000).toISOString(), pos: 0.5, place: page.place! }]);
   expect(get("talk")).toBeFalsy();

@@ -1864,7 +1864,7 @@ export function abstractOf(html: string, url: string): Paper | undefined {
   const [full, pdf] = [at("full_html"), at("pdf")];
   if (document.querySelector(".article.abstract-view")) return full || pdf ? { full, pdf } : undefined;
   // The PDF itself in a frame, or named to the viewer in it ("?file=…").
-  const framed = Array.from(document.querySelectorAll("iframe[src]")).map((f) => webAddress(f.getAttribute("src"), url)).some((src) => src && [src, ...new URL(src).searchParams.values()].some((a) => webAddress(a, url) === pdf));
+  const framed = Array.from(document.querySelectorAll("iframe[src]")).map((f) => webAddress(f.getAttribute("src"), url)).some((src) => src && [src, ...new URL(src).searchParams.values()].some((a) => webAddress(a, url)?.replace(/#.*/, "") === pdf?.replace(/#.*/, "")));
   // A page with the paper's own text beside its PDF is the paper.
   if (pdf && framed && (proseOf(document)?.length ?? 0) < 10_000) return { pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
   return undefined;
@@ -2108,11 +2108,13 @@ function embeddedPosts(doc: Document) {
 function pullQuotes(doc: Document) {
   const words = (e: Element) => e.textContent!.replace(/[‘’“”"']/g, "").replace(/\s+/g, " ").trim().replace(/[.,;:…]+$/, "").toLowerCase();
   const own = (e: Element) => e.closest("article, main");
+  const hidden = '[hidden], [aria-hidden="true"], [style*="display:none" i], [style*="display: none" i]';
   for (const quote of doc.querySelectorAll('[class*="pullquote" i], [class*="pull-quote" i]')) {
     const said = words(quote);
-    if (!said || quote.querySelector("img, picture, svg, video, audio, iframe, table")) continue;
+    // A few words, or a number, stand in many a paragraph that doesn't say this one.
+    if (said.split(" ").length < 5 || quote.querySelector("img, picture, svg, video, audio, iframe, table")) continue;
     const again = Array.from(doc.querySelectorAll("p")).some((p) => own(p) === own(quote) && !quote.contains(p) && !p.contains(quote) &&
-      !p.closest('header, footer, aside, nav, template, [hidden], [aria-hidden="true"], [style*="display:none" i], [style*="display: none" i]') &&
+      !p.closest(`header, footer, aside, nav, template, ${hidden}`) && !p.querySelector(hidden) &&
       words(p).split(said).some((_, i, parts) => i > 0 && !/[\p{L}\p{N}−+±-]$/u.test(parts[i - 1]!) && !/^[\p{L}\p{N}%]/u.test(parts[i]!)));
     if (again) quote.remove();
   }
@@ -2451,11 +2453,11 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // extractor takes it for the end of the article.
     for (const x of document.querySelectorAll('[aria-busy="true"] [role="status"]')) x.remove();
     for (const x of document.querySelectorAll("div, p, span")) if (!x.children.length && /^\s*loading(?:\.{3}|…)\s*$/i.test(x.textContent ?? "")) x.remove();
+    embeddedPosts(document as unknown as Document);
     pullQuotes(document as unknown as Document); // while a video in one is still a video
     videoLinks(document as unknown as Document, url);
     videoCards(document as unknown as Document);
     embeddedTweets(document as unknown as Document);
-    embeddedPosts(document as unknown as Document);
     markCards(document as unknown as Document);
     // arXiv's papers: the abstract is headed as deep as HTML goes, over sections at the second level.
     for (const h of document.querySelectorAll("h6.ltx_title_abstract")) h.replaceWith(Object.assign(document.createElement("h2"), { textContent: h.textContent }));

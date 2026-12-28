@@ -2082,7 +2082,8 @@ describe("Recall a part of the skill note (D440)", () => {
     expect(missedPassages(lib, "learning", "Mutable laws benefit the sagacious few.")[0]?.heading).toBe("No. 62. The Senate");
     expect(missedPassages(lib, "learning", "Six years steadies a chamber.")[0]?.heading).toBe("Terms");
     // A chapter's first section keeps its own name (Codex's review).
-    await addText(lib, "# A field guide\n\n## Methods\n\n### Sampling\n\nQuadrats thrown at random catch the rare orchids.\n\n## Prices\n\n### Market Trends in 2024\n\nTulip bulbs doubled in price by midsummer.\n", { skills: ["learning"] });
+    await addText(lib, "# A field guide\n\n## Methods\n\n### Sampling\n\nQuadrats thrown at random catch the rare orchids.\n\n## Prices\n\n### Market Trends in 2024\n\nTulip bulbs doubled in price by midsummer.\n\n## History\n\n### March 3, 2024: Strike begins\n\nDockers walked out at noon over unpaid overtime.\n", { skills: ["learning"] });
+    expect(missedPassages(lib, "learning", "Dockers walked out over overtime.")[0]?.heading).toBe("March 3, 2024: Strike begins");
     expect(missedPassages(lib, "learning", "Tulip bulbs doubled in price.")[0]?.heading).toBe("Market Trends in 2024");
     expect(missedPassages(lib, "learning", "Quadrats at random catch rare orchids.")[0]?.heading).toBe("Sampling");
   });

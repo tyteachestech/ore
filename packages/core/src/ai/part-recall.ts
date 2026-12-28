@@ -86,7 +86,7 @@ export function missedPassages(lib: Library, skill: string, line: string, max = 
 }
 
 const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\b\\.?";
-const DATED = new RegExp(`\\b(?:${MONTH}\\s+\\d{1,2}|\\d{1,2}\\s+${MONTH}),?\\s+\\d{4}\\b`);
+const DATED = new RegExp(`\\b(?:${MONTH}\\s+\\d{1,2}|\\d{1,2}\\s+${MONTH}),?\\s+\\d{4}[.\\s]*$`);
 /** The title over a passage's own heading, when that heading is only the date line right under it. */
 function chapterTitle(body: string, p: Passage): string | undefined {
   const [over, own] = [...body.slice(0, p.start).matchAll(/^(#{1,6})[ \t]+(.+)$/gm)].slice(-2);
