@@ -4727,7 +4727,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .skill-strength-line:hover { background: var(--bg-hover); color: var(--text); }
 .skill-strength-line .lv { min-width: 0; } /* clear of the mole */
 /* The level a skill is at, on the foot of its icon's ring. */
-.skill-level { position: absolute; left: 50%; bottom: -8px; min-width: 22px; height: 22px; margin-left: -11px; padding: 0 5px; border-radius: 999px; box-shadow: 0 0 0 3px var(--bg); background: var(--skill, var(--text)); color: var(--bg); font: 700 13px/22px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
+.skill-level { position: absolute; left: 50%; bottom: -8px; min-width: 22px; height: 22px; margin-left: -11px; padding: 0 5px; border-radius: 999px; box-shadow: 0 0 0 3px var(--bg); background: color-mix(in srgb, var(--skill, var(--text)) 86%, var(--text)); /* its number at 4.5:1 */ color: var(--bg); font: 700 13px/22px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
 .skill-level[data-landed] { animation: mark-landed var(--t-moment) var(--ease-spring); }
 @media (prefers-reduced-motion: reduce) { .skill-level[data-landed] { animation: none; } }
 .skill-strength-pop { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: var(--radix-popper-available-height); }

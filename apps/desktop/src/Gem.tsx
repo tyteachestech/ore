@@ -132,8 +132,9 @@ export function useLevelShown(id: string, k: Pick<Strength, "solid" | "level" | 
       for (const { at, ...step } of steps) waits.push(window.setTimeout(() => setShown({ ...step, moving: true }), at));
       waits.push(window.setTimeout(() => (setShown((v) => v && { ...v, moving: false }), save(seenKey(id), `${level} ${share}`)), steps.at(-1)!.at + FILL_MS));
     };
-    start();
-    return () => waits.forEach(clearTimeout);
+    // Once where it stood has been drawn: moved in the same frame, the ring would set off from empty.
+    const frame = requestAnimationFrame(() => waits.push(window.setTimeout(start)));
+    return () => (cancelAnimationFrame(frame), waits.forEach(clearTimeout));
   }, [id, level, share, el]);
   return shown;
 }
