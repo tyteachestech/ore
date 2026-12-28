@@ -19,7 +19,7 @@ Learning makes people anxious, so Ore is calm first. Then satisfying, and a litt
 ## Eight rules
 
 1. **One level of boxes.** A section is a label set apart by space. Never a box in a box.
-2. **Smooth shapes, drawn flat.** Rings are one arc, gems are flat facets, icons are MingCute. No gradients, no dots, no pixels; the mole alone is still drawn in dots.
+2. **Smooth shapes, drawn flat.** Rings are one arc, gems are flat facets, icons are MingCute. The mole is one silhouette. No gradients, dots or pixels.
 3. **Type.** Geist for the interface and its numbers, Charter for a source's own text and nothing else, a mono only for code and keys.
 4. **Colour means something.** See the table below. Never a colour for decoration.
 5. **One main action per view**, in `paper` (white in dark, ink in light).
@@ -76,7 +76,7 @@ Two motions have names:
 
 ## The mole
 
-The tutor is a miner mole with a lamp on his helmet: one traced drawing at every size. He reacts to what just happened and then rests. He never nags, and a miss gets a set jaw, never a sad face.
+The Tutor is an old miner with a crooked helmet. The eyes and curled moustache are cut out of one silhouette at every size. His eyes move first, then his brim follows. A nearby mouse can catch his eye. The lamp comes on while he works. A reply gets a smile, a miss gets a gentle nod, and then he rests.
 
 ## Sound
 

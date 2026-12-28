@@ -5,6 +5,7 @@ import { rmSync } from "node:fs";
 import { readChat, saveChat } from "../../../packages/core/src/chats";
 import { tempLibrary } from "../../../packages/core/test/helpers";
 import type { TutorChat } from "../src/Tutor";
+import { onPulse } from "../src/Lamp";
 import { afterAll, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
@@ -38,15 +39,26 @@ async function tutor() {
   const replies = new Map<string, ReturnType<typeof Promise.withResolvers<ReturnType<typeof answer>>>>();
   const reply = (m: string) => replies.get(m) ?? replies.set(m, Promise.withResolvers<ReturnType<typeof answer>>()).get(m)!;
   const sent: { message: string; selected?: string }[] = [];
+  const streams = new Map<string, string>();
+  type Progress = (event: { payload: { stream: string; reply: string } }) => void;
+  const listeners = new Map<number, Progress>();
+  let sequence = 0;
   Object.assign(w, {
+    __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener(_event: string, id: number) { listeners.delete(id); } },
     __TAURI_INTERNALS__: {
-      invoke: async (call: string, { args = [], stdin }: { args?: string[]; stdin?: string } = {}) => {
+      transformCallback(fn: Progress) { listeners.set(++sequence, fn); return sequence; },
+      invoke: async (call: string, { args = [], stdin, event, handler }: { args?: string[]; stdin?: string; event?: string; handler?: number } = {}) => {
+        if (call === "plugin:event|listen" && handler !== undefined) {
+          if (event !== "ore-progress") listeners.delete(handler);
+          return handler;
+        }
         if (call !== "ore") return null;
         if (args[0] === "settings") return { library: lib.root };
         if (args[0] === "chat" && args.includes("--set")) return saveChat(lib, stdin!, { merge: true });
         if (args[0] === "chat" && lost) throw lost;
         if (args[0] === "chat") return { ...readChat(lib, args[1]!), root: lib.root };
         if (args[0] === "tutor") {
+          streams.set(args[1]!, args.find((a) => a.startsWith("--stream="))!.slice("--stream=".length));
           const selected = args.find((a) => a.startsWith("--selected="))?.slice("--selected=".length);
           sent.push({ message: args[1]!, ...(selected ? { selected } : {}) });
           return reply(args[1]!).promise;
@@ -74,6 +86,9 @@ async function tutor() {
     /** He sends while a reply is still being written: the message waits for it. */
     queue: (message: string, selected?: string) => act(async () => chat.queue({ message, item: "s1", ...(selected ? { selected } : {}) }, [])),
     land: (m: string) => act(async () => reply(m).resolve(answer(m))),
+    words: (m: string, reply: string) => act(async () => {
+      for (const hear of listeners.values()) hear({ payload: { stream: streams.get(m)!, reply } });
+    }),
     fail: (m: string) => act(async () => reply(m).reject("Could not answer")),
     /** Why its chats can't be read, or null. */
     lose: (why: string | null) => void (lost = why),
@@ -156,6 +171,36 @@ for (const how of ["left it waiting", "sent it as its reply landed"])
       await t.close();
     }
   });
+
+test("only words for the chat on screen wake the miner's lamp, even after switching back or stopping", async () => {
+  const t = await tutor();
+  let pulses = 0;
+  const off = onPulse("tutor", () => pulses++);
+  try {
+    await t.ask("A");
+    const a = t.chat.current!.id;
+    await t.fresh();
+    await t.ask("B");
+    await t.words("A", "Away");
+    expect(t.chat.turns[0]!.partial).toBeUndefined();
+    expect(pulses).toBe(0);
+    await t.words("B", "Here");
+    expect(t.chat.turns[0]!.partial).toBe("Here");
+    expect(pulses).toBe(1);
+    await t.open(a);
+    await t.words("B", "Now away");
+    expect(pulses).toBe(1);
+    await t.words("A", "Back here");
+    expect(pulses).toBe(2);
+    await act(async () => t.chat.stop());
+    await t.words("A", "Too late");
+    expect(pulses).toBe(2);
+    expect(t.chat.turns[0]).toMatchObject({ stopped: true, reply: "Back here" });
+  } finally {
+    off();
+    await t.close();
+  }
+});
 
 test("a reply failing in a chat he left leaves the message waiting in this one", async () => {
   const t = await tutor();

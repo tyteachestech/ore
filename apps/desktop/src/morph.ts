@@ -13,7 +13,8 @@ const parts = (el: Element): Element[] => [...el.children].flatMap((c) => (c.mat
 function pictureOf(pane: HTMLElement) {
   const el = pane.cloneNode(true) as HTMLElement;
   el.setAttribute("aria-hidden", "true");
-  for (const x of el.querySelectorAll("[id]")) x.removeAttribute("id");
+  // A departing pane replaces its unmounted original. Keep local SVG masks so the miner keeps his face.
+  for (const x of el.querySelectorAll("[id]:not(mask)")) x.removeAttribute("id");
   const tops = [pane, ...pane.querySelectorAll("*")].map((x) => x.scrollTop);
   return { el, scroll: () => [el, ...el.querySelectorAll("*")].forEach((x, i) => tops[i] && (x.scrollTop = tops[i]!)) };
 }

@@ -110,7 +110,7 @@ const BLANK_NOT = ".home-read, .home-skill, button, a, input, [role=menu], [role
 export function EmptyStart({ onAdd, children }: { onAdd?: () => void; children: ReactNode }) {
   return (
     <div className="empty-start">
-      <Mole size={PHONE ? 96 : 112} bare />
+      <Mole size={PHONE ? 96 : 112} bare playful />
       <p className="empty-state">{children}</p>
       {onAdd && (
         <button className="pill-btn home-go" onClick={onAdd}>

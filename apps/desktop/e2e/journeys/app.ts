@@ -802,6 +802,9 @@ journey("a side pane sliding shut never holds up the next press or key, and leav
   await page.locator(".app > .tutor").waitFor();
   await page.evaluate(() => {
     document.querySelector<HTMLElement>('.app > .tutor [aria-label="Close the tutor"]')!.click();
+    const miner = document.querySelector(".tutor[data-leaving] .mole");
+    const id = miner?.querySelector("mask")?.id;
+    if (!id || miner?.querySelector("[mask]")?.getAttribute("mask") !== `url(#${id})`) throw new Error("the miner lost his face while Tutor slid away");
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", code: "KeyJ", metaKey: true, bubbles: true, cancelable: true }));
   });
   await page.locator(".app > .tutor:not([data-leaving])").waitFor();
