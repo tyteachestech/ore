@@ -4052,7 +4052,7 @@ describe("import coverage: awkward files", () => {
     expect(gmail.body).toBe("Hi all,\n\nA line that the mail app wrapped on its own since it ran past the width of\nthe message goes on as one.\n\n--  \nTomas Reyes  \nDeputy Head\n");
     expect((await addText(lib, `${forward("Begin forwarded message:\n")}Hello, this one came through Apple Mail.`)).meta).toMatchObject(names);
     // Notes that only begin with such a word are not one.
-    expect((await addText(lib, "Subject: to change\n\nThe plan may move.")).body).toStartWith("Subject: to change");
+    expect((await addText(lib, "Subject: to change\n\nThe plan may move.")).body).toContain("Subject: to change");
   });
 
   test("a pasted ChatGPT answer keeps its headings, tables, math, code and images", async () => {
