@@ -162,6 +162,8 @@ export interface EnrichResult {
   topics: string[];
   topics_created: string[];
   cards: { id: string; kind: string; content_type: string; question: string; answer: string; rubric: string[]; annotation?: string; from?: "notes" | "prequestion" | "tutor"; prequestion?: number }[];
+  /** Opening questions an exercise he already has asks, found in this run. */
+  already_asked?: number;
   ai?: { vendor: string; model: string; prompt_version: string };
   /** What the AI run spent (absent when nothing needed drafting). */
   usage?: Usage;
@@ -416,6 +418,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       if (found.length) meta = { ...meta, question_matches: [...(meta.question_matches ?? []), ...found] };
     }
     const existing = listCards(lib);
+    let alreadyAsked = 0;
     const preqOpen = new Set(pendingPrequestions(fresh, existing)
       .filter((p) => preqs.some((sent) => sent.n === p.n && sent.q === p.q)).map((p) => p.n));
     if (preqOpen.size && meta.prequestions) {
@@ -435,6 +438,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
           return { ...pending, skipped: told.scope.leave_out ? "left_out" as const : "past" as const };
         return asked_by ? pending : p;
       });
+      alreadyAsked = questions.filter((p, i) => "asked_by" in p && p.asked_by && p !== meta.prequestions![i]).length;
       if (questions.some((p, i) => p !== meta.prequestions![i])) meta = { ...meta, prequestions: questions };
     }
     if (notes !== null) meta = { ...meta, notes_drafted: sha256(notes) };
@@ -476,6 +480,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       topics: meta.topics,
       topics_created: created,
       cards: cards.map((c) => ({ id: c.meta.id, kind: c.meta.kind, content_type: c.meta.content_type, question: c.question, answer: c.answer, rubric: c.rubric, annotation: c.meta.annotation, from: c.meta.from, prequestion: c.meta.prequestion })),
+      already_asked: alreadyAsked,
       ai,
       usage: looked.usage ? addUsage(usage, looked.usage) : usage,
     };

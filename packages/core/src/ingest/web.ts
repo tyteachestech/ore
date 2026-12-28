@@ -359,7 +359,7 @@ function numberedReferences(document: Document) {
     const head = list.previousElementSibling;
     if (!/ref/.test(list.className) && !/^references$/i.test(head?.textContent?.trim() ?? "")) continue;
     // The number each entry opens with or is given. One that has none among others that do has the one a mark that leads there says.
-    const label = (li: Element) => Number(li.textContent!.trim().startsWith(li.firstElementChild?.textContent?.trim() || " ") && li.firstElementChild!.textContent!.trim().match(/^(\d{1,4})\.$/)?.[1]);
+    const label = (li: Element) => Number(li.textContent!.trim().match(/^\[?(\d{1,4})[.\]](?!\d)/)?.[1]);
     const labels = items.map((li) => label(li) || Number(li.getAttribute("value")));
     if (labels.some(Boolean)) items.forEach((li, i) => (labels[i] ||= Number(links.find((a) => li.id && a.getAttribute("href") === `#${li.id}`)?.textContent!.match(/\d{1,4}/)?.[0])));
     const first = Number(list.getAttribute("start")) || labels[0]!;
@@ -382,7 +382,11 @@ function numberedReferences(document: Document) {
     const notes = document.createElement("ol");
     items.forEach((li, i) => {
       // Its number, which the note has.
-      if (label(li) === numbers[i]) li.firstElementChild!.remove();
+      if (label(li) === numbers[i]) {
+        let opens: Node = li;
+        while (opens.nodeType === 1) opens = [...opens.childNodes].find((n) => n.textContent!.trim())!;
+        opens.textContent = opens.textContent!.replace(/^\s*\[?\d{1,4}[.\]]\s*/, "");
+      }
       while (notes.children.length + 1 < numbers[i]!) notes.appendChild(Object.assign(document.createElement("li"), { id: `reference-${notes.children.length + 1}`, textContent: "Not in the page’s list." }));
       li.id = ids.get(numbers[i]!) ?? `reference-${numbers[i]}`;
       notes.appendChild(li);

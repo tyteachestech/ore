@@ -1250,6 +1250,12 @@ test("Review this source on a finished source with no exercises offers to draft 
   for (let i = 0; i < 6; i++) await tick();
   expect(t.said.at(-1)).toBe("Exercises for “DNS” drafted.");
   stop();
+  // None, as ones he has already ask its questions: nothing failed, and there is nothing to draft.
+  const v = await open({ begin: false, queue: [], shown: { title: "DNS", status: "done", prequestions: [{ q: "Why names?", asked_by: "C" }] } });
+  v.s.source = "K";
+  v.s.begin();
+  for (let i = 0; i < 6; i++) await tick();
+  expect(v.said).toEqual(["“DNS” needs no new exercises: ones you have already ask its questions."]);
   // Not finished yet: the advice, as before.
   const u = await open({ begin: false, queue: [], shown: { title: "DNS", status: "toread" } });
   u.s.source = "K";

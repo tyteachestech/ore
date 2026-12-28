@@ -943,7 +943,7 @@ export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   if (!hasText(w.markdown)) {
     const { embeddedVideo, pageTracks } = await import("./page.ts");
     const video = w.lessonVideo ?? embeddedVideo(html);
-    if (video) return { title: w.title, author: w.author, type: pageTracks(html, video).length ? "article" : "youtube" };
+    if (video) return { title: w.title, author: w.author, type: pageTracks(html, at, video).length ? "article" : "youtube" };
   }
   // An episode can have just a title and a download button. Its length is the recording's.
   if (why && (await import("./audio.ts")).pageAudio(html, at))

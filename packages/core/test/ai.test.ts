@@ -1272,6 +1272,7 @@ describe("AI adapter", () => {
     const r = await enrichItem(lib, id);
     expect(calls()).toBe(2);
     expect(r.cards.map((c) => c.prequestion)).toEqual([2]);
+    expect(r.already_asked).toBe(1);
     expect(findItem(lib, id).meta.prequestions!.map((p) => [p.asked_by, p.skipped])).toEqual([[has.meta.id, undefined], [undefined, undefined]]);
     expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false); // nor the next day
     const finished = findItem(lib, id);

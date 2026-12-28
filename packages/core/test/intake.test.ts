@@ -1065,8 +1065,9 @@ describe("import coverage: web pages", () => {
     const lone = (await htmlToDoc(page.replace(/<p>.*<\/p><\/section>/s, `<p>${words} Rest takes months.${mark(1, "1–3")} ${words}</p></section>`).replace(/<li id="R1">.*<\/li>/s, list.map(([n, who]) => `<li id="R${n}"> <span class="label">${n}.</span><cite>${who} M. Harbours.</cite></li>`).join("")), "https://pmc.ncbi.nlm.nih.gov/articles/PMC4/")).markdown;
     expect(lone).toContain("\n[^3]: Not in the page’s list.\n");
     expect(lone).toContain("\n[^4]: Quill M. Harbours.");
-    // One entry without its label, one whose number only the list item gives, one only the mark that leads there says.
+    // One entry without its label, one with it as plain text, one whose number only the list item gives, one only the mark that leads there says.
     for (const li of [(n: number, who: string) => `<li id="R${n}">${n === 2 ? "" : `<span class="label">${n}.</span>`}<cite>${who} M. Harbours.</cite></li>`,
+      (n: number, who: string) => `<li id="R${n}">${n === 4 ? `${n}. ` : `<span class="label">${n}.</span>`}<cite>${who} M. Harbours.</cite></li>`,
       (n: number, who: string) => `<li id="R${n}" value="${n}"><cite>${who} M. Harbours.</cite></li>`,
       (n: number, who: string) => `<li id="R${n}">${n === 4 ? "" : `<span class="label">${n}.</span>`}<cite>${who} M. Harbours.</cite></li>`]) {
       const mixed = (await htmlToDoc(page.replace(/<p>.*<\/p><\/section>/s, `<p>${words} Rest takes months.${mark(1, "1–3")} ${words}</p><p>Most were small.${mark(4, "4 5")} ${words}</p></section>`).replace(/<li id="R1">.*<\/li>/s, list.map(([n, who]) => li(n, who)).join("")), "https://pmc.ncbi.nlm.nih.gov/articles/PMC5/")).markdown;
@@ -1267,6 +1268,9 @@ describe("import coverage: web pages", () => {
       const lines = "https://ocw.mit.edu/courses/kites/lines.vtt", vtt = (words: string) => ({ body: `WEBVTT\n\n${words && `00:00:19.220 --> 00:00:23.840\n${words}\n`}`, type: "text/vtt" });
       const player = `<video-js data-setup='{"sources": [{"src": "https://www.youtube.com/embed/oreKiteLine"}]}'></video-js>`;
       serve({ [link]: { body: html.replace(/<video.*<\/video>/, player + other), type: HTML }, [lines]: vtt("A line sags before it pulls.") });
+      expect((await addSource(await tempLibrary(), link)).body).not.toContain("A line sags before it pulls.");
+      // Nor a player's that the page's maker commented out.
+      serve({ [link]: { body: html.replace(/<video.*<\/video>/, `<!-- ${html.match(/<video.*<\/video>/)![0]} -->` + player), type: HTML }, [lines]: vtt("A line sags before it pulls.") });
       expect((await addSource(await tempLibrary(), link)).body).not.toContain("A line sags before it pulls.");
       // Of several tracks, the English one, or the first that says anything.
       const tracks = (langs: string[]) => html.replace(/<track.*?>/, langs.map((l) => `<track kind="captions" src="/courses/kites/${l}.vtt" srclang="${l}">`).join(""));
@@ -2749,6 +2753,9 @@ describe("import coverage: files", () => {
     const { body } = await pdfToDoc(drawn([[...dusk(3), [10, "The boats are drawn as", { down: 40 }], cambria("y", 190), cambria("i", 195, 7, 2), cambria("~N(m, s", 198, 10, -2), cambria("2", 227, 7, -4), cambria("),", 231, 10, 4), [10, "the nights as", { x: 250, down: 0 }], cambria("x~N(0, 1)", 320),
       [10, "The gap is", { down: 24 }], cambria("(1 - a) = 0 + b < #", 130), [10, "and the spread is", { x: 230, down: 0 }], [10, "t", { x: 320, down: 0, font: "SymbolMT" }], ...dusk(3)]]));
     expect(body).toMatch(/drawn as ?yi ?\\~N\(m, s²\), ?the nights as ?x\\~N\(0, 1\)/);
+    // On a page with no letter of that font the file names, too.
+    const alone = await pdfToDoc(drawn([[...dusk(3), cambria("Night", 72)], [...dusk(3), [10, "and so", { down: 40 }], cambria("(i=2)", 130), ...dusk(3)]]));
+    expect(alone.body).toContain("(i=2)");
     expect(body).toMatch(/The gap is ?\(1 − a\) = 0 \+ b < \ufffd ?and the spread is ?τ/);
     // Text set in Cambria whose letters the file names rightly stays as it is.
     const hebrew = await pdfToDoc(drawn([[...dusk(3), [10, "mely", { font: "Cambria-Roman", down: 40 }], ...dusk(3)]]));
@@ -2788,6 +2795,8 @@ describe("import coverage: files", () => {
     // Where the text's own lines are short, the long ones are its headings.
     const narrow = await pdfToDoc(drawn(Array.from({ length: 5 }, (_, n): Drawn[] => [[14, `What the keeper of the harbour saw on night ${n + 1}`, { down: 40 }], ...Array.from({ length: 30 }, (): Drawn => [10, "and the boats went out,"])])));
     expect(narrow.body.match(/^#+ What the keeper/gm)).toHaveLength(5);
+    const three = await pdfToDoc(drawn(Array.from({ length: 5 }, (_, n): Drawn[] => [[14, `What the keeper of the harbour saw on night ${n + 1}`, { down: 40 }], ...Array.from({ length: 90 }, (_, i): Drawn => [10, "and the boats went out,", { x: 72 + (i % 3) * 160, down: i % 3 ? 0 : 12 }])])));
+    expect(three.body.match(/^#+ What the keeper/gm)).toHaveLength(5);
   });
 
   // The same rehearsal: NICE's guideline had its copyright line and "Page 6 of 23" inside a recommendation on all 23 pages,
