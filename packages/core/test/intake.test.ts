@@ -7449,6 +7449,18 @@ test("a Markdown file's picture that isn't beside it stays as written, never a l
   expect(item.body).not.toContain("file:");
 });
 
+test("PowerPoint: a raised or lowered number keeps its place, and an ordinal stays a word", async () => {
+  const { unzipSync, strFromU8 } = await import("fflate");
+  const deck = unzipSync(new Uint8Array(readFileSync(file("deck-pictures.pptx"))));
+  const run = (t: string, baseline?: number) => `<a:r><a:rPr lang="en-US"${baseline === undefined ? "" : ` baseline="${baseline}"`}/><a:t>${t}</a:t></a:r>`;
+  const line = (...runs: string[]) => `<p:sp><p:txBody><a:p>${runs.join("")}</a:p></p:txBody></p:sp>`;
+  deck["ppt/slides/slide1.xml"] = strToU8(strFromU8(deck["ppt/slides/slide1.xml"]!).replace("</p:spTree>", `${line(run("9.5 × 10"), run("12", 30000), run(" km, CO", 0), run("2", -25000))}${line(run("the 21"), run("st", 30000), run(" century, 10"), run("N", 30000), run(" steps"))}</p:spTree>`));
+  const dir = mkdtempSync(join(tmpdir(), "ore-pptx-"));
+  writeFileSync(join(dir, "powers.pptx"), zipSync(deck));
+  const { body } = await addSource(await tempLibrary(), join(dir, "powers.pptx"));
+  expect(body).toContain("- 9.5 × 10¹² km, CO₂\n- the 21st century, 10^N steps");
+});
+
 test("PowerPoint: a large figure that comes again on three slides is kept on each; only a small repeated logo is left out (office-05)", async () => {
   const { unzipSync, strFromU8 } = await import("fflate");
   const deck = unzipSync(new Uint8Array(readFileSync(file("deck-pictures.pptx"))));
@@ -8271,5 +8283,77 @@ describe("shapes the live check found", () => {
     expect((await pdfToDoc(drawn([[[21, "4"], [14, "The Abstraction: The Process"], ...body]]))).title).toBe("The Abstraction: The Process");
     const cover: Drawn[] = [[18, "This paper is included in the Proceedings of the Annual Conference."], [18, "Open access is sponsored by the Conference."]];
     expect((await pdfToDoc(drawn([cover, [[14, "Agreeing on a Log"], ...body]]))).title).toBe("Agreeing on a Log");
+  });
+});
+
+describe("PDFs the fifth month met", () => {
+  const read = async (...pages: Drawn[][]) => (await pdfToDoc(drawn(pages))).body;
+
+  test("a soft hyphen InDesign draws as a space under the next letter leaves no gap in its word", async () => {
+    // 98.11: where "Ameri" ends. A real space's next word starts past it.
+    const word = async (gap: number) => {
+      const pdf = strFromU8(drawn([[[10, "Ameri"], [10, " ", { down: 0, x: 98.11 }], [10, "ca counts the boats.", { down: 0, x: 98.11 + gap }], ...dusk(3)]]), true);
+      return (await pdfToDoc(strToU8(pdf.replace(/BT.*\( \) Tj ET/, (space) => `/Span << /ActualText <FEFF00AD> >> BDC ${space} EMC`), true))).body;
+    };
+    expect(await word(0)).toContain("America counts the boats.");
+    expect(await word(2.78)).toContain("Ameri ca counts the boats.");
+  });
+
+  test("a manuscript's line numbers stay out of its sentences, and a numbered table keeps its own", async () => {
+    const page = (from: number): Drawn[] => Array.from({ length: 12 }, (_, n): Drawn[] => [[12, `${n % 3 ? "and" : "The keeper"} counts the boats of day ${"abcdefghijkl"[n]} and writes them on`, { down: 24, x: 90 }], [11, String(from + n), { down: 0, x: from + n > 9 ? 44 : 50.12 }]]).flat();
+    const body = await read(page(1), page(13));
+    expect(body).toContain("writes them on and counts");
+    expect(body).not.toMatch(/on ?\d|\n\d+\n/);
+    const table: Drawn[] = Array.from({ length: 24 }, (_, n): Drawn[] => [[10, String(n + 1), { x: n > 8 ? 72 : 77.56 }], [10, `Boat ${n + 1} of the harbour, counted at dusk by the keeper`, { down: 0, x: 100 }]]).flat();
+    expect(await read(table)).toContain("24 Boat 24");
+  });
+
+  test("a caption that starts in the margin and runs over the column keeps its Fig 2", async () => {
+    const column = dusk(8, { x: 198 });
+    const body = await read([...column, [8, "Fig 2.", { down: 40, x: 72 }], [8, "Adapting to several changes of the tide and of the wind.", { down: 0, x: 97 }], [10, DUSK, { down: 40, x: 198 }], ...column]);
+    expect(body).toContain("Fig 2. Adapting to several changes");
+  });
+
+  test("a dash that opens a sentence's next line is no bullet, and a list's dashes are", async () => {
+    // The byte of a – in the font's own table.
+    const said = await read([...dusk(4), [10, "The counts of the harbour \u0096 boats, nets and crews of every spring in all"], [10, "\u0096 showed how the fleet had grown."], ...dusk(2)]);
+    expect(said).toContain("spring in all – showed how the fleet had grown.");
+    expect(await read([...dusk(4), [10, "The keeper needs"], [10, "\u0096 a lamp"], [10, "\u0096 a chair"]])).toMatch(/- a lamp\n+- a chair/);
+  });
+
+  test("a book's sample whose index outweighs its text keeps its paragraphs whole over the page", async () => {
+    const index = Array.from({ length: 50 }, (): Drawn => [9, "boats: counted at dusk, 24, 25; named on the board, 42", { down: 12 }]);
+    const text: Drawn[] = Array.from({ length: 30 }, (): Drawn => [12, "The keeper counts the boats at dusk and writes the number", { down: 15 }]);
+    const last: Drawn[] = [[12, "With the dawn of the day the keeper began to study more"], [12, "closely the board, including"]];
+    const body = await read(text, text, text, text, [...text, ...last], [[12, "the names of the boats that had not come home by then."], ...text], index, index, index, index, index, index, index);
+    expect(body).toContain("including the names of the boats");
+    expect(body).not.toContain("#");
+  });
+
+  test("a note's number in a font of raised figures is raised, and a number in the text is not", async () => {
+    const body = await read([...dusk(3), [10, "They kept it to describe their own system.1 Aside from that, he had 3 Boats.", { down: 30 }]]);
+    expect(body).toContain("their own system.¹ Aside from that, he had 3 Boats.");
+  });
+
+  test("the authors' addresses set as large as a heading are none", async () => {
+    const address = (n: number, words: string): Drawn[] => [[10, String(n), { down: 13 }], [14, words, { down: 5, x: 78 }]];
+    const body = await read([[20, "Counting boats with patience"], [14, "Ada Bell and Tomas Reyes", { down: 40 }], ...address(1, "Institute of Harbours, Pessac, France"), ...address(2, "School of Tides, Talence, France"), ...dusk(6, { x: 72 }).map(([s, w], i): Drawn => [s, w, { down: i ? 12 : 60 }])]);
+    expect(body).toContain("¹Institute of Harbours, Pessac, France\n\n²School of Tides, Talence, France");
+    expect(body).not.toMatch(/^#+ .*(?:Institute|School)/m);
+  });
+
+  test("the authors' numbered addresses in small print over the text are no footnotes, and their star is one", async () => {
+    const body = await read([[18, "Life in the soil of a harbour"], [9, "Ada Bell", { down: 30, font: "Helvetica-Bold" }], [5, "1", { down: -3, x: 109 }], [9, ", Tomas Reyes", { down: 3, x: 112, font: "Helvetica-Bold" }], [5, "2", { down: -3, x: 170 }], [9, "*", { down: 3, x: 173 }], [9, ", Mo Lind", { down: 0, x: 177, font: "Helvetica-Bold" }],
+      [8, "1 Institute of Harbours, Pessac, France", { down: 30 }], [8, "2 School of Tides, Talence, France", { down: 20 }], ...dusk(6).map(([s, w], i): Drawn => [s, w, { down: i ? 12 : 60 }])]);
+    expect(body).toContain("1 Institute of Harbours, Pessac, France\n\n2 School of Tides, Talence, France");
+    expect(body).not.toContain("[^");
+    expect(body).toContain("²\\***, Mo Lind**");
+  });
+
+  test("a drawn figure of which one small picture came in is said to be missing", async () => {
+    const labels = ["Study one", "Study two", "Baseline", "Latitude", "Overlap", "Phenology", "Spots", "Seasons", "Legend"];
+    const chart = (size: [number, number]): Drawn[] => [...dusk(14), ...labels.slice(0, 5).map((t, n): Drawn => [8, t, { down: 30, x: n % 2 ? 72 : 400 }]), [1, "", { x: 200, picture: size }], ...labels.slice(5).map((t, n): Drawn => [8, t, { down: 30, x: n % 2 ? 72 : 400 }]), [10, "Figure 1. The three studies of the harbour.", { down: 40 }]];
+    expect(await read(chart([60, 45]))).toContain("[missing figure: it is in the original. Its words: Study one");
+    expect(await read(chart([190, 180]))).toContain("[The figure’s words: Study one");
   });
 });

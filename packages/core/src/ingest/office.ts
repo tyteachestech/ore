@@ -4,7 +4,7 @@ import { parseHTML } from "linkedom";
 import { posix } from "node:path";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
-import { cleanTitle, fileAuthor } from "./check.ts";
+import { cleanTitle, fileAuthor, raised } from "./check.ts";
 import { td } from "./markdown.ts";
 import { officeChart } from "./office-charts.ts";
 import { markEquations } from "./omml.ts";
@@ -151,7 +151,13 @@ function paragraphs(xml: string): { text: string; level: number }[] {
   const out: { text: string; level: number }[] = [];
   for (const m of xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>|<a:p\s[^>]*>([\s\S]*?)<\/a:p>/g)) {
     const p = m[0];
-    const text = [...p.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map((t) => xmlText(t[1]!)).join("").replace(/\s+/g, " ").trim();
+    const text = [...p.matchAll(/<a:(r|fld)\b[^>]*>([\s\S]*?)<\/a:\1>/g)].reduce((before, [, , run = ""]) => {
+      const t = xmlText(run.match(/<a:t>([\s\S]*?)<\/a:t>/)?.[1] ?? "");
+      const step = Number(run.match(/<a:rPr\b[^>]*\bbaseline="(-?\d+)/)?.[1] ?? 0);
+      // PowerPoint raises an ordinal's letters by itself ("21st"); a power with no raised letters says it is one ("10^N").
+      if (!step || !t.trim() || /^(?:st|nd|rd|th|TM|SM)$/i.test(t)) return before + t;
+      return before + (raised(step > 0 ? "sup" : "sub", t) ?? (/(?:^|[^\p{L}])\p{L}$|[\d)]$/u.test(before) ? `${step > 0 ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : t));
+    }, "").replace(/\s+/g, " ").trim();
     if (text) out.push({ text, level: Number(p.match(/<a:pPr[^>]*\blvl="(\d)"/)?.[1] ?? 0) });
   }
   return out;
