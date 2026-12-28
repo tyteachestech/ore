@@ -2628,8 +2628,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return range ? (sourceQuote(src, doc.body, index, range)?.start ?? null) : null;
   }
 
-  /** How far he got (D100), for a finish partway: the furthest word spoken in a video he has played, or
-   *  in text the last block in view, kept as a body offset. */
+  /** Where he stands, the word spoken in a video he has played or in text the last block in view, and how far he has
+   *  read: body offsets. A finish covers the further of the two (D100). */
   function noteReached() {
     const index = idx.current;
     if (!index || !src || !doc || !docEl.current || !scrollRef.current || shelved()) return;
@@ -2645,9 +2645,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const q = range && sourceQuote(src, doc.body, index, range);
     if (!q) return;
     save(`ore.stopped.${p.id}`, String(q.start + q.exact.length));
-    const key = `ore.reached.${p.id}`;
-    if (q.start + q.exact.length > (Number(load(key)) || 0)) save(key, String(q.start + q.exact.length));
-    // How far he has read, for the tutor (D382): the same place, but not while he is off on a trip
+    // How far he has read, for the tutor (D382) and Finish: the furthest of these, but not while he is off on a trip
     // through the source (a jump to a later chapter, a long flick down), which is looking ahead, not reading.
     const read = `ore.read.${p.id}`;
     if (!way.current.going && q.start + q.exact.length > (Number(load(read)) || 0)) save(read, String(q.start + q.exact.length));
@@ -5269,7 +5267,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           doc={doc}
           skills={p.skills}
           // A chat he had elsewhere he was in to its end, however far he has scrolled it here; what he highlighted he read.
-          reached={doc.chat ? undefined : finishedTo(doc, Number(load(`ore.reached.${p.id}`)) || 0, anns.filter(visible))}
+          reached={doc.chat ? undefined : finishedTo(doc, Math.max(Number(load(`ore.read.${p.id}`)), Number(load(`ore.stopped.${p.id}`))), anns.filter(visible))}
           blocked={p.blocked}
           setReveal={setReveal}
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}

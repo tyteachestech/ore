@@ -415,7 +415,15 @@ journey("finish: with the tutor open its first question has the room, and the he
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("1 of thirty.", { exact: false }).first().hover();
   await page.mouse.wheel(0, 900);
-  await until("how far he read is kept", () => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("ore.reached.") && Number(localStorage.getItem(k)) > 500)));
+  await until("how far he read is kept", () => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("ore.read.") && Number(localStorage.getItem(k)) > 500)));
+  // A look at the end, and back: not where he stopped (month 5, ecologist M5).
+  const down = () => page.locator(".reader-scroll").evaluate((el) => el.scrollTop);
+  const was = await down();
+  await page.waitForTimeout(400);
+  await page.mouse.wheel(0, 20000);
+  await page.waitForTimeout(600);
+  await page.mouse.wheel(0, was - (await down()));
+  await page.waitForTimeout(600);
   await page.getByRole("button", { name: "Open the tutor" }).click();
   const tutor = page.locator("aside.tutor");
   await tutor.waitFor();
