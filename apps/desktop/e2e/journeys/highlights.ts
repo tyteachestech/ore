@@ -110,10 +110,11 @@ journey("quote in source note: a pending edit survives the quote, undo and redo,
 
 journey("quote in source note: code keeps its operators and type arguments after the note reopens", async (page) => {
   const title = "Code in two forms";
-  const source = await createItem(openLibrary(LIB), { type: "article", title, body: "## Overview\n\nExpressions\n-----------\n\nMultiply with `x*y`.\n\n```\nList<String> names\n```\n\nThe type is `<String>`.\n\nThe spread is $$\\sigma = \\sqrt{\\text{the average of } (v - \\mu)^2 \\text{ for every } v \\text{ in values}} \\text{ where } \\mu = \\text{the average}$$ here." });
+  const source = await createItem(openLibrary(LIB), { type: "article", title, body: "## Overview\n\nExpressions\n-----------\n\nMultiply with `x*y`.\n\n```\nList<String> names\n```\n\nThe type is `<String>`.\n\nThe spread is $$\\sigma = \\sqrt{\\text{the average of } (v - \\mu)^2 \\text{ for every } v \\text{ in values}} \\text{ where } \\mu = \\text{the average}$$ here.\n\nThe draws are $$X_1, \\dots, X_n$$ here." });
   const words = ["x*y", "List<String>"];
   const marks = words.map((exact) => addHighlight(source, { intent: "keep", exact }));
-  addHighlight(source, { intent: "keep", exact: source.body.slice(source.body.indexOf("$$"), source.body.lastIndexOf("$$") + 2) });
+  addHighlight(source, { intent: "keep", exact: source.body.match(/\$\$[^$]+\$\$/)![0] });
+  addHighlight(source, { intent: "keep", exact: "$$X_1, \\dots, X_n$$" });
   addHighlight(source, { intent: "question", exact: "<String>", start: source.body.lastIndexOf("<String>"), note: "What type is it?" });
   await ore("notes", source.meta.id, `--set=[Practice](ore:skill/practice#highlight-${marks[0]!.id})`);
   await page.reload();
@@ -137,8 +138,9 @@ journey("quote in source note: code keeps its operators and type arguments after
   if (names !== 2 || sections.join() !== "Expressions") throw new Error(`underlined heading on ${names} links, listed under ${sections}`);
   // Code stands there in its own letters, and a formula wider than the list scrolls: it was cut mid-word (coder M8, M11).
   const listed = await page.locator(".cp-line .cp-text > code").allTextContents();
-  const wide = await page.locator(".cp-line .cp-text .katex").evaluate((el) => ({ over: el.getBoundingClientRect().right - el.closest(".cp-text")!.getBoundingClientRect().right, scrolls: el.scrollWidth > el.clientWidth }));
-  if (wide.over > 1 || !wide.scrolls) throw new Error(`the wide formula in Collected: ${JSON.stringify(wide)}`);
+  const [wide, short] = await page.locator(".cp-line .cp-text .katex").evaluateAll((els) => els.map((el) => ({ over: el.getBoundingClientRect().right - el.closest(".cp-text")!.getBoundingClientRect().right, scrolls: el.scrollWidth > el.clientWidth })));
+  if (wide!.over > 1 || !wide!.scrolls) throw new Error(`the wide formula in Collected: ${JSON.stringify(wide)}`);
+  if (short!.scrolls) throw new Error("a short formula ending in an index scrolls in Collected, its end faded though it fits (statistician M4)");
   const excerpt = await question.locator(".cp-quote").allTextContents();
   if (listed.join("|") !== words.join("|") || excerpt[0] !== "“<String>”") throw new Error(`code changed in Collected: ${listed}, under the question: ${excerpt}`);
   await page.getByRole("button", { name: "Filter collected" }).click();

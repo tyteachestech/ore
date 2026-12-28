@@ -680,9 +680,26 @@ test("an exercise retired since stays out when an older rating is taken back", a
   expect(t.steps.map((x) => x.name)).toEqual(["Rating", "Exercise retired"]);
   await t.steps[0]!.undo!();
   expect(t.ids()).toEqual(["a", "c"]);
-  // Restored, it comes back in a later review, not into this session.
   await t.steps[1]!.undo!();
   expect(t.wrote("card restore")).toEqual(["card restore b --state=live"]);
+});
+
+test("Undo of a retired or deleted exercise puts it in front of him again as he had it, from the end screen too, and Redo takes it out", async () => {
+  const t = await open({ queue: [due("a"), due("b")] });
+  await t.rate("a");
+  t.on("b", "half an answer");
+  expect(await t.s.retire({ id: "b", state: "draft" }, true)).toBe(true);
+  expect(t.ids()).toEqual([]);
+  await tick();
+  expect(t.s.end).not.toBeNull();
+  await t.steps[1]!.undo!();
+  expect(t.s.end).toBeNull();
+  expect(t.wrote("session reopen")).toEqual(["session reopen S1"]);
+  expect(t.ids()).toEqual(["b"]);
+  expect(t.s.takeRestored("b")).toBe("half an answer");
+  expect(t.said).toEqual([]);
+  await t.steps[1]!.redo!();
+  expect(t.ids()).toEqual([]);
 });
 
 test("the day's goal closing is said once and the session goes on; taking that rating back opens it again", async () => {

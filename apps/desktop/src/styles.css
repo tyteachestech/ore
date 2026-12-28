@@ -1527,8 +1527,9 @@ body.resizing iframe { pointer-events: none; }
 .cp-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-row:not(.point) .cp-text { color: var(--muted); }
 .cp-text code { font-family: var(--mono); font-size: 0.86em; white-space: pre-wrap; }
-/* A formula wider than the list scrolls on its own: its end was cut off mid-word. */
-:is(.cp-text, .qp-text) .katex { display: inline-flex; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 2px 0; margin: -2px 0; }
+/* A formula wider than the list scrolls on its own: its end was cut off mid-word. 2px at its end too: KaTeX draws an
+   index that far past it, and a formula that fits scrolled, its end faded. */
+:is(.cp-text, .qp-text) .katex { display: inline-flex; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 2px 0; margin: -2px -2px -2px 0; }
 .cp-time { flex: none; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
 /* His note on a plain highlight, on its own line under the passage. */
 .cp-row.noted { flex-wrap: wrap; row-gap: 4px; }

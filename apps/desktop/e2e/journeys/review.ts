@@ -238,7 +238,6 @@ journey("retiring an exercise in Review updates the strength of the skill page l
   await page.locator(".toast", { hasText: "Exercise retired" }).waitFor();
   await until("the open skill page counts the retired exercise out", async () => (await gems.getAttribute("aria-label")) !== before);
   await page.keyboard.press("Meta+z");
-  await page.locator(".toast", { hasText: "Exercise restored" }).waitFor();
   await until("Undo counts it back in", async () => (await gems.getAttribute("aria-label")) === before);
   await page.keyboard.press("Escape");
 });
