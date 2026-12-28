@@ -785,7 +785,7 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
             <SyncRows notify={notify} busy={!!busy} job={job} />
             <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this ${here} stays.`}>
               {busy === "delete" ? (
-                // Takes the keys the menu held; a disabled button can't (F-new-delete-focus).
+                // Takes the keys the menu held; a disabled button can't (F3234).
                 <button ref={takeKeys} className="settings-btn" aria-disabled="true">Deleting…</button>
               ) : PHONE && busy ? (
                 <button className="settings-btn danger" aria-label="Delete account" disabled>Delete…</button>

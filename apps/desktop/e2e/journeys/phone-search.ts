@@ -373,7 +373,7 @@ journey("phone search: words pasted in and found in a source's text select the f
   await page.locator(".phone-source").waitFor();
 }, "phone");
 
-journey("phone: a skill note's line comes up above the keyboard when the note's bar opens after it (F-new-late-bar)", async (page) => {
+journey("phone: a skill note's line comes up above the keyboard when the note's bar opens after it (F3233)", async (page) => {
   await phoneTab(page, "Today");
   await tap(page, page.locator(".home-skill").filter({ hasText: "AI" }).first());
   const note = page.locator(".phone-skill .ProseMirror");

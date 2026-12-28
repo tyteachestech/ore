@@ -43,7 +43,7 @@ function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["the
   );
 }
 
-/** The plan he is on, said from memory, then beside the real one (D-new-say-the-plan). He compares them himself:
+/** The plan he is on, said from memory, then beside the real one (D476). He compares them himself:
  *  nothing is graded or kept. An empty ↵ is Done, so skipping it is the press that ends any session. */
 function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: string; onDone: () => void; onShown: () => void }) {
   const [v, setV] = useState("");

@@ -575,7 +575,7 @@ export class ReviewSession<S> {
       }
       // So is the dig a finished session may offer (D325): one skill, of the ones he reviewed; the Mac's mole reads it.
       const dig = quick || source || PHONE ? null : run<{ skill: string; goal: string } | null>("dig", "--ready", ...(pick ?? []).map((s) => opt("skill", s))).catch(() => null);
-      // The try whose plan the end asks for (D-new-say-the-plan): where the check-in asks, never after a short or single-source review.
+      // The try whose plan the end asks for (D476): where the check-in asks, never after a short or single-source review.
       const tries = quick || source || this.short ? [] : run<Try[]>("tries", "--now", ...pickArgs(pick)).catch(() => []);
       // Home draws the Today it last read until a fresh one lands (F125): hand it this one,
       // so Done doesn't show the morning's progress and then push the list down when the goal line appears.

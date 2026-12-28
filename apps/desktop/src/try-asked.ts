@@ -61,7 +61,7 @@ export function useAskable(t: Pick<Try, "id" | "uses" | "done_at"> | undefined):
 /** Tries whose plan the end of a review asked for from memory, said or skipped, for as long as each then rests. */
 const planAsked = kept<true>("ore.try-plan-asked", REST_DAYS * 86_400_000);
 export const markPlanAsked = (id: string) => planAsked.set(id, true);
-/** The one to ask for now (D-new-say-the-plan): new, or not used for REST_DAYS. First the one the check-in would
+/** The one to ask for now (D476): new, or not used for REST_DAYS. First the one the check-in would
  *  ask about, so a session that began on a try ends on it. */
 export const planToSay = (tries: Try[]): Try | undefined =>
   tries.filter((t) => planOf(t) && !resting(t) && !planAsked.get(t.id)).sort((a, b) => a.ts.localeCompare(b.ts))[0];

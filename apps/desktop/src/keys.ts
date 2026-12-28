@@ -419,5 +419,5 @@ if (typeof window !== "undefined") {
   window.addEventListener("focus", refreshKeys);
 }
 
-/** Sent as the note's keyboard bar opens on the iPhone: the page has its room at the foot only from then on (F-new-late-bar). */
+/** Sent as the note's keyboard bar opens on the iPhone: the page has its room at the foot only from then on (F3233). */
 export const BAR_OPEN = "ore:kb-bar-open";

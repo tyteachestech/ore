@@ -212,7 +212,7 @@ journey("forge: Again pressed twice while its use is being saved keeps one use (
   const id = await newTry(page, "Creativity", "Write three bad first lines");
   try {
     await page.getByRole("button", { name: "Try this now" }).click();
-    // The try he is on opens its write-up by itself once the pick is saved, and "I did it" goes (F-new-pick-opens).
+    // The try he is on opens its write-up by itself once the pick is saved, and "I did it" goes (F3235).
     await whatHappened(page).fill("Two were usable.");
     await hold(page, "tried");
     const again = tryPage(page).getByRole("button", { name: /^Save/ });

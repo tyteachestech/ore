@@ -779,7 +779,7 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     await cloud({ remove: "Ore Cloud couldn’t delete your account. Try again.", wait: 800 });
     await del.click();
     await sure.click();
-    // The keys stay on the row, while it waits and once it has failed (F-new-delete-focus).
+    // The keys stay on the row, while it waits and once it has failed (F3234).
     await until("focus is on Deleting…", () => account.getByRole("button", { name: "Deleting…" }).evaluate((b) => b === document.activeElement));
     await said.filter({ hasText: "Ore Cloud couldn’t delete your account. Try again." }).waitFor();
     await until("focus is back on Delete…", () => del.evaluate((b) => b === document.activeElement));
