@@ -1468,6 +1468,27 @@ describe("AI adapter", () => {
     expect(findItem(lib, id).meta.prequestions![1]!.skipped).toBe("past");
   });
 
+  test("a second answer that forgets a question, or misnames its number, leaves it waiting; one that ties it to a try keeps it", async () => {
+    const lib = await tempLibrary();
+    const body = `# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.\n\n${"More on tools. ".repeat(60)}`;
+    const id = (await createItem(lib, { type: "article", title: "Agents", body })).meta.id;
+    const start = body.indexOf("Agents direct");
+    const read = [{ exact: "Agents direct their own tool use.", prefix: "", suffix: "", start, end: start + 33 }];
+    await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: "2026-10-25T00:00:00Z", status: "done", reached: body.indexOf("More"), prequestions: [{ q: "Why agents?", points: [{ text: "They choose", evidence: read }] }, { q: "Why workflows?" }, { q: "Why tools?" }] }));
+    const kept = addHighlight(findItem(lib, id), { exact: "Workflows follow fixed paths.", intent: "keep" }).id;
+    const waits = () => pendingPrequestions(findItem(lib, id), listCards(lib)).map((p) => p.n);
+    const forgot = { ...enrichOut([], [draft(kept)]), already_asked: [{ prequestion: 0, annotation: null, exercise: "Why?" }] };
+    fakeClaude([forgot, forgot]);
+    await enrichItem(lib, id);
+    expect(waits()).toEqual([1, 2, 3]);
+    const tried = addHighlight(findItem(lib, id), { exact: "Agents direct their own tool use.", intent: "apply", note: "at work" }).id;
+    await markTried(lib, tried, { reflection: "It chose well." });
+    const tie = enrichOut([], [{ ...preqDraft(1, "Why agents, in AI?"), also: [tried] }, preqDraft(1, "Why agents at all?")]);
+    fakeClaude([tie, tie]);
+    await enrichItem(lib, id);
+    expect(listCards(lib).map((c) => c.question)).toContain("Why agents, in AI?");
+  });
+
   test("a prequestion's draft before the item is done is never saved, and the prequestions are", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });

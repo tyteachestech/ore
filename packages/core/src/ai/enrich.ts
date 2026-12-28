@@ -311,8 +311,9 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const read = passagesIn(item.body);
   // What the second answer still got wrong: the reason, and the drafts left out, whose highlights and notes wait for a later run.
   let wrong: string | null = null;
-  /** The prequestions those were for: not left out as unread. */
+  /** The prequestions those were for, all when the number is no question's: not left out as unread. */
   const unsure = new Set<number>();
+  const doubt = (n: number | null) => n !== null && (preqNs.includes(n) ? [n] : preqNs).forEach((x) => unsure.add(x));
   const lost: Draft[] = [];
   const { data, ai, usage } = await runAgent(lib, {
     prompt: "enrich",
@@ -357,7 +358,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
         if (!bad.length) return;
         fault(why);
         lost.push(...bad);
-        for (const x of bad) if (x.prequestion !== null) for (const n of preqNs.includes(x.prequestion) ? [x.prequestion] : preqNs) unsure.add(n);
+        for (const x of bad) doubt(x.prequestion);
         d.drafts = d.drafts.filter((x) => !bad.includes(x));
       };
       if (notes === null) leaveOut(d.drafts.filter((x) => x.from_notes), "from_notes drafts are only allowed when `notes` is given");
@@ -375,7 +376,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       if (strayAsked.length) {
         fault(`already_asked: a number from prequestions_to_draft and a question copied exactly from skill_cards, or an answered question's highlight id and one of this document's own (${[...own.keys()].map((q) => `"${q}"`).join(", ") || "it has none: draft it"}); got ${strayAsked[0]!.annotation ?? strayAsked[0]!.prequestion}, "${strayAsked[0]!.exercise}"`);
         d.already_asked = d.already_asked.filter((a) => !strayAsked.includes(a));
-        for (const a of strayAsked) if (a.prequestion !== null) unsure.add(a.prequestion);
+        for (const a of strayAsked) doubt(a.prequestion);
       }
       const fromPreq = d.drafts.filter((x) => x.prequestion !== null);
       const got = fromPreq.map((x) => x.prequestion!).sort((a, b) => a - b);
@@ -391,16 +392,19 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       // A mistyped id in `also` is dropped, not a failed run; a key point it should have named is still checked below.
       for (const x of d.drafts) x.also = x.also.filter((id) => pendingIds.has(id));
       const from = (id: string) => d.drafts.filter((x) => x.annotation === id || x.also.includes(id));
+      const tries = new Set(pending.filter((a) => a.intent === "apply").map((a) => a.id));
+      const offTry = [...tries].filter((id) => from(id).length !== 1 || from(id)[0]!.annotation !== id);
+      if (offTry.length) {
+        const why = `exactly one draft per "apply" highlight, as its annotation and never in also: ${offTry.join(", ")}`;
+        fault(why);
+        // One that only names a try in `also` stays, without it.
+        for (const x of d.drafts) x.also = x.also.filter((id) => !tries.has(id));
+        leaveOut(offTry.flatMap((id) => from(id).slice(1)), why);
+      }
       const doubled = pending.filter((a) => (a.marks?.length ?? 0) > 1 && from(a.id).length > 1).map((a) => a.id);
       leaveOut(doubled.flatMap((id) => from(id).slice(1)), `one draft per combined highlight: ${doubled.join(", ")}`);
       const over = [...pendingIds].filter((id) => from(id).length > 2);
       leaveOut(over.flatMap((id) => from(id).slice(2)), `at most two drafts per highlight: ${over.join(", ")}`);
-      const offTry = pending.filter((a) => a.intent === "apply" && (from(a.id).length !== 1 || from(a.id)[0]!.annotation !== a.id)).map((a) => a.id);
-      if (offTry.length) {
-        const why = `exactly one draft per "apply" highlight, as its annotation and never in also: ${offTry.join(", ")}`;
-        fault(why);
-        leaveOut(offTry.flatMap((id) => from(id).filter((x) => x !== from(id).find((y) => y.annotation === id))), why);
-      }
       const askedHere = new Set(d.already_asked.map((a) => a.annotation));
       const uncovered = keyIds.filter((id) => !!from(id).length === askedHere.has(id));
       if (uncovered.length) {
@@ -486,7 +490,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
           return { ...pending, asked_by: id, asked_hash: sha256(match.exercise), asked_ai: ai };
         }
         // A partway finish (D100): an omitted question lies past his place or in what he left out.
-        if (sameScope && told.scope && !unsure.has(i + 1) && !data.drafts.some((d) => d.prequestion === i + 1))
+        if (sameScope && told.scope && optional.has(i + 1) && !unsure.has(i + 1) && !data.drafts.some((d) => d.prequestion === i + 1))
           return { ...pending, skipped: told.scope.leave_out ? "left_out" as const : "past" as const };
         return asked_by ? pending : p;
       });

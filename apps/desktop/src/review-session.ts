@@ -978,31 +978,25 @@ export class ReviewSession<S> {
         "info",
         async () => {
           if (state === "retired") return;
-          if (this.busy) throw new Error("Still saving. Try again in a moment.");
-          this.dropAhead();
-          this.setBusy(true);
-          try {
+          const did = await this.hold(async () => {
+            this.dropAhead();
             await run("card", "restore", id, opt("state", state));
             this.retired.delete(id);
             if (!this.mounted || !entry || !this.queue) return;
             if (this.end) await this.reopen(this.end);
             if (was) this.restore = was;
             this.setQueue([entry, ...this.queue.filter((e) => e.id !== id)]);
-          } finally {
-            this.setBusy(false);
-          }
+          });
+          if (!did) throw new Error("Still saving. Try again in a moment.");
         },
         async () => {
-          if (this.busy) throw new Error("Still saving. Try again in a moment.");
-          this.dropAhead();
-          this.setBusy(true);
-          try {
+          const did = await this.hold(async () => {
+            this.dropAhead();
             await run("card", "retire", id);
             this.retired.add(id);
             this.setQueue(this.queue && this.queue.filter((e) => e.id !== id));
-          } finally {
-            this.setBusy(false);
-          }
+          });
+          if (!did) throw new Error("Still saving. Try again in a moment.");
         },
       );
       this.setQueue(this.queue && afterAnswer(this.queue, false));
