@@ -880,7 +880,7 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
   let same = !isUrl && sameFile(lib, ready);
   // Looked for again under the write lock: the same link or file added at once by another add (F572).
   // Another link to a book or paper he has is the one he has: a site has several to the same file.
-  const already = () => (isUrl ? byLink(lib, input, true) ?? (wholeFile(ready) ? sameFile(lib, ready) : undefined) : sameFile(lib, ready));
+  const already = () => (isUrl ? byLink(lib, input, true) ?? (wholeFile(ready) ? sameFile(lib, ready, true) : undefined) : sameFile(lib, ready));
   const made = same ? undefined : await createFiledItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, already);
   if (made?.already && opts.preview) return made; // a Feed post opened twice at once is still only being read
   if (made?.already) same = made;
@@ -961,8 +961,9 @@ function wholeFile({ source: src }: NewItem) {
 
 /** A reader upgrade can change the extracted text of the very same book. For self-contained
  *  documents also compare the original, checking size before reading any bytes. A saved page
- *  or Markdown file may depend on neighbouring files, so its bytes alone aren't its content. */
-function sameFile(lib: Library, draft: NewItem): Item | undefined {
+ *  or Markdown file may depend on neighbouring files, so its bytes alone aren't its content. By another link (`linked`)
+ *  only the same bytes are the same file: a form's two versions can read alike. */
+function sameFile(lib: Library, draft: NewItem, linked = false): Item | undefined {
   const src = wholeFile(draft);
   if (!src) return sameText(lib, draft.body);
   const items = allItems(lib, { preview: true }).filter((i) => !i.meta.course);
@@ -981,7 +982,7 @@ function sameFile(lib: Library, draft: NewItem): Item | undefined {
   // An old duplicate with today's extracted text may have been archived to keep the copy with progress.
   for (const archived of [false, true]) {
     const group = items.filter((i) => !!i.meta.archived_at === archived);
-    const match = group.find((i) => i.meta.text_sha256 === hash) ?? group.find(original);
+    const match = (linked ? undefined : group.find((i) => i.meta.text_sha256 === hash)) ?? group.find(original);
     if (match) return match;
   }
 }
@@ -1044,9 +1045,7 @@ export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}
   if (had) return addSource(lib, tab.url, opts);
   const host = new URL(tab.url).host;
   const draft = await tabDraft(tab, host);
-  const item = await createFiledItem(lib, { ...(await withImages(draft)), skills: opts.skills });
-  await makeThumbnail(item);
-  return item;
+  return saveSource(lib, tab.url, { skills: opts.skills }, true, await withImages(draft));
 }
 
 async function tabDraft(tab: Tab, host: string): Promise<NewItem> {

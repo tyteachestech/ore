@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
-import { aiMath, reply } from "../src/math-md";
+import { aiMath, reply, ungrouped } from "../src/math-md";
 
 // F320: an AI writes its formulas as $x$, \(x\) or \[x\]; a reply draws them as the reader does ($$x$$).
 test("an AI's $x$, \\(x\\) and \\[x\\] become $$x$$; prices, $$x$$ and code stay as written", () => {
@@ -76,4 +76,9 @@ test("a formula keeps the punctuation that touches it, breaks where it can, and 
   const md = "Such as $${x+c}$$, or $$\\dfrac{\\text{Rate of change of P}}{\\text{Rate of change of D}}$$. Then";
   for (const k of ["document", "NodeFilter"] as const) (globalThis as Record<string, unknown>)[k] ??= (new Window() as unknown as Record<string, unknown>)[k];
   expect(indexText(doc(md)).chars).toBe(sourceSkeleton(md).chars);
+});
+
+test("a numbered formula set in a line of text keeps its number, however TeX spaces it", () => {
+  expect(ungrouped("p=kv^2 \\tag {3}")).toBe("p=kv^2 \\qquad\\text{(3)}");
+  expect(ungrouped("p=kv^2 \\tag*{\\textit{a}}")).toBe("p=kv^2 \\qquad\\text{\\textit{a}}");
 });

@@ -856,6 +856,19 @@ describe("AI adapter", () => {
     expect(needsEnrich(findItem(lib, item.meta.id), listCards(lib))).toBe(false); // nor the next day
   });
 
+  test("an answered question joins its own source's exercise, though another source of the skill asks it word for word", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.", { skills: ["ai"] });
+    const other = await addText(lib, "# Robots\n\nWorkflows follow fixed paths too.", { skills: ["ai"] });
+    const q = "A team wants a script whose steps never change. Which of the two do they need?";
+    const [has] = [item, other].map((i) => writeNewCard(lib, { kind: "prompt", item: i.meta.id, skills: ["ai"], topics: [], content_type: "concept", question: q, answer: "A workflow.", rubric: ["A workflow", "Its path is fixed"] }));
+    const h = addHighlight(item, { exact: "Workflows follow fixed paths.", intent: "question", note: "When is an agent too much?" });
+    reviseAnnotation(item, h, { questionStatus: "done", card: true, answers: [{ ts: h.ts, text: "When the steps never change." }] });
+    fakeClaude([{ ...enrichOut(["Q1?", "Q2?"], []), already_asked: [{ prequestion: null, annotation: h.id, exercise: q }] }]);
+    await enrichItem(lib, item.meta.id);
+    expect(listCards(lib).filter((c) => c.meta.also?.length).map((c) => [c.meta.id, c.meta.also])).toEqual([[has!.meta.id, [h.id]]]);
+  });
+
   test.each(["timestamp", "content"])("a synced revision with the same number and different %s invalidates a late exercise", async (change) => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Agents\n\nAgents direct their own tool use.");
@@ -1387,6 +1400,15 @@ describe("AI adapter", () => {
     fakeClaude([enrichOut(["X?", "Y?"], [draft("01NOPE")]), enrichOut(["X?", "Y?"], [draft("01NOPE")])]);
     addHighlight(findItem(lib, id), { exact: "Workflows follow predefined code paths.", intent: "card" });
     await expect(enrichItem(lib, id)).rejects.toThrow(/unknown highlight ids: 01NOPE/);
+  });
+
+  test("a draft for nothing he marked is left out, and costs the source none of its questions", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Agents direct their own tool use. Workflows follow fixed paths." });
+    const key = addHighlight(findItem(lib, item.meta.id), { exact: "Agents direct their own tool use.", intent: "card" });
+    fakeClaude([enrichOut(["Why do agents differ?", "When is a workflow better?"], [draft(key.id), { ...draft(key.id), annotation: null, question: "What is a tool?" }])]);
+    const r = await enrichItem(lib, item.meta.id);
+    expect([calls(), r.prequestions.length, listCards(lib).map((c) => c.meta.annotation)]).toEqual([1, 2, [key.id]]);
   });
 
   test("enrich rejects prequestion drafts before the item is done", async () => {
@@ -2059,6 +2081,9 @@ describe("Recall a part of the skill note (D440)", () => {
     await addText(lib, "# The papers\n\n## No. 62. The Senate\n\n### For the Independent Journal. Wednesday, February 27, 1788\n\nMutable laws benefit the sagacious few over the industrious mass.\n\n### Terms\n\nA term of six years steadies a chamber against sudden passions.\n", { skills: ["learning"] });
     expect(missedPassages(lib, "learning", "Mutable laws benefit the sagacious few.")[0]?.heading).toBe("No. 62. The Senate");
     expect(missedPassages(lib, "learning", "Six years steadies a chamber.")[0]?.heading).toBe("Terms");
+    // A chapter's first section keeps its own name (Codex's review).
+    await addText(lib, "# A field guide\n\n## Methods\n\n### Sampling\n\nQuadrats thrown at random catch the rare orchids.\n", { skills: ["learning"] });
+    expect(missedPassages(lib, "learning", "Quadrats at random catch rare orchids.")[0]?.heading).toBe("Sampling");
   });
 
   test("a try he typed, or a question, is not a source: what he missed is never found in one (Simulator check of #873)", async () => {

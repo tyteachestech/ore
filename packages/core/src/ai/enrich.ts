@@ -305,7 +305,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const has = skillCards(allCards, item);
   const exerciseIdByQuestion = new Map(has.map((c) => [c.question, c.meta.id]));
   // A question he answered joins an exercise of its own source, which shows it.
-  const own = new Set(has.filter((c) => c.meta.item === item.meta.id).map((c) => c.question));
+  const own = new Map(has.filter((c) => c.meta.item === item.meta.id).map((c) => [c.question, c.meta.id]));
   const answered = new Set(pending.filter((a) => a.intent === "question").map((a) => a.id));
   const told = { scope: finishScope(item), skill_cards: [...exerciseIdByQuestion.keys()] };
   const read = passagesIn(item.body);
@@ -345,6 +345,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       if (d.prequestions.some(placeholder)) return "Read the source and return real prequestions, without placeholders.";
       if (notes === null && d.drafts.some((x) => x.from_notes)) return "from_notes drafts are only allowed when `notes` is given";
       if (d.drafts.some((x) => x.from_notes && x.annotation !== null)) return "from_notes drafts must have annotation null";
+      // One for nothing he marked, asked or wrote is left out: it cost the source all its questions. What needs a draft is checked below.
+      d.drafts = d.drafts.filter((x) => x.from_notes || x.prequestion !== null || x.annotation);
       const fromPreq = d.drafts.filter((x) => x.prequestion !== null);
       if (fromPreq.some((x) => x.from_notes || x.annotation !== null || x.kind !== "prompt")) return "prequestion drafts must be prompts with annotation null and from_notes false";
       const got = fromPreq.map((x) => x.prequestion!).sort((a, b) => a - b);
@@ -462,7 +464,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     }
     // A question he answered that an exercise already asks is one more highlight of that exercise.
     for (const { annotation, exercise } of data.already_asked) {
-      const c = annotation && liveHighlights.has(annotation) && listCards(lib, meta.id).find((c) => c.meta.id === exerciseIdByQuestion.get(exercise) && c.meta.state !== "retired" && c.question === exercise);
+      const c = annotation && liveHighlights.has(annotation) && listCards(lib, meta.id).find((c) => c.meta.id === own.get(exercise) && c.meta.state !== "retired" && c.question === exercise);
       if (c) writeCardMeta(c, { ...c.meta, also: [...(c.meta.also ?? []), annotation] });
     }
     // Highlights (as a card's own or one it groups), the note version and prequestions drafted by an earlier

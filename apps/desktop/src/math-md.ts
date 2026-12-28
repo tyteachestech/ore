@@ -42,7 +42,7 @@ const lettersOf = (n: Hast): number => n.value?.length ?? n.children?.reduce((su
  *  exercise's quote, the whole formula was red code. */
 export function ungrouped(tex: string): string {
   const t = tex.trim()
-    .replace(/\\tag(\*?)\{([^{}]*)\}/g, (_, star: string, n: string) => `\\qquad\\text{${star ? n : `(${n})`}}`)
+    .replace(/\\tag(\*?)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g, (_, star: string, n: string) => `\\qquad\\text{${star ? n : `(${n})`}}`)
     .replace(/\\(begin|end)\{(align|gather)\*?\}/g, "\\$1{$2ed}");
   if (!t.startsWith("{")) return t;
   let depth = 0;

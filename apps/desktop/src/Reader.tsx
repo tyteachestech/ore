@@ -1231,7 +1231,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     setVc({ open: saved?.open !== false, transcript: saved?.transcript !== false });
   }, [p.id]);
   /** The transcript box while it shows: the part of the card that follows the speaker. */
-  const followBox = () => (cardMode && boxRef.current && !boxRef.current.hidden ? boxRef.current : null);
+  // Only a video card has the box, so this asks no more: a listener made before the source was read calls it too.
+  const followBox = () => (boxRef.current && !boxRef.current.hidden ? boxRef.current : null);
   const playerRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [away, setAway] = useState<"up" | "down" | null>(null);
@@ -1475,8 +1476,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => () => stopListening(), [p.id]);
 
   const changes = useLibraryChanges();
-  /** Times he left Finish without finishing: the source is read again, or the next Finish would start with no recall. */
-  const [left, setLeft] = useState(0);
   const filling = useFilling(p.id);
   const [comeback, setComeback] = useState<{ to: number; from?: number } | null>(null);
   const [tries, setTries] = useState(0);
@@ -1496,7 +1495,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }));
   useEffect(() => readingSource.open(p.id, {
     reload: p.reload, changed: p.onChanged, warn: (why) => p.notify(why, "error"),
-  }, tries), [readingSource, p.id, changes, tries, left]);
+  }, tries), [readingSource, p.id, changes, tries]);
 
   // A Feed post being read is not enriched until he keeps it.
   const waiting = !!doc && !doc.preview && !doc.enriched_at && !doc.prequestions?.length && !gaveUp;
@@ -3518,7 +3517,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!el || !text || busy.current()) return e.preventDefault();
       way.current.take(el.scrollTop, performance.now()); // back to here, not to where an earlier trip began
       markPlace();
-      goTo(el, text, at.place, 1, at.pos);
+      goTo(el, text, at.place, 1, at.talk && !at.place ? 0 : at.pos); // down the transcript alone, the page is at its top
       const box = followBox();
       if (box && at.talk && toPlace(box, box, at.talk)) (following.current = false), (reopened.current = true);
       stand(el, text);
@@ -5271,9 +5270,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           blocked={p.blocked}
           setReveal={setReveal}
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}
-          onCancel={() => {
+          onCancel={(saved) => {
             p.setFinishing(false);
-            setLeft((n) => n + 1);
+            // What this Finish saved, which the next one starts from.
+            if (saved) setDoc((cur) => cur && cur.id === doc.id ? { ...cur, ...saved } : cur);
             // The iPhone's Finish leaves its quiz to the Mac (F738), which opens at the end he read to.
             sendPlaces();
             scrollRef.current?.focus({ preventScroll: true });

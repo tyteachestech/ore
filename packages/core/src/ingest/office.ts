@@ -124,6 +124,7 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
       if (!outer.children.length) outer.remove();
     }
   }
+  (await import("./web.ts")).raisedText(document as unknown as Document);
   // The line in Word's Title style names the source: over the text it needs no second place in it.
   const meta = coreProps(files);
   const named = document.querySelector("p.title");
@@ -133,7 +134,6 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   for (const mark of words?.querySelectorAll("sup:has(a)") ?? []) mark.remove();
   const title = meta.title ?? cleanTitle(words?.textContent?.replace(/ORE0MATH(\d+)ORE0/g, (_, i: string) => math(i)).replace(/ORE0CHART\d+ORE0/g, "").trim());
   if (named && named === document.body.firstElementChild && named.textContent?.trim() === title && !named.querySelector("img, a[href]")) named.remove();
-  (await import("./web.ts")).raisedText(document as unknown as Document);
   const drawn = await Promise.all(charts.map((path) => officeChart(files[path] ? strFromU8(files[path]) : "")));
   for (const { asset } of drawn) if (asset) assets.set(asset.name, asset);
   const body = td

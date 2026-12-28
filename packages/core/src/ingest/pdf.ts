@@ -212,13 +212,24 @@ function dropLineNumbers(pages: Item[][]): void {
     for (const i of own) if (/^\p{Ll}.{40}/u.test(words.filter((o) => o !== i && Math.abs(o.y - i.y) < 2).map((o) => o.str).join(" "))) runs.add(i);
     return own;
   });
+  /** The numbers counted up without a gap, one run after another: a table's years on a later page are none of the lines'. */
+  const counted: Item[][] = [];
   for (const i of numbers) {
     const n = Number(i.str);
     if (runs.has(i)) prose++;
     if (n === prev + 1 || n === 1) on++;
+    if (n === prev + 1 && counted.length) counted.at(-1)!.push(i);
+    else counted.push([i]);
     prev = n;
   }
-  if (on >= 20 && on > numbers.length * 0.9 && numbers.length * 2 > rows && prose * 4 > numbers.length) for (const i of numbers) i.str = "";
+  if (on < 20 || on <= numbers.length * 0.9 || numbers.length * 2 <= rows || prose * 4 <= numbers.length) return;
+  let last = 0;
+  for (const run of counted) {
+    const from = Number(run[0]!.str) - last;
+    if (!(from > 0 && from <= 3) && !(run.length > 2 && run.some((i) => runs.has(i)))) continue;
+    last = Number(run.at(-1)!.str);
+    for (const i of run) i.str = "";
+  }
 }
 
 /** Text set smaller than the body entirely beside the body's column: a textbook's margin notes,

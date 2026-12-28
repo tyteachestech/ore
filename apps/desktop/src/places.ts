@@ -88,7 +88,8 @@ export function takePlaces(places: Place[] = []): void {
     // No page went there and stood anew: the next one to open does.
     if (stood.get(p.id) === was) stood.delete(p.id);
     // No distance to go by: a page is another height here. 1 says to go by the passage, or by how far down it was.
-    save(k.scroll, p.pos > 0 || p.place ? "1" : "0");
+    // Down the transcript alone, the page itself is at its top.
+    save(k.scroll, p.place || (p.pos > 0 && !p.talk) ? "1" : "0");
     save(k.place, p.place ?? "");
     save(k.pos, p.pos.toFixed(3));
     save(k.talk, p.talk ?? ""); // none: he played on, and the transcript follows the sound

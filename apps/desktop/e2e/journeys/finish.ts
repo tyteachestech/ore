@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, BRIDGE, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, TESTING, until } from "../harness";
+import { AGENTS, BRIDGE, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, TESTING, unhold, until } from "../harness";
 
 journey("Done source with prequestions he never answered: Move to To read from its menu keeps the reader open, the questions back (real-use round 5)", async (page) => {
   const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === AGENTS)!;
@@ -345,11 +345,14 @@ journey("finish again: the recall box holds the last recall with the caret at it
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByLabel("Free recall").fill("FIRST recall text.");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Keep reading" }).waitFor();
+  await loaded(page);
+  await hold(page, "show"); // before the source is read again (month 5, astronomer M10)
   await page.getByRole("button", { name: "Keep reading" }).click();
-  await page.waitForTimeout(500); // read again from the library, with no reload (month 5, astronomer M10)
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   const box = page.getByLabel("Free recall");
   await until("the box holds the last recall", async () => (await box.inputValue()) === "FIRST recall text.");
+  await unhold(page, "show");
   const caret = await box.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.value.length]);
   if (caret[0] !== caret[1]) throw new Error(`the caret is at ${caret[0]} of ${caret[1]}, not at the end`);
   await page.keyboard.type(" SECOND.");

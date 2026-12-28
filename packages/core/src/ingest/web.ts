@@ -295,6 +295,8 @@ function footnoteLists(document: Document) {
     const id = a.getAttribute("href")!.slice(1);
     if (id) inPage.set(id, [...(inPage.get(id) ?? []), a]);
   }
+  /** The box bulleted notes went to: the next part's go on in it, one list to number them by. */
+  let bulleted: Element | null = null;
   for (const list of Array.from(document.querySelectorAll("ol, ul"))) {
     if (list.closest(".footnotes, .footnote, #footnotes")) continue;
     const items = Array.from(list.children).filter((li) => li.tagName === "LI" && li.id && inPage.has(li.id));
@@ -306,7 +308,14 @@ function footnoteLists(document: Document) {
     for (const r of refs) r.classList.add("footnote-anchor");
     // A way back that is the note's own number (OpenStax) would open its words.
     for (const a of backs.flat()) if (/^\[?\d{1,4}\]?$/.test(a.textContent!.trim())) a.remove();
-    notesBox(list, !document.querySelector(".footnotes"));
+    const first = !document.querySelector(".footnotes");
+    if (bulleted && list.tagName === "UL") {
+      bulleted.append(...list.childNodes);
+      list.remove();
+      continue;
+    }
+    notesBox(list, first);
+    if (first && list.tagName === "UL") bulleted = document.querySelector(".footnotes > ol");
   }
 }
 
@@ -536,7 +545,8 @@ function ownMarks(document: Document) {
       const mark = first?.nodeType === 3 && (list.tagName === "OL" ? new RegExp(`^\\s*(?:\\(${start + i}\\)|${start + i}[.)])(?:\\s+|$)`) : /^\s*(?:[●•○◦▪■‣]\s*|o$)/).exec(first.textContent!)?.[0];
       return mark ? { first: first!, mark } : undefined;
     });
-    if (marks.every(Boolean)) for (const m of marks) m!.first.textContent = m!.first.textContent!.slice(m!.mark.length);
+    // Marks that differ tell its items apart: a figure's key ("■ fed", "○ unfed").
+    if (marks.every(Boolean) && (list.tagName === "OL" || new Set(marks.map((m) => m!.mark.trim())).size === 1)) for (const m of marks) m!.first.textContent = m!.first.textContent!.slice(m!.mark.length);
   }
 }
 
@@ -1385,7 +1395,7 @@ function onlyDefinitions(text: string): boolean {
  *  line gives its own (`\tag`) or wants none; `labels` gets the number each `\label` stands for. */
 function numberedTex(tex: string, next: () => string, labels: Map<string, string>): string {
   const number = (line: string) => {
-    const own = /\\tag\*?\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(line)?.[1];
+    const own = /\\tag\*?\s*\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(line)?.[1];
     const n = own ?? (/\\(?:nonumber|notag)(?![a-zA-Z])/.test(line) ? undefined : next());
     const bare = line.replace(/\\label\{([^{}]*)\}/g, (_, name: string) => (n && labels.set(name, n), "")).replace(/\\(?:nonumber|notag)(?![a-zA-Z])/g, "").trim();
     return n && own === undefined ? `${bare} \\tag{${n}}` : bare;
@@ -1850,11 +1860,12 @@ export function abstractOf(html: string, url: string): Paper | undefined {
   // MIT OpenCourseWare's page of a lecture's slides: a line about them, and the PDF set in the page.
   const slides = document.querySelector(".resource-page-container .pdf-viewer") && document.querySelector('a.download-file[href$=".pdf"]');
   if (slides) return { pdf: webAddress(slides.getAttribute("href"), url) };
+  if (document.querySelector(".article.fulltext-view")) return undefined;
   const [full, pdf] = [at("full_html"), at("pdf")];
   // A page with the paper's own text beside its PDF is the paper.
   if (pdf && Array.from(document.querySelectorAll("iframe[src]")).some((f) => f.getAttribute("src")!.replace(/%2F/gi, "/").includes(new URL(pdf).pathname)) && (proseOf(document)?.length ?? 0) < 10_000)
     return { pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
-  if (!document.querySelector(".article.abstract-view") || document.querySelector(".article.fulltext-view")) return undefined;
+  if (!document.querySelector(".article.abstract-view")) return undefined;
   return full || pdf ? { full, pdf } : undefined;
 }
 
@@ -2092,12 +2103,12 @@ function embeddedPosts(doc: Document) {
   }
 }
 
-/** A magazine's pull quote, a sentence of the text set large between two others: it goes where the text says it too. */
+/** A magazine's pull quote, a sentence of the text set large between two others: it goes where the text around it says it too. */
 function pullQuotes(doc: Document) {
   const words = (e: Element) => e.textContent!.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
   for (const quote of doc.querySelectorAll('[class*="pullquote" i], [class*="pull-quote" i]')) {
-    const said = words(quote);
-    if (said && Array.from(doc.querySelectorAll("p")).some((p) => !quote.contains(p) && !p.contains(quote) && words(p).includes(said))) quote.remove();
+    const said = !quote.querySelector("img, picture, svg, video, audio, iframe, table") && words(quote);
+    if (said && Array.from((quote.closest("article, main") ?? doc).querySelectorAll("p")).some((p) => !p.closest("header, footer, aside, nav") && !quote.contains(p) && !p.contains(quote) && words(p).includes(said))) quote.remove();
   }
 }
 
