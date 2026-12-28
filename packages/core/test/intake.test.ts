@@ -1432,6 +1432,28 @@ describe("import coverage: web pages", () => {
     expect(body.split("\n").filter((l) => /^#/.test(l)).map((l) => l.replace(/^#+ /, ""))).toEqual(["II: Of the Bridge", "III: Of Weight, as One of the Loads on It"]);
   });
 
+  test("EPUB: a chapter's title with a note's mark on it is its number's heading too, as its contents names it", () => {
+    const text = "<p>" + "A bridge carries what the river will not. ".repeat(6) + "</p>";
+    const { body } = epubToDoc(smallBook({
+      "one.xhtml": `<section><hgroup><h2>I</h2><p>Of the Ferry<a href="notes.xhtml#n1" id="r1" epub:type="noteref">1</a></p></hgroup>${text}</section>`,
+      "notes.xhtml": `<section epub:type="endnotes"><h2>Endnotes</h2><ol><li id="n1" epub:type="endnote"><p>The ferry ran until the first bridge. <a href="one.xhtml#r1" epub:type="backlink">↩</a></p></li></ol></section>`,
+    }, `<li><a href="one.xhtml">I: Of the Ferry</a></li><li><a href="notes.xhtml">Endnotes</a></li>`));
+    expect(body).toMatch(/^#+ I: Of the Ferry\[\^1\]$/m);
+    expect(body).toContain("[^1]: The ferry ran until the first bridge.");
+  });
+
+  test("EPUB: an e-book made from an old book's scan has no date of its own; a publisher's keeps its date", () => {
+    const dated = (source: string) => {
+      const files = unzipSync(smallBook({ "a.xhtml": "<h2>One</h2><p>The river is low in June.</p>" }));
+      files["book.opf"] = strToU8(strFromU8(files["book.opf"]!).replace("</metadata>", `<date>2014-05-25T00:00:00Z</date><source>${source}</source></metadata>`));
+      return epubToDoc(zipSync(files)).published;
+    };
+    expect(dated("https://archive.org/details/small-river")).toBeUndefined();
+    expect(dated("https://www.gutenberg.org/ebooks/99999")).toBeUndefined();
+    expect(dated("urn:isbn:9780000000000")).toStartWith("2014-05-25");
+    expect(dated("https://example.org/stories/1")).toStartWith("2014-05-25");
+  });
+
   test("a Standard Ebooks book comes in from its page and from its download link, which answers with a page that sends on to the file", async () => {
     const page = "https://standardebooks.org/ebooks/ada-marsh/the-small-river";
     const link = `${page}/downloads/ada-marsh_the-small-river.epub`;
@@ -3659,6 +3681,23 @@ describe("import coverage: awkward files", () => {
     await setItemArchived(lib, archived.meta.id, true);
     expect((await addSource(lib, book)).meta.id).toBe(original.meta.id);
     expect(listItems(lib)).toHaveLength(2);
+  });
+
+  test("a book or paper added by another link to the same file is the source already here", async () => {
+    const lib = await tempLibrary();
+    const epub = { body: readFileSync(file("small-river.epub")), type: "application/epub+zip" };
+    const pdf = { body: readFileSync(file("paper.pdf")), type: "application/pdf" };
+    const page = { body: web("essay.html"), type: HTML };
+    serve({ "https://books.test/7.epub": epub, "https://books.test/7.epub3.images": epub, "https://a.test/paper.pdf": pdf, "https://b.test/copy.pdf": pdf, "https://a.test/essay": page, "https://b.test/essay": page });
+    for (const [first, second] of [["https://books.test/7.epub", "https://books.test/7.epub3.images"], ["https://a.test/paper.pdf", "https://b.test/copy.pdf"]] as const) {
+      const had = await addSource(lib, first);
+      const again = await addSource(lib, second);
+      expect(again).toMatchObject({ kept: true, meta: { id: had.meta.id, url: first } });
+      // A Feed post that links to it opens the one he has.
+      expect((await addSource(lib, second, { preview: true })).meta.id).toBe(had.meta.id);
+    }
+    // A page is its address's.
+    expect((await addSource(lib, "https://b.test/essay")).meta.id).not.toBe((await addSource(lib, "https://a.test/essay")).meta.id);
   });
 
   test("a broken original elsewhere cannot block adding a book", async () => {
