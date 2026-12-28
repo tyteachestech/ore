@@ -995,7 +995,7 @@ export function App() {
       !!(document.querySelector(".sidebar:hover, .side-edge:hover, .side-toggle:hover, .sidebar[data-state=open], .sidebar [data-state=open]") || document.activeElement?.closest(".sidebar input"));
     const look = () => {
       clearTimeout(t);
-      t = window.setTimeout(() => !held() && (leaveSidebar(), setPeek(false)), 300);
+      t = window.setTimeout(() => !held() && morph(() => (leaveSidebar(), setPeek(false))), 300);
     };
     const events = ["pointerout", "pointerup", "keyup", "focusout"] as const;
     for (const e of events) document.addEventListener(e, look);

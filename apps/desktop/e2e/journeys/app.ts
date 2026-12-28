@@ -813,6 +813,33 @@ journey("a side pane sliding shut never holds up the next press or key, and leav
   await until("the slide's own pieces are gone", async () => (await page.locator("[data-leaving], .morph-sheet, [data-morph]").count()) === 0);
 });
 
+journey("the sidebar slides from where it stood however long the page takes to lay out, and floated out it slides back", async (page) => {
+  /** Where its right edge is in the first frames painted after a press whose work outlasts the whole slide. */
+  const firstSeen = (name: string) => page.evaluate(async (label) => {
+    const side = document.querySelector<HTMLElement>(".app > .sidebar")!;
+    document.querySelector<HTMLElement>(`.side-toggle[aria-label="${label}"]`)!.click();
+    // The first frame is the slow one: the page is laid out again in it.
+    await new Promise<void>((done) => requestAnimationFrame(() => { for (const end = performance.now() + 600; performance.now() < end;); done(); }));
+    const seen: number[] = [];
+    for (let i = 0; i < 4; i++) seen.push(await new Promise<number>((done) => requestAnimationFrame(() => done(side.getBoundingClientRect().right))));
+    return seen;
+  }, name);
+  // Longer than usual, so a frame dropped on a busy machine can't be taken for the bug; shorter than the page's work.
+  await page.addStyleTag({ content: ":root { --t-4: 500ms !important; }" });
+  await page.mouse.move(800, 500);
+  const shut = await firstSeen("Hide sidebar");
+  if (shut[0]! < 150) throw new Error(`it was first seen most of the way shut: ${shut}`);
+  await page.locator(".app > .sidebar[hidden]").waitFor({ state: "attached" });
+  await until("the slide is over", async () => (await page.locator("[data-morph]").count()) === 0);
+  await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
+  await page.locator(".side-edge").hover();
+  await page.locator(".sidebar.peek").waitFor();
+  await page.mouse.move(800, 500);
+  await page.locator('.app > .sidebar[data-leaving="float"]').waitFor();
+  await page.keyboard.press("Shift");
+  await until("a key ends it", async () => (await page.locator("[data-leaving], [data-morph]").count()) === 0);
+});
+
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {
   // axe-core (MPL-2.0) runs in the page on the rules a row's shape can break: a button inside a button or an
   // option, and a grid's rows and cells. The whole app under every rule is another pass (keyboard-a11y memo).

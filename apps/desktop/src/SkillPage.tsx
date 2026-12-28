@@ -15,7 +15,7 @@ import { escTaken, Hint } from "./Hint";
 import { MoreButton, useTapCloses, type MenuAction } from "./Menu";
 import { wordsFit } from "./fit-words";
 import { ProgressRing } from "./Ring";
-import { Gem, gemHint, levelRing, levelWords, type GemKind } from "./Gem";
+import { Gem, gemHint, LevelGem, levelRing, levelWords, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { depthText, levelProgress, ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
 import { questionText, useQuestionEdits, useQuestions } from "./Questions";
@@ -668,9 +668,11 @@ export function Contents({ parts, part, onPick }: { parts: { depth: number; text
 export function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onReview?: () => void }) {
   const k = s.strength;
   const [open, setOpen] = useState(false);
+  const [over, setOver] = useState(false);
   useTapCloses(open, () => setOpen(false));
   const p = levelProgress(k);
   const level = levelWords(k); // before a gem is cut, the ones nearly cut lead (F2317)
+  const [lead, rest] = level.replace(/ gems?(?= (?:to|since) )/, "").split(" · "); // the gem beside it says of what
   const rows: [GemKind, number, string, string, { seam?: boolean; polished?: boolean }?][] = [
     ["cut", k.polished ?? 0, "Polished", "cut, and passed as a remix", { polished: true }],
     ["cut", k.mended ?? 0, "Won back", "cut, came loose, and cut again", { seam: true }],
@@ -684,12 +686,9 @@ export function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Ski
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button className="skill-strength-line" aria-label={`How strong ${skill.name} is: ${gemHint(k, p.line)}`}>
-          {/* One gem per state he has, never one per idea: fifty gems would push the level out of the column. */}
-          <span className="gems" aria-hidden="true">
-            {shown.map(([kind, , word, , look]) => <Gem key={word} kind={kind} size={14} {...look} />)}
-          </span>
-          <span className="lv">{level}</span>
+        <button className="skill-strength-line" onPointerEnter={(e) => setOver(e.pointerType === "mouse")} onPointerLeave={() => setOver(false)} aria-label={`How strong ${skill.name} is: ${gemHint(k, p.line)}`}>
+          <LevelGem id={skill.id} k={k} replay={over} />
+          <span className="lv"><b>{lead}</b>{rest}</span>
         </button>
       </Popover.Trigger>
       <Popover.Portal>
