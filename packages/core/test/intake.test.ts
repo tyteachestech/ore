@@ -2398,6 +2398,11 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("![](https://example.org/garden/crust/0.png)\n\nThe slider shows the crust grow.\n\n*An interactive figure was here. Open the original page to use it.*");
     expect(md).toContain("```python\ndef tap():\n  return 1\n```");
     expect(md).toContain("So wait a day[^2].");
+    // A list near the top whose sentences cite is no table of contents; one of nothing but links to the page's parts is.
+    const cited = (words: string) => `<ul>${["hard", "soft", "rain"].map((w) => `<li><a href="#${w}">${w}</a>${words}</li>`).join("")}</ul>`;
+    const top = async (list: string) => (await htmlToDoc(`<html><head><title>Water</title></head><body><article><h1>Water</h1><p>Three kinds stand by the window.</p>${list}${filler}${filler}</article></body></html>`, "https://example.org/garden/water.html")).markdown;
+    expect(await top(cited(" water leaves a crust on the soil of every pot in the window"))).toContain("water leaves a crust");
+    expect(await top(cited(""))).not.toContain("soft");
     expect(md).toContain("[^1]: Only of the tap[^4].\n\n[^2]: Or two.\n\n[^3]: Marsh, On rain, 1999.\n\n[^4]: Reed, On taps, 2004.");
   });
 

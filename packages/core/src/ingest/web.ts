@@ -1696,7 +1696,7 @@ function holdPoints(doc: Document) {
 const POINT = "\ufdd3";
 const UNSHOWN = POINT + POINT;
 const HELD_AUTHOR = "%61uthor";
-const unheld = (md: string) => md.replaceAll(HELD_AUTHOR, "author").replace(new RegExp(`^${UNSHOWN}.*\\n*|${POINT}—|—${POINT}|${POINT}`, "gm"), "");
+const unheld = (md: string) => md.replaceAll(HELD_AUTHOR, "author").replace(new RegExp(`\`${POINT}\`|^${UNSHOWN}.*\\n*|${POINT}—|—${POINT}|${POINT}`, "gm"), "");
 /** A page's note box is a quote under its own name: the extractor writes "[!note] Note", which the reader shows as it stands. */
 const noteBoxes = (md: string) =>
   md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|(?<=^|\n)((?:> ?)+)\[!([a-z]+)\][+-]? ?([^\n]*)/g, (all: string, _fence: string | undefined, quote: string | undefined, kind: string, name: string) =>
@@ -2809,6 +2809,12 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     document.head?.insertAdjacentHTML("afterbegin", '<meta property="og:image" content="https://ore.invalid/none">');
     const math = holdMath(document as unknown as Document);
     holdPoints(document as unknown as Document);
+    // A list near the top whose sentences cite (three links into the page) read as a table of contents, and went: code in it says it is none.
+    for (const list of document.querySelectorAll(":is(ul, ol):not(:has(> li[id]))")) {
+      const links = list.querySelectorAll('a[href^="#"]');
+      const letters = (e: Element) => e.textContent!.replace(/\s+/g, "").length;
+      if (links.length > 2 && Array.from(links).reduce((n, a) => n + letters(a), 0) * 2 < letters(list)) (links[0]!.closest("sup") ?? links[0]!).before(Object.assign(document.createElement("code"), { textContent: POINT }));
+    }
     // A figure's picture in a span (OpenStax, arXiv): the extractor sets its description under it as a caption, a line the page doesn't show.
     for (const img of document.querySelectorAll("figure :is(span, button) > img[alt]")) if (img.getAttribute("alt")!.trim()) img.setAttribute("alt", `${UNSHOWN}${img.getAttribute("alt")!.trim()}`);
     Object.defineProperty(document, "defaultView", { value: null });
