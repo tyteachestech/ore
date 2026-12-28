@@ -62,8 +62,10 @@ export function Mole({ size = 40, mood = "idle", cue, look = false, bare = false
   useLayoutEffect(() => {
     const mark = svg.current!, draw = painter(mark);
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    // In Chromium, polling .matches from a frame can consume a pending change event.
+    let reduced = motion.matches;
     let frame: number | undefined, last = 0, eyes = 0, idle = 0, blinks = 0;
-    const stopped = () => motion.matches || document.hidden;
+    const stopped = () => reduced || document.hidden;
     const tick = (now: number) => {
       frame = undefined;
       if (stopped()) return;
@@ -120,11 +122,12 @@ export function Mole({ size = 40, mood = "idle", cue, look = false, bare = false
     };
     let unwatch = listen();
     const changed = () => {
+      reduced = motion.matches;
       unwatch?.();
       stop();
       // Only the ongoing task survives a trip away. Never restart a glance or a greeting.
       const held = mood === "thinking" || mood === "lookdown";
-      const still = motion.matches && !document.hidden && s.mood === mood;
+      const still = reduced && !document.hidden && s.mood === mood;
       start(s, held || still ? mood : "idle", true);
       draw(s.v, s.mood);
       unwatch = listen();

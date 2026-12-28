@@ -55,13 +55,23 @@ test("turning on Reduce Motion mid-reply stops the miner immediately and keeps h
   try {
     await act(async () => root.render(<Mole mood="thinking" />));
     expect(frames.size).toBe(1);
-    reduced.matches = true;
-    reduced.dispatchEvent(new w.Event("change"));
+    // In Chromium a pending frame can consume the changed query by reading .matches
+    // before its listener runs. Deliver the frame first, then any outstanding change.
+    let read = false;
+    Object.defineProperty(reduced, "matches", { configurable: true, get() { read = true; return true; } });
+    const [next] = frames.values();
+    frames.clear();
+    next!(performance.now() + 16);
+    if (!read) reduced.dispatchEvent(new w.Event("change"));
     expect(frames.size).toBe(0);
     expect(Number(body.querySelector("circle")?.getAttribute("r"))).toBeGreaterThan(0);
     await act(async () => root.render(<Mole mood="idle" />));
     expect(Number(body.querySelector("circle")?.getAttribute("r"))).toBe(0);
-  } finally { reduced.matches = true; await act(async () => root.unmount()); body.remove(); }
+  } finally {
+    Object.defineProperty(reduced, "matches", { configurable: true, writable: true, value: true });
+    await act(async () => root.unmount());
+    body.remove();
+  }
   expect(frames.size).toBe(0);
 });
 

@@ -65,7 +65,11 @@ journey("tutor mole: the mouse landing on him gets a friendly move that ends, th
   await button.click();
   const field = page.getByLabel("Message the tutor");
   await field.fill("Why");
-  await page.locator(".tutor-mole .mole").click();
+  const perched = page.locator(".tutor-mole .mole");
+  await perched.click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await until("Reduce Motion ends the tap without freezing the face", async () => await perched.getAttribute("data-mood") === "idle");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.keyboard.type("?");
   if (await field.inputValue() !== "Why?") throw new Error("a tap on the miner took focus from the draft");
   await field.fill("");
