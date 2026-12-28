@@ -1984,7 +1984,6 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .plan-line { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; }
 .plan-line > span { font: 12px var(--label); color: var(--faint); }
 /* The rehearsal borrows the plan's page and fields, one question at a time. */
-.try-rehearse { display: block; margin-bottom: 16px; }
 .rehearsal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 540px; margin: 16px auto 0; overflow-wrap: anywhere; line-height: 1.45; }
 .rehearsal-head, .rehearsal-actions, .rehearsal-choices { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .rehearsal-head { justify-content: space-between; }

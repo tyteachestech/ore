@@ -270,7 +270,7 @@ journey("phone: a skill's sheet keeps the page behind out of reach, closes by Es
   await page.keyboard.press("Escape");
   await sheet.waitFor({ state: "detached" });
   s = await state();
-  if (s.inert || s.on !== "Sources") throw new Error(`after Escape the page is ${s.inert ? "still out of reach" : "back"} and focus is on “${s.on}”, not Sources`);
+  if (s.inert || s.on !== "Reading") throw new Error(`after Escape the page is ${s.inert ? "still out of reach" : "back"} and focus is on “${s.on}”, not Reading`);
   await skillSheet(page, "Reading");
   await page.mouse.click(195, 120); // the dimmed page above it
   await sheet.waitFor({ state: "detached" });

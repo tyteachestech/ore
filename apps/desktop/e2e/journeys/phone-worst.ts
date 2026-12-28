@@ -92,7 +92,7 @@ journey("phone, worst case: a skill's title breaks between words, its shelf keep
   await tap(page, page.locator(".hero-strength"));
   await page.locator(".strength-pop").waitFor();
   await page.waitForTimeout(300);
-  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Sources" }));
+  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Reading" }));
   await page.locator(".strength-pop").waitFor({ state: "detached" });
   await page.waitForTimeout(500);
   if (await page.locator(".phone-sheet").count()) throw new Error("the tap that closed the strength also opened Sources under it");
