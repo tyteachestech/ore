@@ -2060,13 +2060,13 @@ export function abstractOf(html: string, url: string): Paper | undefined {
   if (slides) return { pdf: webAddress(slides.getAttribute("href"), url) };
   if (document.querySelector(".article.fulltext-view")) return undefined;
   const [full, pdf] = [at("full_html"), at("pdf")];
-  const own = full ?? at("fulltext_html");
   if (document.querySelector(".article.abstract-view")) return full || pdf ? { full, pdf } : undefined;
   // The PDF itself in a frame, or named to the viewer in it ("?file=…").
   const framed = Array.from(document.querySelectorAll("iframe[src]")).map((f) => webAddress(f.getAttribute("src"), url)).some((src) => src && [src, ...new URL(src).searchParams.values()].some((a) => webAddress(a, url)?.replace(/#.*/, "") === pdf?.replace(/#.*/, "")));
   // A page with the paper's own text beside its PDF is the paper.
+  // (Its `citation_fulltext_html_url` says nothing: a press names its book's BibTeX file there, others the page itself.)
   // One that frames nothing holds an abstract at most (NBER, a journal, a book's page): the longest met was under 3,000 letters, the shortest paper 26,000.
-  if (pdf && full !== url && (proseOf(document)?.length ?? 0) < (framed ? 10_000 : 4000)) return { full: own !== url ? own : undefined, pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
+  if (pdf && full !== url && (proseOf(document)?.length ?? 0) < (framed ? 10_000 : 4000)) return { pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
   return undefined;
 }
 
