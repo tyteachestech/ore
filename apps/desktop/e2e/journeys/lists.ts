@@ -910,9 +910,18 @@ journey("sidebar: closing a hover-only ⋯ or + gives focus to its row, and ⇧�
   // F2150. Restored focus and a returning pointer should share one slow preview read.
   const { calls } = oreCalls(page);
   await page.evaluate(() => void ((window as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = { due: 450 }));
+  // F-new-fan-under-menu. The press lands as the questions open, before they listen for one outside them.
+  await page.evaluate(() => {
+    const press = new MutationObserver(() => {
+      if (!document.querySelector(".skill-fan")) return;
+      press.disconnect();
+      document.querySelector(".home-skill[data-id=ai] .more")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
+    });
+    press.observe(document.body, { childList: true, subtree: true });
+  });
   await tile.hover();
-  await tile.locator(".more").click();
   await page.getByRole("menu").waitFor();
+  await until("the questions give way to the menu", async () => (await page.locator(".skill-fan").count()) === 0);
   // F2149. Move back across the skill while its menu is open.
   // A preview that opens after the menu takes Escape and strands focus in the menu.
   await page.mouse.move(0, 0);
@@ -1393,14 +1402,17 @@ journey("all sources: a search that matches nothing offers Clear the search, and
   await page.setViewportSize({ width: 1920, height: 900 });
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = page.locator("main .list .row").first();
+  // OnScreen replaces a lightweight row with its full controls after the list reads have
+  // finished. Measure both live elements in one layout pass, never a detached row handle.
+  await loaded(page, 20_000);
   await row.waitFor();
-  // The list's reads (ls, ls --archived) land after the first rows show and draw them anew: measured in between,
-  // the row was gone (null box, CI on #562).
-  await settled(page);
-  const box = (await row.boundingBox())!;
-  if (box.width > 1144) throw new Error(`a row is ${box.width}px wide on a 1920px window`);
-  const bar = (await page.locator("main .list-bar").boundingBox())!;
-  if (Math.abs(bar.x - (box.x + 12)) > 1) throw new Error(`the head starts at ${bar.x}, the rows' text column at ${box.x + 12}`);
+  const { x, width, barX } = await page.evaluate(() => {
+    const row = document.querySelector("main .list .row")!.getBoundingClientRect();
+    const bar = document.querySelector("main .list-bar")!.getBoundingClientRect();
+    return { x: row.x, width: row.width, barX: bar.x };
+  });
+  if (!width || width > 1144) throw new Error(`a row is ${width}px wide on a 1920px window`);
+  if (Math.abs(barX - (x + 12)) > 1) throw new Error(`the head starts at ${barX}, the rows' text column at ${x + 12}`);
   await page.keyboard.press("Meta+f");
   const search = page.getByRole("textbox", { name: "Search sources" });
   await until("⌘F puts the keys in the search", () => search.evaluate((el) => el === document.activeElement));
