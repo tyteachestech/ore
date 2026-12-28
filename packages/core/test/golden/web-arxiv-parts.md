@@ -6,7 +6,7 @@ url: https://arxiv.org/html/2401.00004
 author: Ines Obuya
 published: 2024-01
 captured_at: <time>
-text_sha256: 1845c6d8b7958a7cc69aa21e19f644fab94557ef753b50b9f367a668b244fe8b
+text_sha256: f91e299519373717596045b51af0a1f1da428435a095b6b3d341495d4e9ca484
 status: inbox
 skills: []
 topics: []
@@ -57,7 +57,7 @@ $$
 \begin{aligned}
 p(g) & =a+bg \\
  & =a+2b
-\end{aligned}
+\end{aligned} \tag{1}
 $$
 
 and two winds are alike, $$P\mathrel{\hbox{$\scriptstyle g$}}Q$$, when they pull alike.

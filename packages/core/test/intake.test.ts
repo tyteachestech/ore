@@ -892,7 +892,7 @@ describe("import coverage: web pages", () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Units</title></head><body><article><h1>Units</h1>${words}<p>Adults need 900 <em>µ</em>g a day. <b>N</b>ote the sums <i>s</i><sub>1</sub>, <i>x</i><sub>1</sub>,..., <i>x</i><sub><i>N</i></sub> of N values.</p>${words}</article></body></html>`;
     const md = (await htmlToDoc(page, "https://example.org/units")).markdown;
-    expect(md).toContain("900 *µ*g a day. **N**ote the sums *s*₁, *x*₁,..., *x*\\_N of N values.");
+    expect(md).toContain("900 *µ*g a day. **N**ote the sums *s*₁, *x*₁,..., $$x_{\\text{N}}$$ of N values.");
   });
 
   test("a numbered reference list with no name of its own keeps every entry and the page's numbers, one mark for each", async () => {
@@ -1722,7 +1722,7 @@ describe("import coverage: web pages", () => {
     const b = d.markdown;
     expect(b).toMatch(/!\[[^\]]*\]\(https:\/\/arxiv\.org\/html\/2401\.00002v1\/arch\.svg\)\s+Figure 1: Where the load goes/);
     expect(b).toContain("barring Marsh et al. (2019b)[^2] who pull it from below.");
-    expect(b).toContain("measured (Linden, 1987[^1]; Okoro & Pell, 2004[^3], inter alia).");
+    expect(b).toContain("measured (Linden, 1987[^1]; Okoro & Pell, 2004[^3], *inter alia*).");
     expect(b).toContain("the damp test of Okoro and Pell[^3] with thicker paper.");
     expect(b).toContain("Glue changes little [^1] [^2], and");
     expect(b).toContain("[^2]: Joan Marsh, Ed Tull, and Bo Finch. Pulling arches down. 2019b.");
@@ -1739,7 +1739,7 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("in Appendix [A.1](#a-1-knots) and the film of every flight in Section 9.9.");
     expect(b).toContain("### 2.2 Longer Lines\n");
     expect(b).toContain("### A.1 Knots\n");
-    expect(b).toContain("as:\n\n$$\n\\begin{aligned}\n\\text{k}(c) & =\\texttt{<API>}\\,a_{c}\\,\\texttt{</API>} \\\\\n\\text{k}(c,r) & =\\texttt{<API>}\\,a_{c}\\rightarrow r\\,\\texttt{</API>}\n\\end{aligned}\n$$\n\nwhere $$p(\\texttt{<API>}\\mid x)$$, the chance");
+    expect(b).toContain("as:\n\n$$\n\\begin{aligned}\n\\text{k}(c) & =\\texttt{<API>}\\,a_{c}\\,\\texttt{</API>} \\\\\n\\text{k}(c,r) & =\\texttt{<API>}\\,a_{c}\\rightarrow r\\,\\texttt{</API>}\n\\end{aligned} \\tag{1}\n$$\n\nwhere $$p(\\texttt{<API>}\\mid x)$$, the chance");
     expect(b).toContain("is small:\n\n$$\np_{i}=p(\\texttt{<API>}\\mid x_{1:i-1})\n$$\n\n## 2 Flights");
     expect(b).not.toContain("```");
     expect(b).toContain("| Gauge | Number of Calls low bar | Number of Calls middle bar | Number of Calls high bar |\n| --- | --- | --- | --- |\n| Vane | 519 | 185 | 51 |");
@@ -1867,6 +1867,72 @@ describe("import coverage: web pages", () => {
   // What the review of the month's web fixes found (2026-12-26).
   const HAND = `<p>${"The line pulls as hard as the wind lets it, and the hand feels each gust. ".repeat(6)}</p>`;
   const kites = async (inside: string) => (await htmlToDoc(`<title>Kites</title><article><h1>Kites</h1>${HAND}${inside}${HAND}</article>`, "https://a.com/kites")).markdown;
+
+  // The fifth simulated month's papers and textbooks (2026-12-28), each written for Ore in the site's own markup.
+  test("a paper's equations keep their numbers, which the text links to, and every species' name its italics", async () => {
+    const cell = (tex: string) => `<td class="ltx_eqn_cell"><math alttext="${tex}"><mi>x</mi></math></td>`;
+    const row = (n: string, ...cells: string[]) => `<tr class="ltx_eqn_row">${cells.map(cell).join("")}${n && `<td class="ltx_eqn_cell ltx_eqn_eqno"><span class="ltx_tag ltx_tag_equation">${n}</span></td>`}</tr>`;
+    const table = (...rows: string[]) => `<table class="ltx_equation ltx_eqn_table">${rows.join("")}</table>`;
+    const ref = (to: string, n: string) => `<a class="ltx_ref" href="#${to}"><span class="ltx_text ltx_ref_tag">${n}</span></a>`;
+    const b = await kites(`${table(row("(4)", "p=kv^2"))}${table(row("", "a", "=b"), row("(5)", "", "=c"))}${table(row("(6)", "d", "=e"), row("(7)", "f", "=g"))}
+      <p>By (${ref("E4", "4")}) and Figure ${ref("F1", "1")}, <span class="ltx_text ltx_font_italic">Milvus milvus</span> climbs. <span class="ltx_text ltx_font_italic">A <em class="ltx_emph">thermal</em> rises.</span></p>
+      <figure id="F1" class="ltx_figure"><img src="/a.png"><figcaption class="ltx_caption">Figure 1: Where <span class="ltx_text ltx_font_italic">M. milvus</span> flew.</figcaption></figure>`);
+    expect(b).toContain("$$\np=kv^2 \\tag{4}\n$$");
+    expect(b).toContain("a & =b \\\\\n & =c\n\\end{aligned} \\tag{5}\n$$");
+    expect(b).toContain("$$\n\\begin{align*}\nd & =e \\tag{6} \\\\\nf & =g \\tag{7}\n\\end{align*}\n$$");
+    for (const m of b.matchAll(/\$\$\n([\s\S]+?)\n\$\$/g)) expect(() => katex.renderToString(m[1]!, { displayMode: true, throwOnError: true })).not.toThrow();
+    expect(b).toMatch(/By \(\[?4\]?.*\) and Figure \[1\]\(#[^)]+\), \*Milvus milvus\* climbs\. A \*thermal\* rises\./);
+    expect(b).toContain("Where *M. milvus* flew.");
+  });
+
+  test("a PubMed Central figure's and table's title keeps its italics", async () => {
+    const b = (await htmlToDoc(`<title>Pikas</title><meta name="citation_title" content="Pikas"><article><h1>Pikas</h1>${HAND}<figure class="fig" id="f1"><h3 class="obj_head">Figure 1. Where <em>Ochotona curzoniae</em> digs.</h3><img class="graphic" src="/f1.jpg"><figcaption><p>Ten plots.</p></figcaption></figure><section class="tw" id="t1"><h3 class="obj_head">Table 1. Burrows of <em>O. curzoniae</em>.</h3><table><tr><th>Plot</th><th>Burrows</th></tr><tr><td>A</td><td>12</td></tr></table></section>${HAND}</article>`, "https://pmc.ncbi.nlm.nih.gov/articles/PMC1/")).markdown;
+    expect(b).toContain("Figure 1. Where *Ochotona curzoniae* digs. Ten plots.");
+    expect(b).toContain("Table 1. Burrows of *O. curzoniae*.");
+  });
+
+  test("a LibreTexts page numbers its equations as it shows them, names them in its text, and has its author, without its Page ID", async () => {
+    const page = `<title>6.2: Pull - Kites LibreTexts</title><meta name="author" content="Libretexts"><script>MathJax = { tex: { tags: "all", tagformat: { number: (n) => front + n } } }</script>
+      <article><h1>6.2: Pull</h1><div class="mt-author-container"><div class="mt-author-information"><a href="/ines">Ines Obuya</a></div></div><div id="pageNumberHolder">Page ID 4520</div>${HAND}
+      <p>Equation \\ref{later} follows from Equation \\ref{pull}.</p><p>\\[p=kv^2\\label{pull}\\]</p><p>\\[\\begin{align} a&=b \\nonumber \\\\ c&=d \\label{later} \\end{align}\\]</p><p>So \\eqref{later} holds in Figure \\(\\PageIndex{1}\\), not \\ref{gone}.</p>${HAND}</article>`;
+    const d = await htmlToDoc(page, "https://phys.libretexts.org/kites/6.2");
+    expect(d.author).toBe("Ines Obuya");
+    expect(d.markdown).not.toContain("Page ID");
+    expect(d.markdown).toContain("Equation 6.2.2 follows from Equation 6.2.1.");
+    expect(d.markdown).toContain("$$\np=kv^2 \\tag{6.2.1}\n$$");
+    expect(d.markdown).toMatch(/a&=b\s*\\\\\s*c&=d \\tag\{6\.2\.2\}\s*\\end\{align\*\}/);
+    expect(d.markdown).toMatch(/So \(6\.2\.2\) holds in Figure .*6\.2\.1.*, not \\+ref/);
+    // A page whose MathJax numbers nothing keeps its equations as they are.
+    expect((await htmlToDoc(page.replace('tags: "all"', 'tags: "none"'), "https://phys.libretexts.org/kites/6.2")).markdown).not.toContain("\\tag");
+  });
+
+  test("a formula keeps the spaces its page set between two names, and a letter lowered under a letter is an index", async () => {
+    const math = (inner: string) => `<math><semantics><mrow>${inner}</mrow></semantics></math>`;
+    const gap = '<mspace width="0.2em"></mspace>';
+    const b = await kites(`<p>At ${math(`<msup><mn>10</mn><mn>4</mn></msup>${gap}<mtext>K</mtext>`)} the area is ${math(`<msup><mi>w</mi><mn>2</mn></msup>${gap}<mo>×</mo>${gap}<mi>h</mi>`)}, and R<sub>A</sub> = R<sub>B</sub>.</p>`);
+    expect(b).toContain("$$10^{4} \\, \\text{K}$$");
+    expect(b).toContain("$$w^{2} \\times h$$");
+    expect(b).toContain("$$R_{\\text{A}}$$ = $$R_{\\text{B}}$$");
+  });
+
+  test("an OpenStax footnote's mark leads to its note", async () => {
+    const at = "https://openstax.org/books/kites/pages/5-2";
+    const b = (await htmlToDoc(`<title>Kites</title><article><h1>Kites</h1>${HAND}<p>It flew for months.<a href="${at}#fs-1" id="footnote-ref1" role="doc-noteref"><sup>1</sup></a> Then it fell.</p>${HAND}<section><h3>Footnotes</h3><ul><li id="fs-1"><a href="${at}#footnote-ref1" role="doc-backlink">1</a> Measured from the ground.</li></ul></section></article>`, at)).markdown;
+    expect(b).toContain("for months.[^1] Then it fell.");
+    expect(b).toMatch(/^\[\^1\]: Measured from the ground\.$/m);
+  });
+
+  test("a pull quote the text says too stands once, and one it doesn't say stays", async () => {
+    const b = await kites(`<p>The wind is a teacher, and it never repeats itself.</p><div class="article_pullquote__x1"><p>‘The wind is a teacher’</p></div>${HAND}<blockquote class="pullquote"><p>A line of its own.</p></blockquote>`);
+    expect(b.match(/The wind is a teacher/g)).toHaveLength(1);
+    expect(b).toContain("A line of its own.");
+  });
+
+  test("a Substack post's cards of its earlier parts are links to them", async () => {
+    const card = (n: number) => `<div data-component-name="DigestPostEmbed" class="digestPostEmbed-x"><a href="https://kites.substack.com/p/part-${n}"><div><img src="/c.png"></div></a><div><a href="https://kites.substack.com/p/part-${n}"><h4>Kites, part ${n}</h4></a><div>Ines Obuya</div></div><a href="https://kites.substack.com/p/part-${n}">Read full story</a></div>`;
+    const b = await kites(`<p>Here are the previous parts:</p>${card(1)}${card(2)}`);
+    expect(b).toContain("Here are the previous parts:\n\n[Kites, part 1](https://kites.substack.com/p/part-1)\n\n[Kites, part 2](https://kites.substack.com/p/part-2)");
+  });
 
   // A second AI's review of the month's web fixes (2026-12-26).
   test("dollars and a long run of spaces are read at once, and a formula with spaces inside its dollars is one", async () => {
