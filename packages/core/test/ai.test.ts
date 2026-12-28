@@ -2033,6 +2033,13 @@ describe("Recall a part of the skill note (D440)", () => {
     expect(missedPassages(lib, "learning", "hypercorrection diagnosis checked")[0]?.text).toContain("The hypercorrection of a plan");
   });
 
+  test("what he missed is named by its chapter, not by the date line under the chapter's title (month 5, historian M19)", async () => {
+    const lib = await tempLibrary();
+    await addText(lib, "# The papers\n\n## No. 62. The Senate\n\n### For the Independent Journal. Wednesday, February 27, 1788\n\nMutable laws benefit the sagacious few over the industrious mass.\n\n### Terms\n\nA term of six years steadies a chamber against sudden passions.\n", { skills: ["learning"] });
+    expect(missedPassages(lib, "learning", "Mutable laws benefit the sagacious few.")[0]?.heading).toBe("No. 62. The Senate");
+    expect(missedPassages(lib, "learning", "Six years steadies a chamber.")[0]?.heading).toBe("Terms");
+  });
+
   test("a try he typed, or a question, is not a source: what he missed is never found in one (Simulator check of #873)", async () => {
     const lib = await tempLibrary();
     await addTry(lib, { skill: "learning", plan: "I'll quiz myself on Monday's notes every morning before email" });
