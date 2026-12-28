@@ -339,7 +339,6 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       prequestions_to_draft: preqs,
       missed: preqs.length || plain.length ? (item.meta.recall?.feedback?.missed ?? []) : [],
       ...told,
-      own_cards: own.size,
       plain_cap: cap,
     },
     check: (d, _web, attempt) => {
@@ -352,7 +351,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       if (fromPreq.some((x) => x.from_notes || x.annotation !== null || x.kind !== "prompt")) return "prequestion drafts must be prompts with annotation null and from_notes false";
       const got = fromPreq.map((x) => x.prequestion!).sort((a, b) => a - b);
       const strayAsked = d.already_asked.find((a) => (a.annotation === null ? !preqNs.includes(a.prequestion!) || !exerciseIdByQuestion.has(a.exercise) : a.prequestion !== null || !answered.has(a.annotation) || !own.has(a.exercise)));
-      if (strayAsked) return `already_asked: a number from prequestions_to_draft and a question copied exactly from skill_cards, or an answered question's highlight id and one of this document's own; got ${strayAsked.annotation ?? strayAsked.prequestion}, "${strayAsked.exercise}"`;
+      if (strayAsked) return `already_asked: a number from prequestions_to_draft and a question copied exactly from skill_cards, or an answered question's highlight id and one of this document's own (${[...own.keys()].map((q) => `"${q}"`).join(", ") || "it has none: draft it"}); got ${strayAsked.annotation ?? strayAsked.prequestion}, "${strayAsked.exercise}"`;
       const asked = new Set(d.already_asked.map((a) => a.prequestion));
       const due = preqNs.filter((n) => !asked.has(n) && (!optional.has(n) || got.includes(n)));
       if (got.join() !== due.join()) return `exactly one prompt per number in prequestions_to_draft (${due.join(", ") || "none"}); got ${got.join(", ") || "none"}`;

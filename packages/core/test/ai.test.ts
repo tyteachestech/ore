@@ -864,7 +864,9 @@ describe("AI adapter", () => {
     const [has] = [item, other].map((i) => writeNewCard(lib, { kind: "prompt", item: i.meta.id, skills: ["ai"], topics: [], content_type: "concept", question: q, answer: "A workflow.", rubric: ["A workflow", "Its path is fixed"] }));
     const h = addHighlight(item, { exact: "Workflows follow fixed paths.", intent: "question", note: "When is an agent too much?" });
     reviseAnnotation(item, h, { questionStatus: "done", card: true, answers: [{ ts: h.ts, text: "When the steps never change." }] });
-    fakeClaude([{ ...enrichOut(["Q1?", "Q2?"], []), already_asked: [h, h].map(({ id }) => ({ prequestion: null, annotation: id, exercise: q })) }]); // said twice, joined once
+    // One only the other source asks is sent back, with this one's own named.
+    writeNewCard(lib, { kind: "prompt", item: other.meta.id, skills: ["ai"], topics: [], content_type: "concept", question: "What do robots follow?", answer: "Paths.", rubric: ["Paths", "Fixed ones"] });
+    fakeClaude([{ ...enrichOut(["Q1?", "Q2?"], []), already_asked: [{ prequestion: null, annotation: h.id, exercise: "What do robots follow?" }] }, { ...enrichOut(["Q1?", "Q2?"], []), already_asked: [h, h].map(({ id }) => ({ prequestion: null, annotation: id, exercise: q })) }]); // said twice, joined once
     await enrichItem(lib, item.meta.id);
     expect(listCards(lib).filter((c) => c.meta.also?.length).map((c) => [c.meta.id, c.meta.also])).toEqual([[has!.meta.id, [h.id]]]);
   });
