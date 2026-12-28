@@ -995,8 +995,8 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("Figure 2. Mean grass height in open plots");
     expect(md.match(/!\[/g)).toHaveLength(2);
     expect(md).toContain("([**Figure 1**](#figure-1-the-outer-bank-with-a-fenced))");
-    expect(md).toContain("([Dahl, 2008](#dahl-m-2008-geese-on-the-tideline-meadow); [Okoro et al., 2009](#okoro-p-vale-s-j-quill-t-2009), 2011)");
-    // A figure's number or a year is no note's mark.
+    expect(md).toContain("([Dahl, 2008](#dahl-m-2008-geese-on-the-tideline-meadow); [Okoro et al., 2009](#okoro-p-vale-s-j-quill-t-2009), [2011](#okoro-p-vale-s-j-2011-winter-grazing))");
+    // A figure's number or a year is no note's mark, and a year alone leads to its reference as the names do.
     expect(md).not.toContain("[^");
     expect(md.match(/^#.*/gm)).toEqual(["## Abstract", "## 1 Introduction", "## 2 Results", "### 2.1 Plant species", "## References"]);
     expect(md.slice(md.indexOf("## References"))).toBe(`## References
@@ -1014,7 +1014,7 @@ describe("import coverage: web pages", () => {
     const md = doc.markdown;
     expect([doc.title, doc.author, doc.published]).toEqual(["Bees Count Their Flowers at Dawn", "Ada Marsh, Tomas Reed", "2019-05-04"]);
     expect(md).toStartWith("## Abstract\n");
-    expect(md).toContain("striped walls [^1]–[^3], and later in the open [^4].");
+    expect(md).toContain("striped walls[^1]–[^3], and later in the open[^4].");
     // One the text names only inside a range (2) is there too, so the numbers after it are the paper's own.
     expect(md.slice(md.indexOf("## References"))).toBe(`## References
 
@@ -1026,6 +1026,9 @@ describe("import coverage: web pages", () => {
 
 [^4]: Quill T (2014) Counting outdoors. Journal of Small Flights 17: 5–9.
 `);
+    // An older one names a range in one link: every other mark in the paper went, and left "[,]".
+    const older = await htmlToDoc(web("plos-paper.html").replace(/(<a href="#pone\.0000001-Dahl1" class="ref-tip">)\[1\]<\/a>.*?\[3\]<\/a>/, "[$11–3</a>]").replace(/(<a [^>]*class="ref-tip">)\[(\d)\]<\/a>/g, "[$1$2</a>]"), url);
+    expect(older.markdown).toContain("striped walls \\[[^1][^2][^3]\\], and later in the open \\[[^4]\\].");
     expect([...md.match(/!\[[^\]]*\]\([^)]*\)/g)!]).toEqual(["Figure 1", "Figure 2", "Table 1"].map((n) => `![${n}](https://journals.plos.org/plosone/article/figure/image?size=large&id=10.1371/journal.pone.0000001.${n[0]!.toLowerCase().replace("f", "g")}00${n.at(-1)})`));
     expect(md).toContain("\n### Counts by hour (Table 1).\n");
     expect(md).not.toMatch(/Download|larger image|View Article|thumbnail/);
@@ -2272,9 +2275,57 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("on many slopes.[^1] That is no small gain");
     expect(b).toContain("[^1]: Twice as fast is the best case, on a slope shaped like a long narrow valley.");
     expect(b).not.toMatch(/^#+ Footnotes$/m);
-    expect(b).toContain("the same thing as \\[3\\] and a note kept beside its mark, still inside one sentence");
+    expect(b).toContain("the same thing as \\[3\\], still inside one sentence");
     expect(b).toContain("Written for Ore in the markup");
     expect(b).toContain("both of them stop.");
+  });
+
+  const filler = Array.from({ length: 6 }, (_, i) => `<p>Pot ${i + 1} stood by the window for a month, turned each week so that its stems grew straight and its leaves faced the light evenly.</p>`).join("");
+  const post = async (body: string) => (await htmlToDoc(`<html><head><title>Water</title></head><body><article><h1>Water</h1>${filler}${body}</article></body></html>`, "https://example.org/garden/water.html")).markdown;
+
+  test("Distill's later template keeps its notes and citations as notes, its code as code and every figure", async () => {
+    // Exploring Bayesian Optimization: 15 figures gone, its notes run into their sentences and its code into one paragraph.
+    const md = await post(`<d-article><p>Hard water leaves a crust on the soil<d-footnote>Only of the tap<d-cite key="reed"></d-cite>.</d-footnote>. Rain does not<d-cite key="marsh, reed"></d-cite>.</p>
+      <figure class="gif-slider"><d-figure><img src="crust/0.png"></d-figure></figure><p>The slider shows the crust grow.</p><figure><d-figure id="taps"></d-figure></figure>
+      <d-code block language="python">
+          def tap():
+            return 1
+      </d-code><p>So wait a day<d-footnote>Or two.</d-footnote>.</p></d-article>
+      <d-appendix><d-footnote-list></d-footnote-list><d-citation-list><h3>References</h3><ol class="references"><li id="marsh">Marsh, On rain, 1999.</li><li id="reed">Reed, On taps, 2004.</li></ol></d-citation-list></d-appendix>`);
+    expect(md).toContain("a crust on the soil[^1]. Rain does not[^3][^4].");
+    expect(md).toContain("![](https://example.org/garden/crust/0.png)\n\nThe slider shows the crust grow.\n\n*An interactive figure was here. Open the original page to use it.*");
+    expect(md).toContain("```python\ndef tap():\n  return 1\n```");
+    expect(md).toContain("So wait a day[^2].");
+    expect(md).toContain("[^1]: Only of the tap[^4].\n\n[^2]: Or two.\n\n[^3]: Marsh, On rain, 1999.\n\n[^4]: Reed, On taps, 2004.");
+  });
+
+  test("a note's mark that is a raised number with no link leads to its note", async () => {
+    // Brookings: "a natural vacancy rate of 12%1", and the notes twice at the end.
+    const mark = (n: number) => `<a id="citation-${n}" class="citation" aria-describedby="citation-tooltip-${n}"><sup>${n}</sup></a>`;
+    const md = await post(`<p>Clay holds 12%${mark(1)} more water than it did in 2006${mark(2)} and sand less.</p><ol><li id="footnote-0">By weight.</li><li id="footnote-1">A wet year.</li></ol>`);
+    expect(md).toEndWith("Clay holds 12%[^1] more water than it did in 2006[^2] and sand less.\n\n[^1]: By weight.\n\n[^2]: A wet year.\n");
+  });
+
+  test("a citation's year that is its link stays a year, and every reference stays in its list", async () => {
+    // Wilke's book (bookdown): "(Hullman, Resnick, and Adar ²)".
+    const cite = (who: string, year: number) => `<span class="citation">(${who} <a href="#ref-${who}">${year}</a>)</span>`;
+    const md = await post(`<p>Clay holds water ${cite("Marsh", 2015)}, sand does not ${cite("Reed", 2018)}.</p><h3>References</h3><div id="refs" class="references"><div id="ref-Marsh"><p>Marsh, A. 2015. “On Clay.”</p></div><div id="ref-Reed"><p>Reed, T. 2018. “On Sand.”</p></div><div id="ref-Vale"><p>Vale, S. 2020. “On Loam.”</p></div></div>`);
+    expect(md).toContain("Clay holds water (Marsh [2015](#marsh-a-2015-on-clay)), sand does not (Reed [2018](#reed-t-2018-on-sand)).");
+    expect(md).toEndWith("### References\n\nMarsh, A. 2015. “On Clay.”\n\nReed, T. 2018. “On Sand.”\n\nVale, S. 2020. “On Loam.”\n");
+  });
+
+  test("a picture a third as wide as the page, or under an address like docs/authoring, is no icon or portrait", async () => {
+    const md = await post(`<p>Weigh one almond.</p><div><img src="one.png" alt="One almond" style="width:30.0%"></div><p>Then set two tables side by side.</p><p><img src="../../docs/authoring/images/two.png" alt="Two tables"></p>`);
+    expect(md).toContain("![One almond](https://example.org/garden/one.png)");
+    expect(md).toContain("![Two tables](https://example.org/docs/authoring/images/two.png)");
+  });
+
+  test("a chart a script draws in a figure leaves a line where it stood, and words beside a picture stand once", async () => {
+    // The New York Fed's blog.
+    const md = await post(`<p>The chart shows the crust.</p><figure class="wdg-c3-chart"><div class="labels"><p>Percentage points</p></div><script type="application/json">{"rows":[[1,2]]}</script><div id="chart-e1b856560b"></div><figcaption>Source: our pots.</figcaption></figure>
+      <div class="wp-block-media-text"><figure class="wp-block-media-text__media"><img width="90" height="90" src="ada.jpg" alt=""></figure><div class="wp-block-media-text__content"><p>Ada Marsh is a research gardener who keeps pots by the window all year.</p></div></div>`);
+    expect(md).toMatch(/Percentage points\n\n\*An interactive figure was here\. Open the original page to use it\.\*\n\nSource: our pots\./);
+    expect(md.split("Ada Marsh is a research gardener")).toHaveLength(2);
   });
 
   test("a Sphinx page's footnotes, in a table, a definition list or a box of their own, are notes their marks lead to", async () => {
@@ -2289,7 +2340,6 @@ describe("import coverage: web pages", () => {
       `<aside class="footnote-list brackets"><aside class="footnote brackets" id="n1"><span class="label">[<a href="#r1">1</a>]</span><p>Only of the tap.</p></aside>
        <aside class="footnote brackets" id="n2"><span class="label">[2]</span><span class="backrefs">(<a href="#r2">1</a>,<a href="#r3">2</a>)</span><p>Rain is softer.</p></aside></aside>`,
     ];
-    const filler = Array.from({ length: 6 }, (_, i) => `<p>Pot ${i + 1} stood by the window for a month, turned each week so that its stems grew straight and its leaves faced the light evenly.</p>`).join("");
     for (const notes of kinds) {
       const { markdown } = await htmlToDoc(`<html><head><title>Water</title></head><body><article><h1>Water</h1>${filler}
         <p>Hard water leaves a crust ${mark(1, "r1")} on the soil, and soft water ${mark(2, "r2")} does not.</p><p>A barrel ${mark(2, "r3")} costs little.</p>
@@ -4387,6 +4437,13 @@ describe("import coverage: what the reader shows", () => {
     expect(item.body).toContain("![pixel](https://example.com/pixel.gif)"); // a tracking pixel isn't saved
   });
 
+  test("a picture written into the page as image/jpg, which is no type's name, is saved like any other", async () => {
+    // The Census Bureau's monthly releases: the chart stayed as 187,000 characters of text over an empty gap.
+    const { body, assets } = await saveImages(`![Permits](data:image/jpg;base64,${Buffer.alloc(300, 7).toString("base64")})`);
+    expect(assets.map((a) => a.data.length)).toEqual([300]);
+    expect(body).toBe(`![Permits](assets/${assets[0]!.name})`);
+  });
+
   test("article video files become safe links with their poster and caption", async () => {
     const url = "https://example.org/tank/ripples";
     serve({
@@ -4437,13 +4494,6 @@ describe("import coverage: what the reader shows", () => {
     const url = "https://example.com/grid";
     const page = `<html><head><title>Grid</title></head><body><article><h1>Grid</h1><p>${text}</p>
       <table><thead><tr><th>Method</th><th>Effect</th></tr></thead><tbody>
-  test("a picture written into the page as image/jpg, which is no type's name, is saved like any other", async () => {
-    // The Census Bureau's monthly releases: the chart stayed as 187,000 characters of text over an empty gap.
-    const { body, assets } = await saveImages(`![Permits](data:image/jpg;base64,${Buffer.alloc(300, 7).toString("base64")})`);
-    expect(assets.map((a) => a.data.length)).toEqual([300]);
-    expect(body).toBe(`![Permits](assets/${assets[0]!.name})`);
-  });
-
       <tr><td><table><tr><td>Spacing</td><td>(days)</td></tr></table></td><td>0.46</td></tr>
       <tr><td>Retrieval</td><td>0.61</td></tr></tbody></table><p>${text}</p></article></body></html>`;
     serve({ [url]: { body: page, type: HTML } });
@@ -5134,6 +5184,18 @@ FOOD           | A  | B<br/>\n\n_______________|____|___<br/>\n\n<i>Leaves:     
     expect(body).toMatch(new RegExp(`\\[\\^${c}\\]: From the quarry\\. See note .*A.* for the month\\.`));
   });
 
+  test("EPUB: a note nothing leads back from, in a box labelled with its mark's number, is a note", () => {
+    // Project Gutenberg's Language (Sapir): 206 notes at the end of the book, 149 of their marks plain "[58]".
+    const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
+    const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
+    const note = (n: number, text: string) => `<div class="footnote"><a id="fn-${n}"><span class="fn-label">Footnote ${n}:</span></a> ${text}</div>`;
+    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March<span class="fn-marker"><a href="#fn-58">[58]</a></span> each year.</p>${note(58, "Or in a dry February.")}${note(59, "With a flat spade.")}<p>`));
+    const { body } = epubToDoc(zipSync(files));
+    const n = /cut in March\[\^(\d+)\] each year\./.exec(body)?.[1];
+    expect(body).toContain(`[^${n}]: Or in a dry February.\n`);
+    expect(body).toContain("Footnote 59: With a flat spade.");
+  });
+
   test("EPUB: Project Gutenberg's own heading over a chapter's notes goes with them, and a drawing typed in a table's cells keeps its places", () => {
     // The Art of Public Speaking: "FOOTNOTES:" stood over nothing in 13 chapters, and a voice that steps down was a ruled table.
     const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
@@ -5191,18 +5253,6 @@ FOOD           | A  | B<br/>\n\n_______________|____|___<br/>\n\n<i>Leaves:     
 
   test("EPUB: chapters named in Japanese whose zip does not say its names are UTF-8 are found (F1360)", async () => {
     const item = await addSource(await tempLibrary(), file("unflagged-names.epub"));
-
-  test("EPUB: a note nothing leads back from, in a box labelled with its mark's number, is a note", () => {
-    // Project Gutenberg's Language (Sapir): 206 notes at the end of the book, 149 of their marks plain "[58]".
-    const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
-    const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
-    const note = (n: number, text: string) => `<div class="footnote"><a id="fn-${n}"><span class="fn-label">Footnote ${n}:</span></a> ${text}</div>`;
-    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March<span class="fn-marker"><a href="#fn-58">[58]</a></span> each year.</p>${note(58, "Or in a dry February.")}${note(59, "With a flat spade.")}<p>`));
-    const { body } = epubToDoc(zipSync(files));
-    const n = /cut in March\[\^(\d+)\] each year\./.exec(body)?.[1];
-    expect(body).toContain(`[^${n}]: Or in a dry February.\n`);
-    expect(body).toContain("Footnote 59: With a flat spade.");
-  });
     expect(item.meta.title).toBe("川の本");
     expect(item.body).toContain("川は春になるとあふれる。町は丘の上へ移った。");
     expect(item.body).toContain("泉は四月にあらわれる。");

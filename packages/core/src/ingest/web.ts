@@ -96,12 +96,15 @@ function videoLinks(document: Document, url: string) {
   // A figure the page's script draws (a canvas; ciechanow.ski's empty drawing boxes; a Claude Academy exercise) can't come in: a line stands
   // where it stood, as for a video with no file, so the words that point at it don't point at nothing (D96).
   // Why not every empty box with an id: ad slots are those too. Reopen with the next site whose boxes are missed.
-  drawnFigures(document, document.querySelectorAll("canvas, div.drawer_container:empty, [data-living-embed]"));
+  drawnFigures(document, document.querySelectorAll("canvas, div.drawer_container:empty, [data-living-embed], d-figure"));
 }
 
-/** An empty box whose id ends by saying it is a figure (Distill's "figures-01"; not "chart-tooltip"), read once Ore has drawn the charts it can. */
-const emptyFigures = (document: Document) =>
+/** An empty box whose id ends by saying it is a figure (Distill's "figures-01"; not "chart-tooltip"), or that stands in a figure
+ *  with nothing else to show (a chart's, on the New York Fed's blog), read once Ore has drawn the charts it can. */
+const emptyFigures = (document: Document) => {
+  drawnFigures(document, Array.from(document.querySelectorAll("figure:not(:has(img, picture, svg, video, audio, iframe, object, embed, table, pre, blockquote, math))"), (f) => f.querySelector("div[id]:empty")).filter((e) => !!e));
   drawnFigures(document, Array.from(document.querySelectorAll("div[id], figure[id]")).filter((e) => !e.children.length && /(?:^|[-_])(?:figures?|fig|charts?|plots?|diagrams?|graphs?|vis|viz)(?:[-_]?\d+)?$/i.test(e.id)));
+};
 
 function drawnFigures(document: Document, figures: Iterable<Element>) {
   for (const drawn of figures) {
@@ -218,30 +221,68 @@ function plainNotes(document: Document) {
   notesBox(list);
 }
 
-/** Distill's first template marks a note `<dt-fn><sup><span id="fn-1">1</span></sup></dt-fn>` and lists the notes in
- *  `<dt-fn-list>` at the end, with no link from one to the other (the page's script shows a note on hover): the
- *  marks came in as bare raised numbers and the notes as a numbered list under "Footnotes" (F1245). Mark N is
- *  note N, so each is linked the way the extractor reads footnotes. */
-function distillNotes(document: Document) {
-  const list = document.querySelector("dt-fn-list > ol");
+/** Notes whose marks don't link to them (the page's script shows a note on hover), so the marks came in as bare numbers
+ *  ("a vacancy rate of 12%1"): Distill's first template marks one `<dt-fn>` and lists them in `<dt-fn-list>` (F1245), Brookings
+ *  marks one `<a><sup>1</sup></a>` over a list of `<li id="footnote-0">`. Distill's later template writes the note itself
+ *  where its mark stands, in `<d-footnote>`, and leaves a citation's place empty (`<d-cite key="krige">`). Mark N is note N,
+ *  so each is linked the way the extractor reads footnotes. */
+function unlinkedNotes(document: Document) {
+  const refs = Array.from(document.querySelectorAll("d-citation-list li[id]"), (li) => li.id);
+  for (const cite of document.querySelectorAll("d-cite[key]:empty")) {
+    cite.replaceWith(...cite.getAttribute("key")!.split(",").map((key) => refs.indexOf(key.trim())).filter((i) => i >= 0).map((i) => {
+      const a = Object.assign(document.createElement("a"), { textContent: String(i + 1) });
+      a.setAttribute("href", `#${refs[i]}`);
+      return a;
+    }));
+  }
+  const inside = Array.from(document.querySelectorAll("d-footnote"));
+  if (inside.length) {
+    const list = document.createElement("dt-fn-list");
+    const notes = document.createElement("ol");
+    list.append(notes);
+    (inside[0]!.closest("d-article, article") ?? document.body).append(list);
+    inside.forEach((note, i) => {
+      const li = document.createElement("li");
+      li.append(...note.childNodes);
+      notes.append(li);
+      note.replaceWith(Object.assign(document.createElement("dt-fn"), { textContent: String(i + 1) }));
+    });
+  }
+  const list = document.querySelector("dt-fn-list > ol") ?? document.querySelector('ol > li[id^="footnote-"]')?.parentElement;
   const notes = list ? Array.from(list.children).filter((li) => li.tagName === "LI") : [];
-  const marks = Array.from(document.querySelectorAll("dt-fn")).filter((m) => !m.closest("dt-fn-list"));
-  if (!notes.length || marks.length !== notes.length || marks.some((m, i) => m.textContent?.trim() !== String(i + 1))) return;
+  const marks = Array.from(document.querySelectorAll("dt-fn, a:not([href]):has(> sup:only-child)")).filter((m) => !list?.contains(m));
+  const said = marks.map((m) => Number(m.textContent));
+  if (!marks.length || said.some((n) => !notes[n - 1])) return;
   marks.forEach((m, i) => {
+    const n = said[i]!;
     const sup = document.createElement("sup");
-    sup.id = `fnref-dt-fn-${i + 1}`;
+    sup.id = `fnref-dt-fn-${n}${said.indexOf(n) < i ? `-${i}` : ""}`;
     const link = document.createElement("a");
-    link.setAttribute("href", `#dt-fn-${i + 1}`);
-    link.textContent = String(i + 1);
+    link.setAttribute("href", `#dt-fn-${n}`);
+    link.textContent = String(n);
     sup.appendChild(link);
     m.replaceWith(sup);
     // A mark sits on its word, as "slopes.[^1]".
     const prev = sup.previousSibling;
     if (prev?.nodeType === 3) prev.textContent = prev.textContent!.replace(/\s+$/, "");
-    notes[i]!.id = `dt-fn-${i + 1}`;
   });
-  list!.parentElement!.replaceWith(list!);
+  notes.forEach((li, i) => (li.id = `dt-fn-${i + 1}`));
+  if (list!.parentElement!.tagName === "DT-FN-LIST") list!.parentElement!.replaceWith(list!);
   notesBox(list!);
+}
+
+/** Distill's code (`<d-code block language="python">`), without the page's own indent: it came in as one paragraph. */
+function distillCode(document: Document) {
+  for (const box of document.querySelectorAll("d-code, dt-code")) {
+    const code = document.createElement("code");
+    const lines = box.textContent!.replace(/^\s*\n|\s+$/g, "").split("\n");
+    const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => l.search(/\S/)));
+    code.textContent = lines.map((l) => l.slice(indent)).join("\n");
+    if (box.hasAttribute("language")) code.className = `language-${box.getAttribute("language")}`;
+    const pre = box.hasAttribute("block") ? document.createElement("pre") : undefined;
+    pre?.append(code);
+    box.replaceWith(pre ?? code);
+  }
 }
 
 /** Sphinx writes each footnote as a box of its own: a table (older sites), a `<dt>` and its `<dd>`, an `<aside>` (Python's
@@ -374,13 +415,15 @@ function numberedReferences(document: Document) {
     const items = Array.from(list.children).filter((li) => li.tagName === "LI");
     const head = list.previousElementSibling;
     if (!/ref/.test(list.className) && !/^references$/i.test(head?.textContent?.trim() ?? "")) continue;
+    // PLOS's marks lead to an empty link inside the entry: that is its id.
+    for (const li of items) for (const to of li.querySelectorAll("a[id]")) if (links.some((a) => a.getAttribute("href") === `#${to.id}`)) li.id = to.id, to.removeAttribute("id");
     // The number each entry opens with or is given. One that has none among others that do has the one a mark that leads there says.
     const label = (li: Element) => Number(li.textContent!.trim().match(/^\[?(\d{1,4})[.\]](?!\d)/)?.[1]);
     const labels = items.map((li) => label(li) || Number(li.getAttribute("value")));
     if (labels.some(Boolean)) items.forEach((li, i) => (labels[i] ||= Number(links.find((a) => li.id && a.getAttribute("href") === `#${li.id}`)?.textContent!.match(/\d{1,4}/)?.[0])));
     const first = Number(list.getAttribute("start")) || labels[0]!;
     links = eachMark(links, items, head, entryNumbers(labels, first || 1));
-    const entry = new Map(items.flatMap((li, i) => [li, ...li.querySelectorAll("a[id]")].map((e): [string, number] => [`#${e.id}`, i])));
+    const entry = new Map(items.map((li, i) => [`#${li.id}`, i]));
     const marks = links.filter((a) => entry.has(a.getAttribute("href")!));
     const said = (a: Element) => Number(a.textContent!.trim().match(/^\[?(\d{1,4})\]?$/)?.[1]);
     if (!marks.length || !marks.every(said) || links.some((a) => list.contains(a))) continue;
@@ -451,13 +494,22 @@ function frontiers(document: Document) {
     a.append(...mark.childNodes);
     mark.replaceWith(a);
   }
-  // A number that is a figure's or a year ("Figures 2, 3"; "Ribeiro et al., 2023, 2024") read as a note's mark, and the figure as its note.
-  for (const a of paper.querySelectorAll('a.ArticleReference[href^="#"]')) if (/^\d+$/.test(a.textContent!.trim()) && !a.getAttribute("href")!.endsWith(`B${a.textContent!.trim()}`)) a.replaceWith(...a.childNodes);
+  // A number that is a figure's ("Figures 2, 3") read as a note's mark, and the figure as its note.
+  for (const a of paper.querySelectorAll('a.ArticleReference[href^="#"]')) if (/^\d{1,3}$/.test(a.textContent!.trim()) && !a.getAttribute("href")!.endsWith(`B${a.textContent!.trim()}`)) a.replaceWith(...a.childNodes);
   for (const part of paper.querySelectorAll(".References__surname, .References__name, .References__source")) part.after(part.matches(".References__name") && part.nextElementSibling ? ", " : " ");
   for (const list of paper.querySelectorAll("ul.References")) {
     const ol = document.createElement("ol");
     ol.append(...list.childNodes);
     list.replaceWith(ol);
+  }
+}
+
+/** A citation's year that is its link ("Hullman, Resnick, and Adar 2015"; "Okoro et al., 2009, 2011"): the extractor took it for a
+ *  note's number, set a raised one in its place and kept only the references named so. Held, it is no number. */
+function yearLinks(document: Document) {
+  for (const a of document.querySelectorAll('a[href^="#"]')) {
+    const year = a.textContent!.trim();
+    if (/^(?:1[5-9]|20)\d\d$/.test(year) && document.getElementById(a.getAttribute("href")!.slice(1))?.textContent?.includes(year)) a.prepend(POINT);
   }
 }
 
@@ -1508,7 +1560,8 @@ function holdPoints(doc: Document) {
 }
 const POINT = "\ufdd3";
 const UNSHOWN = POINT + POINT;
-const unheld = (md: string) => md.replace(new RegExp(`^${UNSHOWN}.*\\n*|${POINT}—|—${POINT}|${POINT}`, "gm"), "");
+const HELD_AUTHOR = "%61uthor";
+const unheld = (md: string) => md.replaceAll(HELD_AUTHOR, "author").replace(new RegExp(`^${UNSHOWN}.*\\n*|${POINT}—|—${POINT}|${POINT}`, "gm"), "");
 /** A page's note box is a quote under its own name: the extractor writes "[!note] Note", which the reader shows as it stands. */
 const noteBoxes = (md: string) =>
   md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|(?<=^|\n)((?:> ?)+)\[!([a-z]+)\][+-]? ?([^\n]*)/g, (all: string, _fence: string | undefined, quote: string | undefined, kind: string, name: string) =>
@@ -2433,8 +2486,18 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     for (const e of document.querySelectorAll('[role="dialog"][aria-hidden="true"]')) e.remove();
     // An older Project Gutenberg page's marks around the book.
     for (const e of document.querySelectorAll("div, p, pre")) if (/^\s*\*\*\* ?(?:START|END) OF TH(?:E|IS) PROJECT GUTENBERG EBOOK[^*]*\*\*\*\s*$/.test(e.textContent ?? "")) e.remove();
-    // A figure whose class says only how its picture fills it ("hds-cover-wrapper"): the extractor took it for a page's cover.
-    for (const e of document.querySelectorAll('figure[class*="cover-"]')) e.removeAttribute("class");
+    // A figure whose class says only how its picture is shown: the extractor took "hds-cover-wrapper" for a page's cover, and
+    // Distill's "gif-slider" for a strip of other articles.
+    for (const e of document.querySelectorAll('figure[class*="cover-"], figure[class*="slider"]')) e.removeAttribute("class");
+    // A width in per cent ("width:30.0%") the extractor reads as pixels, so the picture as an icon.
+    for (const img of document.querySelectorAll("img")) {
+      for (const size of ["width", "height"]) if (img.getAttribute(size)?.trim().endsWith("%")) img.removeAttribute(size);
+      if (img.hasAttribute("style")) img.setAttribute("style", img.getAttribute("style")!.replace(/(?:width|height)\s*:\s*[\d.]+%/g, ""));
+      // Any address with "author" in it is a portrait to the extractor: "docs/authoring/images/table.png" is not.
+      if (img.hasAttribute("src")) img.setAttribute("src", img.getAttribute("src")!.replace(/author(?=i)/g, HELD_AUTHOR));
+    }
+    // WordPress's box of a picture beside words: the words came again as the picture's caption.
+    for (const f of document.querySelectorAll(".wp-block-media-text > figure")) f.replaceWith(...f.childNodes);
     // An empty ad slot's label, and a Drupal page's side box of nothing but a heading and links to other pages ("Other Articles").
     for (const e of document.querySelectorAll("div, p")) if (!e.children.length && /^\s*advertisements?\s*$/i.test(e.textContent ?? "")) e.remove();
     for (const e of document.querySelectorAll(".block-layout-builder")) {
@@ -2486,11 +2549,13 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     joinHeads(document as unknown as Document);
     flatTables(document as unknown as Document);
     plainNotes(document as unknown as Document);
-    distillNotes(document as unknown as Document);
+    unlinkedNotes(document as unknown as Document);
+    distillCode(document as unknown as Document);
     sphinxNotes(document as unknown as Document);
     const journal = highWire(document as unknown as Document, url);
     plos(document as unknown as Document);
     frontiers(document as unknown as Document);
+    yearLinks(document as unknown as Document);
     const own = ownLinks(document as unknown as Document, url);
     numberedReferences(document as unknown as Document);
     footnoteLists(document as unknown as Document);
