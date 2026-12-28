@@ -8467,6 +8467,8 @@ describe("shapes the live check found", () => {
     expect((await addSource(await tempLibrary(), link)).meta).toMatchObject({ type: "pdf", url: link, title: "Geese and grass", author: "Ada Marsh" });
     serve({ [link]: { body: html, type: HTML } });
     await expect(addSource(await tempLibrary(), link)).rejects.toThrow(`only part of the text, and Ore couldn’t fetch the rest. Open ${pdf} in your browser and save it, then add that file.`);
+    // The paper's own page, where one is named, is read before its PDF.
+    expect(abstractOf(html.replace("<meta ", `<meta name="citation_full_html_url" content="/w8/full"><meta `), link)?.full).toBe(new URL("/w8/full", link).href);
     // Language Science Press names a book's BibTeX file as its full text.
     expect(abstractOf(html.replace("<meta ", `<meta name="citation_fulltext_html_url" content="/w8/cite"><meta `), link)).toEqual({ pdf, title: "Geese and grass", author: "Ada Marsh", published: undefined });
     // One that says it is the whole text itself is the text, however short.

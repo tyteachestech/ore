@@ -2066,7 +2066,7 @@ export function abstractOf(html: string, url: string): Paper | undefined {
   // A page with the paper's own text beside its PDF is the paper.
   // (Its `citation_fulltext_html_url` says nothing: a press names its book's BibTeX file there, others the page itself.)
   // One that frames nothing holds an abstract at most (NBER, a journal, a book's page): the longest met was under 3,000 letters, the shortest paper 26,000.
-  if (pdf && full !== url && (proseOf(document)?.length ?? 0) < (framed ? 10_000 : 4000)) return { pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
+  if (pdf && full !== url && (proseOf(document)?.length ?? 0) < (framed ? 10_000 : 4000)) return { full, pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
   return undefined;
 }
 
