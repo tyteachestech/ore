@@ -307,7 +307,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
           } else if (matches(a, i)) rows.push(row(i)(a));
         }
         if (!rows.length) continue;
-        const head = headingAt(headings, a.anchor?.start ?? a.start);
+        const head = headingAt(headings, a.anchor?.start ?? a.start, body);
         const key = head?.start ?? -1;
         const section = sections.get(key) ?? { title: head?.title, rows: [] };
         section.rows.push(...rows);

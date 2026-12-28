@@ -1,5 +1,6 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { codeOf, passageText } from "../../../packages/core/src/text-map";
+import { VIDEO_END } from "./transcript";
 
 type Heading = { start: number; level: number; title: string };
 
@@ -32,13 +33,15 @@ export function sourceHeadings(body: string, math = false) {
   return headings;
 }
 
-/** The nearest preceding heading, including a mark on the heading itself. */
-export function headingAt(headings: Heading[], start: number): Heading | undefined {
+/** The nearest preceding heading, including a mark on the heading itself. In a page with its video, a heading in the
+ *  transcript isn't over the page's own text below it. */
+export function headingAt(headings: Heading[], start: number, body = ""): Heading | undefined {
   let lo = 0, hi = headings.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
     if (headings[mid]!.start <= start) lo = mid + 1;
     else hi = mid;
   }
-  return headings[lo - 1];
+  const head = headings[lo - 1];
+  return head && body.slice(head.start, start).includes(VIDEO_END) ? undefined : head;
 }

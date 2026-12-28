@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { notebookToDoc } from "../src/ingest/notebook.ts";
 import { cleanAuthor, cleanDate, cleanTitle, elsewhere, forwardsTo, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
-import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, transcriptOf, undoPageText, undoReimport } from "../src/ingest/index.ts";
+import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, transcriptOf, undoPageText, undoReimport, VIDEO_SITE } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
 import { setChapterRecall } from "../src/notes.ts";
@@ -8195,16 +8195,100 @@ describe("shapes the live check found", () => {
     expect((await addTab(lib, { tab: { browser: "Safari", url: link, title: "Geese and grass", html } })).meta.id).toBe(had.meta.id);
     serve({ [link]: { body: html, type: HTML } });
     expect(abstractOf(html.replace(frame, `<iframe src="${pdf}#page=3"></iframe>`), link)?.pdf).toBe(pdf);
-    // An abstract's page keeps both ways to the paper, and another site's frame is no paper.
+    // An abstract's page keeps both ways to the paper, and another site's frame says nothing of a longer page's paper.
     const both = html.replace("<main>", '<meta name="citation_full_html_url" content="/8.full"><main><div class="article abstract-view"></div>');
     expect(abstractOf(both, link)).toEqual({ full: "https://preprints.example/8.full", pdf });
-    expect(abstractOf(html.replace(frame, '<iframe src="https://other.example/repository/object/8/download/15/widget"></iframe>'), link)).toBeUndefined();
+    expect(abstractOf(html.replace(frame, `<iframe src="https://other.example/repository/object/8/download/15/widget"></iframe>${prose("geese", 40)}`), link)).toBeUndefined();
     // A page that says it holds the full text is the paper, however short.
     expect(abstractOf(html.replace("<main>", '<main><div class="article fulltext-view"></div>'), link)).toBeUndefined();
     await expect(addSource(await tempLibrary(), link)).rejects.toThrow(`only part of the text, and Ore couldn’t fetch the rest. Open ${pdf} in your browser`);
     // A page that holds the paper's text beside its PDF is the paper.
     expect(abstractOf(shown(`<main>${frame}${prose("geese", 120)}</main>`), link)).toBeUndefined();
-    expect(abstractOf(shown(`<main>${prose("geese", 2)}</main>`), link)).toBeUndefined();
+    expect(abstractOf(shown(`<main>${prose("geese", 40)}</main>`), link)).toBeUndefined();
+  });
+
+  test("a page that holds only an abstract and names its PDF brings in the paper, or says to save the PDF and add it", async () => {
+    // NBER, the Federal Reserve, a journal, a publisher's page of a free book: no frame, no mark that says "abstract".
+    const link = "https://papers.example/w8";
+    const pdf = "https://papers.example/files/w8.pdf";
+    const html = page("Geese and grass", `<main><h1>Geese and grass</h1>${prose("geese", 2)}<p>Copy to Clipboard</p></main>`, `<meta name="citation_title" content="Geese and grass"><meta name="citation_author" content="Marsh, Ada"><meta name="citation_pdf_url" content="/files/w8.pdf">`);
+    serve({ [link]: { body: html, type: HTML }, [pdf]: { body: readFileSync(file("paper.pdf")), type: "application/pdf" } });
+    expect((await addSource(await tempLibrary(), link)).meta).toMatchObject({ type: "pdf", url: link, title: "Geese and grass", author: "Ada Marsh" });
+    serve({ [link]: { body: html, type: HTML } });
+    await expect(addSource(await tempLibrary(), link)).rejects.toThrow(`only part of the text, and Ore couldn’t fetch the rest. Open ${pdf} in your browser and save it, then add that file.`);
+    // One that says it is the whole text itself is the text, however short.
+    expect(abstractOf(html.replace("<meta ", `<meta name="citation_full_html_url" content="${link}"><meta `), link)).toBeUndefined();
+  });
+
+  test("scikit-learn's fold-out boxes keep their sentences, under their names in bold", async () => {
+    const box = (id: string, name: string, body: string) => `<details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3" id="${id}"><summary class="sd-summary-title sd-card-header"><span class="sd-summary-text">${name}<a class="headerlink" href="#${id}" title="Link to this dropdown">#</a></span></summary><div class="sd-summary-content sd-card-body docutils">${body}</div></details>`;
+    const { markdown } = await htmlToDoc(page("Testing a model", `<main><article><h1>Testing a model</h1>${prose("models")}${box("held-out", "Held-out data", '<p class="sd-card-text">Fit the scaler on the training half only:</p><pre>scaler.fit(X_train)</pre><p class="sd-card-text">A pipeline does it for you.</p>')}${prose("scores")}</article></main>`), "https://learn.example/cv.html");
+    expect(markdown).toContain("**Held-out data**\n\nFit the scaler on the training half only:\n\n```\nscaler.fit(X_train)\n```\n\nA pipeline does it for you.\n");
+  });
+
+  test("a Quarto page's boxes are quotes under their titles, and its live cells are code", async () => {
+    const box = (kind: string, title: string, body: string) => `<div class="callout callout-style-default callout-${kind.toLowerCase()} callout-titled"><div class="callout-header d-flex align-content-center"><div class="callout-icon-container"><i class="callout-icon"></i></div><div class="callout-title-container flex-fill"><span class="screen-reader-only">${kind}</span>${title}</div></div><div class="callout-body-container callout-body"><p>${body}</p></div></div>`;
+    const { markdown } = await htmlToDoc(page("Intervals", `<main><h1>Intervals</h1>${prose("nets")}${box("Warning", "Common mistake", "It is not a probability.")}${box("Note", "", "Nets have holes.")}<p>Run the snippet.</p><div id="qwebr-insertion-location-2"></div>${prose("fish")}</main><script>\nqwebrCellDetails = [{"code":"x <- 1","id":1},{"code":"set.seed(2)\\nmean(samp)","id":2}];\n</script>`), "https://book.example/ci.html");
+    expect(markdown).toContain("> **Common mistake**\n>\n> It is not a probability.\n");
+    expect(markdown).toContain("> **Note**\n>\n> Nets have holes.\n");
+    expect(markdown).toMatch(/Run the snippet\.\n\n```\w*\nset\.seed\(2\)\nmean\(samp\)\n```\n/);
+  });
+
+  test("a simulation in a box named interactive leaves a line where it stood, not its buttons", async () => {
+    const { markdown } = await htmlToDoc(page("Chance", `<main><h1>Chance</h1>${prose("coins")}<div class="interactive-wrapper"><div id="coin"></div><div><div class="button-1">Flip the Coin</div></div></div><div class="interactive-wrapper"><div id="a"></div><p>Words of the lesson stay.</p></div>${prose("dice")}</main>`), "https://chance.example/coins");
+    expect(markdown).toContain("\n\n*An interactive figure was here. Open the original page to use it.*\n\n");
+    expect(markdown).not.toContain("Flip the Coin");
+    expect(markdown).toContain("Words of the lesson stay.");
+  });
+
+  test("a chapter whose page is titled as its whole book is named by its own heading, and the book's first page by the book", async () => {
+    // bookdown sets the book's name as every page's title, over the chapter's.
+    const html = page("Charts for All", `<div><h1><a href="./">Charts for All</a></h1></div><main><h1><span class="header-section-number">16</span> Showing doubt</h1>${prose("doubt")}</main>`);
+    expect((await htmlToDoc(html, "https://books.example/charts/doubt.html")).title).toBe("16 Showing doubt");
+    expect((await htmlToDoc(html, "https://books.example/charts/index.html")).title).toBe("Charts for All");
+    // A site's name before a page's own, where the page heads itself one level down (WALS).
+    const doc = await htmlToDoc(page("WAX Online - Chapter Word Order", `<main><h2>Chapter Word Order</h2>${prose("order")}<h2>1. Six types</h2>${prose("types")}</main>`), "https://wax.example/chapter/81");
+    expect(doc.title).toBe("Chapter Word Order");
+    expect(doc.markdown).not.toContain("Chapter Word Order");
+  });
+
+  test("a page whose data names only its creators has them as authors, never the site", async () => {
+    const made = (creator: unknown) => htmlToDoc(page("Counting homes", `<main><h1>Counting homes</h1>${prose("homes")}</main>`, `<meta property="og:site_name" content="Brook"><script type="application/ld+json">${JSON.stringify({ "@type": "NewsArticle", headline: "Counting homes", creator })}</script>`), "https://brook.example/homes");
+    expect((await made(["Asha Rao", "Elena Pell"])).author).toBe("Asha Rao, Elena Pell");
+    expect((await made(["Brook"])).author).toBeUndefined();
+    expect((await made({ "@type": "Organization", name: "Brook Institute" })).author).toBeUndefined();
+  });
+
+  test("the words an OpenStax page teaches are bold, and a Tumblr post ends without who liked it", async () => {
+    const { markdown } = await htmlToDoc(page("Words", `<main><article><h1>Words</h1><p>A <span data-type="term" id="t1">lexicon</span> is a stock of words, wrote <span data-type="term" class="no-emphasis" id="t2">Skinner</span>.</p>${prose("words")}<ol class="notes"><li class="note like tumblelog_asl without_commentary"><a href="https://asl.example/">asl</a> liked this</li><li class="note reblog tumblelog_two"><a href="https://two.example/">two</a> reblogged this</li></ol></article></main>`), "https://words.example/post/1");
+    expect(markdown).toContain("A **lexicon** is a stock of words, wrote Skinner.");
+    expect(markdown).not.toMatch(/liked this|reblogged/);
+  });
+
+  test("a SoundCloud episode is heard by its link, and a page that only plays one says so", async () => {
+    const track = "https://soundcloud.com/lingo/26-soft-c";
+    const player = "https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F53&visual=true";
+    for (const url of [track, player]) expect(VIDEO_SITE.test(url)).toBe(true);
+    for (const url of ["https://soundcloud.com/lingo", "https://soundcloud.com/lingo/sets/all", "https://soundcloud.com/discover/new"]) expect(VIDEO_SITE.test(url)).toBe(false);
+    const { markdown } = await htmlToDoc(page("Soft C", `<main><article><h1>Soft C</h1><iframe src="${player}"></iframe>${prose("letters")}</article></main>`), "https://lingo.example/post/26");
+    expect(markdown).toContain(`*A recording was here, which isn’t in this text. To read its words, add its own link: [the recording on SoundCloud](${player}).*`);
+  });
+
+  test("a course's list of lecture videos says to add a lecture by its own page, and a lecture is its own lecturer's", async () => {
+    const at = "https://ocw.mit.edu/courses/6-1/video_galleries/lectures/";
+    const card = (n: number) => `<div class="video-gallery-card"><a class="video-link" href="/courses/6-1/resources/lecture-${n}/">Lecture ${n}</a></div>`;
+    await expect(htmlToDoc(page("Lecture Videos", `<main>${card(1)}${card(2)}</main>`), at)).rejects.toThrow("That page is a list of 2 videos, with no text of its own. Open the one you want on ocw.mit.edu and add its own page.");
+    const lecture = (by: string) => htmlToDoc(page("Lecture 4", `<a class="course-info-instructor">Prof. Eric Gray</a><a class="course-info-instructor">Prof. John Good</a><div class="video-page"><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe><div class="description"><p>Random walks and what they are for, with dice.</p>${by}</div></div>`), "https://ocw.mit.edu/courses/6-1/resources/lecture-4/");
+    expect((await lecture("<p><strong>Instructor:</strong> John Good</p>")).author).toBe("John Good");
+    expect((await lecture("")).author).toBe("Prof. Eric Gray and Prof. John Good");
+  });
+
+  test("a README's title stands once under a tool's note, its logo below it", async () => {
+    const lib = await tempLibrary();
+    serve({});
+    const { body, meta } = await addText(lib, "<!-- README.md is generated from README.Rmd. -->\n\n# penguins <a href='https://p.example/'><img src='https://p.example/logo.png' /></a>\n\nThe goal of penguins is data.\n");
+    expect(meta.title).toBe("penguins");
+    expect(body).toStartWith("# penguins\n\n[![](");
   });
 
   test("a figure whose class says its picture covers its box stays, and the page's heading is the title", async () => {

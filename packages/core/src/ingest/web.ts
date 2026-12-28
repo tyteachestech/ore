@@ -8,6 +8,7 @@ import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { authorList, byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, IncompletePage, raised, removeSoftHyphens, SOFT_HYPHEN, webAddress } from "./check.ts";
 import { frameLinks, headingPlaces, headingSlug, headingSlugs, htmlToMarkdown, joinHeads, LINKED, lineLinks, lineMark, lands, letteredLists, liveLinks, placeLinks, spreadLink, td, unlinkFileNames } from "./markdown.ts";
+import { pageNodes } from "./json-ld.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
 import { drawnMath, joinMatrixTables, mathmlToTex, mathSpan, picturedMath, spacedMath, unknownTex } from "./mathml.ts";
@@ -45,9 +46,17 @@ function videoPage(src: string): string | null {
 /** Embedded videos become links where they stood, with any poster and surrounding caption. */
 function videoLinks(document: Document, url: string) {
   for (const f of Array.from(document.querySelectorAll("iframe"))) {
-    const page = videoPage(f.getAttribute("src") ?? f.getAttribute("data-src") ?? "");
-    if (!page) continue;
+    const src = f.getAttribute("src") ?? f.getAttribute("data-src") ?? "";
+    const page = videoPage(src);
     const p = document.createElement("p");
+    // A recording the page plays from SoundCloud: its words aren't here, and its own link brings them.
+    if (/^(?:https?:)?\/\/w\.soundcloud\.com\/player/.test(src)) {
+      p.innerHTML = "<em>A recording was here, which isn’t in this text. To read its words, add its own link: <a>the recording on SoundCloud</a>.</em>";
+      p.querySelector("a")!.setAttribute("href", src.replace(/^\/\//, "https://"));
+      f.replaceWith(p);
+      continue;
+    }
+    if (!page) continue;
     const a = document.createElement("a");
     a.setAttribute("href", page);
     const title = f.getAttribute("title")?.trim();
@@ -105,6 +114,27 @@ const emptyFigures = (document: Document) => {
   drawnFigures(document, Array.from(document.querySelectorAll("figure:not(:has(img, picture, svg, video, audio, iframe, object, embed, table, pre, blockquote, math))"), (f) => f.querySelector("div[id]:empty")).filter((e) => !!e));
   drawnFigures(document, Array.from(document.querySelectorAll("div[id], figure[id]")).filter((e) => !e.children.length && /(?:^|[-_])(?:figures?|fig|charts?|plots?|diagrams?|graphs?|vis|viz)(?:[-_]?\d+)?$/i.test(e.id)));
 };
+
+/** A box named interactive whose script fills an empty box in it is a figure, its few words the figure's buttons ("Flip the Coin"). */
+function liveBoxes(document: Document) {
+  for (const box of document.querySelectorAll('[class*="interactive" i]')) if (box.querySelector("div[id]:empty") && !box.querySelector("p, li, pre, table, img, svg, iframe, video") && (box.textContent ?? "").replace(/\s+/g, " ").trim().length < 100) {
+    box.textContent = "";
+    drawnFigures(document, [box]);
+  }
+}
+
+/** The code of a Quarto page's live cells (R or Python run in the browser), which it keeps in a script and draws in an editor. */
+function liveCells(document: Document, html: string) {
+  for (const [, kind, data] of html.matchAll(/\b(qwebr|qpyodide)CellDetails\s*=\s*(\[\{.*\}\]);?[ \t]*(?:\n|<)/g)) {
+    try {
+      for (const { id, code } of JSON.parse(data!) as { id?: number; code?: string }[]) {
+        const pre = document.createElement("pre");
+        pre.append(Object.assign(document.createElement("code"), { className: `language-${kind === "qwebr" ? "r" : "python"}`, textContent: code ?? "" }));
+        if (code?.trim()) document.getElementById(`${kind}-insertion-location-${id}`)?.replaceWith(pre);
+      }
+    } catch { /* not the cells after all */ }
+  }
+}
 
 function drawnFigures(document: Document, figures: Iterable<Element>) {
   for (const drawn of figures) {
@@ -834,7 +864,7 @@ async function quiet<T>(f: () => Promise<T>): Promise<T> {
  *  (an mdBook's "What is Ownership? - The Rust Programming Language"); it names its site (og:site_name); or its
  *  address does (gutenberg.org's "| Project Gutenberg"). A dash none of them explains is the title's own.
  *  Defuddle drops a site name it can match to the link ("- Wikipedia"), which misses these. */
-function siteless(title: string, page: { title?: string; h1: string[]; mast: string[]; h2: string[]; headlines: string[]; site?: string; url: string }): string {
+function siteless(title: string, page: { title?: string; h1: string[]; mast: string[]; book: string[]; h2: string[]; headlines: string[]; site?: string; url: string }): string {
   const flat = (s: string) => s.replace(/\s+/g, " ").trim();
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   // A docs heading ends with its link mark (Sphinx's "#", "¶"); one about C# ends with its own.
@@ -847,6 +877,9 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   // A heading that is also the headline in the page's data is the title, whatever `<title>` tells search engines.
   const headline = h1.find((h) => page.headlines.includes(h) && !mast.includes(h));
   if (headline) return headline;
+  // A chapter of a book that gives every page the book's name (bookdown): the one heading that isn't a link to the book.
+  const own = [...new Set(h1.filter((h) => !page.book.map(flat).includes(h) && !mast.includes(h) && !/\s[¶#]$/.test(h)))];
+  if (own.length === 1 && page.book.some((h) => same(flat(h), flat(title)))) return own[0]!;
   const isSite = (part: string) => {
     if (mast.some((h) => same(h, part))) return true;
     const name = letters(part);
@@ -880,7 +913,7 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   const longer = page.h1.length === 1 && h1[0]?.toLowerCase().endsWith(` ${t.toLowerCase()}`) ? h1[0]!.slice(0, -t.length).trim() : "";
   if (!cut) return /^\p{L}[\p{L} ’'-]{1,30}$/u.test(longer) && !isSite(longer) ? h1[0]! : t;
   const [, first, last] = cut as unknown as [string, string, string];
-  const headed = h1.some((h) => same(h, last));
+  const headed = h1.some((h) => same(h, last)) || (!h1.length && page.h2.some((h) => same(flat(h), last)));
   if (headed && page.h2.map(flat).some((h) => same(h, first))) return first;
   if (isSite(last)) return first;
   // The site or book first, then what the page's heading says ("LearnOpenGL - Hello Triangle").
@@ -895,10 +928,18 @@ const citedTitle = (document: Document) => document.querySelector('meta[name="ci
 const citedAuthors = (document: Document) =>
   byline(Array.from(document.querySelectorAll('meta:is([name="citation_author" i], [property="citation_author"])'), (m) => authorList([m.getAttribute("content") ?? ""]) ?? "").filter(Boolean));
 
+/** Who made the page by its data's `creator`, where it names no author (Brookings): never the site itself. */
+const creators = (html: string, site?: string) =>
+  cleanAuthor(authorList([...pageNodes(html)].filter((n) => /(?:Article|Posting)$/.test(String(n["@type"]))).flatMap((n) => [n.creator ?? []].flat())
+    .map((c) => (typeof c === "string" ? c : c && (c as { "@type"?: string })["@type"] === "Person" ? String((c as { name?: string }).name ?? "") : "")).filter((c) => c && c !== site)));
+
 /** What a page shows and says of itself that tells a title from its site: read before the reader changes the page. */
 function names(document: Document, url: string) {
   // A blog's own name, set as the page's heading and leading home.
   const mast = [...document.querySelectorAll("h1")].filter((h) => [...h.querySelectorAll("a[href]"), h.closest("a[href]")].some((a) => a && URL.parse(a.getAttribute("href")!, url)?.pathname === "/")).map((h) => h.textContent ?? "");
+  // A book's name over one of its chapters, leading to the book's first page.
+  const at = URL.parse(url);
+  const book = !at || /\/(?:index\.\w+)?$/.test(at.pathname) ? [] : [...document.querySelectorAll("h1")].filter((h) => [...h.querySelectorAll("a[href]")].some((a) => URL.parse(a.getAttribute("href")!, url)?.href === new URL("./", at).href)).map((h) => h.textContent ?? "");
   const texts = (tag: string) => [...document.querySelectorAll(tag)].map((h) => h.textContent ?? "");
   const headlines: string[] = [];
   for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
@@ -906,7 +947,7 @@ function names(document: Document, url: string) {
       JSON.parse(s.textContent ?? "", (key, v) => (key === "headline" && typeof v === "string" && headlines.push(v.replace(/\s+/g, " ").trim()), v));
     } catch { /* not JSON after all */ }
   }
-  return { title: document.querySelector("title")?.textContent ?? undefined, h1: texts("h1"), mast, h2: texts("h2, h3"), headlines, site: document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") ?? undefined, url };
+  return { title: document.querySelector("title")?.textContent ?? undefined, h1: texts("h1"), mast, book, h2: texts("h2, h3"), headlines, site: document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") ?? undefined, url };
 }
 
 /** Some episode pages put the linked homepage masthead in the title. Use the nearest heading
@@ -1361,12 +1402,33 @@ function foldOuts(doc: Document) {
       if (row && !/[\p{L}\p{N}]/u.test(row.textContent ?? "") && !row.querySelector("img, svg, iframe")) row.textContent = "";
     }
   }
+  // A box named as a heading is, with a link to itself (scikit-learn's): its name in bold, without the link's "#".
+  for (const a of doc.querySelectorAll("summary a.headerlink")) {
+    const name = a.parentElement!;
+    a.remove();
+    name.replaceWith(Object.assign(doc.createElement("strong"), { innerHTML: name.innerHTML }));
+  }
+  // Sphinx's boxes name their paragraphs "sd-card-text", which the extractor takes for another page's card.
+  for (const p of doc.querySelectorAll("p.sd-card-text")) p.removeAttribute("class");
   // Paragraphs in place of the box: the extractor takes a short block ("Can I share one? Yes.") for the site's own.
   for (const el of Array.from(doc.querySelectorAll("summary, details"))) {
     looseWords(el);
     // Where a link to the box lands.
     if (el.id && el.firstElementChild) el.firstElementChild.id ||= el.id;
     el.replaceWith(...el.childNodes);
+  }
+}
+
+/** A Quarto page's boxes, in the markup the extractor reads as a note. Their kind is words for a screen reader alone, where a title follows it. */
+function quartoBoxes(doc: Document) {
+  for (const title of doc.querySelectorAll(".callout > .callout-header > .callout-title-container")) {
+    const kind = title.querySelector(".screen-reader-only");
+    if (kind && title.textContent!.trim() !== kind.textContent!.trim()) kind.remove();
+    const box = title.closest(".callout")!;
+    box.querySelector(".callout-body")?.setAttribute("class", "admonition-content");
+    box.className = "admonition";
+    title.className = "admonition-title";
+    title.parentElement!.replaceWith(title);
   }
 }
 
@@ -1904,7 +1966,7 @@ const BOOKSHELF_TEXT = '.body-content[itemprop="text"]';
 const JOURNAL_TEXT = ".highwire-markup .fulltext-view, .highwire-markup .abstract-view";
 
 /** Where the whole paper is, on a HighWire journal's page of its abstract (the page a DOI opens; bioRxiv, medRxiv): its
- *  page and its PDF; or the PDF a course's page or a preprint's (EcoEvoRxiv, EarthArXiv) shows, a preprint's under the name the
+ *  page and its PDF; or the PDF a course's page shows, or a page of a paper's or a book's abstract names, under the name the
  *  page gives it. None on any other page. */
 export function abstractOf(html: string, url: string): Paper | undefined {
   if (!/\babstract-view\b|\bpdf-viewer\b|citation_pdf_url/.test(html)) return undefined;
@@ -1919,7 +1981,8 @@ export function abstractOf(html: string, url: string): Paper | undefined {
   // The PDF itself in a frame, or named to the viewer in it ("?file=…").
   const framed = Array.from(document.querySelectorAll("iframe[src]")).map((f) => webAddress(f.getAttribute("src"), url)).some((src) => src && [src, ...new URL(src).searchParams.values()].some((a) => webAddress(a, url)?.replace(/#.*/, "") === pdf?.replace(/#.*/, "")));
   // A page with the paper's own text beside its PDF is the paper.
-  if (pdf && framed && (proseOf(document)?.length ?? 0) < 10_000) return { pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
+  // One that frames nothing holds an abstract at most (NBER, a journal, a book's page): the longest met was under 3,000 letters, the shortest paper 26,000.
+  if (pdf && full !== url && (proseOf(document)?.length ?? 0) < (framed ? 10_000 : 4000)) return { pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
   return undefined;
 }
 
@@ -2455,7 +2518,10 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   const lecture = ocw && document.querySelector(".video-page .description") ? embeddedVideo(html) : undefined;
   // Its other pages without a text of their own (a course's front page), and who teaches the course.
   const course = ocw && !lecture && !document.querySelector("main") && document.querySelector("#course-main-content");
-  const teachers = ocw ? byline([...new Set(Array.from(document.querySelectorAll(".course-info-instructor"), (a) => a.textContent!.trim()))]) : undefined;
+  const gallery = ocw ? document.querySelectorAll(".video-gallery-card").length : 0;
+  if (gallery) throw new IncompletePage(`That page is a list of ${gallery} videos, with no text of its own. Open the one you want on ${new URL(url).host} and add its own page.`);
+  const lecturer = lecture && [...document.querySelectorAll(".video-page .description p")].map((p) => p.textContent!.match(/^\s*(?:Instructor|Speaker|Lecturer):\s*(\S.*?)\s*$/)?.[1]).find(Boolean);
+  const teachers = cleanAuthor(lecturer) ?? (ocw ? byline([...new Set(Array.from(document.querySelectorAll(".course-info-instructor"), (a) => a.textContent!.trim()))]) : undefined);
   if (course) for (const x of course.querySelectorAll("#collapsed-description, section:has(.course-info-section-label), #desktop-course-drawer, button, .download-course-link-button, hr")) x.remove();
   templatePost(document as unknown as Document);
   headingNumbers(document as unknown as Document);
@@ -2482,6 +2548,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
     // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell; LibreTexts' number for the page ("Page ID 4520").
     for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, #pageNumberHolder, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    // A Tumblr post's list of who liked and shared it.
+    for (const e of document.querySelectorAll('ol.notes > li.note[class*="tumblelog_"]')) e.remove();
     // A pop-up the page keeps hidden until a click: the extractor took MIT OpenCourseWare's notice for a short page's hidden text.
     for (const e of document.querySelectorAll('[role="dialog"][aria-hidden="true"]')) e.remove();
     // An older Project Gutenberg page's marks around the book.
@@ -2523,6 +2591,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     embeddedPosts(document as unknown as Document);
     pullQuotes(document as unknown as Document); // while a video in one is still a video
     videoLinks(document as unknown as Document, url);
+    liveBoxes(document as unknown as Document);
+    liveCells(document as unknown as Document, html);
     videoCards(document as unknown as Document);
     embeddedTweets(document as unknown as Document);
     markCards(document as unknown as Document);
@@ -2532,6 +2602,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     for (const e of document.querySelectorAll("span.ltx_font_italic:not(:has(em))")) if (e.textContent?.trim()) e.replaceWith(Object.assign(document.createElement("em"), { innerHTML: e.innerHTML }));
     // A link to no address (`mailto:` with nothing after it) is its words.
     for (const a of document.querySelectorAll("a[href]")) if (/^(?:mailto|tel):$/i.test(a.getAttribute("href")!.trim())) a.replaceWith(...a.childNodes);
+    // The words an OpenStax page teaches, bold by its CSS alone.
+    for (const e of document.querySelectorAll('span[data-type="term"]:not(.no-emphasis)')) e.replaceWith(Object.assign(document.createElement("strong"), { innerHTML: e.innerHTML }));
     // Bold inside bold is one bold: its marks doubled read "****Writing helps you think****".
     for (const b of document.querySelectorAll(":is(strong, b) :is(strong, b), :is(em, i) :is(em, i)")) b.replaceWith(...b.childNodes);
     // Bold that runs out of italics into the words after them ("<i>z<b>σ</b></i><b>, …") can't be written in Markdown,
@@ -2573,6 +2645,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     inlineCustom(document as unknown as Document);
     sectionHeaders(document as unknown as Document);
     foldOuts(document as unknown as Document);
+    quartoBoxes(document as unknown as Document);
     // MathWorld's formulas are pictures so small that the extractor took them for icons ("analytic everywhere except at,,,"):
     // one in a line is the words the page gives for it, and one on its own, or with no words, stays a picture.
     for (const img of document.querySelectorAll("img.inlineformula")) if (img.getAttribute("alt")?.trim() && !img.getAttribute("data-tex")?.trim()) img.replaceWith(img.getAttribute("alt")!.trim());
@@ -2689,7 +2762,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
       const video = (sequence && sequence.video) || lecture;
-      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name, published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name ?? creators(html, named.site), published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
     }
   } catch {
     // fall through to Readability
