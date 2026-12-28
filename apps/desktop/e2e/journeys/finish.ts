@@ -346,9 +346,7 @@ journey("finish again: the recall box holds the last recall with the caret at it
   await page.getByLabel("Free recall").fill("FIRST recall text.");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Keep reading" }).click();
-  await page.reload();
-  await page.locator(".side-item").first().waitFor();
-  await openSource(page, title);
+  await page.waitForTimeout(500); // read again from the library, with no reload (month 5, astronomer M10)
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   const box = page.getByLabel("Free recall");
   await until("the box holds the last recall", async () => (await box.inputValue()) === "FIRST recall text.");

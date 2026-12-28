@@ -1475,6 +1475,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => () => stopListening(), [p.id]);
 
   const changes = useLibraryChanges();
+  /** Times he left Finish without finishing: the source is read again, or the next Finish would start with no recall. */
+  const [left, setLeft] = useState(0);
   const filling = useFilling(p.id);
   const [comeback, setComeback] = useState<{ to: number; from?: number } | null>(null);
   const [tries, setTries] = useState(0);
@@ -1494,7 +1496,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }));
   useEffect(() => readingSource.open(p.id, {
     reload: p.reload, changed: p.onChanged, warn: (why) => p.notify(why, "error"),
-  }, tries), [readingSource, p.id, changes, tries]);
+  }, tries), [readingSource, p.id, changes, tries, left]);
 
   // A Feed post being read is not enriched until he keeps it.
   const waiting = !!doc && !doc.preview && !doc.enriched_at && !doc.prequestions?.length && !gaveUp;
@@ -5273,6 +5275,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}
           onCancel={() => {
             p.setFinishing(false);
+            setLeft((n) => n + 1);
             // The iPhone's Finish leaves its quiz to the Mac (F738), which opens at the end he read to.
             sendPlaces();
             scrollRef.current?.focus({ preventScroll: true });
