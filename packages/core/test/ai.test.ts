@@ -458,7 +458,7 @@ describe("AI adapter", () => {
     expect(readTopic(lib, "agent-workflows")!.meta.status).toBe("active");
     const after = findItem(lib, item.meta.id).meta;
     expect(after.enriched_at).toBeDefined();
-    expect(after.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "enrich@19" });
+    expect(after.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "enrich@20" });
     const cards = listCards(lib);
     expect(cards).toHaveLength(1);
     expect(cards[0]!.meta).toMatchObject({ state: "draft", kind: "prompt", annotation: card.id, topics: ["agent-workflows"], ai: after.ai });
@@ -492,12 +492,12 @@ describe("AI adapter", () => {
     expect(a!.rubric).toEqual(["Step one", "Step two"]);
     expect(a!.meta.ai).toEqual({ vendor: "claude", model: "claude-look-1", prompt_version: "enrich-check@3" }); // who wrote what he reads
     expect(b!.question).toBe("Why does 2 differ?");
-    expect(b!.meta.ai).toMatchObject({ prompt_version: "enrich@19" });
+    expect(b!.meta.ai).toMatchObject({ prompt_version: "enrich@20" });
     expect(c!.rubric).toEqual(["First reason", "An unasked example"]);
     expect(lookedAt()).toContain("An unasked example"); // it was shown the drafts, and what each must keep covering
     expect(lookedAt()).toContain("key_point");
     expect(lookedAt()).toContain("Mine: numpy's ddof=1"); // his note, which a draft may lean on where the document says nothing
-    for (const card of await drafted({ nonsense: true })) expect(card.meta.ai).toMatchObject({ prompt_version: "enrich@19" });
+    for (const card of await drafted({ nonsense: true })) expect(card.meta.ai).toMatchObject({ prompt_version: "enrich@20" });
     // Numbered from 0, a fix would land on the wrong exercise: the whole look is dropped.
     const [first] = await drafted({ drafts: [0, 1, 2].map((n) => ({ n, problem: "p", fix: fix(`Fixed ${n}?`, ["One", "Two"]) })) });
     expect(first!.question).toBe("Why does 1 differ?");
@@ -833,6 +833,23 @@ describe("AI adapter", () => {
     const fresh = findItem(lib, item.meta.id);
     expect(pendingHighlights(fresh, []).map((x) => x.id)).toEqual([a.id]); // still eligible through the try
     expect(pendingHighlights(fresh, listCards(lib))).toEqual([]);
+  });
+
+  test("an answered question whose idea an exercise of its source already asks joins that one, and gets no second", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.");
+    const q = "A team wants a script whose steps never change. Which of the two do they need?";
+    const has = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: [], topics: [], content_type: "concept", question: q, answer: "A workflow.", rubric: ["A workflow", "Its path is fixed"] });
+    const a = addHighlight(item, { exact: "Workflows follow fixed paths.", intent: "question", note: "When is an agent too much?" });
+    reviseAnnotation(item, a, { questionStatus: "done", card: true, answers: [{ ts: a.ts, text: "When the steps never change." }] });
+    fakeClaude([
+      { ...enrichOut(["Q1?", "Q2?"], [draft(a.id)]), already_asked: [{ annotation: a.id, exercise: q }] }, // both a draft and a match: sent back
+      { ...enrichOut(["Q1?", "Q2?"], []), already_asked: [{ prequestion: null, annotation: a.id, exercise: q }] },
+    ]);
+    expect((await enrichItem(lib, item.meta.id)).cards).toEqual([]);
+    expect(calls()).toBe(2);
+    expect(listCards(lib).map((c) => [c.meta.id, c.meta.also])).toEqual([[has.meta.id, [a.id]]]);
+    expect(needsEnrich(findItem(lib, item.meta.id), listCards(lib))).toBe(false); // nor the next day
   });
 
   test.each(["timestamp", "content"])("a synced revision with the same number and different %s invalidates a late exercise", async (change) => {
