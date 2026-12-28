@@ -260,6 +260,8 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
     keepDrawn(skill, name, { at: new Date().toISOString(), came: theirs.filter((t) => got.has(t.id)).map((t) => t.name), missed: theirs.filter((t) => !got.has(t.id)).map((t) => t.name) });
     setMode("compare");
   };
+  const forget = useRef<(() => void) | null>(null);
+  useEffect(() => () => forget.current?.(), []);
   /** Each blank page is a new board. */
   const [page, setPage] = useState(0);
   const draw = (fresh = false) => {
@@ -267,7 +269,10 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
       const was = latest.current;
       const put = async (els: El[]) => (els.length ? drafts.set(key, els) : drafts.delete(key), (latest.current = els), setMine(els), setPage((n) => n + 1));
       void put([]);
-      notify("Started a blank page", "info", () => put(was), () => put([]));
+      // What he has drawn on the new page comes back with Redo; the step goes when this closes, with the page it is about.
+      let since: El[] = [];
+      forget.current?.();
+      forget.current = notify("Started a blank page", "info", () => ((since = latest.current), put(was)), () => put(since));
     }
     setStep(null);
     setMode("draw");
