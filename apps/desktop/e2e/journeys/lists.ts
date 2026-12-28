@@ -910,7 +910,7 @@ journey("sidebar: closing a hover-only ⋯ or + gives focus to its row, and ⇧�
   // F2150. Restored focus and a returning pointer should share one slow preview read.
   const { calls } = oreCalls(page);
   await page.evaluate(() => void ((window as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = { due: 450 }));
-  // F-new-fan-under-menu. The press lands as the questions open, before they listen for one outside them.
+  // F2978. The press lands as the questions open, before they listen for one outside them.
   await page.evaluate(() => {
     const press = new MutationObserver(() => {
       if (!document.querySelector(".skill-fan")) return;

@@ -795,7 +795,7 @@ journey("review: under a long answer in a short window the four ratings stay in 
   }
 });
 
-// F-new-radio-over-sure
+// F2977
 journey("review: while he answers, the radio never sits on how sure he is, at any window width", async (page) => {
   const size = page.viewportSize()!;
   try {

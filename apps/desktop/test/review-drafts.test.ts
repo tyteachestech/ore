@@ -22,7 +22,7 @@ const windows = () => {
 };
 const card = { id: "a", variant: undefined, question: "Why does spacing work?" };
 
-// F-new-rated-newer-draft
+// F2976
 test("rating an exercise clears its own answer, never a newer one typed in the other window", () => {
   const [review, quiz] = windows();
   review.open(card);

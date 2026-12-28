@@ -89,7 +89,7 @@ test("a manual reveal cancels the outstanding check and an ungraded answer stays
   expect((await checks.fact({ ...fact, show: true }))?.retry).toBe(false);
 });
 
-// F-new-show-answer-waits
+// F2975
 test("Show answer never waits for the grader: not on new words, and not while the last check is out", async () => {
   const states: boolean[] = [];
   const checks = reviewChecks((v) => states.push(v));
