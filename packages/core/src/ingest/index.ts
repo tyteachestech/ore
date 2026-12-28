@@ -1543,9 +1543,9 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
     if (current.meta.video && !draft.video && existsSync(join(item.dir, "transcript.vtt")))
       throw new Error("Couldn’t bring back the page with its video transcript. The source was left as it was. Try again later.");
     const source = draft.source;
-    const incoming = draft.video ? draft.transcript : source?.ext === "vtt" && "data" in source && typeof source.data === "string" ? source.data : undefined;
+    const incoming = draft.video ? draft.transcript : source?.ext === "vtt" && "data" in source ? (typeof source.data === "string" ? source.data : decodeText(new Uint8Array(source.data))) : undefined;
     if (incoming && cutsOffCaptions(savedVideoCaptions(current), incoming))
-      throw new Error("The transcript stops before the end of the saved copy. The source was left as it was. Try again later.");
+      throw new Error("The transcript lacks part of the saved copy. The source was left as it was. Try again later.");
     pruneStashes(lib);
     if (step) {
       const dir = join(stashes(lib, item.meta.id), step);

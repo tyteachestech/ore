@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { addHighlight, anchorAnnotations } from "../src/annotations.ts";
 import { addCourse, type CoursePlan } from "../src/ingest/course.ts";
 import { addSource, embeddedVideo, reimportSource, transcriptOf } from "../src/ingest/index.ts";
-import { readCaptions } from "../src/ingest/youtube.ts";
+import { cutsOffCaptions, readCaptions } from "../src/ingest/youtube.ts";
 import { createItem, findItem, setItemArchived } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -52,6 +52,8 @@ describe("a page's video", () => {
     expect(embeddedVideo(article(TEXT + embed("abcdefghijk") + embed("zyxwvutsrqp")))).toBeUndefined();
     expect(embeddedVideo(article(TEXT + `<iframe src="https://player.vimeo.com/video/1"></iframe>`))).toBeUndefined();
     expect(embeddedVideo(article(TEXT))).toBeUndefined();
+    expect(embeddedVideo(article(`${TEXT}<!-- ${embed("zyxwvutsrqp")} -->${embed("abcdefghijk")}`))).toBe("https://www.youtube.com/watch?v=abcdefghijk");
+    expect(embeddedVideo(article(`${TEXT}<script>const open = "<!--";</script>${embed("abcdefghijk")}<!-- foot -->`))).toBe("https://www.youtube.com/watch?v=abcdefghijk");
     const ld = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
     const video = { "@type": "VideoObject", embedUrl: "https://www.youtube.com/embed/abcdefghijk" };
     expect(embeddedVideo(ld({ "@graph": [null, video] }))).toBe("https://www.youtube.com/watch?v=abcdefghijk");
@@ -96,6 +98,76 @@ describe("adding a page with a video", () => {
     // A real edit may be shorter without being a cut-off start of the previous transcript.
     serve({}, VTT.replace("Welcome to the platform tour.", "A new tour."));
     expect((await reimportSource(lib, item.meta.id)).item.body).toContain("A new tour.");
+  });
+
+  // Codex's fourth round on the month 4 fixes: each of these replaced a whole transcript, and took his highlight.
+  test("a copy with words missing never replaces the transcript he has, whatever else changed", async () => {
+    const cue = (i: number, t: string) => `00:00:0${i}.000 --> 00:00:0${i + 1}.000\n${t}`;
+    const talk = (...said: string[]) => ["WEBVTT", ...said.map((t, i) => cue(i, t))].join("\n\n");
+    const whole = talk("Welcome to the tour.", "The answer is in the middle.", "The end of the talk.");
+    const cuts = [talk("welcome to the tour", "The answer is in the middle."), talk("Welcome to the tour.", " ", "The end of the talk."), talk("Welcome to the tour.", "&#160;", "The end of the talk.")];
+    const file = "https://example.com/talk.vtt";
+    for (const url of ["https://www.youtube.com/watch?v=abcdefghijk", file]) {
+      const lib = await tempLibrary();
+      const send = (vtt: string) => (url === file ? serve({ [file]: vtt }) : serve({}, vtt));
+      send(whole);
+      const item = await addSource(lib, url);
+      for (const cut of cuts) {
+        send(cut);
+        await expect(reimportSource(lib, item.meta.id)).rejects.toThrow(/transcript/);
+        expect(findItem(lib, item.meta.id).body).toBe(item.body);
+      }
+      // The same words in new clothes are no loss.
+      send(talk("welcome to the tour", "The answer is in the MIDDLE", "The end of the talk!"));
+      expect((await reimportSource(lib, item.meta.id)).item.body).toContain("MIDDLE");
+    }
+  });
+
+  test("a tidied copy comes in, and another track only with every word of the one he has", () => {
+    const talk = (...said: string[]) => ["WEBVTT", ...said.map((t, i) => `00:00:0${i}.000 --> 00:00:0${i + 1}.000\n${t}`)].join("\n\n");
+    const um = talk("So um welcome to the tour.", "We we begin now.");
+    expect(cutsOffCaptions(um, talk("So welcome to the tour.", "We begin now."))).toBe(false);
+    // Captions that rolled, and no longer do.
+    expect(cutsOffCaptions(talk("hello everyone", "hello everyone\nwelcome to the tour", "welcome to the tour\nthe end"), talk("Hello everyone.", "Welcome to the tour.", "The end."))).toBe(false);
+    // YouTube's own hearing of half the talk, or a language close to his.
+    expect(readCaptions(talk("So hmm welcome to the tour."), [], um, true)).toBeUndefined();
+    expect(readCaptions(talk("a casa de la mar", "e o barco"), [], talk("la casa de la mar", "y el barco"), true)).toBeUndefined();
+    expect(readCaptions(talk("So, um, welcome to the tour.", "We, we begin now."), [], um, true)).toContain("We, we begin now.");
+  });
+
+  test("a page's captions in another language never replace the ones he has", async () => {
+    const page = "https://ocw.mit.edu/courses/tour/";
+    const track = (lang: string) => `<track kind="captions" src="/${lang}.vtt" srclang="${lang}">`;
+    const html = article(`${TEXT}<video data-setup='{"sources": [{"src": "https://www.youtube.com/embed/abcdefghijk"}]}'>${track("en")}${track("es")}</video>${embed("abcdefghijk")}`);
+    const es = VTT.replace("Welcome to the platform tour.", "Bienvenidos a la visita.").replace("Today we call the API.", "Hoy llamamos a la API.");
+    const lib = await tempLibrary();
+    serve({ [page]: html, "https://ocw.mit.edu/en.vtt": VTT, "https://ocw.mit.edu/es.vtt": es }, "WEBVTT\n");
+    const item = await addSource(lib, page);
+    expect(item.body).toContain("Today we call the API.");
+    serve({ [page]: html, "https://ocw.mit.edu/es.vtt": es }, "WEBVTT\n");
+    await expect(reimportSource(lib, item.meta.id)).rejects.toThrow(/transcript/);
+    expect(findItem(lib, item.meta.id).body).toBe(item.body);
+    // With no copy to lose, it is better than none.
+    expect((await addSource(await tempLibrary(), page)).body).toContain("Hoy llamamos");
+  });
+
+  test("a video whose first captions are empty or hold nothing to see gets the next ones", async () => {
+    const good = "https://captions.test/auto.vtt";
+    const bin = mkdtempSync(join(tmpdir(), "ore-ytdlp-"));
+    writeFileSync(join(bin, "yt-dlp"), `#!/bin/sh\ncat <<'JSON'\n${JSON.stringify({ title: "Tour", webpage_url: "https://www.youtube.com/watch?v=abcdefghijk", language: "en", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] }, automatic_captions: { "en-orig": [{ ext: "vtt", url: good }] } })}\nJSON\n`);
+    chmodSync(join(bin, "yt-dlp"), 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      for (const nothing of ["WEBVTT\n", "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n&#160;\n", "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n\u200b\n"]) {
+        serve({ [good]: VTT }, nothing);
+        expect((await addSource(await tempLibrary(), "https://www.youtube.com/watch?v=abcdefghijk")).body).toContain("Today we call the API.");
+        serve({ [good]: nothing }, nothing);
+        await expect(addSource(await tempLibrary(), "https://www.youtube.com/watch?v=abcdefghijk")).rejects.toThrow(/transcript is empty/);
+      }
+    } finally {
+      process.env.PATH = path;
+    }
   });
 
   test("a video with one caption that can't be read comes in; read again, that track never replaces the copy he has", async () => {

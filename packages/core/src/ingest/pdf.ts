@@ -938,11 +938,11 @@ function footnotes(paras: Para[][]): (text: string, page: number) => string {
 }
 
 /** The size most of the text is set in, each full page counting once: a guide's five pages of small references outweighed
- *  its text. Only whole lines count, where they hold most of the text: a review's twelve pages of tables did too (month 4,
- *  MDPI). Not where they are a title and headings alone, over text in three narrow columns. */
+ *  its text. Only whole lines count, three or more together, where they hold most of the text: a review's twelve pages of
+ *  tables did too (month 4, MDPI). One or two alone are a heading, over text in narrow columns. */
 function bodySize(pages: Item[][], least = 30): number {
   const share = new Map<number, number>();
-  let letters = 0, every = 0, whole = 0;
+  let every = 0, whole = 0;
   for (const page of pages) {
     const runs: { n: number; last: Item }[] = [];
     for (const i of page.filter((i) => i.size && i.str.trim())) {
@@ -955,14 +955,19 @@ function bodySize(pages: Item[][], least = 30): number {
     // A table's cells, three or more on a line, say nothing of how long the text's lines are.
     const row = new Map<number, number>();
     for (const { last } of runs) row.set(Math.round(last.y), (row.get(Math.round(last.y)) ?? 0) + 1);
-    letters += all;
     every += runs.reduce((n, r) => (r.n < least && row.get(Math.round(r.last.y))! >= 3 ? n : n + r.n), 0);
-    for (const { n, last } of runs.filter((r) => r.n >= least)) {
+    const blocks: (typeof runs)[] = [];
+    for (const r of runs.filter((r) => r.n >= least)) {
+      const above = blocks.at(-1)?.at(-1)?.last;
+      if (above?.size === r.last.size && Math.abs(above.y - r.last.y) < 3 * above.size) blocks.at(-1)!.push(r);
+      else blocks.push([r]);
+    }
+    for (const { n, last } of blocks.filter((b) => !least || b.length > 2).flat()) {
       whole += n;
       share.set(last.size, (share.get(last.size) ?? 0) + n / Math.max(all, 1000));
     }
   }
-  return least && (whole * 2 < every || whole * 8 < letters || !whole) ? bodySize(pages, 0) : ([...share].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
+  return least && (!whole || whole * 2 < every) ? bodySize(pages, 0) : ([...share].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
 }
 
 /** A chapter opener's label above its name ("CHAPTER 1" over "INTRODUCTION"). */

@@ -1250,18 +1250,27 @@ test("Review this source on a finished source with no exercises offers to draft 
   for (let i = 0; i < 6; i++) await tick();
   expect(t.said.at(-1)).toBe("Exercises for “DNS” drafted.");
   stop();
-  // None, as ones he has already ask its questions: nothing failed, and there is nothing to draft.
-  const v = await open({ begin: false, queue: [], shown: { title: "DNS", status: "done", all_asked: true } });
-  v.s.source = "K";
-  v.s.begin();
-  for (let i = 0; i < 6; i++) await tick();
-  expect(v.said).toEqual(["“DNS” needs no new exercises: ones you have already ask its questions."]);
   // Not finished yet: the advice, as before.
   const u = await open({ begin: false, queue: [], shown: { title: "DNS", status: "toread" } });
   u.s.source = "K";
   u.s.begin();
   for (let i = 0; i < 6; i++) await tick();
   expect(u.said).toEqual(["This source has no exercises yet. Mark Key points in it and Finish it: they start the next day."]);
+});
+
+test("a finished source whose questions his exercises already ask says so, on the Mac and the iPhone", async () => {
+  // Nothing failed, and there is nothing to draft. The iPhone promised exercises after a Finish he had done.
+  const v = await open({ begin: false, queue: [], shown: { title: "DNS", status: "done", all_asked: true } });
+  v.s.source = "K";
+  v.s.begin();
+  for (let i = 0; i < 6; i++) await tick();
+  expect(v.said).toEqual(["“DNS” needs no new exercises: ones you have already ask its questions."]);
+  // The iPhone's build is another program: the same test there.
+  if (process.env.VITE_PHONE === "1") return;
+  const p = Bun.spawn([process.execPath, "test", import.meta.path, "-t", "on the Mac and the iPhone"], { env: { ...process.env, VITE_PHONE: "1" }, stdout: "ignore", stderr: "pipe" });
+  const said = await new Response(p.stderr).text();
+  expect(await p.exited, said).toBe(0);
+  expect(said).toContain("1 pass");
 });
 
 // Found by the test below (2026-12-04), its shortest failing order: held presses go to the history one after the

@@ -2802,6 +2802,11 @@ describe("import coverage: files", () => {
     expect(narrow.body.match(/^#+ What the keeper/gm)).toHaveLength(5);
     const three = await pdfToDoc(drawn(Array.from({ length: 5 }, (_, n): Drawn[] => [[14, `What the keeper of the harbour saw on night ${n + 1}`, { down: 40 }], ...Array.from({ length: 90 }, (_, i): Drawn => [10, "and the boats went out,", { x: 72 + (i % 3) * 160, down: i % 3 ? 0 : 12 }])])));
     expect(three.body.match(/^#+ What the keeper/gm)).toHaveLength(5);
+    // Four short sections to a page: the headings hold a good share of its letters, and are still no text.
+    const sections = await pdfToDoc(drawn(Array.from({ length: 5 }, (_, n) => [1, 2, 3, 4].flatMap((k): Drawn[] => [[14, `What the keeper of the harbour saw on night ${n * 4 + k}`, { down: 40 }], ...Array.from({ length: 12 }, (_, i): Drawn => [10, "and the boats went out,", { x: 72 + (i % 3) * 160, down: i % 3 ? 0 : i ? 12 : 24 }])]))));
+    expect(sections.body.match(/^#+ What the keeper/gm)).toHaveLength(20);
+    const twoLines = await pdfToDoc(drawn(Array.from({ length: 5 }, (_, n): Drawn[] => [[14, `What the keeper of the harbour saw ${["at night", "by day", "in May", "from afar", "last"][n]}`, { down: 40 }], [14, `when the boats of ${["Lisbon", "Porto", "Faro", "Aveiro", "Tavira"][n]} went out to sea`, { down: 16 }], ...Array.from({ length: 90 }, (_, i): Drawn => [10, "and the boats went out,", { x: 72 + (i % 3) * 160, down: i % 3 ? 0 : i ? 12 : 24 }])])));
+    expect(twoLines.body.match(/^#+ What the keeper/gm)).toHaveLength(5);
   });
 
   // The same rehearsal: NICE's guideline had its copyright line and "Page 6 of 23" inside a recommendation on all 23 pages,

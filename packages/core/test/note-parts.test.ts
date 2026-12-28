@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { appendNoteText } from "../src/notes.ts";
 import { noteParts, partHeads, proseLines } from "../src/note-parts.ts";
 
 // F2183: a `# comment` in a code block was counted as a heading, so Contents' picks landed one heading off.
@@ -78,6 +79,12 @@ test("a paragraph is its sentences, each a line he can have left out", () => {
 
 test("a comment with several sentences stays out of the lines to recall", () => {
   expect(noteParts("## My topic\n\n<!-- First thought. Second thought. -->\n\nAn idea.")[0]!.lines).toEqual(["An idea."]);
+  // Over several lines too: a heading inside is no part, and a recall still lands under the part it was for.
+  const note = "## My topic\n\n<!-- First thought.\nSecond thought.\n\n## Hidden\n-->\n\nAn idea.\n\n- <!-- Not this. -->\n\n## Next\n\nMore.";
+  expect(noteParts(note).map((p) => [p.heading, p.lines])).toEqual([["My topic", ["An idea."]], ["Next", ["More."]]]);
+  expect(appendNoteText(note, "Recalled.", "Next", undefined, 1)).toBe(`${note}\n\nRecalled.`);
+  // A comment's marks in code are code.
+  expect(noteParts("## Web\n\n```\n<!--\n```\n\nOne.\n\n## Arrows\n\nA --> B.").map((p) => p.heading)).toEqual(["Web", "Arrows"]);
 });
 
 test("a paragraph without spaces between Japanese sentences has one idea per sentence", () => {

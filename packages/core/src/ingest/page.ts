@@ -20,7 +20,7 @@ export function embeddedVideo(html: string): string | undefined {
     const id = youtubeId(url);
     if (id) ids.add(id);
   }
-  for (const m of html.matchAll(/<iframe\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
+  for (const m of html.replace(/<!--[\s\S]*?-->|<script\b[\s\S]*?<\/script>/gi, (m) => (m.startsWith("<!--") ? "" : m)).matchAll(/<iframe\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
     if (m[1]!.includes("/embed/")) add(m[1]!);
   }
   // Some players mount only after a click. Their page still declares the video before JavaScript runs.
@@ -44,7 +44,7 @@ export async function pageTracks(html: string, page: string, video: string): Pro
 async function pageCaptions(tracks: string[], video: string, savedCaptions?: string): Promise<YoutubeDoc | undefined> {
   for (const at of tracks) {
     const vtt = await fetch(at).then((r) => (r.ok ? r.text() : "")).catch(() => "");
-    const body = /^\uFEFF?WEBVTT/.test(vtt) ? readCaptions(vtt, [], savedCaptions) : undefined;
+    const body = /^\uFEFF?WEBVTT/.test(vtt) ? readCaptions(vtt, [], savedCaptions, true) : undefined;
     if (body) return { title: "", url: video, vtt, body };
   }
   return undefined;
