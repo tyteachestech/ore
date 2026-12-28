@@ -41,6 +41,7 @@ import { chapterLines } from "../src/ai/recall.ts";
 import { srtToVtt, videoError, vttToBody } from "../src/ingest/youtube.ts";
 import { strFromU8, strToU8, unzlibSync, unzipSync, zipSync } from "fflate";
 import { epubToDoc } from "../src/ingest/epub.ts";
+import { saveImages } from "../src/ingest/assets.ts";
 import { liveLinks } from "../src/ingest/markdown.ts";
 import { lineFor } from "../src/text-map.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -4436,6 +4437,13 @@ describe("import coverage: what the reader shows", () => {
     const url = "https://example.com/grid";
     const page = `<html><head><title>Grid</title></head><body><article><h1>Grid</h1><p>${text}</p>
       <table><thead><tr><th>Method</th><th>Effect</th></tr></thead><tbody>
+  test("a picture written into the page as image/jpg, which is no type's name, is saved like any other", async () => {
+    // The Census Bureau's monthly releases: the chart stayed as 187,000 characters of text over an empty gap.
+    const { body, assets } = await saveImages(`![Permits](data:image/jpg;base64,${Buffer.alloc(300, 7).toString("base64")})`);
+    expect(assets.map((a) => a.data.length)).toEqual([300]);
+    expect(body).toBe(`![Permits](assets/${assets[0]!.name})`);
+  });
+
       <tr><td><table><tr><td>Spacing</td><td>(days)</td></tr></table></td><td>0.46</td></tr>
       <tr><td>Retrieval</td><td>0.61</td></tr></tbody></table><p>${text}</p></article></body></html>`;
     serve({ [url]: { body: page, type: HTML } });
