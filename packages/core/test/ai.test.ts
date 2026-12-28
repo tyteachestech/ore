@@ -1125,16 +1125,16 @@ describe("AI adapter", () => {
     expect(lookedAt()).not.toContain("with a metaphor"); // his own words: the second look has only the source to judge them by
   });
 
-  test("enrich rejects from_notes drafts when no notes were sent, and a third draft per highlight", async () => {
+  test("from_notes drafts with no notes sent are asked again, and a third draft per highlight is never saved", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });
     const hl = addHighlight(findItem(lib, item.meta.id), { exact: "Agents direct their own tool use.", intent: "card" });
     fakeClaude([enrichOut(["Q1?", "Q2?"], [noteDraft("x")]), enrichOut(["Q1?", "Q2?"], [draft(hl.id), draft(hl.id), draft(hl.id)])]);
-    await expect(enrichItem(lib, item.meta.id)).rejects.toThrow(/at most two drafts per highlight/);
+    await enrichItem(lib, item.meta.id);
     const second = JSON.parse(readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n")[1]!) as string[];
     expect(second[1]).toContain("from_notes drafts are only allowed when `notes` is given");
     expect(inputOf(0)).toContain('"notes": null');
-    expect(listCards(lib)).toEqual([]);
+    expect(listCards(lib)).toHaveLength(2);
   });
 
   test("a draft with a blank question or a key point over two lines is asked again, never saved unreadable (F598)", async () => {
@@ -1388,7 +1388,7 @@ describe("AI adapter", () => {
 
   // A mistyped id in `also` (eval:questions saw a whole enrich fail on one, twice) is dropped, not a failed run:
   // the key point it should have named is still checked for a draft.
-  test("an unknown highlight id in also is dropped; an unknown annotation is still rejected", async () => {
+  test("an unknown highlight id in also is dropped; an unknown annotation is never saved", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });
     const id = item.meta.id;
@@ -1413,11 +1413,49 @@ describe("AI adapter", () => {
     expect([calls(), r.prequestions.length, listCards(lib).map((c) => c.meta.annotation)]).toEqual([1, 2, [key.id]]);
   });
 
-  test("enrich rejects prequestion drafts before the item is done", async () => {
+  // The question eval on the Mac: two of six sources got no questions, each for one bad draft in both answers.
+  test("one bad draft in both answers costs a source only that draft, and what it was for is drafted by a later run", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Agents direct their own tool use. Workflows follow fixed paths. Tools have names." });
+    const id = item.meta.id;
+    const [good, bad, bare] = ["Agents direct their own tool use.", "Workflows follow fixed paths.", "Tools have names."].map((exact) => addHighlight(findItem(lib, id), { exact, intent: "card" }).id) as [string, string, string];
+    await setNotes(lib, id, "Agents are drivers.");
+    const broken = enrichOut(["Why do agents differ?", "When is a workflow better?"], [draft(good), draft("01NOPE"), { ...draft(bad), question: " " }, { ...noteDraft("Why drivers?"), rubric: ["One\ntwo", "Three"] }]);
+    fakeClaude([broken, broken]);
+    const r = await enrichItem(lib, id);
+    expect([calls(), r.prequestions.length, listCards(lib).map((c) => c.meta.annotation)]).toEqual([2, 2, [good]]);
+    expect(inputOf(1)).toContain("drafts reference unknown highlight ids: 01NOPE");
+    const left = findItem(lib, id);
+    expect([pendingHighlights(left, listCards(lib)).map((a) => a.id), left.meta.notes_drafted]).toEqual([[bad, bare], undefined]);
+    // A later run is sent only those, and one that saves nothing fails with its reason.
+    const none = enrichOut([], [draft("01NOPE")]);
+    fakeClaude([none, none]);
+    await expect(enrichItem(lib, id)).rejects.toThrow(/unknown highlight ids: 01NOPE/);
+    expect(inputOf(2)).not.toContain(good);
+    fakeClaude([enrichOut([], [draft(bad), draft(bare), noteDraft("Why drivers?")])]);
+    await enrichItem(lib, id);
+    expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false);
+  });
+
+  test("a prequestion or plain highlight whose draft was left out of a finish is neither skipped nor planned", async () => {
+    const lib = await tempLibrary();
+    const body = `# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.\n\n${"More on tools. ".repeat(60)}`;
+    const id = (await createItem(lib, { type: "article", title: "Agents", body })).meta.id;
+    await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: "2026-10-25T00:00:00Z", status: "done", reached: body.indexOf("More"), prequestions: [{ q: "Why agents?" }, { q: "Why workflows?" }] }));
+    const [kept, lost] = ["Agents direct their own tool use.", "Workflows follow fixed paths."].map((exact) => addHighlight(findItem(lib, id), { exact, intent: "keep" }).id) as [string, string];
+    const broken = enrichOut([], [preqDraft(1, "Why agents, in AI?"), { ...preqDraft(2, "Why workflows, in AI?"), kind: "card" }, draft(kept), { ...draft(lost), question: " " }]);
+    fakeClaude([broken, broken]);
+    await enrichItem(lib, id);
+    const now = findItem(lib, id);
+    expect([now.meta.planned, pendingPrequestions(now, listCards(lib)).map((p) => p.n)]).toEqual([[kept], [2]]);
+  });
+
+  test("a prequestion's draft before the item is done is never saved, and the prequestions are", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });
     fakeClaude([enrichOut(["Q1?", "Q2?"], [preqDraft(1, "x")]), enrichOut(["Q1?", "Q2?"], [preqDraft(1, "x")])]);
-    await expect(enrichItem(lib, item.meta.id)).rejects.toThrow(/exactly one prompt per number in prequestions_to_draft \(none\); got 1/);
+    expect((await enrichItem(lib, item.meta.id)).prequestions).toEqual(["Q1?", "Q2?"]);
+    expect(inputOf(1)).toContain("exactly one prompt per number in prequestions_to_draft (none); got 1");
     expect(inputOf(0)).toContain('"prequestions_to_draft": []');
     expect(listCards(lib)).toEqual([]);
   });
