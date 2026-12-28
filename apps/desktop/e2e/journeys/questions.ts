@@ -585,7 +585,7 @@ journey("adding a research result again can be undone and retried from the quest
   }
 });
 
-journey("skill page: an answer goes into the note under its part, one ⌘Z takes back both, and Not yet on a try goes back to the note (D-new-skill-page-note-first)", async (page) => {
+journey("skill page: an answer goes into the note under its part, one ⌘Z takes back both, and Not yet on a try goes back to the note (D472)", async (page) => {
   const k = (await ore("skills", "add", "Sharpening")) as { id: string };
   const note = async () => ((await ore("notes", `--skill=${k.id}`)) as { text: string }).text;
   try {

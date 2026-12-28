@@ -54,7 +54,7 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await page.reload();
   await openTry();
   await round.waitFor();
-  // Over the note it is the one he is on, with what happened the last time (D-new-skill-page-note-first).
+  // Over the note it is the one he is on, with what happened the last time (D472).
   await skillTab(page, "Note");
   const now = page.locator(".desk-cell[data-kind=try]").filter({ hasText: PLAN });
   await now.filter({ hasText: "Last time: Caught two gaps before recording" }).click();
