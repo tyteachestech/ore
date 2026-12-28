@@ -4,6 +4,7 @@ import { AskIcon, Plus, TryIcon } from "../icons";
 import type { Item, Question, Try } from "../ore";
 import { TryLine } from "../Forge";
 import { questionText } from "../Questions";
+import { TryMark } from "./UseLine";
 import { howFar, Picture } from "./sources";
 
 /** The one to read on: the source he is in, latest first, else the top of his list. */
@@ -47,7 +48,7 @@ export function Strip({ toread, tries, questions, onRead, onAdd, onTry, onTries,
         </span>
       </button>
       <button className="desk-cell" data-kind="try" onClick={() => (now ? onTry(now.id) : onTries())}>
-        <TryIcon size={16} aria-hidden="true" />
+        {now ? <TryMark t={now} size={15} /> : <TryIcon size={16} aria-hidden="true" />}
         <span className="words">
           <span className="t">{now ? <TryLine t={now} /> : tries?.length ? "Pick what to try next" : "Plan something to try"}</span>
           {now && <span className="s">{last ? `Last time: ${last}` : now.when}</span>}

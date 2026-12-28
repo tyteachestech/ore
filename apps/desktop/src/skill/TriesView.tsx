@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { AddTry, PlanField, TechniqueStatus, TryLine, usesOf, type Sub, type Tries } from "../Forge";
 import { Grow } from "../Grow";
 import { Hint } from "../Hint";
-import { ArrowRight, Check, Plus, TryIcon } from "../icons";
+import { ArrowRight, Plus } from "../icons";
 import { keepKeysIn } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import type { Skill, Try } from "../ore";
@@ -13,6 +13,7 @@ import { passageText } from "../text";
 import { kept } from "../util";
 import { day } from "./drawn";
 import { SourceLine, useSources } from "./sources";
+import { TryMark } from "./UseLine";
 
 const STEPS = ["Idea", "Planned", "Used", "Used again", "Yours"] as const;
 /** How far it has come, as one of the steps. */
@@ -23,7 +24,7 @@ const whole = (s: string, word: string) => (s ? `${word} ${s}` : "");
 /** What he was writing about a use, by try, kept through a closed page. */
 const drafts = kept<{ said: string; next?: string }>("ore.skill-try-drafts", 30 * 24 * 3600_000);
 
-export function TriesView({ skill, tries, sub, onSub, onPassage }: { skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void }) {
+export function TriesView({ skill, tries, sub, onSub, onPassage, onNotYet }: { skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void }) {
   const [adding, setAdding] = useState(false);
   const all = tries.ts ?? [];
   const id = typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : null;
@@ -47,21 +48,21 @@ export function TriesView({ skill, tries, sub, onSub, onPassage }: { skill: Skil
             <h3>{name}</h3>
             {list.map((x) => (
               <button key={x.id} className="desk-row" data-kind="try" aria-current={x.id === t?.id ? "true" : undefined} onClick={() => onSub(`try:${x.id}`)}>
-                {x.status === "done" ? <Check size={15} aria-hidden="true" /> : <TryIcon size={15} aria-hidden="true" />}
+                <TryMark t={x} />
                 <span><span className="t"><TryLine t={x} /></span>{x.when && x.status !== "done" && <span className="s">{x.when}</span>}</span>
               </button>
             ))}
           </section>
         ))}
       </nav>
-      {t ? <One key={t.id} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} /> : tries.ts && !adding && (
+      {t ? <One key={t.id} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} /> : tries.ts && !adding && (
         <div className="desk-none"><p>What will you do differently next time?</p><button className="pill-btn" onClick={() => setAdding(true)}>Plan a try</button></div>
       )}
     </div>
   );
 }
 
-function One({ skill, t, tries, onSub, onPassage }: { skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void }) {
+function One({ skill, t, tries, onSub, onPassage, onNotYet }: { onNotYet: () => void; skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void }) {
   const mine = t.status === "done";
   const step = stepOf(t);
   const [rehearsing, setRehearsing] = useState(false);
@@ -136,6 +137,7 @@ function One({ skill, t, tries, onSub, onPassage }: { skill: Skill; t: Try; trie
           <div className="desk-acts">
             <button className="btn ghost" onClick={() => setRehearsing(true)}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>
             <span className="fold-fill" />
+            {!said.trim() && <button className="settings-btn" onClick={onNotYet}>Not yet</button>}
             {usesOf(t) >= 2 && <Hint text="You do this now without planning it" side="top"><button className="settings-btn" disabled={busy} onClick={() => void save(true)}>It’s mine</button></Hint>}
             <button className="pill-btn small" disabled={busy || !said.trim()} onClick={() => void save(false)}>Save <kbd>↵</kbd></button>
           </div>

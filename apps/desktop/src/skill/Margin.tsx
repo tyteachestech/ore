@@ -1,12 +1,13 @@
 // What hangs beside the note: each part's own evidence, level with the line it belongs to. The source a line came
 // from, the question still open about it, the try that uses it. Laid over the page, never in the note's Markdown.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AskIcon, TryIcon } from "../icons";
+import { AskIcon } from "../icons";
 import type { Question, Try } from "../ore";
 import { planOf, usesOf } from "../Forge";
 import { questionText } from "../Questions";
 import type { NotePart } from "../../../../packages/core/src/note-parts";
 import { SourceLine, useSources } from "./sources";
+import { TryMark } from "./UseLine";
 
 /** A heading's words as drawn: its Markdown marks and link targets off. */
 export const plain = (t: string) => t.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\s+/g, " ").trim();
@@ -92,7 +93,7 @@ export function Margin({ host, parts, text, tries, questions, onSource, onTry, o
           key: `t${t.id}`, part: i,
           body: (
             <button className="desk-hang" data-kind="try" onClick={() => onTry(t.id)}>
-              <TryIcon size={15} aria-hidden="true" />
+              <TryMark t={t} />
               <span>
                 <span className="t">{planOf(t)}</span>
                 <span className="s">{t.status === "done" ? "Yours" : t.active ? last ? `Last time: ${last}` : "Trying now" : usesOf(t) ? `Used · ${t.when}` : t.when}</span>

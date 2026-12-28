@@ -35,7 +35,9 @@ type MyNotes = {
   flush: () => Promise<boolean>;
   /** `ore notes --append` under `heading` (`at`: the note's part of that place, from 0, D441); resolves
    *  false when it failed (already reported). */
-  append: (text: string, heading: string, at?: number) => Promise<boolean>;
+  append: (text: string, heading: string, at?: number, /** Part of a larger change, whose own step takes it back (`strike`). */ stepless?: boolean) => Promise<boolean>;
+  /** Takes one whole line back out, if it still stands as it was written; nothing if he has changed it since. */
+  strike: (line: string) => Promise<void>;
   /** Picks an image and copies it into images/ beside the note; its relative path, or null. */
   attach: (from?: string | { ext: string; data: string }) => Promise<string | null>;
   /** Reads the open editor's text now; NoteEditor sets it. */
@@ -210,7 +212,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   );
 
   const append = useCallback(
-    async (t: string, heading: string, at?: number) => {
+    async (t: string, heading: string, at?: number, stepless = false) => {
       // An append returns the file's text; over a draft that isn't on disk it would replace his words.
       if (!(await flush())) return false;
       const mine = saved.current;
@@ -226,7 +228,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
           return r.text;
         };
         // Only when the text it was added to is known is it a step: an undo from a guess would take more than it added.
-        if (before === undefined) return (await add(), true);
+        if (before === undefined || stepless) return (await add(), true);
         // His typing before it is a step of its own, under this one: so it goes on first, and stays (it is saved)
         // if the append then fails.
         checkpoint(key, before);
@@ -244,6 +246,18 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     },
     [apply, checkpoint, flush, key, notify, queue],
   );
+
+  const strike = useCallback(async (line: string) => {
+    if (!(await flush())) return;
+    const before = (await queue(() => ore<Notes>("notes", ...key.split(" ")))).text;
+    const lines = before.split("\n");
+    const i = lines.lastIndexOf(line);
+    if (i < 0) return;
+    const after = lines.toSpliced(i, 1).join("\n");
+    await put(key, after, before)();
+    if (owner.current === key) apply(after);
+    else opened.current.set(key, after);
+  }, [apply, flush, key, queue]);
 
   /** Copies an image beside the note: a file's path, a pasted one's bytes (base64), or one he picks. */
   const attach = useCallback(async (from?: string | { ext: string; data: string }) => {
@@ -311,8 +325,8 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   }, [key, tries, apply, flush, notify, queue]);
 
   return useMemo(
-    () => ({ text, dir, error, retry, version, edit, flush, append, attach, pull, close, args: key.split(" "), notify }),
-    [text, dir, error, retry, version, edit, flush, append, attach, close, key, notify],
+    () => ({ text, dir, error, retry, version, edit, flush, append, strike, attach, pull, close, args: key.split(" "), notify }),
+    [text, dir, error, retry, version, edit, flush, append, strike, attach, close, key, notify],
   );
 }
 

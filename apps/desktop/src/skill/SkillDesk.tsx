@@ -32,6 +32,7 @@ import { QuestionsView } from "./QuestionsView";
 import { cameWords, RecallMenu, useRecalls } from "./RecallMenu";
 import { Strip } from "./Strip";
 import { TriesView } from "./TriesView";
+import { UseLine } from "./UseLine";
 import "./skill.css";
 
 const DiagramFocus = lazy(() => import("./DiagramFocus"));
@@ -379,6 +380,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
             <div className="desk-goal" onMouseDown={(e) => e.stopPropagation()}>
               <Goal skill={skill} lastTry={lastGoalTry(parts)} onChanged={onSkillChanged} notify={notify} tools={null} />
               {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
+              <UseLine tries={tries.ts} onTry={openTry} />
             </div>
             <div onMouseDown={(e) => e.stopPropagation()}>
               <Strip
@@ -413,13 +415,13 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
               </div>
             ) : view === "questions" ? (
               <QuestionsView
-                skill={skill} qs={qs} edits={edits} parts={parts} cites={cites} noteText={text} append={notes.append} notify={notify}
+                skill={skill} qs={qs} edits={edits} parts={parts} cites={cites} noteText={text} append={notes.append} strike={notes.strike} notify={notify}
                 open={question} onOpen={setQuestion} asking={asking} onAsking={setAsking}
                 onSource={(id, at) => (at?.startsWith("q:") ? openAt(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id))}
                 onPart={toPart} onReview={onReview} onAdded={onAdded}
               />
             ) : (
-              <TriesView skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} />
+              <TriesView skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={toNote} />
             )}
           </div>
         )}

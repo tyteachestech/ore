@@ -28,7 +28,8 @@ type Common = {
   parts: NotePart[];
   cites: string[][];
   noteText: string;
-  append: (t: string, heading: string, at?: number) => Promise<boolean>;
+  append: (t: string, heading: string, at?: number, stepless?: boolean) => Promise<boolean>;
+  strike: (line: string) => Promise<void>;
   onSource: (id: string, at?: string) => void;
   onPart: (i: number, words?: string) => void;
   onReview: (item: string) => void;
@@ -72,7 +73,7 @@ export function QuestionsView({ open, onOpen, asking, onAsking, ...c }: Common &
   );
 }
 
-function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; /** It stays open as it moves to Answered. */ onStay: () => void }) {
+function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, strike, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; /** It stays open as it moves to Answered. */ onStay: () => void }) {
   const keys = useKeymap();
   const done = q.status === "done";
   const credited = new Set(q.answers.map((a) => a.item));
@@ -112,9 +113,16 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, onSo
       qs.writing(write);
       const saved = await write;
       setText("");
-      announce(q, { question: saved, added: saved.answers?.at(-1)?.ts, again: args }, how, notify, qs.reload);
+      // Its line in the note is part of the answer: one Undo takes back both.
+      const put = finish && goes >= 0 ? { line: line(t), heading: parts[goes]!.heading, at: goes } : null;
+      const step: Notify = !put ? notify : (message, kind, undo, redo) => notify(
+        message, kind,
+        undo && (async () => (await undo(), await strike(put.line))),
+        redo && (async () => (await redo(), void (await append(put.line, put.heading, put.at, true)))),
+      );
+      announce(q, { question: saved, added: saved.answers?.at(-1)?.ts, again: args }, how, step, qs.reload);
       qs.reload();
-      if (finish) await toNote(t);
+      if (put) await append(put.line, put.heading, put.at, true);
     } catch (e) {
       notify(errorText(e), "error");
     }
