@@ -1962,13 +1962,15 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 @keyframes tool-forged { from { transform: scale(0.3) rotate(-40deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stone .struck, .stone .lit, .stone .spark, .skill-icon.glyph.tool.forged { animation: none; } }
 .skill-icon.glyph.tool { flex: none; width: 16px; height: 16px; -webkit-mask-size: 16px; mask-size: 16px; background: var(--apply-solid); }
-.try-did { grid-column: 2 / -1; display: flex; align-items: flex-start; gap: 8px; margin: 2px 8px 6px; }
-.try-did .field { flex: 1; height: auto; min-height: 34px; padding: 7px 10px; line-height: 1.45; }
-.try-did:has(> .try-last) { flex-wrap: wrap; } /* above the field, never beside it */
-.try-last { width: 100%; margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-read); overflow-wrap: anywhere; }
+.try-did { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 22px 0 0; }
+.try-did label > span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+.try-did .field { width: 100%; height: auto; min-height: 38px; padding: 7px 10px; line-height: 1.45; }
+.try-did label:first-of-type .field { min-height: 64px; }
+.try-did .try-mole { margin: 0; font-size: 14px; }
+.try-last { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-read); overflow-wrap: anywhere; }
 .try-last small { margin-right: 4px; font: 11px var(--label); color: var(--faint); } /* two lines: its placeholder's */
-.try-did-actions { display: flex; gap: 6px; padding-top: 4px; }
-.try-did-actions button[aria-disabled="true"] { opacity: 0.5; }
+.try-did-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.settings-btn[aria-disabled="true"] { opacity: 0.5; }
 .tools { display: inline-flex; margin-left: 2px; }
 /* The Forge and a try's page: one column of bands, each under a label. */
 .skill-page.sub { display: block; overflow-y: auto; }
@@ -1986,9 +1988,6 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .checkin-plan { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
 .checkin-plan .stone { flex: none; margin-top: 7px; }
 .checkin-when { margin: 6px 0 0; font: 12px var(--label); color: var(--faint); }
-.checkin .try-did { margin: 22px 0 0; flex-direction: column; align-items: stretch; }
-.checkin .try-did .field { min-height: 72px; }
-:is(.checkin, .phone) .try-did .field { flex: none; } /* over its buttons it is as tall as its words */
 /* The mole's line under a use (D324): him, small, and one or two sentences. */
 .try-mole { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 0 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .try-mole svg { flex: none; margin-top: -3px; }
@@ -2781,6 +2780,17 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Done stays in sight when the end screen runs longer than the window (three skill rows in a 1280×800 one): the
    foot holds to the window's foot and the rows scroll under it. The phone lays its own foot out below. */
 :where(:root:not(.phone)) .review-end .review-foot { position: sticky; bottom: -16px; z-index: 1; align-self: stretch; margin-top: 6px; padding: 12px 0 16px; background: var(--bg); }
+/* His plan said from memory, then the real one under what he said. */
+.end-plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 28px 0 0; }
+.end-plan :is(.field, dl) { scroll-margin-bottom: 96px; } /* clear of the foot's bar, which sticks in a short window */
+.end-plan-ask { display: flex; gap: 8px; margin: 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.end-plan-ask .stone { flex: none; margin-top: 2px; }
+.end-plan .field { width: 100%; height: auto; min-height: 38px; padding: 7px 10px; line-height: 1.45; }
+.end-plan .settings-btn { justify-self: start; }
+.end-plan dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; animation: card-in var(--t-3) var(--ease-out); }
+.end-plan dt { color: var(--muted); font-size: 13px; line-height: 22px; }
+.end-plan dd { margin: 0; color: var(--muted); }
+.end-plan dd[data-plan] { color: var(--text); }
 .review-try { display: flex; align-items: baseline; gap: 8px; max-width: 100%; margin: 18px 0 0; padding: 6px 12px 6px 10px; border-radius: 8px; color: color-mix(in srgb, var(--apply-solid) var(--word), var(--text)); font-size: 14px; line-height: 1.4; text-align: left; }
 /* The dig's line stays in sight too, over the foot. */
 :where(:root:not(.phone)) .review-end .review-dig { position: sticky; bottom: 54px; z-index: 1; align-self: stretch; justify-content: center; background: var(--bg); }
@@ -3874,10 +3884,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .phone-settings .apple-btn { height: 44px; border-radius: 8px; font-size: 19px; }
 .phone .phone-settings .cloud-error { padding: 0 14px 12px; font-size: 13px; }
 /* "How did it go?" on a try and at the check-in: its buttons are thumb-sized, under the field. */
-.phone .try-did { flex-direction: column; align-items: stretch; }
-.phone :is(.try-did, .forge-add) .settings-btn { height: 44px; padding: 0 16px; font-size: 15px; }
+.phone :is(.try-did, .end-plan, .forge-add) .settings-btn { height: 44px; padding: 0 16px; font-size: 15px; }
 /* The new try's fields are 44 pt taps too (Codex UX sweep 5). */
 .phone .forge-add .field { min-height: 44px; }
+.phone :is(.checkin, .part-recall, .review-end) :is(.try-did, .end-plan) .field { min-height: 44px; padding: 9px 12px; font-size: 17px; }
 .phone .checkin { margin-top: 2vh; }
 .phone .checkin-wait { font-size: calc(17px * var(--type, 1)); }
 .phone .checkin-wait .settings-btn { min-height: 44px; height: auto; padding: 0 16px; font-size: inherit; }
@@ -4791,7 +4801,9 @@ button.ten-seg:hover .lb { color: var(--text); }
 button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ten-strip ~ .part-recall .skill-bar { display: none; }
 .ten-try .part-ask { margin: 16px 0 8px; }
-.ten-try .try-did { margin-inline: 0; }
+.ten-try .try-did { margin-top: 0; }
+.ten-try .try-did .field { min-height: 38px; padding: 7px 10px; }
+.ten-try .try-did label:first-of-type .field { min-height: 64px; }
 /* The iPhone (D443): Recall beside each heading at a thumb's size; the recall, its recap and Ten
    minutes in a full sheet whose close is their way back, so their own Back and Stop go. */
 .phone .phone-skill-note { position: relative; }

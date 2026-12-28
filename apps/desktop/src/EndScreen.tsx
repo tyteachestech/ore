@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { AheadLine } from "./DayLine";
 import { endMood, endSays, endVoice, levelUps, recallLine, weeksAgo } from "./end-says";
 import { ExerciseText } from "./ExerciseText";
-import { Stone } from "./Forge";
+import { bare, planOf, Stone, usesOf } from "./Forge";
+import { Grow } from "./Grow";
 import { CUT_MS, Cutting } from "./Gem";
 import { Hint } from "./Hint";
 import { SkillIcon } from "./IconPicker";
@@ -10,11 +11,13 @@ import { waiting } from "./Home";
 import { Letters } from "./Letters";
 import { Mole } from "./Mole";
 import { MoleSays } from "./MoleSays";
-import type { ReviewProgress, Skill } from "./ore";
+import { keepKeysIn } from "./keys";
+import { PHONE, type ReviewProgress, type Skill, type Try } from "./ore";
 import type { End } from "./review-session";
 import { minutes, minutesText, Ring } from "./Ring";
 import { layer, sfx } from "./sfx";
 import { still } from "./still";
+import { markPlanAsked, planToSay } from "./try-asked";
 
 export const SURE = ["Guess", "Think so", "Sure"] as const;
 
@@ -34,6 +37,47 @@ function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["the
           <dd data-then>{pair.then}</dd>
           <dt>Today</dt>
           <dd>{pair.now}</dd>
+        </dl>
+      )}
+    </section>
+  );
+}
+
+/** The plan he is on, said from memory, then beside the real one (D476). He compares them himself:
+ *  nothing is graded or kept. An empty ↵ is Done, so skipping it is the press that ends any session. */
+function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: string; onDone: () => void; onShown: () => void }) {
+  const [v, setV] = useState("");
+  const [shown, setShown] = useState(false);
+  const real = useRef<HTMLDListElement>(null);
+  // In a window the screen outgrows, the plan comes up from under the foot's bar, as the field does on focus.
+  useEffect(() => void real.current?.scrollIntoView({ block: "nearest" }), [shown]);
+  // Asked once he can see it: in a short window it starts under the foot's bar, and Done there is no answer to it.
+  const ask = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const seen = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && markPlanAsked(t.id), { rootMargin: "0px 0px -96px", threshold: 1 });
+    seen.observe(ask.current!);
+    return () => seen.disconnect();
+  }, [t.id]);
+  const show = () => (setShown(true), onShown());
+  return (
+    <section className="end-plan" aria-label="Your plan, from memory">
+      <p ref={ask} className="end-plan-ask"><Stone uses={usesOf(t)} size={16} /> <span>What’s your plan{skill ? ` for ${skill}` : ""}? Say it from memory.</span></p>
+      {!shown ? (
+        <>
+          <Grow className="field" aria-label="Your plan, from memory" placeholder={t.when ? "When…, I’ll…" : "I’ll…"} value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => PHONE || e.currentTarget.scrollIntoView({ block: "nearest" })}
+            onKeyDown={(e) => {
+              keepKeysIn(e);
+              if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              e.preventDefault();
+              if (!e.repeat) (v.trim() ? show : onDone)();
+            }} />
+          <button className="settings-btn" onClick={show}>Show my plan</button>
+        </>
+      ) : (
+        <dl ref={real}>
+          {v.trim() && <><dt>You said</dt><dd>{v.trim()}</dd></>}
+          {t.when && <><dt>When</dt><dd data-plan>{bare(t.when, "When")}</dd></>}
+          <dt>I’ll</dt><dd data-plan>{planOf(t)}</dd>
         </dl>
       )}
     </section>
@@ -80,11 +124,18 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   // The screen opens at its top, with Done holding the keys: on a short phone it is taller than the window, and the
   // scroll the last exercise left (its rating buttons at the foot) and a plain autoFocus on Done opened it past the
   // goal line and the mole (Codex UX sweep).
+  // With a plan to say, its field has the keys instead, where he can see it: not under the foot's bar in a short
+  // window, nor on the iPhone, whose keyboard would cover the end of his session.
   const done = useRef<HTMLButtonElement>(null);
+  const [plan] = useState(() => planToSay(end.tries ?? []));
+  const [below, setBelow] = useState(false);
   useEffect(() => {
     const body = done.current?.closest(".review-body");
     if (body) body.scrollTop = 0;
-    done.current?.focus({ preventScroll: true });
+    const field = PHONE ? null : body?.querySelector<HTMLElement>(".end-plan .field");
+    const seen = field && field.getBoundingClientRect().bottom <= done.current!.parentElement!.getBoundingClientRect().top;
+    (seen ? field : done.current)?.focus({ preventScroll: true });
+    setBelow(!!field && !seen);
   }, []);
   const { session: s, today: t, before: b } = end;
   // D373: what he missed this session, each with its answer, behind a quiet count beside Done.
@@ -242,8 +293,10 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           ))}
         </div>
       )}
-      {/* D325: a skill ready to be explained whole, from memory. One line, never owed: a click opens its Dig. */}
-      {end.dig && onDig && (
+      {plan && <SayPlan t={plan} skill={skill(plan.activeSkill ?? "")?.name} onDone={onDone} onShown={() => done.current?.focus({ preventScroll: true })} />}
+      {/* D325: a skill ready to be explained whole, from memory. One line, never owed: a click opens its Dig. One thing
+          asked at a time: a plan to say comes first, and the dig is offered after another session, unless a short window hides the plan. */}
+      {end.dig && onDig && (!plan || below) && (
         <Hint text="Explain the whole skill from memory · about 4 minutes">
           <button className="review-try review-dig" onClick={() => onDig(end.dig!.skill)}>
             <Stone size={16} uses={2} />

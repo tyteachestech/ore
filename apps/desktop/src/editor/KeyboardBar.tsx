@@ -1,3 +1,4 @@
+import { BAR_OPEN } from "../keys";
 import { NodeSelection, Selection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
@@ -67,10 +68,12 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
     };
   }, [view]);
   const v = view();
+  const open = (on || menu) && !!v;
+  useEffect(() => void (open && document.dispatchEvent(new Event(BAR_OPEN))), [open]);
   // A tap into the text, or leaving the note, puts the block down: ↑ ↓ never carry another one.
   const carrying = moving && !!v && v.hasFocus() && v.state.selection instanceof BlockSelection;
   if (moving && !carrying) queueMicrotask(() => setMoving(false));
-  if ((!on && !menu) || !v) return null;
+  if (!open) return null;
   if (carrying) {
     const step = (dir: -1 | 1) => {
       const b = selectedBlock(v.state);

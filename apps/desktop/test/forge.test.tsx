@@ -329,24 +329,88 @@ test("asked again about a try he wrote up, he sees what he wrote and can end it 
   const at = document.createElement("div");
   document.body.append(at);
   const root = createRoot(at);
-  const saved: [string, boolean][] = [];
-  const show = (uses: { ts: string; plan?: string; reflection?: string }[], skip?: string) =>
-    act(async () => root.render(<TooltipProvider><Did key={`${uses.length} ${skip}`} t={{ id: "t", status: "open", uses } as never} skip={skip} onSave={async (...a) => (saved.push(a), true)} onClose={() => {}} /></TooltipProvider>));
+  const saved: unknown[][] = [];
+  const show = (uses: { ts: string; plan?: string; reflection?: string }[]) =>
+    act(async () => root.render(<TooltipProvider><Did key={uses.length} t={{ id: "t", status: "open", uses } as never} skip="Not yet" onward="Start review" onSave={async (...a) => (saved.push(a), true)} onClose={() => {}} /></TooltipProvider>));
   const mine = () => [...at.querySelectorAll("button")].find((b) => b.textContent === "It’s mine");
   const used = [{ ts: "2026-12-01", reflection: "Asked my sister first; it went well." }, { ts: "2026-12-05" }];
-  await show(used, "Not yet");
+  await show(used);
   expect(at.textContent).toContain("Asked my sister first; it went well.");
   await act(async () => mine()!.click());
-  expect(saved).toEqual([["", true]]);
-  // The first time it is asked there is nothing to show; the try's own page lists its uses, and offers it from the third.
-  await show([], "Not yet");
+  expect(saved).toEqual([["", true, undefined]]);
+  // The first time it is asked there is nothing to show.
+  await show([]);
   expect(at.querySelector(".try-last")).toBeNull();
   expect(mine()).toBeDefined();
-  await show(used.slice(0, 1));
-  expect(at.querySelector(".try-last")).toBeNull();
-  expect(mine()).toBeUndefined();
   await act(async () => root.unmount());
   at.remove();
+});
+
+test("the debrief asks what happened, then what he'll do next time; the answer is the next plan, the mole answers it there, and he goes on without waiting", async () => {
+  const { askMole, Did, drafts, nexts, writeUse } = await import("../src/Forge");
+  const calls: string[][] = [];
+  let say!: (r: unknown) => void;
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => (calls.push(args), args.includes("--line") ? new Promise((r) => (say = r)) : {}) } });
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const t = { id: "debrief", status: "open", note: "Open with the ask", when: "I pitch" } as never;
+  const draw = (t: never) => act(async () => root.render(<TooltipProvider><Did t={t} skip="Not yet" onward="Start review" onClose={() => void closed++} onSave={save} /></TooltipProvider>));
+  const save = async (text: string, mine: boolean, next?: string) => {
+    if (fails) return false;
+    use = writeUse(t, text, mine, next);
+    await use.run();
+    if (!mine) askMole("debrief");
+    return true;
+  };
+  let fails = true, closed = 0, use!: ReturnType<typeof writeUse>;
+  const box = (n: number) => at.querySelectorAll("textarea")[n]!;
+  const type = (n: number, text: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(box(n), text);
+    box(n).dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  const enter = (n: number) => act(async () => { box(n).dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }) as never); });
+  try {
+    await draw(t);
+    await type(0, "They cut in before the number.");
+    await enter(0);
+    expect([document.activeElement === box(1), calls]).toEqual([true, []]); // the second question, not a save
+    await type(1, "Say the number first");
+    await enter(1);
+    expect([box(0).value, box(1).value]).toEqual(["They cut in before the number.", "Say the number first"]); // a failed save keeps both
+    fails = false;
+    await enter(1);
+    expect(calls).toEqual([["tried", "debrief", "--text=They cut in before the number.", "--next=Say the number first", "--if-plan=Open with the ask"], ["tried", "debrief", "--line"]]);
+    expect(at.querySelector(".try-last")?.textContent).toBe("Next time Say the number first");
+    expect(at.querySelector(".try-mole")?.getAttribute("aria-label")).toBe("The mole is thinking");
+    expect(document.activeElement?.textContent).toBe("Start review"); // ready before he answers
+    await act(async () => say({ line: { text: "Then stop, and let them answer." } }));
+    expect(at.querySelector(".try-mole")?.textContent).toBe("Then stop, and let them answer.");
+    expect(closed).toBe(0);
+    // ⌘Z puts both answers back to change, also once the list has the new plan; ⇧⌘Z saves them again.
+    await draw({ ...(t as object), note: "Say the number first" } as never);
+    await act(async () => use.undo());
+    expect([box(0).value, box(1).value, document.activeElement === box(0)]).toEqual(["They cut in before the number.", "Say the number first", true]);
+    expect([drafts.get("debrief"), nexts.get("debrief")]).toEqual(["They cut in before the number.", "Say the number first"]);
+    await act(async () => use.run());
+    expect([at.querySelector(".try-last")?.textContent, nexts.get("debrief")]).toEqual(["Next time Say the number first", undefined]);
+    // Changed after ⌘Z, the plan shown is the new one.
+    await act(async () => use.undo());
+    await type(1, "Say it twice");
+    await act(async () => use.run()); // ⇧⌘Z of the old answers leaves the ones he is typing
+    expect([box(1)?.value, nexts.get("debrief")]).toEqual(["Say it twice", "Say it twice"]);
+    await enter(1);
+    expect(at.querySelector(".try-last")?.textContent).toBe("Next time Say it twice");
+    await act(async () => (document.activeElement as HTMLElement).click());
+    expect(closed).toBe(1);
+    // It's mine has no next plan: those words wait for "Try it again".
+    await act(async () => use.undo());
+    await act(async () => [...at.querySelectorAll("button")].find((b) => b.textContent === "It’s mine")!.click());
+    expect([closed, nexts.get("debrief"), drafts.get("debrief")]).toEqual([2, "Say it twice", undefined]);
+  } finally {
+    await act(async () => root.unmount());
+    at.remove();
+  }
 });
 
 test("a use written up on the iPhone gets the mole's line when its try is opened on the Mac, asked for once", async () => {

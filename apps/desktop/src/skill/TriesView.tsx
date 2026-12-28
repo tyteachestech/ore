@@ -2,17 +2,15 @@
 // change in place; under it, what happened the last time, and the line he takes from it into the next.
 import { useEffect, useRef, useState } from "react";
 import { ExerciseText } from "../ExerciseText";
-import { AddTry, drafts, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, type Sub, type Tries } from "../Forge";
+import { AddTry, bare, drafts, MoleLine, nexts, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, type Sub, type Tries } from "../Forge";
 import { Grow } from "../Grow";
 import { Hint } from "../Hint";
 import { ArrowRight, Check, Plus } from "../icons";
 import { keepKeysIn } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
-import { Mole } from "../Mole";
 import { opt, ore, PHONE, type CardFull, type Skill, type Try } from "../ore";
 import { hasRehearsal, Rehearsal } from "../Rehearsal";
 import { passageText } from "../text";
-import { kept } from "../util";
 import { day } from "./drawn";
 import { TryMark } from "./Marks";
 import { moveRow } from "./rows";
@@ -21,12 +19,8 @@ import { SourceLine, useSources } from "./sources";
 const STEPS = ["Idea", "Planned", "Used", "Used again", "Yours"] as const;
 /** How far it has come, as one of the steps. */
 const stepOf = (t: Try): number => (t.status === "done" ? 4 : usesOf(t) >= 2 ? 3 : usesOf(t) === 1 ? 2 : t.when ? 1 : 0);
-/** A plan's line without the word its label already says, and with it again as it is saved ("When I…", "If they…"). */
-const bare = (s: string | undefined, word: string) => (s ?? "").replace(new RegExp(`^${word}\\s+`, "i"), "");
+/** `bare`'s way back: the line with its word again, as it is saved. */
 export const whole = (s: string, word: string, was: string | undefined) => (s && was && bare(was, word) !== was ? `${word} ${bare(s, word)}` : s);
-/** "Next time I'll" where he has changed it and not saved it yet, by try. What happened is Forge's `drafts`: Ten
- *  minutes and Review ask for the same words. */
-const nexts = kept<string>("ore.try-next-drafts", 30 * 24 * 3600_000);
 
 export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, onReview }: { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; skill: Skill; tries: Tries; sub: Sub; onSub: (s: Sub) => void; onNotYet: () => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
   const [adding, setAdding] = useState(false);
@@ -121,9 +115,9 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
     setBusy(true);
     const at = rounds.length;
     const sent = said, plan = other?.trim();
-    const ok = await tries.did(t, sent.trim(), isMine);
     // What he takes from it is the plan from here on; the one he used stays with that use.
-    if (ok && !isMine && plan && plan !== (t.note ?? "") && (await tries.plan(t, { plan })) && nexts.get(t.id)?.trim() === plan) setNext(undefined);
+    const ok = await tries.did(t, sent.trim(), isMine, !isMine && plan && plan !== (t.note ?? "") ? plan : undefined);
+    if (ok && !isMine && nexts.get(t.id)?.trim() === plan) setNext(undefined);
     saving.current = false;
     setBusy(false);
     // A save that failed leaves every word, and so does one that lands while he is already writing the next.
@@ -192,11 +186,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
                 <small>{day(u.ts)}{u.when ? ` · ${u.when}` : ""}</small>
                 {u.plan && <p className="did">{u.plan}</p>}
                 <p className="said">{u.reflection || "Used it"}</p>
-                {mole.of(u, i) ? (
-                  <p className="try-mole"><Mole bare size={24} mood={mole.spoke && i === rounds.length - 1 ? "nod" : "idle"} /><span>{mole.of(u, i)}</span></p>
-                ) : mole.thinks && i === rounds.length - 1 && (
-                  <p className="try-mole" role="status" aria-label="The mole is thinking"><Mole bare size={24} mood="thinking" /></p>
-                )}
+                <MoleLine text={mole.of(u, i)} thinks={mole.thinks && i === rounds.length - 1} spoke={mole.spoke && i === rounds.length - 1} />
                 {after && u.plan && after !== u.plan && <p className="next"><ArrowRight size={13} aria-label="Next time" /> {after}</p>}
               </div>
             );

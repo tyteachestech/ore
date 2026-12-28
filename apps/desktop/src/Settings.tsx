@@ -725,6 +725,8 @@ function setSyncJob(job: SyncJob | null) {
 }
 const COPY_SLOT = "sync-copy";
 
+const takeKeys = (b: HTMLElement | null) => b?.focus({ preventScroll: true });
+
 /** His Ore Cloud account, the same on the Mac and the iPhone (cloud.ts): Apple's own Sign in with Apple button
  *  (white, for a dark page: HIG), or that he is signed in, with Sign out and Delete account. Deleting can't be
  *  taken back, so it asks first on both: a step with the one red row that does it (D398; a sheet on the iPhone). */
@@ -736,14 +738,14 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   /** He pressed something here: focus follows to the button that took its place. */
-  const moved = useRef(false);
+  const moved = useRef<string | null>(null);
   useEffect(() => {
     let live = true;
     cloud.signedIn().then((on) => live && setSignedIn(on), () => live && setSignedIn(false));
     return () => { live = false; };
   }, []);
   useEffect(() => {
-    if (moved.current && !busy) (moved.current = false, box.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true }));
+    if (moved.current && !busy) (box.current?.querySelector<HTMLElement>(moved.current)?.focus({ preventScroll: true }), (moved.current = null));
   }, [signedIn, busy]);
 
   const run = async (what: "in" | "out" | "delete", action: string, call: () => Promise<unknown>) => {
@@ -759,7 +761,9 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
     // What the shell holds now, whatever the answer was. A closed Apple sheet changes nothing and says nothing.
     const now = await cloud.signedIn().catch(() => !!was);
     if (!was && now) signedInToSync();
-    moved.current = now !== was;
+    // A failed delete gives the keys back only if they are still where it left them.
+    const waiting = document.activeElement === document.body || !!document.activeElement?.matches(".cloud-account [aria-disabled]");
+    moved.current = now !== was ? "button" : what === "delete" && waiting ? ".danger" : null;
     setSignedIn(now);
     setBusy(null);
   };
@@ -781,7 +785,8 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
             <SyncRows notify={notify} busy={!!busy} job={job} />
             <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this ${here} stays.`}>
               {busy === "delete" ? (
-                <button className="settings-btn" disabled>Deleting…</button>
+                // Takes the keys the menu held; a disabled button can't (F3234).
+                <button ref={takeKeys} className="settings-btn" aria-disabled="true">Deleting…</button>
               ) : PHONE && busy ? (
                 <button className="settings-btn danger" aria-label="Delete account" disabled>Delete…</button>
               ) : PHONE ? (

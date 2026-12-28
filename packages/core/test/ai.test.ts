@@ -1982,20 +1982,28 @@ describe("the mole's line on a use of a try (D324)", () => {
     await expect(tryLine(lib, a.id)).rejects.toThrow(/write how it went first/);
     await planTry(lib, a.id, { when: "outlining a video" });
     await markTried(lib, a.id, { reflection: "Hooked better; the rewind ran long.", again: true });
-    fakeClaude([{ line: "The hook landed. Cut the rewind to two beats next time." }, { line: "Twice on videos now. Try it on a newsletter." }]);
+    fakeClaude([{ line: "The hook landed. Cut the rewind to two beats next time." }, { line: "Three is a clear stop." }, { line: "Twice on videos now. Try it on a newsletter." }]);
     const first = await tryLine(lib, a.id);
-    expect(first.line).toEqual({ text: "The hook landed. Cut the rewind to two beats next time.", ai: { vendor: "claude", model: "claude-fake-1", prompt_version: "try-line@1" } });
+    expect(first.line).toEqual({ text: "The hook landed. Cut the rewind to two beats next time.", ai: { vendor: "claude", model: "claude-fake-1", prompt_version: "try-line@2" } });
     const sent = JSON.parse(inputOf(0).slice(inputOf(0).indexOf("{"), inputOf(0).lastIndexOf("}") + 1));
-    expect(sent).toMatchObject({ plan: "Cold open first", when: "outlining a video", went: "Hooked better; the rewind ran long.", rounds: [], passage: "Open on the moment of change" });
+    expect(sent).toMatchObject({ plan: "Cold open first", when: "outlining a video", went: "Hooked better; the rewind ran long.", next: null, rounds: [], passage: "Open on the moment of change" });
     expect(findAnnotation(lib, a.id).annotation.uses![0]!.line!.text).toBe(first.line.text);
+
+    // With "Next time I'll…" he hears about that plan too, and the use keeps the one it was done with.
+    await markTried(lib, a.id, { undo: true });
+    await markTried(lib, a.id, { undo: true });
+    await markTried(lib, a.id, { reflection: "The rewind ran long.", next: "Rewind in three beats" });
+    await tryLine(lib, a.id);
+    const third = JSON.parse(inputOf(1).slice(inputOf(1).indexOf("{"), inputOf(1).lastIndexOf("}") + 1));
+    expect(third).toMatchObject({ plan: "Cold open first", went: "The rewind ran long.", next: "Rewind in three beats" });
 
     // The third use makes it his: the line is the try's own, and the round's stays.
     await markTried(lib, a.id, { reflection: "Two beats worked." });
     await tryLine(lib, a.id);
     const now = findAnnotation(lib, a.id).annotation;
-    expect([now.uses![0]!.line!.text, now.line!.text]).toEqual([first.line.text, "Twice on videos now. Try it on a newsletter."]);
-    const second = JSON.parse(inputOf(1).slice(inputOf(1).indexOf("{"), inputOf(1).lastIndexOf("}") + 1));
-    expect(second.rounds).toEqual([{ plan: "Cold open first", when: "outlining a video", went: "Hooked better; the rewind ran long." }]);
+    expect([now.uses![0]!.line!.text, now.line!.text]).toEqual(["Three is a clear stop.", "Twice on videos now. Try it on a newsletter."]);
+    const second = JSON.parse(inputOf(2).slice(inputOf(2).indexOf("{"), inputOf(2).lastIndexOf("}") + 1));
+    expect(second.rounds).toEqual([{ plan: "Cold open first", when: "outlining a video", went: "The rewind ran long." }]);
     // Put back to try again, what the mole said about a use that no longer stands goes with it.
     await markTried(lib, a.id, { undo: true });
     expect(findAnnotation(lib, a.id).annotation.line).toBeUndefined();

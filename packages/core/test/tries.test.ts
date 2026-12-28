@@ -92,6 +92,16 @@ describe("tries: Apply highlights checked off with how it went (D127)", () => {
 });
 
 describe("tries: rounds without a write-up, and one card per idea (D148)", () => {
+  test("Next time I'll… written over a plan that was changed elsewhere since is refused, and nothing is written", async () => {
+    const lib = await tempLibrary();
+    const { tried: t } = await addTry(lib, { skill: "storytelling", plan: "Open cold" });
+    await planTry(lib, t.id, { plan: "Open on the ending" }); // the other device
+    await expect(markTried(lib, t.id, { reflection: "It worked", next: "Shorter", ifPlan: "Open cold" })).rejects.toThrow(/plan changed/);
+    expect(findAnnotation(lib, t.id).annotation).toMatchObject({ note: "Open on the ending" });
+    expect(findAnnotation(lib, t.id).annotation.uses ?? []).toEqual([]);
+    expect((await markTried(lib, t.id, { next: "Shorter", ifPlan: "Open on the ending" })).tried.note).toBe("Shorter");
+  });
+
   test("Next time I'll… with nothing on how it went keeps the round with its plan only, and no card waits; one step back makes it tried as it was", async () => {
     const lib = await tempLibrary();
     const src = await addText(lib, ARTICLE, { skills: ["storytelling"] });

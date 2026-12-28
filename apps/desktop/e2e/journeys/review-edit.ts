@@ -312,9 +312,18 @@ journey("review: a day after he last touched what he is trying, a session starts
     // A new day: he writes how it went, and it is a use of that try.
     await page.evaluate(() => (localStorage.removeItem("ore.try-checkin"), localStorage.removeItem("ore.try-asked"))); // a new day
     await startReview(page, null, false, "check-in");
-    await page.getByLabel("How did it go?").fill("Ran before breakfast twice.");
+    await page.getByLabel("What happened").fill("Ran before breakfast twice.");
+    await page.keyboard.press("Enter");
+    await until("Enter goes on to the second question", () => page.getByLabel("Next time I’ll").evaluate((el) => el === document.activeElement));
+    await page.keyboard.type("Shoes on the mat");
+    await page.keyboard.press("Enter");
+    // His answer is the plan now, and the mole answers it here.
+    await ask.locator(".try-last").filter({ hasText: "Shoes on the mat" }).waitFor();
+    await ask.locator(".try-mole").filter({ hasText: "Cut the rewind to two beats" }).waitFor();
+    await until("the next plan is saved", async () => ((await ore("tries", "--skill", "habits")) as { id: string; note?: string }[]).find((t) => t.id === mine.id)?.note === "Shoes on the mat");
     await page.keyboard.press("Enter");
     await ask.waitFor({ state: "detached" });
+    await page.locator(".review-q").waitFor();
     await until("the use is kept on the try", async () => ((await ore("tries", "--skill", "habits")) as { id: string; uses?: { reflection?: string; when?: string }[] }[]).find((t) => t.id === mine.id)?.uses?.[0]?.reflection === "Ran before breakfast twice.");
     await page.keyboard.press("Escape");
   } finally {
@@ -332,9 +341,10 @@ journey("review: ⌘Z while the check-in's use is being saved takes back that us
     await page.locator(".side-item").first().waitFor();
     await startReview(page, null, false, "check-in");
     await page.locator(".checkin").filter({ hasText: "Stretch at the kettle" }).waitFor();
-    await page.getByLabel("How did it go?").fill("Did it twice.");
+    await page.getByLabel("What happened").fill("Did it twice.");
     await hold(page, "tried");
     await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter"); // the second question left empty: the same plan
     await until("the use's write is out", () => isHeld(page, "tried"));
     await page.keyboard.press("Meta+z");
     const landed = answered(page, "tried");
@@ -348,19 +358,41 @@ journey("review: ⌘Z while the check-in's use is being saved takes back that us
   }
 });
 
-journey("the end of a review closes the session: no try line even with a try open", async (page) => {
+journey("review: the end asks for the plan he is on from memory, Enter shows the real one and then leaves, and the next end doesn't ask for it again", async (page) => {
   const calls = oreCalls(page);
-  await startReview(page, null);
-  await reveal(page);
-  await page.getByRole("button", { name: "Good", exact: true }).click();
-  await page.waitForTimeout(300);
-  await page.keyboard.press("Escape");
-  await page.locator(".review-end").waitFor();
-  const open = ((await ore("tries")) as { status: string }[]).filter((t) => t.status === "open").length;
-  if (!open) throw new Error("the seed has no open try, so this journey proves nothing");
-  if (await page.locator(".review-try:not(.review-dig)").count()) throw new Error("the end screen shows a try line");
-  await page.keyboard.press("Enter");
-  await page.locator(".review").waitFor({ state: "detached" });
+  const toEnd = async () => {
+    await startReview(page, null);
+    await reveal(page);
+    await page.getByRole("button", { name: "Good", exact: true }).click();
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Escape");
+    await page.locator(".review-end").waitFor();
+  };
+  const mine = (await ore("try", "--skill", "habits", "--plan", "Shoes by the door", "--when", "I lock up at night")) as { id: string };
+  try {
+    // His is the only one left to say: the others were asked for lately.
+    const others = ((await ore("tries")) as { id: string }[]).filter((t) => t.id !== mine.id).map((t) => [t.id, { v: true, at: Date.now() }]);
+    await page.evaluate((rows) => localStorage.setItem("ore.try-plan-asked", JSON.stringify(rows)), others);
+    await ore("try", mine.id, "--pick");
+    await page.reload();
+    await page.locator(".side-item").first().waitFor();
+    await toEnd();
+    const plan = page.locator(".end-plan");
+    await plan.filter({ hasText: "What’s your plan for Habits?" }).waitFor();
+    if ((await plan.innerText()).includes("Shoes by the door")) throw new Error("the plan he should say from memory is on screen");
+    await until("the field has the keys", () => plan.locator("textarea").evaluate((el) => el === document.activeElement));
+    await page.keyboard.type("Put my shoes out at night");
+    await page.keyboard.press("Enter");
+    await plan.filter({ hasText: "I lock up at night" }).filter({ hasText: "Shoes by the door" }).filter({ hasText: "Put my shoes out at night" }).waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator(".review").waitFor({ state: "detached" });
+    await toEnd();
+    if (await plan.count()) throw new Error("the plan was asked for twice in a day");
+    await page.keyboard.press("Enter");
+    await page.locator(".review").waitFor({ state: "detached" });
+  } finally {
+    await ore("annotate", mine.id, "--status", "deleted");
+  }
   await calls.undoAll(); // the rating, for the journeys after this one
 });
 

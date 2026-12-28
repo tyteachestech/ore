@@ -1,4 +1,4 @@
-import { hasMark, markStatus, triedText, withMarkText } from "../marks.ts";
+import { hasMark, markStatus, markText, triedText, withMarkText } from "../marks.ts";
 import { z } from "zod";
 import { findAnnotation, reviseAnnotation, type TryLine } from "../annotations.ts";
 import type { Library } from "../library.ts";
@@ -32,6 +32,7 @@ export async function tryLine(lib: Library, ref: string): Promise<{ id: string; 
       obstacle: a.obstacle ?? null,
       rounds: (open ? (a.uses ?? []) : (a.uses ?? []).slice(0, -1)).map((u) => ({ plan: u.plan ?? null, when: u.when ?? null, went: u.reflection ?? null })),
       went,
+      next: (!open && markText(a, "apply") !== (last?.plan ?? "") && markText(a, "apply")) || null,
     },
   });
   const line: TryLine = { text: data.line.trim(), ai };

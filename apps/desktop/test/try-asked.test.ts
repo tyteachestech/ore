@@ -1,6 +1,6 @@
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, expect, setSystemTime, test } from "bun:test";
 import { dropAhead } from "../src/ahead";
-import { askable, askedToday, checkIn, markAsked, plansAhead, plansFor, resting, REST_DAYS } from "../src/try-asked";
+import { askable, askedToday, checkIn, markAsked, markPlanAsked, planToSay, plansAhead, plansFor, resting, REST_DAYS } from "../src/try-asked";
 
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -8,6 +8,7 @@ const store = new Map<string, string>();
   setItem: (k: string, v: string) => void store.set(k, v),
   removeItem: (k: string) => void store.delete(k),
 };
+(globalThis as { window?: unknown }).window ??= globalThis; // `kept` saves on its timer
 beforeEach(() => store.clear());
 
 const DAY = 86_400_000;
@@ -30,6 +31,24 @@ test("a try he wrote up rests a few days before it is asked about again (F2301)"
   expect(resting({}, now)).toBe(false);
   // "It's mine" marks it done with no new use: written up all the same.
   expect(resting({ uses: [], done_at: new Date(now - DAY).toISOString() }, now)).toBe(true);
+});
+
+test("a session ends on the plan of a try that is new or left alone a few days, and asks for one plan once in that time", () => {
+  const t = (id: string, daysOld: number, over = {}) => ({ id, ts: new Date(now - daysOld * DAY).toISOString(), status: "open", intent: "apply", note: "Ask first", ...over }) as never;
+  try {
+    setSystemTime(now);
+    expect(planToSay([])).toBeUndefined();
+    expect(planToSay([t("bare", 9, { note: undefined })])).toBeUndefined(); // no plan to say
+    expect(planToSay([t("fresh", 1, { uses: used(1).uses })])).toBeUndefined(); // just used
+    const both = [t("new", 0), t("old", 9, { uses: used(8).uses })];
+    expect(planToSay(both)?.id).toBe("old");
+    markPlanAsked("old"); // said or skipped
+    expect(planToSay(both)?.id).toBe("new");
+    markPlanAsked("new");
+    expect(planToSay(both)).toBeUndefined();
+    setSystemTime(now + (REST_DAYS + 0.1) * DAY);
+    expect(planToSay(both)?.id).toBe("old");
+  } finally { setSystemTime(); }
 });
 
 test("yesterday's question does not count today", () => {

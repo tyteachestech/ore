@@ -10,6 +10,7 @@ import { change, valueChange, type Change } from "./change";
 import { ore, opt, removeEntry, rereadLocal, PHONE, type SavedTry, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
 import { spokenPassage } from "./math-md";
+import { Mole } from "./Mole";
 import { passageText } from "./text";
 import { Formulas } from "./ExerciseText";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
@@ -103,15 +104,26 @@ const moleSaid = new Map<string, string>();
 /** Uses (their try, and when) whose missing line was asked for as the try's page opened. */
 const owed = new Set<string>();
 
-/** Writes a use of a try: how it went, and whether it is his now or stays in the works. With its way back. */
-export const writeUse = (t: Pick<Try, "id">, text: string, mine: boolean) => ({
+/** Writes a use of a try: how it went, and whether it is his now or stays in the works, with `next` as its plan from
+ *  here on (left out: the same plan). With its way back. */
+export const writeUse = (t: Pick<Try, "id" | "note">, text: string, mine: boolean, next?: string) => ({
   msg: `${mine ? "Yours now" : "Used"}${text ? " · reflection saved" : ""}`,
-  run: () => ore("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : ["--again"])),
+  run: async () => {
+    await ore("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"])).catch(e => {
+      const message = errorText(e);
+      throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
+    });
+    for (const heard of useStands) heard(keyOf(t.id, text, next), true);
+  },
   undo: async () => {
     await ore("tried", t.id, "--undo");
     if (!mine) await ore("tried", t.id, "--undo");
+    for (const heard of useStands) heard(keyOf(t.id, text, next), false);
   },
 });
+/** Told when a use is written, and when ⌘Z takes it back: the debrief on screen says which. */
+const useStands = new Set<(use: string, stands: boolean) => void>();
+const keyOf = (id: string, text: string, next = "") => JSON.stringify([id, text, next]);
 
 const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p.plan !== undefined ? [opt("plan", p.plan)] : []), ...(p.when !== undefined ? [opt("when", p.when)] : []), ...(p.obstacle !== undefined ? [opt("if", p.obstacle)] : [])];
 
@@ -193,9 +205,9 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
         throw message.includes(PICK_CHANGED) ? new Stale(message) : e;
       }));
     },
-    /** He used it: how it went, and whether it is his now or stays in the works. */
-    did: async (t: Try, text: string, mine: boolean) => {
-      const use = writeUse(t, text, mine);
+    /** He used it: how it went, and whether it is his now or stays in the works, with the plan he takes from it. */
+    did: async (t: Try, text: string, mine: boolean, next?: string) => {
+      const use = writeUse(t, text, mine, next);
       const ok = await step(use.msg, use.run, use.undo, mine ? "info" : "quiet");
       if (ok && text) askMole(t.id, () => void reload());
       return ok;
@@ -280,15 +292,47 @@ export function useMoleLine(t: Try, rounds: { ts: string; reflection?: string; l
   };
 }
 
-/** Unsent "How did it go?" boxes, per try, kept when the box closes. */
 /** A write-up he was typing, by try: kept through a closed panel and an app opened again (real-use round 7). */
 export const drafts = kept<string>("ore.try-use-drafts", 30 * 24 * 3600_000);
+/** "Next time I'll" where he has typed it and not saved it yet, by try. The try's page, Ten minutes and Review share both. */
+export const nexts = kept<string>("ore.try-next-drafts", 30 * 24 * 3600_000);
+/** A plan's line without the word its label already says ("When I…", "If they…"). */
+export const bare = (s: string | undefined, word: string) => (s ?? "").replace(new RegExp(`^${word}\\s+`, "i"), "");
 
-/** "How did it go?" after a use (Linear's inline edit): Enter keeps it in the works, and from the third use, or when
- *  Ore asked, "It's mine" makes it a tool. Esc closes and keeps the draft. */
-export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; onSave: (text: string, mine: boolean) => Promise<boolean>; onClose: () => void; onAgain?: () => void; /** The check-in: a way on without answering, with its words ("Not yet"); the use is saved with Save. */ skip?: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
+/** What the mole says back on a use: him thinking, then his line; nothing when he has none. */
+export const MoleLine = ({ text, thinks, spoke }: { text?: string; thinks: boolean; spoke: boolean }) =>
+  text ? (
+    <p className="try-mole"><Mole bare size={24} mood={spoke ? "nod" : "idle"} /><span>{text}</span></p>
+  ) : thinks ? (
+    <p className="try-mole" role="status" aria-label="The mole is thinking"><Mole bare size={24} mood="thinking" /></p>
+  ) : null;
+
+/** The debrief after a use, where Ore asked "Did you try it?" (Review's check-in, Ten minutes): what happened, then what
+ *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "It's mine"
+ *  makes it a tool. On the Mac the mole's line on it comes back here, and he can go on without waiting for it. Esc
+ *  closes and keeps both drafts. */
+export function Did({ t, onSave, onClose, skip, onward, onEscape }: { t: Try; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
   const [v, setV] = useState(() => drafts.get(t.id) ?? "");
+  const [next, setNext] = useState(() => nexts.get(t.id) ?? "");
+  /** Saved: the plan from here on, over what the mole says back. */
+  const [saved, setSaved] = useState<string | null>(null);
+  // ⌘Z puts his two answers back in their fields, and ⇧⌘Z saves them again. Words he changed in between stay.
+  const told = useRef<{ use: string; v: string; next: string; plan: string } | null>(null);
+  const planned = next.trim() && next.trim() !== (t.note ?? "") ? next.trim() : undefined;
+  useEffect(() => {
+    const heard = (which: string, stands: boolean) => {
+      const was = told.current;
+      if (!was || which !== was.use || v !== was.v || next !== was.next) return;
+      if (stands) (drafts.delete(t.id), nexts.delete(t.id));
+      else (v && drafts.set(t.id, v), next && nexts.set(t.id, next));
+      setSaved(stands ? was.plan : null);
+    };
+    useStands.add(heard);
+    return () => void useStands.delete(heard);
+  }, [t.id, v, next]);
+  useEffect(() => { if (saved === null && told.current !== null) field.current?.focus(); }, [saved]);
   const field = useRef<HTMLTextAreaElement>(null);
+  const nextField = useRef<HTMLTextAreaElement>(null);
   const home = useRef<HTMLElement | null>(null);
   useEffect(() => void (home.current = field.current?.closest<HTMLElement>("[data-try]") ?? null), []);
   useFocusWhileMounted(field, () => (home.current?.isConnected ? home.current.querySelector<HTMLElement>("button") : null));
@@ -299,59 +343,88 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
   const save = (mine: boolean) => {
     if (saving.current) return;
     saving.current = true;
+    told.current = null;
     setPending(true);
-    void onSave(v.trim(), mine).then((ok) => {
+    const text = v.trim();
+    void onSave(text, mine, mine ? undefined : planned).then((ok) => {
       saving.current = false;
       setPending(false);
-      if (!ok || (drafts.get(t.id) ?? "") !== v) return;
+      if (!ok || (drafts.get(t.id) ?? "") !== v || (nexts.get(t.id) ?? "") !== next) return;
       drafts.delete(t.id);
+      if (!mine) nexts.delete(t.id); // a tool has no next plan: the words wait for "Try it again"
       if (!field.current) return;
-      onClose();
-      if (!mine) onAgain?.();
+      // The mole answers words, and only the Mac's AI writes his line.
+      if (text && !mine && !PHONE) {
+        told.current = { use: keyOf(t.id, text, planned), v, next, plan: next.trim() || planOf(t) };
+        setSaved(told.current.plan);
+      }
+      else onClose();
     });
   };
-  // Asked "Did you try it?", a thing done once can end there too, and what he wrote last time is in front of him (D465).
-  const canMine = !!skip || usesOf(t) >= MINE_FROM;
-  const last = skip && t.uses?.findLast((u) => u.reflection)?.reflection;
+  if (saved !== null) return <Told t={t} plan={saved} onward={onward} onClose={onClose} onEscape={onEscape} />;
+  // A thing done once can end here too, and what he wrote last time is in front of him (D465).
+  const last = t.uses?.findLast((u) => u.reflection)?.reflection;
+  const keys = (enter: () => void) => (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    keepKeysIn(e); // ⌘Z still reaches the app history
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) enter();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      (onEscape ?? onClose)();
+    }
+  };
   return (
     <div className="try-did">
       {last && <p className="try-last"><small>Last time</small> {last}</p>}
-      <Grow
-        ref={field}
-        className="field"
-        aria-label="How did it go?"
-        placeholder={skip ? "How did it go?" : "What happened? What would you change?"}
-        value={v}
-        onChange={(e) => {
-          setV(e.target.value);
-          drafts.set(t.id, e.target.value);
-        }}
-        onKeyDown={(e) => {
-          keepKeysIn(e); // ⌘Z still reaches the app history
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            save(false);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            (onEscape ?? onClose)();
-          }
-        }}
-      />
+      <label>
+        <span>What happened</span>
+        <Grow ref={field} className="field" value={v} placeholder="What you did, and why it went that way"
+          onChange={(e) => (setV(e.target.value), e.target.value ? drafts.set(t.id, e.target.value) : drafts.delete(t.id))}
+          onKeyDown={keys(() => (v.trim() && !next.trim() ? nextField.current?.focus() : save(false)))} />
+      </label>
+      <label>
+        <span>Next time I’ll</span>
+        <Grow ref={nextField} className="field" value={next} placeholder="Leave it empty to keep the same plan"
+          onChange={(e) => (setNext(e.target.value), e.target.value ? nexts.set(t.id, e.target.value) : nexts.delete(t.id))}
+          onKeyDown={keys(() => save(false))} />
+      </label>
       <div className="try-did-actions">
         {/* Save, not "Again": he looked for Save, and Again is Review's lowest rating (F2312). */}
-        <Hint text={<>{skip ? "Save how it went" : "Save: it stays the one you’re trying"} <kbd>↵</kbd></>}>
+        <Hint text={<>Save how it went <kbd>↵</kbd></>}>
           <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(false)}>Save</button>
         </Hint>
-        {canMine && (
-          <Hint text="You can do this now: it becomes a tool beside your goal">
-            <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(true)}>It’s mine</button>
-          </Hint>
-        )}
-        {skip && (
-          <Hint text={onEscape ? skip : <>{skip} <kbd>Esc</kbd></>}>
-            <button className="settings-btn" onClick={onClose}>{skip}</button>
-          </Hint>
-        )}
+        <Hint text="You can do this now: it becomes a tool beside your goal">
+          <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(true)}>It’s mine</button>
+        </Hint>
+        <Hint text={onEscape ? skip : <>{skip} <kbd>Esc</kbd></>}>
+          <button className="settings-btn" onClick={onClose}>{skip}</button>
+        </Hint>
+      </div>
+    </div>
+  );
+}
+
+/** After the debrief is saved: the plan he goes on with, and the mole's line on it when it comes. */
+function Told({ t, plan, onward, onClose, onEscape }: { t: Try; plan: string; onward: string; onClose: () => void; onEscape?: () => void }) {
+  const thinks = useThinking(t.id);
+  const go = useRef<HTMLButtonElement>(null);
+  useEffect(() => go.current?.focus({ preventScroll: true }), []);
+  return (
+    <div className="try-did" onKeyDown={(e) => {
+      if (e.key === "Enter" && e.repeat) e.preventDefault(); // the ↵ that saved, held
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      (onEscape ?? onClose)();
+    }}>
+      {plan && <p className="try-last"><small>Next time</small> {plan}</p>}
+      <MoleLine text={thinks ? undefined : moleSaid.get(t.id)} thinks={thinks} spoke />
+      <div className="try-did-actions">
+        <Hint text={<>{onward} <kbd>↵</kbd></>}>
+          <button ref={go} className="settings-btn" onClick={onClose}>{onward}</button>
+        </Hint>
       </div>
     </div>
   );

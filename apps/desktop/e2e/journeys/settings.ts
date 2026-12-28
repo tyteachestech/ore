@@ -776,10 +776,14 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     await sure.waitFor({ state: "detached" });
     if (!(await settings.count()) || !(await out.count())) throw new Error("Esc at Delete's question closed Settings or signed him out");
     // A delete that fails says why, and he is still signed in.
-    await cloud({ remove: "Ore Cloud couldn’t delete your account. Try again." });
+    await cloud({ remove: "Ore Cloud couldn’t delete your account. Try again.", wait: 800 });
     await del.click();
     await sure.click();
+    // The keys stay on the row, while it waits and once it has failed (F3234).
+    await until("focus is on Deleting…", () => account.getByRole("button", { name: "Deleting…" }).evaluate((b) => b === document.activeElement));
     await said.filter({ hasText: "Ore Cloud couldn’t delete your account. Try again." }).waitFor();
+    await until("focus is back on Delete…", () => del.evaluate((b) => b === document.activeElement));
+    await cloud({ wait: 0 });
     await out.waitFor();
     await out.click();
     await apple.waitFor();

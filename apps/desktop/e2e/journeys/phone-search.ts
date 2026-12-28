@@ -372,3 +372,23 @@ journey("phone search: words pasted in and found in a source's text select the f
   await page.keyboard.press("Enter");
   await page.locator(".phone-source").waitFor();
 }, "phone");
+
+journey("phone: a skill note's line comes up above the keyboard when the note's bar opens after it (F3233)", async (page) => {
+  await phoneTab(page, "Today");
+  await tap(page, page.locator(".home-skill").filter({ hasText: "AI" }).first());
+  const note = page.locator(".phone-skill .ProseMirror");
+  await note.waitFor();
+  // A busy phone: the bar, and the room it gives the page, come after the keyboard's own resize.
+  await page.evaluate(() => {
+    const real = window.setTimeout;
+    window.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => real(fn, ms ?? 200, ...rest)) as typeof window.setTimeout;
+  });
+  await note.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await tap(page, note);
+  await keyboardUp(page, 336);
+  await page.locator(".kb-bar").waitFor();
+  await Bun.sleep(400);
+  const why = await outOfSight(note, 336);
+  if (why) throw new Error(`the note's line is ${why}`);
+  await keyboardDown(page);
+}, "phone");

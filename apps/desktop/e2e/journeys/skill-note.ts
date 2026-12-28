@@ -304,7 +304,7 @@ journey("skill page Ten minutes (D442): in the Recall menu, never the opening; a
     await strip.waitFor();
     if ((await labels()) !== "Recall a part|Read what you missed|Your try|Recap") throw new Error(`the strip: ${await labels()}`);
     // Esc in the try's box ends it too, not only the box.
-    const how = page.getByRole("textbox", { name: "How did it go?" });
+    const how = page.getByRole("textbox", { name: "What happened" });
     await strip.getByRole("button", { name: "Skip to Your try" }).click();
     await how.click();
     await page.keyboard.press("Escape");
@@ -341,6 +341,9 @@ journey("skill page Ten minutes (D442): in the Recall menu, never the opening; a
     await page.getByRole("heading", { name: "Open my next video with a question" }).waitFor();
     await until("the check-in takes the keys", () => how.evaluate((e) => e === document.activeElement));
     await page.keyboard.type("Asked first, then waited.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter"); // the same plan next time
+    await until("what the mole says back has the way on", () => page.getByRole("button", { name: "Next: the recap" }).evaluate((e) => e === document.activeElement));
     await page.keyboard.press("Enter");
     await page.getByText("Ten minutes done").waitFor();
     const did = await page.locator(".recap-did li").allInnerTexts();
