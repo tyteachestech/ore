@@ -415,6 +415,36 @@ function plos(document: Document) {
   }
 }
 
+/** A paper on Frontiers: the page repeats its title, authors and dates around the text; a figure's caption stands in the button that
+ *  enlarges it, under its number, and a reference is boxes set apart by the site's style alone ("AdlerP.RaffD."), over
+ *  links to look it up. */
+function frontiers(document: Document) {
+  const paper = document.querySelector(".ArticleDetailsV4__main");
+  if (!paper) return;
+  for (const x of paper.querySelectorAll(".ArticleLayoutHeader, .PeopleList, .ArticleMetrics, .Summary, .References__label, .References__links")) x.remove();
+  for (const button of paper.querySelectorAll("button.ArticleFigure__figureButton")) {
+    const number = button.parentElement!.querySelector(".ArticleFigure__title");
+    const caption = button.querySelector("figcaption");
+    if (number && caption) (caption.querySelector("p") ?? caption).prepend(`${number.textContent!.trim()}. `), number.remove();
+    button.replaceWith(...button.childNodes);
+  }
+  // The first mention of a reference is a button.
+  for (const mark of paper.querySelectorAll('span.ArticleReference[id$="-button"]')) {
+    const a = document.createElement("a");
+    a.setAttribute("href", `#${mark.id.replace(/-button$/, "")}`);
+    a.append(...mark.childNodes);
+    mark.replaceWith(a);
+  }
+  // A number that is a figure's or a year ("Figures 2, 3"; "Ribeiro et al., 2023, 2024") read as a note's mark, and the figure as its note.
+  for (const a of paper.querySelectorAll('a.ArticleReference[href^="#"]')) if (/^\d+$/.test(a.textContent!.trim()) && !a.getAttribute("href")!.endsWith(`B${a.textContent!.trim()}`)) a.replaceWith(...a.childNodes);
+  for (const part of paper.querySelectorAll(".References__surname, .References__name, .References__source")) part.after(part.matches(".References__name") && part.nextElementSibling ? ", " : " ");
+  for (const list of paper.querySelectorAll("ul.References")) {
+    const ol = document.createElement("ol");
+    ol.append(...list.childNodes);
+    list.replaceWith(ol);
+  }
+}
+
 /** A Research Square preprint: most parts fold under a button that holds its heading, which went with the button; the site's
  *  own notes stand before the first part and after the last, and its figures are 150 pixels wide, the full one beside it in
  *  the address. A part's own headings are as deep as the part's. Returns whether it was one. */
@@ -485,6 +515,21 @@ function furtherReading(document: Document) {
       const a = entry.querySelector('a[href]:not([href^="#"])');
       if (a && a.textContent!.trim() === entry.textContent!.trim()) entry.replaceWith(Object.assign(document.createElement("p"), { innerHTML: a.outerHTML }));
     }
+  }
+}
+
+/** A list whose items hold their own marks ("(1)", "●", a typewriter's "o"), its style showing no others: Markdown's own stood beside
+ *  them ("1. (1)", "• ●"). */
+function ownMarks(document: Document) {
+  for (const list of document.querySelectorAll("ol, ul")) {
+    const start = Number(list.getAttribute("start")) || 1;
+    const marks = Array.from(list.children).map((li, i) => {
+      let first: Node | null = li;
+      while (first?.childNodes.length) first = Array.from(first.childNodes).find((n) => n.textContent?.trim()) ?? null;
+      const mark = first?.nodeType === 3 && (list.tagName === "OL" ? new RegExp(`^\\s*(?:\\(${start + i}\\)|${start + i}[.)])(?:\\s+|$)`) : /^\s*(?:[●•○◦▪■‣]\s*|o$)/).exec(first.textContent!)?.[0];
+      return mark ? { first: first!, mark } : undefined;
+    });
+    if (marks.every(Boolean)) for (const m of marks) m!.first.textContent = m!.first.textContent!.slice(m!.mark.length);
   }
 }
 
@@ -762,7 +807,9 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   const heading = parts.slice(1, -1).find((p) => h1.some((h) => same(h, p)) && !isSite(p));
   if (heading) return page.h2.map(flat).some((h) => same(h, parts[0]!)) ? parts[0]! : heading;
   const cut = t.match(new RegExp(`^(.+)\\s+${DASH}\\s+(.+)$`));
-  if (!cut) return t;
+  // A title that leaves out what the page is under ("Types", headed "Galaxy Types").
+  const longer = page.h1.length === 1 && h1[0]?.toLowerCase().endsWith(` ${t.toLowerCase()}`) ? h1[0]!.slice(0, -t.length).trim() : "";
+  if (!cut) return /^\p{L}[\p{L} ’'-]{1,30}$/u.test(longer) && !isSite(longer) ? h1[0]! : t;
   const [, first, last] = cut as unknown as [string, string, string];
   const headed = h1.some((h) => same(h, last));
   if (headed && page.h2.map(flat).some((h) => same(h, first))) return first;
@@ -772,6 +819,12 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
 }
 /** What sites put between a page's title and their own name. */
 const DASH = "(?:[-–—|·•»]|::|--)";
+
+/** The paper's name in the tag journals and archives write for search engines. */
+const citedTitle = (document: Document) => document.querySelector('meta[name="citation_title" i]')?.getAttribute("content")?.replace(/<\/?\w[^>]*>/g, "").replace(/\s+/g, " ").trim();
+
+const citedAuthors = (document: Document) =>
+  byline(Array.from(document.querySelectorAll('meta:is([name="citation_author" i], [property="citation_author"])'), (m) => authorList([m.getAttribute("content") ?? ""]) ?? "").filter(Boolean));
 
 /** What a page shows and says of itself that tells a title from its site: read before the reader changes the page. */
 function names(document: Document, url: string) {
@@ -1720,20 +1773,27 @@ function pubMedCentral(doc: Document) {
   }
 }
 
+/** Where a paper is, and what the page that leads there calls it. */
+export type Paper = { full?: string; pdf?: string; title?: string; author?: string; published?: string };
+
 const BOOKSHELF_TEXT = '.body-content[itemprop="text"]';
 const JOURNAL_TEXT = ".highwire-markup .fulltext-view, .highwire-markup .abstract-view";
 
 /** Where the whole paper is, on a HighWire journal's page of its abstract (the page a DOI opens; bioRxiv, medRxiv): its
- *  page and its PDF; or the PDF a course's page shows. None on any other page. */
-export function abstractOf(html: string, url: string): { full?: string; pdf?: string } | undefined {
-  if (!/\babstract-view\b|\bpdf-viewer\b/.test(html)) return undefined;
-  const { document } = parseHTML(html);
+ *  page and its PDF; or the PDF a course's page or a preprint's (EcoEvoRxiv, EarthArXiv) shows, a preprint's under the name the
+ *  page gives it. None on any other page. */
+export function abstractOf(html: string, url: string): Paper | undefined {
+  if (!/\babstract-view\b|\bpdf-viewer\b|citation_pdf_url/.test(html)) return undefined;
+  const document = parseHTML(html).document as unknown as Document;
+  const at = (name: string) => webAddress(document.querySelector(`meta[name="citation_${name}_url"]`)?.getAttribute("content"), url);
   // MIT OpenCourseWare's page of a lecture's slides: a line about them, and the PDF set in the page.
   const slides = document.querySelector(".resource-page-container .pdf-viewer") && document.querySelector('a.download-file[href$=".pdf"]');
   if (slides) return { pdf: webAddress(slides.getAttribute("href"), url) };
-  if (!document.querySelector(".article.abstract-view") || document.querySelector(".article.fulltext-view")) return undefined;
-  const at = (name: string) => webAddress(document.querySelector(`meta[name="citation_${name}_url"]`)?.getAttribute("content"), url);
   const [full, pdf] = [at("full_html"), at("pdf")];
+  // A page with the paper's own text beside its PDF is the paper.
+  if (pdf && Array.from(document.querySelectorAll("iframe[src]")).some((f) => f.getAttribute("src")!.replace(/%2F/gi, "/").includes(new URL(pdf).pathname)) && (proseOf(document)?.length ?? 0) < 10_000)
+    return { pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
+  if (!document.querySelector(".article.abstract-view") || document.querySelector(".article.fulltext-view")) return undefined;
   return full || pdf ? { full, pdf } : undefined;
 }
 
@@ -1964,7 +2024,7 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 const MON = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
 const DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
 const SHOWN: [RegExp, (m: RegExpMatchArray) => [string, string, string?]][] = [
-  [/\b(\d{4})-(\d{2})-(\d{2})\b/, (m) => [m[1]!, m[2]!, m[3]]],
+  [/\b(\d{4})-(\d{2})-(\d{2})(?:\b|T)/, (m) => [m[1]!, m[2]!, m[3]]],
   // As a journal's tag writes it, "2026/02/15".
   [/^\s*(\d{4})\/(\d{1,2})\/(\d{1,2})\s*$/, (m) => [m[1]!, m[2]!, m[3]]],
   [new RegExp(`\\b${DAY}\\s+${MON},?\\s+(\\d{4})\\b`, "i"), (m) => [m[3]!, m[2]!, m[1]]],
@@ -1982,7 +2042,7 @@ const SHOWN: [RegExp, (m: RegExpMatchArray) => [string, string, string?]][] = [
  *  a date the text talks about never becomes the page's. A month and year is kept as just that ("2023-07"). */
 export function shownDate(document: Document): string | undefined {
   // The scholarly and Dublin Core tags (gwern.net, journals) say it where the extractor doesn't look.
-  for (const name of ["citation_publication_date", "citation_date", "dc.date.issued", "dcterms.issued", "dc.date"]) {
+  for (const name of ["citation_publication_date", "citation_date", "citation_online_date", "dc.date.issued", "dcterms.issued", "dc.date"]) {
     const v = document.querySelector(`meta[name="${name}" i]`)?.getAttribute("content");
     const iso = v && dateIn(v);
     if (iso) return iso;
@@ -2255,13 +2315,20 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     ? undefined
     : cleanAuthor(authorList(Array.from(document.querySelectorAll('meta[name="dc.creator" i], meta[name="dcterms.creator" i]'), (m) => m.getAttribute("content") ?? "")));
   // A journal article's authors, each in a tag of its own: twelve names in a row were too long to be a byline, and went.
-  const cited = byline(Array.from(document.querySelectorAll('meta:is([name="citation_author" i], [property="citation_author"])'), (m) => authorList([m.getAttribute("content") ?? ""]) ?? "").filter(Boolean));
+  const cited = citedAuthors(document as unknown as Document);
+  const titled = citedTitle(document as unknown as Document);
   // A title with a line break written into it as "&#10;" is its first line; the rest is the title page's subtitle.
   for (const m of document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"], meta[name="dc.title" i]')) m.setAttribute("content", (m.getAttribute("content") ?? "").replace(/(\S)\s*&#(?:10|13|x0?[ad]);[\s\S]*$/i, "$1"));
   try {
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
     // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell.
     for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    // A pop-up the page keeps hidden until a click: the extractor took MIT OpenCourseWare's notice for a short page's hidden text.
+    for (const e of document.querySelectorAll('[role="dialog"][aria-hidden="true"]')) e.remove();
+    // An older Project Gutenberg page's marks around the book.
+    for (const e of document.querySelectorAll("div, p, pre")) if (/^\s*\*\*\* ?(?:START|END) OF TH(?:E|IS) PROJECT GUTENBERG EBOOK[^*]*\*\*\*\s*$/.test(e.textContent ?? "")) e.remove();
+    // A figure whose class says only how its picture fills it ("hds-cover-wrapper"): the extractor took it for a page's cover.
+    for (const e of document.querySelectorAll('figure[class*="cover-"]')) e.removeAttribute("class");
     // An empty ad slot's label, and a Drupal page's side box of nothing but a heading and links to other pages ("Other Articles").
     for (const e of document.querySelectorAll("div, p")) if (!e.children.length && /^\s*advertisements?\s*$/i.test(e.textContent ?? "")) e.remove();
     for (const e of document.querySelectorAll(".block-layout-builder")) {
@@ -2313,6 +2380,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     sphinxNotes(document as unknown as Document);
     const journal = highWire(document as unknown as Document, url);
     plos(document as unknown as Document);
+    frontiers(document as unknown as Document);
     numberedReferences(document as unknown as Document);
     footnoteLists(document as unknown as Document);
     const own = ownLinks(document as unknown as Document, url);
@@ -2321,6 +2389,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     hiddenLabels(document as unknown as Document);
     furtherReading(document as unknown as Document);
     letteredLists(document as unknown as Document);
+    ownMarks(document as unknown as Document);
     cellLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
     methodNames(document as unknown as Document);
@@ -2420,11 +2489,15 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // A page that holds its article may send others beside it (ai-2027.com's supplements).
     const data = sentArticle(html, url);
     const sent = data && plainLength(data) > plainLength(r.content) * 2 ? data : undefined;
-    const title = siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named) || url;
+    // A journal's own tag names the paper where the page's title is the site's (USGS's reports). An older Project Gutenberg page
+    // names its book and author in one line.
+    const ebook = /^The Project Gutenberg eBook of (.+?),? by (.+)$/i.exec(r.title);
+    const found = ebook?.[1] || siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named);
+    const title = (titled && !titled.toLowerCase().includes(found.toLowerCase()) ? titled : found || titled) || url;
     const full = sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math))))));
     const over = nameOverTitle(full, title);
     // A note that opens with code has it under its mark, set in as a note's own: the fence beside the mark closed on the next note.
-    const text = titleOnce(over?.rest ?? full, title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
+    const text = titleOnce((over?.rest ?? full).replace(/^#+ (?:table of )?contents\n+(?=#)/i, ""), title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
     const drawn = drawnMath(boldHeads(text));
     const slugs = headingSlugs(drawn);
     const { body, ids } = lineLinks(placeLinks(drawn, (id) => {
@@ -2441,7 +2514,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
       const video = (sequence && sequence.video) || lecture;
-      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name, published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name, published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
     }
   } catch {
     // fall through to Readability

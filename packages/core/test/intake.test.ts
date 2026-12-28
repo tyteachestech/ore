@@ -984,6 +984,28 @@ describe("import coverage: web pages", () => {
     expect(b).not.toContain("<sup>");
   });
 
+  test("a paper on Frontiers keeps its captions and its authors' names apart, each figure once, and nothing of the page around it", async () => {
+    // frontiers-paper.html: written for Ore, in Frontiers' markup.
+    const doc = await htmlToDoc(web("frontiers-paper.html"), "https://www.frontiersin.org/articles/10.3389/1/full");
+    const md = doc.markdown;
+    expect([doc.title, doc.author, doc.published]).toEqual(["Geese keep a salt meadow short", "Ada Marsh, Tomas Reed", "2021-06-18"]);
+    expect(md).toStartWith("## Abstract\n");
+    expect(md).toContain("Figure 1. The outer bank with **(a)** fenced and **(b)** open plots.");
+    expect(md).toContain("Figure 2. Mean grass height in open plots");
+    expect(md.match(/!\[/g)).toHaveLength(2);
+    expect(md).toContain("([**Figure 1**](#figure-1-the-outer-bank-with-a-fenced))");
+    expect(md).toContain("([Dahl, 2008](#dahl-m-2008-geese-on-the-tideline-meadow); [Okoro et al., 2009](#okoro-p-vale-s-j-quill-t-2009), 2011)");
+    // A figure's number or a year is no note's mark.
+    expect(md).not.toContain("[^");
+    expect(md.match(/^#.*/gm)).toEqual(["## Abstract", "## 1 Introduction", "## 2 Results", "### 2.1 Plant species", "## References"]);
+    expect(md.slice(md.indexOf("## References"))).toBe(`## References
+
+1. Dahl M. (2008). Geese on the tideline. *Meadow Lett.* 4, 12–19.
+2. Okoro P., Vale S. J., Quill T. (2009). What a flock leaves behind. *Coast* 11, 683–689.
+3. Okoro P., Vale S. J. (2011). Winter grazing, ten years on. *Coast* 13, 5–9.
+`);
+  });
+
   test("a paper on PLOS keeps its reference list and every mark to it, its figures once and at reading size, and links to them", async () => {
     // plos-paper.html: written for Ore, in PLOS ONE's markup.
     const url = "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0000001";
@@ -7888,6 +7910,58 @@ describe("shapes the live check found", () => {
     serve({ [link]: { body: abstract, type: HTML } });
     // The Add box names the paper without fetching it.
     expect(await peekLink(link)).toEqual({ title: "How folds form", author: "Maya Reed and Tom Ode", type: "article" });
+  });
+
+  test("a preprint's page that only frames its PDF brings in the paper, under the page's name for it, or says where it is", async () => {
+    const link = "https://preprints.example/repository/view/8/";
+    const pdf = "https://preprints.example/repository/object/8/download/15/";
+    const shown = (body: string) => page("Geese and grass", body, `<meta name="citation_title" content="Geese and grass"><meta name="citation_author" content="Ada Marsh"><meta name="citation_author" content="Tomas Reed"><meta name="citation_publication_date" content="2025-02-03"><meta name="citation_pdf_url" content="${pdf}">`);
+    const frame = '<iframe src="/repository/view/8/pdf/?file=/repository/object/8/download/15/"></iframe>';
+    const html = shown(`<main><h1>Geese and grass</h1><div>${frame}<p>You must log in to post a comment.</p></div><h2>Abstract</h2>${prose("geese", 2)}<p>Downloads: 394</p></main>`);
+    serve({ [link]: { body: html, type: HTML }, [pdf]: { body: readFileSync(file("paper.pdf")), type: "application/pdf" } });
+    expect((await addSource(await tempLibrary(), link)).meta).toMatchObject({ type: "pdf", url: link, title: "Geese and grass", author: "Ada Marsh and Tomas Reed", published: "2025-02-03" });
+    serve({ [link]: { body: html, type: HTML } });
+    await expect(addSource(await tempLibrary(), link)).rejects.toThrow(`only part of the text, and Ore couldn’t fetch the rest. Open ${pdf} in your browser`);
+    // A page that holds the paper's text beside its PDF is the paper.
+    expect(abstractOf(shown(`<main>${frame}${prose("geese", 120)}</main>`), link)).toBeUndefined();
+    expect(abstractOf(shown(`<main>${prose("geese", 2)}</main>`), link)).toBeUndefined();
+  });
+
+  test("a figure whose class says its picture covers its box stays, and the page's heading is the title", async () => {
+    // NASA's science pages: the menu's name for the page in its title, its date in two records, a list of contents whose links go.
+    const image = (n: number) => `<div class="hds-media"><figure class="hds-media-inner hds-cover-wrapper"><a href="https://site.example/${n}.jpg"><img src="https://site.example/${n}.jpg?w=1200" width="1200" height="900" alt="Galaxy ${n}"></a></figure><p>Galaxy ${n}, seen from orbit.</p></div>`;
+    const record = (t: string) => `<script type="application/ld+json">{"@type":"NewsArticle","headline":"Types","datePublished":"${t}"}</script>`;
+    const doc = await htmlToDoc(page("Types - Sky Science", `<main><article><h1>Galaxy Types</h1><div><h2>Contents</h2><ul><li><a href="#spiral">Spiral Galaxies</a></li><li><a href="#round">Round Galaxies</a></li></ul></div><h2 id="spiral">Spiral Galaxies</h2>${image(1)}${prose("spirals")}<h2 id="round">Round Galaxies</h2>${image(2)}${prose("round ones")}</article></main>`,
+      `<meta property="og:site_name" content="Sky Science"><meta property="og:title" content="Types - Sky Science"><script type="application/ld+json">{"@graph":[{"@type":"Article","datePublished":"2020-09-21T23:44:01-04:00"},{"@type":"NewsArticle","datePublished":"2020-09-22T03:44:01Z"}]}</script>${record("2020-09-22T03:44:01Z")}`), "https://site.example/galaxies/types/");
+    expect(doc.markdown.match(/!\[Galaxy \d\]/g)).toHaveLength(2);
+    expect(doc.title).toBe("Galaxy Types");
+    expect(doc.published).toStartWith("2020-09-2");
+    expect(doc.markdown).toStartWith("## Spiral Galaxies");
+  });
+
+  test("a report named after its site takes the title and date its citation tags give, and its lists count once", async () => {
+    // A USGS report's own page.
+    const item = (mark: string, text: string) => `<li><p><span class="label">${mark}</span> ${text}</p></li>`;
+    const doc = await htmlToDoc(page("Bees of the Plains, 2025–35", `<main><article><h1>Bees of the Plains, 2025–35</h1>${prose("bees")}<ol>${item("(1)", "Count the bees.")}${item("(2)", "Count the flowers.")}</ol>${prose("nests")}<ul>${item("●", "Train the counters.")}<li><p><span class="label">●</span> Share the counts.</p><ul>${item("o", "One map a year.")}</ul></li></ul>${prose("hours", 1)}<ul><li>Hours are counted from noon in every plot, winter and summer.</li><li>● This one mark is the writer's own, since its neighbour has none.</li></ul>${prose("maps", 1)}</article></main>`,
+      '<meta property="og:title" content="Publications Warehouse"><meta name="citation_title" content="Bees of the &lt;i&gt;Plains&lt;/i&gt;, 2025–35"><meta name="citation_publication_date" content="2025"><meta name="citation_online_date" content="2025-06-12T12:33:57">'), "https://pubs.example/publication/1/full");
+    expect([doc.title, doc.published]).toEqual(["Bees of the Plains, 2025–35", "2025-06-12"]);
+    expect(doc.markdown).toContain("1. Count the bees.\n2. Count the flowers.");
+    expect(doc.markdown).toMatch(/- Train the counters\.\n- Share the counts\.\n\s+- One map a year\./);
+    expect(doc.markdown).toContain("summer.\n- ● This one mark");
+  });
+
+  test("an older Project Gutenberg page is the book, by its name and author", async () => {
+    const doc = await htmlToDoc(page("The Project Gutenberg eBook of The River Papers, by Ada Marsh, Tomas Reed, and Pia Vale", `<div>*** START OF THE PROJECT GUTENBERG EBOOK 99 ***</div><h1>THE RIVER PAPERS</h1><h2>No. 1</h2>${prose("rivers")}<div>*** END OF THE PROJECT GUTENBERG EBOOK 99 ***</div>`), "https://www.gutenberg.org/files/99/99-h/99-h.htm");
+    expect([doc.title, doc.author]).toEqual(["The River Papers", "Ada Marsh, Tomas Reed, Pia Vale"]);
+    expect(doc.markdown).toStartWith("## No. 1\n");
+    expect(doc.markdown).not.toContain("GUTENBERG");
+  });
+
+  test("a course video's page keeps its description, not the pop-up it hides", async () => {
+    const doc = await htmlToDoc(page("Lecture 3", `<div class="video-page"><div class="description"><p><strong>Description:</strong> The professor discussed time dilation.</p></div><iframe src="https://www.youtube.com/embed/tJ2AJJMcQXs"></iframe></div><div class="modal" role="dialog" aria-hidden="true"><h2>You are leaving the course</h2>${prose("outside sites", 2)}</div>`), "https://ocw.mit.edu/courses/8-286/resources/lecture-3/");
+    expect(doc.markdown).toContain("The professor discussed time dilation.");
+    expect(doc.markdown).not.toContain("leaving");
+    expect(doc.lessonVideo).toBe("https://www.youtube.com/watch?v=tJ2AJJMcQXs");
   });
 
   test("a site that asks for a moment between pictures gets it once, and every picture is saved", async () => {

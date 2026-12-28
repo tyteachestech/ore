@@ -24,6 +24,7 @@ import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, I
 import { academyVideo, isCourseUrl, isPlaylistUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
+import type { Paper } from "./web.ts";
 import { languageTag, scriptLanguage, soundLanguage } from "./language.ts";
 import { arxivId } from "./links.ts";
 import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
@@ -481,13 +482,13 @@ function pastScan(html: string): string | undefined {
 
 /** The paper a page of its abstract leads to: its page, else its PDF (a new preprint has that first). Refused when neither
  *  is there for Ore, as with a journal's subscribers' papers: the abstract is never saved as the paper. */
-async function wholePaper(paper: { full?: string; pdf?: string }, opts: AddOptions, hops = 0): Promise<NewItem> {
+async function wholePaper(paper: Paper, opts: AddOptions, hops = 0): Promise<NewItem> {
   // A paper's own page that answers with the abstract again comes back here, one hop on.
   if (hops < 3) {
     const page = paper.full && (await fromUrl(paper.full, opts, 3).catch(() => null));
     if (page) return page;
     const pdf = paper.pdf && (await fromUrl(paper.pdf, opts, 3).catch(() => null));
-    if (pdf && pdf.type === "pdf") return pdf;
+    if (pdf && pdf.type === "pdf") return { ...pdf, title: paper.title || pdf.title, author: paper.author ?? pdf.author, published: paper.published ?? pdf.published };
   }
   throw new Error(`That page holds only part of the text, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and add that page.`);
 }

@@ -220,7 +220,8 @@ export function cleanTitle(t: string | undefined, { numbers = false } = {}): str
 
 /** A date as a page gives one, or undefined unless it is one real date ("1 month ago", "Elapsed00:00" and lists are dropped). */
 export function cleanDate(d: string | undefined): string | undefined {
-  const s = d?.trim();
+  // The extractor joins a page's two records of one time ("2020-09-21T23:44:01-04:00, 2020-09-22T03:44:01Z").
+  const s = d?.trim().replace(/^(\d{4}-\d\d-\d\dT[^,\s]+), \d{4}-\d\d-\d\dT[^,\s]+$/, "$1");
   if (!s || s.length > 40 || (s.replace(/(:\d\d(?:\.\d+)?) ?[+-]\d{4}$/, "$1").match(/\d{4}/g) ?? []).length !== 1 || Number.isNaN(Date.parse(s))) return undefined;
   return s;
 }
