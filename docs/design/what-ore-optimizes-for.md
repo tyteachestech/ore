@@ -2,7 +2,7 @@
 
 The requirements every design starts from and is judged by. Read it before designing or changing anything the learner sees, does or is rewarded for. The [North Star](north-star.md) says where Ore is going; this page says what a design has to do to get there. [Decisions](../DECISIONS.md) win where they differ.
 
-Built from what Tyler has said since October, with the open points settled on 2026-12-28 (D471).
+Built from what Tyler has said since October, with the open points settled on 2026-12-28 (D-new-what-ore-optimizes-for).
 
 ## In one sentence
 
