@@ -569,6 +569,23 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
   const canSeek = total > 0 && (player.ready || (player.multipart && player.error !== null));
   // Said only once the wait is long enough to see, so a file read at once never flashes it.
   const loading = useAfter(audio && off && player.error === null, 500);
+  // Loading and retry text can wrap above the controls. Leave that extra room
+  // for the phone's toasts and the end of the transcript until the message clears.
+  const message = PHONE && audio && (loading || player.error !== null);
+  useLayoutEffect(() => {
+    if (!message) return;
+    const pin = box.current?.closest<HTMLElement>(".player-pin");
+    const app = pin?.closest<HTMLElement>(".phone-app");
+    if (!pin || !app) return;
+    const measure = () => app.style.setProperty("--audio-bar", `${pin.offsetHeight + 4}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(pin);
+    return () => {
+      observer.disconnect();
+      app.style.removeProperty("--audio-bar");
+    };
+  }, [message]);
   return (
     <div className={`player${audio ? " audio" : ""}`} ref={box} style={size.fit && !audio ? { width: size.fit.width, marginLeft: size.fit.left } : undefined}>
       {audio ? (

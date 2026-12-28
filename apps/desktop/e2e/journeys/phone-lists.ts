@@ -799,16 +799,28 @@ journey("phone: Source actions offers no Reimport, which needs the Mac", async (
 }, "phone");
 
 journey("phone: a recording plays from a bar above the bottom bar, its timestamps on screen", async (page) => {
+  // Hold the file while the extra loading line is on screen, then check the shorter bar too.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/library-file\/.*\.wav/, async (route) => { await held; await route.continue(); });
   await phoneSource(page, "Lecture 4");
   const bar = page.locator(".player-pin:has(.player.audio)");
-  await bar.waitFor();
-  const b = (await bar.boundingBox())!;
-  const tools = (await page.locator(".phone-tools").boundingBox())!;
-  if (b.y + b.height > tools.y || b.y < 844 / 2) throw new Error(`the recording's bar is at ${Math.round(b.y)}–${Math.round(b.y + b.height)}, not just above the bottom bar at ${Math.round(tools.y)}`);
-  // The confirmation on opening a just-added episode covered Play. The live region stays mounted
-  // even between messages, so this checks its placement regardless of how quickly an import lands.
-  const toast = await page.locator(".toasts").evaluate((el) => el.getBoundingClientRect().bottom);
-  if (toast > b.y) throw new Error(`a toast ends at ${Math.round(toast)}, over the player at ${Math.round(b.y)}`);
+  const placement = async () => {
+    const b = (await bar.boundingBox())!;
+    const tools = (await page.locator(".phone-tools").boundingBox())!;
+    if (b.y + b.height > tools.y || b.y < 844 / 2) throw new Error(`the recording's bar is at ${Math.round(b.y)}–${Math.round(b.y + b.height)}, not just above the bottom bar at ${Math.round(tools.y)}`);
+    // The confirmation on opening a just-added episode covered Play. The live region stays mounted
+    // even between messages, so this checks its placement regardless of how quickly an import lands.
+    const toast = await page.locator(".toasts").evaluate((el) => el.getBoundingClientRect().bottom);
+    if (toast > b.y) throw new Error(`a toast ends at ${Math.round(toast)}, over the player at ${Math.round(b.y)}`);
+  };
+  try {
+    await bar.getByText("Loading the recording…").waitFor();
+    await placement();
+  } finally { release(); }
+  await bar.locator(".ctl.play:enabled").waitFor();
+  await bar.locator(".video-error").waitFor({ state: "detached" });
+  await placement();
   await fits44(page, ".player.audio .ctl.play", "Play");
   const left = await page.locator(".doc .ts").first().evaluate((e) => e.getBoundingClientRect().left);
   if (left < 0) throw new Error(`a timestamp starts at x ${Math.round(left)}, off the screen`);
