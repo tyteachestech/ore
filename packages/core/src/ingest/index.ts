@@ -800,16 +800,19 @@ export async function arxivListing(url: string, draft: NewItem): Promise<NewItem
   // One with no title in its markup has its link's.
   const stamp = /^(?:arXiv:\S+|https?:\/\/)/i.test(draft.title ?? "");
   if (!id || (draft.author && draft.published && !stamp)) return draft;
-  const res = await fetch(`https://export.arxiv.org/api/query?id_list=${id}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) }).catch(() => null);
-  const xml = res?.ok ? await res.text().catch(() => "") : "";
+  const read = (at: string) => fetch(at, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+  const xml = await read(`https://export.arxiv.org/api/query?id_list=${id}`);
   // An id arXiv can't find answers with an error entry ("Error", by "arXiv api core"), not a paper.
   const found = xml.match(/<entry>([\s\S]*?)<\/entry>/)?.[1] ?? "";
   const entry = /<id>[^<]*api\/errors/.test(found) ? "" : found;
   const xmlText = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-  const names = [...entry.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)].map((m) => xmlText(m[1]!)).filter(Boolean);
-  const published = entry.match(/<published>([^<]+)<\/published>/)?.[1]?.trim();
+  // The listing turns askers away when it is busy; the paper's own page says the same in its head.
+  const page = entry ? "" : await read(`https://arxiv.org/abs/${id}`);
+  const head = (name: string) => [...page.matchAll(new RegExp(`<meta name="citation_${name}" content="([^"]+)"`, "g"))].map((m) => xmlText(m[1]!));
+  const names = entry ? [...entry.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)].map((m) => xmlText(m[1]!)).filter(Boolean) : head("author").map((n) => n.replace(/^([^,]+), (.+)$/, "$2 $1"));
+  const published = entry ? entry.match(/<published>([^<]+)<\/published>/)?.[1]?.trim() : head("date")[0]?.replaceAll("/", "-");
   const author = byline(names);
-  const title = xmlText(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? "") || undefined;
+  const title = (entry ? xmlText(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? "") : head("title")[0]) || undefined;
   // With no listing, the paper's number says the month it came out (1602.07032, hep-th/9711200).
   const [, year, month] = id.match(/(?:^|\/)(\d{2})(\d{2})/)!;
   return { ...draft, title: stamp && title ? title : draft.title, author: author ?? draft.author, published: draft.published ?? published ?? `${Number(year) > 90 ? 19 : 20}${year}-${month}` };

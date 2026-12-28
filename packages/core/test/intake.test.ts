@@ -585,6 +585,108 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).toMatch(/\[Figure 1\]\([^)]*\) shows it\./);
   });
 
+  // Month 6. The pages are written for Ore, in the markup of the ones each came from.
+  const SPREAD = "<p>The spread of a set of numbers says how far a value lies from the middle, and a wide spread makes one value say less about the next.</p>".repeat(6);
+
+  test("a table's cells keep the formulas KaTeX drew in them, and one whose code runs over a line is still a formula", async () => {
+    // Distill's article on Bayesian optimization: "is expensive to evaluate", "a box constraint: ."
+    const drawn = (tex: string) => `<span><span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>f</mi></mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="strut" style="height:0.6em;"></span><span class="mord mathit">f</span></span></span></span>`;
+    const page = `<html><head><title>Search</title></head><body><article><h1>Search</h1>${SPREAD}<table><tbody><tr><th><h3>In general</h3></th><th><h3>In a mine</h3></th></tr><tr><td>${drawn("f")} is costly to try.</td><td>One range: ${drawn("0 \\leq x \\leq 6")}.</td></tr></tbody></table><p>Our regret is ${drawn("a -\n   b")} here. <span class="katex-display">${drawn("y = f(x)")}</span></p>${SPREAD}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/search")).markdown;
+    expect(md).toContain("| In general | In a mine |\n| --- | --- |\n| $$f$$ is costly to try. | One range: $$0 \\leq x \\leq 6$$. |");
+    expect(md).toContain("Our regret is $$a - b$$ here.");
+    expect(md).toContain("\n$$\ny = f(x)\n$$\n");
+  });
+
+  test("a letter with a line over it keeps the line, and a formula a book builds from tables is one formula", async () => {
+    // Think Stats, as HeVeA makes every book: "the sample mean, x", "MSE = | 1 m | ∑(x − µ)²".
+    const cell = (inside: string) => `<td class="dcell">${inside}</td>`;
+    const mean = '<span style="text-decoration:overline">x</span>';
+    const over = (a: string, b: string) => `<table class="display"><tr>${cell(a)}</tr><tr><td class="hbar"></td></tr><tr>${cell(b)}</tr></table>`;
+    const page = `<html><head><title>Estimation</title></head><body><article><h1>Estimation</h1>${SPREAD}<p>Use the sample mean, ${mean}, as an estimate, and <span style="text-decoration:overline">AB</span> as a side.</p><table class="display dcenter"><tr>${cell("<i>MSE</i>&nbsp;=&nbsp;")}${cell(over("1", "<i>m</i>"))}${cell(`&nbsp;∑(${mean}&nbsp;−&nbsp;µ)<sup>2</sup>`)}</tr></table>
+      <table class="display dcenter"><tr>${cell("one")}${cell("two")}</tr><tr>${cell("three")}${cell("four")}</tr></table>${SPREAD}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/estimation")).markdown;
+    expect(md).toContain("the sample mean, x\u0304, as an estimate, and AB as a side.");
+    const tex = /\n\$\$\n(.+)\n\$\$\n/.exec(md)?.[1];
+    expect(tex).toBe("\\mathrm{MSE} = \\frac{1}{m} ∑(x\u0304 − µ)^{2}");
+    expect(() => katex.renderToString(tex!, { displayMode: true, throwOnError: true, strict: "ignore" })).not.toThrow();
+    // One it can't read as a formula keeps its cells.
+    expect(md).toContain("| three | four |");
+  });
+
+  test("a PubMed Central paper keeps the percent signs in its formulas, and its displayed equations are formulas with their numbers", async () => {
+    // PMC13321366: "would result in 47 of the world population"; each equation was a small table.
+    const math = (inside: string, display = "inline") => `<math display="${display}"><mrow>${inside}</mrow></math>`;
+    const row = (inside: string) => `<mtable><mtr><mtd columnalign="right"><mrow>${inside}</mrow></mtd></mtr></mtable>`;
+    const max = "<msub><mi>x</mi><mrow><mo>max</mo></mrow></msub>";
+    const page = `<html><head><title>Large cities</title></head><body><main id="main-content"><article><section class="body main-article-body"><section id="s1"><h2 class="pmc_sec_title">1. Growth</h2>${SPREAD}<p>It would hold ${math("<mn>47</mn><mo>%</mo>")} of the world, up (${math("<mo>+</mo><mn>4.8</mn><mi>%</mi>")}).</p>
+      <table class="disp-formula p" id="eqn5"><tr><td class="formula">${math(row(`<mi>a</mi><mo>=</mo><mo>log</mo><mo>(</mo>${max}<mo>)</mo>`), "block")}</td><td class="label">[5]</td></tr></table>${SPREAD}</section></section></article></main></body></html>`;
+    const md = (await htmlToDoc(page, "https://pmc.ncbi.nlm.nih.gov/articles/PMC3/")).markdown;
+    expect(md).toMatch(/hold \$\$47\\%\$\$ of the world, up \(\$\$\+ ?4\.8\\%\$\$\)\./);
+    const tex = /\n\$\$\n(.+)\n\$\$\n/.exec(md)?.[1];
+    expect(tex).toBe("a = \\log ( x_{\\max} ) \\tag*{[5]}");
+    expect(() => katex.renderToString(tex!, { displayMode: true, throwOnError: true })).not.toThrow();
+    expect(md).not.toContain("|");
+  });
+
+  test("a chart drawn in an arXiv paper's page keeps the words on its axes and in its legend", async () => {
+    // 2602.21495, Figures 5 and 6: words laid over the drawing as HTML, which a saved drawing shows only when they say so.
+    const words = (inside: string) => `<g transform="translate(5,20)"><foreignObject width="60" height="8" overflow="visible"><span class="ltx_foreignobject_container"><span class="ltx_foreignobject_content">${inside}</span></span></foreignObject></g>`;
+    const eta = '<math class="ltx_Math" alttext="\\eta" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\\eta</annotation></semantics></math>';
+    const page = `<html><head><title>Tolls</title></head><body><article class="ltx_document"><h1 class="ltx_title ltx_title_document">Tolls</h1>${SPREAD}<figure class="ltx_figure"><svg class="ltx_picture" width="300" height="120" viewBox="0 0 300 120"><path d="M 0 0 L 250 90" stroke="#000"></path>${words(`Discomfort ${eta}`)}${words("Static-RO")}</svg><figcaption class="ltx_caption">Figure 5: Revenue.</figcaption></figure>${SPREAD}</article></body></html>`;
+    const { assets } = await htmlToDoc(page, "https://arxiv.org/html/2401.00021");
+    const svg = new TextDecoder().decode(assets![0]!.data);
+    expect(svg.match(/<foreignObject[^>]*><span xmlns="http:\/\/www\.w3\.org\/1999\/xhtml"|<foreignObject[^>]*><span [^>]*xmlns="http:\/\/www\.w3\.org\/1999\/xhtml"/g)).toHaveLength(2);
+    expect(svg).toMatch(/Discomfort <math [^>]*xmlns="http:\/\/www\.w3\.org\/1998\/Math\/MathML"[^>]*><semantics><mi>η<\/mi>/);
+    expect(svg).toContain("Static-RO");
+  });
+
+  test("an arXiv paper with a title set its own way keeps the page's title, its authors' raised marks, and its authors when the listing is busy", async () => {
+    // 2606.17530, added by its HTML link: titled "https://arxiv.org/html/2606.17530", by no one.
+    const dagger = '<math class="ltx_Math" alttext="\\dagger" display="inline"><semantics><mo>†</mo><annotation encoding="application/x-tex">\\dagger</annotation></semantics></math>';
+    const page = (title: string) => `<html><head><title>${title}</title></head><body><article class="ltx_document"><div class="ltx_titlepage"><p class="ltx_p">Dana Li<sup class="ltx_sup">1,2,${dagger}</sup>, Yun Moss<sup class="ltx_sup">3</sup>, Han Reed<sup class="ltx_sup">5,*</sup></p></div><section class="ltx_section"><h2 class="ltx_title ltx_title_section"><span class="ltx_tag">1</span>Introduction</h2>${SPREAD}</section></article></body></html>`;
+    const url = "https://arxiv.org/html/2401.00022";
+    const about = `<meta name="citation_title" content="Transit gains &amp; tolls" /><meta name="citation_author" content="Li, Dana" /><meta name="citation_author" content="Moss, Yun" /><meta name="citation_date" content="2024/01/16" />`;
+    serve({ [url]: { body: page("Transit gains and tolls"), type: HTML }, "https://arxiv.org/abs/2401.00022": { body: about, type: HTML } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ title: "Transit gains and tolls", author: "Dana Li and Yun Moss", published: "2024-01-16" });
+    expect(item.body).toContain("Dana Li$${}^{\\text{1,2,†}}$$, Yun Moss³, Han Reed$${}^{\\text{5,*}}$$");
+    // One LaTeXML named by its first section has the title of the paper's own page.
+    serve({ [url]: { body: page("1Introduction"), type: HTML }, "https://arxiv.org/abs/2401.00022": { body: about, type: HTML } });
+    expect((await addSource(await tempLibrary(), url)).meta.title).toBe("Transit gains & tolls");
+  });
+
+  test("phonetic letters an arXiv paper typed in TIPA come in as the sounds they stand for", async () => {
+    // 2005.03774: /ð/ read "/D/", and /oʎu/ "/oLu/", with no sign that anything was wrong.
+    const error = (command: string) => `<span class="ltx_ERROR undefined">\\${command}</span>`;
+    const page = `<html><head><title>Sounds</title></head><body><article class="ltx_document"><h1 class="ltx_title ltx_title_document">Sounds</h1>${SPREAD}<p class="ltx_p">Take /${error("textipa")}D/. DNA and /D/ stay. Say ${error("textipa")}["kA:t D@] or /${error("texttslig")}u${error("textlengthmark")}k/, not /${error("textbarglotstop")}/.</p><table class="ltx_tabular"><tr><th>word</th><th>IPA</th></tr><tr><td>olho</td><td><span class="ltx_text">/</span>${error("textipa")}<span class="ltx_text">oLu/</span></td></tr><tr><td>black</td><td><span>/</span>${error("textipa")}<span>\\\u0361textteshligaahppes/</span></td></tr></table>${SPREAD}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://arxiv.org/html/2401.00023")).markdown;
+    expect(md).toContain("Take /ð/. DNA and /D/ stay. Say \\[ˈkɑːt ðə\\] or /t͡suːk/, not /\\\\textbarglotstop/.");
+    expect(md).toContain("| olho | /oʎu/ |");
+    expect(md).toContain("| black | /t͡ʃaahppes/ |");
+  });
+
+  test("a link to a table or an equation goes to the line above it, not to its section's heading", async () => {
+    const page = `<html><head><title>Sounds</title></head><body><article><h1>Sounds</h1>${SPREAD}<h2>Stages</h2><p>Speech starts early (<a href="#t1">Table 1</a>), as (<a href="#e4">4</a>) says.</p><p>Babies tell voices apart.</p><div id="t1"><table><tr><th>Stage</th><th>Age</th></tr><tr><td>1</td><td>0 to 3 months</td></tr></table></div><p>We then bound the sum.</p><table id="e4" class="ltx_equation ltx_eqn_table"><tr class="ltx_eqn_row"><td class="ltx_eqn_cell"><math alttext="a=b"><mi>a</mi></math></td><td class="ltx_eqn_cell ltx_eqn_eqno"><span class="ltx_tag ltx_tag_equation">(4)</span></td></tr></table>${SPREAD}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/sounds")).markdown;
+    expect(md).toContain("[Table 1](#babies-tell-voices-apart)");
+    expect(md).toContain("([4](#we-then-bound-the-sum))");
+  });
+
+  test("in a table's cell, paragraphs stand apart and a boxed list reads as one line", async () => {
+    // Wikipedia's IPA article: "phonemic transcription.Also commonly seen", "- ⫽ ⫽ - { }".
+    const page = `<html><head><title>Marks</title></head><body><article><h1>Marks</h1>${SPREAD}<table><tr><th>Mark</th><th>Use</th></tr><tr><td><div class="plainlist"><ul><li>// //</li><li>{ }</li></ul></div></td><td>More abstract.<div class="paragraphbreak"></div>Also seen are braces.</td></tr><tr><td>[ ]</td><td><p>One.</p><p>Two.</p></td></tr></table>${SPREAD}</article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/marks")).markdown;
+    expect(md).toContain("| // //; { } | More abstract. Also seen are braces. |");
+    expect(md).toMatch(/\| One\. +Two\. \|/);
+  });
+
+  test("a formula alone on a line of pasted text is shown on its own", async () => {
+    const item = await addText(await tempLibrary(), "Why divide by n-1\n\nThe sum is smallest at the mean:\n\n$$\\sum_{i=1}^{n}(x_i-a)^2$$\n\nwhere $$a$$ is any point, for $5 of coffee and $3 of cake.\n\n```\n$$code$$\n```\n");
+    expect(item.body).toContain("\n\n$$\n\\sum_{i=1}^{n}(x_i-a)^2\n$$\n\nwhere $$a$$ is any point, for $5 of coffee and $3 of cake.");
+    expect(item.body).toContain("```\n$$code$$\n```");
+  });
+
   test("formulas come in as the reader's KaTeX can draw them: a number sign, LaTeX boxes and leftovers, words in MathML", async () => {
     // Written for Ore, in the markup of OpenStax's statistics book (course M22 and M25) and of LaTeXML (science M15).
     const words = "The spread of a set of numbers says how far a value lies from the middle, and a wide spread makes one value say less about the next.";
@@ -940,7 +1042,7 @@ describe("import coverage: web pages", () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Sugars</title></head><body><article><h1>Sugars</h1>${words}<p>See <a href="2-1-sugars#table-1">Table 2.1</a> and <a href="2-2-fats#table-1">Table 2.2</a>.</p><h2>Enzymes</h2>${words}<div id="table-1"><table><thead><tr><th>Enzyme</th><th>Product</th></tr></thead><tbody><tr><td>Amylase</td><td><ul><li>Maltose</li><li>Glucose</li></ul></td></tr></tbody></table></div>${words}</article></body></html>`;
     const md = (await htmlToDoc(page, "https://example.org/pages/2-1-sugars")).markdown;
-    expect(md).toContain("See [Table 2.1](#enzymes) and [Table 2.2](https://example.org/pages/2-2-fats#table-1).");
+    expect(md).toContain("See [Table 2.1](#enough-words-around-it-that-the-page-reads~8) and [Table 2.2](https://example.org/pages/2-2-fats#table-1).");
     expect(md).toContain("| Amylase | Maltose; Glucose |");
   });
 

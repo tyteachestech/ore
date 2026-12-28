@@ -634,7 +634,11 @@ function ownMarks(document: Document) {
 
 /** A list in a data table's cell, which Markdown keeps on one line: its items with "; " between, not a run of dashes. */
 function cellLists(document: Document) {
-  for (const list of document.querySelectorAll("td > ul")) {
+  // A heading in a head cell is the cell's words: its marks stood in the row.
+  for (const h of document.querySelectorAll("th > :is(h1, h2, h3, h4, h5, h6)")) h.replaceWith(...h.childNodes);
+  // Two paragraphs in one, or a break the page's template sets as an empty box, ran together.
+  for (const part of document.querySelectorAll("td > p + p, td > div")) if (part.previousSibling?.textContent?.trim()) part.before(" ");
+  for (const list of document.querySelectorAll("td > ul, td > div > ul")) {
     const items = Array.from(list.children);
     if (!list.closest("table")!.querySelector("th") || list.querySelector("ul, ol, p, pre, img, table") || items.some((li) => li.tagName !== "LI")) continue;
     const said = (n: Node | null) => !!n?.textContent?.trim();
@@ -1214,6 +1218,8 @@ function paperMath(doc: Document) {
     if (out.length) table.replaceWith(...out);
   }
   for (const math of Array.from(doc.querySelectorAll("math"))) {
+    // A chart's own stays as it is drawn (`drawings`).
+    if (math.closest("svg")) continue;
     const tex = texOf(math);
     const cell = !!math.closest("td, th");
     // In a table left as HTML and in a long caption its letters were read, then its TeX ("λ o u t \\lambda_{out}"); a `$` or a
@@ -1223,12 +1229,13 @@ function paperMath(doc: Document) {
 }
 
 /** A LaTeXML paper's `<title>` ran the title's two lines together ("Massive MultitaskLanguage"), and named a paper with no
- *  title of its own markup by its first section ("1Introduction"). A date set as the day it was typeset is the day arXiv
- *  last made the page. arXiv's listing fills what this leaves blank. */
+ *  title of its own markup by its first section ("1Introduction"). A title its author set another way is only here.
+ *  A date set as the day it was typeset is the day arXiv last made the page. arXiv's listing fills what this leaves blank. */
 function paperFront(doc: Document) {
   if (!doc.querySelector("article.ltx_document")) return;
   const title = doc.querySelector("title");
-  if (title && !doc.querySelector(".ltx_title_document")) title.textContent = "";
+  const letters = (e: Element | null) => (e?.textContent ?? "").replace(/\s+/g, "");
+  if (title && !doc.querySelector(".ltx_title_document") && letters(title) === letters(doc.querySelector(".ltx_title"))) title.textContent = "";
   for (const br of doc.querySelectorAll(".ltx_title_document br")) {
     const next = br.nextSibling?.textContent?.trim();
     if (title && next) title.textContent = title.textContent!.replace(next, () => ` ${next}`);
@@ -1236,6 +1243,27 @@ function paperFront(doc: Document) {
   for (const d of doc.querySelectorAll(".ltx_dates")) if (/^\s*(?:Date:\s*)?[A-Z][a-z]+ \d{1,2}, \d{4}\.?\s*$|^\s*©[\s,\d]*$/.test(d.textContent ?? "")) d.remove();
   // What the ACM's template asks of a paper (its rights, price and subject codes), which LaTeXML writes out as text.
   for (const e of doc.querySelectorAll(".ltx_para > .ltx_ERROR:first-child")) if (/^(?:\\(?:setcopyright|copyrightyear|isbn|doi|acm[A-Z]\w*|ccsdesc|printccsdesc)|\{CCSXML\})$/.test(e.textContent!.trim())) e.parentElement!.remove();
+}
+
+/** Phonetic letters a LaTeXML paper typed in TIPA, which it can't read: the command stands beside its keys ("/\textipa D/"
+ *  is /ð/), and without it a plain letter says another sound. */
+const TIPA = new Map([..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@:;\"g"].map((key, i) => [key, [..."ɑβɕðɛɸɣɦɪʝʁʎɱŋɔʔʕɾʃθʊʋɯχʏʒʉɨʌɜɥɐɒɤɵɘəːˑˈɡ"][i]!]));
+const TIPA_NAMES: Record<string, string> = { esh: "ʃ", ezh: "ʒ", schwa: "ə", theta: "θ", beta: "β", gamma: "ɣ", glotstop: "ʔ", teshlig: "t͡ʃ", dyoghlig: "d͡ʒ", tslig: "t͡s", dzlig: "d͡z", lengthmark: "ː", halflength: "ˑ", primstress: "ˈ", secstress: "ˌ" };
+function paperPhonetics(doc: Document) {
+  const named = (command: string) => TIPA_NAMES[command.replace(/^\\text/, "")];
+  for (const e of Array.from(doc.querySelectorAll(".ltx_ERROR"))) {
+    const command = e.textContent!.trim();
+    if (command !== "\\textipa") {
+      // One it has no letter for says so by its name, as arXiv's page does.
+      if (/^\\text[a-z]+$/.test(command)) e.replaceWith(named(command) ?? command);
+      continue;
+    }
+    let keys: Node | null = e.nextSibling;
+    while (keys?.firstChild) keys = keys.firstChild;
+    // Its braces are gone: the keys run to the end of the word, or of the brackets they open.
+    if (keys?.nodeType === 3) keys.textContent = keys.textContent!.replace(/^(?:\[[^\]]*\]|\/[^/]*\/|[^\s/\],)]+)/, (all) => all.replace(/\\\u0361?(text(?:teshlig|dyoghlig|tslig|dzlig))|""|./gu, (key, lig: string | undefined) => (lig ? named(`\\${lig}`)! : key === '""' ? "ˌ" : (TIPA.get(key) ?? key))));
+    e.remove();
+  }
 }
 
 /** A LaTeXML paper's table inside a line of text (one scaled to fit) is spans, which read as one long paragraph. */
@@ -1485,6 +1513,51 @@ function pandocMath(doc: Document) {
     const tex = (raw.match(/^\\\(([\s\S]*)\\\)$/)?.[1] ?? raw.match(/^\\\[([\s\S]*)\\\]$/)?.[1] ?? raw).trim();
     if (!tex) continue;
     el.replaceWith(mathSpan(doc, tex, el.classList.contains("display")));
+  }
+}
+
+/** KaTeX's formulas as drawn on the page, as the TeX each keeps: in a table's cell the extractor lost them, and one with
+ *  a line's end in it came in as code. */
+function katexMath(doc: Document) {
+  for (const el of doc.querySelectorAll(".katex")) {
+    const tex = el.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.trim();
+    if (!tex) continue;
+    const block = el.closest(".katex-display");
+    (block ?? el).replaceWith(mathSpan(doc, block ? tex : oneLine(tex), !!block));
+  }
+}
+
+/** A displayed formula a page builds from tables, as every book made with HeVeA does (`class="display"`, a fraction's line
+ *  a cell of its own): "MSE = | 1 m | ∑(x − µ)²". One with a part this can't read stays a table. */
+function heveaMath(doc: Document) {
+  const said = (n: Node): string | undefined => {
+    if (n.nodeType === 3) return n.textContent!.replace(/\s+/g, " ").replace(/[%$&#_{}]/g, "\\$&").replace(/\p{L}{2,}/gu, "\\mathrm{$&}");
+    const el = n as Element;
+    if (el.matches?.("table")) return display(el);
+    if (el.matches?.("img, .hbar")) return undefined;
+    const parts = Array.from(n.childNodes, said);
+    if (parts.includes(undefined)) return undefined;
+    const tex = parts.join("");
+    return /^su[bp]$/i.test(n.nodeName) && tex.trim() ? `${/b$/i.test(n.nodeName) ? "_" : "^"}{${tex.trim()}}` : tex;
+  };
+  const display = (table: Element): string | undefined => {
+    const rows = Array.from(table.querySelectorAll("tr")).filter((tr) => tr.closest("table") === table);
+    if (rows.length === 1) return said(rows[0]!);
+    const [over, line, under, more] = rows;
+    const [a, b] = [over && said(over), under && said(under)];
+    return !more && line?.querySelector(":scope > .hbar") && a && b ? `\\frac{${a.trim()}}{${b.trim()}}` : undefined;
+  };
+  for (const table of doc.querySelectorAll("table.display.dcenter")) {
+    const tex = display(table)?.trim();
+    if (tex) table.replaceWith(mathSpan(doc, tex, true));
+  }
+}
+
+/** A letter with a line over it is another quantity (x̄, the mean of x), and the page may say so in its style alone. */
+function overlines(doc: Document) {
+  for (const el of doc.querySelectorAll('[style*="overline"]')) {
+    const t = el.textContent!.trim();
+    if (/^\p{L}$/u.test(t) && /text-decoration[\w-]*\s*:[^;]*overline/i.test(el.getAttribute("style")!)) el.textContent = `${t}\u0304`;
   }
 }
 
@@ -1948,6 +2021,16 @@ function stackExchange(doc: Document, url: string): string | undefined {
 function pubMedCentral(doc: Document) {
   for (const b of doc.querySelectorAll(".pmc-layout__citation .display-inline-block")) b.replaceWith(b.textContent?.trim() ?? "");
   for (const m of doc.querySelectorAll('.front-matter .cg sup, .front-matter .d-buttons, :is(.fig, .tw) > .text-right:has(> a[target="_blank"])')) m.remove();
+  // A displayed equation is a table of two cells, the formula and its number.
+  for (const table of doc.querySelectorAll("table.disp-formula")) {
+    const formulas = table.querySelectorAll(".formula > math");
+    const tex = formulas.length === 1 && table.querySelectorAll("tr").length === 1 && mathmlToTex(formulas[0]!)?.replace(/^\\begin\{matrix\} ([^]*) \\end\{matrix\}$/, (_, lines: string) => (/&|\\\\/.test(lines) ? `\\begin{aligned} ${lines} \\end{aligned}` : lines));
+    if (!tex) continue;
+    const p = doc.createElement("p");
+    p.id = table.id;
+    p.append(mathSpan(doc, tex + texTag(table.querySelector(".label")?.textContent), true));
+    table.replaceWith(p);
+  }
   // A figure's or a table's number is a heading over it, which the reader drops: it opens the caption.
   for (const n of doc.querySelectorAll(".obj_head")) {
     const caption = n.parentElement!.querySelector(":scope > figcaption, :scope > .caption");
@@ -2075,6 +2158,8 @@ export function raisedText(doc: Document, marks = [...doc.querySelectorAll("sup,
     }
     // Wikipedia's inline notices ("[neutrality is disputed]") are the site's, which the reader takes out.
     if (el.closest("math, pre, code, .noprint")) continue;
+    // A sign the page sets as a formula ("1,2,†" on an author's name) is the sign.
+    for (const m of el.querySelectorAll("math")) if (/^[*∗†‡§¶]$/.test(m.querySelector("mo, mi")?.textContent ?? "") && !m.querySelector("mrow")) m.replaceWith(m.querySelector("mo, mi")!.textContent!);
     const t = (el.textContent ?? "").trim();
     const before = el.previousSibling?.textContent ?? "";
     // Small print, links and all: never one set right against a word, a long power (2<sup>n log n + 1</sup>).
@@ -2112,7 +2197,7 @@ export function raisedText(doc: Document, marks = [...doc.querySelectorAll("sup,
     const mapped = lowered ?? (power || index ? `${power ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : undefined);
     if (mapped) el.replaceWith(doc.createTextNode(mapped));
     // What has no such letters (the median in quantile<sub>0.5</sub>) is a formula too: the reader draws no HTML, so it read "quantile0.5".
-    else if (!held && /\S$/.test(before) && /^[\p{L}\d .,:;/+–−-]+$/u.test(t) && (kind === "sub" || /\d/.test(t))) el.replaceWith(mathSpan(doc, `{}${kind === "sub" ? "_" : "^"}{\\text{${t}}}`, false));
+    else if (!held && /\S$/.test(before) && /^[\p{L}\d .,:;/+–−*∗†‡§¶-]+$/u.test(t) && (kind === "sub" || /\d/.test(t))) el.replaceWith(mathSpan(doc, `{}${kind === "sub" ? "_" : "^"}{\\text{${t}}}`, false));
   }
 }
 
@@ -2376,6 +2461,13 @@ function drawings(document: Document, url: string, spent: number): Asset[] {
     const stated = (a: string) => parseFloat(svg.getAttribute(a) ?? "") || parseFloat(style.match(new RegExp(`(?:^|;)\\s*${a}\\s*:\\s*([\\d.]+)px`))?.[1] ?? "");
     const icon = empty || (!labeled && !(stated("width") && stated("height"))) || (w && w <= 48) || (h && h <= 48) || svg.closest("a, button, label, [role=button]") || /^(true|presentation|none)$/.test(svg.getAttribute("aria-hidden") ?? svg.getAttribute("role") ?? "") || /icon/i.test(svg.getAttribute("class") ?? "");
     if (!icon && !svg.getAttribute("xmlns")) svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    // Words laid over a drawing as HTML (an arXiv chart's axes and legend) are drawn only where they say they are HTML, each
+    // in the middle of its place, as the page's stylesheet has them.
+    for (const words of svg.querySelectorAll("foreignObject > *")) {
+      words.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+      if (words.matches(".ltx_foreignobject_container")) words.setAttribute("style", `display:flex;align-items:center;justify-content:center;height:100%${words.querySelector(".ltx_minipage") ? "" : ";white-space:nowrap"}`);
+      for (const math of words.querySelectorAll("math")) math.setAttribute("xmlns", "http://www.w3.org/1998/Math/MathML");
+    }
     const xml = svg.outerHTML.replace(SVG_NAME, (_, open: string, name: string) => open + SVG_CASE.get(name.toLowerCase())).replace(/<(br|hr|img|input|wbr)\b([^>]*?)\/?>/gi, "<$1$2/>");
     const data = new TextEncoder().encode(xml);
     if (icon || data.length > MAX_IMAGE || total + data.length > MAX_TOTAL) {
@@ -2616,6 +2708,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       const before = x.previousElementSibling!;
       if (before === x.previousSibling && before.textContent && x.textContent) before.append(...x.childNodes), x.remove();
     }
+    overlines(document as unknown as Document);
+    heveaMath(document as unknown as Document);
     looseLists(document as unknown as Document);
     pageTable(document as unknown as Document);
     joinHeads(document as unknown as Document);
@@ -2674,9 +2768,11 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // A paper's title with its footnote on it ("ReasonersThanks: Work done while at…") stood under the title again.
     for (const n of document.querySelectorAll(".ltx_title_document .ltx_pubnotes, .ltx_title_document .ltx_note")) n.remove();
     paperFront(document as unknown as Document);
+    paperPhonetics(document as unknown as Document);
     spanTables(document as unknown as Document);
     paperBoxes(document as unknown as Document);
     paperListings(document as unknown as Document);
+    katexMath(document as unknown as Document);
     paperMath(document as unknown as Document);
     figureLinks(document as unknown as Document);
     headingBreaks(document as unknown as Document);
@@ -2685,6 +2781,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     picturedMath(document as unknown as Document);
     // MathML's XML annotations are alternate representations. Defuddle can turn both into one formula.
     for (const annotation of document.querySelectorAll("math semantics > annotation-xml")) annotation.remove();
+    // The extractor writes a `%` as it stands, and TeX leaves out all that follows one ("47% of the world" read "47").
+    for (const m of document.querySelectorAll("math :is(mo, mi, mn, mtext)")) if (/(?<!\\)%/.test(m.textContent ?? "") && !m.closest("math")!.querySelector("annotation")) m.textContent = m.textContent!.replace(/(?<!\\)%/g, "\\%");
     for (const math of document.querySelectorAll("math")) joinMatrixTables(math as unknown as Element);
     for (const math of document.querySelectorAll("math")) spacedMath(math as unknown as Element);
     const shown = shownDate(document as unknown as Document);
