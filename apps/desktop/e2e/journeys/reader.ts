@@ -1207,6 +1207,7 @@ journey("a long table keeps its header row in view down it and its first column 
   const rows = Array.from({ length: 60 }, (_, i) => `| Element ${i + 1} | E${i + 1} | ${i + 1} | ${(i * 2.1).toFixed(1)} | ${(i % 18) + 1} | ${(i % 7) + 1} | s | ${1700 + i} | a long reason for its name, number ${i + 1} |`);
   writeFileSync(file, `# A long table of elements\n\nSixty rows follow.\n\n| ${cols.join(" | ")} |\n|${cols.map(() => "---").join("|")}|\n${rows.join("\n")}\n\nAnd text after it.\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  await ore("highlight", made.id, "--exact", "Element 6", "--intent", "card");
   try {
     await page.setViewportSize({ width: 1000, height: 700 });
     await page.reload();
@@ -1225,6 +1226,22 @@ journey("a long table keeps its header row in view down it and its first column 
     // What is drawn at the header's place is the header, not a row scrolled under it.
     const over = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest("th, td")?.tagName, [box.x + 260, box.y + 8]);
     if (over !== "TH") throw new Error(`under the header's place is a ${over}`);
+    // Rows under its foot fade in: cut clean there, it read as the whole table. And a highlight's mark goes with its row
+    // (month 5, astronomer M3, M4).
+    for (const [part, fades] of [[1, "none"], [0, "right bottom"]] as const) {
+      await table.evaluate((t, part) => { t.scrollTop = t.scrollHeight * part; t.scrollLeft = t.scrollWidth * part; }, part);
+      await until(`the table's faded edges are ${fades}`, async () => (await fadedEdges(page, table)) === fades).catch(async () => { throw new Error(`${part * 100}% through the table, ${await fadedEdges(page, table)} fades, not ${fades}`); });
+    }
+    const from = () => page.evaluate(() => {
+      const mid = (el?: Element | null) => { const r = el?.getBoundingClientRect(); return r && r.top + r.height / 2; };
+      const mark = mid(document.querySelector(".mark-icon.card"));
+      return mark === undefined ? null : Math.round(mark - mid([...document.querySelectorAll(".doc tbody tr")][5])!);
+    });
+    await until("the mark stands by its row", async () => Math.abs((await from()) ?? 99) < 5);
+    await table.evaluate((t) => { t.scrollTop = 60; });
+    await until("the mark moved with its row", async () => Math.abs((await from()) ?? 99) < 5).catch(async () => { throw new Error(`the mark stands ${await from()} px from its row`); });
+    await table.evaluate((t) => { t.scrollTop = 600; });
+    await until("the mark is gone with its row", async () => (await from()) === null);
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });

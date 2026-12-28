@@ -22,7 +22,7 @@ import { blocksOf, FocusBox, startBlock, textRange } from "./Focus";
 import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./still";
-import { inTalk, Marks, type Mark } from "./Marks";
+import { inBox, Marks, ownBox, type Mark } from "./Marks";
 import { Finish, finishedTo, type Reveal } from "./Finish";
 import { Grow } from "./Grow";
 import { breakList, bulletOnSpace, fromBullets, showBullets } from "./list-keys";
@@ -2526,8 +2526,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // The text moved under the pointer: keep the side, centre on the passage again. A passage taller than the view
       // keeps it by the pointer: this runs as it opens too, and put it at the passage's end, off the phone's screen.
       const { up, y } = aimRef.current;
-      // Scrolled out of sight in the transcript's box, it leaves the popup by the edge it went under.
-      if (!range || !inTalk(range.getBoundingClientRect(), range)) return;
+      // Scrolled out of sight in a box of its own (a transcript, a table), it leaves the popup by the edge it went under.
+      if (!range || !inBox(range.getBoundingClientRect(), range)) return;
       const top = page.getBoundingClientRect().top;
       const keep = settled;
       settled = true;
@@ -2546,11 +2546,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (side?.lastElementChild) obs.observe(side.lastElementChild);
     if (inMargin) scroll?.addEventListener("scroll", reposition);
     side?.addEventListener("scroll", reposition);
-    const talk = boxRef.current;
-    talk?.addEventListener("scroll", reposition);
+    const at = rangeOf(popup.id), own = at && ownBox(at);
+    own?.addEventListener("scroll", reposition);
     return () => {
       obs.disconnect();
-      talk?.removeEventListener("scroll", reposition);
+      own?.removeEventListener("scroll", reposition);
       scroll?.removeEventListener("scroll", reposition);
       side?.removeEventListener("scroll", reposition);
     };
