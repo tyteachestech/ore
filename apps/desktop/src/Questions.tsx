@@ -9,7 +9,7 @@ import { change } from "./change";
 import { Working } from "./Working";
 import { ore, opt, removeEntry, rereadLocal, PHONE, whileOut, type Annotation, type CardFull, type Question, type QuestionList } from "./ore";
 import { rankScore } from "./match";
-import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
+import { errorText, focusQuietly, kept, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
 import { spokenPassage } from "./math-md";
 import { passageText } from "./text";
 import { Formulas } from "./ExerciseText";
@@ -28,47 +28,49 @@ export const typedQuestion = (q: Pick<Question, "typed">): boolean => q.typed;
 /** `again` is the call that saved it, run again by ⇧⌘Z after an undo. */
 type Saved = { question: Annotation & { answers?: Question["answers"] }; added?: string; again?: string[] };
 
-/** Unsent answers, per question, kept when the box closes (as the finish quiz keeps its draft). */
-const drafts = new Map<string, string>();
+/** Unsent answers, per question, kept when the box closes and when the app is opened again. */
+const drafts = kept<string>("ore.answer-drafts", 30 * 24 * 3600_000);
 /** A piece's correction whose save failed as its box closed (its question folded), by question and piece. */
 const pieceDrafts = new Map<string, string>();
 
-/** The answer box under a question. ↵ adds what he wrote to the answer and keeps the question open;
- *  Answered closes it; ⌘↵ closes it and asks for a card. Esc closes the box and keeps the draft. */
-export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClose, notify }: {
+type AnswerProps = {
   q: Question;
   /** The source he is reading, credited with what he writes. */
   item?: string;
   /** The passage he had selected, kept with his words. */
   quote?: string | null;
-  onSaved: (s: Saved, how: "contribution" | "done" | "card") => void;
+  onSaved: (s: Saved, how: "contribution" | "done" | "card", words: string) => void;
   /** A piece of his answer rewritten or removed and saved: the page reads the question again (Codex UX sweep 2). */
   onRewrite?: () => void;
   /** Invalidate list reads made before this answer or correction lands. */
   onWriting?: (write: Promise<unknown>) => void;
-  onClose: () => void;
   notify: Notify;
-}) {
-  const keys = useKeymap();
+};
+
+/** The questions being answered now: saves the correction still open in one, or null when it has none. */
+const openPieces = new Map<string, () => Promise<boolean> | null>();
+
+/** His answer to one question while a screen shows it: what he is typing, its pieces, each rewritten in place, and
+ *  the send. The answer box in the Reader and a skill's Questions both run on it. */
+export function useAnswer({ q, item, quote, onSaved, onRewrite, onWriting, notify }: AnswerProps) {
   const [text, setTextState] = useState(() => drafts.get(q.id) ?? "");
   const setText = (t: string) => {
     setTextState(t);
-    drafts.set(q.id, t);
+    if (t) drafts.set(q.id, t);
+    else drafts.delete(q.id);
   };
   const [busy, setBusy] = useState(false);
   // A Key point, a previous answer or a use may already have made the
   // exercise. The scheduler keeps it, so don't offer to make another.
-  const [covered, setCovered] = useState<string>();
+  /** Undefined until the exercises are read; null when it has none. */
+  const [card, setCard] = useState<CardFull | null | undefined>();
   useEffect(() => {
     let live = true;
     ore<CardFull[]>("cards", opt("item", q.item)).then((cards) => {
-      if (live) setCovered(cards.some((c) => c.annotation === q.id || c.also?.includes(q.id)) ? q.id : undefined);
+      if (live) setCard(cards.find((c) => c.annotation === q.id || c.also?.includes(q.id)) ?? null);
     }, () => {});
     return () => { live = false; };
-  }, [q.id, q.item]);
-  const already = covered === q.id;
-  const field = useRef<HTMLTextAreaElement>(null);
-  useFocusWhileMounted(field);
+  }, [q]);
   const t = text.trim();
   /** His answer as last saved here: a piece he rewrites shows at once, before the list reloads. */
   const [answers, setShown] = useState(q.answers);
@@ -155,6 +157,12 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
     if (await commitPieces()) for (const k of keys) pieceDrafts.delete(k);
   };
   useEffect(() => () => void commitNow.current(), []);
+  // Mark answered can come from the question's row too, and takes the pieces off the page: it saves an open one first.
+  useEffect(() => {
+    const save = () => (editing.current.size ? commitPieces() : null);
+    openPieces.set(q.id, save);
+    return () => void (openPieces.get(q.id) === save && openPieces.delete(q.id));
+  });
 
   const send = async (how: "contribution" | "done" | "card") => {
     if (busy || (how === "contribution" && !t) || (how === "card" && !t && !hasAnswer)) return;
@@ -175,13 +183,37 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
       drafts.delete(q.id);
       setTextState("");
       setBusy(false);
-      onSaved({ question, added: t ? question.answers?.at(-1)?.ts : undefined, again: args }, how);
+      onSaved({ question, added: t ? question.answers?.at(-1)?.ts : undefined, again: args }, how, t);
     } catch (e) {
       notify(errorText(e), "error");
       setBusy(false);
     }
   };
 
+  return {
+    text, setText, busy, answers, hasAnswer, send, commitPieces,
+    /** The exercise he already has from it: another is not offered. */
+    card,
+    /** What `Piece` needs to rewrite one of `answers`. */
+    piece: (c: Question["answers"][number]) => ({
+      text: c.text,
+      kept: pieceDrafts.get(`${q.id} ${c.ts}`),
+      onSave: (to: string) => rewrite(c.ts, to, c.text).then((ok) => (ok && pieceDrafts.delete(`${q.id} ${c.ts}`), ok)),
+      onEditing: (e: { to: string; from: string; close: () => void } | null) => void (e ? editing.current.set(c.ts, e) : editing.current.delete(c.ts)),
+    }),
+  };
+}
+
+/** The answer box under a question. ↵ adds what he wrote to the answer and keeps the question open;
+ *  Answered closes it; ⌘↵ closes it and asks for a card. Esc closes the box and keeps the draft. */
+function AnswerBox({ onClose, ...p }: AnswerProps & { onClose: () => void }) {
+  const { q, quote } = p;
+  const keys = useKeymap();
+  const { text, setText, busy, answers, hasAnswer, send, commitPieces, card, piece } = useAnswer(p);
+  const already = !!card;
+  const t = text.trim();
+  const field = useRef<HTMLTextAreaElement>(null);
+  useFocusWhileMounted(field);
   const onKeyDown = (e: ReactKeyboardEvent) => {
     // Keys typed here never reach the reader (finish, Esc back to sources) or the page.
     keepKeysIn(e); // ⌘Z still reaches the app history
@@ -205,14 +237,7 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
       {hasAnswer && (
         <ul className="qa-answers">
           {answers.map((c) => (
-            <Piece
-              key={c.ts}
-              text={c.text}
-              from={c.item_title}
-              kept={pieceDrafts.get(`${q.id} ${c.ts}`)}
-              onSave={(to) => rewrite(c.ts, to, c.text).then((ok) => (ok && pieceDrafts.delete(`${q.id} ${c.ts}`), ok))}
-              onEditing={(e) => (e ? editing.current.set(c.ts, e) : editing.current.delete(c.ts))}
-            />
+            <Piece key={c.ts} from={c.item_title} {...piece(c)} />
           ))}
         </ul>
       )}
@@ -248,7 +273,7 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
 /** One piece of his answer: one click edits it in place, Enter saves, Esc puts it back, and saving it
  *  empty removes it (with Undo), as a Notion block does. A blur keeps the field and what he typed; a
  *  failed save opens it again with his words. */
-function Piece({ text, from, kept, onSave, onEditing }: {
+export function Piece({ text, from, kept, onSave, onEditing }: {
   text: string;
   from?: string;
   /** A correction whose save failed as its box closed: it opens on it again. */
@@ -266,7 +291,7 @@ function Piece({ text, from, kept, onSave, onEditing }: {
   const piece = useRef<HTMLButtonElement>(null);
   const answer = useRef<HTMLElement | null>(null);
   useFocusBack(draft !== null, piece, answer);
-  const box = (li: HTMLLIElement | null) => void (li && (answer.current = li.closest(".qa-box")?.querySelector<HTMLElement>(".field:not(.qa-piece-edit)") ?? null));
+  const box = (li: HTMLLIElement | null) => void (li && (answer.current = li.closest(".qa-box, .desk-one")?.querySelector<HTMLElement>(".field:not(.qa-piece-edit)") ?? null));
   if (draft === null)
     return (
       <li ref={box}>
@@ -388,7 +413,9 @@ export function useQuestions(scope: "skill" | "item", id: string, marked?: strin
  *  its toast with Undo, and Undo puts it back where it was. */
 export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | null>>, notify: Notify, writing: (write: Promise<unknown>) => void) {
   const setStatus = useCallback(
-    (q: Question, status: "open" | "done") => {
+    async (q: Question, status: "open" | "done") => {
+      const open = openPieces.get(q.id)?.();
+      if (open && !(await open)) return; // it says why, and keeps his words
       const was = q.status === "done" ? "done" : "open";
       return change(notify, {
         message: status === "done" ? "Marked answered" : "Reopened",

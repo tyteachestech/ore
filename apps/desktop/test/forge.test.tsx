@@ -24,7 +24,8 @@ afterAll(async () => {
 const { createRoot } = await import("react-dom/client");
 const { TooltipProvider } = await import("@radix-ui/react-tooltip");
 const { useToast } = await import("../src/Toast");
-const { TryLine, tryLabel, TryPage, useTries } = await import("../src/Forge");
+const { TryLine, tryLabel, useTries } = await import("../src/Forge");
+const { TriesView } = await import("../src/skill/TriesView");
 
 async function editor(over: object = {}) {
   const id = crypto.randomUUID();
@@ -75,8 +76,7 @@ async function editor(over: object = {}) {
   let toasts!: ReturnType<typeof useToast>;
   function Page() {
     const tries = useTries(skill.id, toasts.notify, id);
-    const t = tries.open;
-    return t && <TryPage skill={skill} t={t} tries={tries} onSub={() => {}} onPassage={() => {}} onReview={() => {}} />;
+    return tries.open && <TriesView skill={skill} tries={tries} sub={`try:${id}`} onSub={() => {}} onNotYet={() => {}} onPassage={() => {}} onReview={() => {}} />;
   }
   function Host({ turn }: { turn: number }) {
     toasts = useToast();
@@ -143,7 +143,7 @@ for (const completed of [false, true]) test(completed
       e.synced({ status: "done", reflection: "It went well." });
       await press("Save plan");
       expect(e.writes).toEqual([]);
-      expect(e.field().value).toBe("Original");
+      expect(e.host.querySelector(".desk-log .did")?.textContent).toContain("Original");
       return;
     }
     e.elsewhere("Start with the ask");

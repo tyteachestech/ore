@@ -2,7 +2,7 @@ import { type Page } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openLibrary, writeNewCard } from "../../../../packages/core/src/index";
-import { answered, awayAndBack, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, startReview, TESTING, type TryRec, until } from "../harness";
+import { answered, awayAndBack, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, skillTab, startReview, TESTING, tryPage, tryRow, type TryRec, until, whatHappened } from "../harness";
 
 journey("try it: 4 marks a technique, the Forge makes it the one he is trying, each use is kept (through a failed save and a reload), and the third makes it his", async (page) => {
   await openSource(page, TESTING);
@@ -20,91 +20,83 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   /** Its page, from the skill page through the Forge. */
   const openTry = async () => {
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByRole("button", { name: "Forge" }).click();
-    await page.locator(".forge-open").filter({ hasText: PLAN }).click();
-    await page.locator(".try-title").filter({ hasText: PLAN }).waitFor();
+    await skillTab(page, "Tries");
+    await tryRow(page, PLAN).click();
+    await tryPage(page).locator("h1").filter({ hasText: PLAN }).waitFor();
   };
   await openTry();
   // Another journey's try may be the one in the works: he picks this one.
-  const pick = page.locator(".try-go", { hasText: "Try this now" });
+  const pick = tryPage(page).getByRole("button", { name: "Try this now" });
   if (await pick.count()) await pick.click();
   // The plan's cue, written in place: Enter saves it.
   await page.getByLabel("When").fill("I sit down to edit");
   await page.keyboard.press("Enter");
   await until("the cue is saved", async () => ((await ore("tries")) as { note?: string; when?: string }[]).some((t) => t.note === PLAN && t.when === "I sit down to edit"));
-  await page.locator(".try-go", { hasText: "I did it" }).click();
-  const field = page.getByLabel("How did it go?");
+  const field = whatHappened(page);
   await field.fill("Caught two gaps before recording");
   // Left half-written (a reload, a restart): the try opens on his words, not on "I did it" again (real-use round 16).
   await Bun.sleep(500);
   await page.reload();
   await openTry();
-  await field.waitFor({ timeout: 5000 }).catch(() => { throw new Error("the try came back with his half-written write-up hidden behind I did it"); });
+  await field.waitFor({ timeout: 5000 }).catch(() => { throw new Error("the try came back with his half-written write-up hidden"); });
   if ((await field.inputValue()) !== "Caught two gaps before recording") throw new Error("the half-written write-up is gone");
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { tried: "The library is read-only." }));
-  await page.keyboard.press("Enter");
+  await field.press("Enter");
   await page.locator(".toast[role=alert]").filter({ hasText: "The library is read-only." }).waitFor();
   if (!(await field.isVisible()) || (await field.inputValue()) !== "Caught two gaps before recording") throw new Error("the failed save lost what he wrote");
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
   await field.focus();
   await page.keyboard.press("Enter");
-  const round = page.locator(".try-round", { hasText: "Caught two gaps before recording" });
+  const round = tryPage(page).locator(".desk-log > div").filter({ hasText: "Caught two gaps before recording" });
   await round.waitFor();
   if (await page.getByRole("button", { name: "It’s mine" }).count()) throw new Error("It's mine was offered before the third use");
   await Bun.sleep(500);
   await page.reload();
   await openTry();
   await round.waitFor();
-  // The skill page shows it in one line with its cue; its box asks how it went there too.
-  await page.locator(".crumbs button").first().click();
-  const now = page.locator(".try-now").filter({ hasText: PLAN });
-  await now.waitFor();
-  if (!(await now.innerText()).includes("I sit down to edit")) throw new Error("the line lost its cue");
-  await now.getByRole("checkbox", { name: "I did it" }).click();
-  // Its buttons squeezed the box to 95 px in the page's narrow column (month rehearsal).
-  const room = await now.evaluate((el) => el.querySelector(".try-did .field")!.getBoundingClientRect().width / el.getBoundingClientRect().width);
-  if (room < 0.75) throw new Error(`the box to write in is ${Math.round(room * 100)}% of the column`);
-  await page.getByLabel("How did it go?").fill("Faster this time");
-  // Save, not "Again", Review's lowest rating: he looked for Save, clicked away and nothing was kept (F2312).
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByLabel("How did it go?").waitFor({ state: "detached" });
+  // Over the note it is the one he is on, with what happened the last time (D472).
+  await skillTab(page, "Note");
+  const now = page.locator(".desk-cell[data-kind=try]").filter({ hasText: PLAN });
+  await now.filter({ hasText: "Last time: Caught two gaps before recording" }).click();
+  await whatHappened(page).fill("Faster this time");
+  await page.getByRole("button", { name: "Save", exact: false }).last().click();
   await until("the second use is kept", async () => ((await ore("tries")) as { note?: string; uses?: unknown[] }[]).find((t) => t.note === PLAN)?.uses?.length === 2);
-  // The third use: it can be his, and then it is a tool beside the goal.
-  await now.getByRole("checkbox", { name: "I did it" }).click();
-  await page.getByLabel("How did it go?").fill("No notes needed");
+  // The third use: it can be his, and then it is under Yours.
+  await page.getByRole("button", { name: "I did it again" }).click();
+  await whatHappened(page).fill("No notes needed");
   await page.getByRole("button", { name: "It’s mine" }).click();
-  const tool = page.getByRole("button", { name: `Yours: ${PLAN}` });
+  const tool = page.getByRole("region", { name: "Yours" }).locator(".desk-row").filter({ hasText: PLAN });
   await tool.waitFor();
+  // Real use has its own line on the page, beside the gems and never in them.
+  await skillTab(page, "Note");
+  await page.locator(".desk-used").filter({ hasText: "3 times" }).waitFor();
   if (await now.count()) throw new Error("a try that is his is still the one in the works");
   // ⌘Z takes it back: it is the one he is trying again, with its two uses.
-  await page.locator(".skill-page, main").first().click({ position: { x: 2, y: 2 } }).catch(() => {});
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Meta+z");
-  await until("⌘Z puts it back in the works", async () => (await tool.count()) === 0 && (await now.count()) === 1);
+  await until("⌘Z puts it back in the works", async () => (await now.count()) === 1);
   const mine = ((await ore("tries")) as { note?: string; status: string; uses?: unknown[]; reflection?: string }[]).find((t) => t.note === PLAN);
   if (!mine || mine.status !== "open" || mine.uses?.length !== 2 || mine.reflection) throw new Error(`the library kept it as his: ${JSON.stringify(mine)}`);
 });
 
-journey("forge: a use written up keeps its moment, the mole says one line under it, and the keys land in When for a new one (D324)", async (page) => {
+journey("forge: a use written up keeps its moment, the mole says one line under it, and a new When leaves that moment alone (D324)", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: /^Focus & Attention$/ }).first().click();
-  await page.getByRole("button", { name: "Forge" }).click();
+  await skillTab(page, "Tries");
   await page.getByRole("button", { name: "Add something to try" }).click();
   await page.getByLabel("I’ll…").fill("Phone in the other room");
   await page.getByLabel("When…").fill("I sit down to write");
   await page.keyboard.press("Enter");
-  const row = page.locator(".forge-row").filter({ hasText: "Phone in the other room" });
-  await row.locator(".forge-open").click();
-  const id = (await page.locator(".try-page").getAttribute("data-try"))!;
+  const row = tryRow(page, "Phone in the other room");
+  await row.click();
+  const id = (await tryPage(page).getAttribute("data-try"))!;
   try {
-    await page.getByRole("button", { name: "I did it" }).click();
-    await page.getByLabel("How did it go?").fill("Wrote for an hour without checking it.");
+    await whatHappened(page).fill("Wrote for an hour without checking it.");
     await page.keyboard.press("Enter");
-    const use = page.locator(".try-use").filter({ hasText: "Wrote for an hour without checking it." });
+    const use = tryPage(page).locator(".desk-log > div").filter({ hasText: "Wrote for an hour without checking it." });
     await use.locator("small").filter({ hasText: "I sit down to write" }).waitFor();
     await use.locator(".try-mole").filter({ hasText: "Cut the rewind to two beats" }).waitFor();
-    // The next use somewhere new: When has the keys with its words selected, so typing replaces them...
-    await until("the keys are in When, its words selected", () => page.evaluate(() => { const f = document.activeElement as HTMLTextAreaElement | null; return !!f?.closest(".plan-line") && f.selectionStart === 0 && f.selectionEnd === f.value.length && f.value === "I sit down to write"; }));
-    await page.keyboard.type("I open my inbox");
+    await until("the keys are on I did it again", () => page.evaluate(() => document.activeElement?.textContent === "I did it again")).catch(async (e) => { throw new Error(`${(e as Error).message}: ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200))}`); });
+    await tryPage(page).getByLabel("When").fill("I open my inbox");
     await page.keyboard.press("Enter");
     await until("the new cue is saved", async () => ((await ore("tries", "--skill", "focus-attention")) as { id: string; when?: string }[]).find((t) => t.id === id)?.when === "I open my inbox");
     // ...and the use keeps the moment it happened in.
@@ -122,9 +114,9 @@ journey("try it: the exercise made from a try opens a review of its source, wher
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByRole("button", { name: "Forge" }).click();
-    await page.locator(".forge-open").filter({ hasText: PLAN }).click();
-    await page.getByRole("button", { name: "What did quizzing before an edit session change?" }).click();
+    await skillTab(page, "Tries");
+    await tryRow(page, PLAN).click();
+    await page.getByRole("button", { name: /What did quizzing before an edit session change\?/ }).click();
     await page.locator(".review-q").waitFor();
     await page.keyboard.press("Escape");
   } finally {
@@ -134,61 +126,62 @@ journey("try it: the exercise made from a try opens a review of its source, wher
 
 journey("forge: a try typed with no passage waits, Try this now swaps it in, and Remove takes it out with Undo", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: /^Creativity$/ }).first().click();
-  await page.getByRole("button", { name: "Forge" }).click();
+  await skillTab(page, "Tries");
   await page.getByRole("button", { name: "Add something to try" }).click();
   await page.getByLabel("I’ll…").fill("Lay out running shoes the night before");
   await page.getByLabel("When…").fill("I brush my teeth");
   await page.keyboard.press("Enter");
-  const row = page.locator(".forge-row").filter({ hasText: "Lay out running shoes the night before" });
+  const row = tryRow(page, "Lay out running shoes the night before");
   await row.waitFor();
   await page.getByRole("button", { name: "Add something to try" }).click();
   await page.getByLabel("I’ll…").fill("Walk before the first coffee");
   await page.keyboard.press("Enter");
-  const second = page.locator(".forge-row").filter({ hasText: "Walk before the first coffee" });
-  await until("the first he added is the one in the works, the second waits", async () => (await row.getAttribute("data-state")) === "now" && (await second.getAttribute("data-state")) === "waiting");
+  const second = tryRow(page, "Walk before the first coffee");
+  const now = (x: typeof row) => x.evaluate((el) => el.closest("section")?.getAttribute("aria-label") === "Trying now");
+  await until("the first he added is the one in the works, the second waits", async () => (await now(row)) && !(await now(second)));
   // Neither is a source: the skill's list and All sources don't show them.
   if (((await ore("ls")) as { title: string }[]).some((i) => /running shoes|first coffee/.test(i.title))) throw new Error("a typed try is listed as a source");
-  await second.hover();
-  await second.getByRole("button", { name: "Try this now" }).click();
-  await until("the pick swaps them", async () => (await second.getAttribute("data-state")) === "now" && (await row.getAttribute("data-state")) === "waiting");
-  // ↓ from a row moves to the next; Enter opens its page; the crumb goes back.
-  await second.locator(".forge-open").focus();
+  await second.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Try this now" }).click();
+  await until("the pick swaps them", async () => (await now(second)) && !(await now(row)));
+  // ↓ from a row moves to the next; Enter opens it beside the list.
+  await second.focus();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await page.locator(".try-title").filter({ hasText: "Lay out running shoes the night before" }).waitFor();
-  if (await page.locator(".try-from").count()) throw new Error("a typed try shows a passage it never had");
-  // One he did while it waited is written up from its menu, and the one he is on stays his.
-  await page.getByRole("button", { name: "Try actions" }).click();
-  await page.getByRole("menuitem", { name: "I did it" }).click();
-  await page.getByLabel("How did it go?").fill("Ran before work.");
+  await tryPage(page).locator("h1").filter({ hasText: "Lay out running shoes the night before" }).waitFor();
+  if (await page.locator(".desk-from").count()) throw new Error("a typed try shows a passage it never had");
+  // One he did while it waited is written up there, and the one he is on stays his.
+  await page.getByRole("button", { name: "I did it", exact: true }).click();
+  await whatHappened(page).fill("Ran before work.");
   await page.keyboard.press("Enter");
-  await page.locator(".try-use").filter({ hasText: "Ran before work." }).waitFor();
+  await tryPage(page).locator(".desk-log > div").filter({ hasText: "Ran before work." }).waitFor();
   await page.getByRole("button", { name: "Try this now" }).waitFor();
-  await page.locator(".crumbs button", { hasText: "Forge" }).click();
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await until("the row is gone", async () => (await row.count()) === 0);
   await page.locator(".toast").filter({ hasText: "Removed" }).getByRole("button", { name: "Undo" }).click();
   await row.waitFor();
-  // Back steps through the pages like any view: the try's page he came from, the Forge, then the skill.
+  // Back steps through the pages like any view: the tries he had open, then the note.
   const back = page.getByRole("button", { name: "Back", exact: true }).first();
-  await back.click();
-  await page.locator(".try-title").waitFor();
-  await back.click();
-  await page.locator(".forge-row").first().waitFor();
-  await back.click();
-  await page.locator(".skill-hero").waitFor();
+  for (let n = 0; n < 6 && !(await page.locator(".desk-strip").isVisible()); n++) (await back.click(), await Bun.sleep(150));
+  await page.locator(".desk-strip").waitFor();
 });
 
-/** A try he types into the Forge of `skill`, opened on its own page; returns its id. */
+/** The Dig at the goal, from the page's Recall. */
+async function openDig(page: Page, name: "Dig" | "Continue Dig") {
+  await page.locator(".desk-recall").click();
+  await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+}
+
+/** A try he types into the tries of `skill`, opened on its own page; returns its id. */
 async function newTry(page: Page, skill: string, plan: string) {
   await page.locator(".sidebar .side-item", { hasText: new RegExp(`^${skill}$`) }).first().click();
-  await page.getByRole("button", { name: "Forge" }).click();
+  await skillTab(page, "Tries");
   await page.getByRole("button", { name: "Add something to try" }).click();
   await page.getByLabel("I’ll…").fill(plan);
   await page.keyboard.press("Enter");
-  await page.locator(".forge-row").filter({ hasText: plan }).locator(".forge-open").click();
-  return (await page.locator(".try-page").getAttribute("data-try"))!;
+  await tryRow(page, plan).click();
+  return (await tryPage(page).getAttribute("data-try"))!;
 }
 
 const tryById = async (id: string) => ((await ore("tries", "--skill", "creativity")) as TryRec[]).find((t) => t.id === id);
@@ -206,7 +199,7 @@ journey("forge: ⌘Z while a plan edit is still being written takes back that ed
     await release(page, "try");
     await until("the When edit is taken back", async () => (await tryById(id))?.when === "" || (await tryById(id))?.when === undefined);
     if (!(await tryById(id))) throw new Error("⌘Z took the whole try away");
-    await page.locator(".try-page").waitFor();
+    await tryPage(page).waitFor();
   } finally {
     await page.locator(".sidebar .side-item").first().click().catch(() => {});
     await ore("annotate", id, "--status", "deleted");
@@ -219,10 +212,10 @@ journey("forge: Again pressed twice while its use is being saved keeps one use (
   try {
     const go = page.getByRole("button", { name: "Try this now" });
     if (await go.count()) await go.click();
-    await page.getByRole("button", { name: "I did it" }).first().click();
-    await page.getByLabel("How did it go?").fill("Two were usable.");
+    if (!(await whatHappened(page).count())) await page.getByRole("button", { name: "I did it", exact: true }).click();
+    await whatHappened(page).fill("Two were usable.");
     await hold(page, "tried");
-    const again = page.getByRole("button", { name: "Save", exact: true });
+    const again = tryPage(page).getByRole("button", { name: /^Save/ });
     await again.click();
     await until("the use's write is out", () => isHeld(page, "tried"));
     if (!(await again.isDisabled())) throw new Error("Save still offers another press while its write is out");
@@ -240,7 +233,7 @@ journey("forge: Again pressed twice while its use is being saved keeps one use (
 
 journey("forge: a try typed with the pointer is added with its Add button (Codex UX sweep)", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: /^Creativity$/ }).first().click();
-  await page.getByRole("button", { name: "Forge" }).click();
+  await skillTab(page, "Tries");
   await page.getByRole("button", { name: "Add something to try" }).click();
   const add = page.locator(".forge-add").getByRole("button", { name: "Add", exact: true });
   if (!(await add.isDisabled())) throw new Error("Add is live with nothing typed");
@@ -250,7 +243,7 @@ journey("forge: a try typed with the pointer is added with its Add button (Codex
   await until("the add's write is out", () => isHeld(page, "try"));
   await add.click({ timeout: 1000 }).catch(() => {}); // a double-click, or a second Enter
   await release(page, "try");
-  const row = page.locator(".forge-row").filter({ hasText: "Hum the tune before writing it down" });
+  const row = tryRow(page, "Hum the tune before writing it down");
   await row.first().waitFor();
   await page.waitForLoadState("networkidle");
   const made = ((await ore("tries", "--skill", "creativity")) as { id: string; note?: string }[]).filter((x) => x.note === "Hum the tune before writing it down");
@@ -258,8 +251,6 @@ journey("forge: a try typed with the pointer is added with its Add button (Codex
   if (made.length !== 1) throw new Error(`one Add made ${made.length} tries`);
 });
 
-/** The tries on the skill page whose text has `text`: the one in the works, or a waiting one's stone. */
-const tryRows = (page: Page, text: string) => page.locator(`.try-now:has-text(${JSON.stringify(text)}), button.try-stone[aria-label*=${JSON.stringify(text)}]`);
 
 journey("try it: a plan written just before the skill page opens shows there once it saves, though the page read its tries first", async (page) => {
   await openSource(page, TESTING);
@@ -280,9 +271,10 @@ journey("try it: a plan written just before the skill page opens shows there onc
   const read = answered(page, "tries");
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await read;
-  if (await tryRows(page, "Explain it aloud on the walk home").count()) throw new Error("the skill page did not read its tries before the plan saved");
+  await skillTab(page, "Tries");
+  if (await tryRow(page, "Explain it aloud on the walk home").count()) throw new Error("the skill page did not read its tries before the plan saved");
   await release(page, "annotate");
-  await until("the try shows its plan once it saves", async () => (await tryRows(page, "Explain it aloud on the walk home").count()) === 1);
+  await until("the try shows its plan once it saves", async () => (await tryRow(page, "Explain it aloud on the walk home").count()) === 1);
 });
 
 journey("try it: a plan written while its highlight is still being made shows on a skill page opened meanwhile, once both save", async (page) => {
@@ -298,9 +290,10 @@ journey("try it: a plan written while its highlight is still being made shows on
   const read = answered(page, "tries");
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await read;
-  if (!(await isHeld(page, "highlight")) || (await tryRows(page, "Check stability before each exam").count())) throw new Error("the skill page did not read its tries before the highlight was made");
+  await skillTab(page, "Tries");
+  if (!(await isHeld(page, "highlight")) || (await tryRow(page, "Check stability before each exam").count())) throw new Error("the skill page did not read its tries before the highlight was made");
   await release(page, "highlight");
-  await until("the try shows with its plan once both save", async () => (await tryRows(page, "Check stability before each exam").count()) === 1);
+  await until("the try shows with its plan once both save", async () => (await tryRow(page, "Check stability before each exam").count()) === 1);
 });
 
 journey("a key typed on a highlight that has a note goes in after its words, not in front of them (F2203)", async (page) => {
@@ -340,11 +333,12 @@ journey("try it: a plan typed and left unsent (he clicks away) shows on the skil
   const read = answered(page, "tries");
   await page.locator(".sidebar .side-item", { hasText: "Storytelling" }).first().click(); // no Enter
   await read;
+  await skillTab(page, "Tries");
   // The plan's write goes out as the source closes, alongside the page's reads: it may follow the read (F2294).
   await until("the plan's write is out, held", () => isHeld(page, "annotate"));
-  if (await tryRows(page, "Outline the next talk as a spine").count()) throw new Error("the plan saved before the skill page read its tries");
+  if (await tryRow(page, "Outline the next talk as a spine").count()) throw new Error("the plan saved before the skill page read its tries");
   await release(page, "annotate");
-  await until("the try shows its plan once it saves", async () => (await tryRows(page, "Outline the next talk as a spine").count()) === 1);
+  await until("the try shows its plan once it saves", async () => (await tryRow(page, "Outline the next talk as a spine").count()) === 1);
 });
 
 journey("try it: 4 on the reading focus makes a try that shows on a skill page opened while it saves", async (page) => {
@@ -361,7 +355,8 @@ journey("try it: 4 on the reading focus makes a try that shows on a skill page o
   const shown = (await (await read).json()) as unknown[];
   if (shown.length) throw new Error("the skill page read a try before the one being made");
   await release(page, "highlight");
-  await until("the try shows once it is made", async () => (await page.locator(".try-now").count()) === 1);
+  await skillTab(page, "Tries");
+  await until("the try shows once it is made", async () => (await page.locator(".desk-row[data-kind=try]").count()) === 1);
 });
 
 journey("dig: a finished session offers one skill's dig; he explains the goal from memory, answers the mole's question, and its key points show as stones, with nothing graded (D325)", async (page) => {
@@ -430,7 +425,7 @@ journey("dig: a finished session offers one skill's dig; he explains the goal fr
     await dig.waitFor({ state: "detached" });
     await page.locator(".sidebar").getByRole("button", { name: "Home", exact: true }).click();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByRole("button", { name: "Dig", exact: true }).waitFor();
+    await page.locator(".desk-recall").waitFor();
     if (await dig.count()) throw new Error("an old Dig covers the skill's page");
 
     // Kept: the dig with the skill's ideas as they stood, and his words in the skill note under today's date.
@@ -440,9 +435,10 @@ journey("dig: a finished session offers one skill's dig; he explains the goal fr
     const now = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
     if (!/^## Dig, \d{4}-\d{2}-\d{2}$/m.test(now) || !now.includes("Quiz yourself instead of rereading.")) throw new Error("his words are not in the skill note");
     if (now.split("The hard one, the effort is what builds it.").length !== 2 || !/^> .*Which quiz does more for you.*\n\nThe hard one/m.test(now)) throw new Error("his answer to the mole is not in the skill note once, under its question");
-    // The button on the goal says when he last dug.
-    await page.getByRole("button", { name: "Dig", exact: true }).hover();
-    await page.getByRole("tooltip").filter({ hasText: "last dig" }).waitFor();
+    // Recall says when he last dug.
+    await page.locator(".desk-recall").click();
+    await page.getByRole("button", { name: /^Dig/ }).filter({ hasText: "last dig" }).waitFor();
+    await page.keyboard.press("Escape");
   } finally {
     const last = ((await ore("dig", "learning")) as { last: { id: string } | null }).last;
     if (last) await ore("dig", "learning", "--drop", last.id);
@@ -463,7 +459,7 @@ journey("dig: Esc during the mole's questions keeps the answer he sent and the o
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    await openDig(page, "Dig");
     const dig = page.getByRole("dialog", { name: GOAL });
     await dig.getByLabel("What you remember").fill("Quiz yourself instead of rereading.");
     await page.keyboard.press("Meta+Enter");
@@ -503,7 +499,7 @@ journey("dig: the app opened again during the mole's questions comes back to the
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    await openDig(page, "Dig");
     const dig = page.getByRole("dialog", { name: GOAL });
     await dig.getByLabel("What you remember").fill("Quiz yourself instead of rereading.");
     await page.keyboard.press("Meta+Enter");
@@ -533,7 +529,7 @@ journey("dig: the app opened again during the mole's questions comes back to the
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
     // The button says his Dig is waiting (real-use round 16).
-    await page.getByRole("button", { name: "Continue Dig", exact: true }).click();
+    await openDig(page, "Continue Dig");
     await dig.getByText("all your quizzing in one evening").waitFor().catch(() => { throw new Error("the Dig opened blank: the question he was on is gone"); });
     if ((await dig.getByLabel("Your answer").inputValue()) !== "Spread it over the week.") throw new Error("the answer he was typing is gone");
     await dig.getByRole("button", { name: /^Answer/ }).click();
@@ -551,35 +547,35 @@ journey("dig: the app opened again during the mole's questions comes back to the
 
 journey("skill page: the app reopens in the Forge or on the try he was on, as the iPhone does (real-use round 10)", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  await page.locator(".skill-page .forge-door").click();
-  await page.locator(".skill-page .forge").waitFor();
+  await skillTab(page, "Tries");
+  await page.getByRole("navigation", { name: "Tries" }).waitFor();
   await page.reload();
-  await page.locator(".skill-page .forge").waitFor({ timeout: 6000 }).catch(() => { throw new Error("a reload in the Forge came back to the skill's page"); });
+  await page.getByRole("navigation", { name: "Tries" }).waitFor({ timeout: 6000 }).catch(() => { throw new Error("a reload on Tries came back to the skill's page"); });
   await page.getByRole("button", { name: "Add something to try" }).click();
   await page.getByLabel("I’ll…").fill("Draw the idea from memory before rereading");
   await page.getByLabel("When…").fill("After the morning standup");
   await page.locator(".forge-add").getByRole("button", { name: "Add" }).click();
-  await page.locator(".skill-page .forge .forge-open").filter({ hasText: "Draw the idea" }).first().click();
-  await page.locator(".skill-page .try-main").waitFor();
+  await tryRow(page, "Draw the idea").first().click();
+  await tryPage(page).waitFor();
   await page.reload();
-  await page.locator(".skill-page .try-main").waitFor({ timeout: 6000 }).catch(() => { throw new Error("a reload on a try came back to the skill's page"); });
-  if (!(await page.locator(".skill-page .try-title").innerText()).includes("Draw the idea")) throw new Error("it reopened on another try");
+  await tryPage(page).waitFor({ timeout: 6000 }).catch(() => { throw new Error("a reload on a try came back to the skill's page"); });
+  if (!(await tryPage(page).locator("h1").innerText()).includes("Draw the idea")) throw new Error("it reopened on another try");
   // Another skill still opens on its own page.
   await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
-  await page.locator(".skill-page .forge-door").waitFor();
+  await page.locator(".desk-strip").waitFor();
 });
 
 journey("try: a plan line whose save failed is still in its field after the app is opened again (real-use round 5)", async (page) => {
   const PLAN = "Explain the idea aloud before rereading";
   await page.reload();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  await page.getByRole("button", { name: "Forge" }).click();
+  await skillTab(page, "Tries");
   await page.getByRole("button", { name: "Add something to try" }).click();
   await page.getByLabel("I’ll…").fill(PLAN);
   await page.keyboard.press("Enter");
   const open = async () => {
-    await page.locator(".forge-open").filter({ hasText: PLAN }).click();
-    await page.locator(".try-title").filter({ hasText: PLAN }).waitFor();
+    await tryRow(page, PLAN).click();
+    await tryPage(page).locator("h1").filter({ hasText: PLAN }).waitFor();
   };
   await open();
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { try: "The library is read-only." }));
@@ -589,7 +585,7 @@ journey("try: a plan line whose save failed is still in its field after the app 
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide"))); // the app quits
   await page.reload();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  await page.getByRole("button", { name: "Forge" }).click();
+  await skillTab(page, "Tries");
   await open();
   if ((await page.getByLabel("When").inputValue()) !== "the meeting starts") throw new Error(`the line he typed is gone: "${await page.getByLabel("When").inputValue()}"`);
   // Saved this time, and nothing is kept behind it.
@@ -604,7 +600,7 @@ journey("dig: in a skill with one key point nothing is checked, so no stone says
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    await openDig(page, "Dig");
     const dig = page.getByRole("dialog", { name: "Explain the delayed benefit to a beginner" });
     await dig.getByLabel("What you remember").fill("Space the sessions out, days apart.");
     await page.keyboard.press("Meta+Enter");
@@ -632,48 +628,47 @@ journey("dig and forge: an explanation and a write-up he was typing, and a try n
     await page.reload();
     // A Dig he was writing, closed before Done.
     await skill(/^Learning$/);
-    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    await openDig(page, "Dig");
     await dig.getByLabel("What you remember").fill("Spacing works because the forgetting between");
     await page.keyboard.press("Escape");
     await dig.waitFor({ state: "detached" });
     // A try made, done, and its write-up left half typed: in a skill with nothing being tried, so it is the one tried now.
     await skill(/^Focus & Attention$/);
-    await page.getByRole("button", { name: "Forge" }).click();
+    await skillTab(page, "Tries");
     await page.getByRole("button", { name: "Add something to try" }).click();
     await page.getByLabel("I’ll…").fill("Quiz myself before rereading");
     await page.keyboard.press("Enter");
-    const row = page.locator(".forge-row").filter({ hasText: "Quiz myself before rereading" });
-    await row.locator(".forge-open").click();
-    id = await page.locator(".try-page").getAttribute("data-try");
-    await page.getByRole("button", { name: "I did it" }).click();
-    await page.getByLabel("How did it go?").fill("Got three of five, the rest");
+    const row = tryRow(page, "Quiz myself before rereading");
+    await row.click();
+    id = await tryPage(page).getAttribute("data-try");
+    await whatHappened(page).fill("Got three of five, the rest");
     await page.keyboard.press("Escape");
     // A try typed in another skill and not added.
     await skill(/^Creativity$/);
-    await page.getByRole("button", { name: "Forge" }).click();
+    await skillTab(page, "Tries");
     await page.getByRole("button", { name: "Add something to try" }).click();
     await page.getByLabel("I’ll…").fill("Sketch it before naming it");
     await page.keyboard.press("Escape");
 
     await page.reload();
     await skill(/^Creativity$/);
-    await page.getByRole("button", { name: "Forge" }).click();
+    await skillTab(page, "Tries");
     await page.getByRole("button", { name: "Add something to try" }).click();
     await until("the try he was typing is back in its field", async () => (await page.getByLabel("I’ll…").inputValue()) === "Sketch it before naming it");
     await page.getByLabel("I’ll…").fill("");
     await page.keyboard.press("Escape");
     await skill(/^Learning$/);
-    await page.getByRole("button", { name: "Continue Dig", exact: true }).click();
+    await openDig(page, "Continue Dig");
     await until("the explanation he was writing is back in the Dig", async () => (await dig.getByLabel("What you remember").inputValue()) === "Spacing works because the forgetting between");
     await dig.getByLabel("What you remember").fill("");
     await page.keyboard.press("Escape");
     await dig.waitFor({ state: "detached" });
     await skill(/^Focus & Attention$/);
-    await page.getByRole("button", { name: "Forge" }).click();
-    await row.locator(".forge-open").click();
+    await skillTab(page, "Tries");
+    await row.click();
     // The page opens on the write-up he left (F1182): no "I did it" to press first.
-    await until("the write-up he was typing is back", async () => (await page.getByLabel("How did it go?").inputValue()) === "Got three of five, the rest");
-    await page.getByLabel("How did it go?").fill("");
+    await until("the write-up he was typing is back", async () => (await whatHappened(page).inputValue()) === "Got three of five, the rest");
+    await whatHappened(page).fill("");
     await page.keyboard.press("Escape");
   } finally {
     await page.locator(".sidebar .side-item").first().click().catch(() => {});
@@ -685,10 +680,10 @@ journey("dig and forge: an explanation and a write-up he was typing, and a try n
 journey("forge: rehearse from memory, pick a different cue, then undo the plan without recording a use", async (page) => {
   const id = await newTry(page, "Creativity", "Sketch before outlining");
   try {
-    await page.locator(".try-rehearse").click();
+    await page.getByRole("button", { name: "Rehearse" }).click();
     const practice = page.locator(".rehearsal");
     await practice.waitFor();
-    if ((await page.locator(".try-page").innerText()).includes("Sketch before outlining")) throw new Error("recall showed the plan");
+    if ((await practice.innerText()).includes("Sketch before outlining")) throw new Error("recall showed the plan");
     for (const answer of ["Sketch", "Catch gaps early", "Draw two ideas", "Draw only the ending"]) {
       await practice.locator("textarea").fill(answer);
       await page.keyboard.press("Enter");
@@ -713,21 +708,20 @@ journey("forge: a late save leaves the newer reflection in its field and records
   try {
     const pick = page.getByRole("button", { name: "Try this now" });
     if (await pick.count()) await pick.click();
-    const did = page.getByRole("button", { name: "I did it" });
-    await did.click();
-    const field = page.getByLabel("How did it go?");
+    const field = whatHappened(page);
     const first = "The outline worked.";
     // The first keystroke of the next sentence alone must keep the caret.
     const later = first + " ";
     await field.fill(first);
     await duringReply(page, "tried", () => field.press("Enter"), () => field.fill(later));
-    await page.locator(".try-use", { hasText: first }).waitFor();
+    await tryPage(page).locator(".desk-log > div").filter({ hasText: first }).waitFor();
     await settled(page);
     if (!await field.isVisible() || (await field.inputValue()) !== later) throw new Error("A late save closed or erased the newer reflection");
     if (!await field.evaluate(el => document.activeElement === el)) throw new Error("A late save moved the caret away from the newer reflection");
     await page.keyboard.type("Next time");
     await field.press("Escape");
-    await did.click();
+    await skillTab(page, "Note");
+    await skillTab(page, "Tries");
     if ((await field.inputValue()) !== later + "Next time") throw new Error("Reopening the plan lost the newer reflection");
     if ((await tryById(id))?.uses?.length !== 1) throw new Error("The same use was recorded twice");
     await field.press("Escape");
@@ -741,7 +735,7 @@ journey("forge: a late plan save keeps my newer draft until a different device e
   const id = await newTry(page, "Creativity", "Sketch the next example");
   try {
     const field = page.locator(".plan-line", { hasText: "I’ll" }).locator("textarea");
-    const title = page.locator(".try-title");
+    const title = tryPage(page).locator("h1");
     const first = "Draw the first example";
     const later = "Draw the second one too";
     const remote = "Use the diagram from the phone";
@@ -773,11 +767,11 @@ journey("forge: reopening before a save replies keeps the next plan draft", asyn
       await field.fill("Second");
       await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
       await page.reload();
-      await page.locator(".try-title", { hasText: "First" }).waitFor();
+      await tryPage(page).locator("h1").filter({ hasText: "First" }).waitFor();
       if ((await field.inputValue()) !== "Second") throw new Error("Reopening before the reply lost the newer draft");
     });
     await field.press("Enter");
-    await page.locator(".try-title", { hasText: "Second" }).waitFor();
+    await tryPage(page).locator("h1").filter({ hasText: "Second" }).waitFor();
     await settled(page);
     if ((await tryById(id) as { note?: string })?.note !== "Second") throw new Error("The second draft did not reach the file");
   } finally {
@@ -786,8 +780,8 @@ journey("forge: reopening before a save replies keeps the next plan draft", asyn
   // A complete refresh can remove the plan under the caret, as a deletion
   // from another device does. The Forge that replaces it must take the keys.
   await awayAndBack(page);
-  await page.locator(".try-page").waitFor({ state: "detached" });
-  await until("the Forge takes focus when the edited plan is gone", () => page.locator(".skill-page.sub").evaluate(el => el.contains(document.activeElement)));
+  await page.locator(`.desk-one[data-try="${id}"]`).waitFor({ state: "detached" });
+  await until("the list takes focus when the edited plan is gone", () => page.getByRole("navigation", { name: "Tries" }).evaluate(el => el.contains(document.activeElement)));
 });
 
 // F1985
@@ -823,7 +817,7 @@ journey("forge: a choice changed on another device leaves the preceding Undo rea
     await when.press("Enter");
     await until("the cue saves", async () => (await tryById(id))?.when === "Before recording");
     await page.getByRole("button", { name: "Try this now" }).click();
-    await page.getByRole("button", { name: "I did it" }).waitFor();
+    await whatHappened(page).waitFor();
     const remote = await ore("try", id, "--pick") as { picked: string };
     await page.keyboard.press("Meta+z");
     await page.getByRole("alert").filter({ hasText: "This choice changed" }).waitFor();
@@ -848,13 +842,13 @@ journey("forge: a plan reopened while its write waits shows the save and keeps t
     await field.press("Enter");
     await until("the write is waiting", () => isHeld(page, "try"));
     await page.locator(".sidebar .side-item", { hasText: /^Learning$/ }).first().click();
-    await page.locator(".skill-hero").waitFor();
+    await page.locator(".desk-bar").waitFor();
     await page.getByRole("button", { name: "Back", exact: true }).first().click();
-    await page.locator(".try-title", { hasText: "Outline the essay" }).waitFor();
+    await tryPage(page).locator("h1").filter({ hasText: "Outline the essay" }).waitFor();
     await field.fill("Write one paragraph");
     await release(page, "try");
     await settled(page);
-    await page.locator(".try-title", { hasText: "Write the introduction" }).waitFor();
+    await tryPage(page).locator("h1").filter({ hasText: "Write the introduction" }).waitFor();
     if ((await field.inputValue()) !== "Write one paragraph") throw new Error("The save erased the next draft");
   } finally {
     await release(page, "try");

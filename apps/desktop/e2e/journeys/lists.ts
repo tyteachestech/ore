@@ -761,7 +761,7 @@ journey("list drag to select on a skill page: a drag from the margin beside its 
   const list = (await page.locator(".skill-page .list").boundingBox())!;
   const r0 = (await rows.nth(0).boundingBox())!;
   const r1 = (await rows.nth(1).boundingBox())!;
-  // Left of the rows, in the page's margin: right of them is the resize strip before the side panel (D415).
+  // Left of the rows, in the page's margin.
   const x = list.x - 6;
   await boxDrag(page, x, r0.y + 8, x + 200, r1.y + r1.height / 2);
   await until("both rows are selected", async () => (await pickedRows(page)).join() === (await rowTitles(page, 0, 1)).join());
@@ -792,19 +792,18 @@ journey("list drag to select in WebKit: the box selects the rows it crosses with
   // space sits beside a note on any screen.)
 }, "webkit");
 
-journey("list drag to select on a narrow skill page (one column, the sources under the note): one box, the list's, and the list keeps the keys (D194)", async (page) => {
+journey("list drag to select on a narrow skill page: one box, the list's, and the list keeps the keys (D194)", async (page) => {
   await page.setViewportSize({ width: 900, height: 800 });
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await toRead(page);
   const rows = page.locator(".skill-page .list .row");
   await rows.nth(1).waitFor();
-  // The note and stats above load after the rows and push them down: measure once they have.
   await loaded(page);
   await rows.nth(1).scrollIntoViewIfNeeded();
   const list = (await page.locator(".skill-page .list").boundingBox())!;
   const r0 = (await rows.nth(0).boundingBox())!;
   const r1 = (await rows.nth(1).boundingBox())!;
-  const x = list.x - 4; // left of the rows, in the column's padding, under the note's gutter
+  const x = list.x - 4; // left of the rows, in the page's padding
   await boxDrag(page, x, r0.y + 8, x + 200, r1.y + r1.height / 2, false);
   await until("both rows are selected", async () => (await pickedRows(page)).join() === (await rowTitles(page, 0, 1)).join());
   const boxes = await page.locator(".marquee").count();
@@ -832,7 +831,7 @@ journey("sidebar: New skill says Saving… while it is made, and Esc meanwhile l
   await page.locator(".sidebar .side-item", { hasText: name }).waitFor();
   await Bun.sleep(500);
   try {
-    if (await page.locator(".skill-hero").count()) throw new Error("the skill's page opened over Home after he left its field");
+    if (await page.locator(".skill-page").count()) throw new Error("the skill's page opened over Home after he left its field");
   } finally {
     const made = ((await ore("skills")) as { id: string; name: string }[]).find((k) => k.name === name);
     if (made) await ore("skills", "rm", made.id);

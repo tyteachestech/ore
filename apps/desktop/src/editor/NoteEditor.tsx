@@ -1409,12 +1409,19 @@ function followRenames(live: Live) {
   );
 }
 
+/** How wide a drawing is drawn on the iPhone's skill page. */
+const POCKET = 860;
+/** A drawing on the skill page was opened: what it shows, and the way into its editor. */
+export const DIAGRAM_OPEN = "ore:diagram-open";
+export type DiagramOpened = { name: string; dom: HTMLElement; scene: NonNullable<Diagram["scene"]>; byKey: boolean; edit: () => void };
+
 /** The scene each preview last read, so opening it skips reading the file again. */
 const lastRead = new Map<string, Diagram>();
 
 function diagramView(live: Live, name: string, node: PmNode, view: EditorView, getPos: () => number | undefined) {
   const dom = document.createElement("div");
   dom.className = "note-diagram";
+  dom.dataset.name = name;
   dom.contentEditable = "false";
   dom.setAttribute("role", "button");
   // A Tab stop that says how it opens, and Enter or Space opens it, as a click does (F1197).
@@ -1425,13 +1432,26 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
   inner.className = "note-diagram-view";
   inner.textContent = "…";
   dom.append(inner);
-  dom.addEventListener("click", () => live.current.draw(name));
+  // On the Mac's skill page a drawing steps into focus to be read, walked through or drawn from memory
+  // (skill/DiagramFocus.tsx), where Edit opens the editor. An empty one goes straight to the editor.
+  const desk = () => dom.closest<HTMLElement>(".skill-page:is(.desk, .pocket)");
+  let asked: { byKey: boolean } | null = null;
+  let missed = false;
+  const open = (byKey = false) => {
+    const read = lastRead.get(key);
+    // Pressed before its file is read: it opens once it is, and never as a drawing with nothing in it.
+    if (desk() && !read && !missed) return void (asked = { byKey });
+    const scene = read?.scene;
+    if (!desk() || !scene?.elements.length) return live.current.draw(name);
+    window.dispatchEvent(new CustomEvent<DiagramOpened>(DIAGRAM_OPEN, { detail: { name, dom, scene, byKey, edit: () => live.current.draw(name) } }));
+  };
+  dom.addEventListener("click", () => open());
   dom.addEventListener("keydown", (e) => {
     if (e.target !== dom || (e.key !== "Enter" && e.key !== " ") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     // Taken here, the key never reaches the note as a new line in place of the diagram.
     e.preventDefault();
     e.stopPropagation();
-    live.current.draw(name);
+    open(true);
   });
   let alt = String(node.attrs.alt ?? "");
   const show = (s: Size | null) => {
@@ -1461,10 +1481,41 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
       },
       fitIcon: import("../Diagram").then((m) => m.FIT_ICON),
     });
+  /** The skill page gives a drawing the page's width, its words grown to be read at it, or a place beside its text
+   *  where the window has room for both; again whenever that width changes. */
+  let fit: (() => string) | null = null;
+  const fitter = (m: typeof import("../Diagram"), scene: NonNullable<Diagram["scene"]>) => {
+    dom.setAttribute("aria-label", `Diagram: ${alt.replace(/\|\d+x\d+$/, "") || name}. Enter steps into it`);
+    dom.setAttribute("aria-description", m.outlineOf(scene));
+    return () => {
+      // On the iPhone it keeps a width its words can be read at, and is swiped along inside the page.
+      if (PHONE) return m.previewAt(scene, POCKET).svg;
+      const beside = Number(dom.closest<HTMLElement>(".desk-note")?.dataset.beside ?? 0);
+      const side = beside > 0 && !sizeOf(alt) && m.fitsBeside(scene, beside);
+      dom.toggleAttribute("data-beside", side);
+      const w = sizeOf(alt)?.w ?? (side ? beside : view.dom.clientWidth);
+      return m.previewAt(scene, Math.max(200, w)).svg;
+    };
+  };
+  let width = 0;
+  let roomed: MutationObserver | null = null;
+  const refit = () => {
+    const page = dom.closest<HTMLElement>(".desk-note");
+    // The room beside the text is set after the width it comes from, so it is watched too.
+    if (page && !roomed) (roomed = new MutationObserver(refit)).observe(page, { attributeFilter: ["data-beside"] });
+    const beside = page?.dataset.beside ?? "0";
+    const now = view.dom.clientWidth * 10_000 + Number(beside);
+    if (now === width || !fit || !view.dom.clientWidth) return;
+    width = now;
+    inner.innerHTML = fit();
+  };
+  const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refit);
+  sized?.observe(view.dom);
   const draw = () =>
     Promise.all([import("../Diagram"), ore<Diagram>("diagram", ...live.current.p.noteArgs, name)])
       .then(([m, d]) => {
         lastRead.set(key, d);
+        if (d.scene?.elements.length && desk()) return (fit = fitter(m, d.scene)), fit();
         return d.scene && d.scene.elements.length ? m.preview(d.scene) : null;
       })
       .then(
@@ -1473,8 +1524,13 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
           if (!svg) return void (inner.textContent = PHONE ? "Empty diagram" : "Empty diagram: click to draw");
           // Markup the editor drew from the file, text escaped by React; inline so it uses the app's fonts.
           inner.innerHTML = svg;
+          if (asked) open(asked.byKey);
+          asked = null;
         },
-        (e) => !gone && (inner.textContent = `Diagram ${name}: ${errorText(e)}`),
+        (e) => {
+          missed = true;
+          if (!gone) inner.textContent = `Diagram ${name}: ${errorText(e)}`;
+        },
       );
   const onSaved = (e: Event) => (e as CustomEvent<string>).detail === key && void draw();
   window.addEventListener(SAVED, onSaved);
@@ -1491,6 +1547,8 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
     },
     destroy: () => {
       gone = true;
+      sized?.disconnect();
+      roomed?.disconnect();
       lastRead.delete(key);
       window.removeEventListener(SAVED, onSaved);
     },

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { ownClock, atRest, fits44, doubleTap, readerStill, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { ownClock, atRest, fits44, doubleTap, readerStill, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab, phoneTries } from "../harness";
 
 // F2059. The phone's commands share a runtime. Confirm
 // that a pending answer leaves the actual queue usable and the buttons reachable.
@@ -101,67 +101,40 @@ journey("phone: in Review the buttons he taps on every exercise sit at the foot 
   if (!seen) throw new Error("no Fact exercise came up");
 }, "phone");
 
-journey("phone: a skill's header is one line of its rocks in the order they grow, ending in the level ring and the cut count (F141)", async (page) => {
+journey("phone: a skill's strength is one line under its goal, whole at every text size, and a 44 pt tap (F141, F1855, F1876)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
-  const line = page.locator(".phone-skill .strength-line");
+  const line = page.locator(".phone-skill .skill-strength-line");
   await line.waitFor();
   await slid(page);
-  const got = await line.evaluate((el) => {
-    const x = (q: string) => [...el.querySelectorAll(q)].map((e) => Math.round(e.getBoundingClientRect().left));
-    const kinds = [...el.querySelectorAll(".strength-step svg.gem")].map((g) => (g as HTMLElement).dataset.kind);
-    const shown = (q: string) => !!el.closest(".hero-strength")!.querySelector<HTMLElement>(q)?.offsetWidth;
-    return { kinds, xs: [...x(".strength-step"), ...x(".strength-end .gem-ring"), ...x(".strength-lv")], rows: new Set([...el.children].map((c) => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2))).size, big: shown(":scope > .gem-ring") || shown(".strength-side"), end: el.querySelector(".strength-end")!.textContent, lv: !!el.querySelector(".strength-lv"), wide: document.documentElement.scrollWidth };
-  });
-  const order = ["rough", "dull", "ready"];
-  if (!got.kinds.length || got.kinds.some((k, i) => order.indexOf(k!) < 0 || (i > 0 && order.indexOf(k!) <= order.indexOf(got.kinds[i - 1]!)))) throw new Error(`the rocks read ${got.kinds.join()}, not in the order rough, missed, nearly cut`);
-  if (got.xs.join() !== [...got.xs].sort((a, b) => a - b).join()) throw new Error(`the line is out of order: ${got.xs.join()}`);
-  if (got.rows !== 1) throw new Error("the rock line wraps or its parts sit off one midline");
-  if (got.big) throw new Error("the Mac's big ring or count still shows under the line");
-  // Before a gem is cut (the seed's Learning), the nearly cut rock leads and no 0 or Lv 0 ends the line (F2317).
-  if (got.end === "" ? !got.kinds.includes("ready") || got.lv : !/^\d+$/.test(got.end ?? "")) throw new Error(`the line ends in "${got.end}"${got.lv ? " and a level" : ""}, not the cut count or, before one is cut, the nearly cut rock alone`);
-  if (got.wide > 390) throw new Error(`the page scrolls sideways: ${got.wide}`);
-  // The header ends by 200 pt, so what is under it (Trying now, then the note) starts in sight (F941;
-  // D438 gave the name iOS's 34 pt large title).
-  const head = (await line.boundingBox())!;
-  if (head.y + head.height > 200) throw new Error(`the header ends at ${Math.round(head.y + head.height)} pt: it takes too much room`);
-  // The 10,000-exercise library on the Simulator wrapped "Lv 4" off the edge
-  // without widening the document. Put its counts into the same layout (F1855).
+  const at = (await line.boundingBox())!;
+  if (at.height < 44) throw new Error("The breakdown tap is under 44 pt");
+  // What is under the header (what to read on, his try, a question, then the note) starts in sight (F941).
+  const strip = (await page.locator(".phone-skill .desk-strip").boundingBox())!;
+  if (strip.y > 300) throw new Error(`the header ends at ${Math.round(strip.y)} pt: it takes too much room`);
+  // A busy skill's words, at every size iOS offers.
   const clipped = await line.evaluate(async (el) => {
     await document.fonts.ready;
-    const copy = el.cloneNode(true) as HTMLElement;
-    // Earlier reviews can leave a stage at zero and take it off the line.
-    const steps = copy.querySelectorAll(".strength-step");
-    for (let n = steps.length; n < 3; n++) copy.prepend(steps[0]!.cloneNode(true));
-    // A skill in its first week has no cut count or level yet (F2317): give the copy both, as a busy skill has.
-    if (!copy.querySelector(".strength-lv")) {
-      copy.querySelector(".strength-end")!.append("0");
-      copy.append(Object.assign(document.createElement("span"), { className: "strength-lv" }));
-    }
-    const level = copy.querySelector(".strength-lv")!;
-    el.replaceWith(copy);
+    const lv = el.querySelector<HTMLElement>(".lv")!, was = lv.textContent;
+    const range = document.createRange();
+    range.selectNodeContents(lv);
     try {
-      // A second busy skill has large counts at every stage (F1876).
-      for (const counts of [["19", "24", "1868", "79", "Lv 4"], ["1900", "240", "1868", "790", "Lv 12"], ["3000", "2000", "1800", "2400", "Lv 21"]]) {
-        copy.querySelectorAll(".strength-step, .strength-end").forEach((node, i) => node.lastChild!.textContent = counts[i]!);
-        level.textContent = counts[4]!;
-        const range = document.createRange();
-        range.selectNodeContents(level);
+      for (const words of ["Level 4, 1,868 cut gems", "Level 21, 2,400 cut gems"]) {
+        lv.textContent = words;
+        range.selectNodeContents(lv);
         for (const size of [1, 19 / 17, 21 / 17, 23 / 17, 28 / 17]) {
-          copy.style.setProperty("--type", String(size));
-          const right = Math.min(innerWidth, copy.getBoundingClientRect().right);
+          document.documentElement.style.setProperty("--type", String(size));
           const edge = range.getBoundingClientRect().right;
-          if (range.getClientRects().length !== 1 || edge > right + 1) return { counts, size, edge, right };
+          if (range.getClientRects().length !== 1 || edge > innerWidth) return { words, size, edge };
         }
       }
     } finally {
-      copy.replaceWith(el);
+      lv.textContent = was;
+      document.documentElement.style.removeProperty("--type");
     }
   });
   if (clipped) throw new Error(`The level wraps or runs outside a busy skill: ${JSON.stringify(clipped)}`);
-  const button = page.locator(".phone-skill .hero-strength");
-  if ((await button.boundingBox())!.height < 44) throw new Error("The breakdown tap is under 44 pt");
-  await tap(page, button);
+  await tap(page, line);
   await page.locator(".strength-pop").waitFor();
 }, "phone");
 
@@ -800,10 +773,10 @@ journey("phone: the phone ticks under his finger on four moments and no others: 
   await expectTicks("a swipe past its mark", "impact_feedback:medium selection_feedback impact_feedback:light impact_feedback:light");
 }, "phone");
 
-journey("phone: a try typed and left with Back is there when the Forge's + opens again, in 44 pt fields (Codex UX sweep 5)", async (page) => {
+journey("phone: a try typed and left with Back is there when Tries' + opens again, in 44 pt fields (Codex UX sweep 5)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  await tap(page, page.locator(".phone-skill .forge-door"));
+  await phoneTries(page);
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   const plan = page.getByLabel("I’ll…");
   const h = await plan.evaluate((e) => e.getBoundingClientRect().height);
@@ -811,8 +784,8 @@ journey("phone: a try typed and left with Back is there when the Forge's + opens
   await plan.fill("Explain one idea before opening my notes");
   await page.getByLabel("When…").fill("On the bus home");
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill .forge-door").waitFor();
-  await tap(page, page.locator(".phone-skill .forge-door"));
+  await page.locator(".phone-skill-tools").waitFor();
+  await phoneTries(page);
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   if ((await page.getByLabel("I’ll…").inputValue()) !== "Explain one idea before opening my notes") throw new Error("the try he typed is gone");
   if ((await page.getByLabel("When…").inputValue()) !== "On the bus home") throw new Error("its When is gone");
@@ -839,8 +812,8 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
   await tap(page, page.getByRole("button", { name: /What could you show you can do\?/ }).first());
   await page.keyboard.insertText("Explain retrieval practice to a beginner");
   await page.keyboard.press("Enter");
-  const dig = page.getByRole("button", { name: "Dig" }).first();
-  await tap(page, dig);
+  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Recall" }));
+  await tap(page, page.getByRole("button", { name: /^Dig/ }));
   await page.getByLabel("What you remember").fill("Testing beats rereading.");
   const small = await page.locator(".skill-recall").evaluate((root) => [...root.querySelectorAll<HTMLElement>(".skill-recall-close, .skill-recall-foot button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.height < 44).length);
   if (small) throw new Error(`${small} of the Dig's buttons are under 44 pt`);
@@ -908,35 +881,34 @@ journey("phone: a toggle's arrow in a note answers a tap anywhere in 44 pt, not 
   await tap(page, page.locator(".phone-full .phone-back").first());
 }, "phone");
 
-journey("phone: the app reopens in the Forge or on the try he was on, not back on the skill's page (real-use round 9)", async (page) => {
+journey("phone: the app reopens in Tries or on the try he was on, not back on the skill's page (real-use round 9)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  await tap(page, page.locator(".phone-skill .forge-door"));
-  await page.locator(".phone-skill .forge").waitFor();
+  await phoneTries(page);
   await page.reload();
   await page.locator(".phone-app").waitFor();
-  await page.locator(".phone-skill .forge").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload in the Forge came back to the skill's page"); });
+  await page.locator(".phone-skill nav[aria-label=Tries]").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload in Tries came back to the skill's page"); });
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   await page.getByLabel("I’ll…").fill("Sketch the idea from memory before rereading");
   await page.getByLabel("When…").fill("After the morning standup");
   await tap(page, page.locator(".forge-add").getByRole("button", { name: "Add" }));
-  const open = page.locator(".phone-skill .forge .forge-open").filter({ hasText: "Sketch the idea" }).first();
+  const open = page.locator(".phone-skill .desk-row[data-kind=try]").filter({ hasText: "Sketch the idea" }).first();
   await open.waitFor();
   // Keep the actions clear of the scrollbar on both the list and the try it opens.
   await page.locator(".phone-skill").evaluate((el) => el.scrollTop = 1);
   await fits44(page, ".phone-skill .forge-head .icon-btn", "Add something to try beside the scrollbar");
-  await fits44(page, ".phone-skill .forge-row .more", "A try’s menu beside the scrollbar");
   await tap(page, open);
-  await page.locator(".phone-skill .try-main").waitFor();
-  const title = (await page.locator(".phone-skill .try-title").innerText()).trim();
+  await page.locator(".phone-skill .desk-one[data-kind=try]").waitFor();
+  const title = (await page.locator(".phone-skill .desk-one[data-kind=try] h1").innerText()).trim();
   await page.reload();
   await page.locator(".phone-app").waitFor();
-  await page.locator(".phone-skill .try-main").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload on a try came back to the skill's page"); });
-  if ((await page.locator(".phone-skill .try-title").innerText()).trim() !== title) throw new Error("it reopened on another try");
+  await page.locator(".phone-skill .desk-one[data-kind=try]").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload on a try came back to the skill's page"); });
+  if ((await page.locator(".phone-skill .desk-one[data-kind=try] h1").innerText()).trim() !== title) throw new Error("it reopened on another try");
   await page.locator(".phone-skill").evaluate((el) => el.scrollTop = 1);
-  await fits44(page, ".phone-skill .try-page .forge-head .more", "Try actions beside the scrollbar");
+  await fits44(page, ".phone-skill .desk-one header button", "Try actions beside the scrollbar");
   // The plan disappears while he practises. His words survive the web view closing at large text.
-  await tap(page, page.locator(".phone-skill .try-rehearse"));
+  const rehearse = async (name: string) => (await tap(page, page.getByRole("button", { name: "Try actions" })), await tap(page, page.locator(".action-sheet").getByRole("button", { name })));
+  await rehearse("Rehearse");
   const attempt = page.locator(".phone-skill .rehearsal");
   await attempt.locator("textarea").fill("Sketch a diagram");
   await attempt.locator("textarea").press("End");
@@ -948,15 +920,15 @@ journey("phone: the app reopens in the Forge or on the try he was on, not back o
   await settled(page);
   if (await attempt.evaluate((el) => el.scrollWidth > el.clientWidth + 1)) throw new Error("rehearsal scrolls sideways");
   await page.reload();
-  await tap(page, page.locator(".phone-skill .try-rehearse").filter({ hasText: "Resume rehearsal" }));
+  await rehearse("Resume rehearsal");
   if (await attempt.locator("textarea").inputValue() !== "Spot what I left out") throw new Error("lost a rehearsal on reload");
   await tap(page, attempt.getByRole("button", { name: "Pause" }));
-  await page.locator(".phone-skill .try-main").waitFor();
-  // Back still goes up one at a time: the Forge, then the skill's page.
+  await page.locator(".phone-skill .desk-one[data-kind=try]").waitFor();
+  // Back still goes up one at a time: Tries, then the skill's page.
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill .forge").waitFor();
+  await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill .forge-door").waitFor();
+  await page.locator(".phone-skill-tools").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first());
 }, "phone");
 

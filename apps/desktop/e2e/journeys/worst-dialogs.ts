@@ -2,7 +2,7 @@
 // exercise lists, a pick of sources and a try's page, with long names, eight skills on one source and 240 exercises,
 // at the window's smallest size. What `/break-ui` found there on 2026-12-27, measured as he sees it.
 import type { Locator, Page } from "playwright";
-import { journey, ore, until } from "../harness";
+import { journey, ore, until, skillTab } from "../harness";
 
 const SMALL = { width: 720, height: 600 };
 const LONG = "Industrial-Organizational Psychology & Workplace Wellbeing Assessment";
@@ -169,12 +169,12 @@ journey("worst case: at the smallest window the pick bar stays on the list it ac
   await ore("try", tried.id, "--pick");
   await page.reload();
   await page.locator(".sidebar .side-item", { hasText: "Industrial" }).first().click();
-  await page.getByRole("button", { name: "Forge" }).click();
-  await page.locator(".forge-open").first().click();
   await page.setViewportSize(SMALL);
-  const crumbs = page.locator(".crumbs");
-  await crumbs.getByText("Trying now").waitFor();
-  for (const c of await crumbs.locator("button, [aria-current]").all()) if ((await lines(c)) > 1) throw new Error(`“${await c.textContent()}” wraps`);
+  await skillTab(page, "Tries");
+  await page.locator(".desk-one[data-kind=try] h1").waitFor();
+  const cut = await page.locator(".desk-bar").evaluate((e) => e.scrollWidth - e.clientWidth);
+  if (cut > 0) throw new Error(`the skill page's bar runs ${cut}px past its end`);
+  for (const t of await page.locator(".desk-tabs [role=tab]").all()) if ((await lines(t)) > 1) throw new Error(`“${await t.textContent()}” wraps`);
 });
 
 journey("one source: deleting its skill asks about it, not them", async (page) => {

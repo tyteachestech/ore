@@ -593,12 +593,22 @@ export async function noteSaved(page: Page) {
   await settled(page);
 }
 
-/** A Mac skill page opens on its note (D440): this shows its whole To read list in the note's place (⌘1, as the side column's last Read next row does). */
+/** A Mac skill page opens on its note (D440): this opens its Reading tab on To read (⌘1). */
 export async function toRead(page: Page) {
-  await page.locator(".skill-note").first().waitFor();
+  await page.locator(".skill-page").waitFor();
   await page.keyboard.press("Meta+1");
-  await page.locator(".skill-tabs").getByRole("tab", { name: "To read", selected: true }).waitFor();
+  await page.locator(".desk-reading-head").getByRole("tab", { name: "To read", selected: true }).waitFor();
 }
+
+/** One of a Mac skill page's tabs, as a click opens it. */
+export async function skillTab(page: Page, name: "Note" | "Reading" | "Questions" | "Tries") {
+  await page.locator(".desk-tabs").getByRole("tab", { name, exact: true }).click();
+}
+/** A try on a skill's Tries tab, in its list; and the one open beside the list. */
+export const tryRow = (page: Page, text: string) => page.locator(".desk-row[data-kind=try]").filter({ hasText: text });
+export const tryPage = (page: Page) => page.locator(".desk-one[data-kind=try]");
+/** Where he writes how a use went. */
+export const whatHappened = (page: Page) => page.getByRole("textbox", { name: "What happened" });
 
 /** Waits until a check holds, for a step that saves in the background. */
 export async function until(what: string, ok: () => Promise<boolean>, ms = 5000) {
@@ -1014,13 +1024,20 @@ export async function phoneTab(page: Page, name: "Today" | "Feed" | "Sources" | 
 
 /** On a skill's page, opens one of its sheets from the floating toolbar (D438): its
  *  sources or its questions. Answers the sheet, once it has slid up. */
-export async function skillSheet(page: Page, name: "Sources" | "Questions") {
+export async function skillSheet(page: Page, name: "Reading" | "Questions") {
   await slid(page);
   await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: name }));
   const sheet = page.locator(".phone-sheet");
   await sheet.waitFor();
   await page.waitForTimeout(350);
   return sheet;
+}
+
+/** Opens a skill's Tries from its toolbar. */
+export async function phoneTries(page: Page) {
+  await slid(page);
+  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Tries" }));
+  await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
 }
 
 /** Opens a source from the Sources tab, by its title. */

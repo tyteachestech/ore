@@ -110,9 +110,9 @@ const shown = (selector, text) => {
 };
 `;
 /** A Mac skill page he can use, as the speed check waits for it (in the page, with `visibility`): it opens on its note
- *  (D437), with its questions in the side panel when that is shown. `e2e/journeys/app.ts` runs it on the real page, so
+ *  (D437), under the source, try and question he is on. `e2e/journeys/app.ts` runs it on the real page, so
  *  a redesign that leaves it waiting for what is gone fails its PR, not the next promote (F2180). */
-export const skillReady = `shown(".skill-grid .skill-note") && (seen(".skill-rail .question-quote") || !seen(".skill-rail"))`;
+export const skillReady = `shown(".skill-note .ProseMirror") && seen(".desk-cell .t")`;
 export const homeProbe = stepBody(`${visibility}
   return shown(".home .home-go") ? String(performance.timeOrigin) : "";
 `);

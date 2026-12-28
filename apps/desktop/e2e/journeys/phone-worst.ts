@@ -89,14 +89,14 @@ journey("phone, worst case: a skill's title breaks between words, its shelf keep
   await largest(page);
   await until("the title's words whole at the largest text on the smallest iPhone", async () => !(await broken()).length);
   await page.evaluate(() => document.documentElement.style.removeProperty("--type"));
-  await tap(page, page.locator(".hero-strength"));
+  await tap(page, page.locator(".skill-strength-line"));
   await page.locator(".strength-pop").waitFor();
   await page.waitForTimeout(300);
-  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Sources" }));
+  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Reading" }));
   await page.locator(".strength-pop").waitFor({ state: "detached" });
   await page.waitForTimeout(500);
   if (await page.locator(".phone-sheet").count()) throw new Error("the tap that closed the strength also opened Sources under it");
-  const sheet = await skillSheet(page, "Sources");
+  const sheet = await skillSheet(page, "Reading");
   const card = sheet.locator(".shelf-card small").filter({ hasText: "Vaswani" }).first();
   const lines = await card.evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize)));
   if (lines > 1) throw new Error(`fifteen authors take ${lines} lines on the shelf`);

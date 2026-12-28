@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Page } from "playwright";
-import { AGENTS, fadedEdges, FIXTURES, highlightMenu, hold, itemFile, journey, LIB, loaded, openSource, ore, pointAt, release, reveal, select, settled, TESTING, textFile, until } from "../harness";
+import { AGENTS, fadedEdges, FIXTURES, highlightMenu, hold, itemFile, journey, LIB, loaded, openSource, ore, pointAt, release, reveal, select, settled, TESTING, textFile, until, skillTab } from "../harness";
 
 // F129
 journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
@@ -950,9 +950,11 @@ journey("Open in source on an exercise from a recording puts the player at the p
     await page.getByRole("button", { name: /Open in source/ }).click();
     await page.locator(".review-q").waitFor();
     await page.keyboard.press("Escape");
-    // A question's row on the skill page too: it opens the passage with the question on it, and the player goes there.
+    // From a skill's Questions too: its passage opens with the question on it, and the player goes there.
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.locator(".skill-col .question-quote", { hasText: "The gap only shows" }).click();
+    await skillTab(page, "Questions");
+    await page.locator(".desk-row[data-kind=question]", { hasText: "The gap only shows" }).click();
+    await page.locator(".desk-one .desk-asked").click();
     await page.getByRole("dialog", { name: "Highlight" }).waitFor();
     await until("the player is at the question's moment", async () => /^0:3\d/.test((await player.locator(".time").innerText()).trim()), 6000);
   } finally {

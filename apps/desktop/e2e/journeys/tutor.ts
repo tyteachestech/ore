@@ -27,7 +27,7 @@ journey("tutor mole: it sits at the bottom right on every screen, pages keep roo
   await check("Home", ".home");
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-page").waitFor();
-  await check("skill page", ".skill-col");
+  await check("skill page", ".desk-sheet");
   await openSource(page, TESTING);
   await check("reader", ".mynotes-text");
   await page.getByRole("button", { name: "Finish", exact: true }).click();

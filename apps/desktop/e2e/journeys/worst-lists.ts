@@ -141,7 +141,7 @@ journey("worst case: in a small window a post's title keeps the room, whatever i
   }
 });
 
-journey("worst case: a skill's floating side panel scrolls to its end, and its level stays on one line beside every kind of gem", async (page) => {
+journey("worst case: a skill's level stays on one line beside every kind of gem", async (page) => {
   const wrong: string[] = [];
   // Every state a gem can be in, so the level has the least room it ever gets.
   await page.route(/\/ore$/, async (route) => {
@@ -152,22 +152,11 @@ journey("worst case: a skill's floating side panel scrolls to its end, and its l
   });
   await page.locator(".side-main", { hasText: "Machine Learning" }).first().click();
   const level = page.locator(".skill-strength-line .lv", { hasText: "Level 2" });
-  for (const w of [1280, 1728]) {
+  for (const w of [900, 1280, 1728]) {
     await width(page, w);
     await level.waitFor();
     const lines = await level.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
     if (lines > 1) wrong.push(`at ${w} the level takes ${lines} lines`);
   }
-  await width(page, 900, 700);
-  await page.locator(".skill-rail-toggle").click();
-  const lists = page.locator(".solo .skill-rail-lists"), last = lists.locator(".fold").last();
-  await last.waitFor();
-  // Its rows land a moment after it opens: a wheel turned before them finds a short list, and nothing to scroll.
-  const past = async () => (await box(last)).bottom - (await box(page.locator(".solo .skill-rail"))).bottom;
-  await until("the panel holds more than it shows", async () => (await past()) > 0);
-  const at = await box(lists);
-  await page.mouse.move(at.x + at.width / 2, at.y + 100);
-  await page.mouse.wheel(0, 4000);
-  await until("the panel's last section comes into it", async () => (await past()) <= 0, 3000).catch(async () => wrong.push(`the panel does not scroll: its last section ends at ${(await box(last)).bottom}, the panel at ${(await box(page.locator(".solo .skill-rail"))).bottom}`));
   none(wrong);
 });

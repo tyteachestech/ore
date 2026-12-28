@@ -60,7 +60,7 @@ journey("notes: a click on the empty space under a note puts the caret on a new 
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-note .ProseMirror").waitFor();
   // The note is the page (D437): at the page's end, the space under the note's last line.
-  await page.locator(".skill-page").evaluate((el) => void (el.scrollTop = el.scrollHeight));
+  await page.locator(".desk-note").evaluate((el) => void (el.scrollTop = el.scrollHeight));
   await page.waitForTimeout(100);
   const end = (await page.locator(".skill-note .ProseMirror").boundingBox())!;
   await page.mouse.click(end.x + end.width / 2, end.y + end.height + 24);
@@ -502,18 +502,6 @@ journey("note tables: / makes one, Tab adds a row, the column grip deletes a col
   await page.reload();
   await openSource(page, AGENTS);
   await until("the table survives a reload", async () => (await cells()).length === 5 && (await cells())[3]!.join() === ",Memory");
-  // The skill page's side panel button leaves the note alone on the page, and back; ⌥⌘S does the same.
-  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  const side = page.locator(".skill-rail");
-  await side.waitFor();
-  await page.getByRole("button", { name: "Hide side panel" }).click();
-  await until("the side column hides", async () => !(await side.isVisible()));
-  await page.getByRole("button", { name: "Show side panel" }).click();
-  await until("and comes back", () => side.isVisible());
-  await page.keyboard.press("Alt+Meta+s");
-  await until("⌥⌘S hides it", async () => !(await side.isVisible()));
-  await page.keyboard.press("Alt+Meta+s");
-  await until("and shows it again", () => side.isVisible());
 });
 
 journey("skill note: Esc selects the block, a second Esc leaves the note so the page's keys work", async (page) => {
@@ -597,7 +585,7 @@ journey("skill note: coming back to a long note puts it where he left it", async
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-note .ProseMirror").waitFor();
   // The note is the page (D437): the page is what scrolls.
-  const col = page.locator(".skill-page");
+  const col = page.locator(".desk-note");
   await page.getByText("Line 80 of a long note.").waitFor();
   await col.evaluate((el) => (el.scrollTop = 900));
   await page.waitForTimeout(100);

@@ -1,21 +1,17 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { PICK_CHANGED, PLAN_CHANGED, triedText } from "../../../packages/core/src/marks";
-import { CaretRight, Plus, Target } from "./icons";
-import { Rehearsal, hasRehearsal } from "./Rehearsal";
 import { Grow } from "./Grow";
 import { Stale } from "./history";
 import { Hint } from "./Hint";
 import { SkillIcon } from "./IconPicker";
 import { keepKeysIn } from "./keys";
 import { facets } from "./Gem";
-import { MoreButton, WithMenu, type MenuAction } from "./Menu";
-import { Mole } from "./Mole";
 import { change, valueChange, type Change } from "./change";
-import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type SavedTry, type Skill, type Try, type TryList } from "./ore";
+import { ore, opt, removeEntry, rereadLocal, PHONE, type SavedTry, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
 import { spokenPassage } from "./math-md";
 import { passageText } from "./text";
-import { ExerciseText, Formulas } from "./ExerciseText";
+import { Formulas } from "./ExerciseText";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
 
 // The apply half of a skill (D322). An idea he marked to try is a stone: it waits, then it is the one
@@ -60,31 +56,6 @@ export function Stone({ uses = 0, waiting = false, size = 14 }: { uses?: number;
 
 /** A try that is his: a tool. */
 export const Pick = ({ fresh = false }: { fresh?: boolean }) => <SkillIcon icon="mc:pickax" className={`tool${fresh ? " forged" : ""}`} />;
-
-/** The ids that joined a list while it was on screen (not the ones it opened with): what just became his. */
-function useFresh(ids: string[] | null): Set<string> {
-  const seen = useRef<Set<string> | null>(null);
-  const fresh = useRef(new Set<string>());
-  if (ids && !seen.current) seen.current = new Set(ids);
-  else if (ids && seen.current) for (const id of ids) if (!seen.current.has(id)) (seen.current.add(id), fresh.current.add(id));
-  return fresh.current;
-}
-
-/** How far an idea is from being his: a stone for each of the three uses, struck ones green, then the tool. */
-function Path({ t, fresh }: { t: Try; fresh: boolean }) {
-  const mine = t.status === "done";
-  const n = Math.min(usesOf(t), MINE_FROM + 1);
-  const says = mine ? "Yours" : usedHint(t);
-  return (
-    <Hint text={says}>
-      <div className="try-path" role="img" aria-label={says}>
-        {[0, 1, 2].map((i) => <Stone key={i} size={16} uses={i < n ? MINE_FROM : 0} waiting={i >= n} />)}
-        <span className="try-path-rule" />
-        <span className="try-path-end" data-reached={mine || undefined}><Pick fresh={fresh} /></span>
-      </div>
-    </Hint>
-  );
-}
 
 /** Tries the mole is writing a line for, so their page shows him thinking. */
 const thinking = new Set<string>();
@@ -200,7 +171,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
     ts, open, error, retrying, retry: () => reload(true),
     pick: (t: Try) => {
       let undo = "";
-      return step(ts?.some((x) => x.active) ? "Trying this now. The one before is back in Waiting" : "Trying this now", async () => {
+      return step(ts?.some((x) => x.active) ? "Trying this now. The one before waits" : "Trying this now", async () => {
         undo = (await ore<SavedTry>("try", t.id, "--pick")).undoPick ?? "";
       }, () => ore("try", t.id, opt("undo-pick", undo)).catch(e => {
         // A later pick cannot be undone by this step. A failed read or save can be retried.
@@ -235,7 +206,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
       return ok;
     },
     /** A tool goes back to being tried. */
-    reopen: (t: Try) => step("Back in the Forge", () => ore("tried", t.id, "--undo"), () => ore("tried", t.id, ...(t.reflection ? [opt("text", t.reflection)] : []))),
+    reopen: (t: Try) => step("Back to trying it", () => ore("tried", t.id, "--undo"), () => ore("tried", t.id, ...(t.reflection ? [opt("text", t.reflection)] : []))),
     remove: (t: Try) => {
       const write = removeEntry(t.id, "apply");
       return step("Removed", () => write(true), () => write(false), "info");
@@ -243,7 +214,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
     add: async (plan: string, when: string) => {
       let id = "";
       return step(
-        "Added to the Forge",
+        "Added to your tries",
         async () => {
           if (id) return ore("annotate", id, "--status", "open");
           id = (await ore<Try>("try", opt("skill", skill), opt("plan", plan), ...(when ? [opt("when", when)] : []))).id;
@@ -256,7 +227,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
 export type Tries = ReturnType<typeof useTries>;
 
 /** Let the learner check missing plans in place, keeping the last successful list. */
-function TechniqueStatus({ tries }: { tries: Tries }) {
+export function TechniqueStatus({ tries }: { tries: Tries }) {
   const waiting = !tries.ts && !tries.error;
   const late = useLate(waiting, 300);
   if (tries.error) return (
@@ -265,7 +236,7 @@ function TechniqueStatus({ tries }: { tries: Tries }) {
       <button className="pill-btn" disabled={tries.retrying} onClick={tries.retry}
         onPointerDown={e => {
           // Retry is part of recovering this edit. Don't blur and submit it.
-          if (document.activeElement?.closest(".try-page .plan-line")) e.preventDefault();
+          if (document.activeElement?.closest(".desk-one .plan-line")) e.preventDefault();
         }}>
         {tries.retrying ? <Working label="Checking…" /> : "Try again"}
       </button>
@@ -274,9 +245,30 @@ function TechniqueStatus({ tries }: { tries: Tries }) {
   return waiting && late ? <p className="quiet"><Working label="Loading techniques…" /></p> : null;
 }
 
+/** The mole's line under each use (D324). One written up on the iPhone, whose AI asks for no line, or whose ask failed,
+ *  is asked for as he opens the try on the Mac, once a run. */
+export function useMoleLine(t: Try, rounds: { ts: string; reflection?: string; line?: { text: string } }[]) {
+  const thinks = useThinking(t.id);
+  const last = rounds.at(-1);
+  const use = `${t.id} ${last?.ts}`;
+  useEffect(() => {
+    if (!last?.reflection || last.line || thinks || owed.has(use)) return;
+    owed.add(use);
+    askMole(t.id);
+  }, [use]);
+  // He nods as a line lands while this page is open; the ones already there stand still.
+  const thought = useRef(false);
+  thought.current ||= thinks;
+  return {
+    thinks,
+    spoke: thought.current && !thinks,
+    of: (u: { reflection?: string; line?: { text: string } }, i: number) => u.line?.text ?? (i === rounds.length - 1 && u.reflection && !thinks ? moleSaid.get(t.id) : undefined),
+  };
+}
+
 /** Unsent "How did it go?" boxes, per try, kept when the box closes. */
 /** A write-up he was typing, by try: kept through a closed panel and an app opened again (real-use round 7). */
-const drafts = kept<string>("ore.try-use-drafts", 30 * 24 * 3600_000);
+export const drafts = kept<string>("ore.try-use-drafts", 30 * 24 * 3600_000);
 
 /** "How did it go?" after a use (Linear's inline edit): Enter keeps it in the works, and from the third use, or when
  *  Ore asked, "It's mine" makes it a tool. Esc closes and keeps the draft. */
@@ -351,170 +343,12 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
   );
 }
 
-const usedHint = (t: Try) => (usesOf(t) ? `Used ${usesOf(t)} of ${MINE_FROM + 1}` : "Not used yet");
-
-/** The skill page's own piece of it: the one try he is on, in one line, the waiting ones as stones, and the door to the Forge. */
-export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub) => void; head: (action: ReactNode, actions: MenuAction[], body: ReactNode) => ReactNode }) {
-  // A download can change which plan is active while he writes about this one.
-  const [writing, setWriting] = useState<string | null>(null);
-  const ts = tries.ts ?? [];
-  const now = ts.find((t) => t.active);
-  const waiting = ts.filter((t) => t.status === "open" && !t.active);
-  const door = (
-    <Hint text="Everything you marked to try, and your tools">
-      <button className="forge-door" onClick={() => onSub("forge")}>
-        Forge <CaretRight size={10} weight="bold" aria-hidden="true" />
-      </button>
-    </Hint>
-  );
-  return head(
-    door,
-    [{ id: "forge", label: "Open the Forge", run: () => onSub("forge") }],
-    <>
-      <TechniqueStatus tries={tries} />
-      {now ? (
-        <div className="try-now" data-try={now.id}>
-          <Hint text="I did it">
-            <button className="try-check" role="checkbox" aria-checked={false} aria-label="I did it" onClick={() => setWriting(now.id)} />
-          </Hint>
-          <Hint text="Open its plan">
-            <button className="try-line" data-find="" onClick={() => onSub(`try:${now.id}`)}>
-              <span className="try-do"><TryLine t={now} /></span>
-              {now.when && <span className="try-when">{now.when}</span>}
-            </button>
-          </Hint>
-          <Hint text={usedHint(now)}>
-            <span className="try-stone" role="img" aria-label={usedHint(now)}><Stone uses={usesOf(now)} /></span>
-          </Hint>
-          {writing === now.id && <Did key={now.id} t={now} onClose={() => setWriting(id => id === now.id ? null : id)} onSave={(text, mine) => tries.did(now, text, mine)} />}
-        </div>
-      ) : tries.ts && !tries.error && (
-        <p className="quiet">{ts.length ? "Nothing in the works. Pick the next one in the Forge." : "Mark a technique with Try it while you read, or add one in the Forge."}</p>
-      )}
-      {waiting.length > 0 && (
-        <div className="try-stones">
-          {waiting.slice(0, 8).map((t) => (
-            <Hint key={t.id} text={<>Waiting: <TryLine t={t} /></>}>
-              <button className="try-stone" aria-label={`Waiting: ${tryLabel(t)}`} onClick={() => onSub(`try:${t.id}`)}><Stone waiting /></button>
-            </Hint>
-          ))}
-        </div>
-      )}
-    </>,
-  );
-}
-
-/** His tools, beside the skill's goal: the ideas he made his. */
-export function Tools({ tries, onSub }: { tries: Tries; onSub: (s: Sub) => void }) {
-  const mine = (tries.ts ?? []).filter((t) => t.status === "done");
-  const fresh = useFresh(tries.ts && mine.map((t) => t.id));
-  if (!mine.length) return null;
-  return (
-    <span className="tools">
-      {mine.slice(0, 8).map((t) => (
-        <Hint key={t.id} text={<>Yours: <TryLine t={t} /></>}>
-          <button className="tool-btn" aria-label={`Yours: ${tryLabel(t)}`} onClick={() => onSub(`try:${t.id}`)}><Pick fresh={fresh.has(t.id)} /></button>
-        </Hint>
-      ))}
-    </span>
-  );
-}
-
-/** The way back up: the skill, then the Forge on a try's page. */
-function Crumbs({ skill, here, onSub }: { skill: Skill; here: string; onSub: (s: Sub) => void }) {
-  return (
-    <nav className="crumbs" aria-label="Where you are">
-      <button onClick={() => onSub(null)}><span>{skill.name}</span></button>
-      <CaretRight size={10} weight="bold" aria-hidden="true" />
-      {here === "Forge" ? <span aria-current="page">Forge</span> : (
-        <>
-          <button onClick={() => onSub("forge")}>Forge</button>
-          <CaretRight size={10} weight="bold" aria-hidden="true" />
-          <span aria-current="page">{here}</span>
-        </>
-      )}
-    </nav>
-  );
-}
-
-/** ↑ ↓ move between the Forge's rows, as in any list here; Enter or a click opens one. */
-function moveRow(e: ReactKeyboardEvent<HTMLElement>) {
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  const rows = [...(e.currentTarget.closest(".forge")?.querySelectorAll<HTMLElement>(".forge-open") ?? [])];
-  const to = rows[rows.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
-  if (!to) return;
-  e.preventDefault();
-  to.focus();
-}
-
-/** The Forge: every idea of a skill he marked to try. The one he is trying now, the ones waiting (he picks
- *  which is next), and the ones that are his. */
-export function Forge({ skill, tries, onSub }: { skill: Skill; tries: Tries; onSub: (s: Sub) => void }) {
-  const [adding, setAdding] = useState(false);
-  const ts = tries.ts ?? [];
-  const now = ts.filter((t) => t.active);
-  const waiting = ts.filter((t) => t.status === "open" && !t.active);
-  const mine = ts.filter((t) => t.status === "done");
-  const row = (t: Try) => {
-    const open = () => onSub(`try:${t.id}`);
-    const actions: MenuAction[] = [
-      { id: "open", label: "Open", run: open },
-      ...(t.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
-      { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t) },
-    ];
-    return (
-      <WithMenu key={t.id} actions={actions} hold>
-        <div className="forge-row" data-state={t.status === "done" ? "mine" : t.active ? "now" : "waiting"}>
-          <button className="forge-open" data-find="" onClick={open} onKeyDown={moveRow}>
-            {t.status === "done" ? <Pick /> : <Stone uses={usesOf(t)} waiting={!t.active} />}
-            <span className="try-do"><TryLine t={t} /></span>
-            {t.when && <span className="try-when">{t.when}</span>}
-          </button>
-          {t.status === "open" && !t.active && <button className="settings-btn forge-pick" onClick={() => void tries.pick(t)}>Try this now</button>}
-          <MoreButton label="Try actions" actions={actions} />
-        </div>
-      </WithMenu>
-    );
-  };
-  const band = (title: string, list: Try[], extra?: ReactNode) =>
-    (list.length > 0 || extra) && (
-      <section className="forge-band" aria-label={title}>
-        <h2>{title}</h2>
-        {extra}
-        {list.map(row)}
-      </section>
-    );
-  return (
-    <div className="forge" data-color={skill.color}>
-      <div className="forge-head">
-        <Crumbs skill={skill} here="Forge" onSub={onSub} />
-        <Hint text="Add something to try">
-          <button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}>
-            <Plus size={14} weight="bold" aria-hidden="true" />
-          </button>
-        </Hint>
-      </div>
-      {skill.goal && (
-        <p className="forge-goal">
-          <Target size={15} weight="bold" aria-hidden="true" />
-          <span>{skill.goal}</span>
-        </p>
-      )}
-      <TechniqueStatus tries={tries} />
-      {tries.ts && !tries.error && !ts.length && !adding && <p className="quiet">Nothing here yet. Mark a technique with Try it while you read, or add one with +.</p>}
-      {band("Trying now", now)}
-      {band("Waiting", waiting, adding ? <AddTry skill={skill.id} onAdd={(plan, when) => tries.add(plan, when)} onClose={() => setAdding(false)} /> : undefined)}
-      {band("Yours", mine)}
-    </div>
-  );
-}
-
 /** A try typed here, with no passage behind it: what he'll do, and when. Enter or Add adds it, Esc closes. */
 /** A try being typed and left (Back, Esc, or another screen), by skill: the form opens on it again, as the Add box
  *  keeps his words (D342; Codex UX sweep 5). */
 const addDrafts = kept<{ plan: string; when: string }>("ore.try-add-drafts", 30 * 24 * 3600_000);
 
-function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string, when: string) => Promise<boolean>; onClose: () => void }) {
+export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string, when: string) => Promise<boolean>; onClose: () => void }) {
   const [plan, setPlanState] = useState(() => addDrafts.get(skill)?.plan ?? "");
   const [when, setWhenState] = useState(() => addDrafts.get(skill)?.when ?? "");
   const keep = (p: string, w: string) => (p.trim() || w.trim() ? addDrafts.set(skill, { plan: p, when: w }) : addDrafts.delete(skill));
@@ -562,7 +396,7 @@ const planDrafts = kept<{ from: string; to: string; pending?: string[] }>("ore.t
 // window's in-flight writes count when deciding whether Enter has work to do.
 const savingPlans = new Map<string, string[]>();
 
-function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
+export function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
   const [v, setV] = useState(() => planDrafts.get(draftKey)?.to ?? value);
   // A change from elsewhere (the phone, ⌘Z) wins. Our own save can arrive
   // while he is already typing the next draft of this line.
@@ -625,150 +459,5 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
         }}
       />
     </label>
-  );
-}
-
-const day = (ts: string) => new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
-/** One try's page: its plan (when, what, and what might get in the way), where it came from, and each time he used it. */
-export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
-  const mine = t.status === "done";
-  const [rehearsing, setRehearsing] = useState(false);
-  const rehearse = hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse";
-  // A write-up he left half-written opens with the page: behind "I did it" it looked lost (real-use round 16).
-  const [did, setDid] = useState(() => !mine && !!t.active && !!drafts.get(t.id)?.trim());
-  // It became his while this page was open: the tool lands with a pop.
-  const was = useRef(mine);
-  const forged = mine && !was.current;
-  useEffect(() => void (mine || (was.current = false)), [mine]);
-  const actions: MenuAction[] = [
-    ...(mine ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
-    ...(!mine && !t.active && !did ? [{ id: "did", label: "I did it", run: () => setDid(true) }] : []),
-    ...(!mine && !did ? [{ id: "rehearse", label: rehearse, run: () => setRehearsing(true) }] : []),
-    ...(t.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(t) }]),
-    { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) },
-  ];
-  const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: planOf(t) || undefined, reflection: t.reflection, when: t.when, line: t.line }] : [])];
-  const moleThinks = useThinking(t.id);
-  const lineOf = (u: (typeof rounds)[number], i: number) => u.line?.text ?? (i === rounds.length - 1 && u.reflection && !moleThinks ? moleSaid.get(t.id) : undefined);
-  // Written up on the iPhone, whose AI asks for no line (D324), or its ask failed: the Mac asks as he opens it, once a run.
-  const last = rounds.at(-1);
-  const use = `${t.id} ${last?.ts}`;
-  useEffect(() => {
-    if (!last?.reflection || last.line || moleThinks || owed.has(use)) return;
-    owed.add(use);
-    askMole(t.id);
-  }, [use]);
-  // He nods as a line lands while this page is open; the ones already there stand still.
-  const thought = useRef(false);
-  thought.current ||= moleThinks;
-  const moleSpoke = thought.current && !moleThinks;
-  // After a use he keeps going with, the keys land in When with its words selected: the next use somewhere new
-  // makes it stick wider (varied practice), and typing nothing keeps the cue as it was.
-  const main = useRef<HTMLDivElement>(null);
-  const focusWhen = () => {
-    if (PHONE) return;
-    const when = main.current?.querySelector<HTMLTextAreaElement>(".plan-line textarea");
-    when?.focus();
-    when?.select();
-  };
-  // The exercise may already exist from a Key point or an answer before his first use.
-  const [card, setCard] = useState<CardFull | null>(null);
-  useEffect(() => {
-    let live = true;
-    setCard(null);
-    ore<CardFull[]>("cards", opt("item", t.item)).then(
-      (cs) => live && setCard(cs.find((c) => c.state !== "retired" && (c.annotation === t.id || c.also?.includes(t.id))) ?? null),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, [t.item, t.id, t.rev]);
-  return (
-    <div className="forge try-page" data-color={skill.color} data-try={t.id}>
-      <div className="forge-head">
-        <Crumbs skill={skill} here={mine ? "Yours" : t.active ? "Trying now" : "Waiting"} onSub={onSub} />
-        {(!rehearsing || mine) && <MoreButton label="Try actions" actions={actions} />}
-      </div>
-      <TechniqueStatus tries={tries} />
-      {rehearsing && !mine ? (
-        <Rehearsal key={t.id} skill={skill} t={t} onPlan={(patch) => tries.plan(t, patch, true)} onClose={() => setRehearsing(false)} />
-      ) : (
-      <div className="try-cols">
-        <div className="try-main" ref={main}>
-          <h1 className="try-title"><TryLine t={t} /></h1>
-          <Path t={t} fresh={forged} />
-          {!mine && !did && (
-            <Hint text="Practice from memory before you try this for real">
-              <button className="settings-btn try-rehearse" onClick={() => setRehearsing(true)}>{rehearse}</button>
-            </Hint>
-          )}
-          <div className="plan">
-            <PlanField label="When" hint="the moment that cues it" value={t.when ?? ""} draftKey={`${t.id} when`} onSave={(when) => tries.plan(t, { when })} />
-            <PlanField label="I’ll" hint="what you’ll do then" value={t.note ?? ""} draftKey={`${t.id} plan`} onSave={(plan) => tries.plan(t, { plan })} />
-            <PlanField label="If" hint="what might get in the way, then what you’ll do" value={t.obstacle ?? ""} draftKey={`${t.id} if`} onSave={(obstacle) => tries.plan(t, { obstacle })} />
-          </div>
-          {rounds.length > 0 && (
-            <section className="forge-band" aria-label="Uses">
-              <h2>Uses</h2>
-              {rounds.map((u, i) => (
-                <div key={i} className="try-use">
-                  <p className="try-round">
-                    <span>{u.reflection || "Used it"}</span>
-                    <small>{u.when ? `${u.when} · ` : ""}{day(u.ts)}</small>
-                  </p>
-                  {lineOf(u, i) ? (
-                    <p className="try-mole">
-                      <Mole bare size={24} mood={moleSpoke && i === rounds.length - 1 ? "nod" : "idle"} />
-                      <span>{lineOf(u, i)}</span>
-                    </p>
-                  ) : (
-                    moleThinks && i === rounds.length - 1 && (
-                      <p className="try-mole" role="status" aria-label="The mole is thinking">
-                        <Mole bare size={24} mood="thinking" />
-                      </p>
-                    )
-                  )}
-                </div>
-              ))}
-            </section>
-          )}
-          {card && (
-            <section className="forge-band" aria-label="Exercise">
-              <h2>Exercise</h2>
-              {/* Its question opens a review of its source, where it is answered: shown as words only, he clicked
-                  it and nothing opened (real-use round 14). */}
-              <Hint text="Review this source to answer it">
-                <button className="try-round try-card" onClick={() => onReview(t.item)}>
-                  <span><ExerciseText text={card.question} inline /></span>
-                </button>
-              </Hint>
-            </section>
-          )}
-          {!mine &&
-            (did ? (
-              <Did t={t} onClose={() => setDid(false)} onAgain={focusWhen} onSave={(text, isMine) => tries.did(t, text, isMine)} />
-            ) : t.active ? (
-              <button className="pill-btn small try-go" onClick={() => setDid(true)}>I did it</button>
-            ) : (
-              <button className="pill-btn small try-go" onClick={() => void tries.pick(t)}>Try this now</button>
-            ))}
-        </div>
-        {!t.point && (
-          <section className="forge-band try-from" aria-label="From">
-            <h2>From</h2>
-            <Hint text="Open this passage">
-              <button className="try-passage" data-find="" onClick={() => onPassage(t)}>
-                <span className="exact">“<Formulas text={passageText(t.exact, true)} />”</span>
-                {t.passage_note && !planOf(t).endsWith(t.passage_note.trim()) && <span className="try-note">{t.passage_note}</span>}
-                <small>{t.item_title}{t.section && t.section !== t.item_title ? ` › ${t.section}` : ""}</small>
-              </button>
-            </Hint>
-          </section>
-        )}
-      </div>
-      )}
-    </div>
   );
 }

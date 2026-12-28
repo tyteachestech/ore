@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import type { Page } from "playwright";
-import { itemFile, journey, macChanges, pasteInto, phoneReaderReady, phoneSource, settled, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
+import { itemFile, journey, macChanges, pasteInto, phoneReaderReady, phoneSource, settled, tap, TESTING, until, tapFact, phoneTab, skillSheet, phoneTries } from "../harness";
 
 const openFinish = async (page: Page) => {
   await tap(page, page.getByRole("button", { name: "Source actions" }));
@@ -208,7 +208,7 @@ journey("phone: a link typed into Add a link and left with a tap outside is ther
   await page.locator(".add-link").waitFor({ state: "detached" });
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  await skillSheet(page, "Sources");
+  await skillSheet(page, "Reading");
   await tap(page, page.getByRole("button", { name: "Add a source to Learning" }));
   const there = await page.locator(".add-link .field").inputValue();
   if (there) throw new Error(`a link typed on Today came back on a skill's page, to be filed there: "${there}"`);
@@ -218,23 +218,23 @@ journey("phone: a link typed into Add a link and left with a tap outside is ther
 journey("phone: a plan line whose save fails as he goes Back opens on his words again (Codex UX sweep 5)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  await tap(page, page.locator(".phone-skill .forge-door"));
+  await phoneTries(page);
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   await page.getByLabel("I’ll…").fill("Explain one idea");
   await page.getByLabel("When…").fill("On the bus");
   await tap(page, page.locator(".forge-add").getByRole("button", { name: "Add", exact: true }));
-  await tap(page, page.locator(".phone-skill .forge-open").filter({ hasText: "Explain one idea" }).first());
+  await tap(page, page.locator(".phone-skill .desk-row[data-kind=try]").filter({ hasText: "Explain one idea" }).first());
   const when = page.locator(".plan-line", { hasText: /^When/ }).locator("textarea");
   await when.fill("After I board the train");
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { try: "disk full" }));
   try {
     await tap(page, page.locator(".phone-full .phone-back").first());
-    await page.locator(".phone-skill .forge-open").first().waitFor();
+    await page.locator(".phone-skill .desk-row[data-kind=try]").first().waitFor();
     await Bun.sleep(400);
   } finally {
     await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
   }
-  await tap(page, page.locator(".phone-skill .forge-open").filter({ hasText: "Explain one idea" }).first());
+  await tap(page, page.locator(".phone-skill .desk-row[data-kind=try]").filter({ hasText: "Explain one idea" }).first());
   const v = await page.locator(".plan-line", { hasText: /^When/ }).locator("textarea").inputValue();
   if (v !== "After I board the train") throw new Error(`the correction is gone: When reads "${v}"`);
 }, "phone");

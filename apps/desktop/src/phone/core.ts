@@ -189,7 +189,7 @@ function boot() {
       void listen<[string, number, number]>("download-progress", (e) => downloaded?.(...e.payload));
       return commands;
     } else {
-      const text = await (await fetch("/library.json")).text();
+      const text = await (await fetch(new URL("library.json", document.baseURI))).text();
       const snap = JSON.parse(text) as Record<string, string | null>;
       await mount(Object.fromEntries(Object.entries(snap).map(([p, t]) => [`${ROOT}/${p}`, t])), bytesToHex(sha256(new TextEncoder().encode(text))));
       await ready(wasmUrl);

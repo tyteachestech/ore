@@ -39,7 +39,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const [failed, setFailed] = useState(false);
-  useFocusWhileMounted(panel, () => document.querySelector(".try-rehearse"), true, false);
+  useFocusWhileMounted(panel, () => document.querySelector<HTMLElement>(".try-rehearse") ?? document.querySelector<HTMLElement>(".desk-one header button"), true, false);
   useLayoutEffect(() => { field.current?.focus(); }, [step]);
 
   function update(changes: Partial<Draft>) {

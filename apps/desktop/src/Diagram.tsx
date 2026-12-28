@@ -6,7 +6,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createPortal } from "react-dom";
 import Editor, { rebaseHistory } from "./draw/Editor";
 import { svgMarkup } from "./draw/export";
-import { fromScene, merge3, toScene, type El } from "./draw/model";
+import { boundsOf, fromScene, merge3, toScene, type El } from "./draw/model";
+import { legible, MIN_PX } from "./skill/legible";
+import { piecesOf, spoken } from "./skill/pieces";
 import { Hint } from "./Hint";
 import { Trap } from "./Trap";
 import { Collapse, CornersOut, Expand } from "./icons";
@@ -46,6 +48,20 @@ const mark = (written: string, asBefore = false) => {
 export function preview(scene: Scene): string {
   return svgMarkup(fromScene(scene), (scene.files ?? {}) as Files);
 }
+
+/** The same markup for a place `width` pixels wide, its words grown to be read there (skill/legible.ts), and the
+ *  smallest of them in pixels. */
+export function previewAt(scene: Scene, width: number): { svg: string; least: number; ratio: number } {
+  const els = fromScene(scene);
+  const b = boundsOf(els) ?? { x: 0, y: 0, w: 1, h: 1 };
+  const now = legible(els, Math.min(1, width / (b.w + 32)));
+  return { svg: svgMarkup(now.els, (scene.files ?? {}) as Files), least: now.least, ratio: (b.h + 32) / (b.w + 32) };
+}
+
+/** Whether a drawing can stand beside its text in `width` pixels with every word still readable. */
+export const fitsBeside = (scene: Scene, width: number) => previewAt(scene, width).least >= MIN_PX - 0.6;
+/** What it shows, in words (VoiceOver). */
+export const outlineOf = (scene: Scene) => spoken(piecesOf(fromScene(scene)));
 
 /** The note preview's "show the whole diagram" button, the editor's zoom-to-fit icon. */
 export const FIT_ICON = renderToStaticMarkup(createElement(CornersOut, { size: 16, "aria-hidden": true }));

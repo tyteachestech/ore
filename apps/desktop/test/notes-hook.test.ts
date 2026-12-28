@@ -424,3 +424,28 @@ test("words whose save failed are kept in the page's storage, for when the app i
   expect(disk.full).toBe("Written while the disk was full.");
   await act(async () => again.unmount());
 });
+
+test("taking an answer's line back out keeps what he types while it is on its way", async () => {
+  Object.assign(globalThis, { CustomEvent: w.CustomEvent }); // the write says which note it changed
+  let notes!: Notes;
+  const Probe = () => {
+    notes = useSourceNote("s", () => forget());
+    return null;
+  };
+  disk.s = "First.\n- The answer.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  await act(async () => new Promise((r) => setTimeout(r, 10)));
+  slow = 30;
+  await act(async () => {
+    const out = notes.strike("- The answer.");
+    await new Promise((r) => setTimeout(r, 10)); // his Undo is out
+    notes.edit("First. Typed meanwhile.\n- The answer.");
+    void notes.flush(); // and saved, before the note it takes the line from is read
+    await out;
+  });
+  await act(async () => new Promise((r) => setTimeout(r, 80)));
+  slow = 0;
+  expect(notes.text).toBe("First. Typed meanwhile.\n- The answer.");
+  await act(async () => root.unmount());
+});

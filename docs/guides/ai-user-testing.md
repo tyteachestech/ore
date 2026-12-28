@@ -98,7 +98,7 @@ Goal: set up a personal structure for three subjects.
 - Drag skills to reorder, into another collection, and reorder collections. Do the same via "Move to…".
 - File a source under a skill. Rename a source. Archive a source and Undo it. Delete a skill (check what happens to its sources) and Undo if possible.
 - For every object you meet (skill, collection, source, highlight, card, question, note), try: create, open, rename, move, reorder, delete/archive, via **⋯**, **right-click** and **⌘K**. Note any of the three that's missing or inconsistent.
-- Open a skill page, write a skill note, add a question with the +, drag the column split.
+- Open a skill page, write a skill note, ask a question on its Questions tab and answer it, write up a try on Tries.
 
 **4. Priya, busy daily reviewer (10 minutes a day, wants to feel progress).**
 Goal: do today's review and decide whether she'd come back tomorrow.

@@ -516,7 +516,7 @@ journey("add: inside a source under the skill picked in the sidebar, Add starts 
     await page.reload();
     await page.locator(".sidebar div.side-item .side-main").filter({ hasText: "Learning" }).first().click();
     await toRead(page);
-    await page.locator(".skill-tabs").getByRole("tab", { name: "Archived" }).click();
+    await page.locator(".desk-reading-head").getByRole("tab", { name: "Archived" }).click();
     await page.locator(".skill-page .row").filter({ hasText: source.title }).first().click();
     await page.locator(".doc-head").waitFor();
     await page.keyboard.press("Meta+KeyN");
