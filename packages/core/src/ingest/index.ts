@@ -879,7 +879,9 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
   // The same file added again (dropped twice, or a copy) is the source already here.
   let same = !isUrl && sameFile(lib, ready);
   // Looked for again under the write lock: the same link or file added at once by another add (F572).
-  const made = same ? undefined : await createFiledItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
+  // Another link to a book or paper he has is the one he has: a site has several to the same file.
+  const already = () => (isUrl ? byLink(lib, input, true) ?? (wholeFile(ready) ? sameFile(lib, ready) : undefined) : sameFile(lib, ready));
+  const made = same ? undefined : await createFiledItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, already);
   if (made?.already && opts.preview) return made; // a Feed post opened twice at once is still only being read
   if (made?.already) same = made;
   const item: Item & Partial<Kept> = same ? await keep(lib, same, opts, ready) : made!;
@@ -952,12 +954,17 @@ export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   return why ? { refused: why } : { title: w.title, author: w.author, words: listedWords(w.markdown), type: "article" };
 }
 
+/** The bytes of a document that holds all of itself, with its ending. */
+function wholeFile({ source: src }: NewItem) {
+  return src && "data" in src && typeof src.data !== "string" && ["epub", "pdf", "docx", "xlsx", "pptx", "rtf"].includes(src.ext) ? { ext: src.ext, data: src.data } : undefined;
+}
+
 /** A reader upgrade can change the extracted text of the very same book. For self-contained
  *  documents also compare the original, checking size before reading any bytes. A saved page
  *  or Markdown file may depend on neighbouring files, so its bytes alone aren't its content. */
 function sameFile(lib: Library, draft: NewItem): Item | undefined {
-  const src = draft.source;
-  if (!src || !("data" in src) || typeof src.data === "string" || !["epub", "pdf", "docx", "xlsx", "pptx", "rtf"].includes(src.ext)) return sameText(lib, draft.body);
+  const src = wholeFile(draft);
+  if (!src) return sameText(lib, draft.body);
   const items = allItems(lib, { preview: true }).filter((i) => !i.meta.course);
   const hash = sha256(draft.body.replace(/\r\n?/g, "\n"));
   const bytes = src.data;

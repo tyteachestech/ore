@@ -8,6 +8,7 @@ import { authorList, cleanDate, cleanTitle, removeSoftHyphens, SOFT_HYPHEN } fro
 import { BACK_START, FRONT_END, backPages, frontPages, pageKind, type PageFacts } from "./front-matter.ts";
 import { BLOCK, headingPlaces, headingSlug, joinHeads, letteredLists, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
 import { drawnMath, picturedMath } from "./mathml.ts";
+import { raisedText } from "./web.ts";
 
 export interface EpubDoc {
   title?: string;
@@ -249,6 +250,8 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
   const BLOCKS = "p, li, td, blockquote, div, dd, dt, section, aside";
   const left = taken ? Array.from(document.body!.querySelectorAll(BLOCKS)).filter((e) => !e.querySelector(BLOCKS) && !e.closest(HEADS) && e.textContent?.trim()) : [];
   if (taken && !notes.length && taken >= 2 * left.length && !left.some((e) => (e.textContent?.match(/\S+/g) ?? []).length > 4)) return { md: "", notes, pictures: true };
+  // A heading's stay: links in the book already lead to its plain words. One with an id may be a note's own number.
+  raisedText(document, Array.from(document.querySelectorAll("sup, sub")).filter((e) => !e.id && !e.closest(HEADS)));
   const raw = td.turndown(document.body as unknown as HTMLElement).trim();
   const pictures = !notes.length && !raw.replace(/!\[[^\]]*\]\([^)]*\)|OREGAP\d+OREGAP/g, "").trim();
   // A mark the book sets in brackets ("[12]", Designing for Behavior Change) is a raised number like any other.
@@ -427,9 +430,12 @@ function outlineFromToc(docs: Map<string, Document>, toc: { file: string; id?: s
     // title may be a plain line in the heading's own group (Standard Ebooks).
     for (const h of Array.from(body.querySelectorAll(HEADS))) {
       const next = h.nextElementSibling;
-      const [a, b] = [squash(h.textContent), squash(next?.textContent)];
+      // The contents names the title without the mark of a note on it.
+      const said = next?.cloneNode(true) as Element | undefined;
+      for (const mark of Array.from(said?.querySelectorAll("a[href*='#']") ?? [])) if (isMark(mark)) mark.remove();
+      const [a, b] = [squash(h.textContent), squash(said?.textContent)];
       if (!next || !(/^h[1-6]$/i.test(next.tagName) || next.parentElement!.matches("hgroup")) || !a || !b || a + b !== want) continue;
-      const [x, y] = [h.textContent!.trim(), next.textContent!.trim()];
+      const [x, y] = [h.textContent!.trim(), said!.textContent!.trim()];
       const label = e.label.trim();
       h.append(label.startsWith(x) && label.endsWith(y) && label.length > x.length + y.length ? label.slice(x.length, label.length - y.length) : " ", ...Array.from(next.childNodes));
       next.remove();
@@ -809,8 +815,10 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   const back = backPages(facts, names, front);
   if (back < chapters.length) chapters[back] = `${BACK_START}\n\n${chapters[back]}`;
   if (front) chapters[front] = `${FRONT_END}\n\n${chapters[front]}`;
-  // Gutenberg's date is the e-book's release (2011 for Strunk's 1918 book), not the book's: none is better.
-  const published = gutenberg ? undefined : cleanDate(text("dc:date")[0]);
+  // Gutenberg's date is the e-book's release (2011 for Strunk's 1918 book), not the book's: none is better. So is
+  // that of an e-book made from a library's scan or typed text, as it names its sources (Standard Ebooks).
+  const remade = gutenberg || text("dc:source").some((s) => /^https?:\/\/[^/]*\b(?:gutenberg|archive|hathitrust|wikisource|books\.google)\./.test(s));
+  const published = remade ? undefined : cleanDate(text("dc:date")[0]);
   const { body, ids } = lineLinks(drawnMath(chapters.join("\n\n")) + "\n", (n) => heads[n]);
   return { title: cleanTitle(title, { numbers: true }), author: authorList(creators), published, body: liveLinks(body, ids), assets: [...assets.values()] };
 }

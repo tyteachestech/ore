@@ -1454,6 +1454,36 @@ describe("import coverage: web pages", () => {
     expect(body.split("\n").filter((l) => /^#/.test(l)).map((l) => l.replace(/^#+ /, ""))).toEqual(["II: Of the Bridge", "III: Of Weight, as One of the Loads on It"]);
   });
 
+  test("EPUB: a chapter's title with a note's mark on it is its number's heading too, as its contents names it", () => {
+    const text = "<p>" + "A bridge carries what the river will not. ".repeat(6) + "</p>";
+    const { body } = epubToDoc(smallBook({
+      "one.xhtml": `<section><hgroup><h2>I</h2><p>Of the Ferry<a href="notes.xhtml#n1" id="r1" epub:type="noteref">1</a></p></hgroup>${text}</section>`,
+      "notes.xhtml": `<section epub:type="endnotes"><h2>Endnotes</h2><ol><li id="n1" epub:type="endnote"><p>The ferry ran until the first bridge. <a href="one.xhtml#r1" epub:type="backlink">↩</a></p></li></ol></section>`,
+    }, `<li><a href="one.xhtml">I: Of the Ferry</a></li><li><a href="notes.xhtml">Endnotes</a></li>`));
+    expect(body).toMatch(/^#+ I: Of the Ferry\[\^1\]$/m);
+    expect(body).toContain("[^1]: The ferry ran until the first bridge.");
+  });
+
+  test("EPUB: a power and an index stay raised and lowered, and a note's mark stays its note's", () => {
+    const { body } = epubToDoc(smallBook({
+      "one.xhtml": `<h2>Loads</h2><p>The span holds 10<sup>6</sup> N and the paint is TiO<sub>2</sub>.<sup><a href="#n1" id="r1" epub:type="noteref">1</a></sup></p><p id="n1" epub:type="footnote">1. Tested in June. <a href="#r1" epub:type="backlink">↩</a></p>`,
+    }));
+    expect(body).toContain("holds 10⁶ N and the paint is TiO₂.[^1]");
+    expect(body).toContain("[^1]: Tested in June.");
+  });
+
+  test("EPUB: an e-book made from an old book's scan has no date of its own; a publisher's keeps its date", () => {
+    const dated = (source: string) => {
+      const files = unzipSync(smallBook({ "a.xhtml": "<h2>One</h2><p>The river is low in June.</p>" }));
+      files["book.opf"] = strToU8(strFromU8(files["book.opf"]!).replace("</metadata>", `<date>2014-05-25T00:00:00Z</date><source>${source}</source></metadata>`));
+      return epubToDoc(zipSync(files)).published;
+    };
+    expect(dated("https://archive.org/details/small-river")).toBeUndefined();
+    expect(dated("https://www.gutenberg.org/ebooks/99999")).toBeUndefined();
+    expect(dated("urn:isbn:9780000000000")).toStartWith("2014-05-25");
+    expect(dated("https://example.org/stories/1")).toStartWith("2014-05-25");
+  });
+
   test("a Standard Ebooks book comes in from its page and from its download link, which answers with a page that sends on to the file", async () => {
     const page = "https://standardebooks.org/ebooks/ada-marsh/the-small-river";
     const link = `${page}/downloads/ada-marsh_the-small-river.epub`;
@@ -2462,6 +2492,19 @@ describe("import coverage: files", () => {
     expect(cleanTitle(" Retrieval  practice ")).toBe("Retrieval practice");
   });
 
+  test("a .txt of notes keeps the lines its writer ended; one an editor filled to a width keeps its paragraphs", async () => {
+    const lib = await tempLibrary();
+    const dir = mkdtempSync(join(tmpdir(), "ore-notes-"));
+    const add = async (name: string, text: string) => {
+      writeFileSync(join(dir, name), text);
+      return (await addSource(lib, join(dir, name))).body;
+    };
+    const notes = "Notes from the bridge book, which had to go back to the library on Friday\n\n2. The vote\n   30 by lot -> 9 -> 40\n   No family could plan that far ahead, since nobody knew who would choose in the end.\n- the doge swore an oath\n- his family paid\n";
+    expect(await add("notes.txt", notes)).toContain("2. The vote  \n   30 by lot -> 9 -> 40  \n   No family could plan that far ahead, since nobody knew who would choose in the end.\n- the doge swore an oath\n- his family paid\n");
+    const filled = "The river is low in June, and the towpath is dry as far as the old mill\nwhere the ferry used to cross. In winter the water comes up to the second\nstep and the ferry stays tied to its post until the ice has gone from the\nweir.\n";
+    expect((await add("filled.txt", filled)).trim()).toBe(filled.trim());
+  });
+
   test("Word: a list that starts some levels in has no empty bullets, and a dash and a login name no one", async () => {
     // Harvard's coding manual for its food questionnaire: titled "-" by "tmassood".
     const src = unzipSync(readFileSync(file("document1.docx")));
@@ -2478,6 +2521,20 @@ describe("import coverage: files", () => {
     src["word/numbering.xml"] = strToU8(strFromU8(src["word/numbering.xml"]!).replaceAll('"bullet"', '"decimal"'));
     src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replaceAll('w:val="3"', 'w:val="1"'));
     expect((await docxToDoc(zipSync(src))).body).toMatch(/blank:\n\n1\. +code the first\n2\. +or use 999\n/);
+  });
+
+  test("Word: raised and lowered characters stay so, and steps go on after a list set under one of them", async () => {
+    const src = unzipSync(readFileSync(file("document1.docx")));
+    const lists = [["ListNumber", "List Number", "decimal"], ["ListBullet2", "List Bullet 2", "bullet"]] as const;
+    src["word/numbering.xml"] = strToU8(`<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${lists.map(([id, , kind], n) => `<w:abstractNum w:abstractNumId="${n}"><w:lvl w:ilvl="0"><w:numFmt w:val="${kind}"/><w:pStyle w:val="${id}"/></w:lvl></w:abstractNum>`).join("")}${lists.map((_, n) => `<w:num w:numId="${n + 1}"><w:abstractNumId w:val="${n}"/></w:num>`).join("")}</w:numbering>`);
+    src["word/styles.xml"] = strToU8(strFromU8(src["word/styles.xml"]!).replace("</w:styles>", `${lists.map(([id, name], n) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:pPr><w:numPr><w:numId w:val="${n + 1}"/></w:numPr></w:pPr></w:style>`).join("")}</w:styles>`));
+    const line = (style: string, words: string) => `<w:p><w:pPr><w:pStyle w:val="${style}"/></w:pPr><w:r><w:t>${words}</w:t></w:r></w:p>`;
+    const set = (to: string, words: string) => `</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="${to}"/></w:rPr><w:t>${words}</w:t></w:r><w:r><w:t xml:space="preserve">`;
+    const steps = [line("ListNumber", "Sample the soil."), line("ListNumber", "Spread the hay."), line("ListBullet2", "cut it in July"), line("ListBullet2", "spread it in a day"), line("ListNumber", "Mow in August.")].join("");
+    src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replace("<w:body>", `<w:body>${line("Normal", `At 8 kg ha${set("superscript", "−1")} of P${set("subscript", "2")}O${set("subscript", "5")}.`)}${steps}`));
+    const { body } = await docxToDoc(zipSync(src));
+    expect(body).toStartWith("At 8 kg ha⁻¹ of P₂O₅.\n");
+    expect(body).toMatch(/\n1\. +Sample the soil\.\n2\. +Spread the hay\.\n +- +cut it in July\n +- +spread it in a day\n3\. +Mow in August\.\n/);
   });
 
   test("Word: the line in the Title style names the source, not its first section's heading, and stands once", async () => {
@@ -3681,6 +3738,23 @@ describe("import coverage: awkward files", () => {
     await setItemArchived(lib, archived.meta.id, true);
     expect((await addSource(lib, book)).meta.id).toBe(original.meta.id);
     expect(listItems(lib)).toHaveLength(2);
+  });
+
+  test("a book or paper added by another link to the same file is the source already here", async () => {
+    const lib = await tempLibrary();
+    const epub = { body: readFileSync(file("small-river.epub")), type: "application/epub+zip" };
+    const pdf = { body: readFileSync(file("paper.pdf")), type: "application/pdf" };
+    const page = { body: web("essay.html"), type: HTML };
+    serve({ "https://books.test/7.epub": epub, "https://books.test/7.epub3.images": epub, "https://a.test/paper.pdf": pdf, "https://b.test/copy.pdf": pdf, "https://a.test/essay": page, "https://b.test/essay": page });
+    for (const [first, second] of [["https://books.test/7.epub", "https://books.test/7.epub3.images"], ["https://a.test/paper.pdf", "https://b.test/copy.pdf"]] as const) {
+      const had = await addSource(lib, first);
+      const again = await addSource(lib, second);
+      expect(again).toMatchObject({ kept: true, meta: { id: had.meta.id, url: first } });
+      // A Feed post that links to it opens the one he has.
+      expect((await addSource(lib, second, { preview: true })).meta.id).toBe(had.meta.id);
+    }
+    // A page is its address's.
+    expect((await addSource(lib, "https://b.test/essay")).meta.id).not.toBe((await addSource(lib, "https://a.test/essay")).meta.id);
   });
 
   test("a broken original elsewhere cannot block adding a book", async () => {
