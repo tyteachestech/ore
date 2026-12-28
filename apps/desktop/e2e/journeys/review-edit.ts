@@ -795,6 +795,24 @@ journey("review: under a long answer in a short window the four ratings stay in 
   }
 });
 
+// F2977
+journey("review: while he answers, the radio never sits on how sure he is, at any window width", async (page) => {
+  const size = page.viewportSize()!;
+  try {
+    await startReview(page, null);
+    await page.locator(".answer-bar .quiz-label").waitFor();
+    for (const width of [720, 840, 860, 940, 1060, 1111, 1112, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      const [bar, orb] = await page.evaluate(() => [".answer-bar .quiz-label", ".radio-orb"].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect));
+      if (bar!.left < orb!.right && bar!.bottom > orb!.top) throw new Error(`at ${width}px the radio (to ${orb!.right}px) covers "How sure are you?" (from ${bar!.left}px)`);
+    }
+    await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" });
+  } finally {
+    await page.setViewportSize(size);
+  }
+});
+
 journey("What to review: a list longer than its box fades its last row, and not once scrolled to the end (F436)", async (page) => {
   // The box is half the window's height: a short window stands in for a long list of skills.
   await page.setViewportSize({ width: 1280, height: 280 });

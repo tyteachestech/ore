@@ -914,9 +914,18 @@ journey("sidebar: closing a hover-only ⋯ or + gives focus to its row, and ⇧�
   // F2150. Restored focus and a returning pointer should share one slow preview read.
   const { calls } = oreCalls(page);
   await page.evaluate(() => void ((window as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = { due: 450 }));
+  // F2978. The press lands as the questions open, before they listen for one outside them.
+  await page.evaluate(() => {
+    const press = new MutationObserver(() => {
+      if (!document.querySelector(".skill-fan")) return;
+      press.disconnect();
+      document.querySelector(".home-skill[data-id=ai] .more")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
+    });
+    press.observe(document.body, { childList: true, subtree: true });
+  });
   await tile.hover();
-  await tile.locator(".more").click();
   await page.getByRole("menu").waitFor();
+  await until("the questions give way to the menu", async () => (await page.locator(".skill-fan").count()) === 0);
   // F2149. Move back across the skill while its menu is open.
   // A preview that opens after the menu takes Escape and strands focus in the menu.
   await page.mouse.move(0, 0);
