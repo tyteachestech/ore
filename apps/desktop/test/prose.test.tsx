@@ -47,4 +47,6 @@ test("a line of English that opens with an Arabic word runs left to right, and a
   expect(renderToStaticMarkup(<>{prose("الشمس - the sun, a solar letter")}</>)).toStartWith('<p dir="ltr">');
   expect(full("تطبيق Ore يقرأ الكتب والمقالات")).toStartWith('<p dir="auto">');
   expect(full("1. بيت\n2. مدرسة")).toStartWith('<ol dir="rtl">');
+  // Digits alone have no letter to go by.
+  expect(full("١٢٣")).toBe('<p dir="auto">١٢٣</p>');
 });

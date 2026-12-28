@@ -434,6 +434,13 @@ journey("review: Esc keeps a half-typed answer and how sure he was, for when the
   await start(/Teaching/);
   await until("the answer is still there", async () => (await field.inputValue()) === "half an answer");
   await until("so is how sure he was", async () => (await page.getByRole("radio", { name: "Think so" }).getAttribute("aria-checked")) === "true");
+  // Retired, which leaves Review with nothing else to ask, and brought back, it is kept as before.
+  await page.keyboard.press("Shift+Meta+Backspace");
+  await page.locator(".toast", { hasText: "Exercise retired" }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast", { hasText: "Undone: Exercise retired" }).waitFor();
+  await start(/Teaching/);
+  await until("the answer is there after Undo and leaving", async () => (await field.inputValue()) === "half an answer");
   await field.fill("");
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });

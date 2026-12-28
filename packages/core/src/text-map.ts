@@ -277,7 +277,7 @@ export const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]
 /** What starts a new part: a heading, or a book's next chapter. */
 const HEADING = /^(?:#{1,6}\s|\*\*[^*]+\*\*\s*$|<!-- chapter \d+ -->)/;
 /** What heads the end of a paper, a book or a wiki page: kept for the record, not read. */
-const RECORD = /^[#*\s\d.]*(?:references?|bibliography|(?:(?:general|subject|name|author) )?index|further reading|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?|(?:supplementary|supporting|associated) (?:materials?|information|data)|(?:ethics|funding) statement|(?:author contributions?|(?:competing|conflicts? of) interests?|(?:data|code|data and code|data, materials, and software) availability)(?: statement)?)[:.]?[*\s]*$/i;
+const RECORD = /^[#*\s\d.]*(?:references|bibliography|(?:(?:general|subject|name|author) )?index|further reading|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?|(?:supplementary|supporting|associated) (?:materials?|information|data)|(?:ethics|funding) statement|(?:author contributions?|(?:competing|conflicts? of) interests?|(?:data|code|data and code|data, materials, and software) availability)(?: statement)?)[:.]?[*\s]*$/i;
 /** A letter of a book's index. */
 const LETTER = /^#+\s+\p{L}\s*$/u;
 /** Which lines stand under such a heading. */

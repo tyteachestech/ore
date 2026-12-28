@@ -129,6 +129,15 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
     const label = caps.textContent ?? "";
     if (!/\p{Lu}|\p{L}{5}|\s/u.test(label) && !/\p{L}$/u.test(caps.previousSibling?.textContent ?? "")) caps.textContent = label.toUpperCase();
   }
+  // A comment on a raised 2 has its mark in the 2's own run: it stands beside it, or the 2 would go with it.
+  for (const mark of [...document.querySelectorAll('sup > a[id*="-ref-"]')].reverse()) {
+    const own = mark.parentElement!, raised = own.parentElement?.closest("sup") ?? own;
+    if (raised.childNodes.length < 2) continue;
+    const beside = document.createElement("sup");
+    raised.after(beside);
+    beside.append(mark);
+    if (own !== raised) own.remove();
+  }
   (await import("./web.ts")).raisedText(document as unknown as Document);
   // The line in Word's Title style names the source: over the text it needs no second place in it.
   const meta = coreProps(files);

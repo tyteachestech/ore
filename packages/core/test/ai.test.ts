@@ -1424,7 +1424,7 @@ describe("AI adapter", () => {
     fakeClaude([broken, broken]);
     const r = await enrichItem(lib, id);
     expect([calls(), r.prequestions.length, listCards(lib).map((c) => c.meta.annotation)]).toEqual([2, 2, [good]]);
-    expect(inputOf(1)).toContain("drafts reference unknown highlight ids: 01NOPE");
+    expect(inputOf(1)).toContain("An exercise needs a question.");
     const left = findItem(lib, id);
     expect([pendingHighlights(left, listCards(lib)).map((a) => a.id), left.meta.notes_drafted]).toEqual([[bad, bare], undefined]);
     // A later run is sent only those, and one that saves nothing fails with its reason.
@@ -1454,6 +1454,18 @@ describe("AI adapter", () => {
     fakeClaude([typo, typo]);
     await enrichItem(lib, id);
     expect(findItem(lib, id).meta.planned).toEqual([kept]);
+  });
+
+  test("a second answer's empty draft goes alone: the good one for the same question stays, and one he left unread is still skipped", async () => {
+    const lib = await tempLibrary();
+    const body = `# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.\n\n${"More on tools. ".repeat(60)}`;
+    const id = (await createItem(lib, { type: "article", title: "Agents", body })).meta.id;
+    await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: "2026-10-25T00:00:00Z", status: "done", reached: body.indexOf("More"), prequestions: [{ q: "Why agents?" }, { q: "Why workflows?" }] }));
+    const broken = enrichOut([], [{ ...preqDraft(1, "Why agents, in AI?"), answer: "" }, preqDraft(1, "Why agents at all?")]);
+    fakeClaude([broken, broken]);
+    await enrichItem(lib, id);
+    expect(listCards(lib).map((c) => c.question)).toEqual(["Why agents at all?"]);
+    expect(findItem(lib, id).meta.prequestions![1]!.skipped).toBe("past");
   });
 
   test("a prequestion's draft before the item is done is never saved, and the prequestions are", async () => {

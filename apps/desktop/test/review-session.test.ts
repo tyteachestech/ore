@@ -698,7 +698,9 @@ test("Undo of a retired or deleted exercise puts it in front of him again as he 
   expect(t.ids()).toEqual(["b"]);
   expect(t.s.takeRestored("b")).toBe("half an answer");
   expect(t.said).toEqual([]);
-  await t.steps[1]!.redo!();
+  const redone = t.steps[1]!.redo!();
+  expect(t.s.busy).toBe(true); // nothing else is retired or rated until it is out
+  await redone;
   expect(t.ids()).toEqual([]);
 });
 

@@ -992,10 +992,18 @@ export class ReviewSession<S> {
             this.setBusy(false);
           }
         },
-        () => (this.dropAhead(), run("card", "retire", id).then(() => {
-          this.retired.add(id);
-          this.setQueue(this.queue && this.queue.filter((e) => e.id !== id));
-        })),
+        async () => {
+          if (this.busy) throw new Error("Still saving. Try again in a moment.");
+          this.dropAhead();
+          this.setBusy(true);
+          try {
+            await run("card", "retire", id);
+            this.retired.add(id);
+            this.setQueue(this.queue && this.queue.filter((e) => e.id !== id));
+          } finally {
+            this.setBusy(false);
+          }
+        },
       );
       this.setQueue(this.queue && afterAnswer(this.queue, false));
       return true;

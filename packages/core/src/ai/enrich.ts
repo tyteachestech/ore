@@ -33,8 +33,8 @@ export const EnrichOutput = z.strictObject({
       prequestion: z.number().int().nullable(),
       kind: CardKind,
       content_type: ContentType,
-      question: z.string().min(1),
-      answer: z.string().min(1),
+      question: z.string(),
+      answer: z.string(),
       rubric: z.array(z.string().trim()),
       topics: z.array(z.string()),
       // D118: the other highlights this draft is planned from, when one idea spans several.
@@ -311,6 +311,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const read = passagesIn(item.body);
   // What the second answer still got wrong: the reason, and the drafts left out, whose highlights and notes wait for a later run.
   let wrong: string | null = null;
+  /** The prequestions those were for: not left out as unread. */
+  const unsure = new Set<number>();
   const lost: Draft[] = [];
   const { data, ai, usage } = await runAgent(lib, {
     prompt: "enrich",
@@ -355,17 +357,25 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
         if (!bad.length) return;
         fault(why);
         lost.push(...bad);
+        for (const x of bad) if (x.prequestion !== null) for (const n of preqNs.includes(x.prequestion) ? [x.prequestion] : preqNs) unsure.add(n);
         d.drafts = d.drafts.filter((x) => !bad.includes(x));
       };
       if (notes === null) leaveOut(d.drafts.filter((x) => x.from_notes), "from_notes drafts are only allowed when `notes` is given");
       leaveOut(d.drafts.filter((x) => x.from_notes && x.annotation !== null), "from_notes drafts must have annotation null");
       // One for nothing he marked, asked or wrote is left out at once. What needs a draft is checked below.
       d.drafts = d.drafts.filter((x) => x.from_notes || x.prequestion !== null || x.annotation);
+      const points = new Set(pending.filter((a) => a.point).map((a) => a.id));
+      const ungrounded = d.drafts.filter((x) => x.annotation && points.has(x.annotation) && !anchorEvidence(item.body, x.evidence).length);
+      leaveOut(ungrounded, `drafts for point highlights need evidence: sentences copied exactly from the document (none found for ${ungrounded.map((x) => x.annotation).join(", ")})`);
+      // Before the counts below, so a good draft isn't left out for a broken one. Only what the exercise file reads back as written is saved (a key point is one line).
+      const unreadable = d.drafts.filter(draftProblem);
+      leaveOut(unreadable, unreadable.length ? draftProblem(unreadable[0]!)! : "");
       leaveOut(d.drafts.filter((x) => x.prequestion !== null && (x.from_notes || x.annotation !== null || x.kind !== "prompt")), "prequestion drafts must be prompts with annotation null and from_notes false");
       const strayAsked = d.already_asked.filter((a) => (a.annotation === null ? !preqNs.includes(a.prequestion!) || !exerciseIdByQuestion.has(a.exercise) : a.prequestion !== null || !answered.has(a.annotation) || !own.has(a.exercise)));
       if (strayAsked.length) {
         fault(`already_asked: a number from prequestions_to_draft and a question copied exactly from skill_cards, or an answered question's highlight id and one of this document's own (${[...own.keys()].map((q) => `"${q}"`).join(", ") || "it has none: draft it"}); got ${strayAsked[0]!.annotation ?? strayAsked[0]!.prequestion}, "${strayAsked[0]!.exercise}"`);
         d.already_asked = d.already_asked.filter((a) => !strayAsked.includes(a));
+        for (const a of strayAsked) if (a.prequestion !== null) unsure.add(a.prequestion);
       }
       const fromPreq = d.drafts.filter((x) => x.prequestion !== null);
       const got = fromPreq.map((x) => x.prequestion!).sort((a, b) => a - b);
@@ -402,12 +412,6 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
         fault(`at most ${cap} drafts from plain highlights alone (got ${fromPlain.length}): merge them into fewer ideas or skip the minor ones`);
         d.drafts = d.drafts.filter((x) => !fromPlain.slice(cap).includes(x));
       }
-      const points = new Set(pending.filter((a) => a.point).map((a) => a.id));
-      const ungrounded = d.drafts.filter((x) => x.annotation && points.has(x.annotation) && !anchorEvidence(item.body, x.evidence).length);
-      leaveOut(ungrounded, `drafts for point highlights need evidence: sentences copied exactly from the document (none found for ${ungrounded.map((x) => x.annotation).join(", ")})`);
-      // Only what the exercise file reads back as written is saved (a key point is one line).
-      const unreadable = d.drafts.filter(draftProblem);
-      leaveOut(unreadable, unreadable.length ? draftProblem(unreadable[0]!)! : "");
       const strayQ = d.question_matches.filter((m) => !questionIds.has(m.question));
       if (strayQ.length) {
         fault(`question_matches reference ids not in open_questions: ${strayQ.map((m) => m.question).join(", ")}`);
@@ -482,7 +486,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
           return { ...pending, asked_by: id, asked_hash: sha256(match.exercise), asked_ai: ai };
         }
         // A partway finish (D100): an omitted question lies past his place or in what he left out.
-        if (sameScope && told.scope && !wrong && !data.drafts.some((d) => d.prequestion === i + 1))
+        if (sameScope && told.scope && !unsure.has(i + 1) && !data.drafts.some((d) => d.prequestion === i + 1))
           return { ...pending, skipped: told.scope.leave_out ? "left_out" as const : "past" as const };
         return asked_by ? pending : p;
       });

@@ -685,8 +685,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
   const retire = async () => {
     if (!card) return;
-    // What he typed goes with it.
-    if (await s.retire(card, entry?.state === "draft")) (drafts.delete(card.id), checkedKept.delete(card.id));
+    // What he typed stays in the drafts, for Undo: they drop it after a month.
+    if (await s.retire(card, entry?.state === "draft")) checkedKept.delete(card.id);
   };
 
   /** B, Bad version (D66): drops the remix without logging a review and shows the original. */

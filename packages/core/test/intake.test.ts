@@ -2788,6 +2788,12 @@ describe("import coverage: files", () => {
     expect(body).toContain("retrieval improves memory.[^1]");
     expect(body).toContain("Commented learning passage.[^comment-1]");
     expect(body).toEndWith("\n\n[^1]: FOOTNOTE EVIDENCE: spacing separates practice.\n\n[^comment-1]: Reviewer: COMMENT EVIDENCE: check the study sample.\n");
+    // A comment on a raised 2 leaves the 2.
+    const up = '<w:vertAlign w:val="superscript"/>';
+    for (const props of [up, ""]) {
+      const raised = strFromU8(src["word/document.xml"]!).replace("<w:body>", `<w:body><w:p>${run("E = mc")}${run("2", up)}<w:r><w:rPr>${props}</w:rPr><w:commentReference w:id="0"/></w:r></w:p>`);
+      expect((await docxToDoc(zipSync({ ...src, "word/document.xml": strToU8(raised) }))).body).toMatch(/^E = mc²\[\^comment-\d\]$/m);
+    }
   });
 
   test("Word: a list that starts some levels in has no empty bullets, and a dash and a login name no one", async () => {

@@ -19,8 +19,8 @@ export function prose(md: string): ReactNode[] | null {
 }
 
 const RTL = "[\\p{sc=Arabic}\\p{sc=Hebrew}\\p{sc=Syriac}\\p{sc=Thaana}\\p{sc=Nko}]";
-const opensRtl = new RegExp(`^[^\\p{L}]*${RTL}`, "u");
-const rtl = new RegExp(RTL, "gu");
+const opensRtl = new RegExp(`^[^\\p{L}]*(?=\\p{L})${RTL}`, "u");
+const rtl = new RegExp(`(?=\\p{L})${RTL}`, "gu");
 /** Each block takes its direction from its own first letter (`dir="auto"`), as a browser does with a page that
  *  says its own: Arabic and Hebrew read right to left, list numbers on the right, beside English ones (Codex sweep 4).
  *  A line that opens with an Arabic word but is mostly English ("الشمس - the sun, a solar letter") runs left to right as

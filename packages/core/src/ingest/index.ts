@@ -1093,14 +1093,19 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
   const before = sameText(lib, md.body.trim() + "\n");
   if (before) return keep(lib, before, opts);
   const saved = await saveImages(md.body.trim() + "\n");
-  const title = md.title || nameFromLine(firstWords(saved.body));
-  // A first line that is the whole title, on its own, is its heading: the reader leaves out one that is the title.
-  const body = !md.title && !/[.,:;…]$/.test(title) && saved.body.startsWith(`${title}\n\n`) ? `# ${saved.body}` : saved.body;
+  const { title, body } = titled(md.title, saved.body);
   // A pasted page's charts, drawn as it was read (F744), beside the images it shows.
   const assets = [...((draft?.assets) ?? []), ...saved.assets];
-  const same = sameText(lib, body) ?? sameText(lib, saved.body);
+  const same = sameText(lib, body) ?? (body === saved.body ? undefined : sameText(lib, saved.body));
   if (same) return keep(lib, same, opts);
   return createFiledItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
+}
+
+/** Pasted text under its title. A first line that is the whole title, on its own, is its heading: the reader leaves out
+ *  one that is the title. */
+function titled(given: string | undefined, body: string): { title: string; body: string } {
+  const title = given || nameFromLine(firstWords(body));
+  return { title, body: !given && !/[.,:;…]$/.test(title) && body.startsWith(`${title}\n\n`) ? `# ${body}` : body };
 }
 
 /** Pasted HTML as a Markdown source, its paste kept whole as the original (source.html), which a
@@ -1109,6 +1114,11 @@ async function pastedDraft(html: string): Promise<{ title: string; author?: stri
   // The clipboard holds only the selection's tags (`<meta charset><h1>…`), which a page reader can't place.
   const page = /<body[\s>]/i.test(html) ? html : `<!doctype html><html><head><meta charset="utf-8"></head><body>${html.replace(/^\s*<meta[^>]*>/i, "")}</body></html>\n`;
   return { ...(await pastedMarkdown(page)), source: { ext: "html", data: page } };
+}
+/** The same paste read again, as it was added. */
+async function pastedAgain(html: string) {
+  const draft = await pastedDraft(html);
+  return { ...draft, body: titled(draft.title, draft.body).body };
 }
 
 /** The pasted page as Markdown: read as a page is (math, tables, code), or, when that drops much of
@@ -1468,7 +1478,7 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
   // A pasted page (source.html beside a Markdown source) is read as it was pasted.
   const pasted = type === "markdown" && !url && kept === "source.html";
   const savedCaptions = savedVideoCaptions(item);
-  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item), savedCaptions) : !kept ? await fromUrl(url!, { savedCaptions, regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { savedCaptions, regions, titled: item.meta.title })))().catch(async (e: Error) => {
+  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedAgain(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item), savedCaptions) : !kept ? await fromUrl(url!, { savedCaptions, regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { savedCaptions, regions, titled: item.meta.title })))().catch(async (e: Error) => {
     // A recording that can't be heard again here, from its file or its link, keeps the transcript it has: nothing to paste.
     const { PASTE_STEP } = await import("./audio.ts");
     throw PASTE_STEP.test(e.message) ? new Error(e.message.replace(PASTE_STEP, " Its transcript is as it was.")) : e;
