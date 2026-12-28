@@ -89,7 +89,7 @@ journey("phone, worst case: a skill's title breaks between words, its shelf keep
   await largest(page);
   await until("the title's words whole at the largest text on the smallest iPhone", async () => !(await broken()).length);
   await page.evaluate(() => document.documentElement.style.removeProperty("--type"));
-  await tap(page, page.locator(".hero-strength"));
+  await tap(page, page.locator(".skill-strength-line"));
   await page.locator(".strength-pop").waitFor();
   await page.waitForTimeout(300);
   await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Reading" }));

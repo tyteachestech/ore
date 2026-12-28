@@ -484,7 +484,7 @@ journey("skill recall: a warm-up saved to the skill note is a step, so ⌘Z take
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Whittling" }).first().click();
-    await page.locator(".warm-up").getByRole("button").first().click();
+    await page.getByRole("button", { name: "Write what you know" }).click();
     const dialog = page.getByRole("dialog").filter({ hasText: "Warm up from memory" });
     await dialog.getByRole("textbox").fill("Cut away from yourself, with the grain.");
     await dialog.getByRole("button", { name: /Save as first draft/ }).click();
@@ -494,10 +494,10 @@ journey("skill recall: a warm-up saved to the skill note is a step, so ⌘Z take
     // Under what it is about: Ten minutes asked him to recall a part called "Recall" (F2897).
     if (!(await note()).startsWith("## Whittling\n")) throw new Error(`the recall is headed ${(await note()).split("\n")[0]}`);
     // Out of the note, onto the page: a click on the name opens it for a rename, and Esc puts focus back on the name.
-    await page.locator(".skill-page h1.skill-name button").click();
+    await page.locator(".desk-bar .skill-name button").click();
     await page.getByLabel("Rename Whittling").waitFor();
     await page.keyboard.press("Escape");
-    await until("Esc gives the name its focus back", () => page.evaluate(() => !!document.activeElement?.matches(".skill-page h1.skill-name button")));
+    await until("Esc gives the name its focus back", () => page.evaluate(() => !!document.activeElement?.matches(".desk-bar .skill-name button")));
     await page.keyboard.press("Meta+z");
     await until("⌘Z takes the recall out of the note", async () => !(await note()).includes("with the grain"));
     await page.keyboard.press("Shift+Meta+z");
@@ -512,7 +512,7 @@ journey("skill recall: a warm-up he typed and closed is still there after the ap
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Knot tying" }).first().click();
-    await page.locator(".warm-up").getByRole("button").first().click();
+    await page.getByRole("button", { name: "Write what you know" }).click();
     const dialog = page.getByRole("dialog").filter({ hasText: "Warm up from memory" });
     await dialog.getByRole("textbox").fill("A bowline makes a loop that will not slip.");
     await page.keyboard.press("Escape");
@@ -520,7 +520,7 @@ journey("skill recall: a warm-up he typed and closed is still there after the ap
     await page.waitForTimeout(600);
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Knot tying" }).first().click();
-    await page.locator(".warm-up").getByRole("button").first().click();
+    await page.getByRole("button", { name: "Write what you know" }).click();
     const said = await dialog.getByRole("textbox").inputValue();
     if (said !== "A bowline makes a loop that will not slip.") throw new Error(`after a restart the warm-up box holds ${JSON.stringify(said)}`);
     // Emptied, it is forgotten.
@@ -863,7 +863,7 @@ journey("skill rename: pending Undo preserves the preceding source (F146)", asyn
     await page.getByRole("heading", { name, exact: true }).getByRole("button").click();
     await page.getByRole("textbox", { name: `Rename ${name}` }).fill(`${name} renamed`);
     await hold(page, "skills set");
-    await page.getByRole("heading", { name: "Trying now", exact: true }).click();
+    await page.locator(".desk-bar").click({ position: { x: 600, y: 4 } });
     await until("the rename is held", () => isHeld(page, "skills set"));
     await page.keyboard.press("Meta+z");
     await release(page, "skills set");

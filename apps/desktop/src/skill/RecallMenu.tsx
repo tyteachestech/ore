@@ -4,6 +4,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { escTaken } from "../Hint";
 import { digLeft } from "../Dig";
+import { useTapCloses } from "../Menu";
 import { ore, type PartRecall as Recalled, type Skill } from "../ore";
 import { useLibraryChanges } from "../util";
 import { DIG, type NotePart } from "../../../../packages/core/src/note-parts";
@@ -43,6 +44,7 @@ export function RecallMenu({ skill, parts, drawings, recalls, onPart, onDrawing,
   onTen?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  useTapCloses(open, () => setOpen(false));
   // It starts once the menu has gone and its button has the focus back, so what opens gives the focus back there too.
   const picked = useRef<(() => void) | null>(null);
   const button = useRef<HTMLButtonElement>(null);

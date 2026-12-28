@@ -32,6 +32,7 @@ import { citesOf, plain } from "./skill/Margin";
 import { QuestionsView } from "./skill/QuestionsView";
 import { useSkillRecall } from "./skill/recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu";
+import { toFirstRow } from "./skill/rows";
 import { Strip } from "./skill/Strip";
 import { TriesView } from "./skill/TriesView";
 import { UseLine } from "./skill/UseLine";
@@ -75,7 +76,7 @@ export type Props = {
   shelf?: { toread: Item[]; finished: number; archived: number };
   /** Review only this skill's exercises (the strength popover). */
   onReviewSkill?: () => void;
-  /** Where the page is (D322): itself, its Forge, or one try's page. */
+  /** Where the page is (D322): itself, its Tries, or one try's page. */
   sub: Sub;
   onSub: (s: Sub) => void;
   /** The iPhone (D438): the note is the page, under the title and his try; Sources,
@@ -138,7 +139,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const [searching, setSearching] = useState(false);
   const stats = useStats(skill.id);
   const pageRef = useRef<HTMLDivElement>(null);
-  // A Forge or try he reopens the app on takes the keys. The same wrapper
+  // Tries, or a try, he reopens the app on takes the keys. The same wrapper
   // stays mounted when another device removes the plan under the caret.
   const subRef = useRef<HTMLDivElement>(null);
   const onSubPage = !!sub && (sub === "forge" || !!tries.ts);
@@ -160,7 +161,8 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
   const [question, setQuestion] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const askSheet = (id: string | null, ask = false) => (setQuestion(id), setAsking(ask), setSheetState("questions"), setLarge(id !== null));
+  const [asked, setAsked] = useState({ query: "", open: false });
+  const askSheet = (id: string | null, ask = false) => (setQuestion(id), setAsking(ask), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
   const recalls = useRecalls(skill.id);
   useLayoutEffect(() => {
     if (!onMatches) return;
@@ -215,7 +217,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     at.animate?.([{ background: "color-mix(in srgb, var(--question-solid) 34%, transparent)" }, { background: "transparent" }], { duration: 1800, easing: "ease-out" });
   };
   const shown = tries.open;
-  // A try's page, or the Forge: also for a try that is gone (removed, or a link from before), once the tries are read.
+  // A try's page, or Tries: also for a try that is gone (removed, or a link from before), once the tries are read.
   if (onSubPage)
     return (
       <div className="skill-page sub" data-color={skill.color} ref={subRef} tabIndex={-1}>
@@ -329,9 +331,13 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
           {onTop === "questions" && (
             <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Questions" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={question ? (
               <button className="skill-back" onClick={() => setQuestion(null)}><ArrowLeft size={18} aria-hidden="true" />Questions</button>
-            ) : undefined}>
+            ) : <>
+              <h2>Questions</h2>
+              <HeadSearch label="Search questions" value={asked.query} onChange={(query) => setAsked((a) => ({ ...a, query }))} open={asked.open} setOpen={(open) => setAsked((a) => ({ ...a, open }))} onKeys={toFirstRow} />
+              <button className="phone-icon" aria-label="Ask a question" onClick={() => setAsking(true)}><Plus size={18} aria-hidden="true" /></button>
+            </>}>
               <QuestionsView
-                one={!!question} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text ?? ""} append={notes.append} strike={notes.strike} notify={notify}
+                one={!!question} query={asked.query} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text ?? ""} append={notes.append} strike={notes.strike} notify={notify}
                 open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={asking} onAsking={setAsking}
                 onSource={(id, at) => (at?.startsWith("q:") ? (onOpenAt ?? onOpenSource)(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id))}
                 onPart={(i, words) => (setSheet(null), requestAnimationFrame(() => toLine(i, words)))} onReview={onReview} onAdded={onAdded}
@@ -649,14 +655,12 @@ export function Contents({ parts, part, onPick }: { parts: { depth: number; text
   );
 }
 
-
-
-
-/** The skill's strength as one quiet line at the foot of the side column (D440): its gems and the level. It opens what
+/** The skill's strength as one quiet line beside its goal: its gems and the level. It opens what
  *  they mean, in the words Review and Home use (D249), with a review of only this skill. */
 export function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onReview?: () => void }) {
   const k = s.strength;
   const [open, setOpen] = useState(false);
+  useTapCloses(open, () => setOpen(false));
   const p = levelProgress(k);
   const level = levelWords(k); // before a gem is cut, the ones nearly cut lead (F2317)
   const rows: [GemKind, number, string, string, { seam?: boolean; polished?: boolean }?][] = [

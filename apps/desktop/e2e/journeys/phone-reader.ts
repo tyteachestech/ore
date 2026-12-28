@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { atRest, AGENTS, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, layout, macChanges, PHONE_LIB, phoneReaderReady, pictureOpen, phoneSource, phoneWith, press as hold, slid, swipe, tap, TESTING, until, phoneTab, skillSheet } from "../harness";
+import { atRest, AGENTS, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, layout, macChanges, PHONE_LIB, phoneReaderReady, pictureOpen, phoneSource, phoneWith, press as hold, slid, swipe, tap, TESTING, until, phoneTab, phoneTries, skillSheet } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -908,36 +908,37 @@ journey("phone: a new question in Collected is typed in place, with no line over
 }, "phone");
 
 // F2012
-journey("phone: a correction to a saved answer shows when its question folds and opens, and one left typing is saved by the fold (Codex UX sweep 2)", async (page) => {
+journey("phone: a correction to a saved answer shows when its question is left and opened again, and one left typing is saved on the way out (Codex UX sweep 2)", async (page) => {
   const q = `Bus question ${Date.now() % 100000}`;
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await skillSheet(page, "Questions");
-  await tap(page, page.getByRole("button", { name: "Add a question" }));
+  await tap(page, page.getByRole("button", { name: "Ask a question" }));
   await page.getByRole("textbox", { name: "New question" }).fill(q);
   await page.keyboard.press("Enter");
-  const head = page.getByRole("button", { name: q, exact: true });
+  const head = page.locator(".phone-sheet .desk-row").filter({ hasText: q });
+  const back = page.locator(".phone-sheet .skill-back");
   await tap(page, head);
   await page.getByRole("textbox", { name: `Your answer to ${q}` }).fill("First answer");
-  await tap(page, page.getByRole("button", { name: "Save", exact: true }));
+  await tap(page, page.getByRole("button", { name: "Add as a piece" }));
   await page.getByRole("button", { name: "Edit: First answer" }).waitFor();
-  // Saved with Return, then folded and opened: the correction shows, not the answer before it.
+  // Saved with Return, then left and opened: the correction shows, not the answer before it.
   await tap(page, page.getByRole("button", { name: "Edit: First answer" }));
   await page.getByRole("textbox", { name: "Edit this part of your answer" }).fill("Saved correction");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Edit: Saved correction" }).waitFor();
-  await tap(page, head);
+  await tap(page, back);
   await tap(page, head);
   await page.getByRole("button", { name: "Edit: Saved correction" }).waitFor({ timeout: 3000 });
-  // Typed and left by folding the question: a tap away saves it (D211).
+  // Typed and left by going back to the list: a tap away saves it (D211).
   await tap(page, page.getByRole("button", { name: "Edit: Saved correction" }));
   await page.getByRole("textbox", { name: "Edit this part of your answer" }).fill("Folded correction");
-  await tap(page, head);
+  await tap(page, back);
   await tap(page, head);
   await page.getByRole("button", { name: "Edit: Folded correction" }).waitFor({ timeout: 3000 });
-  // A scroll to the answer puts the right edge under WebKit's scroll bar.
-  await head.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
-  await fits44(page, '.phone-sheet [aria-label="Add a question"]', "Add a question after scrolling");
+  await tap(page, back);
+  await head.waitFor();
+  await fits44(page, '.phone-sheet [aria-label="Ask a question"]', "Ask a question");
   await tap(page, page.locator(".phone-sheet").getByRole("button", { name: "Close" }));
   await page.locator(".phone-sheet").waitFor({ state: "detached" });
   await skillSheet(page, "Reading");
@@ -1235,12 +1236,15 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   await skill.waitFor({ state: "detached" });
   await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { tries: "Your techniques are downloading." } }); });
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await phoneTries(page);
   await skill.getByText("Your techniques are downloading.").waitFor();
   await slid(page);
   await fits44(page, ".phone-skill .empty-state.err button", "Retry reading this skill’s techniques");
   await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
   await tap(page, retry);
-  await skill.getByText(/Mark a technique with Try it/).waitFor();
+  await skill.getByText("What will you do differently next time?").waitFor();
+  await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
+  await skill.locator(".phone-skill-note").waitFor();
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
   await skill.waitFor({ state: "detached" });
   await phoneTab(page, "Sources");

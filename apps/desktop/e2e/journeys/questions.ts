@@ -584,3 +584,37 @@ journey("adding a research result again can be undone and retried from the quest
     await ore("archive", made.id);
   }
 });
+
+journey("skill page: an answer goes into the note under its part, one ⌘Z takes back both, and Not yet on a try goes back to the note (D-new-skill-page-note-first)", async (page) => {
+  const k = (await ore("skills", "add", "Sharpening")) as { id: string };
+  const note = async () => ((await ore("notes", `--skill=${k.id}`)) as { text: string }).text;
+  try {
+    await ore("notes", "--skill", k.id, "--set", "## Angles\n\n- Twenty degrees for a kitchen knife.\n");
+    await ore("try", "--skill", k.id, "--plan", "Count ten strokes a side", "--when", "Sunday's chores");
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Sharpening" }).first().click();
+    await skillTab(page, "Questions");
+    await page.getByRole("button", { name: "Ask a question" }).first().click();
+    await page.getByLabel("New question").fill("When is an edge done?");
+    await page.keyboard.press("Enter");
+    const row = page.locator(".desk-row[data-kind=question]", { hasText: "When is an edge done?" });
+    await row.click();
+    await page.getByLabel("Your answer to When is an edge done?").fill("When a burr runs the whole length.");
+    await page.keyboard.press("Meta+Enter");
+    await until("the answer is in the note", async () => (await note()).includes("- When a burr runs the whole length."));
+    await page.locator(".desk-earned button", { hasText: "In your note, under Angles" }).waitFor();
+    await settled(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Meta+z");
+    await until("one ⌘Z takes the line out of the note", async () => !(await note()).includes("burr"));
+    await page.locator(".desk-write").waitFor(); // and the question is open again
+    if (!(await note()).includes("Twenty degrees")) throw new Error("Undo took more than the answer's line");
+    await skillTab(page, "Tries");
+    await page.getByRole("button", { name: "Not yet" }).click();
+    await until("Not yet goes back to the note", () => page.locator(".desk-tabs [role=tab]", { hasText: "Note" }).evaluate((t) => t.getAttribute("aria-selected") === "true"));
+    const tries = (await ore("tries", `--skill=${k.id}`)) as { uses?: unknown[] }[];
+    if (JSON.stringify(tries).includes('"reflection"')) throw new Error("Not yet recorded a use");
+  } finally {
+    await ore("skills", "rm", k.id).catch(() => {});
+  }
+});

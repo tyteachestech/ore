@@ -216,7 +216,7 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
       await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
       const sk = page.locator(".phone-skill");
       await sk.locator(".skill-goal").waitFor();
-      await sk.locator(".hero-strength").waitFor();
+      await sk.locator(".skill-strength-line").waitFor();
       await sk.locator(".phone-skill-note [contenteditable=true]").waitFor();
       await slid(page);
       const wide = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".phone-skill *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className).slice(0, 3));
@@ -224,10 +224,10 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
       // A question's actions are its long press, as a row's are (its hover buttons never show on a phone).
       const questions = await skillSheet(page, "Questions");
       await questions.getByText("Does this hold for kids?").waitFor();
-      await hold(page, questions.locator(".question").first());
-      await page.getByRole("menuitem", { name: "Answer…" }).waitFor();
+      await hold(page, questions.locator(".desk-row").first());
+      await page.getByRole("menuitem", { name: "Mark answered" }).waitFor();
       await page.keyboard.press("Escape");
-      await page.getByRole("menuitem", { name: "Answer…" }).waitFor({ state: "detached" });
+      await page.getByRole("menuitem", { name: "Mark answered" }).waitFor({ state: "detached" });
       await tap(page, questions.getByRole("button", { name: "Close" }));
       await questions.waitFor({ state: "detached" });
       const sources = await skillSheet(page, "Reading");
@@ -415,7 +415,7 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
   }, PARTS_NOTE.replace(repeated, `Quiz yourself. ${repeated}`).replace("second read.", `second read. ${repeated}`));
 }, "phone");
 
-journey("phone: Ten minutes sits under the goal and runs in a full sheet; each step names its minutes, and Close stops it with focus back on its button (D442)", async (page) => {
+journey("phone: Ten minutes is in the Recall menu and runs in a full sheet; each step names its minutes, and Close stops it with focus back on its button (D442)", async (page) => {
   // A try he is trying now, so the strip has its one-minute step (the Simulator found that step 34 pt wide).
   const cli = join(import.meta.dir, "../../../../packages/cli/src/ore.ts");
   const { item } = JSON.parse(await $`bun ${cli} try --skill learning --plan ${"Ask before telling."} --json`.env({ ...process.env, ORE_LIBRARY: PHONE_LIB }).text()) as { item: string };
@@ -424,8 +424,9 @@ journey("phone: Ten minutes sits under the goal and runs in a full sheet; each s
   try {
   await withParts(page, async () => {
     await openLearning(page);
-    await fits44(page, ".skill-ten", "Ten minutes");
-    await tap(page, page.getByRole("button", { name: "Ten minutes" }));
+    await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Recall" }));
+    await fits44(page, ".desk-recall-pop button:last-child", "Ten minutes");
+    await tap(page, page.getByRole("button", { name: "Ten minutes, guided" }));
     const sheet = page.locator(".phone-sheet[aria-label='Ten minutes on Learning']");
     await sheet.waitFor();
     await sheet.getByText(/^Step 1 of \d, about 3 min · Recall$/).waitFor();
@@ -441,7 +442,7 @@ journey("phone: Ten minutes sits under the goal and runs in a full sheet; each s
     await sheet.getByRole("heading", { name: "What next for Learning?" }).waitFor();
     await tap(page, sheet.getByRole("button", { name: "Close" }));
     await sheet.waitFor({ state: "detached" });
-    await until("Ten minutes has the focus", () => page.evaluate(() => document.activeElement?.textContent?.trim() === "Ten minutes"));
+    await until("Recall has the focus", () => page.evaluate(() => document.activeElement?.textContent?.trim() === "Recall"));
   });
   } finally {
     rmSync(join(PHONE_LIB, "items", tried.year, tried.dir), { recursive: true, force: true });

@@ -205,7 +205,7 @@ export function useAnswer({ q, item, quote, onSaved, onRewrite, onWriting, notif
 
 /** The answer box under a question. ↵ adds what he wrote to the answer and keeps the question open;
  *  Answered closes it; ⌘↵ closes it and asks for a card. Esc closes the box and keeps the draft. */
-export function AnswerBox({ onClose, ...p }: AnswerProps & { onClose: () => void }) {
+function AnswerBox({ onClose, ...p }: AnswerProps & { onClose: () => void }) {
   const { q, quote } = p;
   const keys = useKeymap();
   const { text, setText, busy, answers, hasAnswer, send, commitPieces, card, piece } = useAnswer(p);

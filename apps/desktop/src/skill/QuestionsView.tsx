@@ -1,6 +1,6 @@
 // His questions: the list at the left, one open at the right. What he has so far, the readings that may answer it, and
 // his answer in one breath, which goes into the note at the part it belongs to.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseText } from "../ExerciseText";
 import { Grow } from "../Grow";
 import { HeadSearch } from "../HeadSearch";
@@ -14,11 +14,11 @@ import { addedAgain, importHistory } from "../import-actions";
 import { announce, AskQuestion, Piece, questionText, typedQuestion, useAnswer, type useQuestions } from "../Questions";
 import { spokenPassage } from "../math-md";
 import { passageText } from "../text";
-import { errorText, type Notify } from "../util";
+import { errorText, settleFocus, type Notify } from "../util";
 import { useLate, Working } from "../Working";
 import type { NotePart } from "../../../../packages/core/src/note-parts";
 import { day } from "./drawn";
-import { moveRow } from "./rows";
+import { moveRow, toFirstRow } from "./rows";
 import { partFor, plain } from "./Margin";
 import { Picture, useSources } from "./sources";
 import { byNear, soFar } from "./Strip";
@@ -46,13 +46,13 @@ function partHolding(text: string, parts: NotePart[], words: string): number {
   return want.length < 8 || !plain(text).toLowerCase().includes(want) ? -1 : parts.findIndex((p) => plain(p.lines.join(" ")).toLowerCase().includes(want));
 }
 
-export function QuestionsView({ one, open, onOpen, asking, onAsking, ...c }: Common & { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void }) {
+export function QuestionsView({ one, query: asked, open, onOpen, asking, onAsking, ...c }: Common & { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; /** The iPhone's sheet has the search in its own head. */ query?: string; open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void }) {
   const all = c.qs.qs ?? [];
   const loading = !c.qs.failed && (c.qs.qs === null || c.qs.retrying);
   const late = useLate(loading, 300);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
-  const find = query.trim();
+  const find = (asked ?? query).trim();
   /** Searched (D203): by the question first, then its source and what he has answered. */
   const found = useMemo(() => (find ? ranked(all, find, (q) => [questionText(q), q.item_title, ...q.answers.map((a) => a.text)]) : all), [all, find]);
   const live = find ? found.filter((q) => q.status !== "done") : byNear(all);
@@ -69,14 +69,10 @@ export function QuestionsView({ one, open, onOpen, asking, onAsking, ...c }: Com
   return (
     <div className="desk-split" data-one={one}>
       {one !== true && <nav className="desk-list" aria-label="Questions" data-tone="question">
-        <div className="desk-list-head"><h2>Questions</h2>
-          {(all.length > 6 || searching) && <HeadSearch label="Search questions" value={query} onChange={setQuery} open={searching} setOpen={setSearching} onKeys={(e) => {
-            if (e.key !== "ArrowDown" && e.key !== "Enter") return;
-            e.preventDefault();
-            e.currentTarget.closest(".desk-list")?.querySelector<HTMLElement>(".desk-row")?.focus();
-          }} />}
+        {asked === undefined && <div className="desk-list-head"><h2>Questions</h2>
+          {(all.length > 6 || searching) && <HeadSearch label="Search questions" value={query} onChange={setQuery} open={searching} setOpen={setSearching} onKeys={toFirstRow} />}
           <Hint text="Ask a question"><button className="icon-btn" aria-label="Ask a question" onClick={() => onAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>
-        </div>
+        </div>}
         {asking && <AskQuestion skills={[c.skill.id]} notify={c.notify} onDone={(added) => (onAsking(false), added && (c.qs.reload(), c.onAdded()))} />}
         {c.qs.failed && <div className="empty-state err" role="alert"><p>{c.qs.failed}</p><button className="pill-btn" onClick={c.qs.retry}>Try again</button></div>}
         {loading && late && <p className="quiet"><Working label="Loading questions…" /></p>}
@@ -85,7 +81,7 @@ export function QuestionsView({ one, open, onOpen, asking, onAsking, ...c }: Com
         {done.length > 0 && <h3>Answered</h3>}
         {done.map(row)}
       </nav>}
-      {one === false && (q || asking) ? null : q ? <One key={q.id} q={q} onStay={() => onOpen(q.id)} {...c} /> : c.qs.qs && !asking && (
+      {one === false && (q || asking || find) ? null : q ? <One key={q.id} q={q} onStay={() => onOpen(q.id)} {...c} /> : c.qs.qs && !asking && (
         <div className="desk-none"><p>What do you want to be able to answer about {c.skill.name}?</p><button className="pill-btn" onClick={() => onAsking(true)}>Ask a question</button></div>
       )}
     </div>
@@ -106,6 +102,15 @@ function questionActions(q: Question, { edits, onSource }: Pick<Common, "edits" 
 function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, strike, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; /** It stays open as it moves to Answered. */ onStay: () => void }) {
   const keys = useKeymap();
   const done = q.status === "done";
+  // Answered or opened again, the field or button he pressed goes: the keys stay with the question.
+  const page = useRef<HTMLElement>(null);
+  const was = useRef(done);
+  useEffect(() => {
+    if (was.current === done) return;
+    was.current = done;
+    if (document.activeElement && document.activeElement !== document.body && !page.current?.contains(document.activeElement)) return;
+    settleFocus(() => page.current?.closest(".desk-split")?.querySelector<HTMLElement>(".desk-row[aria-current]") ?? page.current?.querySelector<HTMLElement>("header button"));
+  }, [done]);
   const credited = new Set(q.answers.map((a) => a.item));
   const may = q.matches.filter((m) => !credited.has(m.item));
   const own = typedQuestion(q);
@@ -184,7 +189,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
   );
 
   return (
-    <article className="desk-one" data-kind="question">
+    <article className="desk-one" data-kind="question" ref={page}>
       <WithMenu actions={actions}>
         <header>
           <h1>{questionText(q)}</h1>

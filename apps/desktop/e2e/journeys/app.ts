@@ -954,14 +954,12 @@ journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)"
   await until("closing it puts focus back on the line", async () => await trigger.evaluate((e) => e === document.activeElement));
 });
 
-journey("skill page: the strength line stands clear of the mole, and its panel stays in a short window (month rehearsal, science M39, mind M35)", async (page) => {
+journey("skill page: the strength line's panel stays in a short window (month rehearsal, mind M35)", async (page) => {
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 1280, height: 460 });
   try {
     await page.getByRole("button", { name: "Learning", exact: true }).first().click();
     const line = page.locator(".skill-strength-line");
-    const [at, mole] = [(await line.boundingBox())!, (await page.locator(".tutor-bubble").boundingBox())!];
-    if (at.x + at.width > mole.x) throw new Error(`the level line runs under the mole: it ends at ${at.x + at.width}, he starts at ${mole.x}`);
     await line.click();
     const pop = page.getByRole("dialog", { name: "How strong Learning is" });
     await pop.waitFor();

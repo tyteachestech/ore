@@ -20,7 +20,7 @@ import { TryMark } from "./UseLine";
 
 const STEPS = ["Idea", "Planned", "Used", "Used again", "Yours"] as const;
 /** How far it has come, as one of the steps. */
-export const stepOf = (t: Try): number => (t.status === "done" ? 4 : usesOf(t) >= 2 ? 3 : usesOf(t) === 1 ? 2 : t.when ? 1 : 0);
+const stepOf = (t: Try): number => (t.status === "done" ? 4 : usesOf(t) >= 2 ? 3 : usesOf(t) === 1 ? 2 : t.when ? 1 : 0);
 /** A plan's line without the word its label already says, and with it again as it is saved ("When I…", "If they…"). */
 const bare = (s: string | undefined, word: string) => (s ?? "").replace(new RegExp(`^${word}\\s+`, "i"), "");
 const whole = (s: string, word: string, was: string | undefined) => (s && was && bare(was, word) !== was ? `${word} ${s}` : s);
@@ -72,7 +72,7 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
         ))}
       </nav>}
       {one && <TechniqueStatus tries={tries} />}
-      {one === false ? null : t ? <One key={t.id} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} onReview={onReview} /> : tries.ts && !adding && (
+      {one === false && t ? null : t ? <One key={t.id} skill={skill} t={t} tries={tries} onSub={onSub} onPassage={onPassage} onNotYet={onNotYet} onReview={onReview} /> : tries.ts && !adding && (
         <div className="desk-none"><p>What will you do differently next time?</p><button className="pill-btn" onClick={() => setAdding(true)}>Plan a try</button></div>
       )}
     </div>

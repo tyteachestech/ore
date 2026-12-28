@@ -4723,6 +4723,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .skill-strength-pop .states b { font-weight: 600; }
 .skill-strength-pop .states .why { display: block; color: var(--muted); }
 .skill-strength-pop .pill-btn { align-self: flex-start; }
+.phone .skill-strength-pop .pill-btn { min-height: 44px; }
 .part-recall-mark { position: absolute; transform: translateY(-50%); height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
 .part-recall-mark:hover, .part-recall-mark:focus-visible { color: var(--text); background: color-mix(in srgb, var(--skill, var(--accent)) 18%, transparent); }
 .part-recall { max-width: var(--note); padding-bottom: 48px; }

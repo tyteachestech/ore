@@ -181,7 +181,7 @@ function lastView(): { status: Tab; skill: string | null; sub: Sub } {
   try {
     const v = JSON.parse(load("ore.view") ?? "{}");
     const skill = typeof v.skill === "string" ? v.skill : null;
-    // The skill's Forge or a try's page, as the iPhone keeps (F1104); a try that is gone opens the Forge (SkillPage).
+    // The skill's Tries or a try's page, as the iPhone keeps (F1104); a try that is gone opens Tries (SkillPage).
     const sub: Sub = skill && typeof v.sub === "string" && (v.sub === "forge" || v.sub.startsWith("try:")) ? v.sub : null;
     return { status: v.status === "done" ? "done" : "toread", skill, sub };
   } catch {
@@ -205,7 +205,7 @@ export function App() {
   const [archived, setArchived] = useState<Item[]>([]);
   const [skill, setSkill] = useState<string | null>(() => lastView().skill);
   useDigResult(skill);
-  /** Where a skill's page is (its Forge, a try's page): kept with its skill, so another skill opens on its own page. */
+  /** Where a skill's page is (its Tries, a try's page): kept with its skill, so another skill opens on its own page. */
   const [subOf, setSubOf] = useState<{ skill: string | null; sub: Sub }>(() => ({ skill: lastView().skill, sub: lastView().sub }));
   const sub = subOf.skill === skill ? subOf.sub : null;
   const setSub = useCallback((s: Sub) => setSubOf({ skill: subSkill.current, sub: s }), []);

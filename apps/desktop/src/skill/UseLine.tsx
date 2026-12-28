@@ -1,6 +1,7 @@
 // What he has done with the skill for real, beside what he remembers of it and never added to it (docs/design/
 // what-ore-optimizes-for.md): his tries as stones, greener with each use, and the ones that are his as tools.
 import * as Popover from "@radix-ui/react-popover";
+import { useTapCloses } from "../Menu";
 import { useState } from "react";
 import { Pick, Stone, TryLine, usesOf } from "../Forge";
 import { escTaken } from "../Hint";
@@ -17,6 +18,7 @@ const lastUse = (t: Try) => (t.status === "done" ? t.done_at ?? t.uses?.at(-1)?.
 
 export function UseLine({ tries, onTry }: { tries: Try[] | null; onTry: (id: string) => void }) {
   const [open, setOpen] = useState(false);
+  useTapCloses(open, () => setOpen(false));
   const used = (tries ?? []).filter((t) => usesOf(t) > 0).sort((a, b) => lastUse(b).localeCompare(lastUse(a)));
   if (!used.length) return null;
   const mine = used.filter((t) => t.status === "done").length;
