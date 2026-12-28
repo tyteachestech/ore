@@ -892,7 +892,7 @@ describe("import coverage: web pages", () => {
     const words = "<p>Enough words around it that the page reads as an article, not a fragment of one, whatever is in it.</p>".repeat(4);
     const page = `<html><head><title>Units</title></head><body><article><h1>Units</h1>${words}<p>Adults need 900 <em>µ</em>g a day. <b>N</b>ote the sums <i>s</i><sub>1</sub>, <i>x</i><sub>1</sub>,..., <i>x</i><sub><i>N</i></sub> of N values.</p>${words}</article></body></html>`;
     const md = (await htmlToDoc(page, "https://example.org/units")).markdown;
-    expect(md).toContain("900 *µ*g a day. **N**ote the sums *s*₁, *x*₁,..., *x*\\_N of N values.");
+    expect(md).toContain("900 *µ*g a day. **N**ote the sums *s*₁, *x*₁,..., $$x_{\\text{N}}$$ of N values.");
   });
 
   test("a numbered reference list with no name of its own keeps every entry and the page's numbers, one mark for each", async () => {
@@ -982,6 +982,28 @@ describe("import coverage: web pages", () => {
     expect(b).not.toContain("Author information");
     expect(b).toContain("## Introduction\n\nHealth professions education (such as medicine");
     expect(b).not.toContain("<sup>");
+  });
+
+  test("a paper on Frontiers keeps its captions and its authors' names apart, each figure once, and nothing of the page around it", async () => {
+    // frontiers-paper.html: written for Ore, in Frontiers' markup.
+    const doc = await htmlToDoc(web("frontiers-paper.html"), "https://www.frontiersin.org/articles/10.3389/1/full");
+    const md = doc.markdown;
+    expect([doc.title, doc.author, doc.published]).toEqual(["Geese keep a salt meadow short", "Ada Marsh, Tomas Reed", "2021-06-18"]);
+    expect(md).toStartWith("## Abstract\n");
+    expect(md).toContain("Figure 1. The outer bank with **(a)** fenced and **(b)** open plots.");
+    expect(md).toContain("Figure 2. Mean grass height in open plots");
+    expect(md.match(/!\[/g)).toHaveLength(2);
+    expect(md).toContain("([**Figure 1**](#figure-1-the-outer-bank-with-a-fenced))");
+    expect(md).toContain("([Dahl, 2008](#dahl-m-2008-geese-on-the-tideline-meadow); [Okoro et al., 2009](#okoro-p-vale-s-j-quill-t-2009), 2011)");
+    // A figure's number or a year is no note's mark.
+    expect(md).not.toContain("[^");
+    expect(md.match(/^#.*/gm)).toEqual(["## Abstract", "## 1 Introduction", "## 2 Results", "### 2.1 Plant species", "## References"]);
+    expect(md.slice(md.indexOf("## References"))).toBe(`## References
+
+1. Dahl M. (2008). Geese on the tideline. *Meadow Lett.* 4, 12–19.
+2. Okoro P., Vale S. J., Quill T. (2009). What a flock leaves behind. *Coast* 11, 683–689.
+3. Okoro P., Vale S. J. (2011). Winter grazing, ten years on. *Coast* 13, 5–9.
+`);
   });
 
   test("a paper on PLOS keeps its reference list and every mark to it, its figures once and at reading size, and links to them", async () => {
@@ -1432,6 +1454,36 @@ describe("import coverage: web pages", () => {
     expect(body.split("\n").filter((l) => /^#/.test(l)).map((l) => l.replace(/^#+ /, ""))).toEqual(["II: Of the Bridge", "III: Of Weight, as One of the Loads on It"]);
   });
 
+  test("EPUB: a chapter's title with a note's mark on it is its number's heading too, as its contents names it", () => {
+    const text = "<p>" + "A bridge carries what the river will not. ".repeat(6) + "</p>";
+    const { body } = epubToDoc(smallBook({
+      "one.xhtml": `<section><hgroup><h2>I</h2><p>Of the Ferry<a href="notes.xhtml#n1" id="r1" epub:type="noteref">1</a></p></hgroup>${text}</section>`,
+      "notes.xhtml": `<section epub:type="endnotes"><h2>Endnotes</h2><ol><li id="n1" epub:type="endnote"><p>The ferry ran until the first bridge. <a href="one.xhtml#r1" epub:type="backlink">↩</a></p></li></ol></section>`,
+    }, `<li><a href="one.xhtml">I: Of the Ferry</a></li><li><a href="notes.xhtml">Endnotes</a></li>`));
+    expect(body).toMatch(/^#+ I: Of the Ferry\[\^1\]$/m);
+    expect(body).toContain("[^1]: The ferry ran until the first bridge.");
+  });
+
+  test("EPUB: a power and an index stay raised and lowered, and a note's mark stays its note's", () => {
+    const { body } = epubToDoc(smallBook({
+      "one.xhtml": `<h2>Loads</h2><p>The span holds 10<sup>6</sup> N and the paint is TiO<sub>2</sub>.<sup><a href="#n1" id="r1" epub:type="noteref">1</a></sup></p><p id="n1" epub:type="footnote">1. Tested in June. <a href="#r1" epub:type="backlink">↩</a></p>`,
+    }));
+    expect(body).toContain("holds 10⁶ N and the paint is TiO₂.[^1]");
+    expect(body).toContain("[^1]: Tested in June.");
+  });
+
+  test("EPUB: an e-book made from an old book's scan has no date of its own; a publisher's keeps its date", () => {
+    const dated = (source: string) => {
+      const files = unzipSync(smallBook({ "a.xhtml": "<h2>One</h2><p>The river is low in June.</p>" }));
+      files["book.opf"] = strToU8(strFromU8(files["book.opf"]!).replace("</metadata>", `<date>2014-05-25T00:00:00Z</date><source>${source}</source></metadata>`));
+      return epubToDoc(zipSync(files)).published;
+    };
+    expect(dated("https://archive.org/details/small-river")).toBeUndefined();
+    expect(dated("https://www.gutenberg.org/ebooks/99999")).toBeUndefined();
+    expect(dated("urn:isbn:9780000000000")).toStartWith("2014-05-25");
+    expect(dated("https://example.org/stories/1")).toStartWith("2014-05-25");
+  });
+
   test("a Standard Ebooks book comes in from its page and from its download link, which answers with a page that sends on to the file", async () => {
     const page = "https://standardebooks.org/ebooks/ada-marsh/the-small-river";
     const link = `${page}/downloads/ada-marsh_the-small-river.epub`;
@@ -1670,7 +1722,7 @@ describe("import coverage: web pages", () => {
     const b = d.markdown;
     expect(b).toMatch(/!\[[^\]]*\]\(https:\/\/arxiv\.org\/html\/2401\.00002v1\/arch\.svg\)\s+Figure 1: Where the load goes/);
     expect(b).toContain("barring Marsh et al. (2019b)[^2] who pull it from below.");
-    expect(b).toContain("measured (Linden, 1987[^1]; Okoro & Pell, 2004[^3], inter alia).");
+    expect(b).toContain("measured (Linden, 1987[^1]; Okoro & Pell, 2004[^3], *inter alia*).");
     expect(b).toContain("the damp test of Okoro and Pell[^3] with thicker paper.");
     expect(b).toContain("Glue changes little [^1] [^2], and");
     expect(b).toContain("[^2]: Joan Marsh, Ed Tull, and Bo Finch. Pulling arches down. 2019b.");
@@ -1687,7 +1739,7 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("in Appendix [A.1](#a-1-knots) and the film of every flight in Section 9.9.");
     expect(b).toContain("### 2.2 Longer Lines\n");
     expect(b).toContain("### A.1 Knots\n");
-    expect(b).toContain("as:\n\n$$\n\\begin{aligned}\n\\text{k}(c) & =\\texttt{<API>}\\,a_{c}\\,\\texttt{</API>} \\\\\n\\text{k}(c,r) & =\\texttt{<API>}\\,a_{c}\\rightarrow r\\,\\texttt{</API>}\n\\end{aligned}\n$$\n\nwhere $$p(\\texttt{<API>}\\mid x)$$, the chance");
+    expect(b).toContain("as:\n\n$$\n\\begin{aligned}\n\\text{k}(c) & =\\texttt{<API>}\\,a_{c}\\,\\texttt{</API>} \\\\\n\\text{k}(c,r) & =\\texttt{<API>}\\,a_{c}\\rightarrow r\\,\\texttt{</API>}\n\\end{aligned} \\tag{1}\n$$\n\nwhere $$p(\\texttt{<API>}\\mid x)$$, the chance");
     expect(b).toContain("is small:\n\n$$\np_{i}=p(\\texttt{<API>}\\mid x_{1:i-1})\n$$\n\n## 2 Flights");
     expect(b).not.toContain("```");
     expect(b).toContain("| Gauge | Number of Calls low bar | Number of Calls middle bar | Number of Calls high bar |\n| --- | --- | --- | --- |\n| Vane | 519 | 185 | 51 |");
@@ -1815,6 +1867,105 @@ describe("import coverage: web pages", () => {
   // What the review of the month's web fixes found (2026-12-26).
   const HAND = `<p>${"The line pulls as hard as the wind lets it, and the hand feels each gust. ".repeat(6)}</p>`;
   const kites = async (inside: string) => (await htmlToDoc(`<title>Kites</title><article><h1>Kites</h1>${HAND}${inside}${HAND}</article>`, "https://a.com/kites")).markdown;
+
+  // The fifth simulated month's papers and textbooks (2026-12-28), each written for Ore in the site's own markup.
+  test("a paper's equations keep their numbers, which the text links to, and every species' name its italics", async () => {
+    const cell = (tex: string) => `<td class="ltx_eqn_cell"><math alttext="${tex}"><mi>x</mi></math></td>`;
+    const row = (n: string, ...cells: string[]) => `<tr class="ltx_eqn_row">${cells.map(cell).join("")}${n && `<td class="ltx_eqn_cell ltx_eqn_eqno"><span class="ltx_tag ltx_tag_equation">${n}</span></td>`}</tr>`;
+    const table = (...rows: string[]) => `<table class="ltx_equation ltx_eqn_table">${rows.join("")}</table>`;
+    const ref = (to: string, n: string) => `<a class="ltx_ref" href="#${to}"><span class="ltx_text ltx_ref_tag">${n}</span></a>`;
+    const b = await kites(`${table(row("(4)", "p=kv^2"))}${table(row("", "a", "=b"), row("(5)", "", "=c"))}${table(row("(6)", "d", "=e"), row("(7)", "f", "=g"))}
+      <p>By (${ref("E4", "4")}) and Figure ${ref("F1", "1")}, <span class="ltx_text ltx_font_italic">Milvus milvus</span> climbs. <span class="ltx_text ltx_font_italic">A <em class="ltx_emph">thermal</em> rises.</span></p>
+      <figure id="F1" class="ltx_figure"><img src="/a.png"><figcaption class="ltx_caption">Figure 1: Where <span class="ltx_text ltx_font_italic">M. milvus</span> flew.</figcaption></figure>`);
+    expect(b).toContain("$$\np=kv^2 \\tag{4}\n$$");
+    expect(b).toContain("a & =b \\\\\n & =c\n\\end{aligned} \\tag{5}\n$$");
+    expect(b).toContain("$$\n\\begin{align*}\nd & =e \\tag{6} \\\\\nf & =g \\tag{7}\n\\end{align*}\n$$");
+    for (const m of b.matchAll(/\$\$\n([\s\S]+?)\n\$\$/g)) expect(() => katex.renderToString(m[1]!, { displayMode: true, throwOnError: true })).not.toThrow();
+    expect(b).toMatch(/By \(\[?4\]?.*\) and Figure \[1\]\(#[^)]+\), \*Milvus milvus\* climbs\. A \*thermal\* rises\./);
+    expect(b).toContain("Where *M. milvus* flew.");
+  });
+
+  test("a PubMed Central figure's and table's title keeps its italics", async () => {
+    const b = (await htmlToDoc(`<title>Pikas</title><meta name="citation_title" content="Pikas"><article><h1>Pikas</h1>${HAND}<figure class="fig" id="f1"><h3 class="obj_head">Figure 1. Where <em>Ochotona curzoniae</em> digs.</h3><img class="graphic" src="/f1.jpg"><figcaption><p>Ten plots.</p></figcaption></figure><section class="tw" id="t1"><h3 class="obj_head">Table 1. Burrows of <em>O. curzoniae</em>.</h3><table><tr><th>Plot</th><th>Burrows</th></tr><tr><td>A</td><td>12</td></tr></table></section>${HAND}</article>`, "https://pmc.ncbi.nlm.nih.gov/articles/PMC1/")).markdown;
+    expect(b).toContain("Figure 1. Where *Ochotona curzoniae* digs. Ten plots.");
+    expect(b).toContain("Table 1. Burrows of *O. curzoniae*.");
+  });
+
+  test("a LibreTexts page numbers its equations as it shows them, names them in its text, and has its author, without its Page ID", async () => {
+    const page = `<title>6.2: Pull - Kites LibreTexts</title><meta name="author" content="Libretexts"><script>MathJax = { tex: { tags: "all", tagformat: { number: (n) => front + n } } }</script>
+      <article><h1>6.2: Pull</h1><div class="mt-author-container"><div class="mt-author-information"><a href="/ines">Ines Obuya</a></div></div><div id="pageNumberHolder">Page ID 4520</div>${HAND}
+      <p>Equation \\ref{later} follows from Equation \\ref{pull}.</p><p>\\[p=kv^2\\label{pull}\\]</p><p>\\[\\begin{align} a&=b \\nonumber \\\\ c&=d \\label{later} \\end{align}\\]</p><p>So \\eqref{later} holds in Figure \\(\\PageIndex{1}\\), not \\ref{gone}.</p>${HAND}</article>`;
+    const d = await htmlToDoc(page, "https://phys.libretexts.org/kites/6.2");
+    expect(d.author).toBe("Ines Obuya");
+    expect(d.markdown).not.toContain("Page ID");
+    expect(d.markdown).toContain("Equation 6.2.2 follows from Equation 6.2.1.");
+    expect(d.markdown).toContain("$$\np=kv^2 \\tag{6.2.1}\n$$");
+    expect(d.markdown).toMatch(/a&=b\s*\\\\\s*c&=d \\tag\{6\.2\.2\}\s*\\end\{align\*\}/);
+    expect(d.markdown).toMatch(/So \(6\.2\.2\) holds in Figure .*6\.2\.1.*, not \\+ref/);
+    // Its own number, with a macro in it, is its only one; and a line break inside braces ends no line.
+    const own = (await htmlToDoc(page.replace("\\[p=kv^2\\label{pull}\\]", "\\[p=kv^2 \\tag{\\PageIndex{1}}\\label{pull}\\]").replace("a&=b", "a&=\\sum_{\\substack{i \\\\ k}} b"), "https://phys.libretexts.org/kites/6.2")).markdown;
+    expect(own.match(/\\tag/g)).toHaveLength(2);
+    expect(own).toContain("Equation 6.2.1 follows from Equation 6.2.1.");
+    // TeX lets a space stand before the number.
+    const spaced = (await htmlToDoc(page.replace("\\[p=kv^2\\label{pull}\\]", "\\[p=kv^2 \\tag {3}\\label{pull}\\]"), "https://phys.libretexts.org/kites/6.2")).markdown;
+    expect(spaced.match(/\\tag/g)).toHaveLength(2);
+    expect(spaced).toContain("follows from Equation 3.");
+    // A page whose MathJax numbers nothing keeps its equations as they are.
+    expect((await htmlToDoc(page.replace('tags: "all"', 'tags: "none"'), "https://phys.libretexts.org/kites/6.2")).markdown).not.toContain("\\tag");
+  });
+
+  test("a formula keeps the spaces its page set between two names, and a letter lowered under a letter is an index", async () => {
+    const math = (inner: string) => `<math><semantics><mrow>${inner}</mrow></semantics></math>`;
+    const gap = '<mspace width="0.2em"></mspace>';
+    const b = await kites(`<p>At ${math(`<msup><mn>10</mn><mn>4</mn></msup>${gap}<mtext>K</mtext>`)} the area is ${math(`<msup><mi>w</mi><mn>2</mn></msup>${gap}<mo>×</mo>${gap}<mi>h</mi>`)}, and R<sub>A</sub> = R<sub>B</sub>.</p>`);
+    expect(b).toContain("$$10^{4} \\, \\text{K}$$");
+    expect(b).toContain("$$w^{2} \\times h$$");
+    expect(b).toContain("$$R_{\\text{A}}$$ = $$R_{\\text{B}}$$");
+  });
+
+  test("an OpenStax footnote's mark leads to its note", async () => {
+    const at = "https://openstax.org/books/kites/pages/5-2";
+    const b = (await htmlToDoc(`<title>Kites</title><article><h1>Kites</h1>${HAND}<p>It flew for months.<a href="${at}#fs-1" id="footnote-ref1" role="doc-noteref"><sup>1</sup></a> Then it fell.</p>${HAND}<section><h3>Footnotes</h3><ul><li id="fs-1"><a href="${at}#footnote-ref1" role="doc-backlink">1</a> Measured from the ground.</li></ul></section></article>`, at)).markdown;
+    expect(b).toContain("for months.[^1] Then it fell.");
+    expect(b).toMatch(/^\[\^1\]: Measured from the ground\.$/m);
+    // Bullets after a numbered list of notes keep the way back that says which each is.
+    const mixed = await kites(`<p>It flew.<a href="#n9" id="r9"><sup>9</sup></a></p>${HAND}<ol><li id="n9">Note 9. <a href="#r9">↩</a></li></ol>${HAND}<p>It fell.<a href="#fs-2" id="ref2"><sup>2</sup></a></p><ul><li id="fs-2"><a href="#ref2">2</a> Note 2 on the wind.</li></ul>${HAND}`);
+    expect(mixed).toMatch(/2.{0,20} Note 2 on the wind/);
+    // Two lists of them, one for each part, are both the page's notes (Codex's review).
+    const part = (n: number) => `<p>It flew for days.<a href="#fs-${n}" id="ref${n}"><sup>${n}</sup></a> Then it fell.</p>${HAND}<ul><li id="fs-${n}"><a href="#ref${n}">${n}</a> Note ${n} on the wind.</li></ul>`;
+    const two = await kites(part(1) + part(2));
+    for (const n of [1, 2]) {
+      expect(two).toContain(`for days.[^${n}] Then it fell.`);
+      expect(two).toMatch(new RegExp(`^\\[\\^${n}\\]: Note ${n} on the wind\\.$`, "m"));
+    }
+    // A page's contents, whose headings lead back to it, are no notes.
+    const contents = await kites(`<ul><li id="c1"><a href="#s1">Lift of a kite</a></li></ul>${HAND}<h3 id="s1"><a href="#c1">1. Lift</a></h3>${HAND}`);
+    expect(contents).toMatch(/^### 1\\?\. Lift/m);
+  });
+
+  test("a pull quote the text says too stands once, and one it doesn't say stays", async () => {
+    const b = await kites(`<p>The wind is a teacher, and it never repeats itself.</p><div class="article_pullquote__x1"><p>‘The wind is a teacher’</p></div>${HAND}<blockquote class="pullquote"><p>A line of its own.</p></blockquote>`);
+    expect(b.match(/The wind is a teacher/g)).toHaveLength(1);
+    expect(b).toContain("A line of its own.");
+    // One with a picture in it, or whose words stand again only in the page's foot, stays (Codex's review).
+    const kept = await kites(`<p>The gull is a clerk, and it never rests.</p><div class="pullquote"><img src="https://kites.example/gull.jpg" alt="A gull" width="900" height="600"><p>The gull is a clerk</p></div>${HAND}<blockquote class="pullquote"><p>Let the line run.</p></blockquote>${HAND}<footer><p>Let the line run.</p></footer>`);
+    expect(kept).toContain("gull.jpg");
+    expect(kept).toContain("Let the line run.");
+    const near = await kites(`<p>Lift fell by 5% in the gust.</p><blockquote class="pullquote"><p>−5%</p></blockquote>${HAND}<div class="pullquote"><p>See it fly.</p><iframe src="https://www.youtube.com/embed/4szRHy_CT7s"></iframe></div><p>See it fly.</p>${HAND}`);
+    expect(near).toContain("−5%");
+    const unseen = await kites(`<p>The keel holds. <span hidden>The tail is only a memory of the string.</span></p><blockquote class="pullquote"><p>The tail is only a memory of the string.</p></blockquote>${HAND}<p>It rose 10.5% higher.</p><blockquote class="pullquote"><p>5%</p></blockquote>${HAND}`);
+    expect(unseen).toMatch(/^> The tail is only a memory/m);
+    expect(unseen).toMatch(/^> 5%/m);
+    for (const style of ["display:  none", "visibility:hidden"]) expect(await kites(`<p>The keel holds. <span style="${style}">The tail is only a memory of the string.</span></p><blockquote class="pullquote"><p>The tail is only a memory of the string.</p></blockquote>${HAND}`)).toMatch(/^> The tail is only a memory/m);
+    expect(await kites(`<p>They cried: Up — up — away!</p><blockquote class="pullquote"><p>Up — up — away!</p></blockquote>${HAND}`)).toMatch(/^> Up — up/m);
+    expect(near).toContain("4szRHy_CT7s");
+  });
+
+  test("a Substack post's cards of its earlier parts are links to them", async () => {
+    const card = (n: number) => `<div data-component-name="DigestPostEmbed" class="digestPostEmbed-x"><a href="https://kites.substack.com/p/part-${n}"><div><img src="/c.png"></div></a><div><a href="https://kites.substack.com/p/part-${n}"><h4>Kites, part ${n}</h4></a><div>Ines Obuya</div></div><a href="https://kites.substack.com/p/part-${n}">Read full story</a></div>`;
+    const b = await kites(`<p>Here are the previous parts:</p>${card(1)}${card(2)}`);
+    expect(b).toContain("Here are the previous parts:\n\n[Kites, part 1](https://kites.substack.com/p/part-1)\n\n[Kites, part 2](https://kites.substack.com/p/part-2)");
+  });
 
   // A second AI's review of the month's web fixes (2026-12-26).
   test("dollars and a long run of spaces are read at once, and a formula with spaces inside its dollars is one", async () => {
@@ -2440,6 +2591,19 @@ describe("import coverage: files", () => {
     expect(cleanTitle(" Retrieval  practice ")).toBe("Retrieval practice");
   });
 
+  test("a .txt of notes keeps the lines its writer ended; one an editor filled to a width keeps its paragraphs", async () => {
+    const lib = await tempLibrary();
+    const dir = mkdtempSync(join(tmpdir(), "ore-notes-"));
+    const add = async (name: string, text: string) => {
+      writeFileSync(join(dir, name), text);
+      return (await addSource(lib, join(dir, name))).body;
+    };
+    const notes = "Notes from the bridge book, which had to go back to the library on Friday\n\n2. The vote\n   30 by lot -> 9 -> 40\n   No family could plan that far ahead, since nobody knew who would choose in the end.\n- the doge swore an oath\n- his family paid\n";
+    expect(await add("notes.txt", notes)).toContain("2. The vote  \n   30 by lot -> 9 -> 40  \n   No family could plan that far ahead, since nobody knew who would choose in the end.\n- the doge swore an oath\n- his family paid\n");
+    const filled = "The river is low in June, and the towpath is dry as far as the old mill\nwhere the ferry used to cross. In winter the water comes up to the second\nstep and the ferry stays tied to its post until the ice has gone from the\nweir.\n";
+    expect((await add("filled.txt", filled)).trim()).toBe(filled.trim());
+  });
+
   test("Word: a list that starts some levels in has no empty bullets, and a dash and a login name no one", async () => {
     // Harvard's coding manual for its food questionnaire: titled "-" by "tmassood".
     const src = unzipSync(readFileSync(file("document1.docx")));
@@ -2458,6 +2622,20 @@ describe("import coverage: files", () => {
     expect((await docxToDoc(zipSync(src))).body).toMatch(/blank:\n\n1\. +code the first\n2\. +or use 999\n/);
   });
 
+  test("Word: raised and lowered characters stay so, and steps go on after a list set under one of them", async () => {
+    const src = unzipSync(readFileSync(file("document1.docx")));
+    const lists = [["ListNumber", "List Number", "decimal"], ["ListBullet2", "List Bullet 2", "bullet"]] as const;
+    src["word/numbering.xml"] = strToU8(`<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${lists.map(([id, , kind], n) => `<w:abstractNum w:abstractNumId="${n}"><w:lvl w:ilvl="0"><w:numFmt w:val="${kind}"/><w:pStyle w:val="${id}"/></w:lvl></w:abstractNum>`).join("")}${lists.map((_, n) => `<w:num w:numId="${n + 1}"><w:abstractNumId w:val="${n}"/></w:num>`).join("")}</w:numbering>`);
+    src["word/styles.xml"] = strToU8(strFromU8(src["word/styles.xml"]!).replace("</w:styles>", `${lists.map(([id, name], n) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:pPr><w:numPr><w:numId w:val="${n + 1}"/></w:numPr></w:pPr></w:style>`).join("")}</w:styles>`));
+    const line = (style: string, words: string) => `<w:p><w:pPr><w:pStyle w:val="${style}"/></w:pPr><w:r><w:t>${words}</w:t></w:r></w:p>`;
+    const set = (to: string, words: string) => `</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="${to}"/></w:rPr><w:t>${words}</w:t></w:r><w:r><w:t xml:space="preserve">`;
+    const steps = [line("ListNumber", "Sample the soil."), line("ListNumber", "Spread the hay."), line("ListBullet2", "cut it in July"), line("ListBullet2", "spread it in a day"), line("ListNumber", "Mow in August.")].join("");
+    src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replace("<w:body>", `<w:body>${line("Normal", `At 8 kg ha${set("superscript", "−1")} of P${set("subscript", "2")}O${set("subscript", "5")}.`)}${steps}`));
+    const { body } = await docxToDoc(zipSync(src));
+    expect(body).toStartWith("At 8 kg ha⁻¹ of P₂O₅.\n");
+    expect(body).toMatch(/\n1\. +Sample the soil\.\n2\. +Spread the hay\.\n +- +cut it in July\n +- +spread it in a day\n3\. +Mow in August\.\n/);
+  });
+
   test("Word: the line in the Title style names the source, not its first section's heading, and stands once", async () => {
     const src = unzipSync(readFileSync(file("document1.docx")));
     const style = (name: string, words: string) => `<w:p><w:pPr><w:pStyle w:val="${name}"/></w:pPr><w:r><w:t>${words}</w:t></w:r></w:p>`;
@@ -2465,6 +2643,10 @@ describe("import coverage: files", () => {
     const { title, body } = await docxToDoc(zipSync(src));
     expect(title).toBe("How I study the tides");
     expect(body).toStartWith("Four evenings, in order.\n\n# Retrieval practice");
+    // A power in it stays one (Codex's review).
+    const plainTitle = style("Title", "How I study the tides");
+    const power = strToU8(strFromU8(src["word/document.xml"]!).replace(plainTitle, plainTitle.replace("How I study the tides</w:t></w:r>", 'Calculating 10</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>2</w:t></w:r>')));
+    expect((await docxToDoc(zipSync({ ...src, "word/document.xml": power }))).title).toBe("Calculating 10²");
     // A title over two paragraphs keeps them apart.
     src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replace(style("Title", "How I study the tides"), style("Title", "Part one") + style("Title", "Research methods")));
     expect(await docxToDoc(zipSync(src))).toMatchObject({ title: "Part one", body: expect.stringMatching(/^Research methods\n\nFour evenings/) });
@@ -3659,6 +3841,33 @@ describe("import coverage: awkward files", () => {
     await setItemArchived(lib, archived.meta.id, true);
     expect((await addSource(lib, book)).meta.id).toBe(original.meta.id);
     expect(listItems(lib)).toHaveLength(2);
+  });
+
+  test("a book or paper added by another link to the same file is the source already here", async () => {
+    const lib = await tempLibrary();
+    const epub = { body: readFileSync(file("small-river.epub")), type: "application/epub+zip" };
+    const pdf = { body: readFileSync(file("paper.pdf")), type: "application/pdf" };
+    const page = { body: web("essay.html"), type: HTML };
+    serve({ "https://books.test/7.epub": epub, "https://books.test/7.epub3.images": epub, "https://a.test/paper.pdf": pdf, "https://b.test/copy.pdf": pdf, "https://a.test/essay": page, "https://b.test/essay": page });
+    for (const [first, second] of [["https://books.test/7.epub", "https://books.test/7.epub3.images"], ["https://a.test/paper.pdf", "https://b.test/copy.pdf"]] as const) {
+      const had = await addSource(lib, first);
+      const again = await addSource(lib, second);
+      expect(again).toMatchObject({ kept: true, meta: { id: had.meta.id, url: first } });
+      // A Feed post that links to it opens the one he has.
+      expect((await addSource(lib, second, { preview: true })).meta.id).toBe(had.meta.id);
+    }
+    // Two forms that read alike are two files (Codex's review).
+    const form = (title: string) => {
+      const src = unzipSync(readFileSync(file("document1.docx")));
+      src["docProps/core.xml"] = strToU8(`<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${title}</dc:title></cp:coreProperties>`);
+      return { body: zipSync(src), type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
+    };
+    serve({ "https://a.test/spring.docx": form("Spring form"), "https://a.test/autumn.docx": form("Autumn form") });
+    const [spring, autumn] = [await addSource(lib, "https://a.test/spring.docx"), await addSource(lib, "https://a.test/autumn.docx")];
+    expect([spring.meta.title, autumn.meta.title]).toEqual(["Spring form", "Autumn form"]);
+    serve({ "https://b.test/essay": page, "https://a.test/essay": page });
+    // A page is its address's.
+    expect((await addSource(lib, "https://b.test/essay")).meta.id).not.toBe((await addSource(lib, "https://a.test/essay")).meta.id);
   });
 
   test("a broken original elsewhere cannot block adding a book", async () => {
@@ -7353,6 +7562,18 @@ test("a Markdown file's picture that isn't beside it stays as written, never a l
   expect(item.body).not.toContain("file:");
 });
 
+test("PowerPoint: a raised or lowered number keeps its place, and an ordinal stays a word", async () => {
+  const { unzipSync, strFromU8 } = await import("fflate");
+  const deck = unzipSync(new Uint8Array(readFileSync(file("deck-pictures.pptx"))));
+  const run = (t: string, baseline?: number) => `<a:r><a:rPr lang="en-US"${baseline === undefined ? "" : ` baseline="${baseline}"`}/><a:t>${t}</a:t></a:r>`;
+  const line = (...runs: string[]) => `<p:sp><p:txBody><a:p>${runs.join("")}</a:p></p:txBody></p:sp>`;
+  deck["ppt/slides/slide1.xml"] = strToU8(strFromU8(deck["ppt/slides/slide1.xml"]!).replace("</p:spTree>", `${line(run("9.5 × 10"), run("12", 30000), run(" km, CO", 0), run("2", -25000))}${line(run("the 21"), run("st", 30000), run(" century, 10"), run("N", 30000), run(" steps"))}</p:spTree>`));
+  const dir = mkdtempSync(join(tmpdir(), "ore-pptx-"));
+  writeFileSync(join(dir, "powers.pptx"), zipSync(deck));
+  const { body } = await addSource(await tempLibrary(), join(dir, "powers.pptx"));
+  expect(body).toContain("- 9.5 × 10¹² km, CO₂\n- the 21st century, 10^N steps");
+});
+
 test("PowerPoint: a large figure that comes again on three slides is kept on each; only a small repeated logo is left out (office-05)", async () => {
   const { unzipSync, strFromU8 } = await import("fflate");
   const deck = unzipSync(new Uint8Array(readFileSync(file("deck-pictures.pptx"))));
@@ -7890,6 +8111,76 @@ describe("shapes the live check found", () => {
     expect(await peekLink(link)).toEqual({ title: "How folds form", author: "Maya Reed and Tom Ode", type: "article" });
   });
 
+  test("a preprint's page that only frames its PDF brings in the paper, under the page's name for it, or says where it is", async () => {
+    const link = "https://preprints.example/repository/view/8/";
+    const pdf = "https://preprints.example/repository/object/8/download/15/";
+    const shown = (body: string) => page("Geese and grass", body, `<meta name="citation_title" content="Geese and grass"><meta name="citation_author" content="Ada Marsh"><meta name="citation_author" content="Tomas Reed"><meta name="citation_publication_date" content="2025-02-03"><meta name="citation_pdf_url" content="${pdf}">`);
+    const frame = '<iframe src="/repository/view/8/pdf/?file=/repository/object/8/download/15/"></iframe>';
+    const html = shown(`<main><h1>Geese and grass</h1><div>${frame}<p>You must log in to post a comment.</p></div><h2>Abstract</h2>${prose("geese", 2)}<p>Downloads: 394</p></main>`);
+    serve({ [link]: { body: html, type: HTML }, [pdf]: { body: readFileSync(file("paper.pdf")), type: "application/pdf" } });
+    expect((await addSource(await tempLibrary(), link)).meta).toMatchObject({ type: "pdf", url: link, title: "Geese and grass", author: "Ada Marsh and Tomas Reed", published: "2025-02-03" });
+    // Added from the browser, the same paper by another link is the one he has (Codex's review).
+    const lib = await tempLibrary();
+    const had = await addSource(lib, pdf);
+    expect((await addTab(lib, { tab: { browser: "Safari", url: link, title: "Geese and grass", html } })).meta.id).toBe(had.meta.id);
+    serve({ [link]: { body: html, type: HTML } });
+    expect(abstractOf(html.replace(frame, `<iframe src="${pdf}#page=3"></iframe>`), link)?.pdf).toBe(pdf);
+    // An abstract's page keeps both ways to the paper, and another site's frame is no paper.
+    const both = html.replace("<main>", '<meta name="citation_full_html_url" content="/8.full"><main><div class="article abstract-view"></div>');
+    expect(abstractOf(both, link)).toEqual({ full: "https://preprints.example/8.full", pdf });
+    expect(abstractOf(html.replace(frame, '<iframe src="https://other.example/repository/object/8/download/15/widget"></iframe>'), link)).toBeUndefined();
+    // A page that says it holds the full text is the paper, however short.
+    expect(abstractOf(html.replace("<main>", '<main><div class="article fulltext-view"></div>'), link)).toBeUndefined();
+    await expect(addSource(await tempLibrary(), link)).rejects.toThrow(`only part of the text, and Ore couldn’t fetch the rest. Open ${pdf} in your browser`);
+    // A page that holds the paper's text beside its PDF is the paper.
+    expect(abstractOf(shown(`<main>${frame}${prose("geese", 120)}</main>`), link)).toBeUndefined();
+    expect(abstractOf(shown(`<main>${prose("geese", 2)}</main>`), link)).toBeUndefined();
+  });
+
+  test("a figure whose class says its picture covers its box stays, and the page's heading is the title", async () => {
+    // NASA's science pages: the menu's name for the page in its title, its date in two records, a list of contents whose links go.
+    const image = (n: number) => `<div class="hds-media"><figure class="hds-media-inner hds-cover-wrapper"><a href="https://site.example/${n}.jpg"><img src="https://site.example/${n}.jpg?w=1200" width="1200" height="900" alt="Galaxy ${n}"></a></figure><p>Galaxy ${n}, seen from orbit.</p></div>`;
+    const record = (t: string) => `<script type="application/ld+json">{"@type":"NewsArticle","headline":"Types","datePublished":"${t}"}</script>`;
+    const doc = await htmlToDoc(page("Types - Sky Science", `<main><article><h1>Galaxy Types</h1><div><h2>Contents</h2><ul><li><a href="#spiral">Spiral Galaxies</a></li><li><a href="#round">Round Galaxies</a></li></ul></div><h2 id="spiral">Spiral Galaxies</h2>${image(1)}${prose("spirals")}<h2 id="round">Round Galaxies</h2>${image(2)}${prose("round ones")}</article></main>`,
+      `<meta property="og:site_name" content="Sky Science"><meta property="og:title" content="Types - Sky Science"><script type="application/ld+json">{"@graph":[{"@type":"Article","datePublished":"2020-09-21T23:44:01-04:00"},{"@type":"NewsArticle","datePublished":"2020-09-22T03:44:01Z"}]}</script>${record("2020-09-22T03:44:01Z")}`), "https://site.example/galaxies/types/");
+    expect(doc.markdown.match(/!\[Galaxy \d\]/g)).toHaveLength(2);
+    expect(doc.title).toBe("Galaxy Types");
+    expect(doc.published).toStartWith("2020-09-2");
+    expect(doc.markdown).toStartWith("## Spiral Galaxies");
+  });
+
+  test("a report named after its site takes the title and date its citation tags give, and its lists count once", async () => {
+    // A USGS report's own page.
+    const item = (mark: string, text: string) => `<li><p><span class="label">${mark}</span> ${text}</p></li>`;
+    const doc = await htmlToDoc(page("Bees of the Plains, 2025–35", `<main><article><h1>Bees of the Plains, 2025–35</h1>${prose("bees")}<ol>${item("(1)", "Count the bees.")}${item("(2)", "Count the flowers.")}</ol>${prose("nests")}<ul>${item("●", "Train the counters.")}<li><p><span class="label">●</span> Share the counts.</p><ul>${item("o", "One map a year.")}</ul></li></ul>${prose("hours", 1)}<ul><li>Hours are counted from noon in every plot, winter and summer.</li><li>● This one mark is the writer's own, since its neighbour has none.</li></ul>${prose("maps", 1)}</article></main>`,
+      '<meta property="og:title" content="Publications Warehouse"><meta name="citation_title" content="Bees of the &lt;i&gt;Plains&lt;/i&gt;, 2025–35"><meta name="citation_publication_date" content="2025"><meta name="citation_online_date" content="2025-06-12T12:33:57">'), "https://pubs.example/publication/1/full");
+    expect([doc.title, doc.published]).toEqual(["Bees of the Plains, 2025–35", "2025-06-12"]);
+    expect(doc.markdown).toContain("1. Count the bees.\n2. Count the flowers.");
+    // One whose tag leaves out its subtitle keeps it.
+    expect((await htmlToDoc(page("Kites and winds: a review of lift", `<h1>Kites and winds: a review of lift</h1>${prose("kites")}`, '<meta name="citation_title" content="Kites and winds">'), "https://kites.example/1")).title).toBe("Kites and winds: a review of lift");
+    // A figure's key, whose marks tell its groups apart, keeps them.
+    const key = await htmlToDoc(page("Bees", `<h1>Bees</h1>${prose("bees")}<ul>${item("■", "Fed hives.")}${item("○", "Unfed hives.")}</ul>${prose("maps")}`), "https://bees.example/1");
+    const letters = await htmlToDoc(page("Bees", `<h1>Bees</h1>${prose("bees")}<ul><li><em>o</em> is a letter.</li><li><em>o</em> is a variable.</li></ul>${prose("maps")}`), "https://bees.example/1");
+    expect(letters.markdown).toContain("*o* is a variable.");
+    expect(key.markdown).toMatch(/■ Fed hives\.\n- ○ Unfed hives\./);
+    expect(doc.markdown).toMatch(/- Train the counters\.\n- Share the counts\.\n\s+- One map a year\./);
+    expect(doc.markdown).toContain("summer.\n- ● This one mark");
+  });
+
+  test("an older Project Gutenberg page is the book, by its name and author", async () => {
+    const doc = await htmlToDoc(page("The Project Gutenberg eBook of The River Papers, by Ada Marsh, Tomas Reed, and Pia Vale", `<div>*** START OF THE PROJECT GUTENBERG EBOOK 99 ***</div><h1>THE RIVER PAPERS</h1><h2>No. 1</h2>${prose("rivers")}<div>*** END OF THE PROJECT GUTENBERG EBOOK 99 ***</div>`), "https://www.gutenberg.org/files/99/99-h/99-h.htm");
+    expect([doc.title, doc.author]).toEqual(["The River Papers", "Ada Marsh, Tomas Reed, Pia Vale"]);
+    expect(doc.markdown).toStartWith("## No. 1\n");
+    expect(doc.markdown).not.toContain("GUTENBERG");
+  });
+
+  test("a course video's page keeps its description, not the pop-up it hides", async () => {
+    const doc = await htmlToDoc(page("Lecture 3", `<div class="video-page"><div class="description"><p><strong>Description:</strong> The professor discussed time dilation.</p></div><iframe src="https://www.youtube.com/embed/tJ2AJJMcQXs"></iframe></div><div class="modal" role="dialog" aria-hidden="true"><h2>You are leaving the course</h2>${prose("outside sites", 2)}</div>`), "https://ocw.mit.edu/courses/8-286/resources/lecture-3/");
+    expect(doc.markdown).toContain("The professor discussed time dilation.");
+    expect(doc.markdown).not.toContain("leaving");
+    expect(doc.lessonVideo).toBe("https://www.youtube.com/watch?v=tJ2AJJMcQXs");
+  });
+
   test("a site that asks for a moment between pictures gets it once, and every picture is saved", async () => {
     const PNG = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(200, 1)]);
     const pictures = Array.from({ length: 13 }, (_, i) => `<figure><img src="https://site.example/${i}.png" alt="Picture ${i}"></figure>`).join("");
@@ -8123,5 +8414,88 @@ describe("shapes the live check found", () => {
     expect((await pdfToDoc(drawn([[[21, "4"], [14, "The Abstraction: The Process"], ...body]]))).title).toBe("The Abstraction: The Process");
     const cover: Drawn[] = [[18, "This paper is included in the Proceedings of the Annual Conference."], [18, "Open access is sponsored by the Conference."]];
     expect((await pdfToDoc(drawn([cover, [[14, "Agreeing on a Log"], ...body]]))).title).toBe("Agreeing on a Log");
+  });
+});
+
+describe("PDFs the fifth month met", () => {
+  const read = async (...pages: Drawn[][]) => (await pdfToDoc(drawn(pages))).body;
+
+  test("a soft hyphen InDesign draws as a space under the next letter leaves no gap in its word", async () => {
+    // 98.11: where "Ameri" ends. A real space's next word starts past it.
+    const word = async (gap: number) => {
+      const pdf = strFromU8(drawn([[[10, "Ameri"], [10, " ", { down: 0, x: 98.11 }], [10, "ca counts the boats.", { down: 0, x: 98.11 + gap }], ...dusk(3)]]), true);
+      return (await pdfToDoc(strToU8(pdf.replace(/BT.*\( \) Tj ET/, (space) => `/Span << /ActualText <FEFF00AD> >> BDC ${space} EMC`), true))).body;
+    };
+    expect(await word(0)).toContain("America counts the boats.");
+    expect(await word(2.78)).toContain("Ameri ca counts the boats.");
+  });
+
+  test("a manuscript's line numbers stay out of its sentences, and a numbered table keeps its own", async () => {
+    const page = (from: number): Drawn[] => Array.from({ length: 12 }, (_, n): Drawn[] => [[12, `${n % 3 ? "and" : "The keeper"} counts the boats of day ${"abcdefghijkl"[n]} and writes them on`, { down: 24, x: 90 }], [11, String(from + n), { down: 0, x: from + n > 9 ? 44 : 50.12 }]]).flat();
+    const body = await read(page(1), page(13));
+    expect(body).toContain("writes them on and counts");
+    expect(body).not.toMatch(/on ?\d|\n\d+\n/);
+    // A table's years on a later page are its own (Codex's review).
+    const years: Drawn[] = [["1997", "Boats of the first count"], ["2018", "Boats of the last count"]].flatMap(([y, w]): Drawn[] => [[11, w!, { down: 24, x: 90 }], [11, y!, { down: 0, x: 31.77 }]]);
+    const kept = await read(page(1), page(13), page(25), years);
+    expect(kept).toMatch(/1997[^]*2018/);
+    expect(kept).not.toMatch(/on ?\d|\n\d{1,2}\n/);
+    // So are a table's rows numbered before the first line, and three years in a row beside a long cell.
+    const rows = (from: number, words: string[]): Drawn[] => words.flatMap((w, i): Drawn[] => [[11, w, { down: 24, x: 90 }], [11, String(from + i), { down: 0, x: from > 9 ? 31.77 : 50.12 }]]);
+    expect(await read(rows(1, ["Gulls", "Terns", "Skuas", "Auks"]), page(1), page(13))).toMatch(/Gulls ?1 .*Auks ?4/);
+    expect(await read(page(1), page(13), page(25), rows(1997, ["Gulls", "terns that came back to the harbour in the last week of spring", "Auks"]))).toMatch(/1997[^]*1998[^]*1999/);
+    const long = "terns that came back to the harbour in the last week of spring";
+    expect(await read(page(1), page(13), page(25), rows(1997, ["Gulls", long, "Auks", "Skuas", "Knots", long, "Ruffs", "Stilts"]))).toMatch(/1997[^]*2004/);
+    const table: Drawn[] = Array.from({ length: 24 }, (_, n): Drawn[] => [[10, String(n + 1), { x: n > 8 ? 72 : 77.56 }], [10, `Boat ${n + 1} of the harbour, counted at dusk by the keeper`, { down: 0, x: 100 }]]).flat();
+    expect(await read(table)).toContain("24 Boat 24");
+  });
+
+  test("a caption that starts in the margin and runs over the column keeps its Fig 2", async () => {
+    const column = dusk(8, { x: 198 });
+    const body = await read([...column, [8, "Fig 2.", { down: 40, x: 72 }], [8, "Adapting to several changes of the tide and of the wind.", { down: 0, x: 97 }], [10, DUSK, { down: 40, x: 198 }], ...column]);
+    expect(body).toContain("Fig 2. Adapting to several changes");
+  });
+
+  test("a dash that opens a sentence's next line is no bullet, and a list's dashes are", async () => {
+    // The byte of a – in the font's own table.
+    const said = await read([...dusk(4), [10, "The counts of the harbour \u0096 boats, nets and crews of every spring in all"], [10, "\u0096 showed how the fleet had grown."], ...dusk(2)]);
+    expect(said).toContain("spring in all – showed how the fleet had grown.");
+    expect(await read([...dusk(4), [10, "The keeper needs"], [10, "\u0096 a lamp"], [10, "\u0096 a chair"]])).toMatch(/- a lamp\n+- a chair/);
+  });
+
+  test("a book's sample whose index outweighs its text keeps its paragraphs whole over the page", async () => {
+    const index = Array.from({ length: 50 }, (): Drawn => [9, "boats: counted at dusk, 24, 25; named on the board, 42", { down: 12 }]);
+    const text: Drawn[] = Array.from({ length: 30 }, (): Drawn => [12, "The keeper counts the boats at dusk and writes the number", { down: 15 }]);
+    const last: Drawn[] = [[12, "With the dawn of the day the keeper began to study more"], [12, "closely the board, including"]];
+    const body = await read(text, text, text, text, [...text, ...last], [[12, "the names of the boats that had not come home by then."], ...text], index, index, index, index, index, index, index);
+    expect(body).toContain("including the names of the boats");
+    expect(body).not.toContain("#");
+  });
+
+  test("a note's number in a font of raised figures is raised, and a number in the text is not", async () => {
+    const body = await read([...dusk(3), [10, "They kept it to describe their own system.1 Aside from that, he had 3 Boats.", { down: 30 }]]);
+    expect(body).toContain("their own system.¹ Aside from that, he had 3 Boats.");
+  });
+
+  test("the authors' addresses set as large as a heading are none", async () => {
+    const address = (n: number, words: string): Drawn[] => [[10, String(n), { down: 13 }], [14, words, { down: 5, x: 78 }]];
+    const body = await read([[20, "Counting boats with patience"], [14, "Ada Bell and Tomas Reyes", { down: 40 }], ...address(1, "Institute of Harbours, Pessac, France"), ...address(2, "School of Tides, Talence, France"), ...dusk(6, { x: 72 }).map(([s, w], i): Drawn => [s, w, { down: i ? 12 : 60 }])]);
+    expect(body).toContain("¹Institute of Harbours, Pessac, France\n\n²School of Tides, Talence, France");
+    expect(body).not.toMatch(/^#+ .*(?:Institute|School)/m);
+  });
+
+  test("the authors' numbered addresses in small print over the text are no footnotes, and their star is one", async () => {
+    const body = await read([[18, "Life in the soil of a harbour"], [9, "Ada Bell", { down: 30, font: "Helvetica-Bold" }], [5, "1", { down: -3, x: 109 }], [9, ", Tomas Reyes", { down: 3, x: 112, font: "Helvetica-Bold" }], [5, "2", { down: -3, x: 170 }], [9, "*", { down: 3, x: 173 }], [9, ", Mo Lind", { down: 0, x: 177, font: "Helvetica-Bold" }],
+      [8, "1 Institute of Harbours, Pessac, France", { down: 30 }], [8, "2 School of Tides, Talence, France", { down: 20 }], ...dusk(6).map(([s, w], i): Drawn => [s, w, { down: i ? 12 : 60 }])]);
+    expect(body).toContain("1 Institute of Harbours, Pessac, France\n\n2 School of Tides, Talence, France");
+    expect(body).not.toContain("[^");
+    expect(body).toContain("²\\***, Mo Lind**");
+  });
+
+  test("a drawn figure of which one small picture came in is said to be missing", async () => {
+    const labels = ["Study one", "Study two", "Baseline", "Latitude", "Overlap", "Phenology", "Spots", "Seasons", "Legend"];
+    const chart = (size: [number, number]): Drawn[] => [...dusk(14), ...labels.slice(0, 5).map((t, n): Drawn => [8, t, { down: 30, x: n % 2 ? 72 : 400 }]), [1, "", { x: 200, picture: size }], ...labels.slice(5).map((t, n): Drawn => [8, t, { down: 30, x: n % 2 ? 72 : 400 }]), [10, "Figure 1. The three studies of the harbour.", { down: 40 }]];
+    expect(await read(chart([60, 45]))).toContain("[missing figure: it is in the original. Its words: Study one");
+    expect(await read(chart([190, 180]))).toContain("[The figure’s words: Study one");
   });
 });

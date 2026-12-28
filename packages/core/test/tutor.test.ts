@@ -556,9 +556,14 @@ describe("tutor: replies", () => {
         reviewed: ["Where does a missed card go?", "What moves a card up a box?"],
       },
     });
+    // From a skill's page too, beside what he holds of that skill (month 5, historian M13).
+    fakeClaude([{ ...OK, reply: "Mostly testing." }]);
+    await tutor(lib, "What have I been doing this week?", { skills: ["learning"] });
+    expect((sent().at(-1) as unknown as { learner: { lately?: { read: unknown[] } } }).learner.lately?.read).toHaveLength(2);
     // From a source, what he brings to that source goes instead (D379).
+    fakeClaude([{ ...OK, reply: "Here." }]);
     await tutor(lib, "What is this?", { item: c.meta.id });
-    expect("learner" in sent()[1]!).toBe(false);
+    expect("learner" in sent().at(-1)!).toBe(false);
   });
 
   test("it is told how far he has read: the furthest of where the app saw him, his last highlight and a finish partway; all of it once he has finished (D382)", async () => {

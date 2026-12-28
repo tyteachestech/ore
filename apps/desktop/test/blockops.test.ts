@@ -252,6 +252,15 @@ describe("toggle headings", () => {
 });
 
 
+// Month 5, historian M12: the toggle stood empty over its text, so folding it hid nothing (Notion takes the section in).
+test("a heading turned into a toggle heading takes in its text, to the next heading as high", async () => {
+  const note = "Before.\n\n## Dig\n\nOne.\n\n### Smaller\n\n- Two\n\n## Next\n\nAfter.\n";
+  const folded = "Before.\n\n<details><summary><h2>Dig</h2></summary>\n\nOne.\n\n### Smaller\n\n- Two\n\n</details>\n\n## Next\n\nAfter.\n";
+  expect(await act(note, "Dig", (v, b) => ops.turnInto(v.state, b, "th2"))).toBe(folded);
+  expect(await act(folded, "Dig", (v, b) => ops.turnInto(v.state, b, "h2"))).toBe(note);
+  expect(await act(folded.replace("Before.", "### Top"), "Top", (v, b) => ops.turnInto(v.state, b, "th3"))).toMatch(/Top<\/h3><\/summary>\s*<\/details>\s*<details>/);
+});
+
 for (const kind of ["toggle", "th1", "th2", "th3", "code"] as const) {
   test(`turn into ${kind} retains inline equations through save, reopen and undo`, async () => {
     const input = "Equation $$x+1$$ and $$y^2$$\n";

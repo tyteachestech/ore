@@ -183,3 +183,14 @@ describe("a selection on the page snaps across inline marks", () => {
     }
   });
 });
+
+test("a passage in a table scrolls with it, and one that runs on past the table is hidden by no box", async () => {
+  const { ownBox } = await import("../src/Marks");
+  document.body.innerHTML = '<div class="doc"><table><tbody><tr><td>Last row</td></tr></tbody></table><p>The text after.</p></div>';
+  const cell = document.querySelector("td")!.firstChild!, r = document.createRange();
+  r.setStart(cell, 0);
+  r.setEnd(cell, 4);
+  expect(ownBox(r)?.tagName).toBe("TABLE");
+  r.setEnd(document.querySelector("p")!.firstChild!, 3);
+  expect(ownBox(r)).toBeNull();
+});

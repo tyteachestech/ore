@@ -6,7 +6,7 @@ url: https://arxiv.org/html/2401.00002
 author: Ines Obuya et al.
 published: 2024-01
 captured_at: <time>
-text_sha256: 546b9dfdd456a5ea33f1fce5a1ac137c6b4a630801b5a4fc78b498fbf570e1a1
+text_sha256: e0be7deba8899fc3a597ff9594b0689c3ccef9054f6bfef95009ab2ab2bc8690
 status: inbox
 skills: []
 topics: []
@@ -17,7 +17,7 @@ A sheet of paper laid flat over a gap holds almost nothing, and the same sheet b
 
 ## 1 Introduction
 
-Most studies load the arch from above, barring Marsh et al. (2019b)[^2] who pull it from below. Arches were folded long before they were measured (Linden, 1987[^1]; Okoro & Pell, 2004[^3], inter alia).
+Most studies load the arch from above, barring Marsh et al. (2019b)[^2] who pull it from below. Arches were folded long before they were measured (Linden, 1987[^1]; Okoro & Pell, 2004[^3], *inter alia*).
 
 ![](https://arxiv.org/html/2401.00002v1/arch.svg)
 

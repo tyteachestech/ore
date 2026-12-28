@@ -240,10 +240,7 @@ function distillNotes(document: Document) {
     if (prev?.nodeType === 3) prev.textContent = prev.textContent!.replace(/\s+$/, "");
     notes[i]!.id = `dt-fn-${i + 1}`;
   });
-  const home = list!.parentElement!;
-  const title = home.previousElementSibling;
-  if (title && /^H[2-6]$/.test(title.tagName) && /^footnotes$/i.test(title.textContent?.trim() ?? "")) title.remove();
-  home.replaceWith(list!);
+  list!.parentElement!.replaceWith(list!);
   notesBox(list!);
 }
 
@@ -278,12 +275,18 @@ function sphinxNotes(document: Document) {
   notesBox(list);
 }
 
-/** Puts a list in the box the extractor reads as notes. */
-function notesBox(list: Element) {
-  const box = list.ownerDocument.createElement("div");
+/** Puts a list in the box the extractor reads as notes, without its "Footnotes": the reader heads them itself. It reads only
+ *  an `<ol>`; bullets beside a paper's references stay a list of their own, or they would shift the references' numbers. */
+function notesBox(list: Element, bullets = false) {
+  const doc = list.ownerDocument;
+  const title = list.previousElementSibling;
+  if (title && /^H[2-6]$/.test(title.tagName) && /^footnotes$/i.test(title.textContent?.trim() ?? "")) title.remove();
+  const box = doc.createElement("div");
   box.className = "footnotes";
   list.replaceWith(box);
-  box.appendChild(list);
+  const notes = bullets && list.tagName === "UL" ? doc.createElement("ol") : list;
+  if (notes !== list) notes.append(...list.childNodes);
+  box.appendChild(notes);
 }
 
 function footnoteLists(document: Document) {
@@ -292,14 +295,27 @@ function footnoteLists(document: Document) {
     const id = a.getAttribute("href")!.slice(1);
     if (id) inPage.set(id, [...(inPage.get(id) ?? []), a]);
   }
+  /** The box bulleted notes went to: the next part's go on in it, one list to number them by. */
+  let bulleted: Element | null = null;
   for (const list of Array.from(document.querySelectorAll("ol, ul"))) {
     if (list.closest(".footnotes, .footnote, #footnotes")) continue;
     const items = Array.from(list.children).filter((li) => li.tagName === "LI" && li.id && inPage.has(li.id));
     const refs = items.flatMap((li) => inPage.get(li.id)!.filter((a) => !list.contains(a)));
-    const backs = items.filter((li) => Array.from(li.querySelectorAll('a[href^="#"]')).some((a) => refs.some((r) => r.id && a.getAttribute("href") === `#${r.id}`)));
+    // The way back can lead to the box around a mark ("<sup id=…>"), not to a heading or a word that is a link.
+    const marks = new Set(refs.flatMap((r) => [r.id, r.closest("sup") || /^\[?(?:\d{1,4}|[*†‡§a-z])\]?$/.test(r.textContent!.trim()) ? r.parentElement!.id : ""]).filter(Boolean).map((id) => `#${id}`));
+    const backs = items.map((li) => Array.from(li.querySelectorAll('a[href^="#"]')).filter((a) => marks.has(a.getAttribute("href")!))).filter((own) => own.length);
     if (!refs.length || backs.length * 2 < items.length) continue;
     for (const r of refs) r.classList.add("footnote-anchor");
-    notesBox(list);
+    const first = !document.querySelector(".footnotes");
+    // A way back that is the note's own number (OpenStax) would open its words. Bullets beside another list of notes stay as they are.
+    if (first || bulleted || list.tagName === "OL") for (const a of backs.flat()) if (/^\[?\d{1,4}\]?$/.test(a.textContent!.trim())) a.remove();
+    if (bulleted && list.tagName === "UL") {
+      bulleted.append(...list.childNodes);
+      list.remove();
+      continue;
+    }
+    notesBox(list, first);
+    if (first && list.tagName === "UL") bulleted = document.querySelector(".footnotes > ol");
   }
 }
 
@@ -415,6 +431,36 @@ function plos(document: Document) {
   }
 }
 
+/** A paper on Frontiers: the page repeats its title, authors and dates around the text; a figure's caption stands in the button that
+ *  enlarges it, under its number, and a reference is boxes set apart by the site's style alone ("AdlerP.RaffD."), over
+ *  links to look it up. */
+function frontiers(document: Document) {
+  const paper = document.querySelector(".ArticleDetailsV4__main");
+  if (!paper) return;
+  for (const x of paper.querySelectorAll(".ArticleLayoutHeader, .PeopleList, .ArticleMetrics, .Summary, .References__label, .References__links")) x.remove();
+  for (const button of paper.querySelectorAll("button.ArticleFigure__figureButton")) {
+    const number = button.parentElement!.querySelector(".ArticleFigure__title");
+    const caption = button.querySelector("figcaption");
+    if (number && caption) (caption.querySelector("p") ?? caption).prepend(`${number.textContent!.trim()}. `), number.remove();
+    button.replaceWith(...button.childNodes);
+  }
+  // The first mention of a reference is a button.
+  for (const mark of paper.querySelectorAll('span.ArticleReference[id$="-button"]')) {
+    const a = document.createElement("a");
+    a.setAttribute("href", `#${mark.id.replace(/-button$/, "")}`);
+    a.append(...mark.childNodes);
+    mark.replaceWith(a);
+  }
+  // A number that is a figure's or a year ("Figures 2, 3"; "Ribeiro et al., 2023, 2024") read as a note's mark, and the figure as its note.
+  for (const a of paper.querySelectorAll('a.ArticleReference[href^="#"]')) if (/^\d+$/.test(a.textContent!.trim()) && !a.getAttribute("href")!.endsWith(`B${a.textContent!.trim()}`)) a.replaceWith(...a.childNodes);
+  for (const part of paper.querySelectorAll(".References__surname, .References__name, .References__source")) part.after(part.matches(".References__name") && part.nextElementSibling ? ", " : " ");
+  for (const list of paper.querySelectorAll("ul.References")) {
+    const ol = document.createElement("ol");
+    ol.append(...list.childNodes);
+    list.replaceWith(ol);
+  }
+}
+
 /** A Research Square preprint: most parts fold under a button that holds its heading, which went with the button; the site's
  *  own notes stand before the first part and after the last, and its figures are 150 pixels wide, the full one beside it in
  *  the address. A part's own headings are as deep as the part's. Returns whether it was one. */
@@ -488,6 +534,22 @@ function furtherReading(document: Document) {
   }
 }
 
+/** A list whose items hold their own marks ("(1)", "●", a typewriter's "o"), its style showing no others: Markdown's own stood beside
+ *  them ("1. (1)", "• ●"). */
+function ownMarks(document: Document) {
+  for (const list of document.querySelectorAll("ol, ul")) {
+    const start = Number(list.getAttribute("start")) || 1;
+    const marks = Array.from(list.children).map((li, i) => {
+      let first: Node | null = li;
+      while (first?.childNodes.length) first = Array.from(first.childNodes).find((n) => n.textContent?.trim()) ?? null;
+      const mark = first?.nodeType === 3 && (list.tagName === "OL" ? new RegExp(`^\\s*(?:\\(${start + i}\\)|${start + i}[.)])(?:\\s+|$)`) : first.parentElement!.matches(".label") ? /^\s*(?:[●•○◦▪■‣]\s*|o$)/ : /^\s*[●•○◦▪■‣]\s*/).exec(first.textContent!)?.[0];
+      return mark ? { first: first!, mark } : undefined;
+    });
+    // Marks that differ tell its items apart: a figure's key ("■ fed", "○ unfed").
+    if (marks.every(Boolean) && (list.tagName === "OL" || new Set(marks.map((m) => m!.mark.trim())).size === 1)) for (const m of marks) m!.first.textContent = m!.first.textContent!.slice(m!.mark.length);
+  }
+}
+
 /** A list in a data table's cell, which Markdown keeps on one line: its items with "; " between, not a run of dashes. */
 function cellLists(document: Document) {
   for (const list of document.querySelectorAll("td > ul")) {
@@ -503,7 +565,7 @@ function cellLists(document: Document) {
 /** A cross-reference to the same page (Sphinx's `<a class="reference internal" href="#…">`, "As discussed in A Word About
  *  Names and Objects"; an RFC's `xref`, "described in Section 9.3"; its headings, which are `selfRef` links): Defuddle
  *  takes an in-page link classed as a ref for a citation marker and drops it with its words. A real marker's text is a
- *  number or a mark. The ¶ after each paragraph of an RFC is only its own address. */
+ *  number or a mark, but in LaTeXML's papers, whose citations are apart ("by (4)"). The ¶ after each paragraph of an RFC is only its own address. */
 function crossRefs(document: Document) {
   // A heading of two self links, its number and its name: the reader keeps the first and drops the name.
   for (const h of Array.from(document.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
@@ -517,7 +579,7 @@ function crossRefs(document: Document) {
     if (a.matches(".ltx_refmacro_autoref") && /^\p{L}{2}/u.test(a.nextSibling?.textContent ?? "")) a.after(" ");
     const text = (a.textContent ?? "").trim();
     if (text === "¶") a.remove();
-    else if (/ref/i.test(a.className) && !/^[\[(]?\s*(\d+|[*†‡§a-z])\s*[\])]?$/i.test(text)) a.className = a.className.split(/\s+/).filter((c) => !/ref/i.test(c)).join(" ");
+    else if (/ref/i.test(a.className) && (a.matches('.ltx_ref:not([href*="bib"])') || !/^[\[(]?\s*(\d+|[*†‡§a-z])\s*[\])]?$/i.test(text))) a.className = a.className.split(/\s+/).filter((c) => !/ref/i.test(c)).join(" ");
   }
 }
 
@@ -762,7 +824,9 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
   const heading = parts.slice(1, -1).find((p) => h1.some((h) => same(h, p)) && !isSite(p));
   if (heading) return page.h2.map(flat).some((h) => same(h, parts[0]!)) ? parts[0]! : heading;
   const cut = t.match(new RegExp(`^(.+)\\s+${DASH}\\s+(.+)$`));
-  if (!cut) return t;
+  // A title that leaves out what the page is under ("Types", headed "Galaxy Types").
+  const longer = page.h1.length === 1 && h1[0]?.toLowerCase().endsWith(` ${t.toLowerCase()}`) ? h1[0]!.slice(0, -t.length).trim() : "";
+  if (!cut) return /^\p{L}[\p{L} ’'-]{1,30}$/u.test(longer) && !isSite(longer) ? h1[0]! : t;
   const [, first, last] = cut as unknown as [string, string, string];
   const headed = h1.some((h) => same(h, last));
   if (headed && page.h2.map(flat).some((h) => same(h, first))) return first;
@@ -772,6 +836,12 @@ function siteless(title: string, page: { title?: string; h1: string[]; mast: str
 }
 /** What sites put between a page's title and their own name. */
 const DASH = "(?:[-–—|·•»]|::|--)";
+
+/** The paper's name in the tag journals and archives write for search engines. */
+const citedTitle = (document: Document) => document.querySelector('meta[name="citation_title" i]')?.getAttribute("content")?.replace(/<\/?\w[^>]*>/g, "").replace(/\s+/g, " ").trim();
+
+const citedAuthors = (document: Document) =>
+  byline(Array.from(document.querySelectorAll('meta:is([name="citation_author" i], [property="citation_author"])'), (m) => authorList([m.getAttribute("content") ?? ""]) ?? "").filter(Boolean));
 
 /** What a page shows and says of itself that tells a title from its site: read before the reader changes the page. */
 function names(document: Document, url: string) {
@@ -979,6 +1049,12 @@ function notesHead(md: string): string {
   return `${md.slice(0, head.index)}${md.slice(head.index! + head[0].length, notes)}${head[0].trimEnd()}\n\n${md.slice(notes)}`;
 }
 
+/** An equation's number as the page sets it beside it, "(4)" or "[4]", for the end of its TeX. */
+const texTag = (number: string | null | undefined): string => {
+  const said = number?.trim().replace(/[\\{}$%&#_^~]/g, "");
+  return said ? ` \\tag${/^\(.*\)$/.test(said) ? `{${said.slice(1, -1)}}` : `*{${said}}`}` : "";
+};
+
 /** A LaTeXML paper's (arXiv's) equations: a table with a formula cut into cells where its lines line up, which the
  *  extractor wrote as a formula per cell. A group is one formula, its lines lined up. One with a word in angle brackets
  *  (`\texttt{<API>}`), alone or in a line, the extractor takes for HTML and writes as code: held here too (`holdMath`). */
@@ -1006,13 +1082,19 @@ function paperMath(doc: Document) {
   for (const table of Array.from(doc.querySelectorAll("table.ltx_eqn_table"))) {
     const out: Element[] = [];
     let lines: string[][] = [];
+    // Each line's number, by which the text names it ("by (4)").
+    let numbers: string[] = [];
     const flush = () => {
-      if (lines.length === 1) out.push(paragraphOf(held(lines[0]!.join(" ").trim(), true)));
+      const said = numbers.filter(Boolean);
+      if (lines.length === 1) out.push(paragraphOf(held(lines[0]!.join(" ").trim() + numbers[0], true)));
       else if (lines.length) {
-        const env = lines.some((l) => l.length > 1) ? "aligned" : "gathered";
-        out.push(paragraphOf(held(`\\begin{${env}}\n${lines.map((l) => l.join(" & ")).join(" \\\\\n")}\n\\end{${env}}`, true)));
+        // One number is the whole group's. Only `align*` and `gather*` take one for each line.
+        const each = new Set(said).size > 1;
+        const env = lines.some((l) => l.length > 1) ? (each ? "align*" : "aligned") : each ? "gather*" : "gathered";
+        out.push(paragraphOf(held(`\\begin{${env}}\n${lines.map((l, i) => l.join(" & ") + (each ? numbers[i] : "")).join(" \\\\\n")}\n\\end{${env}}${each ? "" : (said[0] ?? "")}`, true)));
       }
       lines = [];
+      numbers = [];
     };
     for (const row of Array.from(table.querySelectorAll("tr"))) {
       // An empty cell of the formula's own holds its line under the others (`& = b`); the rest only centre and number it.
@@ -1032,6 +1114,7 @@ function paperMath(doc: Document) {
       };
       const [first, ...rest] = cells.map(said);
       // An eqnarray's sign has a column of its own.
+      numbers.push(texTag(row.querySelector(".ltx_tag_equation")?.textContent));
       lines.push(table.classList.contains("ltx_eqn_eqnarray") && rest.length > 1 ? [first!, rest.join(" ")] : [first!, ...rest]);
     }
     flush();
@@ -1308,14 +1391,44 @@ function onlyDefinitions(text: string): boolean {
   for (let was = ""; was !== t; ) t = (was = t).replace(/\{[^{}]*\}/g, "");
   return /^(?:[\s$()]|\\[()[\]]|\\(?:(?:re)?newcommand|DeclareMathOperator)\*?(?:\\\w+)?|\[\d\]|\\definecolor)+$/.test(t);
 }
+/** An equation of TeX with the numbers MathJax sets on it: one, or one for each line of an `align` or `gather`, unless the
+ *  line gives its own (`\tag`) or wants none; `labels` gets the number each `\label` stands for. */
+function numberedTex(tex: string, next: () => string, labels: Map<string, string>): string {
+  const number = (line: string) => {
+    const own = /\\tag\*?\s*\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(line)?.[1];
+    const n = own ?? (/\\(?:nonumber|notag)(?![a-zA-Z])/.test(line) ? undefined : next());
+    const bare = line.replace(/\\label\{([^{}]*)\}/g, (_, name: string) => (n && labels.set(name, n), "")).replace(/\\(?:nonumber|notag)(?![a-zA-Z])/g, "").trim();
+    return n && own === undefined ? `${bare} \\tag{${n}}` : bare;
+  };
+  const [, before, env, star, body, after] = tex.match(/^([^]*?)\\begin\{(align|gather|equation)(\*?)\}([^]*)\\end\{\2\3\}([^]*)$/) ?? [];
+  if (!env) return number(tex);
+  if (star) return tex;
+  // A line ends at a `\\` that no inner environment or brace holds. `\begin{` counts two, its name's `}` takes one off.
+  let depth = 0;
+  const lines = [""];
+  for (const part of body!.split(/(\\begin\{|\\end\{|\\\\(?:\[[^\]]*\])?|\\?[{}])/)) {
+    depth += part === "\\begin{" ? 2 : part === "{" ? 1 : part === "}" ? -1 : 0;
+    if (/^\\\\/.test(part) && !depth && /^(?:align|gather)$/.test(env)) lines.push(part, "");
+    else lines[lines.length - 1] += part;
+  }
+  return `${before}\\begin{${env}*}${lines.map((l, i) => (i % 2 || !l.trim() ? l : number(l))).join("")}\\end{${env}*}${after}`;
+}
+
 function texMarks(doc: Document, html: string) {
   // MathJax reads it so from version 3 on, or when told to; KaTeX and MathJax 2 leave the mark on the page.
   const escapes = /processEscapes\s*:\s*true/.test(html) || (/mathjax@[34]|mathjax\/[34]\./i.test(html) && !/processEscapes\s*:\s*false/.test(html));
   // Where a price is written `\$5`, every pair of dollars is a formula, a space inside it or not ("$x $is").
   const pairs = escapes && /inlineMath\b[^;]{0,60}?\[\s*['"]\$['"]\s*,\s*['"]\$['"]/.test(html);
-  const nodes: Text[] = [];
+  // Which equations MathJax numbers: every one shown on its own, or an `equation`, `align` or `gather`. LibreTexts opens each number with its page's ("6.2.1").
+  const tags = /\b(?:tags|autoNumber)["']?\s*:\s*["'](all|ams)["']/i.exec(html)?.[1]?.toLowerCase();
+  const front = /\bfront \+ n\b/.test(html) ? (/^\s*([\d.]+):/.exec(doc.title)?.[1]?.replace(/\b0+(?=\d)/g, "").concat(".") ?? "") : "";
+  const labels = new Map<string, string>();
+  let count = 0;
+  const numbered = (tex: string) => (tags === "all" || (tags && /^\\begin\{(?:equation|align|gather)\}/.test(tex)) ? numberedTex(tex, () => `${front}${++count}`, labels) : tex);
+  let marks = /\$|\\[([]|\\begin\{|\[mathjax/;
+  let nodes: Text[] = [];
   const walk = (n: Node) => {
-    if (n.nodeType === 3) return void (/\$|\\[([]|\\begin\{|\[mathjax/.test(n.textContent ?? "") && nodes.push(n as Text));
+    if (n.nodeType === 3) return void (marks.test(n.textContent ?? "") && nodes.push(n as Text));
     if (n.nodeType !== 1 || (n as Element).matches("pre, code, kbd, samp, tt, script, style, textarea, title, math, svg, .math, .katex, .MathJax, mjx-container, [data-latex]")) return;
     for (const c of [...n.childNodes]) walk(c);
   };
@@ -1338,12 +1451,20 @@ function texMarks(doc: Document, html: string) {
     let at = 0;
     for (const m of found) {
       const own = m[1] ?? m[3] ?? m[4] ?? m[5];
-      const tex = own?.trim() ?? oneLine(m.slice(6).find((g) => g !== undefined)!);
+      const tex = (own && numbered(own.trim())) ?? oneLine(m.slice(6).find((g) => g !== undefined)!);
       node.before(plain(text.slice(at, m.index)), mathSpan(doc, tex, own !== undefined));
       at = m.index + m[0].length;
     }
     node.replaceWith(plain(text.slice(at)));
   }
+  // The text names an equation by its label, which can stand further on.
+  for (const [name, n] of labels) labels.set(name, n.replace(/\\PageIndex\{([^{}]*)\}/g, `${front}$1`));
+  const named = (t: string) => t.replace(/\\(eq)?ref\{([^{}]*)\}/g, (all, eq: string | undefined, name: string) => (!labels.has(name) ? all : eq ? `(${labels.get(name)})` : labels.get(name)!)).replace(/\\PageIndex(?=\{)/g, front ? `${front}$&` : "$&");
+  for (const m of doc.body.querySelectorAll("[data-latex]")) m.setAttribute("data-latex", named(m.getAttribute("data-latex")!));
+  if (!labels.size) return;
+  [marks, nodes] = [/\\(?:eq)?ref\{/, []];
+  walk(doc.body);
+  for (const node of nodes) node.textContent = named(node.textContent!);
 }
 
 /** Formulas in a line of text held as a private-use mark while the extractor reads: it sets a space between a formula
@@ -1715,26 +1836,38 @@ function pubMedCentral(doc: Document) {
   // A figure's or a table's number is a heading over it, which the reader drops: it opens the caption.
   for (const n of doc.querySelectorAll(".obj_head")) {
     const caption = n.parentElement!.querySelector(":scope > figcaption, :scope > .caption");
-    (caption?.querySelector("p") ?? caption)?.prepend(n.textContent!.trim(), " ");
+    // A table's with no caption under it is a line: the reader takes the italics off a heading.
+    const line = caption ? (caption.querySelector("p") ?? caption) : n.closest(".tw") && doc.createElement("p");
+    line?.prepend(...n.childNodes, " ");
     if (caption) n.remove();
+    else if (line) n.replaceWith(line);
   }
 }
+
+/** Where a paper is, and what the page that leads there calls it. */
+export type Paper = { full?: string; pdf?: string; title?: string; author?: string; published?: string };
 
 const BOOKSHELF_TEXT = '.body-content[itemprop="text"]';
 const JOURNAL_TEXT = ".highwire-markup .fulltext-view, .highwire-markup .abstract-view";
 
 /** Where the whole paper is, on a HighWire journal's page of its abstract (the page a DOI opens; bioRxiv, medRxiv): its
- *  page and its PDF; or the PDF a course's page shows. None on any other page. */
-export function abstractOf(html: string, url: string): { full?: string; pdf?: string } | undefined {
-  if (!/\babstract-view\b|\bpdf-viewer\b/.test(html)) return undefined;
-  const { document } = parseHTML(html);
+ *  page and its PDF; or the PDF a course's page or a preprint's (EcoEvoRxiv, EarthArXiv) shows, a preprint's under the name the
+ *  page gives it. None on any other page. */
+export function abstractOf(html: string, url: string): Paper | undefined {
+  if (!/\babstract-view\b|\bpdf-viewer\b|citation_pdf_url/.test(html)) return undefined;
+  const document = parseHTML(html).document as unknown as Document;
+  const at = (name: string) => webAddress(document.querySelector(`meta[name="citation_${name}_url"]`)?.getAttribute("content"), url);
   // MIT OpenCourseWare's page of a lecture's slides: a line about them, and the PDF set in the page.
   const slides = document.querySelector(".resource-page-container .pdf-viewer") && document.querySelector('a.download-file[href$=".pdf"]');
   if (slides) return { pdf: webAddress(slides.getAttribute("href"), url) };
-  if (!document.querySelector(".article.abstract-view") || document.querySelector(".article.fulltext-view")) return undefined;
-  const at = (name: string) => webAddress(document.querySelector(`meta[name="citation_${name}_url"]`)?.getAttribute("content"), url);
+  if (document.querySelector(".article.fulltext-view")) return undefined;
   const [full, pdf] = [at("full_html"), at("pdf")];
-  return full || pdf ? { full, pdf } : undefined;
+  if (document.querySelector(".article.abstract-view")) return full || pdf ? { full, pdf } : undefined;
+  // The PDF itself in a frame, or named to the viewer in it ("?file=…").
+  const framed = Array.from(document.querySelectorAll("iframe[src]")).map((f) => webAddress(f.getAttribute("src"), url)).some((src) => src && [src, ...new URL(src).searchParams.values()].some((a) => webAddress(a, url)?.replace(/#.*/, "") === pdf?.replace(/#.*/, "")));
+  // A page with the paper's own text beside its PDF is the paper.
+  if (pdf && framed && (proseOf(document)?.length ?? 0) < 10_000) return { pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
+  return undefined;
 }
 
 /** A paper on HighWire (bioRxiv, medRxiv and many journals), whose text is one block among the site's panels.
@@ -1814,11 +1947,11 @@ function highWire(doc: Document, url: string): { author?: string } | undefined {
  *  `H<sub>2</sub>O` "H2O". Digits and signs take their raised or lowered letters, as a PDF's powers do (D121); an
  *  ordinal's letters (1<sup>st</sup>) and a line of small print (`<sub>1. This code was…</sub>`) are plain text.
  *  A note's mark (a link, or the target of one) is left to the footnote readers. */
-function raisedText(doc: Document) {
+export function raisedText(doc: Document, marks = [...doc.querySelectorAll("sup, sub")]) {
   const french = /^fr\b/i.test(doc.documentElement.getAttribute("lang") ?? "");
   // A note's mark or target is one a link on the page leads to: Wikipedia gives every element an id.
   const led = new Set([...doc.querySelectorAll('a[href*="#"]')].map((a) => a.getAttribute("href")!.replace(/^[^#]*#/, "")));
-  for (const el of [...doc.querySelectorAll("sup, sub")]) {
+  for (const el of marks) {
     // Gwern marks how long ago a year was, in small letters after it ("2008<sub>18ya</sub>"): it read as "200818ya".
     if (/^\d+ya$/.test(el.textContent ?? "") && el.querySelector('[title$=" ago."]')) {
       el.remove();
@@ -1851,7 +1984,7 @@ function raisedText(doc: Document) {
     const prev = el.previousSibling;
     let last: Node | null = prev;
     while (last?.lastChild) last = last.lastChild;
-    const named = kind === "sub" && !lowered && /^\p{L}[\p{L}\d]+$/u.test(t) && (index ? before.at(-1)! : prev && /^(?:em|i)$/i.test(prev.nodeName) ? /^\p{L}{2,4}$/u.exec(before)?.[0] : undefined);
+    const named = kind === "sub" && !lowered && /^\p{L}[\p{L}\d]*$/u.test(t) && (index ? before.at(-1)! : prev && /^(?:em|i)$/i.test(prev.nodeName) ? /^\p{L}{2,4}$/u.exec(before)?.[0] : undefined);
     // Its bold or italics would go from all they hold, and a heading or a link is its words.
     const held = el.closest("em, i, strong, b, a, h1, h2, h3, h4, h5, h6, title");
     if (named && last?.nodeType === 3 && last.textContent!.endsWith(named) && (last === prev || !last.parentElement!.closest("a")) && (!held || (/^(?:em|i)$/i.test(held.tagName) && held.textContent!.trim() === named + t))) {
@@ -1960,11 +2093,42 @@ function embeddedTweets(doc: Document) {
   }
 }
 
+/** A post Substack shows as a card in another ("Here are the previous parts:"), which the reader dropped whole: its title, linked. */
+function embeddedPosts(doc: Document) {
+  for (const card of doc.querySelectorAll('[data-component-name="DigestPostEmbed"]')) {
+    const link = card.querySelector("a[href]:has(h1, h2, h3, h4)");
+    if (!link) continue;
+    const p = doc.createElement("p");
+    p.append(Object.assign(doc.createElement("a"), { href: link.getAttribute("href")!, textContent: link.textContent!.trim() }));
+    card.replaceWith(p);
+  }
+}
+
+/** A magazine's pull quote, a sentence of the text set large between two others: it goes where its article says it too, word for word. */
+function pullQuotes(doc: Document) {
+  const words = (e: Element) => e.textContent!.replace(/[‘’“”"']/g, "").replace(/\s+/g, " ").trim().replace(/[.,;:…]+$/, "").toLowerCase();
+  const own = (e: Element) => e.closest("article, main");
+  const hides = (e: Element) => e.matches('[hidden], [aria-hidden="true"]') || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(e.getAttribute("style") ?? "");
+  const hidden = (p: Element) => {
+    for (let e: Element | null = p; e; e = e.parentElement) if (hides(e)) return true;
+    return [...p.querySelectorAll("*")].some(hides);
+  };
+  for (const quote of doc.querySelectorAll('[class*="pullquote" i], [class*="pull-quote" i]')) {
+    const said = words(quote);
+    // A few words, or a number, stand in many a paragraph that doesn't say this one.
+    if ((said.match(/[\p{L}\p{N}]+/gu) ?? []).length < 5 || quote.querySelector("img, picture, svg, video, audio, iframe, table")) continue;
+    const again = Array.from(doc.querySelectorAll("p")).some((p) => own(p) === own(quote) && !quote.contains(p) && !p.contains(quote) &&
+      !p.closest("header, footer, aside, nav, template") &&
+      words(p).split(said).some((_, i, parts) => i > 0 && !/[\p{L}\p{N}−+±-]$/u.test(parts[i - 1]!) && !/^[\p{L}\p{N}%]/u.test(parts[i]!)) && !hidden(p));
+    if (again) quote.remove();
+  }
+}
+
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MON = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
 const DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
 const SHOWN: [RegExp, (m: RegExpMatchArray) => [string, string, string?]][] = [
-  [/\b(\d{4})-(\d{2})-(\d{2})\b/, (m) => [m[1]!, m[2]!, m[3]]],
+  [/\b(\d{4})-(\d{2})-(\d{2})(?:\b|T)/, (m) => [m[1]!, m[2]!, m[3]]],
   // As a journal's tag writes it, "2026/02/15".
   [/^\s*(\d{4})\/(\d{1,2})\/(\d{1,2})\s*$/, (m) => [m[1]!, m[2]!, m[3]]],
   [new RegExp(`\\b${DAY}\\s+${MON},?\\s+(\\d{4})\\b`, "i"), (m) => [m[3]!, m[2]!, m[1]]],
@@ -1982,7 +2146,7 @@ const SHOWN: [RegExp, (m: RegExpMatchArray) => [string, string, string?]][] = [
  *  a date the text talks about never becomes the page's. A month and year is kept as just that ("2023-07"). */
 export function shownDate(document: Document): string | undefined {
   // The scholarly and Dublin Core tags (gwern.net, journals) say it where the extractor doesn't look.
-  for (const name of ["citation_publication_date", "citation_date", "dc.date.issued", "dcterms.issued", "dc.date"]) {
+  for (const name of ["citation_publication_date", "citation_date", "citation_online_date", "dc.date.issued", "dcterms.issued", "dc.date"]) {
     const v = document.querySelector(`meta[name="${name}" i]`)?.getAttribute("content");
     const iso = v && dateIn(v);
     if (iso) return iso;
@@ -2255,13 +2419,22 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     ? undefined
     : cleanAuthor(authorList(Array.from(document.querySelectorAll('meta[name="dc.creator" i], meta[name="dcterms.creator" i]'), (m) => m.getAttribute("content") ?? "")));
   // A journal article's authors, each in a tag of its own: twelve names in a row were too long to be a byline, and went.
-  const cited = byline(Array.from(document.querySelectorAll('meta:is([name="citation_author" i], [property="citation_author"])'), (m) => authorList([m.getAttribute("content") ?? ""]) ?? "").filter(Boolean));
+  const cited = citedAuthors(document as unknown as Document);
+  const titled = citedTitle(document as unknown as Document);
+  // Who wrote a LibreTexts page, over its text: its data names only the site.
+  const shownAuthor = cleanAuthor(document.querySelector(".mt-author-container .mt-author-information")?.textContent ?? undefined);
   // A title with a line break written into it as "&#10;" is its first line; the rest is the title page's subtitle.
   for (const m of document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"], meta[name="dc.title" i]')) m.setAttribute("content", (m.getAttribute("content") ?? "").replace(/(\S)\s*&#(?:10|13|x0?[ad]);[\s\S]*$/i, "$1"));
   try {
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
-    // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell.
-    for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    // boxes, list of its other charts and logo; "Show code cell content" on a Jupyter Book's folded cell; LibreTexts' number for the page ("Page ID 4520").
+    for (const e of document.querySelectorAll('summary[aria-label="Toggle hidden content"], .pg-boilerplate, #pageNumberHolder, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    // A pop-up the page keeps hidden until a click: the extractor took MIT OpenCourseWare's notice for a short page's hidden text.
+    for (const e of document.querySelectorAll('[role="dialog"][aria-hidden="true"]')) e.remove();
+    // An older Project Gutenberg page's marks around the book.
+    for (const e of document.querySelectorAll("div, p, pre")) if (/^\s*\*\*\* ?(?:START|END) OF TH(?:E|IS) PROJECT GUTENBERG EBOOK[^*]*\*\*\*\s*$/.test(e.textContent ?? "")) e.remove();
+    // A figure whose class says only how its picture fills it ("hds-cover-wrapper"): the extractor took it for a page's cover.
+    for (const e of document.querySelectorAll('figure[class*="cover-"]')) e.removeAttribute("class");
     // An empty ad slot's label, and a Drupal page's side box of nothing but a heading and links to other pages ("Other Articles").
     for (const e of document.querySelectorAll("div, p")) if (!e.children.length && /^\s*advertisements?\s*$/i.test(e.textContent ?? "")) e.remove();
     for (const e of document.querySelectorAll(".block-layout-builder")) {
@@ -2284,12 +2457,16 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // extractor takes it for the end of the article.
     for (const x of document.querySelectorAll('[aria-busy="true"] [role="status"]')) x.remove();
     for (const x of document.querySelectorAll("div, p, span")) if (!x.children.length && /^\s*loading(?:\.{3}|…)\s*$/i.test(x.textContent ?? "")) x.remove();
+    embeddedPosts(document as unknown as Document);
+    pullQuotes(document as unknown as Document); // while a video in one is still a video
     videoLinks(document as unknown as Document, url);
     videoCards(document as unknown as Document);
     embeddedTweets(document as unknown as Document);
     markCards(document as unknown as Document);
     // arXiv's papers: the abstract is headed as deep as HTML goes, over sections at the second level.
     for (const h of document.querySelectorAll("h6.ltx_title_abstract")) h.replaceWith(Object.assign(document.createElement("h2"), { textContent: h.textContent }));
+    // Their italics (every species' name) are a class. A theorem set in them whole keeps the term it defines apart.
+    for (const e of document.querySelectorAll("span.ltx_font_italic:not(:has(em))")) if (e.textContent?.trim()) e.replaceWith(Object.assign(document.createElement("em"), { innerHTML: e.innerHTML }));
     // A link to no address (`mailto:` with nothing after it) is its words.
     for (const a of document.querySelectorAll("a[href]")) if (/^(?:mailto|tel):$/i.test(a.getAttribute("href")!.trim())) a.replaceWith(...a.childNodes);
     // Bold inside bold is one bold: its marks doubled read "****Writing helps you think****".
@@ -2313,14 +2490,16 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     sphinxNotes(document as unknown as Document);
     const journal = highWire(document as unknown as Document, url);
     plos(document as unknown as Document);
+    frontiers(document as unknown as Document);
+    const own = ownLinks(document as unknown as Document, url);
     numberedReferences(document as unknown as Document);
     footnoteLists(document as unknown as Document);
-    const own = ownLinks(document as unknown as Document, url);
     // Substack's subtitle, a must, that its writer left as "..." read as a heading.
     for (const h of document.querySelectorAll("h3.subtitle")) if (!/[\p{L}\p{N}]/u.test(h.textContent ?? "")) h.remove();
     hiddenLabels(document as unknown as Document);
     furtherReading(document as unknown as Document);
     letteredLists(document as unknown as Document);
+    ownMarks(document as unknown as Document);
     cellLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
     methodNames(document as unknown as Document);
@@ -2420,11 +2599,15 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // A page that holds its article may send others beside it (ai-2027.com's supplements).
     const data = sentArticle(html, url);
     const sent = data && plainLength(data) > plainLength(r.content) * 2 ? data : undefined;
-    const title = siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named) || url;
+    // A journal's own tag names the paper where the page's title is the site's (USGS's reports). An older Project Gutenberg page
+    // names its book and author in one line.
+    const ebook = /^The Project Gutenberg eBook of (.+?),? by (.+)$/i.exec(r.title);
+    const found = ebook?.[1] || siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named);
+    const title = (titled && ![[titled, found], [found, titled]].some(([a, b]) => a!.toLowerCase().includes(b!.toLowerCase())) ? titled : found || titled) || url;
     const full = sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math))))));
     const over = nameOverTitle(full, title);
     // A note that opens with code has it under its mark, set in as a note's own: the fence beside the mark closed on the next note.
-    const text = titleOnce(over?.rest ?? full, title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
+    const text = titleOnce((over?.rest ?? full).replace(/^#+ (?:table of )?contents\n+(?=#)/i, ""), title).replace(/^(\[\^[^\]\s]+\]:) (`{3,}[^`\n]*\n[\s\S]*?\n`{3,})$/gm, (_, mark: string, code: string) => `${mark}\n\n${code.replace(/^(?=.)/gm, "    ")}`);
     const drawn = drawnMath(boldHeads(text));
     const slugs = headingSlugs(drawn);
     const { body, ids } = lineLinks(placeLinks(drawn, (id) => {
@@ -2441,7 +2624,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
       const video = (sequence && sequence.video) || lecture;
-      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name, published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      return { ...(video ? { lessonVideo: video } : {}), title, author: paper ?? poster ?? teachers ?? shownAuthor ?? cleanAuthor(ebook?.[2]!.replace(/, and /g, ", ")) ?? catalogued ?? firstLineAuthors(markdown) ?? authorOf(cleanAuthor(r.author)) ?? cleanAuthor(linked) ?? over?.name, published: front.published ?? edited ?? cleanDate(r.published) ?? shown ?? dateIn(CITE_AS.exec(markdown)?.[1]!.match(/\((?:last )?updated:? ([^)]+)\)/i)?.[1] ?? ""), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
     }
   } catch {
     // fall through to Readability

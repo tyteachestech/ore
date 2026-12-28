@@ -6,7 +6,7 @@ import { keepPartRecall, noteParts, type PartRecall } from "../parts.ts";
 import { loadSkills } from "../skills.ts";
 import { runAgent } from "./adapter.ts";
 import { retrieve, type Passage } from "./ask.ts";
-import { listItems } from "../items.ts";
+import { findItem, listItems } from "../items.ts";
 import { isQuestionOnly } from "../annotations.ts";
 
 export const PartRecallOutput = z.strictObject({
@@ -82,5 +82,15 @@ export function missedPassages(lib: Library, skill: string, line: string, max = 
   const ids = listItems(lib).filter((i) => i.meta.skills.includes(skill) && !i.meta.archived_at && !isQuestionOnly(i)).map((i) => i.meta.id);
   if (!ids.length) return [];
   // His notes and highlights on those sources come back too, uncapped: ask for every match, then keep the sources' own text.
-  return retrieve(lib, line, Infinity, ids).filter((p) => !p.from).slice(0, max);
+  return retrieve(lib, line, Infinity, ids).filter((p) => !p.from).slice(0, max).map((p) => ({ ...p, heading: chapterTitle(findItem(lib, p.item).body, p) ?? p.heading }));
+}
+
+const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\b\\.?";
+const DATED = new RegExp(`\\b(?:${MONTH}\\s+\\d{1,2}|\\d{1,2}\\s+${MONTH}),?\\s+\\d{4}[.\\s]*$`);
+/** The title over a passage's own heading, when that heading is only the date line right under it. */
+function chapterTitle(body: string, p: Passage): string | undefined {
+  const [over, own] = [...body.slice(0, p.start).matchAll(/^(#{1,6})[ \t]+(.+)$/gm)].slice(-2);
+  if (!over || !own || over[1]!.length >= own[1]!.length || !DATED.test(own[2]!) || body.slice(over.index + over[0].length, own.index).trim()) return undefined;
+  const title = over[2]!.replace(/\\/g, "").trim();
+  return title === p.title ? undefined : title;
 }

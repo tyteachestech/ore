@@ -169,6 +169,12 @@ export function plainText(raw: string, prose: (words: string) => string = (w) =>
   const told = stories[0] === "I" && stories[1] === "II" && stories[2] === "III";
   // The page's width: its longest lines.
   const WIDTH = Math.max(...all.map((l) => l.length), 0);
+  // Lines an editor filled to one width are a paragraph, and most are near it. Else the writer ended each by hand
+  // (notes), and one whose next word still fit stays a line of its own.
+  const ended = blocks.flatMap((b) => b.split("\n").slice(0, -1)).map((l) => l.length).sort((x, y) => x - y);
+  const full = ended[Math.floor(ended.length * 0.9)] ?? 0;
+  const byHand = !setIn && (full < 45 || ended[ended.length >> 1]! < full * 0.8);
+  const kept = (b: string) => b.replace(/^(.*)\n(?=\s*(?![-*+>|]|\d+[.)] )(\S+))/gm, (all, line: string, next: string) => (line.length + next.length < full ? `${line}  \n` : all));
   const head = standardHead(blocks[0], blocks[1]);
   let titled = head.title;
   const out = blocks.map((b) => {
@@ -199,7 +205,7 @@ export function plainText(raw: string, prose: (words: string) => string = (w) =>
       const cut = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)![0].length));
       return "```\n" + lines.map((l) => l.slice(cut)).join("\n") + "\n```";
     }
-    return prose(setIn ? lines.map((l) => l.trimStart()).join("\n") : b);
+    return prose(setIn ? lines.map((l) => l.trimStart()).join("\n") : byHand ? kept(b) : b);
   });
   // Lines of one grammar or example stand in one block, as they did.
   const joined = out.join("\n\n").replace(/\n```\n\n```\n/g, "\n\n");

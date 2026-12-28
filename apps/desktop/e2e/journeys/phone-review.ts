@@ -701,7 +701,7 @@ journey("phone: Sections opens low with the text above it, pulls up to the top o
     await tap(page, page.locator(".read-sections"));
     const sheet = page.locator(".sections-sheet");
     await sheet.waitFor();
-    await Bun.sleep(300);
+    await atRest(sheet);
     const box = async () => (await sheet.boundingBox())!;
     const low = await box();
     // Low: at least half the screen's text still shows above it.
@@ -710,7 +710,7 @@ journey("phone: Sections opens low with the text above it, pulls up to the top o
     const mid = low.y + low.height / 2;
     await swipe(page, [195, mid], [195, mid - 200]);
     await until("the sheet is pulled up under the status bar", async () => { const b = await box(); return b.y < 120 && b.y >= 40; });
-    await Bun.sleep(300);
+    await atRest(sheet);
     if (Math.abs((await box()).y + (await box()).height - 844) > 1) throw new Error("the pulled-up sheet left the foot of the screen");
     await sheet.locator(".pick-list").evaluate((l) => l.scrollTo(0, l.scrollHeight));
     const last = (await sheet.locator(".pick-row").last().boundingBox())!;
@@ -734,10 +734,10 @@ journey("phone: Sections opens low with the text above it, pulls up to the top o
   await page.keyboard.press("Enter");
   const sheet = page.locator(".sections-sheet");
   await sheet.waitFor();
-  await Bun.sleep(300);
+  await atRest(sheet);
   const was = (await sheet.boundingBox())!;
   await swipe(page, [195, was.y + was.height / 2], [195, was.y + was.height / 2 - 200]);
-  await Bun.sleep(300);
+  await atRest(sheet);
   if (Math.abs((await sheet.boundingBox())!.y - was.y) > 1) throw new Error("a short outline's sheet grew with nothing more to show");
   await page.keyboard.press("Escape");
   await sheet.waitFor({ state: "detached" });

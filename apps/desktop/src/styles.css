@@ -876,6 +876,8 @@ img.doc-thumb { cursor: zoom-in; }
 }
 .doc p, .doc ul, .doc ol, .doc blockquote, .doc pre, .doc table { margin: 0 0 1.05em; }
 .doc p, .doc li { text-wrap: pretty; }
+/* WebKit counts a formula among the words wrong there: lines broke with three quarters of them empty. */
+.doc :is(p, li):has(.katex, .math-end) { text-wrap: auto; }
 .doc h1, .doc h2, .doc h3, .doc h4 { color: var(--text); line-height: 1.3; margin: 1.6em 0 0.45em; font-weight: 650; }
 .doc > :first-child, .doc > .slab:first-child > :first-child { margin-top: 0.6em; }
 .doc > .slab:first-child { margin-top: 0; }
@@ -1004,7 +1006,7 @@ img.doc-thumb { cursor: zoom-in; }
 /* KaTeX lays 2px past a number's end (its Safari fix), so a formula that fits could slide, and faded over its number. */
 .katex .katex-tag .vlist-t2 { margin-right: 0; }
 /* A formula in a line of text: WebKit lets a line end after it whatever follows, so the punctuation that touches it is
-   held to it; its own breaks, at + and =, stay. */
+   held to it (a formula sent as a picture too); its own breaks, at + and =, stay. */
 .math-end { white-space: nowrap; }
 .math-end .katex-html { white-space: normal; }
 /* A long piece of one (a fraction, a root) that is wider than the column scrolls on its own, or the whole page slid
@@ -1016,8 +1018,10 @@ img.doc-thumb { cursor: zoom-in; }
    jumps from one gradient to another half way, where the fade was lost (F2594). */
 @supports (animation-timeline: scroll(self inline)) {
   :is(.doc, .ask-text, .review-q, .review-answer) .katex-display, :is(.cp-text, .qp-text) .katex, .math-fit, .code-block > code { animation: more-sides linear both; animation-timeline: scroll(self inline); }
-  /* So does a wide table's right edge, whose cut last column was missed; not its left, where the first column stays in view. */
-  .doc table { animation: more-on linear both; animation-timeline: scroll(self inline); }
+  /* So do a table's right edge and its foot, and a transcript's foot: cut clean there, each read as its end. Not a table's
+     left and top, where the first column and the header row stay in view. */
+  .doc table, .vc-transcript { animation: more-right linear both, more-below linear both; animation-timeline: scroll(self inline), scroll(self); mask-size: calc(100% + 32px) calc(100% + 32px); mask-composite: intersect; mask-position: var(--more-x) var(--more-y);
+    --more: linear-gradient(to right, #000 calc(100% - 32px), transparent), linear-gradient(#000 calc(100% - 32px), transparent); }
 }
 @keyframes more-sides {
   from, to { mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
@@ -1025,10 +1029,17 @@ img.doc-thumb { cursor: zoom-in; }
   10%, 90% { mask-size: calc(100% + 0px) 100%; mask-position: 0 0; }
   100% { mask-size: calc(100% + 32px) 100%; mask-position: 0 0; }
 }
-@keyframes more-on {
-  from, to { mask-image: linear-gradient(var(--more-to, to right), #000 calc(100% - 32px), transparent); mask-size: calc(100% + 32px) calc(100% + 32px); }
-  0%, 90% { mask-position: -32px -32px; }
-  100% { mask-position: 0 0; }
+@property --more-x { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --more-y { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes more-right {
+  from, to { mask-image: var(--more); }
+  0%, 90% { --more-x: -32px; }
+  100% { --more-x: 0px; }
+}
+@keyframes more-below {
+  from, to { mask-image: var(--more); }
+  0%, 90% { --more-y: -32px; }
+  100% { --more-y: 0px; }
 }
 
 /* Highlighted text is always full contrast: the intent layers sit above the video's spoken/unspoken dimming
@@ -1235,10 +1246,6 @@ body.resizing iframe { pointer-events: none; }
 .video-card.closed .player { display: none; }
 .vc-transcript { max-height: 38vh; overflow-y: auto; padding: 4px 16px 4px 80px; border-top: 1px solid var(--border); /* edge: divider */ overscroll-behavior: contain; }
 .vc-transcript > h2:first-child { display: none; }
-/* Its foot fades while there is more: cut between two lines, it read as the end of the talk. Run by its own scroll, as a wide formula's fade is. */
-@supports (animation-timeline: scroll(self)) {
-  .vc-transcript { --more-to: to bottom; animation: more-on linear both; animation-timeline: scroll(self); }
-}
 .vc-foot { position: relative; height: 0; display: flex; justify-content: center; }
 .vc-foot .back-current { position: absolute; bottom: 12px; }
 /* Only the transcript dims while the video plays: the page's text is his to read. */
@@ -2122,6 +2129,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .question-quote .note { display: block; color: var(--text); margin-top: 2px; }
 .question-quote .note.passage { color: var(--muted); }
 .question-quote .from { display: block; color: var(--faint); font-size: 12px; margin-top: 2px; }
+.question > .quiet { margin: 0 8px 6px; font-size: 13px; color: var(--muted); }
 .question.done .note { color: var(--faint); }
 .question-actions { display: flex; gap: 6px; margin: 0 0 6px; }
 .question-actions button, .found button, .answered-toggle { font-size: 12px; color: var(--muted); padding: 2px 8px; border-radius: 6px; }
@@ -4845,7 +4853,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
   .mac.solo .skill-rail .skill-rail-lists { flex: none; max-height: none !important; overflow: visible; min-height: 0; -webkit-mask-image: none !important; mask-image: none !important; }
   .mac.solo .skill-rail .skill-rail-lists[data-cut] { padding-bottom: 0; }
 }
-.mac .skill-rail .question-actions > button:not(:disabled):not(.more) { display: none; } /* the side column is too narrow for words over the question: its ⋯ and right-click hold them */
 .skill-head-phone { display: contents; }
 
 /* The iPhone's skill page, the note is the page (D438; Apple Notes and Books, iOS 26):

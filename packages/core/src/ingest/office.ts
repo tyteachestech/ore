@@ -4,7 +4,7 @@ import { parseHTML } from "linkedom";
 import { posix } from "node:path";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
-import { cleanTitle, fileAuthor } from "./check.ts";
+import { cleanTitle, fileAuthor, raised } from "./check.ts";
 import { td } from "./markdown.ts";
 import { officeChart } from "./office-charts.ts";
 import { markEquations } from "./omml.ts";
@@ -90,7 +90,9 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   const input = (typeof Buffer !== "undefined" ? { buffer: Buffer.from(converted) } : { arrayBuffer: converted.buffer.slice(converted.byteOffset, converted.byteOffset + converted.byteLength) }) as { buffer: Buffer };
   // Code paragraphs (Word's and Pandoc's "Source Code" style) keep their lines and indent, fenced (F177);
   // comments come along at the end instead of vanishing (F187).
-  const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup", "p[style-name='Title'] => p.title:fresh"];
+  const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup", "p[style-name='Title'] => p.title:fresh",
+    // Word's own styles for a list inside a list ("List Bullet 2"): mammoth ended the list around it, and step 4 was step 1.
+    ...[2, 3, 4, 5].flatMap((n) => [["Bullet", "ul"], ["Number", "ol"]].map(([name, list]) => `p[style-name='List ${name} ${n}'] => ${"ul|ol > li > ".repeat(n - 1)}${list} > li:fresh`))];
   const reading = mammoth.convertToHtml(input, { convertImage, styleMap });
   // A part that isn't XML fails inside mammoth as a rejection of its own promise library (bluebird),
   // handed to the unzipper's built-in promise a moment later. Where bluebird waits by microtask (a page's
@@ -122,6 +124,7 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
       if (!outer.children.length) outer.remove();
     }
   }
+  (await import("./web.ts")).raisedText(document as unknown as Document);
   // The line in Word's Title style names the source: over the text it needs no second place in it.
   const meta = coreProps(files);
   const named = document.querySelector("p.title");
@@ -148,7 +151,13 @@ function paragraphs(xml: string): { text: string; level: number }[] {
   const out: { text: string; level: number }[] = [];
   for (const m of xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>|<a:p\s[^>]*>([\s\S]*?)<\/a:p>/g)) {
     const p = m[0];
-    const text = [...p.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map((t) => xmlText(t[1]!)).join("").replace(/\s+/g, " ").trim();
+    const text = [...p.matchAll(/<a:(r|fld)\b[^>]*>([\s\S]*?)<\/a:\1>/g)].reduce((before, [, , run = ""]) => {
+      const t = xmlText(run.match(/<a:t>([\s\S]*?)<\/a:t>/)?.[1] ?? "");
+      const step = Number(run.match(/<a:rPr\b[^>]*\bbaseline="(-?\d+)/)?.[1] ?? 0);
+      // PowerPoint raises an ordinal's letters by itself ("21st"); a power with no raised letters says it is one ("10^N").
+      if (!step || !t.trim() || /^(?:st|nd|rd|th|TM|SM)$/i.test(t)) return before + t;
+      return before + (raised(step > 0 ? "sup" : "sub", t) ?? (/(?:^|[^\p{L}])\p{L}$|[\d)]$/u.test(before) ? `${step > 0 ? "^" : "_"}${t.length > 1 ? `(${t})` : t}` : t));
+    }, "").replace(/\s+/g, " ").trim();
     if (text) out.push({ text, level: Number(p.match(/<a:pPr[^>]*\blvl="(\d)"/)?.[1] ?? 0) });
   }
   return out;

@@ -49,6 +49,7 @@ const DOUBLE = "PDF: a report set double-spaced keeps its paragraphs whole";
 const BYLINE = "PDF: page 1's authors and its date of publication come in";
 const JOURNAL = "PDF: a journal article's paragraphs stand apart and run on over its columns";
 const PLOS = "a paper on PLOS keeps its reference list";
+const FRONTIERS = "a paper on Frontiers keeps its captions";
 const TEXTBOOK = "a textbook's section: its title once";
 const PMC = "a PubMed Central paper keeps its figures' and tables' numbers";
 const SOFT = "soft hyphens in web and EPUB code and destinations";
@@ -76,6 +77,7 @@ const GRID: Record<string, Row> = {
   "Page with split MathML matrices": { title: MATRIX, author: MATRIX, date: MATRIX, text: MATRIX, headings: MATRIX, images: na, code: na, tables: na, math: MATRIX, language: na, junk: WEB_JUNK },
   "Page with charts drawn by its scripts (Vega, Altair)": { title: VEGA, author: na, date: na, text: VEGA, headings: na, images: VEGA, code: na, tables: na, math: na, language: na, junk: VEGA },
   "Q&A page (Stack Overflow, any Stack Exchange site)": { title: "F2195", author: "F2195", date: "F2195", text: "F2195", headings: "F2195", images: na, code: "F2195", tables: na, math: "F2324", language: LANG, junk: "F2307" },
+  "Paper on Frontiers": { title: FRONTIERS, author: FRONTIERS, date: FRONTIERS, text: FRONTIERS, headings: FRONTIERS, images: FRONTIERS, code: na, tables: "gap: a table's number stands over it and its caption under it, as on the page; not in the saved example", math: "gap: not checked on a paper with formulas", language: na, junk: FRONTIERS },
   "Paper on PLOS": { title: PLOS, author: PLOS, date: PLOS, text: PLOS, headings: PLOS, images: PLOS, code: na, tables: "gap: a table there is a picture, as the page shows it", math: "gap: a formula there is a picture, as the page shows it", language: na, junk: WEB_JUNK },
   "Paper on PubMed Central": { title: "F2196", author: "F2196", date: PMC, text: "F2196", headings: "F2196", images: PMC, code: na, tables: PMC, math: "F2324", language: na, junk: WEB_JUNK },
   "Page with its own captions": { title: "web-kite-lines", author: na, date: na, text: "a page whose YouTube video can't be read there", headings: "web-kite-lines", images: na, code: na, tables: na, math: na, language: "a page whose YouTube video can't be read there", junk: "web-kite-lines" },

@@ -1151,7 +1151,7 @@ export const NOTED_TEXT = `# ${NOTED}
 
 The keeper trimmed the wick every evening before the boats came in.[^1] Nobody had asked her to; the harbour board had stopped paying for oil two winters before, and what burned was her own.[^2]
 
-[^1]: The harbour ledger of 1911 gives the hours: dusk until the last boat.
+[^1]: The harbour ledger of 1911 gives the hours: dusk until the last boat.[^2]
 
     $$
     t = \\sqrt{2h}

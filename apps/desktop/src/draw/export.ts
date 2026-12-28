@@ -39,7 +39,7 @@ async function inline(url: string): Promise<string> {
 
 let fonts: Promise<string> | null = null;
 const fontCss = () =>
-  (fonts ??= Promise.all([inline(geist), inline(geistMono)]).then(([a, b]) => `@font-face{font-family:Geist;src:url(${a})}@font-face{font-family:"Geist Mono";src:url(${b})}`));
+  (fonts ??= Promise.all([inline(geist), inline(geistMono)]).then(([a, b]) => `@font-face{font-family:Geist;src:url(${a});unicode-range:U+0-3C8,U+3CA-10FFFF}@font-face{font-family:"Geist Mono";src:url(${b})}`));
 
 /** Copies the scene as a 2× PNG on the page colour (an image in an SVG cannot reach the app's fonts, so they go inside it). */
 export async function copyPng(els: Els, files: Files): Promise<void> {

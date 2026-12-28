@@ -1525,6 +1525,7 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
   const maybe = q.matches.filter((m) => !credited.has(m.item));
 
   const research = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       setFound((await ore<Research>("research", q.id)).sources);
@@ -1554,8 +1555,7 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
     setAdding((a) => a.filter((u) => u !== url));
   };
 
-  // The same actions as the hover buttons, in the ⋯ and right-click menus; delete last (AGENTS.md).
-  // The row is one Tab stop and the ⋯ the next (Linear): the hover buttons are only for the pointer.
+  // In the ⋯ and right-click menus; delete last (AGENTS.md). The row is one Tab stop and the ⋯ the next (Linear).
   const actions: MenuAction[] = [
     ...(own ? [] : [{ id: "open", label: "Open passage", run: () => onQuestion(q) }]),
     ...(maybe.length && !done ? [{ id: "lead", label: `Open “${maybe[0]!.title}”`, run: () => onOpenSource(maybe[0]!.item) }] : []),
@@ -1611,17 +1611,6 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
         </Hint>
       )}
       <div className="question-actions">
-        {!done && (
-          <>
-            <button tabIndex={-1} onClick={() => setAnswering(!answering)} aria-expanded={answering}>
-              Answer
-            </button>
-            <button tabIndex={-1} onClick={() => void research()} disabled={busy}>
-              {busy ? <Working label="Finding sources…" /> : "Begin research"}
-            </button>
-          </>
-        )}
-        {done && <button tabIndex={-1} onClick={() => onStatus(q, "open")}>Reopen</button>}
         <MoreButton label="Question actions" actions={actions} />
       </div>
       {answering && (
@@ -1638,7 +1627,8 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
           }}
         />
       )}
-      {found && !found.length && <p className="quiet">No sources found for this question. Begin research again to try once more.</p>}
+      {busy && <p className="quiet"><Working label="Finding sources…" /></p>}
+      {!busy && found && !found.length && <p className="quiet">No sources found for this question. Begin research again to try once more.</p>}
       {found && found.length > 0 && (
         <ul className="found">
           {found.map((s) => (

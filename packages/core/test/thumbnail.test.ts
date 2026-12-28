@@ -32,6 +32,18 @@ describe("thumbnails (D77)", () => {
     expect(pageImage('<head><meta property="og:image" content="data:image/png;base64,AAAA"></head>', base)).toBeUndefined();
   });
 
+  test("a paper that names no picture has its first figure's, never the archive's logo", () => {
+    const icon = '<link rel="apple-touch-icon" href="/static/icon.png">';
+    const arxiv = (body: string) => `<html><head>${icon}</head><body><img src="/arxiv-logo.png"><article class="ltx_document">${body}</article></body></html>`;
+    const figure = '<figure class="ltx_table"><table></table></figure><figure class="ltx_figure"><img src="2612.00001v1/arch.svg"><img src="2612.00001v1/trend.png" class="ltx_graphics"></figure>';
+    for (const page of ["abs/2612.00001", "html/2612.00001v1", "pdf/2612.00001"]) expect(pageImage(arxiv(figure), `https://arxiv.org/${page}`)).toBe("https://arxiv.org/html/2612.00001v1/trend.png");
+    expect(pageImage(arxiv("<p>No figures.</p>"), "https://arxiv.org/abs/2612.00001")).toBeUndefined();
+    expect(pageImage(arxiv('<base href="/html/2612.00001v1/"><figure><img src="x1.png"></figure>'), "https://arxiv.org/html/2612.00001v1")).toBe("https://arxiv.org/html/2612.00001v1/x1.png");
+    expect(pageImage(arxiv('<figure><table></table></figure><footer><img src="/funder.png"></footer>'), "https://arxiv.org/html/2612.00001v1")).toBeUndefined();
+    const pmc = `<head><meta name="citation_title" content="Kites">${icon}</head><body><img src="/seal.png"><figure class="fig"><img class="graphic" src="https://cdn.ncbi.nlm.nih.gov/pmc/blobs/1/fig1.jpg"></figure></body>`;
+    expect(pageImage(pmc, "https://pmc.ncbi.nlm.nih.gov/articles/PMC1/")).toBe("https://cdn.ncbi.nlm.nih.gov/pmc/blobs/1/fig1.jpg");
+  });
+
   test("epubCover: cover-image property, else <meta name=cover>, else an image named cover", () => {
     const manifest = (item: string, meta = "") =>
       `<package><metadata><dc:title>B</dc:title>${meta}</metadata><manifest><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/>${item}</manifest><spine><itemref idref="c1"/></spine></package>`;

@@ -24,6 +24,7 @@ import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, I
 import { academyVideo, isCourseUrl, isPlaylistUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
+import type { Paper } from "./web.ts";
 import { languageTag, scriptLanguage, soundLanguage } from "./language.ts";
 import { arxivId } from "./links.ts";
 import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
@@ -481,13 +482,13 @@ function pastScan(html: string): string | undefined {
 
 /** The paper a page of its abstract leads to: its page, else its PDF (a new preprint has that first). Refused when neither
  *  is there for Ore, as with a journal's subscribers' papers: the abstract is never saved as the paper. */
-async function wholePaper(paper: { full?: string; pdf?: string }, opts: AddOptions, hops = 0): Promise<NewItem> {
+async function wholePaper(paper: Paper, opts: AddOptions, hops = 0): Promise<NewItem> {
   // A paper's own page that answers with the abstract again comes back here, one hop on.
   if (hops < 3) {
     const page = paper.full && (await fromUrl(paper.full, opts, 3).catch(() => null));
     if (page) return page;
     const pdf = paper.pdf && (await fromUrl(paper.pdf, opts, 3).catch(() => null));
-    if (pdf && pdf.type === "pdf") return pdf;
+    if (pdf && pdf.type === "pdf") return { ...pdf, title: paper.title || pdf.title, author: paper.author ?? pdf.author, published: paper.published ?? pdf.published };
   }
   throw new Error(`That page holds only part of the text, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and add that page.`);
 }
@@ -878,7 +879,9 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
   // The same file added again (dropped twice, or a copy) is the source already here.
   let same = !isUrl && sameFile(lib, ready);
   // Looked for again under the write lock: the same link or file added at once by another add (F572).
-  const made = same ? undefined : await createFiledItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
+  // Another link to a book or paper he has is the one he has: a site has several to the same file.
+  const already = () => (isUrl ? byLink(lib, input, true) ?? (wholeFile(ready) ? sameFile(lib, ready, true) : undefined) : sameFile(lib, ready));
+  const made = same ? undefined : await createFiledItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, already);
   if (made?.already && opts.preview) return made; // a Feed post opened twice at once is still only being read
   if (made?.already) same = made;
   const item: Item & Partial<Kept> = same ? await keep(lib, same, opts, ready) : made!;
@@ -951,12 +954,18 @@ export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   return why ? { refused: why } : { title: w.title, author: w.author, words: listedWords(w.markdown), type: "article" };
 }
 
+/** The bytes of a document that holds all of itself, with its ending. */
+function wholeFile({ source: src }: NewItem) {
+  return src && "data" in src && typeof src.data !== "string" && ["epub", "pdf", "docx", "xlsx", "pptx", "rtf"].includes(src.ext) ? { ext: src.ext, data: src.data } : undefined;
+}
+
 /** A reader upgrade can change the extracted text of the very same book. For self-contained
  *  documents also compare the original, checking size before reading any bytes. A saved page
- *  or Markdown file may depend on neighbouring files, so its bytes alone aren't its content. */
-function sameFile(lib: Library, draft: NewItem): Item | undefined {
-  const src = draft.source;
-  if (!src || !("data" in src) || typeof src.data === "string" || !["epub", "pdf", "docx", "xlsx", "pptx", "rtf"].includes(src.ext)) return sameText(lib, draft.body);
+ *  or Markdown file may depend on neighbouring files, so its bytes alone aren't its content. By another link (`linked`)
+ *  only the same bytes are the same file: a form's two versions can read alike. */
+function sameFile(lib: Library, draft: NewItem, linked = false): Item | undefined {
+  const src = wholeFile(draft);
+  if (!src) return sameText(lib, draft.body);
   const items = allItems(lib, { preview: true }).filter((i) => !i.meta.course);
   const hash = sha256(draft.body.replace(/\r\n?/g, "\n"));
   const bytes = src.data;
@@ -973,7 +982,7 @@ function sameFile(lib: Library, draft: NewItem): Item | undefined {
   // An old duplicate with today's extracted text may have been archived to keep the copy with progress.
   for (const archived of [false, true]) {
     const group = items.filter((i) => !!i.meta.archived_at === archived);
-    const match = group.find((i) => i.meta.text_sha256 === hash) ?? group.find(original);
+    const match = (linked ? undefined : group.find((i) => i.meta.text_sha256 === hash)) ?? group.find(original);
     if (match) return match;
   }
 }
@@ -1036,9 +1045,7 @@ export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}
   if (had) return addSource(lib, tab.url, opts);
   const host = new URL(tab.url).host;
   const draft = await tabDraft(tab, host);
-  const item = await createFiledItem(lib, { ...(await withImages(draft)), skills: opts.skills });
-  await makeThumbnail(item);
-  return item;
+  return saveSource(lib, tab.url, { skills: opts.skills }, true, await withImages(draft));
 }
 
 async function tabDraft(tab: Tab, host: string): Promise<NewItem> {

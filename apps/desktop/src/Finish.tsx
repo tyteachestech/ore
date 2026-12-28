@@ -32,7 +32,8 @@ type Props = NotesSync & {
   setReveal: (r: Reveal) => void;
   /** The passage the stepper is on: whether it is a key point already, and the one click that marks it. */
   keyPoint?: { on: boolean; toggle: () => void };
-  onCancel: () => void;
+  /** `saved`: what this finish wrote before he chose to keep reading. */
+  onCancel: (saved?: Partial<Doc>) => void;
   onDone: () => void;
   /** Finish has saved all it has (true), or a save after Done failed and it stays open with his work (false): the
    *  phone keeps Finish open for a relaunch only while something is left to save. */
@@ -363,7 +364,12 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       return;
     }
     dropDraft(doc.id);
-    onCancel();
+    onCancel({
+      prequestions: qs,
+      reached: partway ? reached : undefined,
+      leave_out: leave.trim() ? { text: leave.trim() } : undefined,
+      ...(recall.trim() && { recall: { at: new Date().toISOString(), text: recall.trim() } }),
+    });
   }
 
   /** "Just mark done": straight to the closing card; its Done drafts the cards. */
