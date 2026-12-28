@@ -248,7 +248,7 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
 /** One piece of his answer: one click edits it in place, Enter saves, Esc puts it back, and saving it
  *  empty removes it (with Undo), as a Notion block does. A blur keeps the field and what he typed; a
  *  failed save opens it again with his words. */
-function Piece({ text, from, kept, onSave, onEditing }: {
+export function Piece({ text, from, kept, onSave, onEditing }: {
   text: string;
   from?: string;
   /** A correction whose save failed as its box closed: it opens on it again. */

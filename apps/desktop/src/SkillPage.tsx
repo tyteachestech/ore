@@ -38,8 +38,9 @@ import { askDig, digLeft, DigPopup, digResult, useDigAsked } from "./Dig";
 import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } from "./PartRecall";
 import { DIG, noteParts, type NotePart } from "../../../packages/core/src/note-parts";
 import { store } from "./store";
+import { SkillDesk } from "./skill/SkillDesk";
 
-type Props = {
+export type Props = {
   skill: Skill;
   /** The Mac's page tabs beside Note (D437): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
   sources?: { status: string; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: ReactNode };
@@ -91,7 +92,12 @@ type Props = {
 /** A skill's page (D46). On the Mac the note is the page (D437): one tab row, Note beside the
  *  lists of sources, over a single scroll; his try, his questions (D47) and the note's outline sit in a quiet side
  *  column he can hide. The iPhone keeps its one column, the note behind its own row. */
-export function SkillPage({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, onReviewSkill, phone, sub, onSub }: Props) {
+export function SkillPage(p: Props) {
+  // The Mac's page is its own (skill/SkillDesk.tsx): the note as spreads, its drawings at the page's width.
+  return p.phone ? <PhoneSkillPage {...p} /> : <SkillDesk {...p} />;
+}
+
+function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, onReviewSkill, phone, sub, onSub }: Props) {
   const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -833,7 +839,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
  *  slow machine, so the place is set again each frame until the page is tall enough to hold it: given up after 30
  *  frames, a slow machine left the note at the top it had while the editor was still empty (F2181).
  *  His own scroll, key or click first ends it: his place wins. `restoring` is set meanwhile: those scrolls aren't his to save. */
-function holdScroll(el: HTMLElement, want: number, restoring: { current: boolean }, his: "wheel" | "touchstart"): () => void {
+export function holdScroll(el: HTMLElement, want: number, restoring: { current: boolean }, his: "wheel" | "touchstart"): () => void {
   const end = performance.now() + 3000;
   let raf = 0;
   const stop = () => {
@@ -854,7 +860,7 @@ function holdScroll(el: HTMLElement, want: number, restoring: { current: boolean
 }
 
 /** The skill's badge opens the icon picker in place, as a Notion page icon does; picks save at once. */
-function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillStats["strength"]; onChanged: () => void; notify: Notify }) {
+export function BadgePicker({ skill, k, onChanged, notify, size = 64 }: { size?: number; skill: Skill; k?: SkillStats["strength"]; onChanged: () => void; notify: Notify }) {
   const [open, setOpen] = useState(false);
   useTapCloses(open, () => setOpen(false));
   // What each was last set to here: two picks in a row, the second before the first's re-read, undo to the first.
@@ -879,7 +885,7 @@ function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillS
         <Popover.Trigger asChild>
           <button className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
             {/* The icon wears the level's ring (D370): its container says how far the level is. */}
-            <ProgressRing size={64} share={k ? levelRing(k).share : 0} ghost={k ? levelRing(k).ghost : 0} />
+            <ProgressRing size={size} share={k ? levelRing(k).share : 0} ghost={k ? levelRing(k).ghost : 0} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
           </button>
         </Popover.Trigger>
@@ -931,7 +937,7 @@ function Section({ title, icon: I, tone, menu, action, actions, children }: { ti
 /** `ore stats --skill`: the D23 numbers, strength and its growth line, read again when the library changes under the
  *  open page (an exercise retired in Review over it) and once a write to its `questions` saved (store.ts): a read
  *  crossed by one never lands. */
-function useStats(skill: string): SkillStats | null {
+export function useStats(skill: string): SkillStats | null {
   const [s, setS] = useState<SkillStats | null>(null);
   const [again, setAgain] = useState(0);
   const changes = useLibraryChanges();
@@ -958,7 +964,7 @@ function useStats(skill: string): SkillStats | null {
 /** A goal's longest (D102; core checks it on write). */
 const GOAL_MAX = 140;
 
-function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill: Skill; lastTry: string | null; onTry: () => void; onChanged: () => void; notify: Notify; tools: ReactNode; /** Ten minutes, beside Dig (D442). */ ten?: ReactNode }) {
+export function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill: Skill; lastTry: string | null; /** Dig, beside the goal; without it the goal is only its words. */ onTry?: () => void; onChanged: () => void; notify: Notify; tools: ReactNode; /** Ten minutes, beside Dig (D442). */ ten?: ReactNode }) {
   const [draft, setDraft] = useState<string | null>(null);
   const goalRef = useRef<HTMLElement>(null);
   useFocusBack(draft !== null, goalRef);
@@ -1030,7 +1036,7 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill:
         </span>
       </Hint>
       {goal && "\u00a0"}
-      {goal && (
+      {goal && onTry && (
         <Hint text={lastTry ? `Do it from memory · last dig ${shortDate(lastTry)}` : "Do it from memory; the mole checks it against your key points"}>
           <button className="pill-btn small" onClick={onTry}>
             {/* One he left half done says so: nothing else told him his words were waiting (real-use round 16). */}
@@ -1051,7 +1057,7 @@ function headH(page: HTMLElement): number {
 }
 
 /** The date of his latest dig at the goal, from the skill note's "Dig, <date>" headings ("Goal try" before D325). */
-function lastGoalTry(parts: ReturnType<typeof noteParts>): string | null {
+export function lastGoalTry(parts: ReturnType<typeof noteParts>): string | null {
   return parts.flatMap((p) => DIG.exec(p.heading)?.[1] ?? []).sort().at(-1) ?? null;
 }
 function shortDate(day: string): string {
@@ -1159,7 +1165,7 @@ function Strength({ s, color }: { s: SkillStats; color?: string }) {
 /** A heading's words as drawn: its Markdown marks and link targets off. */
 const plain = (t: string) => t.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\s+/g, " ").trim();
 
-function RecallMarks({ host, parts, onRecall }: { host: { current: HTMLElement | null }; parts: NotePart[]; onRecall: (i: number) => void }) {
+export function RecallMarks({ host, parts, onRecall, last }: { host: { current: HTMLElement | null }; parts: NotePart[]; onRecall: (i: number) => void; /** What came the last time, said after it. */ last?: (i: number) => string }) {
   const [at, setAt] = useState<{ i: number; top: number; left: number }[]>([]);
   useEffect(() => {
     // The iPhone's note column is the note itself (D438).
@@ -1205,7 +1211,7 @@ function RecallMarks({ host, parts, onRecall }: { host: { current: HTMLElement |
       {at.map(({ i, top, left }) => (
         <Hint key={i} text={`Write “${parts[i]!.heading}” from memory, then compare`}>
           <button className="part-recall-mark" data-part={i} style={{ top, left }} aria-label={`Recall ${parts[i]!.heading} from memory`} onMouseDown={(e) => e.stopPropagation()} onClick={() => onRecall(i)}>
-            Recall
+            Recall{last?.(i) && <small>{last(i)}</small>}
           </button>
         </Hint>
       ))}
@@ -1213,7 +1219,7 @@ function RecallMarks({ host, parts, onRecall }: { host: { current: HTMLElement |
   );
 }
 
-function Contents({ parts, part, onPick }: { parts: { depth: number; text: string }[]; part: number; onPick: (i: number) => void }) {
+export function Contents({ parts, part, onPick }: { parts: { depth: number; text: string }[]; part: number; onPick: (i: number) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -1301,7 +1307,7 @@ function readLine(i: Item): string {
 
 /** The skill's strength as one quiet line at the foot of the side column (D440): its gems and the level. It opens what
  *  they mean, in the words Review and Home use (D249), with a review of only this skill. */
-function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onReview?: () => void }) {
+export function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onReview?: () => void }) {
   const k = s.strength;
   const [open, setOpen] = useState(false);
   const p = levelProgress(k);
@@ -1669,7 +1675,7 @@ const recallDrafts = kept<string>("ore.skill-recall-drafts", 30 * 24 * 3600_000)
 /** D41: a closed-book recall across what he has read, saved as the skill note's first draft. A popup
  *  over the page, which is blurred out of reading range while he writes (D34.4); Close, Esc or a click
  *  outside goes back (D34.5), and a click outside never drops text he has written. */
-function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocked: boolean; append: (t: string, heading: string) => Promise<boolean>; onClose: () => void }) {
+export function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocked: boolean; append: (t: string, heading: string) => Promise<boolean>; onClose: () => void }) {
   const keys = useKeymap();
   const key = skill.id;
   // Esc or Close keeps what he wrote as a draft for this skill until it is saved (as the finish quiz does).
@@ -1741,9 +1747,9 @@ function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocke
 /** Where Ten minutes is (D442): one segment per step with its planned minutes, the one he is on lit.
  *  A segment takes him to that step, so any step can be skipped; Read is reached from the compare. Stop or Esc ends it. */
 /** Where a step sits in Ten minutes. The iPhone's strip is too narrow for its names and minutes: the step says its own. */
-const tenStep = (ten: Ten, s: TenStep) => `Step ${ten.steps.indexOf(s) + 1} of ${ten.steps.length}${PHONE ? `, ${s === "try" ? "" : "about "}${MINUTES[s]} min` : ""}`;
+export const tenStep = (ten: Ten, s: TenStep) => `Step ${ten.steps.indexOf(s) + 1} of ${ten.steps.length}${PHONE ? `, ${s === "try" ? "" : "about "}${MINUTES[s]} min` : ""}`;
 
-function TenStrip({ skill, ten, at, onStep, onStop }: { skill: Skill; ten: Ten; at: TenStep; onStep: (s: TenStep) => void; onStop: () => void }) {
+export function TenStrip({ skill, ten, at, onStep, onStop }: { skill: Skill; ten: Ten; at: TenStep; onStep: (s: TenStep) => void; onStop: () => void }) {
   const name: Record<TenStep, string> = { recall: "Recall a part", read: "Read what you missed", try: "Your try", recap: "Recap" };
   const here = ten.steps.indexOf(at);
   useEffect(() => {

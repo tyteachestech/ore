@@ -2098,7 +2098,12 @@ export function App() {
             );
           })()}
         </span>
-        {onSkillPage && mayAnswer.has(r.id) && (
+        {!PHONE && onSkillPage && mayAnswer.has(r.id) && (
+          <span className="row-q said" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
+            <AskIcon size={16} aria-hidden="true" /><span aria-hidden="true">{mayAnswer.get(r.id)![0]}</span>
+          </span>
+        )}
+        {PHONE && onSkillPage && mayAnswer.has(r.id) && (
           <Hint text={<span className="hint-q">{mayAnswer.get(r.id)!.map((t, i) => <span key={i}>{t}</span>)}</span>} side="top">
             <span className="row-q" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
               <AskIcon size={16} aria-hidden="true" />

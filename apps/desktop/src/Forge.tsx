@@ -256,7 +256,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
 export type Tries = ReturnType<typeof useTries>;
 
 /** Let the learner check missing plans in place, keeping the last successful list. */
-function TechniqueStatus({ tries }: { tries: Tries }) {
+export function TechniqueStatus({ tries }: { tries: Tries }) {
   const waiting = !tries.ts && !tries.error;
   const late = useLate(waiting, 300);
   if (tries.error) return (
@@ -514,7 +514,7 @@ export function Forge({ skill, tries, onSub }: { skill: Skill; tries: Tries; onS
  *  keeps his words (D342; Codex UX sweep 5). */
 const addDrafts = kept<{ plan: string; when: string }>("ore.try-add-drafts", 30 * 24 * 3600_000);
 
-function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string, when: string) => Promise<boolean>; onClose: () => void }) {
+export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string, when: string) => Promise<boolean>; onClose: () => void }) {
   const [plan, setPlanState] = useState(() => addDrafts.get(skill)?.plan ?? "");
   const [when, setWhenState] = useState(() => addDrafts.get(skill)?.when ?? "");
   const keep = (p: string, w: string) => (p.trim() || w.trim() ? addDrafts.set(skill, { plan: p, when: w }) : addDrafts.delete(skill));
@@ -562,7 +562,7 @@ const planDrafts = kept<{ from: string; to: string; pending?: string[] }>("ore.t
 // window's in-flight writes count when deciding whether Enter has work to do.
 const savingPlans = new Map<string, string[]>();
 
-function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
+export function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
   const [v, setV] = useState(() => planDrafts.get(draftKey)?.to ?? value);
   // A change from elsewhere (the phone, ⌘Z) wins. Our own save can arrive
   // while he is already typing the next draft of this line.
