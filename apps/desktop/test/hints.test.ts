@@ -71,6 +71,7 @@ const ICON_ONLY_OK: Record<string, string> = {
   "editor/KeyboardBar.tsx Move up": "the phone's keyboard bar while a block moves (PHONE): a touch screen has no hover",
   "editor/KeyboardBar.tsx Move down": "the phone's keyboard bar while a block moves (PHONE): a touch screen has no hover",
   "editor/KeyboardBar.tsx Done moving": "the phone's keyboard bar while a block moves (PHONE): a touch screen has no hover",
+  "SkillPage.tsx How strong ${skill.name} is: ${gemHint(k, p.line)}": "it has words: LevelPill draws “Level 2, 18 to go” inside it",
   "Video.tsx player.playing ? \"Pause\" : \"Play\"": "the video itself, clicked to play or pause as on YouTube; a hint would sit over the picture",
 };
 
