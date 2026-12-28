@@ -2129,6 +2129,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .question-quote .note { display: block; color: var(--text); margin-top: 2px; }
 .question-quote .note.passage { color: var(--muted); }
 .question-quote .from { display: block; color: var(--faint); font-size: 12px; margin-top: 2px; }
+.question > .quiet { margin: 0 8px 6px; font-size: 13px; color: var(--muted); }
 .question.done .note { color: var(--faint); }
 .question-actions { display: flex; gap: 6px; margin: 0 0 6px; }
 .question-actions button, .found button, .answered-toggle { font-size: 12px; color: var(--muted); padding: 2px 8px; border-radius: 6px; }
@@ -4851,7 +4852,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
   .mac.solo .skill-rail .skill-rail-lists { flex: none; max-height: none !important; overflow: visible; min-height: 0; -webkit-mask-image: none !important; mask-image: none !important; }
   .mac.solo .skill-rail .skill-rail-lists[data-cut] { padding-bottom: 0; }
 }
-.mac .skill-rail .question-actions > button:not(:disabled):not(.more) { display: none; } /* the side column is too narrow for words over the question: its ⋯ and right-click hold them */
 .skill-head-phone { display: contents; }
 
 /* The iPhone's skill page, the note is the page (D438; Apple Notes and Books, iOS 26):

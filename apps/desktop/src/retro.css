@@ -296,13 +296,13 @@
    first tell of machine-made design). A shape comes from its fill, its space or a lip; a line is drawn only
    where it does a job (D329's list, a field's focus).
    A button that does something is a soft fill that gives a little under the press, as the filled one does. */
-:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button) {
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle, .diagram-failed button) {
   border: 0; background: var(--key); color: var(--text); font-family: var(--label); box-shadow: none;
 }
-@media (hover: hover) { :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):hover:not(:disabled) { background: var(--key-hover); } }
-:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):active:not(:disabled) { transform: scale(0.97); }
-:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
-:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):disabled { color: var(--faint); }
+@media (hover: hover) { :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle, .diagram-failed button):hover:not(:disabled) { background: var(--key-hover); } }
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle, .diagram-failed button):active:not(:disabled) { transform: scale(0.97); }
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle, .diagram-failed button):focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle, .diagram-failed button):disabled { color: var(--faint); }
 :is(.select-button, .ask-starters button, .tutor-acts button) { border: 0; background: var(--bg-active); }
 @media (hover: hover) { :is(.select-button, .ask-starters button, .tutor-acts button):hover:not(:disabled) { background: var(--key-hover); } }
 .delete-choice label { border: 0; background: var(--bg-hover); }
