@@ -1355,3 +1355,21 @@ journey("phone: a quote added on Mac opens the exact highlight from its source n
     if (x < 0 || x + width > screen) throw new Error(`the linked highlight runs from ${x} to ${x + width} on a ${screen} pt screen`);
   });
 }, "phone");
+
+journey("phone: a question deleted from its own page goes back to the list, never to another question", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  const sheet = await skillSheet(page, "Questions");
+  await tap(page, sheet.getByRole("button", { name: "Ask a question" }));
+  await sheet.getByLabel("New question").fill("Delete me?");
+  await page.keyboard.press("Enter");
+  const row = sheet.locator(".desk-row").filter({ hasText: "Delete me?" });
+  await tap(page, row);
+  await sheet.locator(".desk-one h1", { hasText: "Delete me?" }).waitFor();
+  await tap(page, sheet.getByRole("button", { name: "Question actions" }));
+  await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Delete question" }));
+  await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Delete this question" }));
+  await sheet.locator(".desk-row").first().waitFor();
+  if (await sheet.locator(".desk-one").count()) throw new Error("another question opened in its place");
+  if (await row.count()) throw new Error("it is still in the list");
+}, "phone");

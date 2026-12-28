@@ -119,12 +119,17 @@ function Stage({ els, files, pieces, lit, faint, look, label, onPiece, still: fi
     return () => (el.removeEventListener("wheel", wheel), el.removeEventListener("gesturestart", g0), el.removeEventListener("gesturechange", g1));
   }, []);
   const [held, setHeld] = useState(false);
+  /** The fingers down: two are a pinch, which moves the drawing itself, so neither of them drags it or picks a piece. */
+  const down = useRef(new Set<number>());
   const press = (e: ReactPointerEvent) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+    down.current.add(e.pointerId);
     const start = { x: e.clientX, y: e.clientY, c: at.current };
     const el = e.currentTarget as HTMLElement;
-    let moved = false;
+    let moved = false, pinched = false;
     const move = (m: PointerEvent) => {
+      if (m.pointerId !== e.pointerId) return;
+      if ((pinched ||= down.current.size > 1)) return;
       const dx = m.clientX - start.x, dy = m.clientY - start.y;
       if (!moved && Math.hypot(dx, dy) < 4) return;
       if (!moved) (setHeld(true), cancelAnimationFrame(raf.current));
@@ -132,10 +137,14 @@ function Stage({ els, files, pieces, lit, faint, look, label, onPiece, still: fi
       setCam({ ...start.c, x: start.c.x - dx / start.c.s, y: start.c.y - dy / start.c.s });
     };
     const up = (u: PointerEvent) => {
+      if (u.pointerId !== e.pointerId) return;
+      pinched ||= down.current.size > 1;
+      down.current.delete(e.pointerId);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
       setHeld(false);
-      if (moved || !onPiece) return;
+      if (moved || pinched || u.type === "pointercancel" || !onPiece) return;
       const r = el.getBoundingClientRect();
       const c = at.current;
       const x = c.x + (u.clientX - r.left - r.width / 2) / c.s, y = c.y + (u.clientY - r.top - r.height / 2) / c.s;
@@ -145,6 +154,7 @@ function Stage({ els, files, pieces, lit, faint, look, label, onPiece, still: fi
     el.setPointerCapture(e.pointerId);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
   };
 
   const byId = useMemo(() => new Map(els.map((e) => [e.id, e])), [els]);
@@ -260,7 +270,7 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
     // Back on the drawing he stepped in from; the note never moved.
     requestAnimationFrame(() => dom.isConnected && dom.focus({ preventScroll: true }));
   };
-  const back = () => (mode === "compare" ? (drafts.delete(key), setMode("look")) : mode === "draw" ? compareOrBack() : step !== null ? setStep(null) : close());
+  const back = () => (mode === "compare" ? setMode("look") : mode === "draw" ? compareOrBack() : step !== null ? setStep(null) : close());
   const compareOrBack = () => (latest.current.length ? compare() : start === "draw" ? close() : setMode("look"));
   const go = (d: number) => setStep((s) => (s === null ? 0 : Math.max(0, Math.min(pieces.length - 1, s + d))));
 

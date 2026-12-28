@@ -16,7 +16,8 @@
 @container desk-bar (max-width: 520px) { .desk-bar > :is(.skill-name, .skill-importance) { display: none; } .desk-tabs .side-tabs button { padding: 0 9px; } }
 .desk-body { position: relative; flex: 1; min-height: 0; }
 .desk-note, .desk-pane { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
-.desk-note { container: desk / inline-size; }
+/* His place is kept as a distance from the top, so the browser never moves it as the parts over the note load. */
+.desk-note { container: desk / inline-size; overflow-anchor: none; }
 /* Laid out while another tab is over it, so it keeps its place to the pixel; out of sight and out of reach. */
 .desk-note[data-away] { visibility: hidden; }
 .desk-pane { background: var(--bg); }
@@ -138,6 +139,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk-list .forge-add { flex-direction: column; align-items: stretch; margin: 4px 0 8px; padding: 0 10px; }
 .desk-none { place-self: center; display: flex; flex-direction: column; align-items: center; gap: 16px; padding-bottom: 20vh; font-size: 16px; color: var(--text-read); }
 .desk-none p { margin: 0; }
+.phone .desk-none .pill-btn { min-height: 44px; }
 
 .desk-one { min-width: 0; margin: 8px 0 var(--mole-room); padding: 28px 32px 30px; border-radius: 14px; background: var(--bg-raised); align-self: start; }
 .desk-one > header { display: flex; align-items: flex-start; gap: 12px; }
@@ -215,7 +217,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 /* What happened, newest first, and the line he took from each into the next. */
 .desk-log { display: flex; flex-direction: column; gap: 22px; }
 .desk-log > div { position: relative; padding-left: 18px; }
-.desk-log > div::before { content: ""; position: absolute; left: 0; top: 3px; bottom: 2px; width: 3px; border-radius: 2px; background: var(--track); }
+.desk-log > div::before { content: ""; position: absolute; left: 0; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--track); }
 .desk-log > div[data-new]::before { background: var(--apply-solid); }
 .desk-log > div[data-new] { animation: desk-in var(--t-4) var(--ease-out); }
 .desk-log small { display: block; font-size: 12px; line-height: 17px; color: var(--faint); }

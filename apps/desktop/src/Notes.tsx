@@ -253,9 +253,11 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     const lines = before.split("\n");
     const i = lines.lastIndexOf(line);
     if (i < 0) return;
+    const mine = saved.current;
     const after = lines.toSpliced(i, 1).join("\n");
     await put(key, after, before)();
-    if (owner.current === key) apply(after);
+    // Typed in while it was on its way: his words stay, and their save merges it in, as an append's do.
+    if (owner.current === key && (pull.current?.() ?? draft.current) === mine) apply(after);
     else opened.current.set(key, after);
   }, [apply, flush, key, queue]);
 

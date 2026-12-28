@@ -104,6 +104,33 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     return holdScroll(scroller.current, want, restoring, "wheel");
   }, [loaded, place]);
 
+  /** The block at the top of the note and how far under the top it sits. A new width (the sidebar hides, the window
+   *  resizes) lays out the text and redraws the drawings over it, so for a moment after one it is held there. */
+  const anchor = useRef<{ el: HTMLElement; off: number } | null>(null);
+  const turning = useRef(0);
+  const markAnchor = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    const first = el.scrollTop > 0 && [...el.querySelectorAll<HTMLElement>(".skill-note .ProseMirror > *")].find((b) => b.getBoundingClientRect().bottom > top);
+    anchor.current = first ? { el: first, off: first.getBoundingClientRect().top - top } : null;
+  };
+  useLayoutEffect(() => {
+    const el = scroller.current, inner = el?.firstElementChild;
+    if (!el || !inner) return;
+    let w = el.clientWidth;
+    const his = () => (turning.current = 0);
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== w) (w = el.clientWidth, turning.current = performance.now() + 500);
+      const a = anchor.current;
+      if (performance.now() < turning.current && a?.el.isConnected) el.scrollTop += a.el.getBoundingClientRect().top - el.getBoundingClientRect().top - a.off;
+    });
+    ro.observe(el);
+    ro.observe(inner);
+    for (const t of ["wheel", "keydown", "mousedown"]) el.addEventListener(t, his, { passive: true });
+    return () => (ro.disconnect(), ["wheel", "keydown", "mousedown"].forEach((t) => el.removeEventListener(t, his)));
+  }, []);
+
   // Room for a drawing beside its text (a wide window), or none: then it takes the page's width.
   const [beside, setBeside] = useState(0);
   useLayoutEffect(() => {
@@ -122,8 +149,11 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     const el = scroller.current;
     if (!el || !sheet.current) return;
     const line = el.getBoundingClientRect().top + 90;
+    const hs = headingsOf(sheet.current, parts);
     let at = 0;
-    headingsOf(sheet.current, parts).forEach((h, i) => h && h.getBoundingClientRect().top <= line && (at = i));
+    hs.forEach((h, i) => h && h.getBoundingClientRect().top <= line && (at = i));
+    // At the foot of the page the last parts can't scroll up to the line: the last one in sight is where he is.
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) hs.forEach((h, i) => h && h.getBoundingClientRect().top < el.getBoundingClientRect().bottom && (at = i));
     setPart(at);
   };
   /** To a part of the note, and to these words in it if they are there: shown for a moment, then only the note. */
@@ -193,7 +223,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const toList = (s: Tab) => (show("read"), sources?.go(s, true));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || opened || recall.busy) return;
+      if (blocked || opened || inFocus || recall.popup) return;
       if (is(e, "go-toread")) toList("toread");
       else if (is(e, "go-done")) toList("done");
       else if (isNotes(e)) (e.preventDefault(), e.stopPropagation(), toNote());
@@ -284,6 +314,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           onScroll={(e) => {
             if (e.target !== e.currentTarget) return;
             spy();
+            if (performance.now() > turning.current) markAnchor();
             if (!restoring.current) save(place, String(Math.round(e.currentTarget.scrollTop)));
           }}
           onMouseDown={clickBelow(editor)}
@@ -296,9 +327,9 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
             </div>
             <div onMouseDown={(e) => e.stopPropagation()}>
               <Strip
-                toread={shelf?.toread} tries={tries.ts} questions={qs.qs}
+                toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ tries: !!tries.error, questions: !!qs.failed }}
                 onRead={onOpenSource} onAdd={onAddSource} onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion}
-                onAsk={() => (setAsking(true), show("questions"))}
+                onQuestions={() => show("questions")} onAsk={() => (setAsking(true), show("questions"))}
               />
             </div>
             <section className="skill-note" data-tone="note" ref={sheet} data-wide={beside > 0 || undefined}>
@@ -343,7 +374,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           <DiagramFocus
             key={opened.name} skill={skill.id} opened={opened} start={opened.start} notify={notify} onClose={() => setOpened(null)}
             title={openPart >= 0 ? plain(parts[openPart]!.heading) : drawings.find((d) => d.name === opened.name)?.title ?? skill.name}
-            lines={openPart >= 0 ? wordsOf(text, parts, openPart) : []}
+            lines={openPart >= 0 ? wordsOf(text, openPart) : []}
           />
         </Suspense>
       )}

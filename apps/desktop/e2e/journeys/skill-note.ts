@@ -1,4 +1,6 @@
 import { type Page } from "playwright";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { failNext, hold, isHeld, journey, loaded, ore, skillTab, textFile, unhold, until } from "../harness";
 
 // The Mac's skill page with the note as the page (D437, D440): the three things he came for over it, and Reading, Questions and Tries a tab away.
@@ -458,4 +460,128 @@ journey("skill note, empty: a click on its one empty line always gives the caret
   await page.mouse.click(ed.x + ed.width + 20, b.y + b.height / 2);
   await page.keyboard.type(" and beside");
   await until("a click beside the line types at its end", async () => (await line.innerText()).trim().endsWith("It takes typing again and beside"));
+});
+
+/** A drawing of three boxes, wide enough to go beside its text only in a wide window. */
+const LOOP = JSON.stringify({
+  type: "excalidraw", version: 2, appState: {}, files: {},
+  elements: ["Recall", "Check", "Space"].flatMap((name, i) => {
+    const at = { angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, roughness: 0, opacity: 100, seed: 1, version: 1, isDeleted: false, groupIds: [], roundness: null };
+    return [
+      { ...at, id: `b${i}`, type: "rectangle", x: 0, y: i * 130, width: 180, height: 70, boundElements: [{ id: `t${i}`, type: "text" }] },
+      { ...at, id: `t${i}`, type: "text", x: 40, y: i * 130 + 22, width: 100, height: 25, text: name, originalText: name, fontSize: 20, fontFamily: 2, textAlign: "center", verticalAlign: "middle", containerId: `b${i}`, lineHeight: 1.25, boundElements: [] },
+    ];
+  }),
+});
+
+journey("skill page, a drawing: it goes beside its text in a wide window and back, his line stays put, it opens beside its own part's words, and Esc keeps what he drew from memory", async (page) => {
+  const { dir } = (await ore("notes", "--skill", "learning")) as { dir: string };
+  const file = join(dir, "diagrams", "e2e-loop.excalidraw");
+  mkdirSync(join(dir, "diagrams"), { recursive: true });
+  writeFileSync(file, LOOP);
+  try {
+    await withLongNote(page, async () => {
+      const long = LONG.replace("## Retrieval\n\n", "## Retrieval\n\n![The loop](diagrams/e2e-loop.excalidraw)\n\nWhat retrieval is for.\n\n");
+      await ore("notes", "--skill", "learning", "--set", long);
+      await page.reload();
+      await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+      const drawing = page.locator(".skill-note .note-diagram");
+      await drawing.locator("svg").first().waitFor();
+      const beside = () => drawing.evaluate((e) => e.hasAttribute("data-beside"));
+      if (await beside()) throw new Error("beside its text with no room for it");
+      // Below the drawing, the line at the top stays at the top through each new width.
+      const line = page.locator(".skill-note p", { hasText: "Paragraph 3 of part 3" });
+      const off = async () => (await line.boundingBox())!.y - (await note(page).boundingBox())!.y;
+      await scrollTo(page, (await top(page)) + (await off()) - 4);
+      const was = await off();
+      for (const [width, side] of [[1720, true], [1280, false]] as const) {
+        await page.setViewportSize({ width, height: 800 });
+        await until(`${width} wide: the drawing is ${side ? "beside" : "across"}`, async () => (await beside()) === side);
+        await until(`${width} wide: his line is where it was`, async () => Math.abs((await off()) - was) < 24);
+      }
+      // Its own part's words are beside it, not the code of the part over it, which has a # comment.
+      await drawing.scrollIntoViewIfNeeded();
+      await drawing.click();
+      const opened = page.getByRole("dialog", { name: "Diagram: Retrieval" });
+      await opened.waitFor();
+      await opened.getByText("What retrieval is for.").waitFor();
+      // Two fingers down: the pinch zooms it, and neither finger drags it back.
+      const zoom = await opened.locator(".focus-stage").evaluate(async (e) => {
+        Element.prototype.setPointerCapture = () => {}; // made-up fingers can't be captured
+        const wide = () => Number(e.querySelector(".focus-art")!.getAttribute("viewBox")!.split(" ")[2]);
+        const finger = (type: string, pointerId: number, clientX: number) => e.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX, clientY: 400, button: 0 }));
+        const frame = () => new Promise((r) => setTimeout(r, 60));
+        const was = wide();
+        finger("pointerdown", 21, 400); finger("pointerdown", 22, 500);
+        await frame();
+        e.dispatchEvent(Object.assign(new Event("gesturestart", { cancelable: true })));
+        e.dispatchEvent(Object.assign(new Event("gesturechange", { cancelable: true }), { scale: 2, clientX: 450, clientY: 400 }));
+        await frame();
+        finger("pointermove", 21, 340); finger("pointermove", 22, 560);
+        await frame();
+        finger("pointerup", 21, 340); finger("pointermove", 22, 600); finger("pointerup", 22, 600);
+        await frame();
+        return wide() / was;
+      });
+      if (zoom > 0.7) throw new Error(`the pinch snapped back: ${zoom}`);
+      await opened.getByRole("button", { name: "Draw from memory" }).click();
+      const canvas = opened.locator(".diagram-canvas");
+      await canvas.waitFor();
+      await loaded(page);
+      const box = (await canvas.boundingBox())!;
+      await page.keyboard.press("r");
+      await page.mouse.move(box.x + 200, box.y + 160);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 360, box.y + 240, { steps: 4 });
+      await page.mouse.up();
+      await opened.getByRole("button", { name: "Compare", exact: true }).click();
+      await opened.getByRole("button", { name: "Draw more" }).waitFor();
+      await page.keyboard.press("Escape");
+      await opened.getByRole("button", { name: "Go on drawing" }).waitFor();
+      await page.keyboard.press("Escape");
+      await until("Esc is back on the note", async () => (await opened.count()) === 0);
+      await drawing.click();
+      await opened.getByRole("button", { name: "Go on drawing" }).waitFor();
+      await page.keyboard.press("Escape");
+    });
+  } finally {
+    rmSync(file, { force: true });
+  }
+});
+
+journey("skill page: an answer goes in a part, never in a kept Dig; Reading's keys work while a recall waits; Contents marks a short last part; nothing is asked for over what has not loaded", async (page) => {
+  await withLongNote(page, async () => {
+    await ore("notes", "--skill", "learning", "--set", `${LONG}\n\n## Last\n\nShort.\n\n## Dig, 2026-12-20\n\n- What I wrote.\n`);
+    // Nothing is said over the note until it is read.
+    await page.reload();
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await hold(page, "questions", 9);
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    const ask = page.locator(".desk-cell[data-kind=question]");
+    await page.locator(".skill-note .ProseMirror h2").first().waitFor();
+    if (/Ask a question/.test(await ask.innerText())) throw new Error("it asks for a question over the ones he has, still loading");
+    await unhold(page, "questions");
+    await until("his question is there", async () => !!(await ask.innerText()).trim());
+    // The last parts can't reach the top.
+    await scrollTo(page, 99_999);
+    await page.getByRole("button", { name: "Contents" }).click();
+    const outline = page.getByRole("navigation", { name: "In this note" });
+    await until("the part at the foot is marked", async () => /Dig|Last/.test(await outline.locator("[aria-current]").innerText()));
+    await page.keyboard.press("Escape");
+    // A recall left open on the note.
+    await page.locator(".desk-recall").click();
+    await page.getByRole("button", { name: /^Spacing/ }).first().click();
+    await page.getByRole("textbox", { name: "Spacing" }).waitFor();
+    await skillTab(page, "Reading");
+    await page.keyboard.press("Meta+2");
+    await until("⌘2 opens Done", async () => (await shelf(page)) === "Done");
+    await skillTab(page, "Questions");
+    await page.getByRole("button", { name: "Ask a question" }).first().click();
+    await page.getByLabel("New question").fill("What is a dig for?");
+    await page.keyboard.press("Enter");
+    await page.locator(".desk-row", { hasText: "What is a dig for?" }).click();
+    await page.getByLabel("Your answer to What is a dig for?").fill("It asks the whole goal at once.");
+    await page.keyboard.press("Meta+Enter");
+    await page.locator(".desk-earned button", { hasText: "In your note, under Last" }).waitFor();
+  });
 });

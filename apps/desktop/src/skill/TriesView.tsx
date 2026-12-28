@@ -23,7 +23,7 @@ const STEPS = ["Idea", "Planned", "Used", "Used again", "Yours"] as const;
 const stepOf = (t: Try): number => (t.status === "done" ? 4 : usesOf(t) >= 2 ? 3 : usesOf(t) === 1 ? 2 : t.when ? 1 : 0);
 /** A plan's line without the word its label already says, and with it again as it is saved ("When I…", "If they…"). */
 const bare = (s: string | undefined, word: string) => (s ?? "").replace(new RegExp(`^${word}\\s+`, "i"), "");
-const whole = (s: string, word: string, was: string | undefined) => (s && was && bare(was, word) !== was ? `${word} ${s}` : s);
+export const whole = (s: string, word: string, was: string | undefined) => (s && was && bare(was, word) !== was ? `${word} ${bare(s, word)}` : s);
 /** "Next time I'll" where he has changed it and not saved it yet, by try. What happened is Forge's `drafts`: Ten
  *  minutes and Review ask for the same words. */
 const nexts = kept<string>("ore.try-next-drafts", 30 * 24 * 3600_000);

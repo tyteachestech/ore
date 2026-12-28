@@ -1498,13 +1498,18 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
     };
   };
   let width = 0;
-  const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
-    const beside = dom.closest<HTMLElement>(".desk-note")?.dataset.beside ?? "0";
+  let roomed: MutationObserver | null = null;
+  const refit = () => {
+    const page = dom.closest<HTMLElement>(".desk-note");
+    // The room beside the text is set after the width it comes from, so it is watched too.
+    if (page && !roomed) (roomed = new MutationObserver(refit)).observe(page, { attributeFilter: ["data-beside"] });
+    const beside = page?.dataset.beside ?? "0";
     const now = view.dom.clientWidth * 10_000 + Number(beside);
     if (now === width || !fit || !view.dom.clientWidth) return;
     width = now;
     inner.innerHTML = fit();
-  });
+  };
+  const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refit);
   sized?.observe(view.dom);
   const draw = () =>
     Promise.all([import("../Diagram"), ore<Diagram>("diagram", ...live.current.p.noteArgs, name)])
@@ -1543,6 +1548,7 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
     destroy: () => {
       gone = true;
       sized?.disconnect();
+      roomed?.disconnect();
       lastRead.delete(key);
       window.removeEventListener(SAVED, onSaved);
     },

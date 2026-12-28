@@ -5,7 +5,7 @@ import { AskIcon } from "../icons";
 import type { Question, Try } from "../ore";
 import { planOf, usesOf } from "../Forge";
 import { questionText } from "../Questions";
-import type { NotePart } from "../../../../packages/core/src/note-parts";
+import { noteLines, partHeads, type NotePart } from "../../../../packages/core/src/note-parts";
 import { SourceLine, useSources } from "./sources";
 import { TryMark } from "./UseLine";
 
@@ -27,30 +27,21 @@ export function headingsOf(box: HTMLElement, parts: NotePart[]): (HTMLElement | 
 
 const cited = (a: HTMLElement) => /^ore:item\/([^#?]+)/.exec(a.dataset.oreHref ?? "")?.[1];
 
-/** The sources each part cites, read from the note's text: what a question or a try is filed beside. */
-export function citesOf(text: string, parts: NotePart[]): string[][] {
-  const out: string[][] = parts.map(() => []);
-  let at = -1;
-  for (const line of text.split("\n")) {
-    const h = /^(#{1,3}) +(.*\S)/.exec(line);
-    if (h) {
-      const i = parts.findIndex((p, j) => j > at && p.depth === h[1]!.length && p.heading === h[2]!.replace(/\s+#+\s*$/, ""));
-      if (i >= 0) at = i;
-    }
-    if (at >= 0) for (const m of line.matchAll(/ore:item\/([A-Z0-9]+)/g)) out[at]!.push(m[1]!);
-  }
-  return out;
-}
+/** Each part's own lines, up to the next heading, as `noteParts` counts them: a `# comment` in a code block starts none. */
+const linesOf = (text: string): string[][] => {
+  const prose = noteLines(text), heads = partHeads(prose);
+  return heads.map((h, k) => prose.slice(h.i + 1, heads[k + 1]?.i));
+};
+/** The sources each part cites, its heading's too: what a question or a try is filed beside. */
+export const citesOf = (text: string, parts: NotePart[]): string[][] =>
+  linesOf(text).map((lines, i) => [...`${parts[i]?.heading}\n${lines.join("\n")}`.matchAll(/ore:item\/([A-Z0-9]+)/g)].map((m) => m[1]!));
 /** The words of one part as he wrote them, a paragraph or a point at a time: its drawings, tables and parts under it off. */
-export function wordsOf(text: string, parts: NotePart[], at: number): { text: string; point: boolean }[] {
-  let i = -1;
-  return text.split("\n").flatMap((line) => {
-    if (/^#{1,3} +\S/.test(line)) return (i++, []);
-    if (i !== at || !line.trim() || /^\s*(!\[|\||```|<!--)/.test(line)) return [];
+export const wordsOf = (text: string, at: number): { text: string; point: boolean }[] =>
+  (linesOf(text)[at] ?? []).flatMap((line) => {
+    if (!line.trim() || /^\s*(!\[|\||#{1,6} )/.test(line)) return [];
     const point = /^\s*(?:[-*+]|\d+[.)])\s+/.test(line);
     return [{ text: plain(line.replace(/^\s*(?:[-*+>]|\d+[.)])\s+/, "")), point }];
   });
-}
 
 /** The part a question or try belongs to: the first that cites a source it came from or was answered from. */
 export const partFor = (cites: string[][], items: (string | undefined)[]): number => {

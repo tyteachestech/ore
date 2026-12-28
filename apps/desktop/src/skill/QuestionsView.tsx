@@ -1,6 +1,6 @@
 // His questions: the list at the left, one open at the right. What he has so far, the readings that may answer it, and
 // his answer in one breath, which goes into the note at the part it belongs to.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ExerciseText } from "../ExerciseText";
 import { Grow } from "../Grow";
 import { HeadSearch } from "../HeadSearch";
@@ -16,7 +16,7 @@ import { spokenPassage } from "../math-md";
 import { passageText } from "../text";
 import { errorText, settleFocus, type Notify } from "../util";
 import { useLate, Working } from "../Working";
-import type { NotePart } from "../../../../packages/core/src/note-parts";
+import { DIG, type NotePart } from "../../../../packages/core/src/note-parts";
 import { day } from "./drawn";
 import { moveRow, toFirstRow } from "./rows";
 import { partFor, plain } from "./Margin";
@@ -57,7 +57,10 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
   const found = useMemo(() => (find ? ranked(all, find, (q) => [questionText(q), q.item_title, ...q.answers.map((a) => a.text)]) : all), [all, find]);
   const live = find ? found.filter((q) => q.status !== "done") : byNear(all);
   const done = found.filter((q) => q.status === "done");
-  const q = all.find((x) => x.id === open) ?? live[0] ?? done[0];
+  const q = all.find((x) => x.id === open) ?? (one ? undefined : live[0] ?? done[0]);
+  // The iPhone shows one at a time: the one he had open gone (deleted), he is back on the list, not on another question.
+  const lost = one === true && !!open && !loading && !!c.qs.qs && !all.some((x) => x.id === open);
+  useLayoutEffect(() => { if (lost) onOpen(null); }, [lost]);
   const row = (x: Question) => (
     <WithMenu key={x.id} actions={questionActions(x, c)} hold>
     <button className="desk-row" data-find="" onKeyDown={moveRow} aria-current={one === undefined && x === q ? "true" : undefined} onClick={() => onOpen(x.id)} data-kind="question">
@@ -117,7 +120,9 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
   const sources = useSources(useMemo(() => [q.item, ...q.answers.flatMap((a) => a.item ?? []), ...q.matches.map((m) => m.item)], [q]));
   const home = partFor(cites, [...q.answers.map((a) => a.item).reverse(), own ? undefined : q.item, ...q.matches.map((m) => m.item)]);
   const [part, setPart] = useState<number | null>(null);
-  const goes = part ?? (home >= 0 ? home : parts.length ? parts.length - 1 : -1);
+  // A dig kept in the note is a recall under its date, no part an answer belongs to.
+  const homes = parts.flatMap((p, i) => (DIG.test(p.heading) ? [] : [i]));
+  const goes = part ?? (homes.includes(home) ? home : homes.at(-1) ?? -1);
   const line = (words: string) => {
     const from = q.answers.findLast((a) => a.item)?.item ?? (own ? undefined : q.item);
     const title = from && (sources.get(from)?.title ?? q.answers.find((a) => a.item === from)?.item_title ?? q.item_title);
@@ -180,11 +185,11 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
   const actions = questionActions(q, { edits, onSource }, done ? [] : [{ id: "research", label: "Find more to read", run: () => void seek() }]);
   const inNote = done && last ? partHolding(noteText, parts, last.text) : -1;
   const pieces = done ? answers.slice(0, -1) : answers;
-  const place = parts.length > 0 && (
+  const place = goes >= 0 && (
     <MoreButton
       className="desk-goes" align="start" hint="The part of your note it goes in" label={`Goes in: ${plain(parts[goes]?.heading ?? "")}`}
       icon={<>Goes in <b>{plain(parts[goes]?.heading ?? "")}</b></>}
-      actions={parts.map((p, i) => ({ id: String(i), label: plain(p.heading), checked: i === goes, run: () => setPart(i) }))}
+      actions={homes.map((i) => ({ id: String(i), label: plain(parts[i]!.heading), checked: i === goes, run: () => setPart(i) }))}
     />
   );
 
@@ -205,12 +210,12 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
           <div className="desk-earned">
             {inNote >= 0 ? (
               <button onClick={() => onPart(inNote, last.text)}><Check size={14} aria-hidden="true" /><span>In your note, under <b>{plain(parts[inNote]!.heading)}</b></span><ArrowRight size={13} aria-hidden="true" /></button>
-            ) : !busy && parts.length > 0 && (
+            ) : !busy && goes >= 0 && (
               <div className="desk-put">{place}<button className="settings-btn" onClick={() => void toNote(last.text)}>Add to your note</button></div>
             )}
             {card && card.state !== "retired" ? (
               <button onClick={() => onReview(q.item)}><Check size={14} aria-hidden="true" /><span>Exercise: <ExerciseText text={card.question} inline /></span><ArrowRight size={13} aria-hidden="true" /></button>
-            ) : q.card && <p><Check size={14} aria-hidden="true" />An exercise is being written from it</p>}
+            ) : card === null && q.card && <p><Check size={14} aria-hidden="true" />An exercise is being written from it</p>}
           </div>
         </section>
       )}

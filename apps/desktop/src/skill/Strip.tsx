@@ -23,41 +23,45 @@ export function soFar(q: Question): string {
   return q.answers.length ? count(q.answers.length, "piece of an answer", "pieces of an answer") : may ? count(may, "reading may answer it", "readings may answer it") : "";
 }
 
-export function Strip({ toread, tries, questions, onRead, onAdd, onTry, onTries, onQuestion, onAsk }: {
+export function Strip({ toread, tries, questions, failed, onRead, onAdd, onTry, onTries, onQuestion, onQuestions, onAsk }: {
   toread: Item[] | undefined;
   tries: Try[] | null;
   questions: Question[] | null;
+  /** What could not be read: said here, and its tab has the way to try again. */
+  failed: { tries: boolean; questions: boolean };
   onRead: (id: string) => void;
   onAdd: () => void;
   onTry: (id: string) => void;
   onTries: () => void;
   onQuestion: (id: string) => void;
+  onQuestions: () => void;
   onAsk: () => void;
 }) {
   const next = readOn(toread ?? []);
   const now = tries?.find((t) => t.active);
   const q = nearest(questions ?? []);
   const last = now?.uses?.findLast((u) => u.reflection)?.reflection;
+  // Nothing is said until it is read: an empty cell, never "Ask a question" over ones he has.
   return (
     <div className="desk-strip">
-      <button className={next ? "desk-cell read" : "desk-cell"} onClick={() => (next ? onRead(next.id) : onAdd())}>
+      <button className={next ? "desk-cell read" : "desk-cell"} disabled={!toread} onClick={() => (next ? onRead(next.id) : onAdd())}>
         {next ? <Picture item={next} /> : <Plus size={16} aria-hidden="true" />}
         <span className="words">
-          <span className="t">{next ? next.title : "Add something to read"}</span>
+          <span className="t">{next ? next.title : toread && "Add something to read"}</span>
           {next && <span className="s">{howFar(next)}</span>}
         </span>
       </button>
-      <button className="desk-cell" data-kind="try" onClick={() => (now ? onTry(now.id) : onTries())}>
+      <button className="desk-cell" data-kind="try" disabled={!tries && !failed.tries} onClick={() => (now ? onTry(now.id) : onTries())}>
         {now ? <TryMark t={now} size={15} /> : <TryIcon size={16} aria-hidden="true" />}
         <span className="words">
-          <span className="t">{now ? <TryLine t={now} /> : tries?.length ? "Pick what to try next" : "Plan something to try"}</span>
+          <span className="t">{now ? <TryLine t={now} /> : !tries ? failed.tries && "Your tries didn’t load" : tries.length ? "Pick what to try next" : "Plan something to try"}</span>
           {now && <span className="s">{last ? `Last time: ${last}` : now.when}</span>}
         </span>
       </button>
-      <button className="desk-cell" data-kind="question" onClick={() => (q ? onQuestion(q.id) : onAsk())}>
+      <button className="desk-cell" data-kind="question" disabled={!questions && !failed.questions} onClick={() => (q ? onQuestion(q.id) : questions ? onAsk() : onQuestions())}>
         <AskIcon size={16} aria-hidden="true" />
         <span className="words">
-          <span className="t">{q ? questionText(q) : "Ask a question"}</span>
+          <span className="t">{q ? questionText(q) : !questions ? failed.questions && "Your questions didn’t load" : "Ask a question"}</span>
           {q && <span className="s">{soFar(q)}</span>}
         </span>
       </button>

@@ -62,7 +62,8 @@ export function useAnswer({ q, item, quote, onSaved, onRewrite, onWriting, notif
   const [busy, setBusy] = useState(false);
   // A Key point, a previous answer or a use may already have made the
   // exercise. The scheduler keeps it, so don't offer to make another.
-  const [card, setCard] = useState<CardFull | null>(null);
+  /** Undefined until the exercises are read; null when it has none. */
+  const [card, setCard] = useState<CardFull | null | undefined>();
   useEffect(() => {
     let live = true;
     ore<CardFull[]>("cards", opt("item", q.item)).then((cards) => {

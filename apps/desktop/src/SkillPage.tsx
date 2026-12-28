@@ -111,7 +111,9 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     const want = Number(load(noteScroll) ?? 0);
     // A ⌘K match decides where the note is instead.
     if (!loaded || !el || !(want > 0) || findInNote) return;
-    return holdScroll(el, want, restoring, "touchstart");
+    el.style.overflowAnchor = "none"; // the parts over the note load after it, and must not move his place
+    const stop = holdScroll(el, want, restoring, "touchstart");
+    return () => (stop(), void (el.style.overflowAnchor = ""));
   }, [loaded, noteScroll]);
   const editor = useRef<NoteEditorHandle>(null);
   // The iPhone's sheets: one open at a time, at its medium height first.
@@ -277,9 +279,9 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
       </header>
       <>
           <Strip
-            toread={shelf?.toread} tries={tries.ts} questions={qs.qs}
+            toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ tries: !!tries.error, questions: !!qs.failed }}
             onRead={onOpenSource} onAdd={onAddSource} onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")}
-            onQuestion={(id) => askSheet(id)} onAsk={() => askSheet(null, true)}
+            onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
           />
           {/* The note is the page (D438): read and written in place, as in Apple Notes. */}
           <section className="skill-note phone-skill-note" data-tone="note" ref={noteCol}>

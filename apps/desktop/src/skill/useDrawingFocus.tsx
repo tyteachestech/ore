@@ -22,7 +22,7 @@ export function useDrawingFocus(host: RefObject<HTMLElement | null>, skill: Skil
   }, [host, parts]);
   return opened && (
     <Suspense fallback={null}>
-      <DiagramFocus skill={skill.id} opened={opened.d} title={opened.part >= 0 ? plain(parts[opened.part]!.heading) : skill.name} lines={opened.part >= 0 ? wordsOf(text, parts, opened.part) : []} notify={notify} onClose={() => setOpened(null)} />
+      <DiagramFocus skill={skill.id} opened={opened.d} title={opened.part >= 0 ? plain(parts[opened.part]!.heading) : skill.name} lines={opened.part >= 0 ? wordsOf(text, opened.part) : []} notify={notify} onClose={() => setOpened(null)} />
     </Suspense>
   );
 }
