@@ -418,3 +418,6 @@ if (typeof window !== "undefined") {
   // A hidden webview can miss a storage notification; it catches up before he uses its keys.
   window.addEventListener("focus", refreshKeys);
 }
+
+/** Sent as the note's keyboard bar opens on the iPhone: the page has its room at the foot only from then on (F-new-late-bar). */
+export const BAR_OPEN = "ore:kb-bar-open";

@@ -30,6 +30,7 @@ import { useNativeUndo } from "./native-undo";
 import { SkillIcon } from "../IconPicker";
 import { settleNote, type SideTab } from "../Notes";
 import type { LinkTarget } from "../editor/NoteEditor";
+import { BAR_OPEN } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { PickBar } from "../PickBar";
 import { linesOf, type Line } from "../lines";
@@ -925,7 +926,9 @@ function LibraryApp() {
     vv.addEventListener("resize", fit);
     vv.addEventListener("scroll", fit);
     document.addEventListener("selectionchange", typed);
+    document.addEventListener(BAR_OPEN, typed);
     return () => {
+      document.removeEventListener(BAR_OPEN, typed);
       vv.removeEventListener("resize", fit);
       vv.removeEventListener("scroll", fit);
       document.removeEventListener("selectionchange", typed);
