@@ -133,14 +133,15 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
     return (
       <div className="collected" role="group" aria-label="Collected in this source">
         <button
-          key={pop ? `all-${pop.n}` : "all"}
+          key={!PHONE && pop ? `all-${pop.n}` : "all"}
           ref={(el) => INTENTS.forEach((i) => void (el ? chips.current.set(i, el) : chips.current.delete(i)))}
           className={`collected-chip all${pop ? " pop" : ""}`}
           aria-label={`${total} collected`}
           onClick={() => onOpen()}
         >
-          {pop && <span className="plus" aria-hidden="true">+1</span>}
-          {PHONE && <Stack size={16} aria-hidden="true" />}
+          {/* On the phone only the icon pops. Keep the tap target through the whole animation. */}
+          {pop && <span key={`plus-${pop.n}`} className="plus" aria-hidden="true">+1</span>}
+          {PHONE && <Stack key={pop?.n} size={16} aria-hidden="true" />}
           {total ? `Collected ${total}` : "Collected"}
         </button>
       </div>

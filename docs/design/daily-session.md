@@ -4,7 +4,7 @@ Tyler, 2026-11-08, in the stress-test thread: "assume the user is going to have 
 
 ## The person
 
-- **An ambitious adult learning on purpose, beside a full life.** They learn to explain and apply ideas in their work, not to collect facts (D1).
+- **An ambitious adult learning on purpose, beside a full life.** They learn to explain and apply ideas in their work and life, not to collect facts (D1).
 - **Time is the scarce thing, not material.** They have 10 minutes to an hour a day. Their reading list grows faster than they read it, and their due cards never run out.
 - **The steady state is a standing backlog.** Design for it. "All caught up" is a rare edge case, not the goal and not the reward.
 - **Learning feels anxious.** A big count of due cards, a missed day, a hard card or a wrong answer all read as failure (the "calm, delightful, satisfying" feel of D129 exists for this). They come back every day only if starting is easy and leaving feels good.

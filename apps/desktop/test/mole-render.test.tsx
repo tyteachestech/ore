@@ -14,6 +14,12 @@ const frames = new Map<number, FrameRequestCallback>();
 let frame = 0;
 g.requestAnimationFrame = (cb: FrameRequestCallback) => (frames.set(++frame, cb), frame);
 g.cancelAnimationFrame = (id: number) => frames.delete(id);
+function flushFrame(now: number) {
+  const current = [...frames.values()];
+  frames.clear();
+  for (const cb of current) cb(now);
+  return current.length;
+}
 const { createRoot } = await import("react-dom/client");
 afterAll(() => { for (const [k, v] of saved) if (v === undefined) delete g[k]; else g[k] = v; });
 
@@ -31,10 +37,7 @@ test("at rest the live miner blinks and glances aside while the old replies stay
     const t = performance.now();
     for (let ms = 16; ms <= 36000; ms += 16) {
       jest.advanceTimersByTime(16);
-      const callbacks = [...frames.values()];
-      frames.clear();
-      for (const cb of callbacks) cb(t + ms);
-      if (callbacks.length) [...eyes, ...faces].forEach((el, i) => samples[i]!.add(el.getAttribute(i < 2 ? "d" : "transform")));
+      if (flushFrame(t + ms)) [...eyes, ...faces].forEach((el, i) => samples[i]!.add(el.getAttribute(i < 2 ? "d" : "transform")));
     }
     expect(samples.map((poses) => poses.size > 1)).toEqual([true, false, true, false]);
   } finally {
@@ -109,9 +112,7 @@ test("a nearby mouse catches his eye, a wave earns a hat tip, and a reply takes 
   const run = (ms: number) => {
     for (let t = 0; t < ms; t += 16) {
       now += 16;
-      const current = [...frames.values()];
-      frames.clear();
-      for (const cb of current) cb(now);
+      flushFrame(now);
     }
   };
   try {
@@ -191,4 +192,30 @@ test("D253/D261: every emotion draws the same paths from the smallest return not
       }
     }
   } finally { await act(async () => root.unmount()); body.remove(); }
+});
+
+test("a deliberate tickle of the moustache earns a chuckle, separate from the hat wave", async () => {
+  const body = document.createElement("div"); document.body.append(body);
+  const root = createRoot(body);
+  reduced.matches = false;
+  let now = performance.now();
+  try {
+    await act(async () => root.render(<Mole bare playful />));
+    const miner = body.querySelector("svg")!;
+    miner.getBoundingClientRect = () => new w.DOMRect(180, 180, 40, 33);
+    const move = (x: number, y: number) => {
+      w.document.dispatchEvent(new w.PointerEvent("pointermove", { pointerType: "mouse", clientX: x, clientY: y }));
+      now += 80;
+      flushFrame(now);
+    };
+    move(145, 145); move(235, 145); move(145, 145);
+    move(208, 204); move(192, 204); move(208, 204);
+    expect(miner.getAttribute("data-mood")).toBe("idle");
+    move(192, 204);
+    expect(miner.getAttribute("data-mood")).toBe("chuckle");
+  } finally {
+    await act(async () => root.unmount());
+    reduced.matches = true;
+    body.remove();
+  }
 });

@@ -90,3 +90,26 @@ test("the pointer landing on him: any of twelve friendly moves, each one that en
   }
   expect(seen.size).toBe(12);
 });
+
+test("F3103: the glance moves every frame, even between 120 Hz ticks", () => {
+  for (const hz of [90, 144, 165]) {
+    const s = puppet();
+    start(s, "thinking");
+    let last = s.v.look;
+    for (let i = 0; i < hz / 6; i++) {
+      advance(s, 1000 / hz);
+      expect(s.v.look).toBeLessThan(last);
+      last = s.v.look;
+    }
+  }
+});
+
+test("the blink and hat tip land at the same time through uneven frames", () => {
+  const sample = (frames: number[]) => {
+    const s = puppet();
+    start(s, "tip");
+    for (const ms of frames) advance(s, ms);
+    return drawing(s.v);
+  };
+  expect(sample([37, 45, 32, 14, 55, 30, 49])).toEqual(sample([262]));
+});

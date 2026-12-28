@@ -3,6 +3,7 @@
 Proposals Tyler picked from, with the reasoning, by area. `../DECISIONS.md` is the source of truth where they differ; each doc says which D-numbers it became.
 
 **Who Ore is for**
+- [What Ore optimizes for](what-ore-optimizes-for.md) — start here: the requirements a design works within and is judged by.
 - [Ore’s North Star](north-star.md) — the agreed product goal and a proposed way to test it through real work.
 - [A year with Ore](first-year.md) — a proposed learner journey from the first useful edit to teaching the skill to someone else.
 - [`daily-session.md`](daily-session.md) — the person and the daily session: 10 min to 1 hour over a due backlog that never empties (D144)
