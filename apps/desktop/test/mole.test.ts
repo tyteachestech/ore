@@ -91,7 +91,7 @@ test("the pointer landing on him: any of twelve friendly moves, each one that en
   expect(seen.size).toBe(12);
 });
 
-test("F-new-mole-cadence: the glance moves every frame, even between 120 Hz ticks", () => {
+test("F3103: the glance moves every frame, even between 120 Hz ticks", () => {
   for (const hz of [90, 144, 165]) {
     const s = puppet();
     start(s, "thinking");
