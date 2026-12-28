@@ -260,8 +260,10 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
     keepDrawn(skill, name, { at: new Date().toISOString(), came: theirs.filter((t) => got.has(t.id)).map((t) => t.name), missed: theirs.filter((t) => !got.has(t.id)).map((t) => t.name) });
     setMode("compare");
   };
+  /** Each blank page is a new board. */
+  const [page, setPage] = useState(0);
   const draw = (fresh = false) => {
-    if (fresh) (drafts.delete(key), (latest.current = []), setMine([]));
+    if (fresh) (drafts.delete(key), (latest.current = []), setMine([]), setPage((n) => n + 1));
     setStep(null);
     setMode("draw");
   };
@@ -319,6 +321,9 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
   const aimed = raw.find((e) => e.id === aim);
   const look = useMemo(() => (aimed ? { x: aimed.x, y: aimed.y, w: aimed.width, h: aimed.height } : null), [aimed]);
 
+  // What he drew last time is kept, so recalling it again starts from a blank page only when he says.
+  const again = !PHONE && mine.length > 0 && <button className="btn ghost" onClick={() => draw(true)}>Start again</button>;
+
   return createPortal(
     <Trap>
       <div ref={box} className="focus" role="dialog" aria-modal="true" aria-label={`Diagram: ${title}`} tabIndex={-1} data-mode={mode}>
@@ -330,11 +335,13 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
             <>
               {!PHONE && <button className="btn ghost" onClick={() => (close(), edit())}>Edit</button>}
               <button className="settings-btn" aria-pressed={step !== null} onClick={() => setStep(step === null ? 0 : null)}>Walk through</button>
+              {again}
               {!PHONE && <button className="pill-btn small" onClick={() => draw()}>{mine.length ? "Go on drawing" : "Draw from memory"}</button>}
             </>
           )}
           {mode === "draw" && (
             <>
+              {again}
               <button className="btn ghost" onClick={() => (start === "draw" ? close() : setMode("look"))}>Stop</button>
               <button className="pill-btn small" onClick={compareOrBack}>Compare</button>
             </>
@@ -350,6 +357,7 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
           <div className="diagram focus-draw">
             <div className="diagram-canvas">
               <Editor
+                key={page}
                 initial={latest.current}
                 files={{}}
                 name={name}

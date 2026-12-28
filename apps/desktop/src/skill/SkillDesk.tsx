@@ -127,8 +127,9 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     });
     ro.observe(el);
     ro.observe(inner);
-    for (const t of ["wheel", "keydown", "mousedown"]) el.addEventListener(t, his, { passive: true });
-    return () => (ro.disconnect(), ["wheel", "keydown", "mousedown"].forEach((t) => el.removeEventListener(t, his)));
+    // Anywhere: a pick in Contents or a link to his line scrolls the note from outside it.
+    for (const t of ["wheel", "keydown", "mousedown"]) window.addEventListener(t, his, { passive: true, capture: true });
+    return () => (ro.disconnect(), ["wheel", "keydown", "mousedown"].forEach((t) => window.removeEventListener(t, his, true)));
   }, []);
 
   // Room for a drawing beside its text (a wide window), or none: then it takes the page's width.

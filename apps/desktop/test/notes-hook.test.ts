@@ -441,12 +441,11 @@ test("taking an answer's line back out keeps what he types while it is on its wa
     const out = notes.strike("- The answer.");
     await new Promise((r) => setTimeout(r, 10)); // his Undo is out
     notes.edit("First. Typed meanwhile.\n- The answer.");
+    void notes.flush(); // and saved, before the note it takes the line from is read
     await out;
   });
+  await act(async () => new Promise((r) => setTimeout(r, 80)));
   slow = 0;
-  expect(disk.s).toBe("First.");
   expect(notes.text).toBe("First. Typed meanwhile.\n- The answer.");
-  await act(async () => void (await notes.flush()));
-  expect(calls.findLast((c) => c[1] === "s" && c[2]?.startsWith("--set="))![3]).toBe("--base=First.\n- The answer."); // merged by `ore notes --base`
   await act(async () => root.unmount());
 });

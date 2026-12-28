@@ -249,11 +249,11 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
 
   const strike = useCallback(async (line: string) => {
     if (!(await flush())) return;
+    const mine = saved.current;
     const before = (await queue(() => ore<Notes>("notes", ...key.split(" ")))).text;
     const lines = before.split("\n");
     const i = lines.lastIndexOf(line);
     if (i < 0) return;
-    const mine = saved.current;
     const after = lines.toSpliced(i, 1).join("\n");
     await put(key, after, before)();
     // Typed in while it was on its way: his words stay, and their save merges it in, as an append's do.

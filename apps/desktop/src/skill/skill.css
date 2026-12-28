@@ -16,8 +16,7 @@
 @container desk-bar (max-width: 520px) { .desk-bar > :is(.skill-name, .skill-importance) { display: none; } .desk-tabs .side-tabs button { padding: 0 9px; } }
 .desk-body { position: relative; flex: 1; min-height: 0; }
 .desk-note, .desk-pane { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
-/* His place is kept as a distance from the top, so the browser never moves it as the parts over the note load. */
-.desk-note { container: desk / inline-size; overflow-anchor: none; }
+.desk-note { container: desk / inline-size; }
 /* Laid out while another tab is over it, so it keeps its place to the pixel; out of sight and out of reach. */
 .desk-note[data-away] { visibility: hidden; }
 .desk-pane { background: var(--bg); }

@@ -111,9 +111,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     const want = Number(load(noteScroll) ?? 0);
     // A ⌘K match decides where the note is instead.
     if (!loaded || !el || !(want > 0) || findInNote) return;
-    el.style.overflowAnchor = "none"; // the parts over the note load after it, and must not move his place
-    const stop = holdScroll(el, want, restoring, "touchstart");
-    return () => (stop(), void (el.style.overflowAnchor = ""));
+    return holdScroll(el, want, restoring, "touchstart");
   }, [loaded, noteScroll]);
   const editor = useRef<NoteEditorHandle>(null);
   // The iPhone's sheets: one open at a time, at its medium height first.
@@ -366,16 +364,24 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
 /** Puts a page back at a saved place. The note's editor is made and laid out over some frames, a second or more on a
  *  slow machine, so the place is set again each frame until the page is tall enough to hold it: given up after 30
  *  frames, a slow machine left the note at the top it had while the editor was still empty (F2181).
+ *  The parts over the note load after it, and the browser's own scroll anchoring would move the place by their height, so
+ *  that is off until he moves or they are in.
  *  His own scroll, key or click first ends it: his place wins. `restoring` is set meanwhile: those scrolls aren't his to save. */
 export function holdScroll(el: HTMLElement, want: number, restoring: { current: boolean }, his: "wheel" | "touchstart"): () => void {
   const end = performance.now() + 3000;
   let raf = 0;
   const stop = () => {
     cancelAnimationFrame(raf);
-    for (const t of [his, "keydown", "mousedown"]) el.removeEventListener(t, mine);
     restoring.current = false;
   };
-  const mine = () => stop();
+  const mine = () => {
+    stop();
+    clearTimeout(settled);
+    for (const t of [his, "keydown", "mousedown"]) el.removeEventListener(t, mine);
+    el.style.overflowAnchor = "";
+  };
+  const settled = window.setTimeout(mine, 3000);
+  el.style.overflowAnchor = "none";
   const put = () => {
     el.scrollTop = want;
     if (Math.abs(el.scrollTop - want) > 1 && performance.now() < end) raf = requestAnimationFrame(put);
@@ -384,7 +390,7 @@ export function holdScroll(el: HTMLElement, want: number, restoring: { current: 
   restoring.current = true;
   for (const t of [his, "keydown", "mousedown"]) el.addEventListener(t, mine, { once: true });
   put();
-  return stop;
+  return mine;
 }
 
 /** The skill's badge opens the icon picker in place, as a Notion page icon does; picks save at once. */

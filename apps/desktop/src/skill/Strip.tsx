@@ -54,14 +54,14 @@ export function Strip({ toread, tries, questions, failed, onRead, onAdd, onTry, 
       <button className="desk-cell" data-kind="try" disabled={!tries && !failed.tries} onClick={() => (now ? onTry(now.id) : onTries())}>
         {now ? <TryMark t={now} size={15} /> : <TryIcon size={16} aria-hidden="true" />}
         <span className="words">
-          <span className="t">{now ? <TryLine t={now} /> : !tries ? failed.tries && "Your tries didn’t load" : tries.length ? "Pick what to try next" : "Plan something to try"}</span>
+          <span className="t">{now ? <TryLine t={now} /> : failed.tries ? "Your tries didn’t load" : !tries ? null : tries.length ? "Pick what to try next" : "Plan something to try"}</span>
           {now && <span className="s">{last ? `Last time: ${last}` : now.when}</span>}
         </span>
       </button>
-      <button className="desk-cell" data-kind="question" disabled={!questions && !failed.questions} onClick={() => (q ? onQuestion(q.id) : questions ? onAsk() : onQuestions())}>
+      <button className="desk-cell" data-kind="question" disabled={!questions && !failed.questions} onClick={() => (q ? onQuestion(q.id) : failed.questions ? onQuestions() : onAsk())}>
         <AskIcon size={16} aria-hidden="true" />
         <span className="words">
-          <span className="t">{q ? questionText(q) : !questions ? failed.questions && "Your questions didn’t load" : "Ask a question"}</span>
+          <span className="t">{q ? questionText(q) : failed.questions ? "Your questions didn’t load" : questions && "Ask a question"}</span>
           {q && <span className="s">{soFar(q)}</span>}
         </span>
       </button>
