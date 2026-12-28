@@ -291,6 +291,29 @@ journey("a lesson's transcript in its own box: it opens where he left it, its fo
     await box.waitFor();
     const down = () => text.evaluate((el) => Math.round(el.scrollTop));
     await until("the page opens where he left it too", async () => Math.abs((await down()) - 240) < 5).catch(async () => { throw new Error(`the page was left at 240 and opened at ${await down()}`); });
+    // Read on in the talk on his iPhone: it opens there here too, and the iPhone was told where he left it here (month 5, astronomer M7).
+    const { places } = (await ore("ls", "--all")) as unknown as { places: { id: string; pos: number; talk?: string }[] };
+    const mine = places.find((p) => p.id === made.id);
+    if (!mine?.talk) throw new Error(`the other device isn't told where the talk was left: ${JSON.stringify(mine)}`);
+    writeFileSync(join(LIB, "reading/places.phone.jsonl"), JSON.stringify({ ...mine, at: new Date(Date.now() + 1000).toISOString(), talk: "99:0 Sentence20ofthetalkisspoken" }) + "\n");
+    await page.reload();
+    await openSource(page, "A lesson with a talk");
+    await box.waitFor();
+    await until("the talk opens where he left it on his iPhone", async () => /Sentence 20,/.test(await at())).catch(async () => { throw new Error(`left at Sentence 20 on the iPhone, opened at ${await at()}`); });
+    // And while it stands open here: he read on in the talk alone, so the page itself goes to its top (Codex's review).
+    await page.waitForTimeout(500); // come to rest there first: a page still settling takes no place
+    const { place: _, ...top } = mine as typeof mine & { place?: string };
+    writeFileSync(join(LIB, "reading/places.phone.jsonl"), JSON.stringify({ ...top, pos: 0.4, at: new Date(Date.now() + 2000).toISOString(), talk: "99:0 Sentence12ofthetalkisspoken" }) + "\n");
+    await page.evaluate(async () => {
+      const real = Date.now;
+      dispatchEvent(new Event("blur"));
+      await new Promise((go) => setTimeout(go, 50));
+      Date.now = () => real() + 60_000; // back after a minute away: the list is read again
+      dispatchEvent(new Event("focus"));
+      Date.now = real;
+    });
+    await until("the open talk goes where he read on to", async () => (await at()) === "Sentence 12, page at 0").catch(async () => { throw new Error(`he read on to Sentence 12 on the iPhone, and the open page is at ${await at()}`); });
+    await box.evaluate((el) => { el.scrollTop = 0; });
     // A drag from a line in the box, let go in the gap under it.
     await text.evaluate((el) => { el.scrollTop = 200; });
     await page.waitForTimeout(300);

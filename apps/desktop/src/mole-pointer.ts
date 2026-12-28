@@ -10,6 +10,7 @@ export function followPointer(
   const button = svg.closest("button");
   const fine = matchMedia("(hover: hover) and (pointer: fine)");
   let frame: number | undefined, x = 0, y = 0, watching = false, timer = 0;
+  let gesture: "tip" | "chuckle" | null = null;
   let side = 0, crossings = 0, lastCross = 0;
   let last: Mood | null = null, until = 0;
   const clear = () => {
@@ -35,17 +36,22 @@ export function followPointer(
     const dx = x - b.left - b.width / 2, dy = y - b.top - b.height / 2;
     const distance = Math.hypot(dx, dy), reach = Math.max(192, b.width * 2);
     if (!b.width || distance >= reach) return clear();
-    // Wave back and forth just above the brim. Cross his whole face three times,
-    // so a single pass on the way to the field or the scrollbar cannot set it off.
-    if (dy < -b.height / 2 && dy > -130 && Math.abs(dx) < 120) {
-      if (Math.abs(dx) > Math.min(b.width / 2, 26) && Math.sign(dx) !== side) {
-        // Count from the first crossing, however long the pointer rested before the wave.
-        crossings = !side ? 0 : now - lastCross < 450 ? crossings + 1 : 1;
-        side = Math.sign(dx);
-        lastCross = now;
-        if (crossings === 3) return react("tip");
-      }
-    } else side = crossings = 0;
+    // Three sweeps above the brim earn a tip. Tickle the whiskers instead for a laugh.
+    // Count each separately so a single pass on the way to the field does nothing.
+    const wave = dy < -b.height / 2 && dy > -130 && Math.abs(dx) < 120;
+    const tickle = dy > b.height * 0.1 && dy < b.height * 0.37 && Math.abs(dx) < b.width * 0.39;
+    const zone = wave ? "tip" : tickle ? "chuckle" : null;
+    if (zone !== gesture) {
+      gesture = zone;
+      side = crossings = 0;
+    }
+    const threshold = wave ? Math.min(b.width / 2, 26) : b.width * 0.12;
+    if (zone && Math.abs(dx) > threshold && Math.sign(dx) !== side) {
+      crossings = !side ? 0 : now - lastCross < 450 ? crossings + 1 : 1;
+      side = Math.sign(dx);
+      lastCross = now;
+      if (crossings === 3) return react(zone);
+    }
     // Ease back to the original pose at the edge of his reach, and when the mouse rests.
     const amount = Math.min(1, (reach - distance) / 64);
     const radius = Math.max(distance, b.width, 50);

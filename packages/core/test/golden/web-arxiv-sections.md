@@ -6,7 +6,7 @@ url: https://arxiv.org/html/2401.00003
 author: Ines Obuya
 published: 2024-01
 captured_at: <time>
-text_sha256: 25c9f42b1fad8256a9be1bb5934dc89de4db2fd19b376388e67a6fe7ba31283e
+text_sha256: b3d1be75cabd7080507c2df73dfa9b586e2b3e7620834750ede9ff5888e1bfa5
 status: inbox
 skills: []
 topics: []
@@ -23,7 +23,7 @@ $$
 \begin{aligned}
 \text{k}(c) & =\texttt{<API>}\,a_{c}\,\texttt{</API>} \\
 \text{k}(c,r) & =\texttt{<API>}\,a_{c}\rightarrow r\,\texttt{</API>}
-\end{aligned}
+\end{aligned} \tag{1}
 $$
 
 where $$p(\texttt{<API>}\mid x)$$, the chance that a kite asks at all, is small:

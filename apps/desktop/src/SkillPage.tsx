@@ -975,11 +975,6 @@ function Growth({ points }: { points: SkillStats["growth"] }) {
   );
 }
 
-
-
-
-
-
 // Kept past a quit, as a dig's and a try's words are: held in memory alone, a restart lost them (real-use round 9).
 const recallDrafts = kept<string>("ore.skill-recall-drafts", 30 * 24 * 3600_000);
 

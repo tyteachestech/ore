@@ -1053,7 +1053,8 @@ type Edge = { from: string; to: string; label: string };
 
 /** Parses lines of `A -> B`, `A -causes-> B`, chains (`A -> B -> C`) and indented outlines (a line
  *  indented under another is its child), the text form of a concept map. A name in `(…)` is an
- *  ellipse and in `{…}` a diamond, as in Mermaid. */
+ *  ellipse and in `{…}` a diamond, as in Mermaid. A label starts at the last ` -` before its arrow: a suffix
+ *  (`Plural -ler -before-> Case -de`) is part of the name. */
 export function parseMap(src: string): { nodes: string[]; edges: Edge[]; kinds: Map<string, "ellipse" | "diamond"> } {
   const nodes: string[] = [];
   const key = new Map<string, string>();
@@ -1077,7 +1078,7 @@ export function parseMap(src: string): { nodes: string[]; edges: Edge[]; kinds: 
   for (const line of src.split("\n")) {
     if (!line.trim()) continue;
     const indent = line.match(/^\s*/)![0].replace(/\t/g, "  ").length;
-    const parts = line.trim().split(/\s+-(?:([^>]+?)-)?>\s+|\s*->\s*/);
+    const parts = line.trim().split(/\s+-(?:((?:(?!\s-)[^>])+?)-)?>\s+|\s*->\s*/);
     // split() with a capture group interleaves labels: [node, label, node, label, node…]
     const names: (string | null)[] = [];
     const labels: string[] = [];

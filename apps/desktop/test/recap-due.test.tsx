@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
-import { act } from "react";
+import { act, useEffect } from "react";
 import { withRoot } from "./fixtures/root";
-import { newRun, PartRecall, RecallRecap } from "../src/PartRecall";
+import { newRun, PartRecall, RecallRecap, useHeld } from "../src/PartRecall";
 import type { Item, Skill } from "../src/ore";
 import { wakeOpenScreens } from "../src/util";
 
@@ -58,4 +58,26 @@ test("an open recall keeps its original heading when sync inserts another part a
   await show("Beginnings");
   await show("Examples");
   expect(slot.querySelector("h2")?.textContent).toBe("Beginnings");
+}));
+
+/** A recall already compared: what `useHeld` keeps of one he left and came back to. */
+function Compared({ r }: { r: { text: string; lines: string[]; left_out: number[] } }) {
+  const [, set] = useHeld<unknown>("stats 0 How sure is a mean state", null);
+  useEffect(() => set({ at: "compared", r }), []);
+  return null;
+}
+
+test("Recall shows his note's lines as the note does, beside what he wrote and in the recap: formulas set, no backslash before a dash", () => withRoot(async (w, slot, root) => {
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async () => [] } });
+  const lines = ["Standard error: $$SE = \\frac{s}{\\sqrt{n}}$$ and the interval", "\\- skew needs a larger n"];
+  const skill = { id: "stats", name: "Statistics" } as Skill;
+  await act(async () => root.render(<Compared r={{ text: "The sd over root n", lines, left_out: [2] }} />));
+  await act(async () => root.render(<TooltipProvider><PartRecall
+    skill={skill} at={0} part="How sure is a mean" lines={lines} blocked={false}
+    add={async () => false} onRun={() => {}} onOpenAt={() => {}} onNext={() => {}} onRecap={() => {}} onClose={() => {}}
+  /></TooltipProvider>));
+  expect(slot.querySelectorAll(".theirs li .katex")).toHaveLength(1);
+  expect(slot.querySelectorAll(".theirs li")[1]!.textContent).toBe("- skew needs a larger n (you left this out)");
+  await act(async () => root.render(<TooltipProvider><RecallRecap skill={skill} run={{ ...newRun(), missed: [lines[1]!] }} onReview={() => {}} onOpenSource={() => {}} onClose={() => {}} /></TooltipProvider>));
+  expect(slot.querySelector(".recap-did")!.textContent).toContain("Left out: “- skew needs a larger n”");
 }));

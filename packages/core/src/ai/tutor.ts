@@ -251,7 +251,7 @@ export function sectionAt(body: string, at: string, near?: number): { start: num
   return { start: h.start, end: heads.find((n) => n.start > h.start && n.level <= h.level)?.start ?? body.length };
 }
 
-/** Asked from Home, with nothing open or named: his skills, and the sources he read and the exercises he reviewed last,
+/** Asked with no source open or named, from Home or a skill's page: his skills, and the sources he read and the exercises he reviewed last,
  *  newest first. "What have I been learning?" shares no words with any of them, and got a word search alone. */
 function latelyOf(lib: Library) {
   const skills = new Map(loadSkills(lib).skills.filter((s) => !s.archived).map((s) => [s.id, s.name]));
@@ -274,7 +274,7 @@ function latelyOf(lib: Library) {
  *  days of stability, D90), newest first, question only. So an explanation can start from what he knows and aim
  *  at what he wants it for. */
 export function learnerOf(lib: Library, focus: TutorFocus) {
-  if (!focus.item && !focus.sources?.length && !focus.skills?.length) return latelyOf(lib);
+  const lately = !focus.item && !focus.sources?.length ? latelyOf(lib) : {};
   const open = focus.item ? findItem(lib, focus.item) : undefined;
   const items = new Set([...(open ? [open.meta.id] : []), ...(focus.sources ?? []).map((id) => findItem(lib, id).meta.id)]);
   const ids = new Set([...(open?.meta.skills ?? []), ...(focus.skills ?? [])]);
@@ -286,7 +286,7 @@ export function learnerOf(lib: Library, focus: TutorFocus) {
   if (cards.length) for (const r of readReviews(lib)) if (!last.has(r.card) || last.get(r.card)!.ts <= r.ts) last.set(r.card, r);
   const held = (id: string) => { const r = last.get(id); return !!r && r.rating >= 3 && r.state_after.stability >= SOLID_DAYS; };
   const known = cards.filter((c) => held(c.meta.id)).sort((a, b) => last.get(b.meta.id)!.ts.localeCompare(last.get(a.meta.id)!.ts)).slice(0, 5).map((c) => cut(c.question, 240));
-  return { ...(why.length ? { why } : {}), ...(reading_for.length ? { reading_for } : {}), ...(known.length ? { known } : {}) };
+  return { ...lately, ...(why.length ? { why } : {}), ...(reading_for.length ? { reading_for } : {}), ...(known.length ? { known } : {}) };
 }
 
 const titleWords = (text: string) => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();

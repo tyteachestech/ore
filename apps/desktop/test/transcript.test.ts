@@ -58,6 +58,16 @@ describe("transcript alignment", () => {
   });
 });
 
+test("a page's own text under its video has no time and no heading of the transcript's", async () => {
+  const { stampBefore } = await import("../src/transcript");
+  const { headingAt, sourceHeadings } = await import("../src/source-headings");
+  const body = "## Video transcript\n\n[02:03] Always go right.\n\n## From the description\n\nA lesson.\n\n<!-- end of video transcript -->\n\nTrees show constituency.\n\n## Check\n\nDraw one.\n";
+  const at = (words: string) => headingAt(sourceHeadings(body), body.indexOf(words), body)?.title;
+  expect(stampBefore(body, body.indexOf("Always"))).toBe("2:03");
+  expect(stampBefore(body, body.indexOf("Trees"))).toBeUndefined();
+  expect([at("A lesson"), at("Trees"), at("Draw")]).toEqual(["From the description", undefined, "Check"]);
+});
+
 describe("stampBefore: when a quote a card points to is spoken (D99)", () => {
   test("the last stamp at or before the quote, as the player shows it", async () => {
     const { stampBefore } = await import("../src/transcript");

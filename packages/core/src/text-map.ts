@@ -276,18 +276,27 @@ export function passageText(md: string, drawn = false): string {
 export const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
 /** What starts a new part: a heading, or a book's next chapter. */
 const HEADING = /^(?:#{1,6}\s|\*\*[^*]+\*\*\s*$|<!-- chapter \d+ -->)/;
-/** What heads the end of a paper or a wiki page: kept for the record, not read. */
-const RECORD = /^[#*\s\d.]*(?:references|bibliography|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?)[:.]?[*\s]*$/i;
+/** What heads the end of a paper, a book or a wiki page: kept for the record, not read. */
+const RECORD = /^[#*\s\d.]*(?:references|bibliography|(?:(?:general|subject|name|author) )?index|further reading|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?|(?:supplementary|supporting|associated) (?:materials?|information|data)|(?:ethics|funding) statement|(?:author contributions?|(?:competing|conflicts? of) interests?|(?:data|code|data and code|data, materials, and software) availability)(?: statement)?)[:.]?[*\s]*$/i;
+/** A letter of a book's index. */
+const LETTER = /^#+\s+\p{L}\s*$/u;
+/** Which lines stand under such a heading. */
+export function recordLines(body: string): boolean[] {
+  let record = false;
+  return proseLines(body).map((line) => {
+    if (HEADING.test(line)) record = RECORD.test(line) || (record && LETTER.test(line));
+    return record;
+  });
+}
 /** Whether a finish at `reached` stops partway (D100): more is left than the last few lines (credits, a sign-off).
- *  Lines that are only a link ("Other posts in this series"), references, footnotes and thanks hold nothing to read,
+ *  Lines that are only a link ("Other posts in this series"), references, footnotes, thanks and an index hold nothing to read,
  *  so they don't count. */
 export function stopsPartway(body: string, reached: number): boolean {
-  const prose = proseLines(body);
-  let at = 0, left = 0, record = false;
+  const record = recordLines(body);
+  let at = 0, left = 0;
   for (const [i, line] of body.split("\n").entries()) {
     const end = at + line.length;
-    if (HEADING.test(prose[i]!)) record = RECORD.test(line);
-    if (end >= reached && !record && !LINK_LINE.test(line) && !/^\[\^[^\]\s]+\]:/.test(line)) left += end + 1 - Math.max(at, reached);
+    if (end >= reached && !record[i] && !LINK_LINE.test(line) && !/^\[\^[^\]\s]+\]:/.test(line)) left += end + 1 - Math.max(at, reached);
     if (left > 400) return true;
     at = end + 1;
   }
@@ -337,7 +346,7 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array, next = ""
     if (code[m.index] === 1 || mask[m.index]) continue;
     const end = m.index + m[0].length;
     if (md[end - 1] !== "]" && !/^[^\]\s]*\]/.test(next)) continue;
-    if (md[end] === ":") {
+    if (md[end] === ":" && /^[\s>]*(?:[-*+]\s+)?$/.test(md.slice(md.lastIndexOf("\n", m.index) + 1, m.index))) {
       mask.fill(1, m.index, m.index + 2);
       mask[end - 1] = 1;
     } else mask.fill(1, m.index, end);

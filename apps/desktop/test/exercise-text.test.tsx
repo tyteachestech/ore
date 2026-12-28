@@ -96,3 +96,13 @@ test("a highlight's passage on one line draws its formulas", () => {
   expect(passageText("$$a + % the first\nb$$", true)).toBe("\u0002a + % the first\nb\u0003");
   expect(drawn("`echo $$` prints the shell, `kill $$` ends it")).toBe("echo $$ prints the shell, kill $$ ends it");
 });
+
+test("a numbered equation is drawn with its number in a line of text too, not as red code", () => {
+  const numbered = ["$$\nM = 4\\pi r^3 \\tag{4}\n$$", "$$\\begin{align*} a & = b \\tag{1} \\\\ c & = d \\tag{2} \\end{align*}$$"];
+  const drawn = numbered.map((text) => renderToStaticMarkup(createElement(Formulas, { text: passageText(text, true) })));
+  const cell = renderToStaticMarkup(createElement(ExerciseText, { text: numbered[0]!, inline: true }));
+  for (const html of [...drawn, cell]) expect(html).not.toContain("katex-error");
+  expect(drawn[0]).toContain("(4)");
+  expect(drawn[1]).toContain("(2)");
+  expect(spoken(numbered[0]!)).toContain("equals");
+});

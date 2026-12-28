@@ -821,16 +821,7 @@ export class ReviewSession<S> {
         this.undos = this.undos.slice(0, -1);
         throw new Stale(errorText(e));
       });
-      if (end) {
-        try {
-          await this.run("session", "reopen", end.session.id);
-          if (this.session) this.session.open = true;
-        } catch (e) {
-          // The rating is already gone. Keep its Undo completed; the next rating retries reopening.
-          this.screen.notify(errorText(e), "error");
-        }
-        this.end = null;
-      }
+      if (end) await this.reopen(end);
       this.reviewed--;
       // A rating from before midnight's rollover: the count is the new day's now, so only its own time comes off.
       this.activeMs = last.day === this.beforeDay ? last.activeMs : Math.max(0, this.activeMs - last.ms);
@@ -853,6 +844,18 @@ export class ReviewSession<S> {
       // A failure goes to the history, which says why and puts the step back (one that can never apply, `Stale`, leaves it).
       this.setBusy(false);
     }
+  }
+
+  /** From the end screen back into its session, for an Undo that is already written. */
+  private async reopen(end: NonNullable<typeof this.end>) {
+    try {
+      await this.run("session", "reopen", end.session.id);
+      if (this.session) this.session.open = true;
+    } catch (e) {
+      // What he took back is already gone. Keep its Undo completed; the next rating retries reopening.
+      this.screen.notify(errorText(e), "error");
+    }
+    this.end = null;
   }
 
   /** The history's undo and redo of a rating while Review shows it: the write's promise, or null when it isn't the session's to do. */
@@ -956,7 +959,8 @@ export class ReviewSession<S> {
   }
   private redoLater = (p: Put<S>) => (this.queue?.[0]?.id === p.id && this.later(p) ? Promise.resolve() : null);
 
-  /** Retires the exercise on screen (a new one is deleted) and moves on; on the history. False if it did not. */
+  /** Retires the exercise on screen (a new one is deleted) and moves on; on the history. False if it did not. Undone
+   *  while the session is still on screen, its end screen too, the exercise is in front of him again, as he had it. */
   async retire(card: { id: string; state: string }, isNew: boolean): Promise<boolean> {
     if (this.busy) return false;
     const { run } = this;
@@ -967,18 +971,33 @@ export class ReviewSession<S> {
       await run("card", "retire", card.id);
       const { id, state } = card;
       this.retired.add(id);
+      const entry = this.queue?.[0], on = this.screen.shown();
+      const was = on?.id === id ? { id, shown: on.shown, elapsed: this.elapsed() } : undefined;
       notify(
         isNew ? "Exercise deleted" : "Exercise retired",
         "info",
         async () => {
           if (state === "retired") return;
-          this.dropAhead();
-          return run("card", "restore", id, opt("state", state)).then(() => {
+          const did = await this.hold(async () => {
+            this.dropAhead();
+            await run("card", "restore", id, opt("state", state));
             this.retired.delete(id);
-            notify("Exercise restored. It comes back in a later review.");
+            if (!this.mounted || !entry || !this.queue) return;
+            if (this.end) await this.reopen(this.end);
+            if (was) this.restore = was;
+            this.setQueue([entry, ...this.queue.filter((e) => e.id !== id)]);
           });
+          if (!did) throw new Error("Still saving. Try again in a moment.");
         },
-        () => (this.dropAhead(), run("card", "retire", id).then(() => void this.retired.add(id))),
+        async () => {
+          const did = await this.hold(async () => {
+            this.dropAhead();
+            await run("card", "retire", id);
+            this.retired.add(id);
+            this.setQueue(this.queue && this.queue.filter((e) => e.id !== id));
+          });
+          if (!did) throw new Error("Still saving. Try again in a moment.");
+        },
       );
       this.setQueue(this.queue && afterAnswer(this.queue, false));
       return true;

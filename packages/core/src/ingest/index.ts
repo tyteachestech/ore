@@ -24,6 +24,7 @@ import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, I
 import { academyVideo, isCourseUrl, isPlaylistUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
+import type { Paper } from "./web.ts";
 import { languageTag, scriptLanguage, soundLanguage } from "./language.ts";
 import { arxivId } from "./links.ts";
 import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
@@ -133,6 +134,8 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
   if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
   if (/\]\(<?http:\/\//.test(body)) body = (await import("./markdown.ts")).unlinkFileNames(body);
   const title = one(data.title)?.trim() || email?.title || titleFromMarkdown(body, fallback);
+  // A tool's note over the first heading ("README.md is generated from README.Rmd"), which hid it from the two rules below; never Ore's own page marks.
+  body = body.replace(/^(?:<!--(?! (?:page|chapter|slide) \d)(?:(?!-->)[\s\S])*-->\s*)+(?=# )/, "");
   // A logo and badges over the heading that is the title go under it too.
   const over = body.match(new RegExp(`^((?:${PICTURE.source}|[\\s-])+)(# .+)\\n`, "i"));
   if (over?.[2] === `# ${title}`) body = `${over[2]}\n\n${over[1]!.trim()}\n${body.slice(over[0].length)}`;
@@ -155,8 +158,8 @@ async function vimeoDate(id: string): Promise<string | undefined> {
   return typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : undefined;
 }
 
-/** Video sites yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
-export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/)/;
+/** Video sites (and SoundCloud) yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
+export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/|(?:w\.)?soundcloud\.com\/(?:player\/?\?(?:.*&)?url=|(?!(?:player|discover|search|you|charts|pages|stations)(?![\w-]))[\w-]+\/(?!(?:sets|tracks|albums|reposts|likes|popular-tracks|followers|following|comments)(?![\w-]))[\w-]+))/;
 /** A podcast's own page on Apple Podcasts or Spotify: a list of episodes, which came in as an article of their blurbs. */
 const SHOW = /^https?:\/\/(?:podcasts\.apple\.com\/(?!.*[?&]i=)(?:.+\/)?id\d+|open\.spotify\.com\/(?:intl-\w+\/)?show\/)/;
 const PODCAST = /^https?:\/\/(?:podcasts\.apple\.com\/.+[?&]i=|open\.spotify\.com\/episode\/|overcast\.fm\/|pca\.st\/|(?:play\.)?pocketcasts\.com\/podcasts?\/)/;
@@ -481,15 +484,15 @@ function pastScan(html: string): string | undefined {
 
 /** The paper a page of its abstract leads to: its page, else its PDF (a new preprint has that first). Refused when neither
  *  is there for Ore, as with a journal's subscribers' papers: the abstract is never saved as the paper. */
-async function wholePaper(paper: { full?: string; pdf?: string }, opts: AddOptions, hops = 0): Promise<NewItem> {
+async function wholePaper(paper: Paper, opts: AddOptions, hops = 0): Promise<NewItem> {
   // A paper's own page that answers with the abstract again comes back here, one hop on.
   if (hops < 3) {
     const page = paper.full && (await fromUrl(paper.full, opts, 3).catch(() => null));
     if (page) return page;
     const pdf = paper.pdf && (await fromUrl(paper.pdf, opts, 3).catch(() => null));
-    if (pdf && pdf.type === "pdf") return pdf;
+    if (pdf && pdf.type === "pdf") return { ...pdf, title: paper.title || pdf.title, author: paper.author ?? pdf.author, published: paper.published ?? pdf.published };
   }
-  throw new Error(`That page holds only part of the text, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and add that page.`);
+  throw new Error(`That page holds only part of the text, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and ${paper.full ? "add that page" : "save it, then add that file"}.`);
 }
 
 async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem> {
@@ -797,16 +800,19 @@ export async function arxivListing(url: string, draft: NewItem): Promise<NewItem
   // One with no title in its markup has its link's.
   const stamp = /^(?:arXiv:\S+|https?:\/\/)/i.test(draft.title ?? "");
   if (!id || (draft.author && draft.published && !stamp)) return draft;
-  const res = await fetch(`https://export.arxiv.org/api/query?id_list=${id}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) }).catch(() => null);
-  const xml = res?.ok ? await res.text().catch(() => "") : "";
+  const read = (at: string) => fetch(at, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+  const xml = await read(`https://export.arxiv.org/api/query?id_list=${id}`);
   // An id arXiv can't find answers with an error entry ("Error", by "arXiv api core"), not a paper.
   const found = xml.match(/<entry>([\s\S]*?)<\/entry>/)?.[1] ?? "";
   const entry = /<id>[^<]*api\/errors/.test(found) ? "" : found;
   const xmlText = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-  const names = [...entry.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)].map((m) => xmlText(m[1]!)).filter(Boolean);
-  const published = entry.match(/<published>([^<]+)<\/published>/)?.[1]?.trim();
+  // The listing turns askers away when it is busy; the paper's own page says the same in its head.
+  const page = entry ? "" : await read(`https://arxiv.org/abs/${id}`);
+  const head = (name: string) => [...page.matchAll(new RegExp(`<meta name="citation_${name}" content="([^"]+)"`, "g"))].map((m) => xmlText(m[1]!));
+  const names = entry ? [...entry.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)].map((m) => xmlText(m[1]!)).filter(Boolean) : head("author").map((n) => n.replace(/^([^,]+), (.+)$/, "$2 $1"));
+  const published = entry ? entry.match(/<published>([^<]+)<\/published>/)?.[1]?.trim() : head("date")[0]?.replaceAll("/", "-");
   const author = byline(names);
-  const title = xmlText(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? "") || undefined;
+  const title = (entry ? xmlText(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? "") : head("title")[0]) || undefined;
   // With no listing, the paper's number says the month it came out (1602.07032, hep-th/9711200).
   const [, year, month] = id.match(/(?:^|\/)(\d{2})(\d{2})/)!;
   return { ...draft, title: stamp && title ? title : draft.title, author: author ?? draft.author, published: draft.published ?? published ?? `${Number(year) > 90 ? 19 : 20}${year}-${month}` };
@@ -878,7 +884,9 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
   // The same file added again (dropped twice, or a copy) is the source already here.
   let same = !isUrl && sameFile(lib, ready);
   // Looked for again under the write lock: the same link or file added at once by another add (F572).
-  const made = same ? undefined : await createFiledItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
+  // Another link to a book or paper he has is the one he has: a site has several to the same file.
+  const already = () => (isUrl ? byLink(lib, input, true) ?? (wholeFile(ready) ? sameFile(lib, ready, true) : undefined) : sameFile(lib, ready));
+  const made = same ? undefined : await createFiledItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, already);
   if (made?.already && opts.preview) return made; // a Feed post opened twice at once is still only being read
   if (made?.already) same = made;
   const item: Item & Partial<Kept> = same ? await keep(lib, same, opts, ready) : made!;
@@ -951,12 +959,18 @@ export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   return why ? { refused: why } : { title: w.title, author: w.author, words: listedWords(w.markdown), type: "article" };
 }
 
+/** The bytes of a document that holds all of itself, with its ending. */
+function wholeFile({ source: src }: NewItem) {
+  return src && "data" in src && typeof src.data !== "string" && ["epub", "pdf", "docx", "xlsx", "pptx", "rtf"].includes(src.ext) ? { ext: src.ext, data: src.data } : undefined;
+}
+
 /** A reader upgrade can change the extracted text of the very same book. For self-contained
  *  documents also compare the original, checking size before reading any bytes. A saved page
- *  or Markdown file may depend on neighbouring files, so its bytes alone aren't its content. */
-function sameFile(lib: Library, draft: NewItem): Item | undefined {
-  const src = draft.source;
-  if (!src || !("data" in src) || typeof src.data === "string" || !["epub", "pdf", "docx", "xlsx", "pptx", "rtf"].includes(src.ext)) return sameText(lib, draft.body);
+ *  or Markdown file may depend on neighbouring files, so its bytes alone aren't its content. By another link (`linked`)
+ *  only the same bytes are the same file: a form's two versions can read alike. */
+function sameFile(lib: Library, draft: NewItem, linked = false): Item | undefined {
+  const src = wholeFile(draft);
+  if (!src) return sameText(lib, draft.body);
   const items = allItems(lib, { preview: true }).filter((i) => !i.meta.course);
   const hash = sha256(draft.body.replace(/\r\n?/g, "\n"));
   const bytes = src.data;
@@ -973,7 +987,7 @@ function sameFile(lib: Library, draft: NewItem): Item | undefined {
   // An old duplicate with today's extracted text may have been archived to keep the copy with progress.
   for (const archived of [false, true]) {
     const group = items.filter((i) => !!i.meta.archived_at === archived);
-    const match = group.find((i) => i.meta.text_sha256 === hash) ?? group.find(original);
+    const match = (linked ? undefined : group.find((i) => i.meta.text_sha256 === hash)) ?? group.find(original);
     if (match) return match;
   }
 }
@@ -1036,9 +1050,7 @@ export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}
   if (had) return addSource(lib, tab.url, opts);
   const host = new URL(tab.url).host;
   const draft = await tabDraft(tab, host);
-  const item = await createFiledItem(lib, { ...(await withImages(draft)), skills: opts.skills });
-  await makeThumbnail(item);
-  return item;
+  return saveSource(lib, tab.url, { skills: opts.skills }, true, await withImages(draft));
 }
 
 async function tabDraft(tab: Tab, host: string): Promise<NewItem> {
@@ -1081,13 +1093,19 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
   const before = sameText(lib, md.body.trim() + "\n");
   if (before) return keep(lib, before, opts);
   const saved = await saveImages(md.body.trim() + "\n");
-  const body = saved.body;
+  const { title, body } = titled(md.title, saved.body);
   // A pasted page's charts, drawn as it was read (F744), beside the images it shows.
   const assets = [...((draft?.assets) ?? []), ...saved.assets];
-  const same = sameText(lib, body);
+  const same = sameText(lib, body) ?? (body === saved.body ? undefined : sameText(lib, saved.body));
   if (same) return keep(lib, same, opts);
-  const title = md.title || nameFromLine(firstWords(body));
   return createFiledItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
+}
+
+/** Pasted text under its title. A first line that is the whole title, on its own, is its heading: the reader leaves out
+ *  one that is the title. */
+function titled(given: string | undefined, body: string): { title: string; body: string } {
+  const title = given || nameFromLine(firstWords(body));
+  return { title, body: !given && !/[.,:;…]$/.test(title) && body.startsWith(title) && /^(?:\r?\n){2}/.test(body.slice(title.length)) ? `# ${body}` : body };
 }
 
 /** Pasted HTML as a Markdown source, its paste kept whole as the original (source.html), which a
@@ -1096,6 +1114,11 @@ async function pastedDraft(html: string): Promise<{ title: string; author?: stri
   // The clipboard holds only the selection's tags (`<meta charset><h1>…`), which a page reader can't place.
   const page = /<body[\s>]/i.test(html) ? html : `<!doctype html><html><head><meta charset="utf-8"></head><body>${html.replace(/^\s*<meta[^>]*>/i, "")}</body></html>\n`;
   return { ...(await pastedMarkdown(page)), source: { ext: "html", data: page } };
+}
+/** The same paste read again, as it was added. */
+async function pastedAgain(html: string) {
+  const draft = await pastedDraft(html);
+  return { ...draft, body: titled(draft.title, draft.body).body };
 }
 
 /** The pasted page as Markdown: read as a page is (math, tables, code), or, when that drops much of
@@ -1455,7 +1478,7 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
   // A pasted page (source.html beside a Markdown source) is read as it was pasted.
   const pasted = type === "markdown" && !url && kept === "source.html";
   const savedCaptions = savedVideoCaptions(item);
-  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item), savedCaptions) : !kept ? await fromUrl(url!, { savedCaptions, regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { savedCaptions, regions, titled: item.meta.title })))().catch(async (e: Error) => {
+  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedAgain(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item), savedCaptions) : !kept ? await fromUrl(url!, { savedCaptions, regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { savedCaptions, regions, titled: item.meta.title })))().catch(async (e: Error) => {
     // A recording that can't be heard again here, from its file or its link, keeps the transcript it has: nothing to paste.
     const { PASTE_STEP } = await import("./audio.ts");
     throw PASTE_STEP.test(e.message) ? new Error(e.message.replace(PASTE_STEP, " Its transcript is as it was.")) : e;

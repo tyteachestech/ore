@@ -22,7 +22,7 @@ import { blocksOf, FocusBox, startBlock, textRange } from "./Focus";
 import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./still";
-import { inTalk, Marks, type Mark } from "./Marks";
+import { inBox, Marks, ownBox, type Mark } from "./Marks";
 import { Finish, finishedTo, type Reveal } from "./Finish";
 import { Grow } from "./Grow";
 import { breakList, bulletOnSpace, fromBullets, showBullets } from "./list-keys";
@@ -41,7 +41,7 @@ import { COMEBACK_KEEP_MS, COMEBACK_READ_ON_CHARS, comebackDue } from "./comebac
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
-import { keepSpot, PLACE_CAME, sendPlaces, standAt, takeRefused, type Place } from "./places";
+import { followTalk, keepSpot, PLACE_CAME, sendPlaces, standAt, takeRefused, type Place } from "./places";
 import { bigger, keepPlace, placeAt, placeHeld, placeIn, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
@@ -69,7 +69,7 @@ import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotati
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
 import { chunks, passagesIn, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
-import { alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
+import { VIDEO_END, alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
 import { byTime, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
 import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from "./listen";
@@ -140,12 +140,12 @@ function noteFor(mark: Element): Element | undefined {
   return all.find((n) => mark.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) ?? all[0];
 }
 
-/** The note's text without its number, for the preview a mark shows. */
+/** The note's text without its number or the marks of its own notes, for the preview a mark shows. */
 function noteText(mark: Element): string {
-  const back = noteFor(mark);
-  const block = back?.closest("p, li");
-  if (!back || !block) return "";
-  return (block.textContent ?? "").slice((back.textContent ?? "").length).replace(/^[:\s]+/, "").trim();
+  const block = noteFor(mark)?.closest("p, li")?.cloneNode(true) as Element | undefined;
+  if (!block) return "";
+  block.querySelectorAll("a.fn, a.fn-back").forEach((a) => a.remove());
+  return (block.textContent ?? "").replace(/^[:\s]+/, "").trim();
 }
 
 /** The tallest a hover preview gets (`.tip`, six lines), to keep it in the window. */
@@ -626,8 +626,6 @@ const Slab = memo(function Slab({ n, full, md, from, video, dir, cells }: { n: n
   return <div className="slab away" data-slab={n} data-from={from} data-to={from + md.length} ref={ref}>{full && <Chunk md={md} video={video} dir={dir} cells={cells} />}</div>;
 });
 
-/** Where a page-with-video's transcript ends and the page's text starts (D92, `VIDEO_END` in core). */
-const VIDEO_END = "<!-- end of video transcript -->";
 
 /** Puts the page back with `put` each time its text changes height, until he moves it. `hold` does it now. */
 function heldUntilMoved(scroll: HTMLElement, doc: HTMLElement, put: () => void) {
@@ -1231,7 +1229,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     setVc({ open: saved?.open !== false, transcript: saved?.transcript !== false });
   }, [p.id]);
   /** The transcript box while it shows: the part of the card that follows the speaker. */
-  const followBox = () => (cardMode && boxRef.current && !boxRef.current.hidden ? boxRef.current : null);
+  // Only a video card has the box, so this asks no more: a listener made before the source was read calls it too.
+  const followBox = () => (boxRef.current && !boxRef.current.hidden ? boxRef.current : null);
   const playerRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [away, setAway] = useState<"up" | "down" | null>(null);
@@ -1371,7 +1370,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   const follow = () => {
     following.current = true;
-    save(talkKey, "");
+    followTalk(p.id);
     setAway(null);
     requestAnimationFrame(() => (words ? sync(true) : showSentence(true)));
   };
@@ -1415,13 +1414,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!ready || !cardMode || !box) return;
     if (!p.jumpTo && toPlace(box, box, load(talkKey) ?? "")) (following.current = false), (reopened.current = true);
     his.current = false;
-    const off = onHisScroll(box, () => void (his.current = true));
-    const keep = () => {
-      const at = his.current && !following.current && placeAt(box, box);
-      if (at) save(talkKey, at);
-    };
-    box.addEventListener("scroll", keep, { passive: true });
-    return () => (off(), box.removeEventListener("scroll", keep));
+    return onHisScroll(box, () => void (his.current = true));
   }, [ready, cardMode, talkKey]);
 
   // The finish step and the eye hide the video too (D34.4); stop the sound with it.
@@ -2532,8 +2525,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // The text moved under the pointer: keep the side, centre on the passage again. A passage taller than the view
       // keeps it by the pointer: this runs as it opens too, and put it at the passage's end, off the phone's screen.
       const { up, y } = aimRef.current;
-      // Scrolled out of sight in the transcript's box, it leaves the popup by the edge it went under.
-      if (!range || !inTalk(range.getBoundingClientRect(), range)) return;
+      // Scrolled out of sight in a box of its own (a transcript, a table), it leaves the popup by the edge it went under.
+      if (!range || !inBox(range.getBoundingClientRect(), range)) return;
       const top = page.getBoundingClientRect().top;
       const keep = settled;
       settled = true;
@@ -2552,11 +2545,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (side?.lastElementChild) obs.observe(side.lastElementChild);
     if (inMargin) scroll?.addEventListener("scroll", reposition);
     side?.addEventListener("scroll", reposition);
-    const talk = boxRef.current;
-    talk?.addEventListener("scroll", reposition);
+    const at = rangeOf(popup.id), own = at && ownBox(at);
+    own?.addEventListener("scroll", reposition);
     return () => {
       obs.disconnect();
-      talk?.removeEventListener("scroll", reposition);
+      own?.removeEventListener("scroll", reposition);
       scroll?.removeEventListener("scroll", reposition);
       side?.removeEventListener("scroll", reposition);
     };
@@ -2632,8 +2625,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return range ? (sourceQuote(src, doc.body, index, range)?.start ?? null) : null;
   }
 
-  /** How far he got (D100), for a finish partway: the furthest word spoken in a video he has played, or
-   *  in text the last block in view, kept as a body offset. */
+  /** Where he stands, the word spoken in a video he has played or in text the last block in view, and how far he has
+   *  read: body offsets. A finish covers the further of the two (D100). */
   function noteReached() {
     const index = idx.current;
     if (!index || !src || !doc || !docEl.current || !scrollRef.current || shelved()) return;
@@ -2649,9 +2642,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const q = range && sourceQuote(src, doc.body, index, range);
     if (!q) return;
     save(`ore.stopped.${p.id}`, String(q.start + q.exact.length));
-    const key = `ore.reached.${p.id}`;
-    if (q.start + q.exact.length > (Number(load(key)) || 0)) save(key, String(q.start + q.exact.length));
-    // How far he has read, for the tutor (D382): the same place, but not while he is off on a trip
+    // How far he has read, for the tutor (D382) and Finish: the furthest of these, but not while he is off on a trip
     // through the source (a jump to a later chapter, a long flick down), which is looking ahead, not reading.
     const read = `ore.read.${p.id}`;
     if (!way.current.going && q.start + q.exact.length > (Number(load(read)) || 0)) save(read, String(q.start + q.exact.length));
@@ -2976,7 +2967,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const a = highlight && annOf(highlight);
     if (!a || !highlight) return p.notify("Couldn’t quote this highlight. Select the passage again.", "error");
     const start = a.anchor?.start ?? a.start;
-    const heading = headingAt(sourceHeadings(doc.body), start);
+    const heading = headingAt(sourceHeadings(doc.body), start, doc.body);
     setQuoting({ target: { kind: "item", id: p.id, highlight, title: heading?.title || doc.title }, words: passagesIn(doc.body)(a.exact, start) });
     p.onShowSide("note", true);
   };
@@ -3485,7 +3476,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const box = followBox();
       const more = box ? box.scrollHeight - box.clientHeight : 0;
       const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
-      keepSpot(p.id, { scroll: el.scrollTop, place, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
+      const said = box && his.current && !following.current ? placeAt(box, box) : null;
+      keepSpot(p.id, { scroll: el.scrollTop, place, talk: said, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
       noteReached();
       // Read on from where it opened: `to` is another screen's foot when he stopped on his other device.
       if (comeback && Math.abs(Number(load(`ore.stopped.${p.id}`)) - (comeback.from ??= Number(load(`ore.stopped.${p.id}`)))) > COMEBACK_READ_ON_CHARS) endComeback();
@@ -3523,7 +3515,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!el || !text || busy.current()) return e.preventDefault();
       way.current.take(el.scrollTop, performance.now()); // back to here, not to where an earlier trip began
       markPlace();
-      goTo(el, text, at.place, 1, at.pos);
+      goTo(el, text, at.place, 1, at.talk && !at.place ? 0 : at.pos); // down the transcript alone, the page is at its top
+      const box = followBox();
+      if (box && at.talk && toPlace(box, box, at.talk)) (following.current = false), (reopened.current = true);
       stand(el, text);
     };
     addEventListener(PLACE_CAME, came);
@@ -5270,12 +5264,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           doc={doc}
           skills={p.skills}
           // A chat he had elsewhere he was in to its end, however far he has scrolled it here; what he highlighted he read.
-          reached={doc.chat ? undefined : finishedTo(doc, Number(load(`ore.reached.${p.id}`)) || 0, anns.filter(visible))}
+          reached={doc.chat ? undefined : finishedTo(doc, Math.max(Number(load(`ore.read.${p.id}`)), Number(load(`ore.stopped.${p.id}`))), anns.filter(visible))}
           blocked={p.blocked}
           setReveal={setReveal}
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}
-          onCancel={() => {
+          onCancel={(saved) => {
             p.setFinishing(false);
+            // What this Finish saved, which the next one starts from.
+            if (saved) setDoc((cur) => cur && cur.id === doc.id ? { ...cur, ...saved } : cur);
             // The iPhone's Finish leaves its quiz to the Mac (F738), which opens at the end he read to.
             sendPlaces();
             scrollRef.current?.focus({ preventScroll: true });

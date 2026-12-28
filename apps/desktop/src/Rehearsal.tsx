@@ -85,7 +85,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
     "What exactly would you say or do first?",
     t.obstacle ? "How would you adjust your approach?" : "You have half the time you expected. What would you change, and what would you keep?",
   ];
-  const context = [t.when || skill.name, idea, t.when || skill.goal || t.note || skill.name, t.obstacle];
+  const context = [t.when || skill.goal || skill.name, idea, t.when || skill.goal || t.note || skill.name, t.obstacle];
   const cue = context[step];
   return (
     <section ref={panel} className="rehearsal" aria-label="Rehearsal" onKeyDown={(e) => {

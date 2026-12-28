@@ -146,6 +146,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
   const [seeking, setSeeking] = useState(false);
   const [adding, setAdding] = useState<Record<string, "busy" | "added">>({});
   const seek = async () => {
+    if (seeking) return;
     setSeeking(true);
     try { setFound((await ore<Research>("research", q.id)).sources); } catch (e) { notify(errorText(e, "find sources"), "error"); }
     setSeeking(false);
@@ -213,7 +214,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
           <ul className="desk-pieces">
             {(done ? pieces.slice(1) : pieces).map((a) => (
               <li key={a.ts}>
-                {a.item ? <button className="pic" aria-label={`Open ${a.item_title}`} onClick={() => onSource(a.item!)}><Picture item={sources.get(a.item)} /></button> : <span className="pic own" aria-hidden="true">Your own try</span>}
+                {a.item ? <Hint text={`Open “${a.item_title}”`}><button className="pic" aria-label={`Open ${a.item_title}`} onClick={() => onSource(a.item!)}><Picture item={sources.get(a.item)} /></button></Hint> : <span className="pic own" aria-hidden="true">Your own try</span>}
                 <div>
                   <ul className="desk-piece"><Piece text={a.text} onEditing={() => {}} onSave={(to) => rewrite(a, to)} /></ul>
                   {a.quote && <blockquote>{a.quote}</blockquote>}
@@ -266,7 +267,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
       )}
       {!done && (seeking || found || (!may.length && !pieces.length)) && (
         <section>
-          {seeking ? <Working label="Finding sources…" /> : !found ? <button className="settings-btn" onClick={() => void seek()}>Find something to read</button> : !found.length ? <p className="quiet">No sources found for this question.</p> : (
+          {seeking ? <Working label="Finding sources…" /> : !found ? <button className="settings-btn" onClick={() => void seek()}>Find something to read</button> : !found.length ? <p className="quiet">No sources found for this question. <button className="settings-btn" onClick={() => void seek()}>Look again</button></p> : (
             <ul className="desk-found">
               {found.map((s) => (
                 <li key={s.url}>

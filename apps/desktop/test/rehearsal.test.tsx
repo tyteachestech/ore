@@ -84,6 +84,9 @@ test("rehearsing a try is closed book first, survives leaving, and never counts 
     await show("other");
     await show();
     expect(field().value).toBe("");
+    // With no When, recall starts from what the skill is for: its name alone says nothing (month 5, astronomer M15).
+    await show("no-when", "");
+    expect(host.querySelector(".rehearsal-cue")?.textContent).toBe("Protect our margin");
   } finally {
     await act(async () => root.unmount());
     host.remove();

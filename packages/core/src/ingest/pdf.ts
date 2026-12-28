@@ -6,7 +6,7 @@ import type { PDFPageProxy, TextItem } from "pdfjs-dist/types/src/display/api";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { pdfData } from "./pdf-data.ts";
-import { authorList, cleanDate, cleanTitle, lineBreakSpace } from "./check.ts";
+import { authorList, cleanDate, cleanTitle, lineBreakSpace, MONO_FONT } from "./check.ts";
 import { recognizedPages } from "./ocr.ts";
 import type { Box, Cell, Region } from "./paddle.ts";
 import { pageFigures, png, unseenText } from "./pdf-figures.ts";
@@ -96,6 +96,8 @@ interface Line {
   spaced?: boolean;
   /** The first line of a slide's box beside the one before it. */
   beside?: boolean;
+  /** It opens with a small raised number, as an author's address does. */
+  marked?: boolean;
 }
 
 /** Control characters, and marks with no width, that a PDF's fonts and its metadata leave in the text. The joiners stay: Persian and emoji need them. */
@@ -151,10 +153,6 @@ function toItem(it: TextItem, font: (name: string) => string, place: (at: number
 /** Math fonts set every variable in italic: that is notation, not emphasis. */
 const MATH_FONT = /^(?:cmmi|cmsy|cmex|cmbsy|msam|msbm|eufm|rsfs|stmary|wasy)|math|symbol/i;
 const BOLD_FONT = /bold|black|heavy|semibold|demi|[-_](?:bd|blk|medi)|^cm(?:ss)?bx|^sfbx|^r[pt]xb/i;
-/** Typewriter faces: Courier, Consolas, Menlo, anything "Mono" (the Monotype foundry's aside), TeX's (cmtt, sftt,
- *  lmtt, Nimbus Mono), and the ones book tools set code in without "mono" in the name: M+ 1m and 1mn
- *  (Asciidoctor's PDFs), Source Code Pro, Fira Code, Cascadia Code, Iosevka, Lucida Console, Letter Gothic, Hack. */
-const MONO_FONT = /mono(?!type)|monaco|courier|consolas|menlo|inconsolata|typewriter|^(?:cm|sf|lm|ec|cmsl)tt|^nimbusmon|^m-?plus-?\d?(?:mn?(?![a-z])|code)|sourcecode|firacode|cascadia|iosevka|lucidacons|lettergothic|^hack(?![a-z])/i;
 const ITALIC_FONT = /italic|oblique|ita(?:l)?$|[-_]it(?:[A-Z]|$)|^cmti|^cmsl|^cmssi|^sfti|^sfsl|^r[pt]xb?(?:i|sl)$/i;
 
 /** Bold and italic from the font's name ("NimbusRomNo9L-Medi", "Helvetica-BoldOblique", TeX's
@@ -179,7 +177,7 @@ function emphasis(s: string): string {
   return s
     // A * printed inside a word ("F*ck") is the word's own: bare, it ended the italics around it. Two "~" ("y~N(0, 1), x~N(0, 2)")
     // struck out what is between them. Code and formulas keep theirs, a web address its "/~name".
-    .replace(new RegExp(`${C}[^${C_}]*${C_}|\\$(?!\\s)[^$]*(?<!\\s)\\$(?!\\d)|(?<=\\p{L})\\*+(?=\\p{L})|(?<!/)(?:~(?=.*~)|(?<=~.*)~)`, "gu"), (m) => (/^[*~]/.test(m) ? m.replace(/./g, "\\$&") : m))
+    .replace(new RegExp(`${C}[^${C_}]*${C_}|\\$(?!\\s)[^$]*(?<!\\s)\\$(?!\\d)|(?<=\\p{L})\\*+(?=\\p{L})|\\*+(?=[${B}-${I_}])|(?<=[${B}-${I_}])\\*+|(?<!/)(?:~(?=.*~)|(?<=~.*)~)`, "gu"), (m) => (/^[*~]/.test(m) ? m.replace(/./g, "\\$&") : m))
     .replace(new RegExp(`${C_}(\\s*)${C}`, "g"), "$1")
     .replace(/[\uE004\uE005]/g, "`")
     .replace(new RegExp(`${I_}${B_}(\\s*)${B}${I}`, "g"), "$1")
@@ -191,6 +189,43 @@ function emphasis(s: string): string {
     .replace(new RegExp(`${B}(\\s*)${B_}|${I}(\\s*)${I_}`, "g"), "$1$2")
     .replace(/[\uE000\uE001]/g, "**")
     .replace(/[\uE002\uE003]/g, "*");
+}
+
+/** A manuscript's line numbers, counting up from page to page (or on each) left of its lines, where at least half the
+ *  file's lines have one: they stood inside every sentence ("providing68 a wide array"). A list's numbers stay: its
+ *  lines are no sentences running on from one to the next. */
+function dropLineNumbers(pages: Item[][]): void {
+  let rows = 0, on = 0, prev = 0, prose = 0;
+  /** The numbers of lines that go on with a sentence. */
+  const runs = new Set<Item>();
+  const numbers = pages.flatMap((page) => {
+    const words = page.filter((i) => i.str.trim());
+    rows += new Set(words.map((i) => Math.round(i.y))).size;
+    const first = words.filter((i) => /^\s*\d{1,4}\s*$/.test(i.str) && words.every((o) => o === i || Math.abs(o.y - i.y) >= 2 || o.x > i.end));
+    const at = (i: Item) => first.filter((o) => Math.abs(o.end - i.end) < 1).length;
+    const most = Math.max(0, ...first.map(at));
+    const own = first.filter((i) => at(i) === most).sort((a, b) => b.y - a.y);
+    for (const i of own) if (/^\p{Ll}.{40}/u.test(words.filter((o) => o !== i && Math.abs(o.y - i.y) < 2).map((o) => o.str).join(" "))) runs.add(i);
+    return own;
+  });
+  /** The numbers counted up without a gap, one run after another: a table's years on a later page are none of the lines'. */
+  const counted: Item[][] = [];
+  for (const i of numbers) {
+    const n = Number(i.str);
+    if (runs.has(i)) prose++;
+    if (n === prev + 1 || n === 1) on++;
+    if (n === prev + 1 && counted.length) counted.at(-1)!.push(i);
+    else counted.push([i]);
+    prev = n;
+  }
+  if (on < 20 || on <= numbers.length * 0.9 || numbers.length * 2 <= rows || prose * 4 <= numbers.length) return;
+  let last = -Infinity;
+  for (const run of counted) {
+    const from = Number(run[0]!.str) - last;
+    if (!(from > 0 && from <= 3) && !(run.length > 4 && run.filter((i) => runs.has(i)).length * 4 > run.length)) continue;
+    last = Number(run.at(-1)!.str);
+    for (const i of run) i.str = "";
+  }
 }
 
 /** Text set smaller than the body entirely beside the body's column: a textbook's margin notes,
@@ -210,11 +245,21 @@ function splitMargins(items: Item[], body: number): { items: Item[]; notes: stri
   const top = Math.max(...items.filter((i) => i.str.trim()).map((i) => i.y)) - 1;
   const head = items.some((i) => i.y > top && i.str.trim() && i.size < body * 0.9 && i.end > left && i.x < right) ? top : Infinity;
   // A small number right before the column is a reference's own.
-  const beside = (i: Item) => !!i.str.trim() && !i.mono && i.size < body * 0.9 && i.y > foot && i.y < head && ((i.end <= left - 2 && !(left - i.end < body && /^\d{1,3}$/.test(i.str.trim()))) || i.x >= right + 2);
+  // Nor is a footnote's sign, or a small paragraph's short last line under lines that run over the column.
+  const ends = (i: Item) => items.some((o) => o.size === i.size && Math.abs(o.x - i.x) < 2 && o.y > i.y + 1 && o.y - i.y < i.size * 1.5 && o.end > left && o.x < right);
+  const beside = (i: Item) => !!i.str.trim() && !i.mono && !/^[*∗†‡§]$/.test(i.str.trim()) && i.size < body * 0.9 && i.y > foot && i.y < head && ((i.end <= left - 2 && !(left - i.end < body && /^\d{1,3}$/.test(i.str.trim()))) || i.x >= right + 2) && !ends(i);
+  // Small print that starts in the margin and runs on over the column (PLOS's captions) is the column's, its "Fig 2" too.
+  const own = new Set<Item>();
+  const row = items.filter((i) => i.str.trim());
+  for (let k = row.length - 1; k > 0; k--) {
+    const [i, next] = [row[k - 1]!, row[k]!];
+    if (beside(i) && i.end <= left && (own.has(next) || !beside(next)) && next.size === i.size && Math.abs(next.y - i.y) < 1 && next.x >= i.end - 1 && next.x - i.end < i.size) own.add(i);
+  }
+  const noted = (i: Item) => beside(i) && !own.has(i);
   // A note's lines follow each other a line apart on one side; a gap or the other side starts the next.
   const groups: Item[][] = [];
   let last: Item | undefined;
-  for (const i of items.filter((i) => beside(i) && i.size)) {
+  for (const i of items.filter((i) => noted(i) && i.size)) {
     const same = last && i.x >= right === last.x >= right && Math.abs(i.y - last.y) <= last.size * 1.4;
     // A small table's rows set further apart than a note's lines, each starting where the one above does, are one
     // note: alone, a row of three words ("Year Bend Shift") read as too short to say anything (deep import pass, pdfs-03).
@@ -226,7 +271,7 @@ function splitMargins(items: Item[], body: number): { items: Item[]; notes: stri
     else groups.push([i]);
     last = i;
   }
-  const text = items.filter((i) => !beside(i)).map((i) => i.str).join(" ");
+  const text = items.filter((i) => !noted(i)).map((i) => i.str).join(" ");
   const norm = (t: string) => plain(t).toLowerCase().replace(/[\s\u00ad]+/g, " ").replace(/[.,;:]$/, "").trim();
   const said = norm(text);
   const notes = groups.flatMap((g) => {
@@ -240,10 +285,17 @@ function splitMargins(items: Item[], body: number): { items: Item[]; notes: stri
     const words = plain(note).trim().split(/\s+/).length;
     return words < 4 || said.includes(norm(note)) ? [] : [note.trim()];
   });
-  return { items: items.map((i) => (beside(i) ? { ...i, str: "" } : i)), notes };
+  return { items: items.map((i) => (noted(i) ? { ...i, str: "" } : i)), notes };
 }
 
 const SUPER: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "−": "⁻", "-": "⁻", "+": "⁺" };
+/** TeX's older fonts draw an accent on its own, before its letter ("Magn´e", "Rodr´ıguez"), a cedilla after it. Code
+ *  keeps its own ("weight~age"). */
+const ACCENTS: Record<string, string> = { "´": "\u0301", "`": "\u0300", "ˆ": "\u0302", "˜": "\u0303", "¨": "\u0308", "ˇ": "\u030c", "˘": "\u0306", "¯": "\u0304", "˚": "\u030a", "˝": "\u030b", "¸": "\u0327" };
+const accented = (t: string) => t.replace(/\uE004[^\uE005]*\uE005|(?<=\p{L})´(?=(?:s|m|ll|re)(?!\p{L}))|(?:(?<=\p{L}[\uE000-\uE003]*)|(?<!\S)(?=.\p{Lu}\p{Ll}))([´`ˆ˜¨ˇ˘¯˚˝])([\uE000-\uE003]*)([A-Za-zı])|([cCsStT])(¸)/gu, (all, before?: string, marks = "", on?: string, under?: string, after?: string) => {
+  const one = ((on ?? under ?? "").replace("ı", "i") + (ACCENTS[before ?? after ?? ""] ?? "")).normalize("NFC");
+  return one.length === 1 ? marks + one : all;
+});
 const raise = (t: string) => [...t].map((c) => SUPER[c] ?? c).join("");
 
 /** Small digits raised above the line: a power after a number or a lone letter ("10¹¹", "d²"),
@@ -318,6 +370,7 @@ function pageLines(items: Item[], deck = false): Line[] {
       }
       // A list's number or bullet is often set a little larger than its words, and says nothing of the line's size.
       if (MARKER.test(plain(cur.text).trim())) cur.size = 0;
+      if (it.size && cur.size && cur.size < it.size * 0.85 && cur.y > it.y + 1 && it.x - cur.end < it.size * 0.3 && /^\d{1,3}$/.test(plain(cur.text).trim())) cur.marked = true;
       if (!cur.size || /[\p{L}\p{N}]/u.test(it.str)) cur.size = Math.max(cur.size, it.size);
     }
     if (cur) cur.text += styled(it);
@@ -330,7 +383,9 @@ function pageLines(items: Item[], deck = false): Line[] {
     }
   }
   if (cur) lines.push(cur);
-  return lines.map((l) => ({ ...l, text: l.text.replace(/\s+/g, " ").trim() })).filter((l) => plain(l.text).trim());
+  // A note's number in a font of raised figures ("system.1 Aside") has the text's own size and line.
+  const mark = (t: string) => t.replace(/(?<!\b(?:Table|Figure|Section|Chapter)\.)(?<=\p{Ll}{4}[.,][”’"]?)\d{1,3}(?= [\p{Lu}“])/gu, raise);
+  return lines.map((l) => ({ ...l, text: accented(mark(l.text.replace(/\s+/g, " ").trim())) })).filter((l) => plain(l.text).trim());
 }
 
 /** The page's lines from top to bottom in each column. A designed page is drawn layer by layer, its headings after all
@@ -362,9 +417,33 @@ function topDown(lines: Line[], body: number, typical: number): Line[] {
   return out.flatMap((o) => o.lines);
 }
 
+/** A slide's short words set in columns ("sincere" beside "-ity", three rows or more), a row to a line: a file may draw
+ *  each column by itself. */
+function cellRows(lines: Line[]): Line[] {
+  const rows: Line[][] = [];
+  for (const l of [...lines].sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const row = rows.at(-1);
+    if (row && Math.abs(row[0]!.y - l.y) < 1 && row[0]!.size === l.size) row.push(l);
+    else rows.push([l]);
+  }
+  const under = (a: Line[] | undefined, b: Line[]) => !!a && a.length === b.length && a[0]!.size === b[0]!.size && a[0]!.y - b[0]!.y < b[0]!.size * 1.6 && b.every((l, k) => Math.abs(l.x - a[k]!.x) < 4);
+  const out = [...lines];
+  for (let i = 0, end; i < rows.length; i = end) {
+    for (end = i + 1; end < rows.length && under(rows[end - 1], rows[end]!); end++);
+    const table = rows.slice(i, end);
+    if (table.length < 3 || table[0]!.length < 2 || table.flat().some((l) => l.code || !/[\p{L}\p{N}]/u.test(plain(l.text)) || plain(l.text).length > 24 || BULLET.test(plain(l.text)) || NUMBER.test(plain(l.text)))) continue;
+    const at = Math.min(...table.flat().map((l) => out.indexOf(l)));
+    const joined = table.map((r) => ({ ...r[0]!, text: r.map((l) => l.text).join(" "), end: r.at(-1)!.end, spaced: true }));
+    out.splice(at, 0, ...joined);
+    for (const l of table.flat()) out.splice(out.indexOf(l), 1);
+  }
+  return out;
+}
+
 /** A slide's lines box by box, each box's from the top down: a file may draw a box's last line first, and two boxes'
  *  lines in turn. The line set largest, over all the others, is the slide's title and its one heading. */
-function slideLines(lines: Line[], body: number): Line[] {
+function slideLines(lines: Line[], body: number, unread = false): Line[] {
+  if (!unread) lines = cellRows(lines);
   const boxes: Line[][] = [];
   const under = (a: Line, b: Line) => a.size === b.size && !a.code === !b.code && a.y - b.y > a.size * 0.8 && a.y - b.y < a.size * 1.5 && Math.min(a.end, b.end) > Math.max(a.x, b.x);
   // A formula's parts keep to what they were drawn with.
@@ -375,10 +454,13 @@ function slideLines(lines: Line[], body: number): Line[] {
     const over = boxes.find((o) => o !== b && under(o.at(-1)!, b[0]!));
     if (over) over.push(...boxes.splice(boxes.indexOf(b), 1)[0]!);
   }
+  // One word to a line, or a pair set apart, flush left: a list its author laid out. (Of a page with letters that
+  // can't be read, only whole lines are kept: short ones apart would go.)
+  if (!unread) for (const b of boxes) if (b.length > 2 && b.every((l) => !l.code && Math.abs(l.x - b[0]!.x) < 2 && !BULLET.test(plain(l.text))) && b.filter((l) => !plain(l.text).includes(" ") || (l.spaced && plain(l.text).length <= 40)).length * 2 > b.length) for (const l of b) l.beside = true;
   const words = lines.filter(worded);
   const title = boxes.find((b) => worded(b[0]!) && !b[0]!.code && b[0]!.size >= body * 1.15 && words.every((l) => b.includes(l) || (l.y < b[0]!.y && (l.size < b[0]!.size || / = /.test(plain(l.text))))));
   const named = title && title.length <= 3 ? title : [];
-  const rest = boxes.filter((b) => b !== named).flat().map((l, i, all) => ({ ...l, beside: i > 0 && (l.x > all[i - 1]!.end || l.end < all[i - 1]!.x), head: l.head ?? (named.length ? 0 : undefined) }));
+  const rest = boxes.filter((b) => b !== named).flat().map((l, i, all) => ({ ...l, beside: l.beside || i > 0 && (l.x > all[i - 1]!.end || l.end < all[i - 1]!.x), head: l.head ?? (named.length ? 0 : undefined) }));
   return [...named.map((l) => ({ ...l, head: 1 })), ...rest];
 }
 
@@ -511,7 +593,7 @@ function dropRunning(pages: Line[][], body: number, typical: number, deck = fals
     // line that comes back on three pages or more is one too: a journal's citation line with its page number.
     const running = (l: Line | undefined, gap: number, seen: Map<string, number>, at: RegExp) => {
       const back = seen.get(key(l)) ?? 0;
-      if (l && !isBlock(l.text) && t(l).length <= (back >= 3 ? 200 : 80) && (l.size <= body * 1.1 || (back >= 3 && !(seen === heads && titled(l)))) && ((counting.get(ahead(l, n) || "-") ?? 0) >= 3 || (gap > typical * 1.5 && (again ? l.size <= body * 1.1 && paged(l, n).some((k) => own.get(k)! >= Math.max(3, pages.length / 5)) && !!key(l) : at.test(t(l)) || number.test(t(l)) || back > 1)))) drop.add(l);
+      if (l && !isBlock(l.text) && t(l).length <= (back >= 3 ? 200 : 80) && (l.size <= body * 1.1 || (back >= 3 && !(seen === heads && titled(l)))) && !(deck && seen === heads && l.size >= body * 0.9) && ((counting.get(ahead(l, n) || "-") ?? 0) >= 3 || (gap > typical * 1.5 && (again ? l.size <= body * 1.1 && paged(l, n).some((k) => own.get(k)! >= Math.max(3, pages.length / 5)) && !!key(l) : at.test(t(l)) || number.test(t(l)) || back > 1)))) drop.add(l);
     };
     if (byY.length > 1) running(byY[0], byY[0]!.y - byY[1]!.y, heads, folio);
     const rest = byY.filter((l) => !drop.has(l));
@@ -556,7 +638,7 @@ const NUMBERED = /^\d+(?:\.\d+)*\.?\s+\p{L}/u;
 /** All in bold or italic, an icon before it or not. */
 const LABELLED = /^(?:[\uE100-\uF8FF]\s*)?(?:\uE000[^\uE000\uE001]+\uE001|\uE002[^\uE002\uE003]+\uE003)$/;
 /** A footnote's first line: its number or mark, then its text. */
-const FOOTNOTE = /^(?:\d{1,3}|[*†‡§])\s+\S/;
+const FOOTNOTE = /^(?:(?:\d{1,3}|\*)\s|[∗†‡§])\s*\S/;
 
 /** A contents entry's last line ends in its page number: "Beyond Happiness 8", "Methods . . . 12". */
 const ENTRY = /\S[\s.·…]*(?:\s|[.·…]{4})\d{1,4}$/;
@@ -609,8 +691,8 @@ function headAt(lines: Line[], i: number, body: number): { text: string; end: nu
     if (lines[end] && !lines[end]!.text.startsWith(B) && text.length <= 200 && !ENTRY.test(text)) return { text, end };
   }
   if (!(l.head === undefined ? body && (l.size >= body * 1.15 || (l.size >= body * 1.05 && (NUMBERED.test(plain(l.text)) || (!!l.font && /^\p{Lu}.*\p{Ll}{3}/u.test(plain(l.text)))))) : l.head)) return null;
-  // A slide's points are set as large as a heading.
-  const point = (o: Line) => !l.head && BULLET.test(plain(o.text));
+  // A slide's points are set as large as a heading, and so may the authors' addresses be.
+  const point = (o: Line) => !l.head && (o.marked || BULLET.test(plain(o.text)));
   if (point(l)) return null;
   let end = i + 1;
   while (end < lines.length && !point(lines[end]!) && lines[end]!.y <= lines[end - 1]!.y + 2 && (l.head ? lines[end]!.head === l.head : lines[end]!.size === l.size && (l.size >= body * 1.15 || lines[end]!.font === l.font))) end++;
@@ -748,11 +830,14 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
     // sentence it is a dash the line broke before.
     const dash = DASH.test(line) && i > 0 && (Math.abs(l.x - lines[i - 1]!.x) > 4 || gap > typical * 1.2 || DASH.test(plain(lines[i - 1]!.text)));
     const number = numbered.has(l);
-    const bullet = number || dash || (BULLET.test(line) && line.replace(BULLET, "").length > 0);
+    // So is a sentence's – at the start of its next line, where the lines around it have none.
+    const wrapped = !!para && /^–\s/.test(line) && gap > 0 && gap <= typical * 1.2 && Math.abs(l.x - lines[i - 1]!.x) <= 4 && /[\p{L}\d),”’]$/u.test(plain(para)) && ![lines[i - 1], lines[i + 1]].some((o) => o && /^–/.test(plain(o.text)));
+    const bullet = number || dash || (!wrapped && BULLET.test(line) && line.replace(BULLET, "").length > 0);
     // A footnote starts with its mark, or is small print set apart at the foot of the page, below
     // the text (its mark read as a raised number): a sentence running onto the next page skips it.
     const small = (o: Line) => o.size <= body * 0.85;
-    const note = !!body && small(l) && (FOOTNOTE.test(line) || (i > 0 && !small(lines[i - 1]!) && gap > far && lines.slice(i).every(small)));
+    // Set only a little smaller than the text, its raised number says so.
+    const note = !!body && ((!!l.marked && l.size < body * 0.96) || (small(l) && FOOTNOTE.test(line)) || (small(l) && i > 0 && !small(lines[i - 1]!) && gap > far && lines.slice(i).every(small)));
     // A list item goes on while its lines start past its bullet; a line back at the margin ends it, and so does a new
     // sentence set in like it whose next line is back there: the first line of the paragraph after the list.
     const [before, after, later] = [lines[i - 1], lines[i + 1], lines[i + 2]];
@@ -778,10 +863,11 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
     const room = !!para && gap > l.size * 0.5 && reach(before!, l) < (edge.get(before!) ?? 0) - l.size && before!.size === l.size;
     if (room && /^\p{Ll}/u.test(line)) narrow = true;
     const ends = room && !narrow && /^(?:["“‘(]|\d+\.\d[\d.]*\s+)?\p{Lu}/u.test(line) && !/[,;‐-]$|[ .]\p{Lu}\.$/u.test(plain(para)) && !UNFINISHED.test(plain(para)) && !(RUN_IN.test(l.text) && CAPTION.test(plain(para)));
+    const address = !!l.marked && l.size > body * 1.1 && !/^\d+ /.test(line);
     const row = !!para && item === null && gap > l.size * 0.5 && tableRow(l) && tableRow(before!);
     if (gap < 0) list = [];
     while (bullet && list.length && l.x < list.at(-1)! + 4) list.pop();
-    const text = !bullet || number ? l.text : "- " + l.text.replace(dash ? /^([\uE000-\uE005]*)[-‐]\s+/ : MARKED_BULLET, "$1");
+    const text = address ? l.text.replace(/^\d+/, raise) : note && l.marked ? l.text.replace(/^(\d+)(?=[^\s\d])/, "$1 ") : !bullet || number ? l.text : "- " + l.text.replace(dash ? /^([\uE000-\uE005]*)[-‐]\s+/ : MARKED_BULLET, "$1");
     // An item under another is part of it: set in below it, with no blank line between (`chunks`, the Reader's text.ts,
     // cuts a long text only at one).
     if (bullet && list.length && para) {
@@ -790,7 +876,7 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
       item = l.x + 4;
       return;
     }
-    if (i > 0 && (gap > far || gap < 0 || l.beside || bullet || note || ended || indent || hung || label || term || ends || row)) {
+    if (i > 0 && (gap > far || gap < 0 || l.beside || bullet || note || ended || indent || hung || label || term || ends || row || address)) {
       push();
       if (!bullet) item = ended || gap > far || gap < 0 ? null : item;
       if (!bullet) list = [];
@@ -853,6 +939,7 @@ function structureOf(pages: Item[][]): Structure[] | undefined {
     for (const i of items) if (i.str.trim() && i.size) rows.set(Math.round(i.y), [...(rows.get(Math.round(i.y)) ?? []), i]);
     let prev: { l: number; r: number; text: string }[] | undefined;
     let run: string[] = [];
+    const lines = (cells: { l: number; r: number }[], at: { l: number; r: number }[]) => cells.every((c) => at.some((p) => Math.abs(c.l - p.l) < 4 || Math.abs(c.r - p.r) < 4));
     for (const y of [...rows.keys()].sort((a, b) => b - a)) {
       const row = rows.get(y)!.sort((a, b) => a.x - b.x);
       const cells: { l: number; r: number; text: string }[] = [];
@@ -861,6 +948,10 @@ function structureOf(pages: Item[][]): Structure[] | undefined {
         if (c && i.x - c.r <= i.size) Object.assign(c, { r: i.end, text: c.text + i.str });
         else cells.push({ l: i.x, r: i.end, text: i.str });
       }
+      // The dots that lead from a row's name to its numbers are no words.
+      for (const c of cells) c.text = c.text.replace(/(?: ?\.){4,}/, "");
+      // A name on two lines ("1st" over "Quartile") goes on under its row.
+      if (run.length && cells.length < 3 && cells.every((c) => c.text.trim().length <= 24) && lines(cells, prev!)) continue;
       const lined = !!prev && cells.length >= 3 && cells.length === prev.length && cells.every((c, k) => Math.abs(c.l - prev![k]!.l) < 4 || Math.abs(c.r - prev![k]!.r) < 4);
       const short = cells.every((c) => c.text.trim().length <= 24);
       run = lined && short ? [...run, ...cells.map((c) => c.text)] : short && cells.length >= 3 ? cells.map((c) => c.text) : [];
@@ -942,6 +1033,8 @@ function footnotes(paras: Para[][]): (text: string, page: number) => string {
  *  tables did too (month 4, MDPI). One or two alone are a heading, over text in narrow columns. */
 function bodySize(pages: Item[][], least = 30): number {
   const share = new Map<number, number>();
+  /** The size most of each page is set in. */
+  const mains: number[] = [];
   let every = 0, whole = 0;
   for (const page of pages) {
     const runs: { n: number; last: Item }[] = [];
@@ -962,12 +1055,19 @@ function bodySize(pages: Item[][], least = 30): number {
       if (above?.size === r.last.size && Math.abs(above.y - r.last.y) < 3 * above.size) blocks.at(-1)!.push(r);
       else blocks.push([r]);
     }
+    const sized = new Map<number, number>();
     for (const { n, last } of blocks.filter((b) => !least || b.length > 2).flat()) {
       whole += n;
+      sized.set(last.size, (sized.get(last.size) ?? 0) + n);
       share.set(last.size, (share.get(last.size) ?? 0) + n / Math.max(all, 1000));
     }
+    if (sized.size) mains.push([...sized].sort((a, b) => b[1] - a[1])[0]![0]);
   }
-  return least && (!whole || whole * 2 < every) ? bodySize(pages, 0) : ([...share].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
+  if (least && (!whole || whole * 2 < every)) return bodySize(pages, 0);
+  const top = [...share].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+  // An index or references set smaller may fill more pages than the text before them (a book's sample).
+  const text = mains.slice(0, Math.max(0, mains.indexOf(top)));
+  return text.length >= 5 && text.length * 3 > mains.length && text.every((s) => s === text[0]) && text[0]! > top && text[0]! < top * 1.5 ? text[0]! : top;
 }
 
 /** A chapter opener's label above its name ("CHAPTER 1" over "INTRODUCTION"). */
@@ -1069,11 +1169,21 @@ export function openPdf(data: Uint8Array) {
 
 /** A figure's or a table's caption, not a sentence that begins with one ("Figure 2 shows…"). */
 const CAPTION = /^(?:F(?:ig(?:ure|\.)|IG(?:URE|\.))|T(?:able|ABLE)) ?\p{Lu}?\d[\w.–-]*(?:$|[:|]|(?<=\.)\s|\s+[\p{Lu}\d“"|:(–])/u;
+/** A chart's axis: four numbers or more one after another, each as far from the last ("0", "300", "600", "900"), but not a
+ *  count or a run of years. */
+const axis = (run: Para[]) => {
+  const n = run.map((p) => (/^[-−]?[\d,]*\.?\d+%?$/.test(plain(p.text)) ? Number(plain(p.text).replace("−", "-").replace(/[,%]/g, "")) : NaN));
+  return n.some((_, k) => {
+    const step = n[k + 1]! - n[k]!;
+    return !!step && Math.abs(step) !== 1 && [1, 2].every((j) => Math.abs(n[k + j + 1]! - n[k + j]! - step) < Math.abs(step) / 100);
+  });
+};
 /** A drawn figure's words (its labels, its axes' numbers) come in as loose lines, eight or more, beside its caption:
- *  one paragraph that says so, and each of them `aside`, for a sentence to run on past them. On a page with pictures some
- *  of it did come in, so it isn't called missing. Lines of a formula or of code are the text's own.
+ *  one paragraph that says so, and each of them `aside`, for a sentence to run on past them. On a page with pictures it
+ *  isn't called missing, unless they are a scrap among its words (one formula of a flow chart). Lines of a formula or
+ *  of code are the text's own.
  *  A `scan`'s loose numbers are a table its recognizer read as it could: a line over them says so. */
-function drawnLabels(page: Para[], pictures = false, scan = false): Para[] {
+function drawnLabels(page: Para[], pictures: Box[] = [], scan = false): Para[] {
   const out: Para[] = [];
   const caption = (p?: Para) => !!p && /^F/.test(plain(p.text)) && CAPTION.test(plain(p.text));
   const label = (p: Para) => plain(p.text).length <= 70 && !/^(?:#|- |<!--|[\uE000-\uE003]*(?:\d{1,3}|[a-z])[.)] )|\uE004|\p{Ll}{2}\)?[.,:;?!]$/u.test(p.text) && !isBlock(p.text) && !caption(p);
@@ -1085,9 +1195,14 @@ function drawnLabels(page: Para[], pictures = false, scan = false): Para[] {
     const long = (p: Para) => plain(p.text).length > 40;
     while (end > i && (page[end - 1]!.note || long(page[end - 1]!))) end--;
     const run = long(page[i]!) ? [] : page.slice(i, end);
-    if (run.length >= 8 && run.filter(formula).length < run.length / 4 && [page[i - 1], page[end], page[end + 1]].some(caption)) {
+    if ((run.length >= 8 && run.filter(formula).length < run.length / 4 && [page[i - 1], page[end], page[end + 1]].some(caption)) || axis(run)) {
       for (const p of run) p.aside = true;
-      out.push({ text: `[${pictures ? "The figure’s words" : "missing figure: it is in the original. Its words"}: ${run.map((p) => plain(p.text)).join(" · ")}]`, note: false, aside: true });
+      const boxes = run.flatMap((p) => p.box ?? []);
+      const [l, r, b, t] = [Math.min(...boxes.map((x) => x.l)), Math.max(...boxes.map((x) => x.r)), Math.min(...boxes.map((x) => x.b)), Math.max(...boxes.map((x) => x.t))];
+      const scrap = (p: Box) => p.l > l && p.r < r && p.t < t && (p.t + p.b) / 2 > b && (p.r - p.l) * (p.t - p.b) < ((r - l) * (t - b)) / 10;
+      // A page's logo is no axis's chart.
+      const own = (p: Box) => !axis(run) || (p.l < r && p.r > l && p.b < t && p.t > b);
+      out.push({ text: `[${pictures.some((p) => !scrap(p) && own(p)) ? "The figure’s words" : "missing figure: it is in the original. Its words"}: ${run.map((p) => plain(p.text)).join(" · ")}]`, note: false, aside: true });
       i = end - 1;
     } else if (scan && run.length >= 8 && run.filter((p) => /\d.* .*\d/.test(p.text)).length > run.length / 2) {
       out.push({ text: "[a table in a scan: its numbers may be misread. It is in the original]", note: false, aside: true }, ...run);
@@ -1356,6 +1471,54 @@ function spliceMath(items: Item[], ins: (i: Item) => boolean, text: string): Ite
   return out;
 }
 
+/** A linguist's glossed sentence is drawn a word at a time, each word's gloss under it before the next: read so, the
+ *  sentence was nowhere. It becomes one block, the words on a line and each gloss under its word. */
+function glosses(items: Item[], blocks: string[]): Item[] {
+  /** Each item of a glossed sentence, the first with the block it becomes. */
+  const taken = new Map<Item, Item | undefined>();
+  const drawn = items.filter((i) => i.str.trim());
+  /** The words from `k` on, set side by side on one level. */
+  const level = (k: number) => {
+    const first = drawn[k]!;
+    let end = k + 1;
+    while (drawn[end] && !drawn[end - 1]!.eol && drawn[end]!.size === first.size && Math.abs(drawn[end]!.y - first.y) < 1 && drawn[end]!.x >= drawn[end - 1]!.end - 1) end++;
+    return { x: first.x, y: first.y, end, text: drawn.slice(k, end).map((i, n, all) => (n && i.x > all[n - 1]!.end + 1 ? " " : "") + i.str).join("").trim() };
+  };
+  const pair = (k: number) => {
+    const word = drawn[k], top = word?.size && !word.math && !word.mono ? level(k) : undefined;
+    const under = top && drawn[top.end];
+    if (!word || !under || under.math || under.size !== word.size || Math.abs(under.x - word.x) > 1 || word.y - under.y < word.size * 0.9 || word.y - under.y > word.size * 1.5) return;
+    const gloss = level(top.end);
+    // A column of prose, or of a table's sentences, has more words to a line.
+    return [top, gloss].every(({ text }) => /\p{L}/u.test(text) && text.split(" ").length <= 3) ? { top, gloss } : undefined;
+  };
+  const wide = (t: string) => t.replace(/\p{M}/gu, "").length;
+  for (let k = 0; k < drawn.length; ) {
+    const pairs = [];
+    let end = k;
+    for (let p = pair(k); p && (!pairs.length || (Math.abs(p.top.y - pairs[0]!.top.y) < 1 && p.top.x > pairs.at(-1)!.top.x)); p = pair(end)) pairs.push(p), (end = p.gloss.end);
+    // Authors side by side, each over where they work, are no sentence.
+    if (pairs.length < 2 || pairs.every((p) => /^\p{Lu}\S*(?: \p{Lu}\S*)+$/u.test(p.top.text))) {
+      k++;
+      continue;
+    }
+    // Its "a." stands before it on the line.
+    let from = k;
+    while (drawn[from - 1] && !taken.has(drawn[from - 1]!) && drawn[from - 1]!.str.length < 8 && drawn[from - 1]!.x < drawn[from]!.x && Math.abs(drawn[from - 1]!.y - drawn[k]!.y) < 1) from--;
+    let words = drawn.slice(from, k).map((i) => i.str).join(" ");
+    let under = "";
+    for (const { top, gloss } of pairs) {
+      const at = Math.max(wide(words), wide(under)) + (words ? 2 : 0);
+      words += " ".repeat(at - wide(words)) + top.text;
+      under += " ".repeat(at - wide(under)) + gloss.text;
+    }
+    for (const i of drawn.slice(from, end)) taken.set(i, undefined);
+    taken.set(drawn[from]!, { ...drawn[from]!, str: BLOCK + (blocks.push("```\n" + words + "\n" + under + "\n```") - 1) + BLOCK_, letters: 0, size: 0, eol: true, font: "" });
+    k = end;
+  }
+  return items.flatMap((i, n) => (taken.has(i) ? taken.get(i) ?? [] : taken.get(items[n + 1]!) ? { ...i, eol: true } : i));
+}
+
 /** Inline LaTeX that KaTeX draws. */
 function draws(tex: string): boolean {
   try {
@@ -1535,6 +1698,10 @@ function markChapters(paras: Para[][], outline: { title: string; page: number; d
     // An outline may name the page before (a journal's "References" pointed at its Conclusions).
     if (at < 0 && own(on + 1) >= 0) at = own(++on);
     const page = paras[on]!;
+    // A bookmark with broken words ("5.4 lan]EskaleutEskaleut") is the heading with its number.
+    const section = sections && at < 0 ? full.match(/^\d+(?:\.\d+)+ /)?.[0] : undefined;
+    // A paragraph that only opens with the number is no heading.
+    if (section) at = find(on, (got) => got.startsWith(section) && got.length <= 100 && !/[.!?] \S/.test(got.slice(section.length)));
     const line = at >= 0 ? page[at]!.text : null;
     // A section is marked only on its own line: the page shows it, the outline only names it.
     if (sections && line === null) return;
@@ -1542,7 +1709,7 @@ function markChapters(paras: Para[][], outline: { title: string; page: number; d
     if (at < 0) at = find(on, starts(full.slice(0, 40)));
     // The page's section number, when the outline left it off.
     const number = line !== null && !NUMBER.test(full) ? (NUMBER.exec(words(line))?.[0].trim() ?? "") : "";
-    const title = `${number ? `${number} ` : ""}${e.title}`;
+    const title = section ? words(line!) : `${number ? `${number} ` : ""}${e.title}`;
     const head = { text: sections ? `${"#".repeat(Math.min(6, 2 + (e.depth ?? 1) - 1))} ${title}` : `<!-- chapter ${n + 1} -->\n\n## ${title}`, note: false };
     if (line !== null) page[at] = head;
     else page.splice((at = at >= 0 ? at : (last.get(on) ?? -1) + 1), 0, head);
@@ -1591,7 +1758,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     // whose names say which text is bold or italic.
     const shown = upright(page);
     if (shown.view[2]! - shown.view[0]! > shown.view[3]! - shown.view[1]!) wide++;
-    const read = await pageFigures(page, shown).catch(() => ({ figures: [], pageImage: false, unseen: new Set<string>(), unnamed: new Map<string, string>() }));
+    const read = await pageFigures(page, shown).catch(() => ({ figures: [], pageImage: false, unseen: new Set<string>(), unnamed: new Map<string, string>(), over: [] }));
     const figs = read.figures.map((f) => ({ data: png(f.width, f.height, f.rgba), box: f.box })).map((f) => ({ name: assetName(f.data, "png"), ...f }));
     pageImages.push(read.pageImage);
     const font = (id: string) => {
@@ -1601,7 +1768,11 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
         return "";
       }
     };
-    items.push(tc.items.filter((i): i is TextItem => "str" in i && !unseenText(read.unseen, i.fontName, i.transform[5])).map((i) => toItem({ ...i, str: i.str.replaceAll("\ufffd", read.unnamed.get(i.fontName) ?? "\ufffd") }, font, shown.place)));
+    items.push(tc.items.filter((i): i is TextItem => "str" in i && !unseenText(read.unseen, i.fontName, i.transform[5])).map((i) => {
+      const [, , , size, x, y] = i.transform as number[];
+      const over = /^\s/.test(i.str) && read.over.some((o) => Math.abs(o[1]! - y!) < 0.1 && o[0]! - x! > -0.1 && o[0]! - x! < size! * 0.1);
+      return toItem({ ...i, str: (over ? i.str.trimStart() : i.str).replaceAll("\ufffd", read.unnamed.get(i.fontName) ?? "\ufffd") }, font, shown.place);
+    }));
     fields.push(await formValues(page).catch(() => []));
     for (const name of new Set(figs.map((f) => f.name))) seen.set(name, (seen.get(name) ?? 0) + 1);
     figures.push(figs);
@@ -1611,6 +1782,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   const kept = figures.map((f) => f.filter((a) => (seen.get(a.name) ?? 0) < 3));
   const assets = withinFigureBudget(kept.flat(), figureBudget);
   const unread = dropUnnamed(items);
+  dropLineNumbers(items);
   const body = bodySize(items);
   // Slides: wide pages of few words. A book scanned two pages at a time has many.
   const deck = wide > items.length / 2 && items.flat().reduce((n, i) => n + i.str.length, 0) < items.length * 1200;
@@ -1631,7 +1803,8 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     const scan = (pageImages[i] === true || scanned) && bare(own).length < 20 && bare(own).replace(/\p{N}/gu, "").length < 3;
     const before = blocks.length;
     const page = i + 1;
-    const lines = pageLines(swapRegions(p.items, regions.filter((r) => r.page === page), blocks, scan), deck);
+    const read = swapRegions(p.items, regions.filter((r) => r.page === page), blocks, scan);
+    const lines = pageLines(deck || unread[i] ? read : glosses(read, blocks), deck);
     if (unread[i] || (scan && blocks.length === before)) needsRecognition.push(page);
     return lines;
   });
@@ -1643,7 +1816,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   const own = lineGap(raw, body);
   // A report set far apart, half of it tables and notes set close: its own step, or each of its lines stands alone.
   const typical = own < Infinity && own > step * 1.4 ? own : Math.min(step, own);
-  const lines = dropRunning(raw, body, step, deck).map((page) => topDown(deck ? slideLines(page, body) : page, body, typical));
+  const lines = dropRunning(raw, body, step, deck).map((page, i) => topDown(deck ? slideLines(page, body, unread[i]) : page, body, typical));
   const words = wordsOf(lines);
   // A name in bold that comes back over the text, of words the text never writes small, is who speaks in an interview, no heading.
   const speakers = new Map<string, Line[]>();
@@ -1667,6 +1840,8 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     drawnLabels(page);
     return page;
   });
+  // Where the authors work, numbered over page 1's text, is no footnote.
+  for (const p of paras[0] ?? []) if (p.note && paras[0]!.some((o) => !o.note && !o.aside && o.text.length > 200 && o.box && p.box && o.box.t < p.box.b && o.box.l < p.box.r && p.box.l < o.box.r)) p.note = false;
   // A paragraph that runs on in the next column or page, or below a picture, ends where it starts: past the notes,
   // captions and pull quotes between, which the file may draw anywhere.
   let open: { page: number; at: number } | undefined;
@@ -1705,7 +1880,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
   if (markChapters(paras, outline.chapters)) markChapters(paras, outline.sections, true);
   // Once the headings are marked and the sentences whole, so neither goes into the figure under it.
   const scans = pageImages.filter(Boolean).length > pageImages.length / 2;
-  paras.forEach((page, i) => (paras[i] = drawnLabels(page, kept[i]!.length > 0, scans)));
+  paras.forEach((page, i) => (paras[i] = drawnLabels(page, kept[i]!.map((f) => f.box), scans)));
   const shown = new Set(assets.map((a) => a.name));
   const notes = footnotes(paras);
   const image = (a: Asset & { box: Box }) => ({ text: `${BLOCK}${blocks.push(shown.has(a.name) ? `![](assets/${a.name})` : PAST_FIGURES) - 1}${BLOCK_}`, note: false, box: a.box });

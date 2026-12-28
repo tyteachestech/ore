@@ -33,8 +33,8 @@ export const EnrichOutput = z.strictObject({
       prequestion: z.number().int().nullable(),
       kind: CardKind,
       content_type: ContentType,
-      question: z.string().min(1),
-      answer: z.string().min(1),
+      question: z.string(),
+      answer: z.string(),
       rubric: z.array(z.string().trim()),
       topics: z.array(z.string()),
       // D118: the other highlights this draft is planned from, when one idea spans several.
@@ -43,8 +43,9 @@ export const EnrichOutput = z.strictObject({
       evidence: z.array(z.string()).default([]),
     }),
   ),
-  // Prequestions an exercise he already has asks, each with that exercise's question as `skill_cards` gives it.
-  already_asked: z.array(z.strictObject({ prequestion: z.number().int(), exercise: z.string() })).default([]),
+  // Prequestions, and questions he answered (`annotation`), an exercise he already has asks, each with that exercise's
+  // question as `skill_cards` gives it.
+  already_asked: z.array(z.strictObject({ prequestion: z.number().int().nullable().default(null), annotation: z.string().nullable().default(null), exercise: z.string() })).default([]),
   // D75: open questions (from `open_questions`) this document answers, with the exact sentence that does.
   question_matches: z.array(z.strictObject({ question: z.string(), quote: z.string().min(1) })).max(3).default([]),
 });
@@ -301,9 +302,19 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const first = needsQuestions(item);
   const questions = first ? openQuestions(lib, item) : [];
   const questionIds = new Set(questions.map((q) => q.id));
-  const exerciseIdByQuestion = new Map(skillCards(allCards, item).map((c) => [c.question, c.meta.id]));
+  const has = skillCards(allCards, item);
+  const exerciseIdByQuestion = new Map(has.map((c) => [c.question, c.meta.id]));
+  // A question he answered joins an exercise of its own source, which shows it.
+  const own = new Map(has.filter((c) => c.meta.item === item.meta.id).map((c) => [c.question, c.meta.id]));
+  const answered = new Set(pending.filter((a) => a.intent === "question").map((a) => a.id));
   const told = { scope: finishScope(item), skill_cards: [...exerciseIdByQuestion.keys()] };
   const read = passagesIn(item.body);
+  // What the second answer still got wrong: the reason, and the drafts left out, whose highlights and notes wait for a later run.
+  let wrong: string | null = null;
+  /** The prequestions those were for, all when the number is no question's: not left out as unread. */
+  const unsure = new Set<number>();
+  const doubt = (n: number | null) => n !== null && (preqNs.includes(n) ? [n] : preqNs).forEach((x) => unsure.add(x));
+  const lost: Draft[] = [];
   const { data, ai, usage } = await runAgent(lib, {
     prompt: "enrich",
     cwd: lib.root,
@@ -338,46 +349,87 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     },
     check: (d, _web, attempt) => {
       if (d.prequestions.some(placeholder)) return "Read the source and return real prequestions, without placeholders.";
-      if (notes === null && d.drafts.some((x) => x.from_notes)) return "from_notes drafts are only allowed when `notes` is given";
-      if (d.drafts.some((x) => x.from_notes && x.annotation !== null)) return "from_notes drafts must have annotation null";
+      // A broken rule is asked for again once. In the second answer only what breaks it is left out: one bad draft cost a source all its questions.
+      const fault = (why: string) => {
+        if (attempt === 1) throw new Error(why);
+        wrong ??= why;
+      };
+      const leaveOut = (bad: Draft[], why: string) => {
+        if (!bad.length) return;
+        fault(why);
+        lost.push(...bad);
+        for (const x of bad) doubt(x.prequestion);
+        d.drafts = d.drafts.filter((x) => !bad.includes(x));
+      };
+      if (notes === null) leaveOut(d.drafts.filter((x) => x.from_notes), "from_notes drafts are only allowed when `notes` is given");
+      leaveOut(d.drafts.filter((x) => x.from_notes && x.annotation !== null), "from_notes drafts must have annotation null");
+      // One for nothing he marked, asked or wrote is left out at once. What needs a draft is checked below.
+      d.drafts = d.drafts.filter((x) => x.from_notes || x.prequestion !== null || x.annotation);
+      const points = new Set(pending.filter((a) => a.point).map((a) => a.id));
+      const ungrounded = d.drafts.filter((x) => x.annotation && points.has(x.annotation) && !anchorEvidence(item.body, x.evidence).length);
+      leaveOut(ungrounded, `drafts for point highlights need evidence: sentences copied exactly from the document (none found for ${ungrounded.map((x) => x.annotation).join(", ")})`);
+      // Before the counts below, so a good draft isn't left out for a broken one. Only what the exercise file reads back as written is saved (a key point is one line).
+      const unreadable = d.drafts.filter(draftProblem);
+      leaveOut(unreadable, unreadable.length ? draftProblem(unreadable[0]!)! : "");
+      leaveOut(d.drafts.filter((x) => x.prequestion !== null && (x.from_notes || x.annotation !== null || x.kind !== "prompt")), "prequestion drafts must be prompts with annotation null and from_notes false");
+      const strayAsked = d.already_asked.filter((a) => (a.annotation === null ? !preqNs.includes(a.prequestion!) || !exerciseIdByQuestion.has(a.exercise) : a.prequestion !== null || !answered.has(a.annotation) || !own.has(a.exercise)));
+      if (strayAsked.length) {
+        fault(`already_asked: a number from prequestions_to_draft and a question copied exactly from skill_cards, or an answered question's highlight id and one of this document's own (${[...own.keys()].map((q) => `"${q}"`).join(", ") || "it has none: draft it"}); got ${strayAsked[0]!.annotation ?? strayAsked[0]!.prequestion}, "${strayAsked[0]!.exercise}"`);
+        d.already_asked = d.already_asked.filter((a) => !strayAsked.includes(a));
+        for (const a of strayAsked) doubt(a.prequestion);
+      }
       const fromPreq = d.drafts.filter((x) => x.prequestion !== null);
-      if (fromPreq.some((x) => x.from_notes || x.annotation !== null || x.kind !== "prompt")) return "prequestion drafts must be prompts with annotation null and from_notes false";
       const got = fromPreq.map((x) => x.prequestion!).sort((a, b) => a - b);
-      const strayAsked = d.already_asked.find((a) => !preqNs.includes(a.prequestion) || !exerciseIdByQuestion.has(a.exercise));
-      if (strayAsked) return `already_asked: a number from prequestions_to_draft and a question copied exactly from skill_cards; got ${strayAsked.prequestion}, "${strayAsked.exercise}"`;
       const asked = new Set(d.already_asked.map((a) => a.prequestion));
       const due = preqNs.filter((n) => !asked.has(n) && (!optional.has(n) || got.includes(n)));
-      if (got.join() !== due.join()) return `exactly one prompt per number in prequestions_to_draft (${due.join(", ") || "none"}); got ${got.join(", ") || "none"}`;
-      const bad = d.drafts.flatMap((x) => (!x.from_notes && x.prequestion === null ? [x.annotation ?? ""] : [])).filter((id) => !pendingIds.has(id));
-      if (bad.length) return `drafts reference unknown highlight ids: ${bad.join(", ")}`;
+      if (got.join() !== due.join()) {
+        const why = `exactly one prompt per number in prequestions_to_draft (${due.join(", ") || "none"}); got ${got.join(", ") || "none"}`;
+        fault(why);
+        leaveOut(fromPreq.filter((x, i) => !due.includes(x.prequestion!) || fromPreq.findIndex((y) => y.prequestion === x.prequestion) < i), why);
+      }
+      const bad = d.drafts.filter((x) => !x.from_notes && x.prequestion === null && !pendingIds.has(x.annotation!));
+      leaveOut(bad, `drafts reference unknown highlight ids: ${bad.map((x) => x.annotation).join(", ")}`);
       // A mistyped id in `also` is dropped, not a failed run; a key point it should have named is still checked below.
       for (const x of d.drafts) x.also = x.also.filter((id) => pendingIds.has(id));
-      const perHighlight = new Map<string, number>();
-      for (const x of d.drafts) for (const id of new Set([x.annotation, ...x.also])) if (id) perHighlight.set(id, (perHighlight.get(id) ?? 0) + 1);
-      const doubled = pending.filter((a) => (a.marks?.length ?? 0) > 1 && (perHighlight.get(a.id) ?? 0) > 1);
-      if (doubled.length) return `one draft per combined highlight: ${doubled.map((a) => a.id).join(", ")}`;
-      const over = [...perHighlight].filter(([, k]) => k > 2).map(([id]) => id);
-      if (over.length) return `at most two drafts per highlight: ${over.join(", ")}`;
-      const tries = pending.filter((a) => a.intent === "apply").map((a) => a.id);
-      const offTry = tries.filter((id) => d.drafts.filter((x) => x.annotation === id).length !== 1 || d.drafts.some((x) => x.annotation !== id && x.also.includes(id)));
-      if (offTry.length) return `exactly one draft per "apply" highlight, as its annotation and never in also: ${offTry.join(", ")}`;
-      const uncovered = keyIds.filter((id) => !perHighlight.has(id));
-      if (uncovered.length) return `every key point needs a draft (annotation or also): ${uncovered.join(", ")}`;
-      const fromPlain = d.drafts.filter((x) => x.annotation && [x.annotation, ...x.also].every((id) => plainIds.has(id))).length;
-      if (fromPlain > cap) return `at most ${cap} drafts from plain highlights alone (got ${fromPlain}): merge them into fewer ideas or skip the minor ones`;
-      const points = new Set(pending.filter((a) => a.point).map((a) => a.id));
-      const ungrounded = d.drafts.filter((x) => x.annotation && points.has(x.annotation) && !anchorEvidence(item.body, x.evidence).length).map((x) => x.annotation);
-      if (ungrounded.length) return `drafts for point highlights need evidence: sentences copied exactly from the document (none found for ${ungrounded.join(", ")})`;
-      // Only what the exercise file reads back as written is saved (a key point is one line).
-      const unreadable = d.drafts.map(draftProblem).find(Boolean);
-      if (unreadable) return unreadable;
+      const from = (id: string) => d.drafts.filter((x) => x.annotation === id || x.also.includes(id));
+      const tries = new Set(pending.filter((a) => a.intent === "apply").map((a) => a.id));
+      const offTry = [...tries].filter((id) => from(id).length !== 1 || from(id)[0]!.annotation !== id);
+      if (offTry.length) {
+        const why = `exactly one draft per "apply" highlight, as its annotation and never in also: ${offTry.join(", ")}`;
+        fault(why);
+        // One that only names a try in `also` stays, without it.
+        for (const x of d.drafts) x.also = x.also.filter((id) => !tries.has(id));
+        leaveOut(offTry.flatMap((id) => from(id).slice(1)), why);
+      }
+      const doubled = pending.filter((a) => (a.marks?.length ?? 0) > 1 && from(a.id).length > 1).map((a) => a.id);
+      leaveOut(doubled.flatMap((id) => from(id).slice(1)), `one draft per combined highlight: ${doubled.join(", ")}`);
+      const over = [...pendingIds].filter((id) => from(id).length > 2);
+      leaveOut(over.flatMap((id) => from(id).slice(2)), `at most two drafts per highlight: ${over.join(", ")}`);
+      const askedHere = new Set(d.already_asked.map((a) => a.annotation));
+      const uncovered = keyIds.filter((id) => !!from(id).length === askedHere.has(id));
+      if (uncovered.length) {
+        fault(`every key point needs a draft (annotation or also), and an answered question a draft or its place in already_asked, not both: ${uncovered.join(", ")}`);
+        d.already_asked = d.already_asked.filter((a) => !uncovered.includes(a.annotation!));
+      }
+      const fromPlain = d.drafts.filter((x) => x.annotation && [x.annotation, ...x.also].every((id) => plainIds.has(id)));
+      if (fromPlain.length > cap) {
+        fault(`at most ${cap} drafts from plain highlights alone (got ${fromPlain.length}): merge them into fewer ideas or skip the minor ones`);
+        d.drafts = d.drafts.filter((x) => !fromPlain.slice(cap).includes(x));
+      }
       const strayQ = d.question_matches.filter((m) => !questionIds.has(m.question));
-      if (strayQ.length) return `question_matches reference ids not in open_questions: ${strayQ.map((m) => m.question).join(", ")}`;
+      if (strayQ.length) {
+        fault(`question_matches reference ids not in open_questions: ${strayQ.map((m) => m.question).join(", ")}`);
+        d.question_matches = d.question_matches.filter((m) => !strayQ.includes(m));
+      }
       const unknown = d.skills.filter((s) => !skills.some((k) => k.id === s));
-      if (unknown.length) return `unknown skill ids: ${unknown.join(", ")}`;
+      if (unknown.length) {
+        fault(`unknown skill ids: ${unknown.join(", ")}`);
+        d.skills = d.skills.filter((s) => !unknown.includes(s));
+      }
       // Asked for once: a source no skill fits (a two-line note) keeps its questions and waits under No skill.
       if (attempt === 1 && !d.skills.length && !d.suggested_skill && !item.meta.skills.length) return "no skills and no suggested_skill: suggest the skill this document belongs to";
-      return null;
+      // Nothing is left to save: a failed run, which the app can say.
+      return first || d.drafts.length || d.already_asked.length ? null : wrong;
     },
   });
 
@@ -438,14 +490,17 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
           return { ...pending, asked_by: id, asked_hash: sha256(match.exercise), asked_ai: ai };
         }
         // A partway finish (D100): an omitted question lies past his place or in what he left out.
-        if (sameScope && told.scope && !data.drafts.some((d) => d.prequestion === i + 1))
+        if (sameScope && told.scope && optional.has(i + 1) && !unsure.has(i + 1) && !data.drafts.some((d) => d.prequestion === i + 1))
           return { ...pending, skipped: told.scope.leave_out ? "left_out" as const : "past" as const };
         return asked_by ? pending : p;
       });
       if (questions.some((p, i) => p !== meta.prequestions![i])) meta = { ...meta, prequestions: questions };
     }
-    if (notes !== null) meta = { ...meta, notes_drafted: sha256(notes) };
-    if (plain.length) meta = { ...meta, planned: [...new Set([...(meta.planned ?? []), ...plain.filter((a) => liveHighlights.has(a.id)).map((a) => a.id)])] };
+    if (notes !== null && (data.drafts.some((d) => d.from_notes) || !lost.some((d) => d.from_notes))) meta = { ...meta, notes_drafted: sha256(notes) };
+    const names = (drafts: Draft[], id: string) => drafts.some((d) => d.annotation === id || d.also.includes(id));
+    // A draft left out under an id that is none of his was for some highlight: only those with a draft of their own are planned.
+    const astray = lost.some((d) => d.annotation && !pendingIds.has(d.annotation));
+    if (plain.length) meta = { ...meta, planned: [...new Set([...(meta.planned ?? []), ...plain.filter((a) => liveHighlights.has(a.id) && !names(lost, a.id) && (!astray || names(data.drafts, a.id))).map((a) => a.id)])] };
     if (meta !== fresh.meta) {
       meta = parseItemMeta(meta);
       saveAutomaticUpdate(lib, fresh, stringifyFrontmatter(meta, fresh.body));
@@ -453,6 +508,12 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       // written) joins the skills its source just got, as one does when he files the source himself (skills.ts).
       const got = meta.skills.filter((id) => !fresh.meta.skills.includes(id));
       if (got.length) for (const c of listCards(lib, meta.id).filter((c) => got.some((id) => !c.meta.skills.includes(id)))) writeCardMeta(c, { ...c.meta, skills: [...new Set([...c.meta.skills, ...got])] });
+    }
+    // A question he answered that an exercise already asks is one more highlight of that exercise.
+    for (const c of listCards(lib, meta.id)) {
+      if (c.meta.state === "retired" || own.get(c.question) !== c.meta.id) continue;
+      const joins = data.already_asked.flatMap((a) => (a.exercise === c.question && a.annotation && liveHighlights.has(a.annotation) ? [a.annotation] : []));
+      if (joins.length) writeCardMeta(c, { ...c.meta, also: [...new Set([...(c.meta.also ?? []), ...joins])] });
     }
     // Highlights (as a card's own or one it groups), the note version and prequestions drafted by an earlier
     // run, or one that overlapped this one, are skipped; one run may give a highlight two drafts.

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { strToU8, zipSync } from "fflate";
 import { writeFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addSnippet, addSource, addText } from "../src/ingest/index.ts";
+import { addSnippet, addSource, addText, reimportSource } from "../src/ingest/index.ts";
 import { cutsOffCaptions, vttToBody, vttWords, youtubeId } from "../src/ingest/youtube.ts";
 import { findItem, listItems, sourceFile } from "../src/items.ts";
 import { readAnnotations } from "../src/annotations.ts";
@@ -283,6 +283,22 @@ describe("ingest", () => {
     const b = await addText(lib, "x".repeat(100) + "\nmore");
     expect(b.meta.title).toBe("x".repeat(77) + "…");
     expect(addText(lib, "  \n ")).rejects.toThrow("text is empty");
+  });
+
+  test("pasted text whose first line is its title has it as its heading, said once; the same paste again is the same source", async () => {
+    const lib = await tempLibrary();
+    const text = "Why divide by n − 1? (an answer)\n\nThe spread around your own mean is too small.";
+    const a = await addText(lib, text);
+    expect(a.meta.title).toBe("Why divide by n − 1? (an answer)");
+    expect(a.body.trim()).toBe(`# ${text}`);
+    expect((await addText(lib, text)).meta.id).toBe(a.meta.id);
+    // Windows ends its lines another way: the same paste still.
+    expect((await addText(lib, text.replaceAll("\n", "\r\n"))).meta.id).toBe(a.meta.id);
+    // A pasted page read again keeps it.
+    const page = await addText(lib, "<p>Why divide</p><p>The spread is too small.</p>", { html: true });
+    expect((await reimportSource(lib, page.meta.id)).item.body).toBe(page.body);
+    // A short first sentence is the text's own, and a line that runs on is no title line.
+    for (const t of ["Spacing beats cramming.\n\nMore.", "One line\nand the next"]) expect((await addText(lib, t)).body.trim()).toBe(t);
   });
 
   test("text that is only invisible characters is empty, not a source with a blank name (F557)", async () => {

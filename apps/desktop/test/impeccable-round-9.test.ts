@@ -11,9 +11,8 @@ test("a source's kind has one name: the filter, the rows and Add all say Text (F
   expect(kindLabel("markdown")).toBe("Text");
   // One map: All sources' rows read it from filters.ts instead of keeping their own.
   expect(src("App.tsx")).not.toMatch(/const KIND\b/);
-  // By what the kept original is (Codex UX sweep 6), on a skill's page too: a deck was an Article there (month rehearsal, maker M11).
+  // By what the kept original is (Codex UX sweep 6). A skill's page says how far he is in one, not its kind.
   expect(src("App.tsx")).toContain("kindLabel(kindOf(r))");
-  expect(src("SkillPage.tsx")).toContain("kindLabel(kindOf(i))");
 });
 
 test("the pick bar's × is Clear the pick, with Esc on hover, as the Shortcuts sheet names it (F220)", () => {

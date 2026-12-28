@@ -63,8 +63,10 @@ function token(text: string): string {
     .trimEnd();
 }
 
+/** Functions set upright by their own command. As an index KaTeX wants one in braces ("x_{\max}"). */
+const NAMED = /^(sin|cos|tan|log|ln|exp|lim|max|min|sup|inf|det|sec|csc|cot|arg|deg|dim|gcd|ker)$/;
 // A prime raised is `^{\prime}`: `^'` is no TeX.
-const group = (s: string) => (/^[^\s{}']$|^\\[a-zA-Z]+$/.test(s) ? s : `{${s.replace(/^'+$/, (p) => "\\prime".repeat(p.length))}}`);
+const group = (s: string) => (/^[^\s{}']$|^\\[a-zA-Z]+$/.test(s) && !NAMED.test(s.slice(1)) ? s : `{${s.replace(/^'+$/, (p) => "\\prime".repeat(p.length))}}`);
 
 function tex(e: Element): string | null {
   const parts = (list: Element[]) => {
@@ -89,14 +91,16 @@ function tex(e: Element): string | null {
       const first = kids(e)[0];
       return first ? tex(first) : "";
     }
-    case "annotation": case "annotation-xml": case "mspace": case "none": case "mprescripts":
+    case "mspace":
+      return isGap(e) ? "\\," : "";
+    case "annotation": case "annotation-xml": case "none": case "mprescripts":
       return "";
-    case "mi": {
+    case "mi": case "mo": {
       const t = (e.textContent ?? "").trim();
-      if (t.length > 1 && /^[A-Za-z]+$/.test(t)) return /^(sin|cos|tan|log|ln|exp|lim|max|min|sup|inf|det|sec|csc|cot|arg|deg|dim|gcd|ker)$/.test(t) ? `\\${t}` : `\\mathrm{${t}}`;
+      if (t.length > 1 && /^[A-Za-z]+$/.test(t)) return NAMED.test(t) ? `\\${t}` : `\\mathrm{${t}}`;
       return token(t);
     }
-    case "mn": case "mo":
+    case "mn":
       return token(e.textContent ?? "");
     case "mtext": case "ms": {
       const t = (e.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -219,11 +223,14 @@ export function picturedMath(doc: Document): void {
   }
 }
 
+/** A gap the page sets between two parts of a formula ("12,000 K", "= σT⁴ and L ="). A sign has its own. */
+const isGap = (space: Element) => parseFloat(space.getAttribute("width") ?? "") > 0.1 && [space.previousElementSibling, space.nextElementSibling].every((e) => e && name(e) !== "mo");
 /** The space between words in a formula, held where the extractor drops a plain one. */
 const WORD_GAP = "\u2005";
 /** Words in a page's MathML keep the spaces between them, set letter by letter with an empty text between (OpenStax's
  *  "Mean of Frequency Table") or as one sign ("# of STDEVs"): the extractor ran them together. */
 export function spacedMath(math: Element): void {
+  for (const gap of Array.from(math.querySelectorAll("mspace")).filter(isGap)) gap.replaceWith(Object.assign(math.ownerDocument.createElement("mtext"), { textContent: WORD_GAP }));
   for (const t of math.querySelectorAll("mtext")) if (!t.textContent?.trim() && t.previousElementSibling?.matches("mi") && t.nextElementSibling?.matches("mi")) t.textContent = WORD_GAP;
   for (const mo of Array.from(math.querySelectorAll("mo"))) {
     if (!/\p{L}\s+\p{L}/u.test(mo.textContent ?? "")) continue;
@@ -237,6 +244,7 @@ export function spacedMath(math: Element): void {
  *  out where it only spaces, colours or names. */
 const DRAWN: [RegExp, string][] = [
   [new RegExp(WORD_GAP, "g"), "\\ "],
+  [/\\textrm\{\s*\}/g, "\\,"],
   [/\\(?:mbox|textsc)(?![a-zA-Z])/g, "\\text"],
   [/\\(?:mathbbm|mathds)(?![a-zA-Z])/g, "\\mathbb"],
   [/\\(sgn|sech|csch|Tr)(?![a-zA-Z])/g, "\\operatorname{$1}"],

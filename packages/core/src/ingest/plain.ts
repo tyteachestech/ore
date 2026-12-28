@@ -142,6 +142,23 @@ function unpaged(text: string): string {
 /** A block whose spacing is its meaning: a table in columns, a drawing of boxes and arrows. */
 const DRAWN = /\S {3,}\S|[-=]{2,}>|[+|][-=+]{2,}|[-=]{3,}[+|>]|<[-=]{2,}|\|.*\|/;
 
+/** A line of notes set in columns by two blanks or more, or a tab: neither a sentence's own two after its stop, nor a list mark's. */
+const COLUMNS = /^(?!\s*(?:[-*+•]|\w{1,3}[.)])\s+(?:\S+\s)*\S+$).*(?<![.!?:]["”’')]?)(?<=\S)(?:\t+| {2,})\S/;
+/** Lines one after another in columns (a gloss under its words, a sound table) keep them: `text` writes the others. */
+function columns(block: string, text: (words: string) => string): string {
+  const runs: { lines: string[]; set: boolean }[] = [];
+  for (const line of block.split("\n")) {
+    const set = COLUMNS.test(line);
+    if (runs.at(-1)?.set === set) runs.at(-1)!.lines.push(line);
+    else runs.push({ lines: [line], set });
+  }
+  // Two lines whose gaps end at the same place: a slip's two blanks line up with nothing.
+  const starts = (line: string) => [...line.matchAll(/(?<=\S)(?:\t+| {2,})(?=\S)/g)].map((m) => (m[0].startsWith("\t") ? -1 : m.index + m[0].length));
+  for (const r of runs) r.set &&= r.lines.some((l, i) => i > 0 && starts(l).some((at) => starts(r.lines[i - 1]!).includes(at)));
+  if (!runs.some((r) => r.set)) return text(block);
+  return runs.map((r) => (r.set ? "```\n" + r.lines.join("\n") + "\n```" : text(r.lines.join("\n")))).join("\n");
+}
+
 /**
  * A plain text as Markdown that reads the same: chapter lines and margin headings become headings, a page's
  * running head and foot go, a drawn table is a table, other drawings keep their spacing. `title`, `author` and
@@ -169,6 +186,12 @@ export function plainText(raw: string, prose: (words: string) => string = (w) =>
   const told = stories[0] === "I" && stories[1] === "II" && stories[2] === "III";
   // The page's width: its longest lines.
   const WIDTH = Math.max(...all.map((l) => l.length), 0);
+  // Lines an editor filled to one width are a paragraph, and most are near it. Else the writer ended each by hand
+  // (notes), and one whose next word still fit stays a line of its own.
+  const ended = blocks.flatMap((b) => b.split("\n").slice(0, -1)).map((l) => l.length).sort((x, y) => x - y);
+  const full = ended[Math.floor(ended.length * 0.9)] ?? 0;
+  const byHand = !setIn && (full < 45 || ended[ended.length >> 1]! < full * 0.8);
+  const kept = (b: string) => b.replace(/^(.*)\n(?=\s*(?![-*+>|]|\d+[.)] )(\S+))/gm, (all, line: string, next: string) => (line.length + next.length < full ? `${line}  \n` : all));
   const head = standardHead(blocks[0], blocks[1]);
   let titled = head.title;
   const out = blocks.map((b) => {
@@ -199,6 +222,7 @@ export function plainText(raw: string, prose: (words: string) => string = (w) =>
       const cut = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)![0].length));
       return "```\n" + lines.map((l) => l.slice(cut)).join("\n") + "\n```";
     }
+    if (byHand) return columns(b, (words) => prose(kept(words)));
     return prose(setIn ? lines.map((l) => l.trimStart()).join("\n") : b);
   });
   // Lines of one grammar or example stand in one block, as they did.

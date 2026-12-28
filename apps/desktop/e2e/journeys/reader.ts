@@ -852,6 +852,28 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
   }
 });
 
+journey("reader: a checklist in a source shows its box alone, no bullet beside it, and the empty box as plain as a note's", async (page) => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-checklist-"));
+  const file = join(dir, "list.md");
+  writeFileSync(file, "# Before the interval\n\n- [x] check that it holds the mean\n- [ ] try it with ten\n- a plain line\n");
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await openSource(page, "Before the interval");
+    await page.locator(".doc li", { hasText: "a plain line" }).waitFor();
+    const seen = await page.locator(".doc li").evaluateAll((ls) => ls.map((l) => {
+      const box = l.querySelector("input");
+      return [getComputedStyle(l).listStyleType, box ? getComputedStyle(box).borderTopWidth !== "0px" && getComputedStyle(box).appearance : null].join(" ");
+    }));
+    if (seen.join() !== "none none,none none,disc ") throw new Error(`the checklist draws as: ${seen.join()}`);
+    // The tick is cut out of the box: drawn dark on it, it was gone in the light look, whose box is dark.
+    if (!(await page.locator(".doc li input:checked").evaluate((e) => getComputedStyle(e).maskImage.includes("svg")))) throw new Error("a ticked box shows no tick");
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 journey("reader: Arabic and Hebrew read right to left, their list numbers on the right, beside English left to right (Codex sweep 4)", async (page) => {
   const dir = mkdtempSync(join(tmpdir(), "ore-rtl-"));
   const file = join(dir, "rtl.md");
@@ -1207,6 +1229,7 @@ journey("a long table keeps its header row in view down it and its first column 
   const rows = Array.from({ length: 60 }, (_, i) => `| Element ${i + 1} | E${i + 1} | ${i + 1} | ${(i * 2.1).toFixed(1)} | ${(i % 18) + 1} | ${(i % 7) + 1} | s | ${1700 + i} | a long reason for its name, number ${i + 1} |`);
   writeFileSync(file, `# A long table of elements\n\nSixty rows follow.\n\n| ${cols.join(" | ")} |\n|${cols.map(() => "---").join("|")}|\n${rows.join("\n")}\n\nAnd text after it.\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  await ore("highlight", made.id, "--exact", "Element 6", "--intent", "card");
   try {
     await page.setViewportSize({ width: 1000, height: 700 });
     await page.reload();
@@ -1225,6 +1248,22 @@ journey("a long table keeps its header row in view down it and its first column 
     // What is drawn at the header's place is the header, not a row scrolled under it.
     const over = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest("th, td")?.tagName, [box.x + 260, box.y + 8]);
     if (over !== "TH") throw new Error(`under the header's place is a ${over}`);
+    // Rows under its foot fade in: cut clean there, it read as the whole table. And a highlight's mark goes with its row
+    // (month 5, astronomer M3, M4).
+    for (const [part, fades] of [[1, "none"], [0, "right bottom"]] as const) {
+      await table.evaluate((t, part) => { t.scrollTop = t.scrollHeight * part; t.scrollLeft = t.scrollWidth * part; }, part);
+      await until(`the table's faded edges are ${fades}`, async () => (await fadedEdges(page, table)) === fades).catch(async () => { throw new Error(`${part * 100}% through the table, ${await fadedEdges(page, table)} fades, not ${fades}`); });
+    }
+    const from = () => page.evaluate(() => {
+      const mid = (el?: Element | null) => { const r = el?.getBoundingClientRect(); return r && r.top + r.height / 2; };
+      const mark = mid(document.querySelector(".mark-icon.card"));
+      return mark === undefined ? null : Math.round(mark - mid([...document.querySelectorAll(".doc tbody tr")][5])!);
+    });
+    await until("the mark stands by its row", async () => Math.abs((await from()) ?? 99) < 5);
+    await table.evaluate((t) => { t.scrollTop = 60; });
+    await until("the mark moved with its row", async () => Math.abs((await from()) ?? 99) < 5).catch(async () => { throw new Error(`the mark stands ${await from()} px from its row`); });
+    await table.evaluate((t) => { t.scrollTop = 600; });
+    await until("the mark is gone with its row", async () => (await from()) === null);
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
@@ -1684,9 +1723,19 @@ journey("reader: a passage looked up, by a link in the text or in search, leaves
 journey("Reader: a formula, a line of code and a table wider than the column fade at the edge that hides more, and a short one doesn't", async (page) => {
   const row = (cell: (i: number) => string) => `|${Array.from({ length: 14 }, (_, i) => ` ${cell(i)} |`).join("")}`;
   await page.getByRole("button", { name: "+ Add" }).click();
-  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\n\\begin{equation}\na + b \\tag{3}\n\\end{equation}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThis table is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n$$\n\\begin{align} a &= b \\\\ c &= d \\end{align}\n$$\n\nThat is all.`);
+  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\n\\begin{equation}\na + b \\tag{3}\n\\end{equation}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThis table is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n$$\n\\begin{align} a &= b \\\\ c &= d \\end{align}\n$$\n\nThe flux is $$F = \\sigma T^4$$ with $$\\sigma = 5.67 \\times 10^{-8}\\ \\mathrm{W\\,m^{-2}\\,K^{-4}}$$, so twice as hot means $$2^4 = 16$$ times the power from each square metre.\n\nThat is all.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("That is all.").waitFor();
+  // A sentence with formulas fills its lines: "times the power" stood alone on one (month 5, astronomer M9).
+  const spare = await page.locator(".doc p").filter({ hasText: "twice as hot" }).evaluate((p) => {
+    const tall = (w: number) => ((p.style.width = `${w}px`), p.getBoundingClientRect().height);
+    const widths = Array.from({ length: 30 }, (_, i) => 400 + i * 5), ours = widths.map(tall);
+    p.style.setProperty("text-wrap", "auto");
+    const least = widths.map(tall);
+    p.removeAttribute("style");
+    return widths.filter((_, i) => ours[i]! > least[i]! + 4);
+  });
+  if (spare.length) throw new Error(`a sentence with formulas takes a line more than it needs at ${spare.join(", ")}px`);
   const formula = page.locator(".doc .katex-display");
   const scrollTo = (box: Locator, part: number) => box.evaluate((el, part) => { el.scrollLeft = (el.scrollWidth - el.clientWidth) * part; }, part);
   const code = page.locator(".doc pre.code-block > code");

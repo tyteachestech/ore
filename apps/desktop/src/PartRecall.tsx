@@ -7,7 +7,7 @@ import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, 
 import { store } from "./store";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges } from "./util";
 import { passageText } from "./text";
-import { Formulas } from "./ExerciseText";
+import { ExerciseText, Formulas } from "./ExerciseText";
 import { Working } from "./Working";
 
 /** What one run of recalls did, part after part, for the recap at its end. */
@@ -224,7 +224,7 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
             <ul>
               {state.lines.map((l, i) => (
                 <li key={i} className={out.includes(i) ? "left-out" : undefined}>
-                  <button className="part-line" aria-pressed={out.includes(i)} disabled={state.saving} onClick={() => toggle(i)}>{l}</button>
+                  <button className="part-line" aria-pressed={out.includes(i)} disabled={state.saving} onClick={() => toggle(i)}><ExerciseText text={l} inline /></button>
                 </li>
               ))}
             </ul>
@@ -258,7 +258,7 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
             <ul>
               {r.lines.map((l, i) => (
                 <li key={i} className={out.has(i + 1) ? "left-out" : undefined}>
-                  {l}
+                  <ExerciseText text={l} inline />
                   {out.has(i + 1) && <span className="sr-only"> (you left this out)</span>}
                 </li>
               ))}
@@ -301,7 +301,7 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
         ) : (
           found.map(({ line, p }) => (
             <div className="part-missed" key={line}>
-              <blockquote>{line}</blockquote>
+              <blockquote><ExerciseText text={line} inline /></blockquote>
               {p ? (
                 <>
                   <Hint text="Open it in the Reader at this passage">
@@ -418,7 +418,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
       <h2 id="part-recall-title">What next for {skill.name}?</h2>
       <ul className="recap-did">
         {did.map((d) => (
-          <li key={d}>{d}</li>
+          <li key={d}>{d.startsWith("Left out: ") ? <ExerciseText text={d} inline /> : d}</li>
         ))}
       </ul>
       <div className="recap-next" role="group" aria-label="What next">
