@@ -1951,13 +1951,16 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .stone[data-waiting] { opacity: 0.6; }
 /* A use strikes the stone (a moment, D185): it jolts back to size on the spring and throws four sparks. */
 .stone .struck { transform-box: fill-box; transform-origin: center; animation: stone-strike var(--t-moment) var(--ease-spring); }
+.stone .lit { animation: facet-lit var(--t-4) calc(var(--at) * 60ms) var(--ease-out) backwards; }
+.stone .unlit { opacity: 0.35; }
+@keyframes facet-lit { from { opacity: 0.35; } }
 .stone .spark { opacity: 0; animation: stone-spark var(--t-moment) var(--ease-out); }
 @keyframes stone-strike { from { transform: scale(0.7); } }
 @keyframes stone-spark { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
 /* An idea that just became his: the tool lands on the spring. */
 .skill-icon.glyph.tool.forged { animation: tool-forged var(--t-moment) var(--ease-spring); }
 @keyframes tool-forged { from { transform: scale(0.3) rotate(-40deg); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .stone .struck, .stone .spark, .skill-icon.glyph.tool.forged { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .stone .struck, .stone .lit, .stone .spark, .skill-icon.glyph.tool.forged { animation: none; } }
 .skill-icon.glyph.tool { flex: none; width: 16px; height: 16px; -webkit-mask-size: 16px; mask-size: 16px; background: var(--apply-solid); }
 .try-did { grid-column: 2 / -1; display: flex; align-items: flex-start; gap: 8px; margin: 2px 8px 6px; }
 .try-did .field { flex: 1; height: auto; min-height: 34px; padding: 7px 10px; line-height: 1.45; }

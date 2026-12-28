@@ -411,6 +411,9 @@ journey("dig: a finished session offers one skill's dig; he explains the goal fr
     const states = await stones.evaluateAll((all) => all.map((b) => `${b.getAttribute("data-state")} ${b.getAttribute("aria-label")}`));
     const want = ["nudge Came with a nudge: Effortful retrieval", "own Came on its own: The advantage only appears", "missed Didn’t come: Space the sessions out."];
     if (states.length !== 3 || want.some((w, i) => !states[i]!.startsWith(w))) throw new Error(`the stones read ${JSON.stringify(states)}`);
+    // Half lit, whole, grey: one that came with the mole's question never looks weaker than one that didn't come.
+    const lit = await stones.evaluateAll((all) => all.map((b) => (b.querySelector(".stone[data-waiting]") ? "grey" : 8 - b.querySelectorAll(".unlit path").length)));
+    if (lit.join() !== "4,8,grey") throw new Error(`the stones are lit ${lit.join()}`);
     if ((await dig.locator(".dig-vein").count()) !== 2) throw new Error("the ideas are not a row per source");
     if (/\d\s*(of|\/|%)/.test(await dig.innerText())) throw new Error(`the dig shows a score: ${await dig.innerText()}`);
     await stones.nth(2).hover();

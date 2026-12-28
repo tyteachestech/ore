@@ -3,16 +3,13 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useTapCloses } from "../Menu";
 import { useState } from "react";
-import { Pick, Stone, TryLine, usesOf } from "../Forge";
+import { TryLine, usesOf } from "../Forge";
 import { escTaken } from "../Hint";
 import type { Try } from "../ore";
 import { day } from "./drawn";
+import { TryMark } from "./Marks";
 import { count } from "./Strip";
 
-/** A try as its stone, or as the tool it became. */
-export const TryMark = ({ t, size = 13 }: { t: Try; size?: number }) => (
-  <span className="desk-mark" aria-hidden="true">{t.status === "done" ? <Pick /> : <Stone size={size} uses={usesOf(t)} waiting={!usesOf(t) && !t.active} />}</span>
-);
 
 const lastUse = (t: Try) => (t.status === "done" ? t.done_at ?? t.uses?.at(-1)?.ts : t.uses?.at(-1)?.ts) ?? "";
 

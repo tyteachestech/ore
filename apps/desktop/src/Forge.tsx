@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { PICK_CHANGED, PLAN_CHANGED, triedText } from "../../../packages/core/src/marks";
 import { Grow } from "./Grow";
 import { Stale } from "./history";
@@ -35,19 +35,33 @@ const MINE_FROM = 2;
 /** Where a struck stone's sparks land, from its centre. */
 const SPARKS = [[-10, -8], [0, -11], [10, -8], [13, 1]] as const;
 
-/** A try's stone, a rough one (Gem.tsx) until it is his. Waiting it is grey; the one in use takes more of its green with each use.
- *  A use that lands while it is on screen strikes it (the moment of the apply half): it jolts and throws sparks. */
+/** A stone's facets from left to right, the way it fills. */
+const ACROSS = [0, 5, 1, 2, 6, 3, 7, 4];
+/** How many of its facets that many uses have filled. */
+export const filled = (uses: number) => Math.round(8 * Math.min(1, uses / MINE_FROM));
+
+/** A try's stone, a rough one (Gem.tsx) until it is his. Waiting it is grey; picked, a pale green that fills from the
+ *  left with each use. A use that lands while it is on screen strikes it (the moment of the apply half): it jolts,
+ *  throws sparks, and the facets it earned light one after another. */
 export function Stone({ uses = 0, waiting = false, size = 14 }: { uses?: number; waiting?: boolean; size?: number }) {
-  const [hits, setHits] = useState(0);
+  const [{ hits, from }, setHit] = useState({ hits: 0, from: 0 });
   const before = useRef(uses);
-  useEffect(() => {
-    if (uses > before.current) setHits((h) => h + 1);
+  useLayoutEffect(() => {
+    const was = before.current;
+    if (uses > was) setHit((h) => ({ hits: h.hits + 1, from: filled(was) }));
     before.current = uses;
   }, [uses]);
+  const on = filled(uses), faces = facets(0, undefined, 100);
   return (
     <svg className="stone" data-waiting={waiting || undefined} width={size * 1.2} height={size} viewBox="2.4 4 19 15.8" aria-hidden="true">
       <g key={hits} className={hits ? "struck" : undefined} strokeLinejoin="round" strokeWidth={0.5}>
-        {facets(0, undefined, waiting ? 0 : 60 + 40 * Math.min(1, uses / MINE_FROM))}
+        {waiting ? facets(0, undefined, 0) : (
+          <>
+            {/* One layer, so the seams between them don't show through. */}
+            <g className="unlit">{faces.filter((_, i) => ACROSS.indexOf(i) >= on)}</g>
+            {faces.map((f, i) => ACROSS.indexOf(i) < on && cloneElement(f, hits && ACROSS.indexOf(i) >= from ? { className: "lit", style: { "--at": ACROSS.indexOf(i) - from } } : {}))}
+          </>
+        )}
       </g>
       {hits > 0 && SPARKS.map(([dx, dy], i) => <circle key={`${hits}-${i}`} className="spark" fill="currentColor" cx={12} cy={11.8} r={0.8} style={{ "--dx": `${dx}px`, "--dy": `${dy}px` } as CSSProperties} />)}
     </svg>
