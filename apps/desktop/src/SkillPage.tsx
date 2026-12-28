@@ -74,6 +74,8 @@ export type Props = {
   children: ReactNode;
   /** The Mac's side column (D440): the sources to read, in the list's order (its first few are Read next), and how many are finished and archived. */
   shelf?: { toread: Item[]; finished: number; archived: number };
+  /** The sources could not be read: the row of three says so. */
+  unread?: boolean;
   /** Review only this skill's exercises (the strength popover). */
   onReviewSkill?: () => void;
   /** Where the page is (D322): itself, its Tries, or one try's page. */
@@ -95,7 +97,7 @@ export function SkillPage(p: Props) {
   return p.phone ? <PhoneSkillPage {...p} phone={p.phone} /> : <SkillDesk {...p} />;
 }
 
-function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, onReviewSkill, phone, sub, onSub }: Props & { phone: NonNullable<Props["phone"]> }) {
+function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, phone, sub, onSub }: Props & { phone: NonNullable<Props["phone"]> }) {
   const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -277,8 +279,8 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
       </header>
       <>
           <Strip
-            toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ tries: !!tries.error, questions: !!qs.failed }}
-            onRead={onOpenSource} onAdd={onAddSource} onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")}
+            toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}
+            onRead={onOpenSource} onReading={() => setSheet("sources")} onAdd={onAddSource} onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")}
             onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
           />
           {/* The note is the page (D438): read and written in place, as in Apple Notes. */}
@@ -365,7 +367,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
  *  slow machine, so the place is set again each frame until the page is tall enough to hold it: given up after 30
  *  frames, a slow machine left the note at the top it had while the editor was still empty (F2181).
  *  The parts over the note load after it, and the browser's own scroll anchoring would move the place by their height, so
- *  that is off until he moves or they are in.
+ *  that is off until he moves.
  *  His own scroll, key or click first ends it: his place wins. `restoring` is set meanwhile: those scrolls aren't his to save. */
 export function holdScroll(el: HTMLElement, want: number, restoring: { current: boolean }, his: "wheel" | "touchstart"): () => void {
   const end = performance.now() + 3000;
@@ -376,11 +378,9 @@ export function holdScroll(el: HTMLElement, want: number, restoring: { current: 
   };
   const mine = () => {
     stop();
-    clearTimeout(settled);
     for (const t of [his, "keydown", "mousedown"]) el.removeEventListener(t, mine);
     el.style.overflowAnchor = "";
   };
-  const settled = window.setTimeout(mine, 3000);
   el.style.overflowAnchor = "none";
   const put = () => {
     el.scrollTop = want;

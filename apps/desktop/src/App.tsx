@@ -2495,6 +2495,7 @@ export function App() {
             onReview={(item) => startReview(null, item)}
             sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
             shelf={items ? shelf : undefined}
+            unread={!!listError}
             onReviewSkill={() => startReview([skill])}
             search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
             targets={targets}

@@ -263,7 +263,12 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
   /** Each blank page is a new board. */
   const [page, setPage] = useState(0);
   const draw = (fresh = false) => {
-    if (fresh) (drafts.delete(key), (latest.current = []), setMine([]), setPage((n) => n + 1));
+    if (fresh) {
+      const was = latest.current;
+      const put = async (els: El[]) => (els.length ? drafts.set(key, els) : drafts.delete(key), (latest.current = els), setMine(els), setPage((n) => n + 1));
+      void put([]);
+      notify("Started a blank page", "info", () => put(was), () => put([]));
+    }
     setStep(null);
     setMode("draw");
   };
@@ -342,7 +347,7 @@ export default function DiagramFocus({ skill, opened, title, lines, start = "loo
           {mode === "draw" && (
             <>
               {again}
-              <button className="btn ghost" onClick={() => (start === "draw" ? close() : setMode("look"))}>Stop</button>
+              <button className="btn ghost" onClick={() => (start === "draw" ? close() : (setMine(latest.current), setMode("look")))}>Stop</button>
               <button className="pill-btn small" onClick={compareOrBack}>Compare</button>
             </>
           )}

@@ -42,7 +42,7 @@ const WIDE = 1320, TEXT = 480, GAP = 48;
 /** The tab and question a skill's page is on outlive it while he is in a source, so Back returns to them; this lets go. */
 export const forgetView = (skill: string | null) => (dropHeld(`tab ${skill}`), dropHeld(`question ${skill}`));
 
-export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, onReviewSkill, sub, onSub }: Props) {
+export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, sub, onSub }: Props) {
   const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -328,8 +328,8 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
             </div>
             <div onMouseDown={(e) => e.stopPropagation()}>
               <Strip
-                toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ tries: !!tries.error, questions: !!qs.failed }}
-                onRead={onOpenSource} onAdd={onAddSource} onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion}
+                toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}
+                onRead={onOpenSource} onReading={() => show("read")} onAdd={onAddSource} onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion}
                 onQuestions={() => show("questions")} onAsk={() => (setAsking(true), show("questions"))}
               />
             </div>

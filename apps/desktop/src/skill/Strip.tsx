@@ -23,13 +23,14 @@ export function soFar(q: Question): string {
   return q.answers.length ? count(q.answers.length, "piece of an answer", "pieces of an answer") : may ? count(may, "reading may answer it", "readings may answer it") : "";
 }
 
-export function Strip({ toread, tries, questions, failed, onRead, onAdd, onTry, onTries, onQuestion, onQuestions, onAsk }: {
+export function Strip({ toread, tries, questions, failed, onRead, onReading, onAdd, onTry, onTries, onQuestion, onQuestions, onAsk }: {
   toread: Item[] | undefined;
   tries: Try[] | null;
   questions: Question[] | null;
   /** What could not be read: said here, and its tab has the way to try again. */
-  failed: { tries: boolean; questions: boolean };
+  failed: { sources: boolean; tries: boolean; questions: boolean };
   onRead: (id: string) => void;
+  onReading: () => void;
   onAdd: () => void;
   onTry: (id: string) => void;
   onTries: () => void;
@@ -44,10 +45,10 @@ export function Strip({ toread, tries, questions, failed, onRead, onAdd, onTry, 
   // Nothing is said until it is read: an empty cell, never "Ask a question" over ones he has.
   return (
     <div className="desk-strip">
-      <button className={next ? "desk-cell read" : "desk-cell"} disabled={!toread} onClick={() => (next ? onRead(next.id) : onAdd())}>
+      <button className={next ? "desk-cell read" : "desk-cell"} disabled={!toread && !failed.sources} onClick={() => (next ? onRead(next.id) : failed.sources ? onReading() : onAdd())}>
         {next ? <Picture item={next} /> : <Plus size={16} aria-hidden="true" />}
         <span className="words">
-          <span className="t">{next ? next.title : toread && "Add something to read"}</span>
+          <span className="t">{next ? next.title : failed.sources ? "Your sources didn’t load" : toread && "Add something to read"}</span>
           {next && <span className="s">{howFar(next)}</span>}
         </span>
       </button>

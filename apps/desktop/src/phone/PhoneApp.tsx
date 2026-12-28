@@ -1568,6 +1568,7 @@ function LibraryApp() {
               onReviewSkill={() => setReviewing({ pick: [skill], run: 0 })}
               // What a recap offers to read next: the first of Up next, as the Sources sheet orders it.
               shelf={items ? { toread: inListOrder(items.filter((i) => i.skills.includes(skill) && i.status !== "done")), finished: 0, archived: 0 } : undefined}
+              unread={!!sourceError}
               onAdded={() => void refresh()}
               onAddSource={() => setAdding({ skill })}
               onSkillChanged={() => void refresh()}

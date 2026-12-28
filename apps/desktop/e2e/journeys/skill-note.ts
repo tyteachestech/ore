@@ -544,6 +544,10 @@ journey("skill page, a drawing: it goes beside its text in a wide window and bac
       await opened.getByRole("button", { name: "Go on drawing" }).waitFor();
       // Recalled again, it can start from a blank page: with nothing drawn, Stop has nothing to go on with.
       await opened.getByRole("button", { name: "Start again" }).click();
+      await page.locator(".toast", { hasText: "Started a blank page" }).getByRole("button", { name: "Undo" }).click();
+      await opened.getByRole("button", { name: "Stop" }).click();
+      await opened.getByRole("button", { name: "Go on drawing" }).waitFor(); // Undo gave it back
+      await opened.getByRole("button", { name: "Start again" }).click();
       await opened.getByRole("button", { name: "Stop" }).click();
       await opened.getByRole("button", { name: "Draw from memory" }).waitFor();
       await page.keyboard.press("Escape");
