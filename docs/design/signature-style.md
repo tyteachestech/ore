@@ -12,7 +12,7 @@ Tyler: Ore "feels very dated". The goals he set: Dia, Ardia, Raycast, T3 Code, D
 What that means for new work:
 - **Quiet pages, lively moments.** Open pages, space instead of boxes, three greys of text, one filled button. Motion is kept for five moments that say something true about his learning: On the line, Look ahead, Cut, Ink, Title carries (`brand.md`).
 - **Bright is a real light theme**, not louder colour. Dark stays; Appearance is Auto, Light or Dark.
-- **Flat and smooth.** No dots, pixels, lips, terminal labels or gradients. Tyler picked the smooth, moustached miner from `Ore-Mole.gif` (D-new-miner). His eyes and whiskers are holes in one shape.
+- **Flat and smooth.** No dots, pixels, lips, terminal labels or gradients. Tyler picked the smooth, moustached miner from `Ore-Mole.gif` (D470). His eyes and whiskers are holes in one shape.
 - **Don't pitch the loud round again.** Pictures: `/mnt/project-files/bright-look-2026-12-27/` (`round2-quiet`, `round3-real-screens`).
 
 Everything below is how the look got here. Where it says dots, mono labels, jewel colours or dark only, the quiet look has replaced it.
