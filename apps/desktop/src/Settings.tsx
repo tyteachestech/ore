@@ -761,7 +761,9 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
     // What the shell holds now, whatever the answer was. A closed Apple sheet changes nothing and says nothing.
     const now = await cloud.signedIn().catch(() => !!was);
     if (!was && now) signedInToSync();
-    moved.current = now !== was ? "button" : what === "delete" ? ".danger" : null;
+    // A failed delete gives the keys back only if they are still where it left them.
+    const waiting = document.activeElement === document.body || !!document.activeElement?.matches(".cloud-account [aria-disabled]");
+    moved.current = now !== was ? "button" : what === "delete" && waiting ? ".danger" : null;
     setSignedIn(now);
     setBusy(null);
   };
