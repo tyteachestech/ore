@@ -84,7 +84,11 @@ export function headingPlaces(page: Document, seen = new Map<string, number>()):
     const text = around && texts.includes(around) ? around : texts.find((b) => at.get(b)! >= t);
     // A picture with no words: its caption, never the paragraph that happens to follow.
     if (!target.textContent?.trim() && target.matches(":has(img, svg), img, svg") && !(text && (text.closest("figure")?.contains(target) || /^(?:fig|tab|image|diagram|photo|plate)/i.test(text.textContent!.trim())))) return { head, slug: slugs.get(head)! };
-    return { head, slug: slugs.get(head)!, line: text?.closest("table, pre, h1, h2, h3, h4, h5, h6") ? undefined : text };
+    // A table or a formula set as one has no line of its own to go to: the last line above it, nearer than the heading.
+    const apart = text?.closest("table");
+    const over = apart && texts.findLast((b) => at.get(b)! < at.get(apart)! && !b.contains(apart));
+    const to = apart ? (over && at.get(over)! > at.get(head)! ? over : undefined) : text;
+    return { head, slug: slugs.get(head)!, line: to?.closest("table, pre, h1, h2, h3, h4, h5, h6") ? undefined : to };
   };
 }
 /** A text's links to places in itself (`[words](#id)`), outside its code: each with the id or the address `to` answers, or as its words. */

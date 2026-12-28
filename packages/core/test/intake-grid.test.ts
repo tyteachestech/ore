@@ -52,6 +52,9 @@ const PLOS = "a paper on PLOS keeps its reference list";
 const FRONTIERS = "a paper on Frontiers keeps its captions";
 const TEXTBOOK = "a textbook's section: its title once";
 const PMC = "a PubMed Central paper keeps its figures' and tables' numbers";
+const PMC_EQUATIONS = "a PubMed Central paper keeps the percent signs in its formulas";
+const KATEX = "a table's cells keep the formulas KaTeX drew in them";
+const HEVEA = "a letter with a line over it keeps the line";
 const SOFT = "soft hyphens in web and EPUB code and destinations";
 const NICE = "a NICE guideline comes in whole from its address";
 const RESEARCH_SQUARE = "a Research Square preprint keeps its authors";
@@ -79,7 +82,9 @@ const GRID: Record<string, Row> = {
   "Q&A page (Stack Overflow, any Stack Exchange site)": { title: "F2195", author: "F2195", date: "F2195", text: "F2195", headings: "F2195", images: na, code: "F2195", tables: na, math: "F2324", language: LANG, junk: "F2307" },
   "Paper on Frontiers": { title: FRONTIERS, author: FRONTIERS, date: FRONTIERS, text: FRONTIERS, headings: FRONTIERS, images: FRONTIERS, code: na, tables: "gap: a table's number stands over it and its caption under it, as on the page; not in the saved example", math: "gap: not checked on a paper with formulas", language: na, junk: FRONTIERS },
   "Paper on PLOS": { title: PLOS, author: PLOS, date: PLOS, text: PLOS, headings: PLOS, images: PLOS, code: na, tables: "gap: a table there is a picture, as the page shows it", math: "gap: a formula there is a picture, as the page shows it", language: na, junk: WEB_JUNK },
-  "Paper on PubMed Central": { title: "F2196", author: "F2196", date: PMC, text: "F2196", headings: "F2196", images: PMC, code: na, tables: PMC, math: "F2324", language: na, junk: WEB_JUNK },
+  "Paper on PubMed Central": { title: "F2196", author: "F2196", date: PMC, text: "F2196", headings: "F2196", images: PMC, code: na, tables: PMC, math: PMC_EQUATIONS, language: na, junk: WEB_JUNK },
+  "Article whose formulas KaTeX drew (Distill)": { title: KATEX, author: na, date: na, text: KATEX, headings: na, images: na, code: na, tables: KATEX, math: KATEX, language: na, junk: WEB_JUNK },
+  "Book made with HeVeA (Think Stats)": { title: HEVEA, author: na, date: na, text: HEVEA, headings: na, images: na, code: na, tables: HEVEA, math: HEVEA, language: na, junk: WEB_JUNK },
   "Page with its own captions": { title: "web-kite-lines", author: na, date: na, text: "a page whose YouTube video can't be read there", headings: "web-kite-lines", images: na, code: na, tables: na, math: na, language: "a page whose YouTube video can't be read there", junk: "web-kite-lines" },
   "Short lecture page with its own captions": { title: "web-kite-short", author: "web-kite-short", date: "web-kite-short", text: "a page whose YouTube video can't be read there", headings: "web-kite-short", images: na, code: na, tables: na, math: na, language: "a page whose YouTube video can't be read there", junk: "a short lecture keeps its page and playable transcript" },
   "Transistor episode on the show's site": { title: "podcast-transistor", author: "podcast-transistor", date: "podcast-transistor", text: "podcast-transistor", headings: na, images: na, code: na, tables: na, math: na, language: na, junk: "on a show's own Transistor site" },
