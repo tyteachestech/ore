@@ -1,12 +1,13 @@
 /* The look's tokens and its house rules (D467): light and dark, neutral greys, Geist for the interface,
    flat colour that always means something, space instead of boxes. Reading stays in Charter and the system font.
    Loaded after styles.css, so equal selectors here win. */
-@font-face { font-family: "Geist"; src: url("./fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
-@font-face { font-family: "Geist"; src: url("./fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; font-display: block; }
-@font-face { font-family: "Geist"; src: url("./fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: block; }
-@font-face { font-family: "Geist"; src: url("./fonts/Geist-Bold.woff2") format("woff2"); font-weight: 700; font-display: block; }
+/* Geist 1.5.1 draws ω with Ω’s own shape, so its faces leave ω out and the next font draws it. */
+@font-face { font-family: "Geist"; src: url("./fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; unicode-range: U+0-3C8, U+3CA-10FFFF; }
+@font-face { font-family: "Geist"; src: url("./fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; font-display: block; unicode-range: U+0-3C8, U+3CA-10FFFF; }
+@font-face { font-family: "Geist"; src: url("./fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: block; unicode-range: U+0-3C8, U+3CA-10FFFF; }
+@font-face { font-family: "Geist"; src: url("./fonts/Geist-Bold.woff2") format("woff2"); font-weight: 700; font-display: block; unicode-range: U+0-3C8, U+3CA-10FFFF; }
 /* Geist Black (geist 1.5.1, OFL): only iOS's Bold Text reaches past 700 (dynamic-type.ts), so a bold title gets heavier too. */
-@font-face { font-family: "Geist"; src: url("./fonts/Geist-Black.woff2") format("woff2"); font-weight: 800 900; font-display: block; }
+@font-face { font-family: "Geist"; src: url("./fonts/Geist-Black.woff2") format("woff2"); font-weight: 800 900; font-display: block; unicode-range: U+0-3C8, U+3CA-10FFFF; }
 @font-face { font-family: "Geist Mono"; src: url("./fonts/GeistMono-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
 @font-face { font-family: "Geist Mono"; src: url("./fonts/GeistMono-Medium.woff2") format("woff2"); font-weight: 500 900; font-display: block; }
 /* OpenTUI Mono (Iosevka build, OFL, no reserved name): its Latin subset; anything outside it falls back to Geist Mono. */

@@ -54,3 +54,11 @@ test("a deep shadow is --float; written out only where a thing is held or pushed
     .map(({ sel }) => sel);
   expect(off).toEqual([]);
 });
+
+// Month 5, ecologist M14: Geist 1.5.1 draws ω with Ω's shape (its two are one glyph), so ω comes from the next font.
+test("every Geist face leaves out the small omega, which it draws as a capital one", () => {
+  const exported = readFileSync(new URL("../src/draw/export.ts", import.meta.url), "utf8");
+  const faces = (css + exported).match(/@font-face ?\{ ?font-family: ?"?Geist"?;(?:\$\{\w+\}|[^}])*\}/g)!;
+  expect(faces.length).toBe(6);
+  expect(faces.filter((f) => !/unicode-range: ?U\+0-3C8, ?U\+3CA-10FFFF/.test(f))).toEqual([]);
+});
