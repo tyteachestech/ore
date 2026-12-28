@@ -37,16 +37,20 @@ const box = (className: string, children: Hast[]): Hast => ({ type: "element", t
 const lettersOf = (n: Hast): number => n.value?.length ?? n.children?.reduce((sum, c) => sum + lettersOf(c), 0) ?? 0;
 
 /** A formula written as one group, `{u=1+x+…}`, without its braces: KaTeX breaks a line at a formula's own + and =,
- *  never inside a group, so a book that writes every formula so pushed the page wider than the iPhone. */
+ *  never inside a group, so a book that writes every formula so pushed the page wider than the iPhone.
+ *  Its number (`\tag`) and its numbered lines (`align*`) KaTeX draws only on a line of their own: in one of text, an
+ *  exercise's quote, the whole formula was red code. */
 export function ungrouped(tex: string): string {
-  const t = tex.trim();
-  if (!t.startsWith("{")) return tex;
+  const t = tex.trim()
+    .replace(/\\tag(\*?)\{([^{}]*)\}/g, (_, star: string, n: string) => `\\qquad\\text{${star ? n : `(${n})`}}`)
+    .replace(/\\(begin|end)\{(align|gather)\*?\}/g, "\\$1{$2ed}");
+  if (!t.startsWith("{")) return t;
   let depth = 0;
   for (const m of t.matchAll(/\\[\s\S]|[{}]/g)) {
     if (m[0] === "{") depth++;
-    else if (m[0] === "}" && !--depth) return m.index === t.length - 1 ? ungrouped(t.slice(1, -1)) : tex;
+    else if (m[0] === "}" && !--depth) return m.index === t.length - 1 ? ungrouped(t.slice(1, -1)) : t;
   }
-  return tex;
+  return t;
 }
 /** The punctuation that touches a formula's end: it stays on the formula's line (`.math-end`). */
 export const TOUCHING = /^[\p{Pe}\p{Pf}\p{Po}]+/u;
@@ -112,7 +116,7 @@ export function wholeFormulas(shown: string, full: string): string {
 /** A formula in words, or its TeX where KaTeX has no words for it. */
 const sayTex = (tex: string) => {
   try {
-    return renderA11yString(tex);
+    return renderA11yString(ungrouped(tex));
   } catch {
     return tex.trim();
   }
