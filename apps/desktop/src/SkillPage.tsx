@@ -420,7 +420,7 @@ export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?:
       <Hint text={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
         <Popover.Trigger asChild>
           <button ref={badge} className={`skill-badge${skill.color ? " tinted" : ""}`} data-moving={lv?.moving || undefined} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
-            {/* The icon wears its level (D370, D-new-level-on-icon): the ring says how far it is, the number which one. */}
+            {/* The icon wears its level (D370, D475): the ring says how far it is, the number which one. */}
             <ProgressRing key={`${skill.id} ${lv ? lv.lap : "unread"}`} size={72} share={lv?.share ?? 0} ghost={k && !lv?.moving ? levelRing(k).ghost : 0} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
             {!!lv?.level && <span key={lv.level} className="skill-level" data-landed={lv.moving || undefined} aria-hidden="true">{lv.level}</span>}
