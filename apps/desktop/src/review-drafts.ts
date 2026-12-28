@@ -46,10 +46,12 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
       const { active, earlier } = answers(c);
       set(c.id, { text, conf, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier, firstTry: firstTry ?? active?.firstTry });
     },
-    /** Its answer is rated. Other words typed since in the other window are another answer, and stay. */
+    /** Its answer is rated. Other words typed since in the other window are another answer, and stay: for a
+     *  first try, since the rated one's second try and time went with its rating. */
     clear(id: string) {
-      const text = store.get(id)?.text;
-      if (!text?.trim() || text === seen.get(id)) store.delete(id);
+      const draft = store.get(id);
+      if (!draft?.text.trim() || draft.text === seen.get(id)) store.delete(id);
+      else store.set(id, { ...draft, firstTry: undefined, elapsedMs: undefined }, store.at(id));
     },
     delete: store.delete,
   };

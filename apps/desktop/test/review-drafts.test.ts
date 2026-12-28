@@ -26,11 +26,13 @@ const card = { id: "a", variant: undefined, question: "Why does spacing work?" }
 test("rating an exercise clears its own answer, never a newer one typed in the other window", () => {
   const [review, quiz] = windows();
   review.open(card);
-  review.keep(card, "the first answer");
+  review.keep(card, "the first answer", undefined, "the first answer");
   quiz.open(card);
   quiz.keep(card, "a longer, newer answer");
   review.clear(card.id);
   expect(quiz.answers(card).active?.text).toBe("a longer, newer answer");
+  // The second try he was on is spent with that rating.
+  expect(quiz.open(card)?.firstTry).toBeUndefined();
   quiz.clear(card.id);
   expect(quiz.answers(card).active).toBeUndefined();
 });
