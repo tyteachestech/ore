@@ -11,7 +11,7 @@ import { load, pickWithArrows, save } from "./util";
 // with the app, so the picker works offline. Anything else stored (an emoji from before D157, a hand edit) draws nothing.
 // A name the set lacks (an older set's, a hand edit) is one of those: its mask would load nothing and leave a hole (F441).
 const DRAWN = new Set(SKILL_ICON_SET.map(([name]) => name));
-export const iconUrl = (icon: string) => (icon.startsWith("mc:") && DRAWN.has(icon.slice(3)) ? `url(/skill-icons/${icon.slice(3)}.svg)` : null);
+export const iconUrl = (icon: string) => (icon.startsWith("mc:") && DRAWN.has(icon.slice(3)) ? `url(${import.meta.env.BASE_URL === "./" ? new URL("skill-icons/", document.baseURI).href : "/skill-icons/"}${icon.slice(3)}.svg)` : null);
 
 /** Whether a skill has an icon to draw: callers that draw something else without one (a letter, a plain mark) ask this, never the stored value. */
 export const hasIcon = (icon?: string) => !!icon && iconUrl(icon) !== null;

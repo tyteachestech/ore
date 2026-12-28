@@ -265,7 +265,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 
 /* The iPhone's skill page: the same three things to do under the goal, the note under them, and the four tabs as its
    toolbar. A list, or the one that is open, takes the whole width. */
-.phone .phone-skill .pocket .skill-goal-row { flex-wrap: nowrap; }
+.phone .phone-skill .pocket .skill-goal-row { flex-wrap: nowrap; align-items: flex-start; }
 .phone .pocket-lines { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; margin: 0 0 -8px -8px; }
 .phone .pocket-lines .skill-strength-line { min-height: 44px; margin: 0; padding: 0 8px; font-size: 15px; }
 .phone .pocket-lines .gems > :not(:first-child) { display: none; }

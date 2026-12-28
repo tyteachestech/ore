@@ -66,6 +66,10 @@ const pdfDecoderFallbacks: Plugin = {
 // The iPhone build (ORE_PHONE=1, apps/phone): the same UI with the core running inside the app
 // (src/phone/core.ts), so the Node and Bun modules the core imports get phone stand-ins.
 const PHONE = process.env.ORE_PHONE === "1";
+// A preview of the app as one web page (scripts/preview.ts): its library a snapshot, the core running in the page as on
+// the iPhone, under either layout. ORE_PREVIEW=mac|phone; the phone one is the iPhone build itself.
+const PREVIEW = process.env.ORE_PREVIEW;
+const IN_PAGE = PHONE || !!PREVIEW;
 const BUILD = process.argv.includes("build");
 // The iPhone's text size (F70, src/phone/dynamic-type.ts): the app's own CSS sizes its text times --type, and
 // weighs it one step heavier under Bold Text (--bold, F409).
@@ -201,6 +205,7 @@ const ambienceSounds: Plugin = {
 // Tauri expects a fixed dev port and no screen clearing (it prints its own logs).
 // The icon picker's icons ship with the app, so it works offline: the skill icons (skillIcons, D157).
 export default defineConfig({
+  base: PREVIEW ? "./" : undefined,
   // The CMaps the core's PDF reader carries (packages/core/src/ingest/pdf-cmaps.ts): files the phone fetches.
   assetsInclude: ["**/*.bcmap"],
   resolve: {
@@ -210,7 +215,7 @@ export default defineConfig({
         const file = `pdfjs-dist/wasm/${name}.wasm`;
         return { find: file, replacement: `${file}?url` };
       }),
-      ...(PHONE ? phoneAliases : []),
+      ...(IN_PAGE ? phoneAliases : []),
     ],
   },
   plugins: [
@@ -220,23 +225,24 @@ export default defineConfig({
     pdfDecoderFallbacks,
     ambienceSounds,
     ...(PHONE ? [dynamicType] : []),
-    ...(PHONE ? [phoneLibrary, textImports] : []),
+    ...(IN_PAGE ? [phoneLibrary, textImports] : []),
   ],
   clearScreen: false,
   // Imported only by the lazy diagram chunk: found late, Vite would re-bundle and reload the page the
   // first time a diagram opens in dev (it lost the reader in the e2e diagram journey on a fresh checkout).
   // Named here so the dev server bundles them at start: one found later (a lazy chunk's) reloads the page mid-use.
-  optimizeDeps: { include: ["react-dom/server", "react-colorful", "pdfjs-dist/legacy/build/pdf.mjs", "@diceui/pptx"], rolldownOptions: { external: PHONE ? [] : ["ore-commands"] } },
+  optimizeDeps: { include: ["react-dom/server", "react-colorful", "pdfjs-dist/legacy/build/pdf.mjs", "@diceui/pptx"], rolldownOptions: { external: IN_PAGE ? [] : ["ore-commands"] } },
   // Its own cache of bundled dependencies, so the phone build and the Mac one can run side by side (the e2e phone journeys).
   // ORE_PHONE_CACHE: another, for two of them at once (e2e/lanes.ts): starting cold on one cache, each reloads the other's pages.
   cacheDir: PHONE ? (process.env.ORE_PHONE_CACHE ?? "node_modules/.vite-phone") : undefined,
   server: { port: 1420, strictPort: true, host: PHONE ? true : undefined, watch: { ignored: ["**/src-tauri/**"] } },
   // Fonts stay files: one inlined as data: is refused by the release CSP's font-src 'self' (KaTeX_Size3 was), and
   // the dev server, which has no CSP, never shows it (e2e/release-check.ts does).
-  build: { target: "safari17", outDir: PHONE ? "dist-phone" : "dist", assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf|eot)$/.test(file) ? false : undefined) },
-  ...(PHONE && {
+  build: { target: "safari17", outDir: PREVIEW ? `dist-preview/${PREVIEW}` : PHONE ? "dist-phone" : "dist", assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf|eot)$/.test(file) ? false : undefined), ...(PREVIEW && { rolldownOptions: { output: { codeSplitting: false } } }) },
+  ...(IN_PAGE && {
     define: {
-      "import.meta.env.VITE_PHONE": JSON.stringify("1"),
+      "import.meta.env.VITE_PHONE": JSON.stringify(PHONE ? "1" : ""),
+      "import.meta.env.VITE_IN_PAGE": JSON.stringify("1"),
       "import.meta.env.VITE_PHONE_PREVIEW": JSON.stringify(!BUILD && !!process.env.ORE_PHONE_LIBRARY),
       global: "globalThis",
       // A build inlines process.env as {}; read it at run time from src/phone/env.ts instead. (Dev leaves it alone.)

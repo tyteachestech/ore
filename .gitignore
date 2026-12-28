@@ -14,6 +14,7 @@ apps/desktop/public/excalidraw-assets/
 .impeccable/
 apps/desktop/.impeccable/
 apps/desktop/dist-phone/
+apps/desktop/dist-preview/
 apps/phone/src-tauri/target/
 apps/phone/src-tauri/gen/
 

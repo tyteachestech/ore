@@ -139,7 +139,7 @@ export const whileOut = <T,>(p: Promise<T>): Promise<T> => counted(() => p);
 
 async function oreRun<T>(job: string | null, stdin: string | null, args: string[]): Promise<T> {
   // On iPhone the same commands run inside the app (src/phone/core.ts).
-  if (PHONE) return (await import("./phone/core")).run<T>(args, stdin);
+  if (PHONE || import.meta.env.VITE_IN_PAGE) return (await import("./phone/core")).run<T>(args, stdin);
   const call = async () => {
     try {
       return await invoke<T>("ore", { args, stdin, job });
