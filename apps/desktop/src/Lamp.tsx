@@ -7,8 +7,22 @@ import { still } from "./still";
    spoken, words arriving) and its ring follows `glow`, which fades between pulses. */
 
 const last = new Map<string, number>();
+const listeners = new Map<string, Set<() => void>>();
+/** A sleeping lamp can wait for real activity instead of polling once per frame. */
+export function onPulse(id: string, wake: () => void) {
+  const group = listeners.get(id) ?? new Set<() => void>();
+  group.add(wake);
+  listeners.set(id, group);
+  return () => {
+    group.delete(wake);
+    if (!group.size) listeners.delete(id);
+  };
+}
 /** Something just happened in the running thing `id`. */
-export const pulse = (id: string, now = performance.now()) => void last.set(id, now);
+export function pulse(id: string, now = performance.now()) {
+  last.set(id, now);
+  listeners.get(id)?.forEach((wake) => wake());
+}
 /** How lately `id` pulsed: 1 at a pulse, fading to 0 over `fade` ms. */
 export const glow = (id: string, fade = 400, now = performance.now()) => {
   const t = last.get(id);
