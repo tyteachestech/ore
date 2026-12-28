@@ -128,12 +128,14 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   // window, nor on the iPhone, whose keyboard would cover the end of his session.
   const done = useRef<HTMLButtonElement>(null);
   const [plan] = useState(() => planToSay(end.tries ?? []));
+  const [below, setBelow] = useState(false);
   useEffect(() => {
     const body = done.current?.closest(".review-body");
     if (body) body.scrollTop = 0;
     const field = PHONE ? null : body?.querySelector<HTMLElement>(".end-plan .field");
     const seen = field && field.getBoundingClientRect().bottom <= done.current!.parentElement!.getBoundingClientRect().top;
     (seen ? field : done.current)?.focus({ preventScroll: true });
+    setBelow(!!field && !seen);
   }, []);
   const { session: s, today: t, before: b } = end;
   // D373: what he missed this session, each with its answer, behind a quiet count beside Done.
@@ -293,8 +295,8 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
       )}
       {plan && <SayPlan t={plan} skill={skill(plan.activeSkill ?? "")?.name} onDone={onDone} onShown={() => done.current?.focus({ preventScroll: true })} />}
       {/* D325: a skill ready to be explained whole, from memory. One line, never owed: a click opens its Dig. One thing
-          asked at a time: a plan to say comes first, and the dig is offered after another session. */}
-      {end.dig && onDig && !plan && (
+          asked at a time: a plan to say comes first, and the dig is offered after another session, unless a short window hides the plan. */}
+      {end.dig && onDig && (!plan || below) && (
         <Hint text="Explain the whole skill from memory · about 4 minutes">
           <button className="review-try review-dig" onClick={() => onDig(end.dig!.skill)}>
             <Stone size={16} uses={2} />

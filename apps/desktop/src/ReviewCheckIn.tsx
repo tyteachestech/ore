@@ -3,7 +3,7 @@ import { X } from "./icons";
 import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
 import { askMole, Did, planOf, Stone, TryLine, writeUse, usesOf } from "./Forge";
-import type { Try } from "./ore";
+import { ore, type Try } from "./ore";
 import { askable, checkedIn, checkIn, markAsked, plansFor } from "./try-asked";
 import { Trap } from "./Trap";
 import { Formulas } from "./ExerciseText";
@@ -87,10 +87,15 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
   );
 }
 
-function Question({ t, notify, pass }: { t: Try; notify: Notify; pass: () => void }) {
+function Question({ t: asked, notify, pass }: { t: Try; notify: Notify; pass: () => void }) {
+  const [t, setT] = useState(asked);
   const save = async (text: string, mine: boolean, next?: string) => {
     const use = writeUse(t, text, mine, next);
-    if (!(await change(notify, { message: use.msg, kind: "quiet", write: (on) => (on ? use.run() : use.undo()) }))) return false;
+    if (!(await change(notify, { message: use.msg, kind: "quiet", write: (on) => (on ? use.run() : use.undo()) }))) {
+      // Its plan may have been changed elsewhere: he sees the one that stands, and Save can go through.
+      void ore<Try[]>("tries").then((ts) => setT((was) => ts.find((x) => x.id === was.id) ?? was), () => {});
+      return false;
+    }
     if (text) askMole(t.id);
     return true;
   };
