@@ -19,10 +19,12 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
   }
 
   async function fact({ typed, expected, tried, show }: Fact, check?: () => Promise<Grade | null>) {
+    // Show answer shows it now: he judges any words the grader hasn't read.
+    if (show) cancelFact();
     if (pending) return;
     // Equations and code alone must match as written. A second try with unchanged words keeps its first reading.
     const fresh = !!typed.trim() && typed !== firstTry;
-    const ask = check && fresh && !factMatches(typed, expected) && !asWritten(expected);
+    const ask = check && !show && fresh && !factMatches(typed, expected) && !asWritten(expected);
     let read: Grade | null = null;
     if (ask) {
       let cancel!: () => void;

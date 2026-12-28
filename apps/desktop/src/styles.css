@@ -2819,6 +2819,8 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Under 840px the centred column would start under the radio, whatever room the mole takes on the right,
    so there the page and the bar start to the radio's right. */
 @media (max-width: 840px) { :where(:root:not(.phone)) :is(.review-body, .review-bar):not(.quick *) { padding-left: 76px; } }
+/* The answer row is wider than the column, so it needs that room in a wider window. */
+@media (max-width: 1111px) { :where(:root:not(.phone)) .answer-bar:not(.quick *) { padding-left: 76px; } }
 .review-rate button { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: none; font: 500 13px/20px var(--font); color: var(--muted); }
 .review-rate button > span { position: absolute; bottom: 0; left: var(--at); transform: translateX(-50%); padding: 0 6px; border-radius: 6px; transition: color var(--t-1) ease; }
 .review-rate button[data-on] { color: var(--text); }

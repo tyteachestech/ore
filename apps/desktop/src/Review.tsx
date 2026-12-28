@@ -5,6 +5,7 @@ import { useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, 
 import { flushSync } from "react-dom";
 import { Grow } from "./Grow";
 import { reviewChecks, suggestedRating } from "./review-checks";
+import { ANSWER_RETENTION_MS, askedOf, reviewDrafts } from "./review-drafts";
 import { Ask, type useAskChats } from "./Ask";
 import { EndScreen, SURE } from "./EndScreen";
 import { Gem } from "./Gem";
@@ -61,12 +62,7 @@ type Shown = {
   card: CardFull; phase: "answer" | "checked"; answer: string; skippedFact?: string; conf?: number; inHead: boolean; cued: number; tried: boolean; firstTry: string; grade: Grade | null; read: Grade | null; marks: (boolean | undefined)[] | null;
   remark: boolean; gradeError: string | null; passage: Passage | null; quoteAt: number; passageGone: string | null; asking: boolean;
 };
-type EarlierAnswer = { text: string; conf?: number; at: number };
-/** `firstTry`: what a Fact's first Check missed with, while its second try is open (D372). */
-type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer; firstTry?: string };
-// A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
-const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
-const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS);
+const drafts = reviewDrafts();
 /** An exercise he checked and has not rated yet, by exercise: the app opened again shows it checked, its ratings
  *  there, with no second Check (F1183). For the question as it was asked; gone once it is rated or he answers again. */
 const checkedKept = kept<{ asked: string; shown: Omit<Shown, "card" | "passage" | "passageGone" | "quoteAt" | "asking"> }>("ore.review-checked", DRAFT_MS);
@@ -80,25 +76,6 @@ type EditText = { question: string; answer: string; points: string };
  *  after Ore reopens. `was` is the saved text it was typed over; saved text that has changed since wins. */
 export const editDrafts = kept<EditText & { was: EditText }>("ore.exercise-edit-drafts", ANSWER_RETENTION_MS);
 export const sameText = (a: EditText, b: EditText) => a.question === b.question && a.answer === b.answer && a.points === b.points;
-/** A draft belongs to the exact question he saw, including its remixed version (D66). */
-const askedOf = (c: CardFull) => `${c.variant ?? ""}\n${c.question}`;
-
-function answerDrafts(c: CardFull) {
-  const draft = drafts.get(c.id);
-  const at = drafts.at(c.id);
-  if (!draft || at === undefined || draft.asked !== askedOf(c)) return {};
-  const active = Date.now() - at <= DRAFT_MS ? draft : undefined;
-  const earlier = draft.earlier && Date.now() - draft.earlier.at <= ANSWER_RETENTION_MS
-    ? draft.earlier
-    : !active && draft.text.trim() ? { text: draft.text, conf: draft.conf, at } : undefined;
-  return { active, earlier, at };
-}
-
-// Typing a fresh answer keeps the set-aside one available. Only a fresh draft carries time.
-function keepDraft(c: CardFull, text: string, conf?: number, firstTry?: string) {
-  const { active, earlier } = answerDrafts(c);
-  drafts.set(c.id, { text, conf, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier, firstTry: firstTry ?? active?.firstTry });
-}
 
 /** Review mode (D59), full window like Raycast's command view: one card at a time, typed answers for
  *  Explain cards (AI marks the rubric and suggests a rating; he decides), and Fact cards typed on one line,
@@ -264,7 +241,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     shown: () => shownNowRef.current(),
     keepDraftTime: (elapsedMs) => {
       if (!card || !answer.trim()) return;
-      const { active, at } = answerDrafts(card);
+      const { active, at } = drafts.answers(card);
       // The clock moving does not renew the draft's day.
       if (active?.text === answer) drafts.set(card.id, { ...active, elapsedMs }, at);
     },
@@ -385,9 +362,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       (c) => {
         if (!live) return;
         setCard(c);
-        const saved = drafts.get(c.id);
-        if (saved && saved.asked !== askedOf(c)) drafts.delete(c.id);
-        const { active: draft } = answerDrafts(c);
+        const draft = drafts.open(c);
         const checked = checkedKept.get(c.id);
         // Rated since it was kept (on the phone, by ⇧⌘Z), or its answer or key points edited: it is asked afresh.
         const ratedSince = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts))) > (checkedKept.at(c.id) ?? 0);
@@ -483,7 +458,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       if (result.fresh) setRead(result.read);
       if (result.retry) {
         setTried(true);
-        keepDraft(card, answer, conf, answer);
+        drafts.keep(card, answer, conf, answer);
         line.current?.focus({ preventScroll: true });
         line.current?.select();
         return;
@@ -573,13 +548,13 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   );
   /** An exercise with something to hint from (D358): an Explain's first key point, a Fact's answer. */
   const hints = card ? cueLevels(cueSource(card)) : 0;
-  const earlier = card && phase === "answer" && !tried && !answer.trim() ? answerDrafts(card).earlier : undefined;
+  const earlier = card && phase === "answer" && !tried && !answer.trim() ? drafts.answers(card).earlier : undefined;
   const earlierLine = card && earlier && (
     <div className="review-draft">
       <span id="review-draft-status">Your earlier answer was set aside.</span>
       <button className="quiz-ghost" aria-label="Restore earlier answer" onClick={() => {
         const asked = askedOf(card);
-        const { active, at } = answerDrafts(card);
+        const { active, at } = drafts.answers(card);
         const before = { ...active, text: "", conf, asked, earlier };
         const restored = { text: earlier.text, conf: earlier.conf, asked };
         const showingAnswer = () => {
@@ -672,7 +647,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         tick.rate();
         // An everyday rating leaves a moment still showing to run its time.
         if (after) setMoment({ ...after, n: Date.now(), color });
-        drafts.delete(card.id);
+        drafts.clear(card.id);
         checkedKept.delete(card.id);
       },
       landed: land(rating, keys),
@@ -813,7 +788,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
   const pickSure = (n: number) => {
     setConf(n);
-    if (card) keepDraft(card, answer, n);
+    if (card) drafts.keep(card, answer, n);
   };
 
   // A later check-in has no session to finish. Release the old handler on unmount.
@@ -994,7 +969,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       ) : (
         <>
           <div className="quiz-label" id="review-sure">How sure are you?</div>
-          <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), keepDraft(card, answer)) : pickSure(n))} />
+          <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), drafts.keep(card, answer)) : pickSure(n))} />
         </>
       )}
       <div className="review-foot">
@@ -1187,7 +1162,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   value={answer}
                   onChange={(e) => {
                     setAnswer(e.target.value);
-                    keepDraft(card, e.target.value, conf);
+                    drafts.keep(card, e.target.value, conf);
                   }}
                 />
                 {earlierLine}
@@ -1217,14 +1192,14 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   value={answer}
                   onChange={(e) => {
                     setAnswer(e.target.value);
-                    keepDraft(card, e.target.value, conf);
+                    drafts.keep(card, e.target.value, conf);
                   }}
                   onKeyDown={(e) => {
                     if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
                     e.preventDefault();
                     if (e.repeat) return; // held past a miss, ↵ showed the answer before his second try
                     // On a second try an emptied box shows the answer, with his first try as his.
-                    void check(!tried && !answer.trim(), tried);
+                    void check(!tried && !answer.trim(), tried && !answer.trim());
                   }}
                 />
                 {earlierLine}
