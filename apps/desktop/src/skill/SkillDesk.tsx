@@ -17,7 +17,7 @@ import { MoreButton } from "../Menu";
 import { clickBelow, LinkedFrom, NoteBody, useNotes } from "../Notes";
 import { type Tab } from "../ore";
 import { questionText, useQuestionEdits, useQuestions } from "../Questions";
-import { BadgePicker, Contents, Goal, holdScroll, lastGoalTry, RecallMarks, StrengthLine, useStats, type Props } from "../SkillPage";
+import { BadgePicker, Contents, Goal, holdScroll, RecallMarks, StrengthLine, useStats, type Props } from "../SkillPage";
 import { SkillName } from "../Skills";
 import { focusQuietly, load, save, usable } from "../util";
 import { noteParts } from "../../../../packages/core/src/note-parts";
@@ -26,7 +26,7 @@ import { QuestionsView } from "./QuestionsView";
 import { dropHeld, useHeld } from "../PartRecall";
 import { keepListScroll } from "../list-scroll";
 import { useSkillRecall } from "./recall-run";
-import { cameWords, RecallMenu, useRecalls } from "./RecallMenu";
+import { cameWords, canRecall, RecallMenu, useRecalls } from "./RecallMenu";
 import { Strip } from "./Strip";
 import { TriesView } from "./TriesView";
 import { UseLine } from "./UseLine";
@@ -74,18 +74,16 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     if (sub) onSub(null);
     setTab(v);
   };
-  const toNote = () => {
-    show("note");
-    requestAnimationFrame(() => {
-      const ed = sheet.current?.querySelector<HTMLElement>("[contenteditable='true']"), el = scroller.current;
-      if (!ed || !el) return;
-      ed.focus({ preventScroll: true });
-      // The caret starts in the first block he can see, so the first arrow key moves from where he is reading (F2186).
-      const top = el.getBoundingClientRect().top;
-      const first = el.scrollTop > 0 && [...ed.querySelectorAll<HTMLElement>(":scope > :is(p, h1, h2, h3, h4)")].find((b) => b.getBoundingClientRect().top >= top);
-      if (first) window.getSelection()?.collapse(first, 0);
-    });
+  const enterNote = () => {
+    const ed = sheet.current?.querySelector<HTMLElement>("[contenteditable='true']"), el = scroller.current;
+    if (!ed || !el) return;
+    ed.focus({ preventScroll: true });
+    // The caret starts in the first block he can see, so the first arrow key moves from where he is reading (F2186).
+    const top = el.getBoundingClientRect().top;
+    const first = el.scrollTop > 0 && [...ed.querySelectorAll<HTMLElement>(":scope > :is(p, h1, h2, h3, h4)")].find((b) => b.getBoundingClientRect().top >= top);
+    if (first) window.getSelection()?.collapse(first, 0);
   };
+  const toNote = () => (show("note"), requestAnimationFrame(enterNote));
   const openQuestion = useCallback((id: string) => (setAsking(false), setQuestion(id), setTab("questions")), []);
   const openTry = useCallback((id: string) => onSub(`try:${id}`), [onSub]);
 
@@ -199,6 +197,14 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
       if (is(e, "go-toread")) toList("toread");
       else if (is(e, "go-done")) toList("done");
       else if (isNotes(e)) (e.preventDefault(), e.stopPropagation(), toNote());
+      else if (e.key === "F6") {
+        // Between the bar and what is under it: Tab in the note indents, so it is the way out of it.
+        e.preventDefault();
+        const bar = page.current?.querySelector<HTMLElement>(".desk-bar");
+        if (!bar?.contains(document.activeElement)) bar?.querySelector<HTMLElement>(".desk-tabs [aria-selected='true']")?.focus();
+        else if (onNote) enterNote();
+        else [".list", ".desk-row[aria-current]", "textarea, button:not([tabindex='-1'])"].map((s) => pane.current?.querySelector<HTMLElement>(s)).find(Boolean)?.focus({ preventScroll: true });
+      }
       else if (is(e, "filter")) (e.preventDefault(), setFind((f) => ({ ...f, open: true, focus: f.focus + 1, note: false })));
     };
     window.addEventListener("keydown", onKey, true);
@@ -238,7 +244,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           query={find.query} onQuery={(query) => setFind((f) => ({ ...f, query }))} focus={find.focus}
           onClose={() => {
             setFind((f) => ({ ...f, open: false }));
-            const to = [sheet.current?.querySelector<HTMLElement>("[contenteditable='true']"), pane.current?.querySelector<HTMLElement>(".list")].find(usable);
+            const to = [sheet.current?.querySelector<HTMLElement>("[contenteditable='true']"), pane.current?.querySelector<HTMLElement>(".list"), pane.current?.querySelector<HTMLElement>(".desk-row[aria-current]"), page.current?.querySelector<HTMLElement>(".desk-tabs [aria-selected='true']")].find(usable);
             if (to) focusQuietly(to);
           }}
         />
@@ -261,7 +267,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         <Hint text={`Add a source to ${skill.name}`} keys="add">
           <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={15} weight="bold" aria-hidden="true" /></button>
         </Hint>
-        {!skill.archived && loaded && !inFocus && (empty ? (
+        {!skill.archived && loaded && !inFocus && (!canRecall(skill, parts, drawings, recall.onTen) ? (
           <button className="pill-btn small desk-recall" onClick={() => recall.whole("warm")}>Write what you know</button>
         ) : (
           <RecallMenu
@@ -284,7 +290,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         >
           <div className="desk-sheet">
             <div className="desk-goal" onMouseDown={(e) => e.stopPropagation()}>
-              <Goal skill={skill} lastTry={lastGoalTry(parts)} onChanged={onSkillChanged} notify={notify} tools={null} />
+              <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
               {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
               <UseLine tries={tries.ts} onTry={openTry} />
             </div>
@@ -308,7 +314,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
             {inFocus ? <div className="desk-recalling">{recall.view}</div> : view === "read" ? (
               <div className="desk-reading">
                 <div className="desk-reading-head">
-                  <Tabs.Root value={status} onValueChange={(v) => sources?.go(v as Tab)}>
+                  <Tabs.Root value={status} onValueChange={(v) => sources?.go(v as Tab, false)}>
                     <Tabs.List className="side-tabs" aria-label="Sources shown" onFocus={toOpenTab}>
                       {lists.map(([id, name]) => <Tabs.Trigger key={id} value={id}>{name}</Tabs.Trigger>)}
                     </Tabs.List>

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { ownClock, atRest, fits44, doubleTap, readerStill, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { ownClock, atRest, fits44, doubleTap, readerStill, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab, phoneTries } from "../harness";
 
 // F2059. The phone's commands share a runtime. Confirm
 // that a pending answer leaves the actual queue usable and the buttons reachable.
@@ -800,10 +800,10 @@ journey("phone: the phone ticks under his finger on four moments and no others: 
   await expectTicks("a swipe past its mark", "impact_feedback:medium selection_feedback impact_feedback:light impact_feedback:light");
 }, "phone");
 
-journey("phone: a try typed and left with Back is there when the Forge's + opens again, in 44 pt fields (Codex UX sweep 5)", async (page) => {
+journey("phone: a try typed and left with Back is there when Tries' + opens again, in 44 pt fields (Codex UX sweep 5)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  await tap(page, page.locator(".phone-skill .forge-door"));
+  await phoneTries(page);
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   const plan = page.getByLabel("I’ll…");
   const h = await plan.evaluate((e) => e.getBoundingClientRect().height);
@@ -811,8 +811,8 @@ journey("phone: a try typed and left with Back is there when the Forge's + opens
   await plan.fill("Explain one idea before opening my notes");
   await page.getByLabel("When…").fill("On the bus home");
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill .forge-door").waitFor();
-  await tap(page, page.locator(".phone-skill .forge-door"));
+  await page.locator(".phone-skill-tools").waitFor();
+  await phoneTries(page);
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   if ((await page.getByLabel("I’ll…").inputValue()) !== "Explain one idea before opening my notes") throw new Error("the try he typed is gone");
   if ((await page.getByLabel("When…").inputValue()) !== "On the bus home") throw new Error("its When is gone");
@@ -908,33 +908,31 @@ journey("phone: a toggle's arrow in a note answers a tap anywhere in 44 pt, not 
   await tap(page, page.locator(".phone-full .phone-back").first());
 }, "phone");
 
-journey("phone: the app reopens in the Forge or on the try he was on, not back on the skill's page (real-use round 9)", async (page) => {
+journey("phone: the app reopens in Tries or on the try he was on, not back on the skill's page (real-use round 9)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  await tap(page, page.locator(".phone-skill .forge-door"));
-  await page.locator(".phone-skill .forge").waitFor();
+  await phoneTries(page);
   await page.reload();
   await page.locator(".phone-app").waitFor();
-  await page.locator(".phone-skill .forge").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload in the Forge came back to the skill's page"); });
+  await page.locator(".phone-skill nav[aria-label=Tries]").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload in Tries came back to the skill's page"); });
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   await page.getByLabel("I’ll…").fill("Sketch the idea from memory before rereading");
   await page.getByLabel("When…").fill("After the morning standup");
   await tap(page, page.locator(".forge-add").getByRole("button", { name: "Add" }));
-  const open = page.locator(".phone-skill .forge .forge-open").filter({ hasText: "Sketch the idea" }).first();
+  const open = page.locator(".phone-skill .desk-row[data-kind=try]").filter({ hasText: "Sketch the idea" }).first();
   await open.waitFor();
   // Keep the actions clear of the scrollbar on both the list and the try it opens.
   await page.locator(".phone-skill").evaluate((el) => el.scrollTop = 1);
   await fits44(page, ".phone-skill .forge-head .icon-btn", "Add something to try beside the scrollbar");
-  await fits44(page, ".phone-skill .forge-row .more", "A try’s menu beside the scrollbar");
   await tap(page, open);
-  await page.locator(".phone-skill .try-main").waitFor();
-  const title = (await page.locator(".phone-skill .try-title").innerText()).trim();
+  await page.locator(".phone-skill .desk-one[data-kind=try]").waitFor();
+  const title = (await page.locator(".phone-skill .desk-one[data-kind=try] h1").innerText()).trim();
   await page.reload();
   await page.locator(".phone-app").waitFor();
-  await page.locator(".phone-skill .try-main").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload on a try came back to the skill's page"); });
-  if ((await page.locator(".phone-skill .try-title").innerText()).trim() !== title) throw new Error("it reopened on another try");
+  await page.locator(".phone-skill .desk-one[data-kind=try]").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload on a try came back to the skill's page"); });
+  if ((await page.locator(".phone-skill .desk-one[data-kind=try] h1").innerText()).trim() !== title) throw new Error("it reopened on another try");
   await page.locator(".phone-skill").evaluate((el) => el.scrollTop = 1);
-  await fits44(page, ".phone-skill .try-page .forge-head .more", "Try actions beside the scrollbar");
+  await fits44(page, ".phone-skill .desk-one header .more", "Try actions beside the scrollbar");
   // The plan disappears while he practises. His words survive the web view closing at large text.
   await tap(page, page.locator(".phone-skill .try-rehearse"));
   const attempt = page.locator(".phone-skill .rehearsal");
@@ -951,12 +949,12 @@ journey("phone: the app reopens in the Forge or on the try he was on, not back o
   await tap(page, page.locator(".phone-skill .try-rehearse").filter({ hasText: "Resume rehearsal" }));
   if (await attempt.locator("textarea").inputValue() !== "Spot what I left out") throw new Error("lost a rehearsal on reload");
   await tap(page, attempt.getByRole("button", { name: "Pause" }));
-  await page.locator(".phone-skill .try-main").waitFor();
-  // Back still goes up one at a time: the Forge, then the skill's page.
+  await page.locator(".phone-skill .desk-one[data-kind=try]").waitFor();
+  // Back still goes up one at a time: Tries, then the skill's page.
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill .forge").waitFor();
+  await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await page.locator(".phone-skill .forge-door").waitFor();
+  await page.locator(".phone-skill-tools").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first());
 }, "phone");
 

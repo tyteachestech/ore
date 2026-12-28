@@ -96,7 +96,7 @@ journey("phone, worst case: a skill's title breaks between words, its shelf keep
   await page.locator(".strength-pop").waitFor({ state: "detached" });
   await page.waitForTimeout(500);
   if (await page.locator(".phone-sheet").count()) throw new Error("the tap that closed the strength also opened Sources under it");
-  const sheet = await skillSheet(page, "Sources");
+  const sheet = await skillSheet(page, "Reading");
   const card = sheet.locator(".shelf-card small").filter({ hasText: "Vaswani" }).first();
   const lines = await card.evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize)));
   if (lines > 1) throw new Error(`fifteen authors take ${lines} lines on the shelf`);

@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
+import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead, skillTab } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 import { skillReady, visibility } from "../../scripts/bench-ux";
 
@@ -413,7 +413,7 @@ journey("⌘K: a match in a skill note opens the skill's note scrolled to the wo
   await searchPick(page, "first coffee", "Habits · skill note");
   await page.locator(".skill-page").waitFor();
   await foundOnScreen(page, "first coffee", ".skill-note");
-  if (!(await page.locator(".skill-page").evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
+  if (!(await page.locator(".desk-note").evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
   // The find bar stays in view as the page scrolls to the match: in the page's scroll it went off the top, and WebKit,
   // giving its field the keys, scrolled the page back up to it, away from the match (F2212).
   const bar = (await page.locator(".find-bar").boundingBox())!;
@@ -472,12 +472,13 @@ journey("in-place editors give focus back on Esc: the author, a skill's goal, a 
   await page.keyboard.press("Escape");
   await until("focus is back on the goal", () => on(was));
   await page.getByRole("textbox", { name: "Skill note" }).waitFor({ state: "attached" });
-  const add = page.getByRole("button", { name: "Add a question" });
+  await skillTab(page, "Questions");
+  const add = page.getByRole("button", { name: "Ask a question" }).first();
   await add.focus();
   await page.keyboard.press("Enter");
   await page.getByRole("textbox", { name: "New question" }).waitFor();
   await page.keyboard.press("Escape");
-  await until("focus is back on Add a question", () => on("Add a question"));
+  await until("focus is back on Ask a question", () => on("Ask a question"));
 });
 
 journey("ore down at launch: Home's Try again brings back the skills and the sources too", async (page) => {
@@ -939,7 +940,7 @@ journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)"
   if (!(await home.evaluate((e) => e === document.activeElement))) throw new Error("Home count cannot be reached by Tab");
   await page.getByRole("tooltip").filter({ hasText: "recall" }).waitFor();
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
-  // The Mac's strength is one line at the foot of the side column (D440); what each gem means is written out in its popover.
+  // The Mac's strength is one line beside the goal; what each gem means is written out in its popover.
   const trigger = page.locator(".skill-strength-line");
   if (!/cut gems?/.test((await trigger.getAttribute("aria-label")) ?? "")) throw new Error(`the strength line has no meaning: ${await trigger.getAttribute("aria-label")}`);
   await trigger.focus();
@@ -1050,7 +1051,7 @@ journey("a11y: tutor citations and hovered secondary text meet AA contrast (F116
   const row = page.locator(".row").filter({ hasText: TESTING }).first();
   await row.hover();
   await measure(row.locator(".kind-line"));
-  await page.keyboard.press("Escape");
+  await skillTab(page, "Note");
   const strength = page.locator(".skill-strength-line");
   await strength.hover();
   await measure(strength.locator(".lv"));

@@ -25,14 +25,13 @@ import { Trap } from "./Trap";
 import { useTries, type Sub } from "./Forge";
 import { MINUTES, type Ten, type TenStep } from "./ten-minutes";
 import { ExerciseText } from "./ExerciseText";
-import { digLeft } from "./Dig";
-import { DIG, noteParts, type NotePart } from "../../../packages/core/src/note-parts";
+import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
 import { store } from "./store";
 import { SkillDesk } from "./skill/SkillDesk";
 import { citesOf, plain } from "./skill/Margin";
 import { QuestionsView } from "./skill/QuestionsView";
 import { useSkillRecall } from "./skill/recall-run";
-import { cameWords, RecallMenu, useRecalls } from "./skill/RecallMenu";
+import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu";
 import { Strip } from "./skill/Strip";
 import { TriesView } from "./skill/TriesView";
 import { UseLine } from "./skill/UseLine";
@@ -266,7 +265,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             )}
 
           </div>
-          <Goal skill={skill} lastTry={lastGoalTry(noteParts_)} onChanged={onSkillChanged} notify={notify} tools={null} />
+          <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         </div>
         <div className="pocket-lines">
           {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
@@ -304,7 +303,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             <button onClick={() => setSheet("sources")}><BookOpen size={20} aria-hidden="true" />Reading</button>
             <button onClick={() => askSheet(null)}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
             <button onClick={() => onSub("forge")}><TryIcon size={20} aria-hidden="true" />Tries</button>
-            {!skill.archived && noteParts_.length > 0 && (
+            {!skill.archived && canRecall(skill, noteParts_, [], recall.onTen) && (
               <RecallMenu
                 skill={skill} parts={noteParts_} drawings={[]} recalls={recalls} onPart={recall.start}
                 onWhole={skill.goal ? () => recall.whole("goal") : undefined} onTen={recall.onTen}
@@ -319,8 +318,8 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             </PhoneSheet>
           )}
           {onTop === "sources" && (
-            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Sources" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={<>
-              <h2>Sources</h2>
+            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Reading" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={<>
+              <h2>Reading</h2>
               <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
               <button className="phone-icon" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={18} aria-hidden="true" /></button>
             </>}>
@@ -463,12 +462,12 @@ export function useStats(skill: string): SkillStats | null {
 }
 
 /** His goal for the skill (D101), under its name in place of the why (D63): one thing he could show
- *  he can do. Click to write, Enter or clicking away saves (D211), Esc keeps what was there. Try it opens the
- *  closed-book recall with the goal as its prompt; each try is saved, dated, in the skill note. */
+ *  he can do. Click to write, Enter or clicking away saves (D211), Esc keeps what was there. Recall
+ *  has the Dig at it (D325). */
 /** A goal's longest (D102; core checks it on write). */
 const GOAL_MAX = 140;
 
-export function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill: Skill; lastTry: string | null; /** Dig, beside the goal; without it the goal is only its words. */ onTry?: () => void; onChanged: () => void; notify: Notify; tools: ReactNode; /** Ten minutes, beside Dig (D442). */ ten?: ReactNode }) {
+export function Goal({ skill, onChanged, notify }: { skill: Skill; onChanged: () => void; notify: Notify }) {
   const [draft, setDraft] = useState<string | null>(null);
   const goalRef = useRef<HTMLElement>(null);
   useFocusBack(draft !== null, goalRef);
@@ -533,35 +532,16 @@ export function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: {
   return (
     <div className="skill-goal-row">
       <Hint text={goal ? "Edit your goal" : "A goal you could show gives this skill a target"}>
-        {/* A span, not a button: a button is always a box, and the goal's lines must wrap as text so Dig stays on its last word. */}
+        {/* A span, not a button: a button is always a box, and the goal's lines must wrap as text. */}
         <span ref={goalRef} role="button" tabIndex={0} className={`skill-goal${goal ? "" : " empty"}`} onClick={() => setDraft(goal)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setDraft(goal))}>
           <Target size={15} weight="bold" aria-hidden="true" />
           <span>{goal || "What could you show you can do?"}</span>
         </span>
       </Hint>
-      {goal && "\u00a0"}
-      {goal && onTry && (
-        <Hint text={lastTry ? `Do it from memory · last dig ${shortDate(lastTry)}` : "Do it from memory; the mole checks it against your key points"}>
-          <button className="pill-btn small" onClick={onTry}>
-            {/* One he left half done says so: nothing else told him his words were waiting (real-use round 16). */}
-            {digLeft(skill.id) ? "Continue Dig" : "Dig"}
-          </button>
-        </Hint>
-      )}
-      {ten}
-      {tools}
     </div>
   );
 }
 
-
-/** The date of his latest dig at the goal, from the skill note's "Dig, <date>" headings ("Goal try" before D325). */
-export function lastGoalTry(parts: ReturnType<typeof noteParts>): string | null {
-  return parts.flatMap((p) => DIG.exec(p.heading)?.[1] ?? []).sort().at(-1) ?? null;
-}
-function shortDate(day: string): string {
-  return new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
 
 const EXPLAIN_SHOWN = 5;
 

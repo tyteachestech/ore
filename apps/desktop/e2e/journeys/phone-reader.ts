@@ -940,7 +940,7 @@ journey("phone: a correction to a saved answer shows when its question folds and
   await fits44(page, '.phone-sheet [aria-label="Add a question"]', "Add a question after scrolling");
   await tap(page, page.locator(".phone-sheet").getByRole("button", { name: "Close" }));
   await page.locator(".phone-sheet").waitFor({ state: "detached" });
-  await skillSheet(page, "Sources");
+  await skillSheet(page, "Reading");
   await fits44(page, '.phone-sheet [aria-label="Add a source to Learning"]', "Add a source");
 }, "phone");
 
@@ -1212,7 +1212,7 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   const skill = page.locator(".phone-skill");
   await skill.locator("h1").filter({ hasText: "Learning" }).waitFor();
   // Its sources are in their own sheet (D438).
-  const sheet = await skillSheet(page, "Sources");
+  const sheet = await skillSheet(page, "Reading");
   const again = sheet.getByRole("button", { name: "Try again", exact: true });
   if (await sheet.getByText(/Nothing to read|No sources match/).isVisible()) issues.push("an unread skill claimed to be empty");
   if (!await sheet.getByText("Sources are downloading.").isVisible() || !await again.isVisible()) {

@@ -47,6 +47,9 @@ type AnswerProps = {
   notify: Notify;
 };
 
+/** The questions being answered now: saves the correction still open in one, or null when it has none. */
+const openPieces = new Map<string, () => Promise<boolean> | null>();
+
 /** His answer to one question while a screen shows it: what he is typing, its pieces, each rewritten in place, and
  *  the send. The answer box in the Reader and a skill's Questions both run on it. */
 export function useAnswer({ q, item, quote, onSaved, onRewrite, onWriting, notify }: AnswerProps) {
@@ -153,6 +156,12 @@ export function useAnswer({ q, item, quote, onSaved, onRewrite, onWriting, notif
     if (await commitPieces()) for (const k of keys) pieceDrafts.delete(k);
   };
   useEffect(() => () => void commitNow.current(), []);
+  // Mark answered can come from the question's row too, and takes the pieces off the page: it saves an open one first.
+  useEffect(() => {
+    const save = () => (editing.current.size ? commitPieces() : null);
+    openPieces.set(q.id, save);
+    return () => void (openPieces.get(q.id) === save && openPieces.delete(q.id));
+  });
 
   const send = async (how: "contribution" | "done" | "card") => {
     if (busy || (how === "contribution" && !t) || (how === "card" && !t && !hasAnswer)) return;
@@ -403,7 +412,9 @@ export function useQuestions(scope: "skill" | "item", id: string, marked?: strin
  *  its toast with Undo, and Undo puts it back where it was. */
 export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | null>>, notify: Notify, writing: (write: Promise<unknown>) => void) {
   const setStatus = useCallback(
-    (q: Question, status: "open" | "done") => {
+    async (q: Question, status: "open" | "done") => {
+      const open = openPieces.get(q.id)?.();
+      if (open && !(await open)) return; // it says why, and keeps his words
       const was = q.status === "done" ? "done" : "open";
       return change(notify, {
         message: status === "done" ? "Marked answered" : "Reopened",

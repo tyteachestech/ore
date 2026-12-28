@@ -161,7 +161,7 @@ journey("the mole and the ambience radio never cover the last of a screen: every
   await page.locator(".row").first().waitFor();
   await check("All sources");
   await page.locator(".sidebar .side-item").filter({ hasText: "Learning" }).first().click();
-  await page.locator(".skill-col").first().waitFor();
+  await page.locator(".desk-strip").waitFor();
   await check("a skill page");
   await openSource(page, TESTING);
   await check("a source");

@@ -41,7 +41,7 @@ type Common = {
 };
 
 /** The part whose lines hold these words, wherever he has moved them since. */
-export function partHolding(text: string, parts: NotePart[], words: string): number {
+function partHolding(text: string, parts: NotePart[], words: string): number {
   const want = plain(words).slice(0, 48).toLowerCase();
   return want.length < 8 || !plain(text).toLowerCase().includes(want) ? -1 : parts.findIndex((p) => plain(p.lines.join(" ")).toLowerCase().includes(want));
 }
@@ -196,7 +196,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
       {done && last && (
         <section className="desk-answer" aria-label="Your answer">
           {pieces.length > 0 && <div className="then"><h2>First <small>{day(pieces[0]!.ts)}</small></h2><p>{pieces[0]!.text}</p></div>}
-          <div className="now"><h2>Now <small>{day(last.ts)}</small></h2><p>{last.text}</p></div>
+          <div className="now"><h2>Now <small>{day(last.ts)}</small></h2><p>{last.text}</p>{last.item && <button className="desk-asked" onClick={() => onSource(last.item!)}><span>{last.item_title}</span></button>}</div>
           <div className="desk-earned">
             {inNote >= 0 ? (
               <button onClick={() => onPart(inNote, last.text)}><Check size={14} aria-hidden="true" /><span>In your note, under <b>{plain(parts[inNote]!.heading)}</b></span><ArrowRight size={13} aria-hidden="true" /></button>

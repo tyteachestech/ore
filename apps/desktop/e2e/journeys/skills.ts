@@ -1,65 +1,64 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until } from "../harness";
+import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, type Rigged, settled, skillTab, TESTING, toRead, tryPage, tryRow, unhold, whatHappened, until } from "../harness";
 
 // F1621, F1734, F1927
 journey("All sources and a skill: a slow first read shows which lists are still loading (F1615)", async (page) => {
   await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual"), questions: Array(8).fill("manual"), "tries --skill=learning": Array(8).fill("manual") }');
   const sources = page.locator(".list").getByRole("status");
-  const side = page.locator(".skill-col.side");
-  const questions = side.getByRole("status").filter({ hasText: "questions" });
+  const pane = page.locator(".desk-pane");
+  const questions = pane.getByRole("status").filter({ hasText: "questions" });
+  const noTries = pane.getByText("What will you do differently next time?");
+  const learning = () => page.getByRole("button", { name: /^Learning/ }).first().click();
   try {
     await page.reload();
     await page.getByRole("button", { name: /^All sources/ }).click();
     await sources.waitFor();
 
-    await page.getByRole("button", { name: /^Learning/ }).first().click();
-    await toRead(page);
-    await side.locator(".list").getByRole("status").waitFor();
-    await questions.waitFor();
+    await learning();
+    await skillTab(page, "Tries");
     // F1926: an unread skill cannot say the learner has no plans.
     const count = await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter(k => k === "tries --skill=learning").length);
-    if (count !== 1) throw new Error(`One skill started ${count} reads of the same techniques`);
-    const empty = page.getByText(/Mark a technique with Try it|Nothing in the works/);
-    if (await empty.isVisible()) throw new Error("Trying now claimed to be empty before the read finished");
-    await page.getByRole("status").filter({ hasText: "Loading techniques" }).waitFor({ timeout: 2000 });
+    if (count !== 1) throw new Error(`One skill started ${count} reads of the same tries`);
+    await pane.getByRole("status").filter({ hasText: "Loading" }).waitFor({ timeout: 2000 });
+    if (await noTries.isVisible()) throw new Error("Tries claimed to be empty before the read finished");
     await unhold(page, "tries --skill=learning");
-    await empty.waitFor();
+    await noTries.waitFor();
+    await toRead(page);
+    await pane.locator(".list").getByRole("status").waitFor();
+    await skillTab(page, "Questions");
+    await questions.waitFor();
     const waiting = await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter((k) => k === "questions").length);
     if (waiting !== 1) throw new Error(`One skill opened ${waiting} question reads for the list and its source hints`);
-    await page.getByRole("button", { name: "Search questions" }).click();
-    await page.getByLabel("Search questions").fill("zzzz");
-    if (await side.getByText(/No questions match/).isVisible()) throw new Error("Reported a missing question before reading it");
+    if (await pane.getByText(/^What do you want to be able to answer/).isVisible()) throw new Error("Questions claimed to be empty before the read finished");
     await unhold(page, "ls");
-    await side.locator(".list .row").first().waitFor();
-    if (await sources.isVisible() || !(await questions.isVisible())) throw new Error("Only Questions should still be loading");
+    await toRead(page);
+    await pane.locator(".list .row").first().waitFor();
+    await skillTab(page, "Questions");
+    await questions.waitFor();
   } finally {
     await unhold(page, "tries --skill=learning");
     await unhold(page, "ls");
     await unhold(page, "questions");
   }
   await questions.waitFor({ state: "detached" });
-  await side.getByText("No questions match “zzzz”.").waitFor();
+  const question = pane.locator(".desk-row[data-kind=question]").first();
+  await question.waitFor();
 
   await page.getByRole("button", { name: /^All sources/ }).click();
   await failNext(page, "tries --skill=learning", "The techniques are downloading.");
-  await page.getByRole("button", { name: /^Learning/ }).first().click();
-  const issue = page.getByRole("alert").filter({ hasText: "The techniques are downloading." });
-  await issue.waitFor({ timeout: 3500 });
-  if (await page.getByText(/Mark a technique with Try it/).isVisible()) throw new Error("An error cleared Trying now");
-  await page.locator(".forge-door").click();
+  await learning();
+  await skillTab(page, "Tries");
+  await page.getByRole("alert").filter({ hasText: "The techniques are downloading." }).waitFor({ timeout: 3500 });
+  if (await noTries.isVisible()) throw new Error("An error cleared the tries");
   await failNext(page, "tries --skill=learning", null);
-  await page.locator(".forge").getByRole("button", { name: "Try again" }).click();
-  await page.locator(".forge").getByText("Nothing here yet.", { exact: false }).waitFor();
-  await failNext(page, "questions", "Could not read the questions.");
-  await page.locator(".forge").getByRole("button", { name: "Learning", exact: true }).click();
-  const retry = side.getByRole("button", { name: "Try again" });
-  await retry.waitFor();
-  await failNext(page, "questions", null);
-  await retry.click();
-  const question = side.locator(".question-quote").first();
+  await pane.getByRole("button", { name: "Try again" }).click();
+  await noTries.waitFor();
+
+  await skillTab(page, "Questions");
   await question.waitFor();
+  const retry = pane.getByRole("button", { name: "Try again" });
   await failNext(page, "questions", "Could not refresh the questions.");
   await awayAndBack(page);
   await retry.waitFor();
@@ -69,14 +68,10 @@ journey("All sources and a skill: a slow first read shows which lists are still 
     await retry.click();
     await questions.waitFor({ timeout: 1800 });
     if (!(await question.isVisible())) throw new Error("Retry hid the questions already read");
-    await page.getByRole("button", { name: "Search questions" }).click();
-    await page.getByLabel("Search questions").fill("zzzz");
-    if (await side.getByText(/No questions match/).isVisible()) throw new Error("Retry showed a stale empty search");
   } finally {
     await unhold(page, "questions");
   }
   await questions.waitFor({ state: "detached" });
-  await side.getByText("No questions match “zzzz”.").waitFor();
 });
 
 journey("All sources: a slow first read after Try again keeps the wait visible through search (F1617)", async (page) => {
@@ -102,28 +97,10 @@ journey("All sources: a slow first read after Try again keeps the wait visible t
   await list.getByText(/Nothing in To read matches/).waitFor();
 });
 
-journey("skill page: To read's and Questions' heads line up, icon over icon", async (page) => {
-  await page.getByRole("button", { name: /^Learning/ }).first().click();
-  await page.locator(".skill-col.side .card-head .card-icon").nth(1).waitFor();
-  const xs = await page.evaluate(() =>
-    [...document.querySelectorAll(".skill-col.side .card-head")].map((h) => Math.round(h.querySelector(".card-icon")!.getBoundingClientRect().left)),
-  );
-  if (new Set(xs).size !== 1) throw new Error(`heads don't line up: ${JSON.stringify(xs)}`);
-});
-
-journey("skill page: a section folded before its caret went shows its rows again", async (page) => {
-  // The caret that folded a section went from sight on 2026-12-17, and what it had folded stayed shut with no way to open it.
-  await page.evaluate(() => localStorage.setItem("ore.skill-folds", JSON.stringify(["tries", "questions", "read-next"])));
-  await page.getByRole("button", { name: /^Learning/ }).first().click();
-  const side = page.locator(".skill-col.side");
-  await side.locator(".question").first().waitFor();
-  await side.locator(".read-next-row").first().waitFor();
-});
-
 journey("skill page search: the magnifying glass in To read and Questions opens a field; a typo still finds the row, ↓ moves into it, Esc clears then closes (D203)", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
   await toRead(page);
-  const side = page.locator(".skill-col.side");
+  const side = page.locator(".desk-pane");
   const titles = () => side.locator(".list .row").allInnerTexts();
   await until("the sources are listed", async () => (await titles()).length > 1);
   const all = (await titles()).length;
@@ -138,19 +115,26 @@ journey("skill page search: the magnifying glass in To read and Questions opens 
   await page.keyboard.press("Escape");
   await until("a second Esc closes the field, focus back on its button", async () => (await page.evaluate(() => document.activeElement?.tagName + ":" + document.activeElement?.getAttribute("aria-label"))) === "BUTTON:Search sources");
 
+  await skillTab(page, "Questions");
+  // The search comes once there are more questions than a glance holds.
+  const more = await Promise.all(Array.from({ length: 6 }, (_, i) => ore("snippet", `--text=How do I space practice ${i + 1}?`, "--intent=question", "--skill=learning", "--no-enrich"))) as { annotation: { id: string } }[];
   const asked = "Does interleaving beat blocking for motor skills?";
-  await page.getByRole("button", { name: "Add a question" }).first().click();
-  await page.getByLabel("New question").fill(asked);
-  await page.keyboard.press("Enter");
-  const rows = side.locator(".question-quote");
-  await rows.filter({ hasText: asked }).waitFor();
-  await page.getByRole("button", { name: "Search questions" }).click();
-  await page.keyboard.type("interleving");
-  await until("a typo finds the question alone", async () => (await rows.count()) === 1 && (await rows.first().innerText()).includes(asked));
-  await page.keyboard.press("ArrowDown");
-  if (!(await rows.first().evaluate((b) => b === document.activeElement))) throw new Error("↓ from the search didn't move to the question it found");
-  await page.getByLabel("Search questions").fill("zzzz");
-  await side.getByText("No questions match “zzzz”.").waitFor();
+  try {
+    await page.getByRole("button", { name: "Ask a question" }).first().click();
+    await page.getByLabel("New question").fill(asked);
+    await page.keyboard.press("Enter");
+    const rows = side.locator(".desk-row[data-kind=question]");
+    await rows.filter({ hasText: asked }).waitFor();
+    await page.getByRole("button", { name: "Search questions" }).click();
+    await page.keyboard.type("interleving");
+    await until("a typo finds the question alone", async () => (await rows.count()) === 1 && (await rows.first().innerText()).includes(asked));
+    await page.keyboard.press("ArrowDown");
+    if (!(await rows.first().evaluate((b) => b === document.activeElement))) throw new Error("↓ from the search didn't move to the question it found");
+    await page.getByLabel("Search questions").fill("zzzz");
+    await side.getByText("No questions match “zzzz”.").waitFor();
+  } finally {
+    for (const m of more) await ore("annotate", m.annotation.id, "--status=deleted");
+  }
 });
 
 journey("skill picker: a filing that fails takes its tick back, on Home and in the reader, and clicking the skill again files it", async (page) => {
@@ -200,11 +184,13 @@ journey("archiving a skill's last source takes its questions off the open skill 
   try {
     await page.reload();
     await page.getByRole("button", { name: /^Ropework/ }).first().click();
-    await toRead(page);
-    const question = page.locator(".skill-col .question-quote", { hasText: "A taut-line hitch" });
+    const question = page.locator(".desk-row[data-kind=question]", { hasText: "A taut-line hitch" });
+    await skillTab(page, "Questions");
     await question.waitFor();
-    await page.locator(".skill-col .row", { hasText: title }).first().click({ button: "right" });
+    await toRead(page);
+    await page.locator(".desk-pane .row", { hasText: title }).first().click({ button: "right" });
     await page.getByRole("menuitem", { name: /^Archive/ }).click();
+    await skillTab(page, "Questions");
     await until("the archived source's question leaves the page", async () => (await question.count()) === 0);
   } finally {
     await ore("archive", made.id).catch(() => {});
@@ -212,14 +198,16 @@ journey("archiving a skill's last source takes its questions off the open skill 
   }
 });
 
-journey("skill page: a question's row opens its passage with the question on it", async (page) => {
+journey("skill page: a question's Open passage opens it in its source with the question on it", async (page) => {
   const k = (await ore("skills", "add", "Ropework")) as { id: string };
   const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", `--skill=${k.id}`], stdin: "# Knots for a ridge line\n\nA taut-line hitch slides to tension and holds under load." }) }).then((r) => r.json())) as { id: string };
   await ore("highlight", made.id, "--exact", "A taut-line hitch slides to tension", "--intent", "question", "--note", "Does it hold on a wet rope?");
   try {
     await page.reload();
     await page.getByRole("button", { name: /^Ropework/ }).first().click();
-    await page.locator(".skill-col .question-quote", { hasText: "Does it hold on a wet rope?" }).click();
+    await skillTab(page, "Questions");
+    await page.locator(".desk-row[data-kind=question]", { hasText: "Does it hold on a wet rope?" }).click();
+    await page.locator(".desk-one .desk-asked").click();
     const popup = page.getByRole("dialog", { name: "Highlight" });
     await popup.waitFor({ timeout: 5000 });
     await until("the popup holds his question", async () => (await popup.locator("textarea, input").evaluateAll((all) => all.map((e) => (e as HTMLTextAreaElement).value))).includes("Does it hold on a wet rope?"));
@@ -305,25 +293,19 @@ journey("icon picker: ↓ past the visible rows scrolls and keeps the picked ico
 
 journey("skill page: Mark answered on a question, ⌘Z reopens it", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  const open = () => page.getByText("Does this hold for kids?", { exact: true }).filter({ visible: true }).count();
-  await until("the question is listed", async () => (await open()) > 0);
-  await page.getByText("Does this hold for kids?", { exact: true }).first().click({ button: "right" });
+  await skillTab(page, "Questions");
+  const row = page.locator(".desk-row[data-kind=question]", { hasText: "Does this hold for kids?" });
+  const open = async () => (await row.count()) - (await row.getByLabel("Answered").count());
+  await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Mark answered" }).click();
   await until("it leaves the open questions", async () => (await open()) === 0);
-  // The header's Answered tab (D226) shows it; the Questions tab goes back to the open ones.
-  const tabs = page.getByRole("tablist", { name: "Questions shown" });
-  await tabs.getByRole("tab", { name: "Answered" }).click();
-  await until("the Answered tab lists it", async () => (await open()) > 0);
-  if ((await tabs.getByRole("tab", { name: "Answered" }).getAttribute("aria-selected")) !== "true") throw new Error("the Answered tab is not the open one");
-  await page.keyboard.press("ArrowLeft");
-  await until("← moves back to the open questions", async () => (await tabs.getByRole("tab", { name: "Questions" }).getAttribute("aria-selected")) === "true" && (await open()) === 0);
   await page.waitForTimeout(300);
   await page.keyboard.press("Meta+z");
   await until("⌘Z reopens it", async () => (await open()) > 0);
 });
 
 journey("skill page: the sources' folder tabs show To read, Done and the row details menu", async (page) => {
-  let tabs = page.getByRole("tablist", { name: "Sources shown" });
+  const tabs = page.getByRole("tablist", { name: "Sources shown" });
   await page.getByRole("button", { name: /^All sources/ }).click();
   const both = async () => {
     for (const name of ["To read", "Done"]) {
@@ -344,21 +326,13 @@ journey("skill page: the sources' folder tabs show To read, Done and the row det
   await page.keyboard.press("Escape");
   await tabs.getByRole("tab", { name: "To read" }).click();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  // A skill opens on its note (D440); the lists of sources take its place, with their tabs.
-  tabs = page.getByRole("tablist", { name: "Learning views" });
+  // A skill opens on its note (D440); its Reading tab has the lists of sources, with the same tabs.
   const on = (name: string) => tabs.getByRole("tab", { name }).getAttribute("aria-selected");
-  await page.locator(".skill-grid .skill-note").waitFor();
+  await page.locator(".skill-note").waitFor();
   if (await tabs.count()) throw new Error("the sources' tabs show over the note");
   await page.keyboard.press("Meta+1");
   await until("⌘1 opens To read", async () => (await on("To read")) === "true");
-  // F36: the gems load after the page; the tabs stay where they were when they land.
-  const tabY = async () => (await tabs.getByRole("tab", { name: "To read" }).boundingBox())!.y;
-  const y0 = await tabY();
-  await page.locator(".skill-strength-line").waitFor();
-  if (await page.locator(".skill-hero .hero-strength").count()) throw new Error("the iPhone's gems in the header show on the Mac's skill page");
-  if ((await tabY()) !== y0) throw new Error(`the tabs moved from ${y0} to ${await tabY()} when the gems loaded`);
-  await tabs.getByRole("tab", { name: "Done" }).hover();
-  await page.getByRole("tooltip").filter({ hasText: "Sources you finished" }).waitFor();
+  if (await page.locator(".skill-page .hero-strength").count()) throw new Error("the iPhone's gems in the header show on the Mac's skill page");
   await tabs.getByRole("tab", { name: "Done" }).click();
   await until("a click opens Done", async () => (await on("Done")) === "true" && (await on("To read")) === "false");
   await page.getByRole("button", { name: "Row details" }).click();
@@ -492,15 +466,14 @@ journey("skill page Find: a question's words are found, though the question is a
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByText("Does interleaving help with watercolour washes?").first().waitFor();
-    await toRead(page);
+    await skillTab(page, "Questions");
+    await page.locator(".desk-row", { hasText: "Does interleaving help with watercolour washes?" }).waitFor();
     await page.keyboard.press("Meta+f");
     await page.locator(".find-bar input").fill("watercolour");
     await page.waitForTimeout(400);
     const said = (await page.locator(".find-bar").innerText()).trim();
     if (/not found/i.test(said)) throw new Error(`Find says “${said}” for a word on the page`);
     await page.keyboard.press("Escape");
-    await until("Esc gives focus to the sources list", () => page.evaluate(() => !!document.activeElement?.matches(".skill-page .list")));
   } finally {
     await ore("annotate", q.annotation.id, "--status", "deleted").catch(() => {});
   }
@@ -1155,7 +1128,7 @@ journey("All sources: an unavailable document keeps its name, the rest open duri
   }
 });
 
-journey("Trying now and Forge keep a readable plan beside a download warning and retry", async (page) => {
+journey("The strip and Tries keep a readable plan beside a download warning and retry", async (page) => {
   const plan = "Practice my outline before recording";
   const { id } = await ore("try", "--skill=learning", "--plan", plan) as { id: string };
   await ore("try", id, "--pick");
@@ -1166,10 +1139,10 @@ journey("Trying now and Forge keep a readable plan beside a download warning and
   try {
     await page.getByRole("button", { name: /^Learning/ }).first().click();
     const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
-    await page.locator(".try-now .try-do").filter({ hasText: plan }).waitFor();
+    await page.locator(".desk-cell[data-kind=try]").filter({ hasText: plan }).waitFor();
+    await skillTab(page, "Tries");
     await warning.waitFor({ timeout: 2000 });
-    await page.locator(".forge-door").click();
-    const row = page.locator(".forge .try-do").filter({ hasText: plan });
+    const row = tryRow(page, plan);
     await row.waitFor();
     renameSync(placeholder, path);
     await warning.getByRole("button", { name: "Try again" }).click();
@@ -1200,40 +1173,40 @@ async function withPickedPlan(run: (first: string, picked: string, path: string,
 }
 
 // F1950
-journey("Trying now keeps a reflection with its plan when another choice arrives", async (page) => {
+journey("Tries keeps a reflection with its plan when another choice arrives", async (page) => {
   await withPickedPlan(async (first, picked, path, placeholder) => {
     renameSync(path, placeholder);
     await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await skillTab(page, "Tries");
     const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
-    const now = (id: string) => page.locator(`.try-now[data-try="${id}"]`);
-    const field = page.getByLabel("How did it go?");
+    const open = (plan: string) => tryPage(page).locator("h1", { hasText: plan }).waitFor();
     const words = "One sketch made the structure clearer.";
-    await now(first).getByRole("checkbox").click();
-    await field.fill(words);
+    await open("Sketch the outline");
+    await whatHappened(page).fill(words);
     renameSync(placeholder, path);
     await warning.getByRole("button", { name: "Try again" }).click();
-    await now(picked).waitFor();
-    if (await field.isVisible()) throw new Error("The reflection stayed open under a different plan");
-    await now(picked).getByRole("checkbox").click();
-    if (await field.inputValue()) throw new Error("The other plan inherited the reflection");
-    await field.press("Escape");
-    await page.getByRole("button", { name: "Waiting: Sketch the outline" }).click();
-    await page.getByRole("button", { name: "Try this now" }).click();
-    if (!(await field.isVisible())) await page.getByRole("button", { name: "I did it" }).click();
-    if ((await field.inputValue()) !== words) throw new Error("The outline lost its reflection");
-    await field.press("Enter");
-    await page.locator(".try-use").filter({ hasText: words }).waitFor();
-    const plans = await ore("tries", "--skill=learning") as { id: string; uses?: { reflection?: string }[] }[];
-    if (plans.find(t => t.id === first)?.uses?.[0]?.reflection !== words || plans.find(t => t.id === picked)?.uses?.length)
-      throw new Error("The reflection was saved against the wrong plan");
+    await tryRow(page, "Read the draft aloud").click();
+    await open("Read the draft aloud");
+    if (await whatHappened(page).inputValue()) throw new Error("The other plan inherited the reflection");
+    await tryRow(page, "Sketch the outline").click();
+    await open("Sketch the outline");
+    if (!(await whatHappened(page).isVisible())) await tryPage(page).getByRole("button", { name: /^I did it/ }).click();
+    if ((await whatHappened(page).inputValue()) !== words) throw new Error("The outline lost its reflection");
+    await whatHappened(page).press("Enter");
+    await until("saved with its own plan", async () => {
+      const plans = await ore("tries", "--skill=learning") as { id: string; uses?: { reflection?: string }[] }[];
+      if (plans.find(t => t.id === picked)?.uses?.length) throw new Error("The reflection was saved against the wrong plan");
+      return plans.find(t => t.id === first)?.uses?.[0]?.reflection === words;
+    });
   });
 });
 
 // F1951, F2010, F2011
-journey("Forge keeps an unsubmitted plan through a partial refresh", async (page) => {
+journey("Tries keeps an unsubmitted plan through a partial refresh", async (page) => {
   await withPickedPlan(async (first, picked, path, placeholder) => {
     await page.getByRole("button", { name: /^Learning/ }).first().click();
-    await page.locator(`.try-now[data-try="${picked}"] .try-line`).click();
+    await skillTab(page, "Tries");
+    await tryRow(page, "Read the draft aloud").click();
     const field = page.locator(".plan-line").filter({ hasText: "I’ll" }).locator("textarea");
     const words = "Read the first paragraph to a friend";
     await field.fill(words);
@@ -1281,10 +1254,11 @@ journey("Forge keeps an unsubmitted plan through a partial refresh", async (page
 });
 
 // F2024
-journey("Forge keeps another window’s edit when a plan returns during typing", async (page) => {
+journey("Tries keeps another window’s edit when a plan returns during typing", async (page) => {
   await withPickedPlan(async (_, picked, path, placeholder) => {
     await page.getByRole("button", { name: /^Learning/ }).first().click();
-    await page.locator(`.try-now[data-try="${picked}"] .try-line`).click();
+    await skillTab(page, "Tries");
+    await tryRow(page, "Read the draft aloud").click();
     const field = page.locator(".plan-line").filter({ hasText: "I’ll" }).locator("textarea");
     const draft = "Read both paragraphs";
     const remote = "Record a practice take";
@@ -1307,23 +1281,22 @@ journey("Forge keeps another window’s edit when a plan returns during typing",
 });
 
 // F1952
-journey("Forge Undo restores a choice that was still downloading when another plan was picked", async (page) => {
+journey("Undo restores a choice that was still downloading when another plan was picked", async (page) => {
   await withPickedPlan(async (first, picked, path, placeholder) => {
     const plan = "Try the outline on paper";
     const { id } = await ore("try", "--skill=learning", "--plan", plan) as { id: string };
     try {
       renameSync(path, placeholder);
       await page.getByRole("button", { name: /^Learning/ }).first().click();
-      await page.locator(".forge-door").click();
+      await skillTab(page, "Tries");
       const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
       await warning.waitFor();
-      const current = page.locator('.forge-row[data-state="now"]');
+      const current = page.locator(".desk-list h3:text-is('Trying now') + .desk-row");
       await current.filter({ hasText: "Sketch the outline" }).waitFor();
-      const row = page.locator(".forge-row").filter({ hasText: plan });
-      await row.hover();
-      await row.getByRole("button", { name: "Try this now" }).click();
+      await tryRow(page, plan).click();
+      await tryPage(page).getByRole("button", { name: "Try this now" }).click();
       await current.filter({ hasText: plan }).waitFor();
-      await page.getByText("The one before is back in Waiting").waitFor(); // month rehearsal, mind M15
+      await page.getByText("The one before waits").waitFor(); // month rehearsal, mind M15
       await page.keyboard.press("Meta+z");
       await current.filter({ hasText: "Sketch the outline" }).waitFor();
       renameSync(placeholder, path);
@@ -1353,13 +1326,14 @@ journey("Questions stay readable on the skill and in Collected beside a download
   try {
     renameSync(path, placeholder);
     await page.getByRole("button", { name: /^Learning/ }).first().click();
-    const side = page.locator(".skill-col.side");
-    const local = side.locator(".question-quote").filter({ hasText: "Does this hold for kids?" });
+    await skillTab(page, "Questions");
+    const side = page.locator(".desk-pane");
+    const local = side.locator(".desk-row[data-kind=question]").filter({ hasText: "Does this hold for kids?" });
     await local.waitFor();
     await warning.waitFor({ timeout: 2000 });
     renameSync(placeholder, path);
     await warning.getByRole("button", { name: "Try again" }).click();
-    await side.locator(".question-quote").filter({ hasText: text }).waitFor();
+    await side.locator(".desk-row[data-kind=question]").filter({ hasText: text }).waitFor();
     await warning.waitFor({ state: "detached" });
 
     renameSync(path, placeholder);
@@ -1401,14 +1375,16 @@ for (const [skill, name] of [
   await page.evaluate(() => { Object.assign(window, {
     __ORE_EDIT: { questions: (q: object) => ({ ...q, warning: "Waiting for questions" }) },
   }); });
-  if (skill) await page.getByRole("button", { name: /^Learning/ }).first().click();
-  else {
+  if (skill) {
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await skillTab(page, "Questions");
+  } else {
     await openSource(page, TESTING);
     await page.getByRole("tab", { name: "Collected" }).click();
   }
   await warning.waitFor();
   await page.evaluate(() => { Object.assign(window, { __ORE_EDIT: {} }); });
-  const row = page.locator(skill ? ".skill-col.side .question-quote" : ".qp-row").filter({ hasText: title });
+  const row = page.locator(skill ? ".desk-row[data-kind=question]" : ".qp-row").filter({ hasText: title });
   const piece = page.getByRole("button", { name: "Edit: " + answer });
   await duringReply(page, "questions", () => warning.getByRole("button", { name: "Try again" }).click(), async () => {
     if (skill) {
@@ -1416,7 +1392,7 @@ for (const [skill, name] of [
       const changed = answered(page, "annotate");
       await page.getByRole("menuitem", { name: "Mark answered" }).click();
       await changed;
-      await row.waitFor({ state: "hidden" });
+      await row.getByLabel("Answered").waitFor();
     } else {
       await row.click();
       const field = page.getByLabel("Your answer to " + title);
@@ -1428,18 +1404,13 @@ for (const [skill, name] of [
   await settled(page);
   await warning.waitFor({ state: "detached" });
   await page.getByRole("status").filter({ hasText: "Loading questions" }).waitFor({ state: "hidden" });
-  const stale = skill ? await row.isVisible() : !await piece.isVisible();
-  if (skill && !stale) {
-    const tabs = page.getByRole("tablist", { name: "Questions shown" });
-    await tabs.getByRole("tab", { name: "Answered" }).click();
-    await row.waitFor();
-    await tabs.getByRole("tab", { name: "Questions" }).click();
-  }
+  const done = row.getByLabel("Answered");
+  const stale = skill ? !await done.isVisible() : !await piece.isVisible();
   if (!skill) await page.keyboard.press("Escape");
   await page.keyboard.press("Meta+z");
   await settled(page);
   if (stale) throw new Error("The reply replaced a saved edit with the older question");
-  if (skill) await row.waitFor();
+  if (skill) await done.waitFor({ state: "hidden" });
   else {
     await row.click();
     await page.getByLabel("Your answer to " + title).waitFor();

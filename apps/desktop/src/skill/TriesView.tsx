@@ -33,6 +33,11 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
   const all = tries.ts ?? [];
   const id = typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : null;
   const t = tries.open ?? all.find((x) => x.id === id) ?? all.find((x) => x.active) ?? all[0];
+  // The try he was in is gone (removed, here or on the iPhone), or the app opened here: the list has the keys, not nothing.
+  const list = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) (list.current?.querySelector<HTMLElement>(".desk-row[aria-current]") ?? list.current)?.focus({ preventScroll: true });
+  }, [t?.id]);
   const groups: [string, Try[]][] = [
     ["Trying now", all.filter((x) => x.active)],
     ["Planned", all.filter((x) => x.status === "open" && !x.active && stepOf(x) > 0)],
@@ -46,7 +51,7 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
   ];
   return (
     <div className="desk-split" data-one={one}>
-      {one !== true && <nav className="desk-list" aria-label="Tries">
+      {one !== true && <nav className="desk-list" aria-label="Tries" ref={list} tabIndex={-1}>
         <div className="desk-list-head forge-head"><h2>Tries</h2>
           <Hint text="Add something to try"><button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>
         </div>
@@ -78,7 +83,9 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
   const mine = t.status === "done";
   const step = stepOf(t);
   const [rehearsing, setRehearsing] = useState(false);
-  const [writing, setWriting] = useState(!!t.active || !!drafts.get(t.id)?.trim());
+  // The one he is on is open to write up, and so is one he left half-written, until he saves it or says otherwise.
+  const [asked, setWriting] = useState<boolean | null>(() => (drafts.get(t.id)?.trim() ? true : null));
+  const writing = asked ?? !!t.active;
   const [said, setSaidState] = useState(() => drafts.get(t.id) ?? "");
   const setSaid = (v: string) => (setSaidState(v), v ? drafts.set(t.id, v) : drafts.delete(t.id));
   // The plan as it stands, until he writes another here: one changed on the iPhone meanwhile is the one he sees.
@@ -124,8 +131,8 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
     setSaid("");
     setWriting(false);
     setFresh(at);
-    requestAnimationFrame(() => again.current?.focus({ preventScroll: true }));
   };
+  useEffect(() => void (fresh !== null && again.current?.focus({ preventScroll: true })), [fresh]);
   const actions: MenuAction[] = [
     ...(mine ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
     ...(mine ? [] : [{ id: "rehearse", label: hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse", run: () => setRehearsing(true) }]),

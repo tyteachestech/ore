@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
 import type { Locator, Page } from "playwright";
-import { AGENTS, editorAwake, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab } from "../harness";
+import { AGENTS, editorAwake, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab, phoneTries } from "../harness";
 import { phoneSkillReady } from "../../scripts/bench-phone-ux";
 import { visibility } from "../../scripts/bench-ux";
 import { stepBody } from "../../scripts/nightly-walk";
@@ -30,7 +30,7 @@ journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page)
   await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
   await fits44(page, ".phone-sheet .empty-state.err button", "Retry loading questions");
   await tap(page, alert.getByRole("button", { name: "Try again" }));
-  await sheet.locator(".question-quote").first().waitFor();
+  await sheet.locator(".desk-row[data-kind=question]").first().waitFor();
   if (await alert.isVisible()) throw new Error("Question error stayed after a successful retry");
   // What a finger hits: the control, grown by an unseen ::before or ::after laid over it (the question circles' way).
   const small = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(":is(.phone-skill, .phone-sheet) :is(button, [role=button], [role=tab])")].flatMap((e) => {
@@ -50,25 +50,27 @@ journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page)
   await check("the Questions sheet");
   await tap(page, page.getByRole("button", { name: "Close" }));
   await page.locator(".phone-sheet").waitFor({ state: "detached" });
-  await skillSheet(page, "Sources");
+  await skillSheet(page, "Reading");
   await check("the Sources sheet");
   await page.keyboard.press("Escape");
   await page.locator(".phone-sheet").waitFor({ state: "detached" });
   await check("the skill page");
-  // The Forge and a try's own page are skill pages too (D322).
-  await tap(page, page.locator(".phone-skill .forge-door"));
-  await check("the Forge");
+  // Tries and a try's own page are skill pages too (D322).
+  await phoneTries(page);
+  await check("Tries");
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
-  await check("the Forge, adding");
+  await check("Tries, adding");
   await page.getByLabel("I’ll…").fill("Recall before rereading");
   await page.keyboard.press("Enter");
-  await page.locator(".phone-skill .forge-row").first().waitFor();
-  await check("the Forge with a try");
-  await tap(page, page.locator(".phone-skill .forge-open").first());
-  await page.locator(".phone-skill .try-path").waitFor();
+  await page.locator(".phone-skill .desk-row[data-kind=try]").first().waitFor();
+  await check("Tries with a try");
+  await tap(page, page.locator(".phone-skill .desk-row[data-kind=try]").first());
+  await page.locator(".phone-skill .desk-one[data-kind=try] h1").waitFor();
   await check("a try's page");
-  await tap(page, page.locator(".phone-skill .crumbs button").first());
-  await page.locator(".phone-skill .try-now").waitFor();
+  await tap(page, page.locator(".phone-full .phone-back").first());
+  await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
+  await tap(page, page.locator(".phone-full .phone-back").first());
+  await page.locator(".phone-skill .desk-strip").waitFor();
   await check("the skill page with a try");
 }, "phone");
 
@@ -76,7 +78,7 @@ journey("phone: a long question on a skill page takes two lines before it cuts (
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   await skillSheet(page, "Questions");
-  const note = page.locator(".phone-sheet .question-quote .note").first();
+  const note = page.locator(".phone-sheet .desk-row[data-kind=question] .t").first();
   await note.waitFor();
   const lines = (text: string) => note.evaluate((el, text) => ((el.textContent = text), Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))), text);
   const two = await lines("Is a nap enough, or does it have to be a full night before it sticks?");
@@ -186,7 +188,7 @@ journey("phone: text added, undone and added again says it is back from Archived
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   await slid(page);
-  await skillSheet(page, "Sources");
+  await skillSheet(page, "Reading");
   await add("Add a source to Learning");
   await phoneReaderReady(page);
   const filing = (archived: boolean) => page.evaluate(async (archived) => {
@@ -228,7 +230,7 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
       await page.getByRole("menuitem", { name: "Answer…" }).waitFor({ state: "detached" });
       await tap(page, questions.getByRole("button", { name: "Close" }));
       await questions.waitFor({ state: "detached" });
-      const sources = await skillSheet(page, "Sources");
+      const sources = await skillSheet(page, "Reading");
       const course = sources.locator(".shelf-card").filter({ hasText: "Memory 101" });
       await course.waitFor();
       await hold(page, course);
@@ -261,7 +263,7 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
 journey("phone: a skill's sheet keeps the page behind out of reach, closes by Escape, Close or a tap above it with focus back on its button, comes back after a source it opened, and Contents goes to a part (D438)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
-  const sheet = await skillSheet(page, "Sources");
+  const sheet = await skillSheet(page, "Reading");
   const state = () => page.evaluate(() => ({ inert: !!document.getElementById("root")?.inert, inSheet: !!document.activeElement?.closest(".phone-sheet"), on: document.activeElement?.textContent?.trim() }));
   let s = await state();
   if (!s.inert || !s.inSheet) throw new Error(`with the sheet open the page is ${s.inert ? "" : "not "}out of reach and focus is on “${s.on}”`);
@@ -269,11 +271,11 @@ journey("phone: a skill's sheet keeps the page behind out of reach, closes by Es
   await sheet.waitFor({ state: "detached" });
   s = await state();
   if (s.inert || s.on !== "Sources") throw new Error(`after Escape the page is ${s.inert ? "still out of reach" : "back"} and focus is on “${s.on}”, not Sources`);
-  await skillSheet(page, "Sources");
+  await skillSheet(page, "Reading");
   await page.mouse.click(195, 120); // the dimmed page above it
   await sheet.waitFor({ state: "detached" });
   // A shelf card opens its source over the page; Back is on the page with the sheet open again.
-  await skillSheet(page, "Sources");
+  await skillSheet(page, "Reading");
   await tap(page, sheet.locator(".shelf-card").first());
   await phoneReaderReady(page);
   if (await sheet.count()) throw new Error("the sheet stayed over the source it opened");
@@ -727,7 +729,7 @@ journey("phone: a source added on the phone and a new skill each take ⌘Z (F160
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   await slid(page);
-  await skillSheet(page, "Sources");
+  await skillSheet(page, "Reading");
   await tap(page, page.getByRole("button", { name: "Add a source to Learning", exact: true }));
   await page.locator(".add-link .field").fill("https://example.com/articles/spacing-phone");
   await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
