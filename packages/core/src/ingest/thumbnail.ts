@@ -47,7 +47,7 @@ export function pageImage(html: string, base: string): string | undefined {
   const meta = (key: string) => metas.find((m) => (attr(m, "property") ?? attr(m, "name"))?.toLowerCase() === key);
   const link = (rel: string) => links.find((l) => attr(l, "rel")?.toLowerCase().split(/\s+/).includes(rel));
   const paper = /\bclass="ltx_document\b/.test(html) || meta("citation_title");
-  const figure = () => (/<figure\b[^]*/i.exec(html)?.[0].match(/<img\b[^>]*>/gi) ?? []).map((i) => attr(i, "src")).find((src) => src && !/\.svg\b/i.test(src));
+  const figure = () => (html.match(/<figure\b[^]*?<\/figure>/gi)?.join("").match(/<img\b[^>]*>/gi) ?? []).map((i) => attr(i, "src")).find((src) => src && !/\.svg\b/i.test(src));
   const raw =
     attr(meta("og:image:secure_url") ?? meta("og:image") ?? meta("twitter:image") ?? meta("twitter:image:src") ?? "", "content") ??
     attr(link("image_src") ?? "", "href") ??
@@ -55,7 +55,8 @@ export function pageImage(html: string, base: string): string | undefined {
   if (!raw?.trim()) return undefined;
   try {
     // arXiv's figures lie beside the paper's page, whichever of its links he added.
-    const url = new URL(unescape(raw.trim()), base.replace(/(\/\/arxiv\.org)\/(?:abs|pdf)\//, "$1/html/"));
+    const page = base.replace(/(\/\/arxiv\.org)\/(?:abs|pdf)\//, "$1/html/");
+    const url = new URL(unescape(raw.trim()), new URL(attr(html.match(/<base\b[^>]*>/i)?.[0] ?? "", "href") ?? "", page));
     return /^https?:$/.test(url.protocol) ? url.href : undefined;
   } catch {
     return undefined;

@@ -16,7 +16,7 @@ import { addCellCard } from "../src/cell.ts";
 import { allAsked, enrichError, enrichItem, needsEnrich, pendingHighlights, pendingItems, pendingPrequestions } from "../src/ai/enrich.ts";
 import { chapterRecallFeedback, recallFeedback } from "../src/ai/recall.ts";
 import { anchorEvidence, checkPrequestion, finishScope, scopeFinish, setCovered, writeKeyPoints } from "../src/ai/check.ts";
-import { addHighlight, addPoint, findAnnotation, readAnnotations, reviseAnnotation } from "../src/annotations.ts";
+import { addHighlight, addPoint, type Annotation, findAnnotation, readAnnotations, reviseAnnotation } from "../src/annotations.ts";
 import { addTry, markTried, planTry } from "../src/tries.ts";
 import { tryLine } from "../src/ai/tries.ts";
 import { digAnswer, digAsk } from "../src/ai/dig.ts";
@@ -840,15 +840,19 @@ describe("AI adapter", () => {
     const item = await addText(lib, "# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.");
     const q = "A team wants a script whose steps never change. Which of the two do they need?";
     const has = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: [], topics: [], content_type: "concept", question: q, answer: "A workflow.", rubric: ["A workflow", "Its path is fixed"] });
-    const a = addHighlight(item, { exact: "Workflows follow fixed paths.", intent: "question", note: "When is an agent too much?" });
-    reviseAnnotation(item, a, { questionStatus: "done", card: true, answers: [{ ts: a.ts, text: "When the steps never change." }] });
+    const [a, b] = ["When is an agent too much?", "What if its steps never change?"].map((note) => {
+      const h = addHighlight(item, { exact: "Workflows follow fixed paths.", intent: "question", note });
+      reviseAnnotation(item, h, { questionStatus: "done", card: true, answers: [{ ts: h.ts, text: "When the steps never change." }] });
+      return h;
+    }) as [Annotation, Annotation];
+    const asks = (h: Annotation) => ({ prequestion: null, annotation: h.id, exercise: q });
     fakeClaude([
-      { ...enrichOut(["Q1?", "Q2?"], [draft(a.id)]), already_asked: [{ annotation: a.id, exercise: q }] }, // both a draft and a match: sent back
-      { ...enrichOut(["Q1?", "Q2?"], []), already_asked: [{ prequestion: null, annotation: a.id, exercise: q }] },
+      { ...enrichOut(["Q1?", "Q2?"], [draft(a.id)]), already_asked: [asks(a), asks(b)] }, // both a draft and a match: sent back
+      { ...enrichOut(["Q1?", "Q2?"], []), already_asked: [asks(a), asks(b)] },
     ]);
     expect((await enrichItem(lib, item.meta.id)).cards).toEqual([]);
     expect(calls()).toBe(2);
-    expect(listCards(lib).map((c) => [c.meta.id, c.meta.also])).toEqual([[has.meta.id, [a.id]]]);
+    expect(listCards(lib).map((c) => [c.meta.id, c.meta.also])).toEqual([[has.meta.id, [a.id, b.id]]]);
     expect(needsEnrich(findItem(lib, item.meta.id), listCards(lib))).toBe(false); // nor the next day
   });
 

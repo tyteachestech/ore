@@ -299,7 +299,8 @@ function footnoteLists(document: Document) {
     if (list.closest(".footnotes, .footnote, #footnotes")) continue;
     const items = Array.from(list.children).filter((li) => li.tagName === "LI" && li.id && inPage.has(li.id));
     const refs = items.flatMap((li) => inPage.get(li.id)!.filter((a) => !list.contains(a)));
-    const marks = new Set(refs.flatMap((r) => [r.id, r.parentElement!.id]).filter(Boolean).map((id) => `#${id}`));
+    // The way back can lead to the box around a mark ("<sup id=…>"), not to a heading or a word that is a link.
+    const marks = new Set(refs.flatMap((r) => [r.id, r.closest("sup") || /^\[?(?:\d{1,4}|[*†‡§a-z])\]?$/.test(r.textContent!.trim()) ? r.parentElement!.id : ""]).filter(Boolean).map((id) => `#${id}`));
     const backs = items.map((li) => Array.from(li.querySelectorAll('a[href^="#"]')).filter((a) => marks.has(a.getAttribute("href")!))).filter((own) => own.length);
     if (!refs.length || backs.length * 2 < items.length) continue;
     for (const r of refs) r.classList.add("footnote-anchor");
@@ -1384,7 +1385,7 @@ function onlyDefinitions(text: string): boolean {
  *  line gives its own (`\tag`) or wants none; `labels` gets the number each `\label` stands for. */
 function numberedTex(tex: string, next: () => string, labels: Map<string, string>): string {
   const number = (line: string) => {
-    const own = /\\tag\*?\{([^{}]*)\}/.exec(line)?.[1];
+    const own = /\\tag\*?\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(line)?.[1];
     const n = own ?? (/\\(?:nonumber|notag)(?![a-zA-Z])/.test(line) ? undefined : next());
     const bare = line.replace(/\\label\{([^{}]*)\}/g, (_, name: string) => (n && labels.set(name, n), "")).replace(/\\(?:nonumber|notag)(?![a-zA-Z])/g, "").trim();
     return n && own === undefined ? `${bare} \\tag{${n}}` : bare;
@@ -1392,12 +1393,11 @@ function numberedTex(tex: string, next: () => string, labels: Map<string, string
   const [, before, env, star, body, after] = tex.match(/^([^]*?)\\begin\{(align|gather|equation)(\*?)\}([^]*)\\end\{\2\3\}([^]*)$/) ?? [];
   if (!env) return number(tex);
   if (star) return tex;
-  // A line ends at a `\\` that no inner environment holds.
+  // A line ends at a `\\` that no inner environment or brace holds. `\begin{` counts two, its name's `}` takes one off.
   let depth = 0;
   const lines = [""];
-  for (const part of body!.split(/(\\begin\{|\\end\{|\\\\(?:\[[^\]]*\])?)/)) {
-    if (part.startsWith("\\begin")) depth++;
-    else if (part.startsWith("\\end")) depth--;
+  for (const part of body!.split(/(\\begin\{|\\end\{|\\\\(?:\[[^\]]*\])?|\\?[{}])/)) {
+    depth += part === "\\begin{" ? 2 : part === "{" ? 1 : part === "}" ? -1 : 0;
     if (/^\\\\/.test(part) && !depth && /^(?:align|gather)$/.test(env)) lines.push(part, "");
     else lines[lines.length - 1] += part;
   }
@@ -1448,6 +1448,7 @@ function texMarks(doc: Document, html: string) {
     node.replaceWith(plain(text.slice(at)));
   }
   // The text names an equation by its label, which can stand further on.
+  for (const [name, n] of labels) labels.set(name, n.replace(/\\PageIndex\{([^{}]*)\}/g, `${front}$1`));
   const named = (t: string) => t.replace(/\\(eq)?ref\{([^{}]*)\}/g, (all, eq: string | undefined, name: string) => (!labels.has(name) ? all : eq ? `(${labels.get(name)})` : labels.get(name)!)).replace(/\\PageIndex(?=\{)/g, front ? `${front}$&` : "$&");
   for (const m of doc.body.querySelectorAll("[data-latex]")) m.setAttribute("data-latex", named(m.getAttribute("data-latex")!));
   if (!labels.size) return;
@@ -2579,7 +2580,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // names its book and author in one line.
     const ebook = /^The Project Gutenberg eBook of (.+?),? by (.+)$/i.exec(r.title);
     const found = ebook?.[1] || siteless(r.title.replace(HELD_MATH, (_, n: string) => math[+n]!), named);
-    const title = (titled && !titled.toLowerCase().includes(found.toLowerCase()) ? titled : found || titled) || url;
+    const title = (titled && ![[titled, found], [found, titled]].some(([a, b]) => a!.toLowerCase().includes(b!.toLowerCase())) ? titled : found || titled) || url;
     const full = sent ? htmlToMarkdown(inlineMath(sent)) : noteBoxes(notesHead(strayMarks(chartLinks(rowBars(putMath(inlineMath(cellBreaks(htmlTables(cards(unheld(r.content).trim())))), math))))));
     const over = nameOverTitle(full, title);
     // A note that opens with code has it under its mark, set in as a note's own: the fence beside the mark closed on the next note.

@@ -10,8 +10,11 @@ import type { Intent } from "./ore";
 
 export type Mark = { key: string; kinds?: Intent[]; kind: Intent | "evidence"; range: Range; open: () => void };
 
-/** The box of its own a line scrolls in: a lesson's transcript, or a table (D305). None in any other text. */
-export const ownBox = (at: Range) => at.startContainer.parentElement?.closest(".vc-transcript, .doc table") ?? null;
+/** The box of its own a passage scrolls in: a lesson's transcript, or a table (D305). None in any other text, or for one that runs on past its table. */
+export const ownBox = (at: Range) => {
+  const el = at.startContainer.parentElement?.closest(".vc-transcript, .doc table");
+  return el?.contains(at.endContainer) ? el : null;
+};
 /** Whether a line, by its middle, is in sight in its own box, clear of a table's header row; in any other text, always. */
 export const inBox = (line: { top: number; height: number }, at: Range) => {
   const el = ownBox(at);

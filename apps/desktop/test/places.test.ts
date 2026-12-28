@@ -173,4 +173,7 @@ test("where he scrolled a lecture's transcript in its own box to travels both wa
   expect([get("moved"), get("talk")]).toEqual([here, "40:0 dark energy"]);
   takePlaces([{ id: "a", at: new Date(Date.now() + 60_000).toISOString(), pos: 0.4, place: page.place!, talk: "62:0 lambda" }]);
   expect(get("talk")).toBe("62:0 lambda");
+  // He played on there, so the transcript follows the sound again.
+  takePlaces([{ id: "a", at: new Date(Date.now() + 120_000).toISOString(), pos: 0.5, place: page.place! }]);
+  expect(get("talk")).toBeFalsy();
 });

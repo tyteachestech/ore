@@ -38,6 +38,8 @@ describe("thumbnails (D77)", () => {
     const figure = '<figure class="ltx_table"><table></table></figure><figure class="ltx_figure"><img src="2612.00001v1/arch.svg"><img src="2612.00001v1/trend.png" class="ltx_graphics"></figure>';
     for (const page of ["abs/2612.00001", "html/2612.00001v1", "pdf/2612.00001"]) expect(pageImage(arxiv(figure), `https://arxiv.org/${page}`)).toBe("https://arxiv.org/html/2612.00001v1/trend.png");
     expect(pageImage(arxiv("<p>No figures.</p>"), "https://arxiv.org/abs/2612.00001")).toBeUndefined();
+    expect(pageImage(arxiv('<base href="/html/2612.00001v1/"><figure><img src="x1.png"></figure>'), "https://arxiv.org/html/2612.00001v1")).toBe("https://arxiv.org/html/2612.00001v1/x1.png");
+    expect(pageImage(arxiv('<figure><table></table></figure><footer><img src="/funder.png"></footer>'), "https://arxiv.org/html/2612.00001v1")).toBeUndefined();
     const pmc = `<head><meta name="citation_title" content="Kites">${icon}</head><body><img src="/seal.png"><figure class="fig"><img class="graphic" src="https://cdn.ncbi.nlm.nih.gov/pmc/blobs/1/fig1.jpg"></figure></body>`;
     expect(pageImage(pmc, "https://pmc.ncbi.nlm.nih.gov/articles/PMC1/")).toBe("https://cdn.ncbi.nlm.nih.gov/pmc/blobs/1/fig1.jpg");
   });

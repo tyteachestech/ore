@@ -91,7 +91,7 @@ export function takePlaces(places: Place[] = []): void {
     save(k.scroll, p.pos > 0 || p.place ? "1" : "0");
     save(k.place, p.place ?? "");
     save(k.pos, p.pos.toFixed(3));
-    if (p.talk) save(k.talk, p.talk);
+    save(k.talk, p.talk ?? ""); // none: he played on, and the transcript follows the sound
     if (p.stopped) save(k.stopped, String(p.stopped));
     if (p.read && p.read > Number(load(k.read))) save(k.read, String(p.read));
     save(k.moved, p.at);

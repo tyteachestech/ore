@@ -1902,6 +1902,10 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).toContain("$$\np=kv^2 \\tag{6.2.1}\n$$");
     expect(d.markdown).toMatch(/a&=b\s*\\\\\s*c&=d \\tag\{6\.2\.2\}\s*\\end\{align\*\}/);
     expect(d.markdown).toMatch(/So \(6\.2\.2\) holds in Figure .*6\.2\.1.*, not \\+ref/);
+    // Its own number, with a macro in it, is its only one; and a line break inside braces ends no line.
+    const own = (await htmlToDoc(page.replace("\\[p=kv^2\\label{pull}\\]", "\\[p=kv^2 \\tag{\\PageIndex{1}}\\label{pull}\\]").replace("a&=b", "a&=\\sum_{\\substack{i \\\\ k}} b"), "https://phys.libretexts.org/kites/6.2")).markdown;
+    expect(own.match(/\\tag/g)).toHaveLength(2);
+    expect(own).toContain("Equation 6.2.1 follows from Equation 6.2.1.");
     // A page whose MathJax numbers nothing keeps its equations as they are.
     expect((await htmlToDoc(page.replace('tags: "all"', 'tags: "none"'), "https://phys.libretexts.org/kites/6.2")).markdown).not.toContain("\\tag");
   });
@@ -1920,6 +1924,9 @@ describe("import coverage: web pages", () => {
     const b = (await htmlToDoc(`<title>Kites</title><article><h1>Kites</h1>${HAND}<p>It flew for months.<a href="${at}#fs-1" id="footnote-ref1" role="doc-noteref"><sup>1</sup></a> Then it fell.</p>${HAND}<section><h3>Footnotes</h3><ul><li id="fs-1"><a href="${at}#footnote-ref1" role="doc-backlink">1</a> Measured from the ground.</li></ul></section></article>`, at)).markdown;
     expect(b).toContain("for months.[^1] Then it fell.");
     expect(b).toMatch(/^\[\^1\]: Measured from the ground\.$/m);
+    // A page's contents, whose headings lead back to it, are no notes.
+    const contents = await kites(`<ul><li id="c1"><a href="#s1">Lift of a kite</a></li></ul>${HAND}<h3 id="s1"><a href="#c1">1. Lift</a></h3>${HAND}`);
+    expect(contents).toMatch(/^### 1\\?\. Lift/m);
   });
 
   test("a pull quote the text says too stands once, and one it doesn't say stays", async () => {
@@ -8098,6 +8105,8 @@ describe("shapes the live check found", () => {
       '<meta property="og:title" content="Publications Warehouse"><meta name="citation_title" content="Bees of the &lt;i&gt;Plains&lt;/i&gt;, 2025–35"><meta name="citation_publication_date" content="2025"><meta name="citation_online_date" content="2025-06-12T12:33:57">'), "https://pubs.example/publication/1/full");
     expect([doc.title, doc.published]).toEqual(["Bees of the Plains, 2025–35", "2025-06-12"]);
     expect(doc.markdown).toContain("1. Count the bees.\n2. Count the flowers.");
+    // One whose tag leaves out its subtitle keeps it.
+    expect((await htmlToDoc(page("Kites and winds: a review of lift", `<h1>Kites and winds: a review of lift</h1>${prose("kites")}`, '<meta name="citation_title" content="Kites and winds">'), "https://kites.example/1")).title).toBe("Kites and winds: a review of lift");
     expect(doc.markdown).toMatch(/- Train the counters\.\n- Share the counts\.\n\s+- One map a year\./);
     expect(doc.markdown).toContain("summer.\n- ● This one mark");
   });

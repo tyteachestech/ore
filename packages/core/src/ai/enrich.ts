@@ -462,7 +462,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     }
     // A question he answered that an exercise already asks is one more highlight of that exercise.
     for (const { annotation, exercise } of data.already_asked) {
-      const c = annotation && liveHighlights.has(annotation) && existing.find((c) => c.meta.id === exerciseIdByQuestion.get(exercise) && c.meta.state !== "retired" && c.question === exercise);
+      const c = annotation && liveHighlights.has(annotation) && listCards(lib, meta.id).find((c) => c.meta.id === exerciseIdByQuestion.get(exercise) && c.meta.state !== "retired" && c.question === exercise);
       if (c) writeCardMeta(c, { ...c.meta, also: [...(c.meta.also ?? []), annotation] });
     }
     // Highlights (as a card's own or one it groups), the note version and prequestions drafted by an earlier
