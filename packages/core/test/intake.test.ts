@@ -1928,6 +1928,9 @@ describe("import coverage: web pages", () => {
     const b = (await htmlToDoc(`<title>Kites</title><article><h1>Kites</h1>${HAND}<p>It flew for months.<a href="${at}#fs-1" id="footnote-ref1" role="doc-noteref"><sup>1</sup></a> Then it fell.</p>${HAND}<section><h3>Footnotes</h3><ul><li id="fs-1"><a href="${at}#footnote-ref1" role="doc-backlink">1</a> Measured from the ground.</li></ul></section></article>`, at)).markdown;
     expect(b).toContain("for months.[^1] Then it fell.");
     expect(b).toMatch(/^\[\^1\]: Measured from the ground\.$/m);
+    // Bullets after a numbered list of notes keep the way back that says which each is.
+    const mixed = await kites(`<p>It flew.<a href="#n9" id="r9"><sup>9</sup></a></p>${HAND}<ol><li id="n9">Note 9. <a href="#r9">↩</a></li></ol>${HAND}<p>It fell.<a href="#fs-2" id="ref2"><sup>2</sup></a></p><ul><li id="fs-2"><a href="#ref2">2</a> Note 2 on the wind.</li></ul>${HAND}`);
+    expect(mixed).toMatch(/2.{0,20} Note 2 on the wind/);
     // Two lists of them, one for each part, are both the page's notes (Codex's review).
     const part = (n: number) => `<p>It flew for days.<a href="#fs-${n}" id="ref${n}"><sup>${n}</sup></a> Then it fell.</p>${HAND}<ul><li id="fs-${n}"><a href="#ref${n}">${n}</a> Note ${n} on the wind.</li></ul>`;
     const two = await kites(part(1) + part(2));
@@ -1948,6 +1951,9 @@ describe("import coverage: web pages", () => {
     const kept = await kites(`<p>The gull is a clerk, and it never rests.</p><div class="pullquote"><img src="https://kites.example/gull.jpg" alt="A gull" width="900" height="600"><p>The gull is a clerk</p></div>${HAND}<blockquote class="pullquote"><p>Let the line run.</p></blockquote>${HAND}<footer><p>Let the line run.</p></footer>`);
     expect(kept).toContain("gull.jpg");
     expect(kept).toContain("Let the line run.");
+    const near = await kites(`<p>Lift fell by 5% in the gust.</p><blockquote class="pullquote"><p>−5%</p></blockquote>${HAND}<div class="pullquote"><p>See it fly.</p><iframe src="https://www.youtube.com/embed/4szRHy_CT7s"></iframe></div><p>See it fly.</p>${HAND}`);
+    expect(near).toContain("−5%");
+    expect(near).toContain("4szRHy_CT7s");
   });
 
   test("a Substack post's cards of its earlier parts are links to them", async () => {
@@ -8113,6 +8119,10 @@ describe("shapes the live check found", () => {
     const had = await addSource(lib, pdf);
     expect((await addTab(lib, { tab: { browser: "Safari", url: link, title: "Geese and grass", html } })).meta.id).toBe(had.meta.id);
     serve({ [link]: { body: html, type: HTML } });
+    // An abstract's page keeps both ways to the paper, and another site's frame is no paper.
+    const both = html.replace("<main>", '<meta name="citation_full_html_url" content="/8.full"><main><div class="article abstract-view"></div>');
+    expect(abstractOf(both, link)).toEqual({ full: "https://preprints.example/8.full", pdf });
+    expect(abstractOf(html.replace(frame, '<iframe src="https://other.example/repository/object/8/download/15/widget"></iframe>'), link)).toBeUndefined();
     // A page that says it holds the full text is the paper, however short.
     expect(abstractOf(html.replace("<main>", '<main><div class="article fulltext-view"></div>'), link)).toBeUndefined();
     await expect(addSource(await tempLibrary(), link)).rejects.toThrow(`only part of the text, and Ore couldn’t fetch the rest. Open ${pdf} in your browser`);
@@ -8144,6 +8154,8 @@ describe("shapes the live check found", () => {
     expect((await htmlToDoc(page("Kites and winds: a review of lift", `<h1>Kites and winds: a review of lift</h1>${prose("kites")}`, '<meta name="citation_title" content="Kites and winds">'), "https://kites.example/1")).title).toBe("Kites and winds: a review of lift");
     // A figure's key, whose marks tell its groups apart, keeps them.
     const key = await htmlToDoc(page("Bees", `<h1>Bees</h1>${prose("bees")}<ul>${item("■", "Fed hives.")}${item("○", "Unfed hives.")}</ul>${prose("maps")}`), "https://bees.example/1");
+    const letters = await htmlToDoc(page("Bees", `<h1>Bees</h1>${prose("bees")}<ul><li><em>o</em> is a letter.</li><li><em>o</em> is a variable.</li></ul>${prose("maps")}`), "https://bees.example/1");
+    expect(letters.markdown).toContain("*o* is a variable.");
     expect(key.markdown).toMatch(/■ Fed hives\.\n- ○ Unfed hives\./);
     expect(doc.markdown).toMatch(/- Train the counters\.\n- Share the counts\.\n\s+- One map a year\./);
     expect(doc.markdown).toContain("summer.\n- ● This one mark");
@@ -8422,6 +8434,10 @@ describe("PDFs the fifth month met", () => {
     const kept = await read(page(1), page(13), page(25), years);
     expect(kept).toMatch(/1997[^]*2018/);
     expect(kept).not.toMatch(/on ?\d|\n\d{1,2}\n/);
+    // So are a table's rows numbered before the first line, and three years in a row beside a long cell.
+    const rows = (from: number, words: string[]): Drawn[] => words.flatMap((w, i): Drawn[] => [[11, w, { down: 24, x: 90 }], [11, String(from + i), { down: 0, x: from > 9 ? 31.77 : 50.12 }]]);
+    expect(await read(rows(1, ["Gulls", "Terns", "Skuas", "Auks"]), page(1), page(13))).toMatch(/Gulls ?1 .*Auks ?4/);
+    expect(await read(page(1), page(13), page(25), rows(1997, ["Gulls", "terns that came back to the harbour in the last week of spring", "Auks"]))).toMatch(/1997[^]*1998[^]*1999/);
     const table: Drawn[] = Array.from({ length: 24 }, (_, n): Drawn[] => [[10, String(n + 1), { x: n > 8 ? 72 : 77.56 }], [10, `Boat ${n + 1} of the harbour, counted at dusk by the keeper`, { down: 0, x: 100 }]]).flat();
     expect(await read(table)).toContain("24 Boat 24");
   });

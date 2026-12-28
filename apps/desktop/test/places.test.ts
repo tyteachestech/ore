@@ -18,7 +18,7 @@ afterAll(() => {
   for (const [n, d] of before) d ? Object.defineProperty(globalThis, n, d) : delete g[n];
   w.close();
 });
-const { keepSpot, sendPlaces, standAt, takePlaces, takeRefused } = await import("../src/places");
+const { followTalk, keepSpot, sendPlaces, standAt, takePlaces, takeRefused } = await import("../src/places");
 const get = (k: string) => w.localStorage.getItem(`ore.${k}.a`);
 const put = (k: string, v: string) => w.localStorage.setItem(`ore.${k}.a`, v);
 const T = (minute: number) => `2026-03-01T09:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -173,6 +173,10 @@ test("where he scrolled a lecture's transcript in its own box to travels both wa
   expect([get("moved"), get("talk")]).toEqual([here, "40:0 dark energy"]);
   takePlaces([{ id: "a", at: new Date(Date.now() + 60_000).toISOString(), pos: 0.4, place: page.place!, talk: "62:0 lambda" }]);
   expect(get("talk")).toBe("62:0 lambda");
+  // Play here follows the sound again, and the other device is told.
+  followTalk("a");
+  await sendPlaces();
+  expect(sent.at(-1)).not.toContain("--talk");
   // He never moved the page itself there: it opens at its top, not as far down as the talk was read (Codex's review).
   takePlaces([{ id: "a", at: new Date(Date.now() + 90_000).toISOString(), pos: 0.4, talk: "62:0 lambda" }]);
   expect(get("scroll")).toBe("0");

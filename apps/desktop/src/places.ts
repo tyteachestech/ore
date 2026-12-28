@@ -53,6 +53,19 @@ export function keepSpot(id: string, at: { scroll: number; place: string | null;
   const now = spot(at.scroll, at.place);
   if (!talked && !apart(was, now)) return void stood.set(id, was);
   stood.set(id, now);
+  movedNow(id);
+}
+
+/** The transcript follows the sound again: where he had scrolled it to goes, on his other device too. */
+export function followTalk(id: string): void {
+  const k = keys(id);
+  if (!load(k.talk)) return;
+  save(k.talk, "");
+  if (load(k.moved)) movedNow(id);
+}
+
+function movedNow(id: string): void {
+  const k = keys(id);
   // Later than any place he moved on from, though the other device's clock runs ahead of this one.
   const known = [load(k.moved), refused.get(id)?.at].map((t) => (Date.parse(t ?? "") || 0) + 1);
   save(k.moved, new Date(Math.max(Date.now(), ...known)).toISOString());

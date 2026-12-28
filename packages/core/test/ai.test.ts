@@ -840,8 +840,8 @@ describe("AI adapter", () => {
     const item = await addText(lib, "# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.");
     const q = "A team wants a script whose steps never change. Which of the two do they need?";
     const has = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: [], topics: [], content_type: "concept", question: q, answer: "A workflow.", rubric: ["A workflow", "Its path is fixed"] });
-    const [a, b] = ["When is an agent too much?", "What if its steps never change?"].map((note) => {
-      const h = addHighlight(item, { exact: "Workflows follow fixed paths.", intent: "question", note });
+    const [a, b] = [["Agents direct their own tool use.", "When is an agent too much?"], ["Workflows follow fixed paths.", "What if its steps never change?"]].map(([exact, note]) => {
+      const h = addHighlight(item, { exact: exact!, intent: "question", note });
       reviseAnnotation(item, h, { questionStatus: "done", card: true, answers: [{ ts: h.ts, text: "When the steps never change." }] });
       return h;
     }) as [Annotation, Annotation];
@@ -864,7 +864,7 @@ describe("AI adapter", () => {
     const [has] = [item, other].map((i) => writeNewCard(lib, { kind: "prompt", item: i.meta.id, skills: ["ai"], topics: [], content_type: "concept", question: q, answer: "A workflow.", rubric: ["A workflow", "Its path is fixed"] }));
     const h = addHighlight(item, { exact: "Workflows follow fixed paths.", intent: "question", note: "When is an agent too much?" });
     reviseAnnotation(item, h, { questionStatus: "done", card: true, answers: [{ ts: h.ts, text: "When the steps never change." }] });
-    fakeClaude([{ ...enrichOut(["Q1?", "Q2?"], []), already_asked: [{ prequestion: null, annotation: h.id, exercise: q }] }]);
+    fakeClaude([{ ...enrichOut(["Q1?", "Q2?"], []), already_asked: [h, h].map(({ id }) => ({ prequestion: null, annotation: id, exercise: q })) }]); // said twice, joined once
     await enrichItem(lib, item.meta.id);
     expect(listCards(lib).filter((c) => c.meta.also?.length).map((c) => [c.meta.id, c.meta.also])).toEqual([[has!.meta.id, [h.id]]]);
   });
@@ -2082,7 +2082,8 @@ describe("Recall a part of the skill note (D440)", () => {
     expect(missedPassages(lib, "learning", "Mutable laws benefit the sagacious few.")[0]?.heading).toBe("No. 62. The Senate");
     expect(missedPassages(lib, "learning", "Six years steadies a chamber.")[0]?.heading).toBe("Terms");
     // A chapter's first section keeps its own name (Codex's review).
-    await addText(lib, "# A field guide\n\n## Methods\n\n### Sampling\n\nQuadrats thrown at random catch the rare orchids.\n", { skills: ["learning"] });
+    await addText(lib, "# A field guide\n\n## Methods\n\n### Sampling\n\nQuadrats thrown at random catch the rare orchids.\n\n## Prices\n\n### Market Trends in 2024\n\nTulip bulbs doubled in price by midsummer.\n", { skills: ["learning"] });
+    expect(missedPassages(lib, "learning", "Tulip bulbs doubled in price.")[0]?.heading).toBe("Market Trends in 2024");
     expect(missedPassages(lib, "learning", "Quadrats at random catch rare orchids.")[0]?.heading).toBe("Sampling");
   });
 

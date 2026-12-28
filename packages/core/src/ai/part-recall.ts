@@ -85,8 +85,9 @@ export function missedPassages(lib: Library, skill: string, line: string, max = 
   return retrieve(lib, line, Infinity, ids).filter((p) => !p.from).slice(0, max).map((p) => ({ ...p, heading: chapterTitle(findItem(lib, p.item).body, p) ?? p.heading }));
 }
 
-const DATED = /^By\s+\p{Lu}|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\p{Ll}*\.?\s.*\b\d{4}\b/u;
-/** The title over a passage's own heading, when that heading is only the date line or the byline right under it. */
+const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\b\\.?";
+const DATED = new RegExp(`\\b(?:${MONTH}\\s+\\d{1,2}|\\d{1,2}\\s+${MONTH}),?\\s+\\d{4}\\b`);
+/** The title over a passage's own heading, when that heading is only the date line right under it. */
 function chapterTitle(body: string, p: Passage): string | undefined {
   const [over, own] = [...body.slice(0, p.start).matchAll(/^(#{1,6})[ \t]+(.+)$/gm)].slice(-2);
   if (!over || !own || over[1]!.length >= own[1]!.length || !DATED.test(own[2]!) || body.slice(over.index + over[0].length, own.index).trim()) return undefined;

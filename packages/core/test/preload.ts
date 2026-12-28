@@ -6,7 +6,7 @@
 // `bun run test` passes the limit itself, and a test that can take seconds names its own.
 // Reopen if a run of the whole suite gets slow because a hanging test now waits 30 s to fail.
 import { setDefaultTimeout } from "bun:test";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -26,8 +26,10 @@ const ended = (pid: number) => {
     return (e as NodeJS.ErrnoException).code === "ESRCH";
   }
 };
-for (const name of readdirSync(tmpdir())) {
-  const pid = Number(/^ore-run-(\d+)-/.exec(name)?.[1]);
-  if (pid && ended(pid)) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+const runs = join(tmpdir(), "ore-test-runs"); // the tests' own: nothing else is looked at
+mkdirSync(runs, { recursive: true });
+for (const name of readdirSync(runs)) {
+  const pid = Number(/^(\d+)-/.exec(name)?.[1]);
+  if (pid && ended(pid)) rmSync(join(runs, name), { recursive: true, force: true });
 }
-process.env.TMPDIR = mkdtempSync(join(tmpdir(), `ore-run-${process.pid}-`));
+process.env.TMPDIR = mkdtempSync(join(runs, `${process.pid}-`));

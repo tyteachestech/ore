@@ -306,9 +306,9 @@ function footnoteLists(document: Document) {
     const backs = items.map((li) => Array.from(li.querySelectorAll('a[href^="#"]')).filter((a) => marks.has(a.getAttribute("href")!))).filter((own) => own.length);
     if (!refs.length || backs.length * 2 < items.length) continue;
     for (const r of refs) r.classList.add("footnote-anchor");
-    // A way back that is the note's own number (OpenStax) would open its words.
-    for (const a of backs.flat()) if (/^\[?\d{1,4}\]?$/.test(a.textContent!.trim())) a.remove();
     const first = !document.querySelector(".footnotes");
+    // A way back that is the note's own number (OpenStax) would open its words. Bullets beside another list of notes stay as they are.
+    if (first || bulleted || list.tagName === "OL") for (const a of backs.flat()) if (/^\[?\d{1,4}\]?$/.test(a.textContent!.trim())) a.remove();
     if (bulleted && list.tagName === "UL") {
       bulleted.append(...list.childNodes);
       list.remove();
@@ -542,7 +542,7 @@ function ownMarks(document: Document) {
     const marks = Array.from(list.children).map((li, i) => {
       let first: Node | null = li;
       while (first?.childNodes.length) first = Array.from(first.childNodes).find((n) => n.textContent?.trim()) ?? null;
-      const mark = first?.nodeType === 3 && (list.tagName === "OL" ? new RegExp(`^\\s*(?:\\(${start + i}\\)|${start + i}[.)])(?:\\s+|$)`) : /^\s*(?:[●•○◦▪■‣]\s*|o$)/).exec(first.textContent!)?.[0];
+      const mark = first?.nodeType === 3 && (list.tagName === "OL" ? new RegExp(`^\\s*(?:\\(${start + i}\\)|${start + i}[.)])(?:\\s+|$)`) : first.parentElement!.matches(".label") ? /^\s*(?:[●•○◦▪■‣]\s*|o$)/ : /^\s*[●•○◦▪■‣]\s*/).exec(first.textContent!)?.[0];
       return mark ? { first: first!, mark } : undefined;
     });
     // Marks that differ tell its items apart: a figure's key ("■ fed", "○ unfed").
@@ -1862,11 +1862,12 @@ export function abstractOf(html: string, url: string): Paper | undefined {
   if (slides) return { pdf: webAddress(slides.getAttribute("href"), url) };
   if (document.querySelector(".article.fulltext-view")) return undefined;
   const [full, pdf] = [at("full_html"), at("pdf")];
+  if (document.querySelector(".article.abstract-view")) return full || pdf ? { full, pdf } : undefined;
+  // The PDF itself in a frame, or named to the viewer in it ("?file=…").
+  const framed = Array.from(document.querySelectorAll("iframe[src]")).map((f) => webAddress(f.getAttribute("src"), url)).some((src) => src && [src, ...new URL(src).searchParams.values()].some((a) => webAddress(a, url) === pdf));
   // A page with the paper's own text beside its PDF is the paper.
-  if (pdf && Array.from(document.querySelectorAll("iframe[src]")).some((f) => f.getAttribute("src")!.replace(/%2F/gi, "/").includes(new URL(pdf).pathname)) && (proseOf(document)?.length ?? 0) < 10_000)
-    return { pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
-  if (!document.querySelector(".article.abstract-view")) return undefined;
-  return full || pdf ? { full, pdf } : undefined;
+  if (pdf && framed && (proseOf(document)?.length ?? 0) < 10_000) return { pdf, title: citedTitle(document), author: citedAuthors(document), published: shownDate(document) };
+  return undefined;
 }
 
 /** A paper on HighWire (bioRxiv, medRxiv and many journals), whose text is one block among the site's panels.
@@ -2103,12 +2104,17 @@ function embeddedPosts(doc: Document) {
   }
 }
 
-/** A magazine's pull quote, a sentence of the text set large between two others: it goes where the text around it says it too. */
+/** A magazine's pull quote, a sentence of the text set large between two others: it goes where its article says it too, word for word. */
 function pullQuotes(doc: Document) {
-  const words = (e: Element) => e.textContent!.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+  const words = (e: Element) => e.textContent!.replace(/[‘’“”"']/g, "").replace(/\s+/g, " ").trim().replace(/[.,;:…]+$/, "").toLowerCase();
+  const own = (e: Element) => e.closest("article, main");
   for (const quote of doc.querySelectorAll('[class*="pullquote" i], [class*="pull-quote" i]')) {
-    const said = !quote.querySelector("img, picture, svg, video, audio, iframe, table") && words(quote);
-    if (said && Array.from((quote.closest("article, main") ?? doc).querySelectorAll("p")).some((p) => !p.closest("header, footer, aside, nav") && !quote.contains(p) && !p.contains(quote) && words(p).includes(said))) quote.remove();
+    const said = words(quote);
+    if (!said || quote.querySelector("img, picture, svg, video, audio, iframe, table")) continue;
+    const again = Array.from(doc.querySelectorAll("p")).some((p) => own(p) === own(quote) && !quote.contains(p) && !p.contains(quote) &&
+      !p.closest('header, footer, aside, nav, template, [hidden], [aria-hidden="true"], [style*="display:none" i], [style*="display: none" i]') &&
+      words(p).split(said).some((_, i, parts) => i > 0 && !/[\p{L}\p{N}−+±-]$/u.test(parts[i - 1]!) && !/^[\p{L}\p{N}%]/u.test(parts[i]!)));
+    if (again) quote.remove();
   }
 }
 
@@ -2445,11 +2451,11 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // extractor takes it for the end of the article.
     for (const x of document.querySelectorAll('[aria-busy="true"] [role="status"]')) x.remove();
     for (const x of document.querySelectorAll("div, p, span")) if (!x.children.length && /^\s*loading(?:\.{3}|…)\s*$/i.test(x.textContent ?? "")) x.remove();
+    pullQuotes(document as unknown as Document); // while a video in one is still a video
     videoLinks(document as unknown as Document, url);
     videoCards(document as unknown as Document);
     embeddedTweets(document as unknown as Document);
     embeddedPosts(document as unknown as Document);
-    pullQuotes(document as unknown as Document);
     markCards(document as unknown as Document);
     // arXiv's papers: the abstract is headed as deep as HTML goes, over sections at the second level.
     for (const h of document.querySelectorAll("h6.ltx_title_abstract")) h.replaceWith(Object.assign(document.createElement("h2"), { textContent: h.textContent }));

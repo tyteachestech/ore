@@ -41,7 +41,7 @@ import { COMEBACK_KEEP_MS, COMEBACK_READ_ON_CHARS, comebackDue } from "./comebac
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
-import { keepSpot, PLACE_CAME, sendPlaces, standAt, takeRefused, type Place } from "./places";
+import { followTalk, keepSpot, PLACE_CAME, sendPlaces, standAt, takeRefused, type Place } from "./places";
 import { bigger, keepPlace, placeAt, placeHeld, placeIn, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
@@ -1372,7 +1372,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   const follow = () => {
     following.current = true;
-    save(talkKey, "");
+    followTalk(p.id);
     setAway(null);
     requestAnimationFrame(() => (words ? sync(true) : showSentence(true)));
   };

@@ -223,10 +223,10 @@ function dropLineNumbers(pages: Item[][]): void {
     prev = n;
   }
   if (on < 20 || on <= numbers.length * 0.9 || numbers.length * 2 <= rows || prose * 4 <= numbers.length) return;
-  let last = 0;
+  let last = -Infinity;
   for (const run of counted) {
     const from = Number(run[0]!.str) - last;
-    if (!(from > 0 && from <= 3) && !(run.length > 2 && run.some((i) => runs.has(i)))) continue;
+    if (!(from > 0 && from <= 3) && !(run.length > 4 && run.filter((i) => runs.has(i)).length * 4 > run.length)) continue;
     last = Number(run.at(-1)!.str);
     for (const i of run) i.str = "";
   }

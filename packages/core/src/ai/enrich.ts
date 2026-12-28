@@ -339,6 +339,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       prequestions_to_draft: preqs,
       missed: preqs.length || plain.length ? (item.meta.recall?.feedback?.missed ?? []) : [],
       ...told,
+      own_cards: own.size,
       plain_cap: cap,
     },
     check: (d, _web, attempt) => {
@@ -463,9 +464,10 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       if (got.length) for (const c of listCards(lib, meta.id).filter((c) => got.some((id) => !c.meta.skills.includes(id)))) writeCardMeta(c, { ...c.meta, skills: [...new Set([...c.meta.skills, ...got])] });
     }
     // A question he answered that an exercise already asks is one more highlight of that exercise.
-    for (const { annotation, exercise } of data.already_asked) {
-      const c = annotation && liveHighlights.has(annotation) && listCards(lib, meta.id).find((c) => c.meta.id === own.get(exercise) && c.meta.state !== "retired" && c.question === exercise);
-      if (c) writeCardMeta(c, { ...c.meta, also: [...(c.meta.also ?? []), annotation] });
+    for (const c of listCards(lib, meta.id)) {
+      if (c.meta.state === "retired" || own.get(c.question) !== c.meta.id) continue;
+      const joins = data.already_asked.flatMap((a) => (a.exercise === c.question && a.annotation && liveHighlights.has(a.annotation) ? [a.annotation] : []));
+      if (joins.length) writeCardMeta(c, { ...c.meta, also: [...new Set([...(c.meta.also ?? []), ...joins])] });
     }
     // Highlights (as a card's own or one it groups), the note version and prequestions drafted by an earlier
     // run, or one that overlapped this one, are skipped; one run may give a highlight two drafts.
