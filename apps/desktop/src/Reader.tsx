@@ -1415,13 +1415,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!ready || !cardMode || !box) return;
     if (!p.jumpTo && toPlace(box, box, load(talkKey) ?? "")) (following.current = false), (reopened.current = true);
     his.current = false;
-    const off = onHisScroll(box, () => void (his.current = true));
-    const keep = () => {
-      const at = his.current && !following.current && placeAt(box, box);
-      if (at) save(talkKey, at);
-    };
-    box.addEventListener("scroll", keep, { passive: true });
-    return () => (off(), box.removeEventListener("scroll", keep));
+    return onHisScroll(box, () => void (his.current = true));
   }, [ready, cardMode, talkKey]);
 
   // The finish step and the eye hide the video too (D34.4); stop the sound with it.
@@ -3485,7 +3479,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const box = followBox();
       const more = box ? box.scrollHeight - box.clientHeight : 0;
       const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
-      keepSpot(p.id, { scroll: el.scrollTop, place, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
+      const said = box && his.current && !following.current ? placeAt(box, box) : null;
+      keepSpot(p.id, { scroll: el.scrollTop, place, talk: said, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
       noteReached();
       // Read on from where it opened: `to` is another screen's foot when he stopped on his other device.
       if (comeback && Math.abs(Number(load(`ore.stopped.${p.id}`)) - (comeback.from ??= Number(load(`ore.stopped.${p.id}`)))) > COMEBACK_READ_ON_CHARS) endComeback();
@@ -3524,6 +3519,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       way.current.take(el.scrollTop, performance.now()); // back to here, not to where an earlier trip began
       markPlace();
       goTo(el, text, at.place, 1, at.pos);
+      const box = followBox();
+      if (box && at.talk && toPlace(box, box, at.talk)) (following.current = false), (reopened.current = true);
       stand(el, text);
     };
     addEventListener(PLACE_CAME, came);

@@ -15,6 +15,8 @@ export interface Place {
   pos: number;
   /** The passage at the top of his view, as the app writes it (`placeAt`, reading.ts); none at the source's top. */
   place?: string;
+  /** The passage at the top of a video's transcript where it scrolls in its own box, if he scrolled it. */
+  talk?: string;
   /** Offsets in the text: where he stopped, for the question after a week away (D408), and how far he has read (D382). */
   stopped?: number;
   read?: number;
