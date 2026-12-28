@@ -729,7 +729,9 @@ journey("phone: Sections opens low with the text above it, pulls up to the top o
     await tap(page, page.getByRole("button", { name: "Back" }));
   });
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".read-sections"));
+  // Opened from a keyboard, or with the reader in focus: closing gives focus back.
+  await page.locator("button.read-sections").focus();
+  await page.keyboard.press("Enter");
   const sheet = page.locator(".sections-sheet");
   await sheet.waitFor();
   await Bun.sleep(300);
@@ -737,6 +739,9 @@ journey("phone: Sections opens low with the text above it, pulls up to the top o
   await swipe(page, [195, was.y + was.height / 2], [195, was.y + was.height / 2 - 200]);
   await Bun.sleep(300);
   if (Math.abs((await sheet.boundingBox())!.y - was.y) > 1) throw new Error("a short outline's sheet grew with nothing more to show");
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  await until("Sections has focus again", () => page.locator("button.read-sections").evaluate((b) => b === document.activeElement));
 }, "phone");
 
 journey("phone: the phone ticks under his finger on four moments and no others: a long-press menu opening, a row's swipe passing its mark, a rating, a highlight made (D332)", async (page) => {
