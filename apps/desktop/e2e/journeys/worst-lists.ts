@@ -151,7 +151,7 @@ journey("worst case: a skill's level stays on one line beside every kind of gem"
     await route.fulfill({ response, json });
   });
   await page.locator(".side-main", { hasText: "Machine Learning" }).first().click();
-  const level = page.locator(".skill-strength-line .lv", { hasText: "Level 2" });
+  const level = page.locator(".skill-strength-line .lv", { hasText: "26 to level 3" });
   for (const w of [800, 900, 1280, 1728]) {
     await width(page, w);
     await level.waitFor();

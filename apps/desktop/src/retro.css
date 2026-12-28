@@ -329,10 +329,10 @@
 /* The skill's icon stands inside its level ring (D370, Tyler's pick 4B of three, 2026-11-28): a
    tinted rounded tile behind an icon holds nothing, the ring says how far the level is. Home's rows keep their
    ring at the right, so the icon there stands bare. */
-.skill-badge, .skill-badge.tinted { background: none; width: 64px; height: 64px; border-radius: 50%; position: relative; }
+.skill-badge, .skill-badge.tinted { background: none; width: 72px; height: 72px; border-radius: 50%; position: relative; }
 .skill-hero .skill-badge { margin-top: 0; }
 .skill-badge > .progress-ring { position: absolute; inset: 0; --ring: var(--skill, var(--text)); }
-.skill-badge .initial { font-size: 22px; }
+.skill-badge .initial { font-size: 28px; }
 .home-skill .mark.tile { background: none; }
 .gem-ring[data-bare] .gem-ring-lv { border: 0; background: var(--bg-active); }
 

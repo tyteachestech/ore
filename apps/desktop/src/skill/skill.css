@@ -1,20 +1,19 @@
 /* The Mac's skill page (SkillDesk.tsx). Words in a column, drawings at the page's width, and beside each line what
    belongs to it. One level of surfaces: the strip and the open record are raised, all else is on the page. */
 .skill-page.desk { display: flex; flex-direction: column; overflow: hidden; --edge: clamp(28px, 4vw, 52px); --note: 720px; }
-.desk-bar { flex: none; display: flex; align-items: center; gap: 6px; height: 56px; padding: 8px 20px 0 var(--edge); }
-.desk-bar .skill-badge { width: 34px; height: 34px; border-radius: 10px; font-size: 18px; position: relative; }
-.desk-bar .skill-badge .skill-icon.glyph { width: 22px; height: 22px; -webkit-mask-size: 22px; mask-size: 22px; }
-
-.desk-bar .skill-name { margin: 0 0 0 8px; font-size: 17px; font-weight: 600; line-height: 26px; min-width: 0; }
-.desk-bar .skill-name button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(260px, 100% + 6px); }
-.desk-tabs { flex: none; margin-left: 14px; }
+/* The skill in one place: its icon, as tall as both lines, and beside it its name and tabs over its goal and how far it is. */
+.desk-bar { flex: none; display: flex; align-items: center; gap: 20px; padding: 4px 20px 14px var(--edge); container: desk-bar / inline-size; }
+.desk-head { flex: 1; min-width: 0; }
+.desk-head-row { display: flex; align-items: center; gap: 6px; height: 36px; }
+.desk-bar .skill-name { margin: 0; font-size: 20px; font-weight: 600; line-height: 28px; min-width: 0; }
+.desk-bar .skill-name button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(280px, 100% + 6px); }
+.desk-tabs { flex: none; margin-left: 12px; }
 .desk-tabs .side-tabs button { padding: 0 12px; font-size: 13px; }
 .desk-bar .desk-recall { margin-left: 8px; }
 /* The smallest window: the sidebar already names the skill, and the list gives its width to the one that is open. */
-.desk-bar { container: desk-bar / inline-size; }
-@container desk-bar (max-width: 760px) { .desk-bar .skill-name button { max-width: min(120px, 100% + 6px); } }
-@container desk-bar (max-width: 620px) { .desk-bar > :is(.skill-name, .skill-importance) { display: none; } }
-@container desk-bar (max-width: 520px) { .desk-tabs .side-tabs button { padding: 0 9px; } }
+@container desk-bar (max-width: 860px) { .desk-bar .skill-name button { max-width: min(120px, 100% + 6px); } }
+@container desk-bar (max-width: 720px) { .desk-head-row > :is(.skill-name, .skill-importance) { display: none; } .desk-tabs { margin-left: 0; } }
+@container desk-bar (max-width: 620px) { .desk-bar .side-tabs button { padding: 0 9px; } .desk-tabs .side-tabs svg { display: none; } }
 .desk-body { position: relative; flex: 1; min-height: 0; }
 .desk-note, .desk-pane { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
 .desk-note { container: desk / inline-size; }
@@ -23,11 +22,12 @@
 .desk-pane { background: var(--bg); }
 .desk-sheet { max-width: 1520px; padding: 14px var(--edge) var(--mole-room); }
 
-/* The goal, and what his reviews have made of it. */
-.desk-goal { display: flex; align-items: center; gap: 16px; min-height: 28px; }
-.desk-goal > :first-child { flex: 1; min-width: 0; }
-.desk-goal .skill-goal-row, .desk-goal .skill-goal-edit { margin: 0 0 0 -6px; }
-.desk-goal .skill-strength-line { flex: none; margin-top: 0; margin-bottom: 0; }
+/* The goal, and what he has made of it. */
+.desk-goal { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.desk-goal .skill-goal-row { flex: 0 1 auto; margin: 0 0 0 -6px; }
+.desk-goal .skill-goal > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.desk-goal .skill-goal-edit { flex: 1; margin: 0 0 0 -6px; }
+.desk-goal .skill-strength-line { display: inline-flex; flex-wrap: nowrap; gap: 6px; min-height: 28px; margin: 0; padding: 2px 8px; white-space: nowrap; }
 
 /* A try's stone and a question's disc: they fill with what he has done (Marks.tsx). */
 .desk-mark { flex: none; position: relative; display: inline-grid; place-items: center; width: var(--mark); height: var(--mark); }
@@ -41,13 +41,12 @@
 .desk-mark[data-landed] { animation: mark-landed var(--t-moment) var(--ease-spring); }
 @keyframes mark-landed { from { transform: scale(0.7); } }
 .desk-mark .skill-icon.glyph.tool { width: var(--mark); height: var(--mark); -webkit-mask-size: contain; mask-size: contain; }
-.desk-goal .desk-used { display: inline-flex; align-items: center; gap: 6px; }
 .desk-used-pop button { justify-content: flex-start; align-items: flex-start; gap: 9px; line-height: 19px; }
 .desk-used-pop button > span:not(.desk-mark) { flex: 1; min-width: 0; }
 .desk-used-pop small { line-height: 19px; }
 
 /* What he came for: read on, his try, the question nearest an answer. */
-.desk-strip { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 14px 0 38px; }
+.desk-strip { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 6px 0 38px; }
 .desk-cell { display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 48px; padding: 14px 16px; border-radius: 12px; background: var(--bg-raised); text-align: left; transition: background var(--t-1) var(--ease-out); }
 .desk-cell.read { padding: 10px; gap: 14px; }
 .desk-cell:hover { background: var(--bg-hover); }
@@ -76,8 +75,6 @@ button:hover > .desk-pic .thumb { filter: none; }
   .desk-cell.read { padding: 14px 16px; }
   .desk-cell.read .desk-pic { display: none; }
   .desk-cell.read .words { padding: 0; }
-  .desk-goal { flex-wrap: wrap; gap: 4px 16px; }
-  .desk-goal > :first-child { flex-basis: 100%; }
 }
 @container desk-pane (max-width: 720px) { .desk .row .row-q.said > span { display: none; } .desk .row .row-q.said { width: auto; } }
 .desk .skill-note .note-editor { --note-size: 16px; min-height: 40vh; }
@@ -287,9 +284,6 @@ button:hover > .desk-pic .thumb { filter: none; }
 .focus-missed button[aria-pressed="true"] { background: var(--bg-active); }
 @media (max-width: 1000px) { .focus-main { grid-template-columns: minmax(0, 1fr) 260px; } }
 @media (prefers-reduced-motion: reduce) { .focus, .desk-answer .now, .desk-log > div[data-new] { animation: none; } .focus-el, .question-mark > span, .desk-steps li::after { transition: none; } .desk-mark[data-landed] { animation: none; } }
-.desk-bar .skill-badge.skill-badge { width: 36px; height: 36px; border-radius: 50%; background: none; }
-.desk-bar .skill-badge > .progress-ring { position: absolute; inset: 0; }
-.desk-bar .skill-badge .skill-icon.glyph.glyph { width: 20px; height: 20px; -webkit-mask-size: 20px; mask-size: 20px; }
 .desk .skill-back { display: inline-flex; align-items: center; gap: 6px; }
 
 /* The iPhone's skill page: the same three things to do under the goal, the note under them, and the four tabs as its
@@ -299,11 +293,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .phone .phone-skill .pocket .skill-goal:not(.editing) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; align-content: center; }
 .phone .phone-skill .pocket .skill-goal:not(.editing) svg { margin-top: 4px; }
 .phone .pocket-lines { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: 0 0 -8px -8px; }
-.phone .pocket-lines .skill-strength-line { min-height: 44px; margin: 0; padding: 0 8px; font-size: 15px; }
-.phone .pocket-lines .has-pill { margin-left: 8px; padding: 0; }
-.phone .pocket-lines .level-pill { min-width: 200px; height: auto; min-height: 36px; }
-.phone .pocket-lines .level-pill b { font-size: 1.1em; }
-.phone .pocket-lines .desk-used { display: inline-flex; align-items: center; gap: 6px; }
+.phone .pocket-lines .skill-strength-line { display: inline-flex; flex-wrap: nowrap; gap: 6px; min-height: 44px; margin: 0; padding: 0 8px; font-size: 15px; }
 .pocket .desk-strip { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 -6px 30px; border-radius: 16px; background: var(--bg-raised); overflow: hidden; }
 .pocket .desk-cell { align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border-radius: 0; background: none; }
 .pocket .desk-cell:active { background: var(--bg-hover); }
