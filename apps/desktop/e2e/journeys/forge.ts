@@ -2,7 +2,7 @@ import { type Page } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openLibrary, writeNewCard } from "../../../../packages/core/src/index";
-import { answered, awayAndBack, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, skillTab, startReview, TESTING, tryPage, tryRow, type TryRec, until, whatHappened } from "../harness";
+import { failNext, answered, awayAndBack, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, skillTab, startReview, TESTING, tryPage, tryRow, type TryRec, until, whatHappened } from "../harness";
 
 journey("try it: 4 marks a technique, the Forge makes it the one he is trying, each use is kept (through a failed save and a reload), and the third makes it his", async (page) => {
   await openSource(page, TESTING);
@@ -601,6 +601,34 @@ journey("try: a plan line whose save failed is still in its field after the app 
   await page.getByLabel("When").focus();
   await page.keyboard.press("Enter");
   await until("the cue is saved", async () => ((await ore("tries")) as { note?: string; when?: string }[]).some((t) => t.note === PLAN && t.when === "the meeting starts"));
+});
+
+journey("try: Save keeps a use only under the plan he sees: a line that failed holds it back, press after press", async (page) => {
+  const PLAN = "Draw the idea before reading on";
+  const { id } = (await ore("try", "--skill=learning", `--plan=${PLAN}`)) as { id: string };
+  await ore("try", id, "--pick");
+  type Row = { id: string; uses?: { when?: string }[] };
+  const uses = async () => ((await ore("tries")) as Row[]).find((t) => t.id === id)?.uses ?? [];
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Tries");
+  await tryRow(page, PLAN).click();
+  await tryPage(page).locator("h1").filter({ hasText: PLAN }).waitFor();
+  await failNext(page, "try", "The library is read-only.");
+  await page.getByLabel("What happened").fill("I saw the gap");
+  await page.locator(".plan-line textarea").first().fill("the page is closed");
+  const save = page.locator(".desk-write").getByRole("button", { name: "Save" });
+  const failed = page.locator(".toast[role=alert]").filter({ hasText: "The library is read-only." });
+  await save.click();
+  await failed.waitFor();
+  await until("Save is ready again", () => save.isEnabled());
+  await save.click();
+  await until("Save is ready again", () => save.isEnabled());
+  if ((await uses()).length) throw new Error("a use was kept under the plan from before his edit");
+  await failNext(page, "try", null);
+  await save.click();
+  await until("the use is kept under the line he wrote", async () => { const u = await uses(); return u.length === 1 && !!u[0]!.when?.includes("the page is closed"); });
+  await ore("annotate", id, "--status", "deleted");
 });
 
 journey("dig: in a skill with one key point nothing is checked, so no stone says it didn't come (real-use round 5)", async (page) => {

@@ -192,10 +192,11 @@ const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p
 const planSaved = new Set<(saved: SavedTry) => void>();
 /** Plan lines on their way to the library, by try: the try as saved, or null when that failed (and said so). */
 const planWrites = new Map<string, Promise<Try | null>>();
-/** The try once the plan line he is in, if any, is saved: a use is kept under the plan he sees. */
+/** The plan lines on the page, by draft key: each saves what it shows, or does nothing when that is saved. */
+const planFields = new Map<string, () => void>();
+/** The try once every plan line on its page is saved, so a use is kept under the plan he sees. Null when one failed. */
 export const planSettled = async (t: Try): Promise<Try | null> => {
-  const at = document.activeElement;
-  if (at instanceof HTMLElement && at.closest(".plan-line")) at.blur(); // the blur saves it
+  for (const [key, save] of planFields) if (key.startsWith(`${t.id} `)) save();
   const write = planWrites.get(t.id);
   return write ? write : t;
 };
@@ -298,7 +299,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
         message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`,
         before, after: p, write,
       }), false);
-      const settled = saving.then((ok) => (ok ? landed : null));
+      const settled = Promise.all([planWrites.get(t.id), saving]).then(([before, ok]) => (ok && before !== null ? landed : null));
       planWrites.set(t.id, settled);
       void settled.finally(() => planWrites.get(t.id) === settled && planWrites.delete(t.id));
       const ok = await saving;
@@ -601,6 +602,13 @@ export function PlanField({ label, hint, value, draftKey, onSave }: { label: str
       else planDrafts.set(draftKey, { from: to, to: draft.to });
     });
   };
+  const saveNow = useRef(save);
+  useLayoutEffect(() => void (saveNow.current = save));
+  useEffect(() => {
+    const go = () => saveNow.current();
+    planFields.set(draftKey, go);
+    return () => { if (planFields.get(draftKey) === go) planFields.delete(draftKey); };
+  }, [draftKey]);
   return (
     <label className="plan-line">
       <span>{label}</span>
