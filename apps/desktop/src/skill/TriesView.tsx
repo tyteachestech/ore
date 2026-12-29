@@ -2,7 +2,7 @@
 // change in place; under it, what happened the last time, and the line he takes from it into the next.
 import { useEffect, useRef, useState } from "react";
 import { ExerciseText } from "../ExerciseText";
-import { AddTry, bare, drafts, keepField, MoleLine, nexts, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, type Sub, type Tries } from "../Forge";
+import { AddTry, bare, drafts, keepField, MoleLine, planSettled, nexts, planOf, PlanField, TechniqueStatus, TryLine, useMoleLine, usesOf, type Sub, type Tries } from "../Forge";
 import { Grow } from "../Grow";
 import { Hint } from "../Hint";
 import { ArrowRight, Check, Plus } from "../icons";
@@ -115,8 +115,13 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
     setBusy(true);
     const at = rounds.length;
     const sent = said, plan = other?.trim();
+    const now = await planSettled(t);
+    if (!now) {
+      saving.current = false;
+      return setBusy(false);
+    }
     // What he takes from it is the plan from here on; the one he used stays with that use.
-    const ok = await tries.did(t, sent.trim(), isMine, !isMine && plan && plan !== (t.note ?? "") ? plan : undefined);
+    const ok = await tries.did(now, sent.trim(), isMine, !isMine && plan && plan !== (now.note ?? "") ? plan : undefined);
     if (ok && !isMine && nexts.get(t.id)?.trim() === plan) setNext(undefined);
     saving.current = false;
     setBusy(false);
@@ -127,9 +132,10 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
     setFresh(at);
   };
   useEffect(() => void (fresh !== null && again.current?.focus({ preventScroll: true })), [fresh]);
+  const rehearse = () => void planSettled(t).then((now) => now && setRehearsing(true));
   const actions: MenuAction[] = [
     ...(mine ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
-    ...(mine ? [] : [{ id: "rehearse", label: hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse", run: () => setRehearsing(true) }]),
+    ...(mine ? [] : [{ id: "rehearse", label: hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse", run: rehearse }]),
     ...(t.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(t) }]),
     { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) },
   ];
@@ -160,7 +166,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
         <div className="desk-acts">
           {!t.active && <button className="pill-btn small" onClick={() => void tries.pick(t)}>Try this now</button>}
           <button ref={again} className={t.active ? "pill-btn small" : "settings-btn"} onClick={() => (setWriting(true), requestAnimationFrame(() => field.current?.focus()))}>{fresh !== null ? "I did it again" : "I did it"}</button>
-          <button className="btn ghost try-rehearse" onClick={() => setRehearsing(true)}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>
+          <button className="btn ghost try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>
         </div>
       )}
       {!mine && writing && (
@@ -168,7 +174,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
           <label><span>What happened</span><Grow ref={field} className="field" rows={2} value={said} placeholder="What you did, and what they did" onChange={(e) => setSaid(e.target.value)} onKeyDown={enter} /></label>
           <label><span>Next time I’ll</span><Grow className="field" value={next} onChange={(e) => setNext(e.target.value)} onKeyDown={enter} /></label>
           <div className="desk-acts" onMouseDown={keepField}>
-            {!PHONE && <button className="btn ghost try-rehearse" onClick={() => setRehearsing(true)}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>}
+            {!PHONE && <button className="btn ghost try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>}
             <span className="fold-fill" />
             {!said.trim() && <button className="settings-btn" onClick={onNotYet}>Not yet</button>}
             {usesOf(t) >= 2 && <Hint text="You do this now without planning it" side="top"><button className="settings-btn" disabled={busy} onClick={() => void save(true)}>Part of how I work</button></Hint>}

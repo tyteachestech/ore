@@ -787,14 +787,17 @@ journey("phone: with the keyboard up, one tap on Save keeps how a try went", asy
   await row.waitFor();
   await tap(page, page.locator(".phone-full button").filter({ hasText: "Outline Thursday" }).first());
   await page.getByLabel("What happened").fill("It held together");
-  // A plan line saves as it is left, and a press on Save leaves it.
+  // The keyboard may be in a plan line instead: that line is saved first, and the use is kept under it.
   await page.getByLabel("When", { exact: true }).fill("Thursday at nine");
-  await tap(page, page.locator(".desk-write").getByRole("button", { name: "Save" }));
+  await press(page.locator(".desk-write").getByRole("button", { name: "Save" }));
   await page.getByRole("button", { name: "I did it again" }).waitFor();
   const used = await page.locator(".desk-log small").first().innerText();
   if (!used.includes("Thursday at nine")) throw new Error(`the use was kept as "${used}", without the When he had just written`);
   await tap(page, page.getByRole("button", { name: "I did it again" }));
   await page.getByRole("textbox", { name: "What happened" }).fill("It held again");
+  // Both plans at once, the line and the next one: his own edit is not "changed elsewhere".
+  await page.getByLabel("Next time I’ll").fill("Outline it on paper");
+  await page.locator(".plan-line textarea").nth(1).fill("Outline the next video");
   await press(page.locator(".desk-write").getByRole("button", { name: "Save" }));
   await page.getByText("It held again").first().waitFor();
   await page.getByRole("button", { name: "I did it again" }).waitFor();

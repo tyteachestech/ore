@@ -144,6 +144,7 @@ export const amendUse = (t: Try, text: string, mine: boolean, next?: string) => 
       // Redone: the words Undo put back in their fields are saved again, so they wait there no longer.
       if (undone && drafts.get(t.id)?.trim() === text) drafts.delete(t.id);
       if (undone && nexts.get(t.id)?.trim() === next) nexts.delete(t.id);
+      if (undone && text) askMole(t.id); // Undo took his line with the words
       for (const heard of useStands) heard(keyOf(t.id, text, next), true);
     },
     undo: async () => {
@@ -166,6 +167,7 @@ export const writeUse = (t: Try, text: string, mine: boolean, next?: string) => 
   msg: `${mine ? "Part of how you work now" : "Used"}${text ? " · reflection saved" : ""}`,
   run: async () => {
     const saved = await ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"]), ...(at ? [opt("at", at)] : [])).catch(stale);
+    if (at && text) askMole(t.id); // redone: Undo took the mole's line with the use
     at = (mine ? saved.done_at : saved.uses?.at(-1)?.ts) ?? "";
     if (firstUse(saved) || mine) showTryMoment(t, firstUse(saved) ? "first" : "habit");
     for (const heard of useStands) heard(keyOf(t.id, text, next), true);
@@ -188,6 +190,15 @@ const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p
 // if the one that started the save closed before its reply. A later edit
 // and its Undo need this value before the list refresh can finish.
 const planSaved = new Set<(saved: SavedTry) => void>();
+/** Plan lines on their way to the library, by try: the try as saved, or null when that failed (and said so). */
+const planWrites = new Map<string, Promise<Try | null>>();
+/** The try once the plan line he is in, if any, is saved: a use is kept under the plan he sees. */
+export const planSettled = async (t: Try): Promise<Try | null> => {
+  const at = document.activeElement;
+  if (at instanceof HTMLElement && at.closest(".plan-line")) at.blur(); // the blur saves it
+  const write = planWrites.get(t.id);
+  return write ? write : t;
+};
 
 /** A skill's tries, read again when the library changes, and every change to one: written, read back, and on
  *  the history with its way back (⌘Z). */
@@ -272,19 +283,25 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
     plan: async (t: Try, p: { plan?: string; when?: string; obstacle?: string }, rehearsal = false) => {
       // Every write checks the lines it replaces, including the actual
       // predecessor of a queued edit.
+      let landed = t;
       const write = async (patch: typeof p, inverse: typeof p) => {
         const saved = await ore<SavedTry>("try", t.id, ...flags(patch), opt("if-fields", JSON.stringify({ ...inverse, status: t.status }))).catch(e => {
           const message = errorText(e);
           throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
         });
+        landed = { ...saved, active: t.active, activeSkill: t.activeSkill };
         for (const update of planSaved) update(saved);
       };
       const before = { ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) };
       const key = `plan ${t.id}`;
-      const ok = await save(valueChange({
+      const saving = save(valueChange({
         message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`,
         before, after: p, write,
       }), false);
+      const settled = saving.then((ok) => (ok ? landed : null));
+      planWrites.set(t.id, settled);
+      void settled.finally(() => planWrites.get(t.id) === settled && planWrites.delete(t.id));
+      const ok = await saving;
       if (!ok && rehearsal) await reload(); // so it can show the line that changed beside his
       return ok;
     },
@@ -369,12 +386,9 @@ export const MoleLine = ({ text, thinks, spoke }: { text?: string; thinks: boole
     <p className="try-mole" role="status" aria-label="The mole is thinking"><Mole bare size={24} mood="thinking" /></p>
   ) : null;
 
-/** A press on a form's button leaves that form's field the focus: on the iPhone the keyboard went with it, the page
- *  moved, and the button was no longer under the finger, so the tap saved nothing. A field outside the form (a plan
- *  line) saves as it is left, so it is left. */
-export const keepField = (e: { currentTarget: Element; preventDefault: () => void }) => {
-  if (e.currentTarget.parentElement?.contains(document.activeElement)) e.preventDefault();
-};
+/** A press on a form's button leaves the field he is in the focus: on the iPhone the keyboard went with it, the page
+ *  moved, and the button was no longer under the finger, so the tap saved nothing. */
+export const keepField = (e: { preventDefault: () => void }) => e.preventDefault();
 
 /** The debrief after a use, where Ore asked "Did you try it?" (Review's check-in, Ten minutes): what happened, then what
  *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "Part of how I work"
