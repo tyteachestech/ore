@@ -63,21 +63,54 @@ Ore has no streaks, XP, quotas, badges, leaderboards, random rewards or guilt (D
 - **Everything on screen has a job** in learning (the purpose rule, root `AGENTS.md`).
 - **Mature and subtle.** Playful in a grown-up way; never loud, childish or like a slot machine.
 
-## Judge a design
+## Must-haves: check every design
 
-Answer each in one line, with what on the screen proves it. A "no" on 1 to 4 goes back to the drawing board.
+The 80/20 of each field: the few things a design must get right, drawn from the guidebooks and the research briefs (Tyler, 2026-12-29). Every design is checked against all of them before Tyler sees it, and the PR lists each one as **pass**, **fail** or **n/a**, with what on the screen proves it (a shot, a step, the words). A fail goes back, or the PR says why the rule should bend ("Rules are defaults", root `AGENTS.md`). When two fail, the order above decides which to fix first: learning, then coming back, then effort.
 
-1. Which step of the loop does this serve, and what can the learner do better because of it?
-2. Does the learner do the thinking (recall, explain, decide, try) while the app does the chores?
-3. Is there one obvious next step, and does it lead toward using the skill for real?
-4. Would it still pull them back with a huge backlog, after a missed week, and in week eight, with no fear of loss?
-5. What does the learner feel they gained here, and can they tell without reading a sentence?
-6. Which evidence backs it (a guidebook chapter or research brief), and which part is a guess?
-7. Does it work in ten minutes, on a bad day, with one hand on the iPhone?
-8. What did you remove? Cut whatever fails the purpose rule or adds a second goal to the screen.
-9. Is it built from what the skill needs rather than from the screen that exists? For a new screen, compare far-apart directions before polishing one.
+Before the checks, answer three lines: which step of the loop this serves and what the learner can do better because of it; which evidence backs it (guidebook chapter or brief) and which part is a guess; what you removed. For a new screen, compare far-apart directions before polishing one, built from what the skill needs rather than from the screen that exists.
 
-For a proposal, also finish the sentence in [How to choose future work](north-star.md#how-to-choose-future-work).
+### Learning (the [design reference](../guidebooks/learning-science/Learning-Science_Design_Reference.md))
+1. **Recall before the answer.** The learner answers from memory, with the answer and the source out of sight, and only then sees it.
+2. **Produce, don't pick.** They write, explain, draw or apply; no multiple choice, no "rate your understanding" as practice.
+3. **Feedback with the why.** Every attempt gets the right answer and why; a hint comes before giving up.
+4. **Spaced is the easy path.** What comes up is what is due; cramming takes deliberate steps.
+5. **Own words and own examples.** Their thinking counts for more than copied text, and the note grows from recall and use.
+6. **Explain and connect.** "Why" and "how", links between ideas, a diagram where the material is relational.
+7. **Few things in focus.** One goal per skill, one try at a time, parking a skill is easy.
+
+### Real use (work and life)
+1. **It leads to doing.** There is a path from this screen to a try or a use, one step away.
+2. **A try is a plan.** "When…, I'll…", small enough for this week.
+3. **Reflection is short and points forward.** One or two answers ending in "Next time I'll…", which becomes the next try; "Not yet" is fine.
+4. **New cases, their cases.** Practice sets the idea in their own work and life, a different case each time.
+5. **Use is what a gem means.** A real use is the big moment; it is never guessed or counted for them.
+
+### Coming back (motivation, reward and game design: [Gamification](../guidebooks/gamification/Gamification.md))
+1. **Comes back for the right reason.** It would still pull them back with a huge backlog, after a missed week and in week eight, with no fear of loss.
+2. **Rewards say what they gained** today: a memory kept, a hard one won back, a try made. Never backlog size, time spent or accuracy alone.
+3. **They can tell without reading.** Progress is felt through a picture, motion or sound, and readable by someone seeing it for the first time.
+4. **Winnable in ten minutes.** Starts in one step, ends well, counts when cut short, works on a bad day; a missed day costs nothing.
+5. **Sized moments.** Everyday feedback is quiet; rare milestones get the hero moment.
+6. **Each game element names its need** (competence, autonomy or relatedness). No streaks, XP, quotas, badges, leaderboards, random rewards or guilt (D23, D62).
+7. **Curiosity pulls forward.** An open question, a try waiting, a next reading with a reason.
+
+### Effort (UX: [UX and UI Design](../guidebooks/ux-ui-design/UX%20and%20UI%20Design.md), `apps/desktop/AGENTS.md`)
+1. **One obvious next step** in one glance.
+2. **The learner thinks, the app does the chores** (filing, formatting, scheduling, drafting).
+3. **Every element has a job** in learning (the purpose rule); nothing adds a second goal to the screen.
+4. **Instant and safe.** Every press answers at once, and every change can be undone.
+5. **Works like the device.** Mac keys, menus and drag; iPhone touch, 44 pt targets and one hand. The same action does the same job on both.
+6. **Plain words.** Ore's names, short lines at rest, the detail on hover or click.
+
+### Look (UI: `DESIGN.md`, [brand](brand.md))
+1. **Their content leads.** It is louder than every label; one focal point.
+2. **Show before tell.** An icon, glyph or picture over a sentence.
+3. **One system.** Type, spacing, corners and colour from the tokens; colour always has a job and passes contrast.
+4. **Calm productivity look, Ore's own.** Linear, Raycast and T3 Code calm, with the dots and the mining; no AI tells (thin outlines, needless cards, all-caps eyebrows, decorative gradients).
+5. **Every state designed:** empty, one, many, a long title, loading, failure, dark, largest text.
+6. **Motion with a job,** following Glide, and reduced motion respected.
+
+For a proposal, also finish the sentence in [How to choose future work](north-star.md#how-to-choose-future-work). What only real use can settle (does it stick, do tries happen, does it change their work) is checked in their logs, never by an AI judge.
 
 ## Where the detail lives
 

@@ -3,7 +3,7 @@
 Ore is a Mac-first, AI-first, local-files personal learning app. The loop: capture anything → read → highlight → AI-drafted exercises → FSRS review → skill stats. Owner: Tyler, the one user.
 
 ## Read first
-- [What Ore optimizes for](docs/design/what-ore-optimizes-for.md): the requirements for anything the learner sees, does or is rewarded for (learning science, motivation, practice and reflection, feel), the guidebook behind each, and the questions that judge a design. Read it before designing, mocking, pitching or reviewing a screen, an exercise, a reward or an AI prompt, and give it to every design agent you brief. [North Star](docs/design/north-star.md): the goal behind it, for weighing what to build next.
+- [What Ore optimizes for](docs/design/what-ore-optimizes-for.md): the requirements for anything the learner sees, does or is rewarded for (learning science, motivation, practice and reflection, feel), the guidebook behind each, and the must-haves every design is checked against. Read it before designing, mocking, pitching or reviewing a screen, an exercise, a reward or an AI prompt, and give it to every design agent you brief. [North Star](docs/design/north-star.md): the goal behind it, for weighing what to build next.
 - `docs/DECISIONS.md`: settled decisions by D-number; grep the ones your change touches. `docs/SPEC.md`: data model, CLI, scheduling, AI adapter.
 - `docs/design/daily-session.md`: the daily 10 min to 1 hour habit over a backlog that never empties. Check queue rules, Home and rewards against it.
 - `docs/WORKFLOW.md`: merging, promotion, rollback, parallel threads, the Mac.
