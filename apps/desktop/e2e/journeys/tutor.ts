@@ -574,18 +574,22 @@ journey("tutor draft: a half-written message and its @ mention survive closing a
   await page.keyboard.press("Meta+j");
   const tutor = page.getByRole("complementary", { name: "Tutor" });
   const field = page.getByRole("textbox", { name: "Message the tutor" });
-  await field.pressSequentially("What does @agen");
-  await page.getByRole("listbox", { name: "Point the tutor at" }).getByRole("option", { name: new RegExp(AGENTS) }).waitFor();
+  await field.pressSequentially("What does @ag");
+  const list = page.getByRole("listbox", { name: "Point the tutor at" });
+  await list.getByRole("option", { name: new RegExp(AGENTS) }).waitFor();
   // Hold the slide open: an @ result above the moving field stays clickable in either direction.
   const slow = await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
-  for (const name of ["Dock to the side", "Float over the page"]) {
+  for (const [name, letter] of [["Dock to the side", "e"], ["Float over the page", "n"]] as const) {
     await tutor.getByRole("button", { name }).click();
-    const visible = await page.getByRole("listbox", { name: "Point the tutor at" }).evaluate(list => {
+    const visible = await list.evaluate(list => {
       const r = list.getBoundingClientRect();
       return !!list.closest("[data-fitting]") && list.contains(document.elementFromPoint(r.left + 24, r.top + 16));
     });
     if (!visible) throw new Error("the moving pane cut off the mention list (F-new-moving-mention)");
-    await page.keyboard.press("Shift"); // settle without changing the draft
+    await page.keyboard.press("Escape");
+    await until("one Escape dismisses @ after moving the tutor (F-new-fit-escape)", async () => (await list.count()) === 0);
+    await page.keyboard.type(letter);
+    await list.getByRole("option", { name: new RegExp(AGENTS) }).waitFor();
   }
   await slow.evaluate(el => el.parentNode?.removeChild(el));
   await page.keyboard.press("Enter");

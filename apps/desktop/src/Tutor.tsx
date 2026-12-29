@@ -1186,7 +1186,12 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 setInput(e.target.value);
                 track(e.target.value, e.target.selectionStart);
               }}
-              onSelect={(e) => at && track(e.currentTarget.value, e.currentTarget.selectionStart)}
+              onSelect={(e) => {
+                // After docking refocuses the field, the next key reports the old caret again.
+                // Only a move should retrace the @word, or Esc reopens the list it just closed.
+                const { value, selectionStart } = e.currentTarget;
+                if (at && selectionStart !== at.start + 1 + at.query.length) track(value, selectionStart);
+              }}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
                 if (at) {
