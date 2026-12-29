@@ -620,16 +620,15 @@ journey("review: the screen reader's summary counts the key points as he has mar
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-// F2084. A cut gem last seen 38 days ago.
-async function cutGem(page: Page, good: number, easy: number) {
+// F2084. An exercise he once held four weeks, last seen 38 days ago.
+async function heldMemory(page: Page) {
   await withReviewExercise(page, ({ history }) => {
-    history.reviews = [{ ts: new Date(Date.now() - 38 * 86_400_000).toISOString(), rating: 3 }];
-    history.gem = { kind: "cut", after: { 1: { kind: "dull", days: 0 }, 2: { kind: "cut", days: 2 }, 3: { kind: "cut", days: good }, 4: { kind: "cut", days: easy } } };
+    history.reviews = [80, 66, 38].map((ago) => ({ ts: new Date(Date.now() - ago * 86_400_000).toISOString(), rating: 3 }));
   });
 }
 
-journey("review: Good over a miss takes a second press, and a cut gem he misses comes loose with the mole's line; ⌘Z takes both back (D237)", async (page) => {
-  await cutGem(page, 9, 14);
+journey("review: Good over a miss takes a second press, and a miss names the gap he once held; ⌘Z takes both back (D237, D-new-memory-line)", async (page) => {
+  await heldMemory(page);
   await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 1, gaps: [], feedback: "", covered: [false, false] } }));
   await startReview(page, /Teaching/);
   const q = page.locator(".review-q");
@@ -637,7 +636,7 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
   await page.getByRole("radio", { name: "Sure", exact: true }).click();
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await page.locator(".review-rate .rate-1.suggested").waitFor();
-  await page.locator('.review-gem .gem[data-kind="cut"]').waitFor();
+  await page.getByRole("img", { name: "3 reviews. Longest held: 4 weeks" }).waitFor();
   const was = await q.innerText();
   await page.waitForTimeout(400); // a rating key right after the answer shows is ignored
   // Good, two steps over the marks: it waits, says why, and nothing is recorded.
@@ -665,16 +664,11 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
   await guard.waitFor({ state: "detached" });
   while (await missed.count()) await missed.first().click();
   await page.locator(".review-rate .rate-1.suggested").waitFor();
-  // Again, what the marks say, goes in at one press: the gem comes loose and the line is true to his Sure.
+  // Again, what the marks say, goes in at one press: it says what he held, never that it is lost.
   await page.keyboard.press("1");
-  const moment = page.locator('.review-moment[data-tone="miss"]');
+  const moment = page.locator('.review-moment[data-kind="miss"]');
   await moment.waitFor();
-  await moment.locator('.gem[data-kind="dull"]').waitFor();
-  if (!(await moment.innerText()).includes("Came loose")) throw new Error(`the moment says: ${await moment.innerText()}`);
-  if ((await moment.innerText()).includes("days")) throw new Error("a miss showed days added");
-  const mole = moment.locator(".mole");
-  if ((await mole.getAttribute("width")) !== "48") throw new Error("a rating's mole is not 48px");
-  if ((await mole.getAttribute("data-mood")) !== "nod") throw new Error("a missed cut gem did not get the gentle nod (D278)");
+  if ((await moment.innerText()).trim() !== "Held 4 weeks before") throw new Error(`the moment says: ${await moment.innerText()}`);
   // ⌘Z: the rating and its moment are both taken back.
   await page.keyboard.press("Meta+z");
   await moment.waitFor({ state: "detached" });
@@ -685,7 +679,7 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
 });
 
 journey("what a rating won shows as a chip in the head bar (F140)", async (page) => {
-  await cutGem(page, 61, 80);
+  await heldMemory(page);
   try {
     await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 3, gaps: [], feedback: "", covered: [true, true] } }));
     await startReview(page, /Teaching/);
@@ -697,8 +691,7 @@ journey("what a rating won shows as a chip in the head bar (F140)", async (page)
     await page.keyboard.press("3");
     const moment = page.locator(".review-moment");
     await moment.waitFor();
-    // Its words with the spaces out: the number and "days" are two boxes with a gap, which WebKit's innerText runs together.
-    if ((await moment.innerText()).replace(/\s+/g, "") !== "+61daysLongestgapyet·38days") throw new Error(`the chip says: ${await moment.innerText()}`);
+    if ((await moment.innerText()).trim() !== "Longest gap yet · 5 weeks") throw new Error(`the chip says: ${await moment.innerText()}`);
     // The chip sits in the head bar: over no part of the exercise, on one line.
     const m = await moment.evaluate((el) => {
       const r = el.getBoundingClientRect();

@@ -8,7 +8,6 @@ import { reviewChecks, suggestedRating } from "./review-checks";
 import { ANSWER_RETENTION_MS, askedOf, reviewDrafts } from "./review-drafts";
 import { Ask, type useAskChats } from "./Ask";
 import { EndScreen, SURE } from "./EndScreen";
-import { Gem } from "./Gem";
 import { Mole } from "./Mole";
 import { TutorBubble } from "./Tutor";
 import { sfx } from "./sfx";
@@ -21,7 +20,7 @@ import { keydownFor } from "./menubar";
 import { ownsUndo } from "./history";
 import { change } from "./change";
 import { nothingDue, ReviewSession, variantOpt, type KeepGoing } from "./review-session";
-import { cardQuotes, ore, opt, PHONE, rereadLocal, type Annotation, type CardFull, type CardGem, type Grade, type Skill } from "./ore";
+import { cardQuotes, ore, opt, PHONE, rereadLocal, type Annotation, type CardFull, type Grade, type Skill } from "./ore";
 import { tick } from "./phone/haptics";
 import { ReviewCheckIn } from "./ReviewCheckIn";
 import { MoleSays } from "./MoleSays";
@@ -30,10 +29,11 @@ import { SkillChip } from "./Skills";
 import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { useLate, Working } from "./Working";
 import { LAND_MS, RATINGS, RateLine } from "./DayLine";
-import { Timeline } from "./Timeline";
+import { MemoryLine, Timeline } from "./Timeline";
 import { ExerciseText, Formulas } from "./ExerciseText";
 import { spoken } from "./math-md";
-import { daysSince, MOMENT_MOOD, momentFor, type Moment } from "./moment";
+import { stepsOf } from "./memory";
+import { daysSince, momentFor, type Moment } from "./moment";
 import { Trap } from "./Trap";
 import { stampBefore } from "./transcript";
 import { codeIn, passagesIn } from "./text";
@@ -44,14 +44,6 @@ import { cue, cueLevels, cueSource } from "./cue";
 const KEY_POINTS_CHANGED = "The key points changed.";
 /** How long after the first press of a guarded rating the second one starts to count: past a double click. */
 const GUARD_MS = 500;
-/** The exercise's gem in words, for its hover. */
-const GEM_SAYS: Record<CardGem["kind"], string> = {
-  empty: "Not reviewed yet",
-  rough: "Growing: not near cut yet",
-  ready: "Nearly cut: cut if you recall it now",
-  cut: "Cut: you'd still recall this three weeks from now",
-  dull: "Missed since it was cut: recall it to win it back",
-};
 /** The mole's short session after days away (D365). */
 const TWO_MINUTES_MS = 120_000;
 type Phase = "answer" | "checked" | "edit";
@@ -167,11 +159,11 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** A rating two steps over what the marks say waits for a second press (D237); this is the one waiting. */
   const [guard, setGuard] = useState<number | undefined>();
   const guardAt = useRef(0);
-  /** The moment after a rating that changed the exercise's gem (D237). It sits over the next card and never holds it back. */
+  /** What the last rating showed (moment.ts). It sits in the head bar over the next card and never holds it back. */
   const [moment, setMoment] = useState<(Moment & { n: number; color?: string }) | null>(null);
   useEffect(() => {
     if (!moment) return;
-    const t = setTimeout(() => setMoment(null), moment.tone === "miss" ? 6000 : 4000);
+    const t = setTimeout(() => setMoment(null), moment.kind === "miss" ? 5000 : 3500);
     return () => clearTimeout(t);
   }, [moment]);
   /** Why the exercise could not load; why the session could not start is the session's. */
@@ -631,7 +623,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const rate = (rating: number, keys = false, click?: React.MouseEvent) => {
     if (!card || phase !== "checked" || s.busy) return;
     // D237: his rating is the one recorded (D21), but Good or Easy over a miss, by his own marks, takes a second
-    // press, so a slip of the finger can't turn a gem that should come loose into a cut one.
+    // press, so a slip of the finger can't lift a memory he has just missed.
     // The second press is a decision, so one that lands within the first's double click doesn't count. With nothing
     // to go by yet (the check still running, or no mark of his own), there is no guard: that rating is his alone.
     if (card.kind !== "card" && suggested !== undefined && rating >= suggested + 2) {
@@ -642,7 +634,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       // Consume the second click of the same press, even when it reached us late.
       if ((click?.detail ?? 0) > 1 || Date.now() - guardAt.current < GUARD_MS) return click?.preventDefault();
     }
-    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: s.longestGap });
+    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { remix: !!card.variant, longest: s.longestGap });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
       card, rating, conf, answer, grade: grade ?? read, late: card.kind === "prompt" && !marks ? checking.current?.then((g) => (checks.fits(g, card.rubric.length) ? g : null)) : null, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
@@ -650,7 +642,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       gap: rating > 1 ? daysSince(card.history, Date.now()) : 0,
       saved: () => {
         tick.rate();
-        // An everyday rating leaves a moment still showing to run its time.
+        // A rating with nothing to say leaves the last one showing to run its time.
         if (after) setMoment({ ...after, n: Date.now(), color });
         drafts.clear(card.id);
         checkedKept.delete(card.id);
@@ -930,11 +922,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
   const left = queue?.length ?? 0;
   const skillOf = (id: string): Skill => skills.find((k) => k.id === id) ?? { id, name: id, priority: "P2" };
-  // D246: the gem he sees before he rates never shows what a Good would win. A Fact exercise, rated by him
-  // alone, shows none; a nearly cut one reads as growing. People just short of a goal overstate (Schweitzer 2004),
-  // and a generous Good here costs the memory the gem stands for.
-  const gemNow = card?.kind === "card" ? undefined : card?.history?.gem?.kind;
-  const gemShown = gemNow === "ready" ? "rough" : gemNow;
   const sureMiss = phase === "checked" && conf === 3 && suggested !== undefined && suggested <= 2;
   // The four ratings and the warning an unexpected one gets (D237). They are the bottom bar once the answer is
   // shown, on the Mac and the iPhone (D364, F887): nothing that loads above them, the passage first, can move them.
@@ -1016,17 +1003,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       <div className="review-head" data-tauri-drag-region>
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
-          <div className="review-moment" key={moment.n} data-tone={moment.tone} data-color={moment.color} data-days={moment.days > 0 || undefined} role="status">
-            {!quick && <span className="moment-mole"><Mole bare size={48} mood={MOMENT_MOOD[moment.kind]} /></span>}
-            <span className="moment-gem" aria-hidden="true">
-              <Gem kind={moment.from.kind} size={24} seam={moment.from.seam} polished={moment.from.polished} />
-              <Gem kind={moment.to.kind} size={24} seam={moment.to.seam} polished={moment.to.polished} />
-            </span>
-            {moment.days > 0 && (
-              <b className="moment-days">
-                +{moment.days} {moment.days === 1 ? "day" : "days"}
-              </b>
-            )}
+          <div className="review-moment" key={moment.n} data-kind={moment.kind} data-color={moment.color} role="status">
+            <MemoryLine steps={stepsOf(moment.reviews).slice(-4)} high={28} past={moment.past} fresh />
             <span className="moment-why">{moment.line}</span>
           </div>
         )}
@@ -1324,12 +1302,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 {/* How it has gone so far (D149); one never reviewed has nothing to show. */}
                 {card.history && card.history.reviews.length > 0 && (
                   <div className="review-memory" data-color={skillOf(entry.skills[0] ?? "").color}>
-                    {/* D237: the exercise's own gem, as it is before this rating. */}
-                    {gemShown && (
-                      <Hint text={GEM_SAYS[gemShown]} side="top">
-                        <span className="review-gem" tabIndex={0} aria-label={GEM_SAYS[gemShown]}><Gem kind={gemShown} size={18} seam={card.history.gem.seam} polished={card.history.gem.polished} /></span>
-                      </Hint>
-                    )}
                     <Timeline history={card.history} />
                   </div>
                 )}
