@@ -3,13 +3,13 @@
 import { checkMaster, execute, masterFrom, type Run } from "./master-checks";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { withLock } from "../../../packages/core/src/lock";
 import { testSyncEnv } from "./mock/sync-env";
 
 export type { Run } from "./master-checks";
-type Machine = { repo: string; applications: string; state: string; run: Run };
+type Machine = { repo: string; applications: string; state: string; work: string; run: Run };
 
 const git = (repo: string, run: Run, ...args: string[]) => run(["git", ...args], { cwd: repo });
 
@@ -155,12 +155,17 @@ export async function promote(args: string[], machine: Machine) {
     throw new Error("Use bun run app:promote <full master SHA> [--check] or bun run app:rollback <full promoted SHA>.");
   // The load check keeps the timing honest. Going back times nothing and must work when the Mac is at its worst.
   if (action === "promote") machine.run(["bun", "apps/desktop/scripts/mac-load.ts", "check", "--alone"], { cwd: machine.repo, live: true });
-  const { state } = machine;
+  const { state, work } = machine;
   mkdirSync(state, { recursive: true, mode: 0o700 });
   if (realpathSync(state) !== state || lstatSync(state).uid !== process.getuid?.() || (lstatSync(state).mode & 0o077))
     throw new Error(`Expected a private release folder at ${state}.`);
   await withLock(join(state, "promotion.lock"), () => {
-    const scratch = realpathSync(mkdtempSync(join(tmpdir(), "ore-promote-")));
+    // Its own folder, not the Mac's temporary one. Each start of ore-cli reads the folders above the one it starts in,
+    // so 69,000 entries left there by other programs failed the speed check of a build that was no slower (F-new-promote-folder).
+    // A killed run leaves its build, which may still be going: clear it, and never build at the same path.
+    rmSync(work, { recursive: true, force: true });
+    mkdirSync(work, { recursive: true, mode: 0o700 });
+    const scratch = realpathSync(mkdtempSync(join(work, "run-")));
     try {
       // Compiled before the long build: a merge pulled into this checkout meanwhile must not change what runs.
       machine.run(["swiftc", join(import.meta.dir, "swap.swift"), "-o", join(scratch, "swap")]);
@@ -182,7 +187,8 @@ if (import.meta.main) {
   try {
     await promote(args, {
       repo: join(import.meta.dir, "../../.."), applications: "/Applications",
-      state: join(homedir(), "Library/Application Support/Ore/releases"), run: execute,
+      state: join(homedir(), "Library/Application Support/Ore/releases"),
+      work: join(homedir(), "Library/Caches/ore/promote"), run: execute,
     });
     const [action, sha, flag] = args;
     if (action === "rollback") console.log(`Restored the Ore build before ${sha}.`);
