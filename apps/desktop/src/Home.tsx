@@ -354,7 +354,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
     ...(path.ask && (today || error) ? [{ kind: "ask" as const, done: path.ask.done }] : []),
     ...(path.plan && (today || error) ? [{ kind: "plan" as const, done: path.plan.done }] : []),
   ];
-  const on = steps.find((s) => !s.done)?.kind;
+  // While the day's numbers can't be read, Try again is the one thing to press.
+  const on = today ? steps.find((s) => !s.done)?.kind : undefined;
   /** One step's frame. How full the way on from it is: whole once it is done, and the review's by its minutes. */
   const frame = (kind: (typeof steps)[number]["kind"]) => {
     const done = !!steps.find((s) => s.kind === kind)?.done;

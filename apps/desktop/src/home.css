@@ -66,7 +66,9 @@
 .phone .home-sub { font-size: calc(15px * var(--type, 1)); line-height: 1.35; }
 .phone .home-sub { display: flex; flex-wrap: wrap; column-gap: 14px; }
 .phone .home-time { padding: 0; font-size: inherit; line-height: inherit; white-space: normal; }
-.phone .home-acts { gap: 10px 8px; margin-top: 18px; }
+.phone .home-title > span { -webkit-line-clamp: 4; }
+.phone .home-sub > span:first-child { -webkit-line-clamp: 2; }
+.phone .home-acts { justify-self: stretch; gap: 10px 8px; margin-top: 18px; }
 .phone .home-acts > .home-go { flex: 1 0 100%; justify-content: center; }
 .phone .home-step .home-acts .home-quiet { height: auto; min-height: 44px; padding: 0 12px; font-size: calc(15px * var(--type, 1)); }
 .phone .home-step:is(.home-read, .home-thing):active > .home-node { background: var(--bg-active); }
