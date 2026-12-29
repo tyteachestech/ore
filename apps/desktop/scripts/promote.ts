@@ -161,7 +161,7 @@ export async function promote(args: string[], machine: Machine) {
     throw new Error(`Expected a private release folder at ${state}.`);
   await withLock(join(state, "promotion.lock"), () => {
     // Its own folder, not the Mac's temporary one. Each start of ore-cli reads the folders above the one it starts in,
-    // so 69,000 entries left there by other programs failed the speed check of a build that was no slower (F3251).
+    // so 69,000 entries left there by other programs failed the speed check of a build that was no slower (F-new-promote-folder).
     // A killed run leaves its build, which may still be going: clear it, and never build at the same path.
     rmSync(work, { recursive: true, force: true });
     mkdirSync(work, { recursive: true, mode: 0o700 });
