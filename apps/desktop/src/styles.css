@@ -2732,6 +2732,20 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .review-keys kbd { margin-right: 4px; }
 .review-end { position: relative; display: flex; flex-direction: column; align-items: stretch; text-align: left; margin: 7vh auto 0; width: 100%; max-width: 480px; animation: card-in var(--t-4) ease-out both; }
 /* The end of a session (D467, "Look ahead"): the day's ring and minutes, one line, and the days ahead. */
+/* Only on the session that closed the ring: one echo of its stroke as the ends meet.
+   The level settles with the last cut. Neither changes the room the result takes. */
+@media (prefers-reduced-motion: no-preference) {
+  .end-day[data-closed] .ring { animation: ring-close var(--t-moment) var(--ease-out) var(--t-4); }
+  .end-day[data-closed] .ring::after {
+    content: ""; position: absolute; inset: 1px; border-radius: 50%; pointer-events: none;
+    box-shadow: inset 0 0 0 3px var(--c-green); opacity: 0;
+    animation: ring-echo var(--t-moment) var(--ease-out) var(--t-moment);
+  }
+  .end-won-level[data-landed] { animation: level-land var(--t-moment) var(--ease-out); }
+}
+@keyframes ring-close { 28% { scale: 0.97; } 50% { scale: 1.055; } }
+@keyframes ring-echo { from { scale: 1; opacity: 0.36; } to { scale: 1.36; opacity: 0; } }
+@keyframes level-land { 30% { scale: 1.08; } }
 .end-day { display: flex; align-items: center; gap: 16px; }
 .review-end h2 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .end-recall { margin: 14px 0 0; color: var(--muted); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
@@ -4000,10 +4014,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .tutor-bubble {
   position: fixed; right: 16px; bottom: 16px; z-index: 6; /* under the highlight popup (10) and floating panels */
   width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--bg-raised); box-shadow: var(--float); transition: transform var(--t-2) ease-out;
+  background: var(--bg-raised); box-shadow: var(--float);
 }
-.tutor-bubble:hover { background: var(--bg-hover); }
-.tutor-bubble:active { transform: scale(0.96); }
+@media (hover: hover) and (pointer: fine) {
+  .tutor-bubble:hover { background: var(--bg-float); }
+}
 .tutor-bubble:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* The ambience radio (D254): the mole's twin at the bottom left; it opens five pads under the line that says
    what plays. */
@@ -4048,7 +4063,6 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .mole { color: var(--text); }
 .tutor-bubble .mole { pointer-events: none; } /* The button alone owns the hit area, even mid-peek. */
 .mole-lamp { fill: light-dark(#ffb224, #b45f00); }
-@media (prefers-reduced-motion: reduce) { .tutor-bubble { transition: none; } }
 /* The mole says a reply that landed while the tutor was closed (D159, after Cult UI's speech bubble): its first
    lines in a raised bubble left of the mole, the tail a stair of 3px steps pointing at it. It grows out of the mole once. */
 .mole-says {
@@ -4834,20 +4848,63 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 /* What a caret opens comes down from under its heading. */
 :is(.preq-body, .front-body) { transition: opacity var(--t-3) var(--ease-out), transform var(--t-3) var(--ease-out); }
 @starting-style { :root:not([data-keys]) :is(.preq-body, .front-body) { opacity: 0; transform: translateY(-6px); } }
-/* One press for every button that stands alone: it gives a little under the pointer. A full-width row only lights. */
-:is(.pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle, .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start) { transition: scale var(--t-2) var(--ease-out); }
-:is(.pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle, .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start):active:not(:disabled) { scale: 0.96; }
+/* Feedback stays under the pointer. A row lights without moving its text or its hit area.
+   The short return also lets the last row go before the next one lights on a fast sweep. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root:not(.phone, [data-keys]) :where(
+    .side-item, .side-search, .side-tool, .row, .home-read, .home-skill, .home-try button,
+    .desk-cell, .desk-source, .desk-hang, .desk-row, .desk-asked, .desk-may button,
+    .preq-head, .front-head, .side-tabs button, .head-tab-btn, .filter-tag-open, .filter-tag-x,
+    .pick-row, .menu-item, [cmdk-item], .settings-result, .cite, .tutor-sources, .library-sources button, .tutor-title
+  ) { transition: background-color var(--t-1) var(--ease-out), color var(--t-1) var(--ease-out); }
+  :root:not(.phone, [data-keys]) :is(.side-head-tools, .side-more, .chips-add) {
+    transition: opacity var(--t-1) var(--ease-out), background-color var(--t-1) var(--ease-out);
+  }
+  :root:not(.phone, [data-keys]) :is(.home-read, .row, .desk-pic) img.thumb {
+    transition: filter var(--t-2) var(--ease-out);
+  }
+  .tutor .ask-text :is(.cite, .tutor-sources):hover {
+    color: var(--text); background: color-mix(in srgb, var(--text) 15%, var(--bg-active));
+  }
+  /* The arrow hints at the direction, the button stays put. */
+  .nav-arrows button svg { transition: translate var(--t-2) var(--ease-out); }
+  .nav-arrows button:enabled:hover svg { translate: 1.5px 0; }
+  .nav-arrows button:enabled:first-child:hover svg { translate: -1.5px 0; }
+}
+/* One press for every button that stands alone. The same rule owns the downstroke and release,
+   including on touch. The separate scale property leaves positioning transforms alone. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-keys]) :is(
+    .pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle,
+    .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start, .home-short, .home-gear,
+    .quiz-sure button, .quiz-ghost, .quiz-close, .moment-done, .tutor-bubble, .tutor-quiz, .ask-send, .ask-use,
+    .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle,
+    .diagram-failed button, .phone-icon, .phone-head-tool, .phone-tabs button
+  ) {
+    transition: scale var(--t-2) var(--ease-out), color var(--t-1) var(--ease-out),
+      background-color var(--t-1) var(--ease-out), opacity var(--t-1) var(--ease-out);
+    &:active:not(:disabled, [aria-disabled="true"]) { scale: 0.96; transition-duration: var(--t-1); }
+  }
+}
+/* A narrow resize edge stays a full-height target. Its ink widens on grab, never the layout. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(.side-divider, .mynotes .divider, .tutor .divider)::after {
+    transition: background-color var(--t-1) var(--ease-out), scale var(--t-2) var(--ease-out);
+  }
+  :is(.side-divider.dragging, .mynotes.dragging .divider, .tutor.dragging .divider)::after { scale: 3 1; }
+}
 /* A side pane opening or closing (morph.ts): the panes slide over the page's card, which a plain sheet draws meanwhile. */
+.tutor-surface { position: fixed; z-index: -1; pointer-events: none; }
 .morph-sheet { position: fixed; z-index: 0; pointer-events: none; }
-:root[data-morph] .app > .main { overflow: visible; }
+:root[data-morph] .app > .main[data-morph] { overflow: visible; }
 :root[data-morph] [data-morph] { background: none !important; box-shadow: none !important; }
 :root[data-morph] :is(.app > .sidebar:not(.peek), .app > .tutor:not(.float), .mynotes) { z-index: 2; }
 :root[data-morph] :is(.app > .sidebar:not(.peek, [data-leaving="float"]), .app > .tutor:not(.float)) { background: var(--bg-side); }
+:root[data-morph] .app > .tutor[data-fitting] { z-index: 12; background: transparent; box-shadow: none; }
 :root[data-morph] .app > .sidebar:not(.peek, [data-leaving]) { position: relative; }
 :root[data-morph] .app > .sidebar[data-leaving] { display: block; }
 :root[data-morph] .app [data-leaving] { position: fixed; z-index: 2; margin: 0; pointer-events: none; }
 :root[data-morph] .app > .sidebar[data-leaving="float"] { z-index: 8; }
 @media (prefers-reduced-motion: reduce) {
   .overlay, .overlay .panel, .review, .main > *, .preq-body, .front-body { transition: none !important; }
-  :is(.pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle, .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start) { scale: none !important; }
 }

@@ -19,6 +19,43 @@ function pictureOf(pane: HTMLElement) {
   return { el, scroll: () => [el, ...el.querySelectorAll("*")].forEach((x, i) => tops[i] && (x.scrollTop = tops[i]!)) };
 }
 
+/** Docking changes the height as well as the width. Move the empty surface between the two
+ * rectangles, the tools with its top corners and the conversation with the typing field. No
+ * scaling of type, second input, or reflow of the chat on every frame. */
+function fitTutor(el: HTMLElement, before: DOMRect, timing: KeyframeAnimationOptions, moves: Animation[]) {
+  const after = el.getBoundingClientRect();
+  const surface = document.createElement("div");
+  surface.className = "tutor-surface";
+  surface.setAttribute("aria-hidden", "true");
+  el.dataset.fitting = "";
+  el.prepend(surface);
+  const bounds = (r: DOMRect, floating: boolean) => ({
+    left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px",
+    borderRadius: floating ? "12px" : "0px",
+    backgroundColor: floating ? "var(--bg-raised)" : "var(--bg-side)",
+    boxShadow: floating ? "var(--float)" : "none",
+  });
+  const floating = el.matches(".float");
+  moves.push(surface.animate([bounds(before, !floating), bounds(after, floating)], timing));
+  const left = before.left - after.left, right = before.right - after.right;
+  const top = before.top - after.top, bottom = before.bottom - after.bottom;
+  for (const part of el.querySelectorAll(".tutor-title, .tutor-head, .tutor-turns, .tutor-foot")) {
+    const header = part.matches(".tutor-title, .tutor-head");
+    const x = part.matches(".tutor-title") ? left : header ? right : (left + right) / 2;
+    const from: Keyframe = { translate: x + "px " + (header ? top : bottom) + "px" };
+    const to: Keyframe = { translate: "0px 0px" };
+    // The @ picker extends above the field, and must still take a click during the move.
+    if (!header && !part.querySelector(".tutor-mention")) {
+      const crop = Math.max(0, (after.width - before.width) / 2);
+      const above = part.matches(".tutor-turns") ? Math.max(0, after.height - before.height) : 0;
+      from.clipPath = `inset(${above}px ${crop}px 0)`;
+      to.clipPath = "inset(0px 0px 0px)";
+    }
+    moves.push(part.animate([from, to], timing));
+  }
+  return () => { surface.remove(); delete el.dataset.fitting; };
+}
+
 /** Whether a slide is under way. */
 export const morphing = () => document.documentElement.hasAttribute("data-morph");
 /** Ends a slide still under way, so what opens next starts from where things stand. */
@@ -32,10 +69,11 @@ export const settleMorph = () => settle?.();
 export function morph(change: () => void) {
   settle?.();
   const root = document.documentElement;
-  if (root.hasAttribute("data-keys") || root.classList.contains("phone") || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  if (root.hasAttribute("data-keys") || root.classList.contains("phone") || motion.matches) return change();
   const page = card();
   const was = page?.getBoundingClientRect();
-  const open = new Map([...document.querySelectorAll<HTMLElement>(PANES)].map((el) => [el, { box: el.getBoundingClientRect(), home: el.parentElement!, top: el.scrollTop, picture: el.matches(".sidebar") ? null : pictureOf(el) }]));
+  const open = new Map([...document.querySelectorAll<HTMLElement>(PANES)].map((el) => [el, { box: el.getBoundingClientRect(), floating: el.matches(".float"), home: el.parentElement!, top: el.scrollTop, picture: el.matches(".sidebar") ? null : pictureOf(el) }]));
   /** Floated out by the pointer, the sidebar is already in view where it docks, and let go it sinks back the way it came. */
   const floated = !!document.querySelector(".app > .sidebar.peek");
   flushSync(change);
@@ -51,7 +89,10 @@ export function morph(change: () => void) {
   const rest: Keyframe = { opacity: 1, transform: "none" };
 
   for (const el of now) if (!open.has(el)) moves.push(el.animate([away(el, el.getBoundingClientRect()), rest], timing));
-  for (const [el, { box, home, top, picture }] of open) {
+  for (const [el, { box, home, top, picture, floating }] of open) {
+    if (now.has(el) && el.matches(".tutor") && floating !== el.matches(".float")) {
+      undo.push(fitTutor(el, box, timing, moves));
+    }
     if (now.has(el) || (!picture && !el.isConnected)) continue;
     const leaving = picture?.el ?? el;
     if (picture) home.append(leaving);
@@ -86,16 +127,23 @@ export function morph(change: () => void) {
     for (const el of parts(page)) moves.push(el.animate([{ translate: `${by}px 0` }, { translate: "0 0" }], timing));
     undo.push(() => (sheet.remove(), delete page.dataset.morph));
   }
+  const resize = (event: PointerEvent) => {
+    if (event.target instanceof Element && event.target.closest(".divider")) done();
+  };
   const done = () => {
     if (settle !== done) return;
     settle = null;
     removeEventListener("keydown", done, true);
+    removeEventListener("pointerdown", resize, true);
+    motion.removeEventListener("change", done);
     delete root.dataset.morph;
     for (const m of moves) m.cancel();
     for (const f of undo) f();
   };
   settle = done;
   addEventListener("keydown", done, true);
+  addEventListener("pointerdown", resize, true);
+  motion.addEventListener("change", done);
   // Laying the page out at its new width can take longer than the whole slide: it starts from the first frame he sees.
   for (const m of moves) m.pause();
   requestAnimationFrame(() => requestAnimationFrame(() => settle === done && moves.forEach((m) => m.play())));

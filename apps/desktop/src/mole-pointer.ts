@@ -12,8 +12,11 @@ export function followPointer(
   let frame: number | undefined, x = 0, y = 0, watching = false, timer = 0;
   let gesture: "tip" | "chuckle" | null = null;
   let side = 0, crossings = 0, lastCross = 0;
+  let greeting: ReturnType<typeof setTimeout> | undefined;
+  const leave = () => clearTimeout(greeting);
   let last: Mood | null = null, until = 0;
   const clear = () => {
+    leave();
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
     clearTimeout(timer);
@@ -66,13 +69,17 @@ export function followPointer(
     if (frame === undefined) frame = requestAnimationFrame(track);
   };
   const enter = (e: PointerEvent) => {
-    if (e.pointerType === "mouse" && !e.buttons && fine.matches) react(hoverMove(last, Math.random()));
+    // His eyes follow at once. Wait for a deliberate visit before giving the whole greeting.
+    if (e.pointerType !== "mouse" || e.buttons || !fine.matches || !ready()) return;
+    leave();
+    greeting = setTimeout(() => react(hoverMove(last, Math.random())), 320);
   };
   // A tap on the illustration is just a flourish. The launcher always opens Tutor immediately.
   const tap = (e: MouseEvent) => {
     const b = svg.getBoundingClientRect();
     react(e.clientY < b.top + b.height / 2 ? "tip" : "chuckle");
   };
+  button?.addEventListener("pointerleave", leave);
   if (button) button.addEventListener("pointerenter", enter);
   else svg.addEventListener("click", tap);
   document.addEventListener("pointermove", move, { passive: true });
@@ -83,6 +90,7 @@ export function followPointer(
   window.addEventListener("blur", clear);
   return () => {
     button?.removeEventListener("pointerenter", enter);
+    button?.removeEventListener("pointerleave", leave);
     svg.removeEventListener("click", tap);
     document.removeEventListener("pointermove", move);
     document.removeEventListener("pointerleave", clear);
