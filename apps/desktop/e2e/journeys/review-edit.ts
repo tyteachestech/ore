@@ -196,7 +196,7 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
   await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600e3));
   await page.reload();
   await page.locator(".side-item").first().waitFor();
-  const home = page.getByRole("button", { name: "Start review" });
+  const home = page.getByRole("button", { name: "Choose skills" });
   const picker = page.getByRole("dialog", { name: "What to review" });
   const waiting = page.getByRole("dialog", { name: "Review", exact: true });
   const { calls } = oreCalls(page);
@@ -225,7 +225,7 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
         if (!(await hint.textContent())?.includes("Esc")) throw new Error("Leave review was missing its Escape shortcut");
         await page.keyboard.press("Escape");
         await page.locator(".review").waitFor({ state: "detached", timeout: 3000 });
-        await until("focus returns to Start review", () => home.evaluate(el => el === document.activeElement));
+        await until("focus returns to Start review", () => page.locator(".home .home-go").evaluate(el => el === document.activeElement));
       } else {
         await waiting.getByRole("button", { name: "Skip check-in" }).click();
         await page.locator(".review-q").waitFor();
@@ -258,7 +258,7 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
     await until("the palette owns the keyboard", () => palette.locator("input").evaluate(el => el === document.activeElement));
     await page.keyboard.type("Go to Feed");
     await page.keyboard.press("Enter");
-    await page.locator(".home-goal").waitFor({ state: "detached" });
+    await page.locator(".home-path").waitFor({ state: "detached" });
     await page.locator(".review").waitFor({ state: "detached", timeout: 3000 });
   });
   await settled(page);
@@ -412,7 +412,7 @@ journey("review: the end asks for the plan he is on from memory, Enter shows the
 // F1858
 journey("review: a first day with no exercises yet says how to get one, not that he is caught up (Codex sweep 4)", async (page) => {
   await page.reload();
-  await page.locator(".home-goal h1").waitFor();
+  await page.locator(".home-path h1").waitFor();
   await page.evaluate(() => {
     const w = window as unknown as { __ORE_EDIT: Record<string, (j: unknown) => unknown> };
     // Preserve the real opening response, including the minimum progress fields Review reads.
@@ -486,7 +486,7 @@ journey("how sure: one Tab stop in Review and the finish quiz, ← → move betw
 
 journey("review that can't start because ore failed offers Try again, focused, which starts it", async (page) => {
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { due: "The `ore` command isn’t answering." }));
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   await page.getByRole("dialog", { name: "What to review" }).waitFor();
   await page.keyboard.press("Enter");
   await page.locator(".review .err").filter({ hasText: "isn’t answering" }).waitFor();
@@ -861,7 +861,7 @@ journey("review: while he answers, the radio never sits on how sure he is, at an
 journey("What to review: a list longer than its box fades its last row, and not once scrolled to the end (F436)", async (page) => {
   // The box is half the window's height: a short window stands in for a long list of skills.
   await page.setViewportSize({ width: 1280, height: 280 });
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const list = page.getByRole("dialog", { name: "What to review" }).locator(".pick-list");
   await list.waitFor();
   if (!(await list.evaluate((e) => e.scrollHeight > e.clientHeight + 1))) throw new Error("the seed's skills fit the box: nothing to fade");
@@ -872,13 +872,8 @@ journey("What to review: a list longer than its box fades its last row, and not 
   await page.keyboard.press("Escape");
 });
 
-journey("Home and What to review: a skill's ring says what he has shown, and neither shows memory gems or the size of the pile", async (page) => {
-  const ring = page.locator(".home-shown").first();
-  await ring.waitFor();
-  const words = await ring.getAttribute("aria-label") ?? "";
-  if (!/^(Explained|Applied) \d+/.test(words) || / 0\b/.test(words)) throw new Error(`the ring says "${words}"`);
-  if (await page.locator(".home .gem").count()) throw new Error("Home still shows memory gems");
-  await page.getByRole("button", { name: "Start review" }).click();
+journey("What to review never shows memory gems or the size of the pile", async (page) => {
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.waitFor();
   const seen = await pick.locator(".pick-row").evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll("span:not(.sr-only)")].filter((e) => !e.children.length).map((e) => e.textContent).join(" ")));
@@ -902,33 +897,8 @@ journey("e2e harness: undoAll right after a rating is pressed still takes it bac
   if (!(await due()).includes(id)) throw new Error("undoAll left the rating in the library");
 });
 
-journey("Home: a day he reviewed but is under the goal has a half-filled dot, not an empty one (D362, F1287)", async (page) => {
-  // On Sunday the seed has reviews today and six days ago, both in this week (F1314).
-  // Exercise that case on any day, even over midnight (F1287). Core tests the dates in today.test.ts.
-  await page.route(/\/ore$/, async (route) => {
-    if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
-    const response = await route.fetch();
-    const today = await response.json();
-    const week = today.week.map(({ date }: { date: string }, i: number) =>
-      i === 0 || i === 6 ? { date, status: "short", active_ms: 30_000 } : { date, status: "open", active_ms: 0 });
-    await route.fulfill({ response, json: { ...today, week } });
-  });
-  try {
-    await page.reload();
-    // Home opens on its last saved numbers, and the ones above replace them a moment later (#918).
-    await until("half-filled dots on Monday and Sunday, and no other day", async () =>
-      (await page.locator(".home-day").evaluateAll((dots) => dots.flatMap((dot, i) => dot.classList.contains("short") ? [i] : []))).join() === "0,6");
-    if (await page.locator(".home-day.met").count()) throw new Error("a day under the goal reads as met");
-  } finally {
-    await page.unroute(/\/ore$/);
-  }
-});
-
-journey("Home: back after days away the mole offers two minutes; one tap starts a review with no questions asked (D365)", async (page) => {
+journey("Home: two minutes starts a review with no questions asked, and days away are never counted (D365)", async (page) => {
   const short = page.getByRole("button", { name: "2 minutes", exact: true });
-  await page.getByRole("button", { name: "Start review" }).waitFor();
-  // The seed was reviewed today: no gap, no offer.
-  if (await short.count()) throw new Error("two minutes is offered on a day he already reviewed");
   await page.route(/\/ore$/, async (route) => {
     const args = (JSON.parse(route.request().postData() ?? "{}") as { args?: string[] }).args ?? [];
     if (args[0] !== "today") return route.fallback();
@@ -939,10 +909,8 @@ journey("Home: back after days away the mole offers two minutes; one tap starts 
   try {
     await page.reload();
     await short.waitFor();
-    const line = page.locator(".home-away");
-    if ((await line.innerText()).trim() !== "Two minutes is plenty today.") throw new Error(`the mole says: ${await line.innerText()}`);
     // Never how long it has been (D62).
-    if (/\d+ days|missed|streak/i.test(await page.locator(".home-today").innerText())) throw new Error("Home counts the days he was away");
+    if (/\d+ days|missed|streak/i.test(await page.locator(".home-path").innerText())) throw new Error("Home counts the days he was away");
     await short.click();
     // Straight into the first exercise: no pick of skills in between.
     await page.locator(".review .review-q").waitFor();

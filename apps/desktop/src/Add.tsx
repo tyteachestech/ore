@@ -249,6 +249,23 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Trap>
       <div ref={panel} className="panel add-box" role="dialog" aria-modal="true" aria-label={following ? "Follow a feed" : "Add a source"} data-gives-back={giveBack ? "" : undefined}>
+        {/* What can come in, on the left (Tyler, 2026-12-29): the field takes a link or any text, a file and the page
+            in his browser come in from here. Following takes a link only, so it has no list. */}
+        {!following && (
+          <div className="add-from" role="group" aria-label="Add from">
+            <Hint text="An article, video, podcast, course or feed, or any text" side="left">
+              <button className="add-way on" aria-current="true" onClick={() => ref.current?.focus()} disabled={busy}><LinkSimple size={16} aria-hidden="true" />Link or text</button>
+            </Hint>
+            <Hint text="A PDF, book, document, slides, notebook, image or recording" keys="file" side="left">
+              <button className="add-way" onClick={() => void pickFiles()} disabled={busy}><Paperclip size={16} aria-hidden="true" />File</button>
+            </Hint>
+            {/* A page that needs his sign-in (Medium, X, Notion) comes in as his browser shows it (D96). */}
+            <Hint text="The page open in Safari or Chrome, signed in as you are" side="left">
+              <button className="add-way" onClick={() => void submit([{ kind: "tab" }])} disabled={busy}><Globe size={16} aria-hidden="true" />Browser tab</button>
+            </Hint>
+          </div>
+        )}
+        <div className="add-main">
         <Grow
           ref={ref}
           className="panel-input add-input"
@@ -256,7 +273,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
           aria-describedby={error ? "add-error" : undefined}
           value={value}
           readOnly={busy}
-          rows={1}
+          rows={following ? 1 : 3}
           placeholder={following ? "Paste the link of a blog, newsletter or YouTube channel…" : "Paste a link, a file or any text…"}
           spellCheck={false}
           autoComplete="off"
@@ -337,27 +354,14 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
                 </button>
               </Hint>
             )}
-            {/* Following takes a link only: the ways to bring in a source are left out. */}
-            {!following && <>
-            {/* A page that needs his sign-in (Medium, X, Notion) comes in as his browser shows it (D96). */}
-            <Hint text="Add the page open in Safari or Chrome">
-              <button className="add-file" onClick={() => void submit([{ kind: "tab" }])} disabled={busy}>
-                <Globe size={13} aria-hidden="true" />
-                Browser tab
-              </button>
-            </Hint>
-            <Hint text="Choose a file" keys="file">
-              <button className="add-file" onClick={() => void pickFiles()} disabled={busy}>
-                <Paperclip size={13} aria-hidden="true" />
-                File
-              </button>
-            </Hint>
-            </>}
             {/* A pointer adds too, not only ↵ (Codex sweep 5). */}
-            <button className="add-file" onClick={() => (go(), ref.current?.focus())} disabled={busy || (!list.length && !offer)}>
-              <kbd>↵</kbd> {isFeed || following ? "Follow" : "Add"}
-            </button>
+            <Hint text={<>{isFeed || following ? "Follow" : "Add"}<kbd>↵</kbd></>}>
+              <button className="pill-btn add-go" onClick={() => (go(), ref.current?.focus())} disabled={busy || (!list.length && !offer)}>
+                {isFeed || following ? "Follow" : "Add"}
+              </button>
+            </Hint>
           </span>
+        </div>
         </div>
       </div>
       </Trap>

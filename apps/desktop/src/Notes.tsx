@@ -575,6 +575,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   const loaded = notes.text !== null;
   /** True until the saved place is put back: scrolls before then (the panel changing what it holds) aren't his. */
   const restoring = useRef(true);
+  const mark = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -583,15 +584,29 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     return () => el.removeEventListener("scroll", keep);
   }, [key, scroller]);
   // Text from outside the editor (a saved recall, ⌘Z) draws it anew, empty for a few frames: his place is put back.
-  useLayoutEffect(() => void (restoring.current = true), [notes.version]);
+  // Feedback standing under the note waits out of sight till then: the note came in above it and pushed its × from
+  // under his press (F3254).
+  useLayoutEffect(() => {
+    restoring.current = true;
+    mark.current!.dataset.settling = "";
+  }, [notes.version, key]);
   useEffect(() => {
     const el = scroller.current;
     if (!loaded || !el) return;
     const want = Number(load(key) ?? 0) || 0;
-    // The editor lays out over a few frames: set it until the panel is tall enough to hold it.
+    // The editor lays out over a few frames: set it until the panel is tall enough to hold it. The frames count from
+    // when it is drawn: on a busy machine that alone took over a second, and the note opened at its top.
     let n = 0;
+    const since = performance.now();
     let raf = 0;
-    const stop = () => void (restoring.current = false);
+    let stood = -1;
+    const stop = () => {
+      restoring.current = false;
+      // A scroll in the last frame before this was his, and `keep` let it pass as ours.
+      if (stood >= 0 && Math.abs(el.scrollTop - stood) > 1) save(key, String(Math.round(el.scrollTop)));
+      delete mark.current?.dataset.settling;
+    };
+    const drawn = () => !notes.text?.trim() || !!el.querySelector(".ProseMirror")?.textContent;
     const put = () => {
       // A chapter's prompts opened with the note: their place wins (NoteEditor's `scaffold`).
       if (el.querySelector(".ghost")) return stop();
@@ -602,7 +617,8 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
         return void (raf = requestAnimationFrame(++n < 60 ? put : stop));
       }
       el.scrollTop = want;
-      if (Math.abs(el.scrollTop - want) > 1 && ++n < 60) raf = requestAnimationFrame(put);
+      stood = el.scrollTop;
+      if (drawn() ? Math.abs(el.scrollTop - want) > 1 && ++n < 60 : performance.now() - since < 15_000) raf = requestAnimationFrame(put);
       else raf = requestAnimationFrame(stop);
     };
     // He scrolls first: his place wins.
@@ -613,6 +629,8 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   }, [loaded, key, scroller, notes.version]);
   return (
     <>
+      {/* First, not round the feedback: the highlight popup measures the panel's last child to stay off his words. */}
+      <i ref={mark} hidden />
       <NoteBody notes={notes} editorRef={editorRef} targets={targets} onOpen={onOpen} place={`item:${id}`} label="Source note" placeholder="The big idea, and what it connects to… / for blocks, [[ to link." />
       {tail}
       <LinkedFrom target={target} onOpen={onOpen} />

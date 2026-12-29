@@ -10,6 +10,7 @@ import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
+import { listItems } from "../../../packages/core/src/index";
 import { phoneShell, serveShell } from "../scripts/mock/phone-shell";
 
 // It is about midday wherever a run starts, so no run lives through a midnight (midday.ts). This process, the
@@ -492,6 +493,23 @@ export const TESTING = "The Testing Effect: Why Retrieval Beats Rereading";
 export const AGENTS = "Building Effective Agents";
 
 /** Opens a source from All sources, by its title. */
+/** Home, with the source called `title` as today's reading (home-path.ts chooses one a day). */
+export async function readToday(page: Page, title: string) {
+  const phone = await page.evaluate(() => document.documentElement.classList.contains("phone"));
+  const list = listItems({ root: phone ? PHONE_LIB : LIB });
+  const id = list.find((i) => i.meta.title === title)?.meta.id;
+  if (!id) throw new Error(`no source “${title}” to read today`);
+  await page.keyboard.press("Meta+0");
+  await page.locator(".home").waitFor();
+  // As the page goes, so nothing Home still has to draw writes its own choice over it.
+  await Promise.all([page.waitForEvent("load"), page.evaluate((id) => {
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    addEventListener("pagehide", () => localStorage.setItem("ore.path", JSON.stringify({ day, read: id, from: { [id]: Number(localStorage.getItem(`ore.pos.${id}`)) || 0 }, at: d.toISOString() })));
+    location.reload();
+  }, id)]);
+  await page.locator(".home-read .home-title").filter({ hasText: title }).waitFor();
+}
+
 export async function openSource(page: Page, title: string, tab?: "Done") {
   await page.getByRole("button", { name: /^All sources/ }).click();
   if (tab) await page.getByRole("tab", { name: tab }).click();
@@ -582,7 +600,9 @@ async function calm(page: Page) {
 /** Waits for every `ore` call the page has made to answer, however long a slow machine takes (past the library
  *  lock's 15 s, so a write stuck there answers with its error first); a call that never answers is named. */
 export async function settled(page: Page, ms = 20_000) {
-  await until("its ore calls have answered", () => page.evaluate(() => !(window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING), ms).catch(async () => {
+  // Quiet at two looks running: an Undo that writes in steps is quiet between them too (F3261).
+  let quiet = 0;
+  await until("its ore calls have answered", async () => (quiet = (await page.evaluate(() => (window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING)) ? 0 : quiet + 1) > 1, ms).catch(async () => {
     throw new Error(`ore calls still in flight: ${JSON.stringify(await page.evaluate(() => (window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT))}`);
   });
 }
@@ -760,9 +780,11 @@ export async function withReviewExercise(page: Page, edit: (exercise: CardFull) 
 /** Starts a review of the skills whose row in "What to review" matches `only` (null: every skill). */
 export async function startReview(page: Page, only: RegExp | null, keys = false, first: "question" | "check-in" = "question") {
   const pick = page.getByRole("dialog", { name: "What to review" });
-  // Home has the button; `keys` starts it with ⌘R from any other screen.
-  if (keys) await page.keyboard.press("Meta+KeyR");
-  else await page.getByRole("button", { name: "Start review" }).click();
+  // Home's Choose skills opens it; `keys` does with ⌘R from any other screen, as after days away, when Home offers two minutes there.
+  const choose = page.getByRole("button", { name: "Choose skills" });
+  if (!keys) await page.getByRole("button", { name: "Start review" }).waitFor();
+  if (keys || !(await choose.isVisible())) await page.keyboard.press("Meta+KeyR");
+  else await choose.click();
   await pick.waitFor();
   await pick.getByRole("checkbox").first().waitFor(); // the rows can land after the sheet
   for (const row of await pick.getByRole("checkbox").all()) {
@@ -1031,7 +1053,7 @@ export async function skillSheet(page: Page, name: "Reading" | "Questions") {
   await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: name }));
   const sheet = page.locator(".phone-sheet");
   await sheet.waitFor();
-  await page.waitForTimeout(350);
+  await atRest(sheet); // a fixed wait can end before a slow machine has begun the rise
   return sheet;
 }
 
@@ -1045,7 +1067,11 @@ export async function phoneTries(page: Page) {
 /** Opens a source from the Sources tab, by its title. */
 export async function phoneSource(page: Page, title: string) {
   await phoneTab(page, "Sources");
-  await tap(page, page.locator(".phone-sources button").filter({ hasText: title }));
+  const row = page.locator(".phone-sources li button").filter({ hasText: title }).first();
+  await page.locator(".phone-sources li button").first().waitFor();
+  // To read and Done are two lists.
+  if (!(await row.count())) await tap(page, page.locator(".phone-which button[aria-pressed=false]"));
+  await tap(page, row);
   await phoneReaderReady(page);
 }
 

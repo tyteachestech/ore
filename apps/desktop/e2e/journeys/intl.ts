@@ -6,7 +6,7 @@ import { LONG_WORD, SKILLS, TITLES } from "../../scripts/mock/intl-text";
 import { journey, layout, reveal, startReview } from "../harness";
 
 journey("other languages: Home, the sidebar and All sources hold every name inside the window", async (page) => {
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   await layout(page, "mac-home");
   await page.getByRole("button", { name: /^All sources/ }).click();
   for (const t of Object.values(TITLES)) await page.locator("main .row").filter({ hasText: t.slice(0, 30) }).first().waitFor();
@@ -39,7 +39,7 @@ for (const [key, name] of Object.entries(SKILLS)) {
 }
 
 journey("other languages: a review of every due exercise keeps each question and answer inside its card", async (page) => {
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   await startReview(page, null);
   for (let i = 0; i < 14; i++) {
     await layout(page, `mac-review-${i}-question`);
@@ -55,7 +55,7 @@ journey("other languages: a review of every due exercise keeps each question and
 });
 
 journey("other languages: ⌘K finds a source by a word in its own script", async (page) => {
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   for (const q of ["الاختبار", "测试效应", LONG_WORD.slice(0, 20), "🧪"]) {
     await page.keyboard.press("Meta+k");
     await page.keyboard.type(q);

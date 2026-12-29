@@ -3,6 +3,7 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { Pick, Stone, usesOf } from "../Forge";
 import { Gem } from "../Gem";
+import { Plus } from "../icons";
 import { SOLID } from "../line-icons";
 import type { Question, Try } from "../ore";
 
@@ -39,3 +40,8 @@ export function QuestionMark({ q, size }: { q: Asked; size: number }) {
     </span>
   );
 }
+
+/** The way to a new one, first in the Mac's list; the tab above already names the list. */
+export const NewRow = ({ label, onClick }: { label: string; onClick: () => void }) => (
+  <button className="desk-new" onClick={onClick}><Plus size={14} weight="bold" aria-hidden="true" />{label}</button>
+);

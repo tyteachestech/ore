@@ -167,7 +167,7 @@ row.scrollIntoView({ block: "center", behavior: "instant" });
 const target = await until("article row", () => shown("main .row", /${title}/));
 const article = await time(target, "article text", () => shown(".doc p")?.textContent.includes("In lesson 1,"));
 await click(".sidebar .side-main", /^Home/);
-const home = await until("Start review", () => shown(".home .home-go"));
+const home = await until("Choose skills", () => shown(".home-path button", /^Choose skills/));
 const feedback = await time(home, "What to review", () => shown(".review-pick .pick-row"));
 // A previous Nightly run can have left today's picker with some skills off.
 if (seen('.review-pick [aria-checked="false"]')) {

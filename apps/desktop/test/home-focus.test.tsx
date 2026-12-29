@@ -1,12 +1,37 @@
 import { expect, test } from "bun:test";
 import { withRoot } from "./fixtures/root";
-import { quiet } from "./fixtures/stub";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { act, useState } from "react";
 import { dropAhead } from "../src/ahead";
 import { comingBackHome, Home } from "../src/Home";
 import { rememberToday, ReviewPick } from "../src/ReviewPick";
-import type { Item, Skill, Today } from "../src/ore";
+import { questionToSettle } from "../src/home-path";
+import type { Item, Question, Skill, Today } from "../src/ore";
+
+const caughtUp = () => ({
+  goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 0, skills: [], week: [], unreadable: [],
+} as unknown as Today);
+
+// First in the file: a later one starts from the questions the last one read.
+test("this morning's path outlives a launch where the sources land last, and questions that can't be read leave the reading", () => withRoot(async (w, slot, root) => {
+  const item = { id: "source", title: "Story spine", status: "reading", type: "article", words: 300, skills: [] } as unknown as Item;
+  const today = caughtUp();
+  rememberToday(today);
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
+    if (args[0] === "questions" || args[0] === "tries") throw new Error("can't be read");
+    return today;
+  } } });
+  const render = (items: Item[], ready: boolean) => act(async () => root.render(<TooltipProvider>
+    <Home items={items} itemsReady={ready} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
+  </TooltipProvider>));
+  await render([item], true);
+  expect(slot.querySelector(".home-read .home-title")?.textContent).toBe(item.title);
+  const kept = localStorage.getItem("ore.path");
+  expect(JSON.parse(kept!).read).toBe(item.id);
+  await act(async () => root.render(null));
+  await render([], false);
+  expect(localStorage.getItem("ore.path")).toBe(kept);
+}));
 
 test("Home returns focus to a clicked source and falls back after skills load", () => withRoot(async (w, slot, root) => {
   const item = { id: "source", title: "Retrieval practice", status: "reading", type: "article", words: 300, skills: [] } as unknown as Item;
@@ -19,7 +44,7 @@ test("Home returns focus to a clicked source and falls back after skills load", 
     const [open, setOpen] = useState(false);
     return open ? <button onClick={() => { comingBackHome(); setOpen(false); }}>Back</button> : (
       <Home items={[item]} skills={[]} skillsLoading={skillsLoading} reload={0}
-        onReview={() => {}} onOpenSource={() => setOpen(true)} onOpenSkill={() => {}} onSettings={() => {}} notify={quiet} />
+        onReview={() => {}} onOpenSource={() => setOpen(true)} onOpenSkill={() => {}} />
     );
   }
   const render = (skillsLoading: boolean) => act(async () => root.render(<TooltipProvider><Screen skillsLoading={skillsLoading} /></TooltipProvider>));
@@ -27,112 +52,89 @@ test("Home returns focus to a clicked source and falls back after skills load", 
   await render(true);
   expect(document.activeElement).toBe(document.body);
   await render(false);
-  expect(document.activeElement?.textContent).toBe("Plan when you review");
+  expect(document.activeElement?.textContent).toBe(item.title);
   today = { ...today, skills: [] };
   await act(async () => { slot.querySelector<HTMLButtonElement>(".home-read .home-open")!.click(); });
   await act(async () => { slot.querySelector<HTMLButtonElement>("button")!.click(); });
   expect(document.activeElement?.textContent).toBe(item.title);
 }));
 
-const caughtUp = () => ({
-  goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 0, skills: [], week: [], unreadable: [],
-} as unknown as Today);
+const skill = (id: string, name: string, more = {}) => ({ id, name, ...more }) as Skill;
+const ask = (id: string, item: string, more = {}) => ({ id, item, text: `Question ${id}`, ts: "2026-12-01T00:00:00Z", status: "open", answers: [], matches: [], ...more }) as unknown as Question;
 
-test("Home opens the newest active plan in its own Forge, even the day it was marked", () => withRoot(async (w, slot, root) => {
+test("The path ends on the newest plan he is trying, and leads to it; nothing open, nothing shown", () => withRoot(async (w, slot, root) => {
   const item = { id: "source", title: "Story spine", status: "done", type: "article", skills: ["writing", "video"] } as unknown as Item;
-  const skills = [{ id: "video", name: "Video" }, { id: "writing", name: "Writing" }] as Skill[];
+  const skills = [skill("video", "Video"), skill("writing", "Writing"), skill("old", "Old", { archived: true })];
   const today = caughtUp();
   rememberToday(today);
-  const plan = { id: "new", activeSkill: "writing", active: true, item: item.id, status: "open", note: "Lead with the mistake", ts: new Date().toISOString() };
-  const tries = [{ ...plan, id: "old", activeSkill: "video", note: "Another plan", ts: "2020-01-01" }, plan];
+  const plan = { id: "new", activeSkill: "writing", active: true, item: item.id, status: "open", note: "Lead with the mistake", ts: "2026-12-02" };
+  let tries: unknown[] = [{ ...plan, id: "older", activeSkill: "video", note: "Another plan", ts: "2020-01-01" }, plan, { ...plan, id: "gone", activeSkill: "old", note: "Archived", ts: "2026-12-03" }];
   Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) =>
-    args.join(" ") === "tries --now" ? tries : today } });
+    args[0] === "tries" ? tries : args[0] === "questions" ? [] : today } });
   let opened: unknown[] = [];
-  const render = () => act(async () => root.render(<TooltipProvider>
-    <Home items={[item]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
-      onOpenSkill={(...args) => { opened = args; }} onSettings={() => {}} notify={quiet} />
+  const render = (key: string) => act(async () => root.render(<TooltipProvider>
+    <Home key={key} items={[item]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
+      onOpenSkill={(...args) => { opened = args; }} />
   </TooltipProvider>));
-  await render();
-  const body = slot.querySelector(".home-today")!;
-  expect(body.textContent).toContain("Trying now");
-  // The plan takes the place of what to do next, never of the day being done.
-  expect(body.textContent).toContain("All caught up.");
-  expect(body.textContent).not.toContain("Read something new");
-  expect(body.textContent).not.toContain("Another plan");
-  const button = [...body.querySelectorAll("button")].find((b) => b.textContent?.includes(plan.note))!;
-  // The skill ends its line: a "· Forge" after it was cut to "Fo…" (month rehearsal, food M3).
-  expect(button.firstElementChild!.textContent).toBe("All caught up. Trying now · Writing");
-  await act(async () => button.click());
+  await render("a");
+  const rows = [...slot.querySelectorAll(".home-thing")];
+  expect(rows.map((r) => r.querySelector(".home-title")!.textContent)).toEqual(["Lead with the mistake"]);
+  await act(async () => rows[0]!.querySelector<HTMLButtonElement>(".home-open")!.click());
   expect(opened).toEqual(["writing", "try:new"]);
   await act(async () => root.render(null));
   comingBackHome();
-  await render();
+  await render("b");
   expect(document.activeElement?.textContent).toContain(plan.note);
+  tries = [];
+  await render("c");
+  expect(slot.querySelector(".home-thing")).toBeNull();
 }));
 
-test("Hide follows only this plan across visits. Undo and Show plan both restore it", () => withRoot(async (w, slot, root) => {
-  const skills = [{ id: "writing", name: "Writing" }] as Skill[];
-  const item = { id: "source", title: "Story spine", status: "done", type: "article", skills: ["writing"] } as unknown as Item;
-  const today = caughtUp();
+test("the open question on Home is the one nearest an answer in a skill that matters; age only breaks close calls", () => {
+  const items = [{ id: "a", skills: ["main"] }, { id: "b", skills: ["side"] }, { id: "c", skills: ["parked"] }] as unknown as Item[];
+  const skills = [skill("main", "Main", { priority: "P1" }), skill("side", "Side", { priority: "P3" }), skill("parked", "Parked", { archived: true })];
+  const now = Date.parse("2026-12-29T00:00:00Z");
+  const pick = (...qs: Question[]) => questionToSettle(qs, items, skills, now)?.q.id;
+  expect(pick(ask("side", "b", { ts: "2024-01-01T00:00:00Z" }), ask("main", "a", { ts: "2026-12-28T00:00:00Z" }))).toBe("main");
+  expect(pick(ask("bare", "a"), ask("pieces", "a", { answers: ["x"] }))).toBe("pieces");
+  expect(pick(ask("new", "a", { ts: "2026-12-27T00:00:00Z" }), ask("old", "a"))).toBe("old");
+  expect(pick(ask("done", "a", { status: "done" }), ask("archived", "c"), ask("no source", "z"))).toBeUndefined();
+});
+
+test("Today asks the question the session opens with, and starting hands Review that very exercise", () => withRoot(async (w, slot, root) => {
+  const today = { ...caughtUp(), due: 2, skills: [{ skill: "writing", due: 2 }] } as unknown as Today;
   rememberToday(today);
-  let id = "first";
-  const calls: string[] = [];
-  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
-    calls.push(args.join(" "));
-    return args[0] === "today" ? today : [{ id, activeSkill: "writing", active: true, status: "open", note: id }];
-  } } });
-  let undo: (() => Promise<unknown>) | undefined;
-  const render = () => act(async () => root.render(<TooltipProvider>
-    <Home key={id} items={[item]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
-      onOpenSkill={() => {}} notify={(_message, _kind, back) => { undo = back; return quiet(""); }} />
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) =>
+    args[0] === "due" ? { today, queue: [{ id: "x1", skills: ["writing"] }], first: { id: "x1", question: "Why start with the mistake?" } } : args[0] === "today" ? today : [] } });
+  let started: unknown[] = [];
+  await act(async () => root.render(<TooltipProvider>
+    <Home items={[]} skills={[skill("writing", "Writing")]} reload={0} onReview={(...args) => { started = args; }} onOpenSource={() => {}} onOpenSkill={() => {}} />
   </TooltipProvider>));
-  const button = (text: string) => [...slot.querySelectorAll("button")].find((b) => b.textContent === text);
-  await render();
-  expect(button("Hide")).toBeDefined();
-  await act(async () => { button("Hide")!.focus(); button("Hide")!.click(); });
-  expect(button("Show plan")).toBe(document.activeElement as HTMLButtonElement);
-  expect(slot.textContent).not.toContain("first");
-  id = "second";
-  await render();
-  expect(slot.textContent).toContain("second");
-  id = "first";
-  await render();
-  expect(button("Show plan")).toBeDefined();
-  await act(async () => { await undo!(); });
-  expect(slot.textContent).toContain("first");
-  await act(async () => button("Hide")!.click());
-  await act(async () => button("Show plan")!.click());
-  expect(slot.textContent).toContain("first");
-  expect([...new Set(calls)].sort()).toEqual(["today", "tries --now"]);
+  await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+  expect(slot.querySelector(".home-ask")!.textContent).toBe("Why start with the mistake?");
+  await act(async () => slot.querySelector<HTMLButtonElement>(".home-go")!.click());
+  expect(started.slice(1)).toEqual([false, "x1", false]);
+  // A press on the question itself goes straight to it: no check-in before it.
+  await act(async () => slot.querySelector<HTMLButtonElement>(".home-ask")!.click());
+  expect(started.slice(1)).toEqual([false, "x1", true]);
+  dropAhead();
 }));
 
-test("Home keeps review, waiting, goal and rest days ahead of a try, and leaves out unavailable skills", () => withRoot(async (w, slot, root) => {
-  const skills = [{ id: "retired", name: "Retired", archived: true }] as Skill[];
+test("Today says what happens next when nothing can be reviewed", () => withRoot(async (w, slot, root) => {
   const base = caughtUp();
   let today = base;
-  let reads = 0;
-  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
-    if (args[0] === "today") return today;
-    reads++;
-    return ["retired", "missing"].map((activeSkill) => ({ id: activeSkill, ts: "2026-01-01", active: true, activeSkill, status: "open", note: "Unreachable" }));
-  } } });
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => (args[0] === "today" ? today : []) } });
   async function check(state: Partial<Today>, expected: string) {
     today = { ...base, ...state };
     rememberToday(today);
     await act(async () => root.render(<TooltipProvider>
-      <Home key={expected} items={[]} skills={skills} reload={0} onReview={() => {}} onOpenSource={() => {}}
-        onOpenSkill={() => {}} onSettings={() => {}} notify={quiet} />
+      <Home key={expected} items={[]} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
     </TooltipProvider>));
     expect(slot.textContent).toContain(expected);
-    expect(slot.textContent).not.toContain("Trying now");
   }
   await check({ due: 1 }, "Start review");
   await check({ new_waiting: 2, new_per_day: 10 }, "2 new exercises start tomorrow");
-  await check({ counts: false }, "Today is off");
-  await check({ met: true, active_ms: 600_000 }, "Goal met");
-  expect(reads).toBe(0);
   await check({}, "Read something new");
-  expect(reads).toBe(1);
 }));
 
 // F2329

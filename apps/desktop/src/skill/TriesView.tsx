@@ -12,7 +12,7 @@ import { opt, ore, PHONE, type CardFull, type Skill, type Try } from "../ore";
 import { hasRehearsal, Rehearsal } from "../Rehearsal";
 import { passageText } from "../text";
 import { day } from "./drawn";
-import { TryMark } from "./Marks";
+import { NewRow, TryMark } from "./Marks";
 import { moveRow } from "./rows";
 import { SourceLine, useSources } from "./sources";
 
@@ -46,8 +46,8 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
   return (
     <div className="desk-split" data-one={one}>
       {one !== true && <nav className="desk-list" aria-label="Tries" ref={list} tabIndex={-1}>
-        <div className="desk-list-head forge-head"><h2>Tries</h2>
-          <Hint text="Add something to try"><button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>
+        <div className="desk-list-head forge-head">{PHONE ? <h2>Tries</h2> : <NewRow label="Add something to try" onClick={() => setAdding(true)} />}
+          {PHONE && <Hint text="Add something to try"><button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>}
         </div>
         <TechniqueStatus tries={tries} />
         {adding && <AddTry skill={skill.id} onAdd={(plan, when) => tries.add(plan, when)} onClose={() => setAdding(false)} />}
@@ -166,7 +166,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
         <div className="desk-acts">
           {!t.active && <button className="pill-btn small" onClick={() => void tries.pick(t)}>Try this now</button>}
           <button ref={again} className={t.active ? "pill-btn small" : "settings-btn"} onClick={() => (setWriting(true), requestAnimationFrame(() => field.current?.focus()))}>{fresh !== null ? "I did it again" : "I did it"}</button>
-          <button className="btn ghost try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>
+          <button className="settings-btn try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>
         </div>
       )}
       {!mine && writing && (
@@ -174,7 +174,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
           <label><span>What happened</span><Grow ref={field} className="field" rows={2} value={said} placeholder="What you did, and what they did" onChange={(e) => setSaid(e.target.value)} onKeyDown={enter} /></label>
           <label><span>Next time I’ll</span><Grow className="field" value={next} onChange={(e) => setNext(e.target.value)} onKeyDown={enter} /></label>
           <div className="desk-acts" onMouseDown={keepField}>
-            {!PHONE && <button className="btn ghost try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>}
+            {!PHONE && <button className="settings-btn try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>}
             <span className="fold-fill" />
             {!said.trim() && <button className="settings-btn" onClick={() => (void planSettled(t), onNotYet())}>Not yet</button>}
             {usesOf(t) >= 2 && <Hint text="You do this now without planning it" side="top"><button className="settings-btn" disabled={busy} onClick={() => void save(true)}>Part of how I work</button></Hint>}

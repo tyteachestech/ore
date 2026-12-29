@@ -128,10 +128,15 @@ export function holdMenu(el: HTMLElement, y: number) {
  *  itself, once (`trackDrag`: still within 10 pt for 500 ms), and opens the menu as a right-click would. */
 function useHold(on: boolean | undefined) {
   const off = useRef<(() => void) | null>(null);
+  const row = useRef<HTMLElement | null>(null);
   return useCallback((el: HTMLElement | null) => {
+    // Radix hands over a new ref on every draw: the row leaves and comes straight back, and a hold under way goes on.
+    if (!el) return queueMicrotask(() => row.current?.isConnected || (off.current?.(), (off.current = row.current = null)));
+    if (el === row.current) return;
     off.current?.();
     off.current = null;
-    if (!on || !el) return;
+    row.current = el;
+    if (!on) return;
     const stop = trackDrag(el, () => ({
       // Text in a field or the reader keeps iOS's own press (select, Look Up).
       // So does a row inside with a menu of its own, which opens alone (F46).

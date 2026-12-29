@@ -76,11 +76,15 @@ export const sameText = (a: EditText, b: EditText) => a.question === b.question 
  *  rating is logged at once, so leaving with Esc loses nothing. `quick` is the quick quiz window (D76):
  *  today's ring instead of the session bar, and leaving closes it with no end screen unless the goal
  *  just closed or nothing is left. */
-function Session({ pick, source, short = false, skills, onOpenSource, onDig, onClose, onOver, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
+function Session({ pick, source, short = false, first, skills, onOpenSource, onDig, onClose, onOver, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
   /** Skills to review, or null for all. */
   pick: string[] | null;
   /** The mole's two minutes after days away (D365): the session ends itself once two minutes are in. */
   short?: boolean;
+  /** The exercise it opens with, the one Home asked. */
+  first?: string;
+  /** He pressed that question itself: no check-in comes before it. */
+  straight?: boolean;
   /** Review this source: only its exercises, its new ones included. */
   source?: string;
   /** Hidden while he reads the source a card opened; it waits on that card, its keys off. */
@@ -105,7 +109,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   giveBack?: () => HTMLElement | null | undefined;
 }) {
   /** The session: what is next, the time and the goal, every step he can take back. This screen draws it. */
-  const [s] = useState(() => Object.assign(new ReviewSession<Shown>(quick), { short: short ? TWO_MINUTES_MS : 0 }));
+  const [s] = useState(() => Object.assign(new ReviewSession<Shown>(quick), { short: short ? TWO_MINUTES_MS : 0, first }));
   const [, draw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => s.watch(draw), [s]);
   const { queue, done, busy, end, start } = s;
@@ -582,16 +586,11 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   );
   // Plain Return checks a typed Fact even after a rebind. On a blank line it reveals the answer.
   const answerBar = !PHONE && !quick;
-  const shortcut = (id: KeyId) => {
-    if (!answerBar) return null;
-    const key = id === "finish" && card?.kind === "card" && answer.trim() ? "↵" : label(keymap[id]);
-    return key ? <kbd aria-hidden="true">{key}</kbd> : null;
-  };
   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
   const hintButton = cued < hints && (
     <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
       <button className="quiz-ghost" onClick={() => setCued(cued + 1)}>
-        {cued ? "More" : "Hint"}{shortcut("hint")}
+        {cued ? "More" : "Hint"}
       </button>
     </Hint>
   );
@@ -968,26 +967,27 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         {card.kind === "prompt" && card.in_head_ok && (
           <Hint text="Answered in my head" keys="in-head" side="top">
             <button id="review-head" className="quiz-ghost" disabled={!!answer.trim()} onClick={answerInHead}>
-              In my head{shortcut("in-head")}
+              In my head
             </button>
           </Hint>
         )}
         {hintButton}
         <Hint text={tried ? "Show the answer" : "No idea"} keys="no-idea" side="top">
           <button className="quiz-ghost" onClick={() => void check(!tried, tried)}>
-            {tried ? "Show answer" : "No idea"}{shortcut("no-idea")}
+            {tried ? "Show answer" : "No idea"}
           </button>
         </Hint>
         {answerBar && (
           <Hint text="Later: at the end of this session" keys="later" side="top">
             <button className="quiz-ghost" onClick={later}>
-              Later{shortcut("later")}
+              Later
             </button>
           </Hint>
         )}
-        <Hint text="Check your answer" keys="finish" side="top">
+        {/* Plain Return checks a typed Fact; on a blank line it reveals the answer. */}
+        <Hint {...(card.kind === "card" && answer.trim() ? { text: <>Check your answer <kbd>↵</kbd></> } : { text: "Check your answer", keys: "finish" as const })} side="top">
           <button id="review-check" className="pill-btn quiz-go" disabled={!answer.trim()} onClick={() => void check()}>
-            Check{shortcut("finish")}
+            Check
           </button>
         </Hint>
       </div>
@@ -1050,7 +1050,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         )}
         <Hint text={<>Leave review <kbd>Esc</kbd></>}>
           <button className="quiz-close" aria-label="Leave review" onClick={() => (end ? onClose() : void s.finish(!quick))}>
-            {answerBar && controls && <>Leave <kbd aria-hidden="true">Esc</kbd></>}
             <X size={16} weight="bold" aria-hidden="true" />
           </button>
         </Hint>
@@ -1300,6 +1299,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   </figure>
                 )}
 
+                <div className="review-after">
                 {/* How it has gone so far (D149); one never reviewed has nothing to show. */}
                 {card.history && card.history.reviews.length > 0 && (
                   <div className="review-memory" data-color={skillOf(entry.skills[0] ?? "").color}>
@@ -1345,6 +1345,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     </Hint>
                   )}
                 </div>}
+                </div>
                 {quick && askPanel}
               </>
             )}
@@ -1450,10 +1451,10 @@ const GOAL_SAID = [{ text: "Goal met. The rest is extra." }];
 
 export function Review(props: Parameters<typeof Session>[0]) {
   const session = <Session {...props} />;
-  // Quick quizzes, a single source and the two-minute return go straight to an exercise.
-  if (props.quick || props.source || props.short) return session;
+  // Quick quizzes, a single source, the two-minute return and a press on the question Home asks go straight to an exercise.
+  if (props.quick || props.source || props.short || props.straight) return session;
   return (
-    <ReviewCheckIn pick={props.pick} under={props.under} onClose={props.onClose} notify={props.notify} giveBack={props.giveBack}>
+    <ReviewCheckIn pick={props.pick} skills={props.skills} under={props.under} onClose={props.onClose} notify={props.notify} giveBack={props.giveBack}>
       {session}
     </ReviewCheckIn>
   );

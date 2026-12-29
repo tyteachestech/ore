@@ -262,7 +262,7 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
     await page.locator(".side-item").first().click();
     await measure(page, async () => {});
     return waits(page, [
-      [() => page.getByRole("button", { name: "Start review" }).click(), ".review-pick .pick-row"],
+      [() => page.getByRole("button", { name: "Choose skills" }).click(), ".review-pick .pick-row"],
       [() => page.keyboard.press("Enter"), ".review-q"],
     ]);
   }],
@@ -381,7 +381,7 @@ const phoneSteps: typeof steps = [
     await openPhoneHome(page, phoneUrl);
     await measure(page, async () => {});
     return waits(page, [
-      [() => page.getByRole("button", { name: "Start review" }).first().tap(), ".review-pick .pick-row", "animated"],
+      [() => page.getByRole("button", { name: "Choose skills" }).first().tap(), ".review-pick .pick-row", "animated"],
       [() => page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap(), ".review-q"],
     ]);
   }],

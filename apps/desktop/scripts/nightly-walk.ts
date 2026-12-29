@@ -20,7 +20,7 @@ const gone = (sel) => until("no " + sel, () => !seen(sel));
 `;
 
 export const MAC_WALK: { name: string; go: string }[] = [
-  { name: "home", go: `await click(".sidebar .side-main", /^Home/); await until("Home", () => seen(".home-today"));` },
+  { name: "home", go: `await click(".sidebar .side-main", /^Home/); await until("Home", () => seen(".home-path"));` },
   { name: "all-sources", go: `await click(".sidebar .side-main", /^All sources/); await until("the list", () => seen("main .row"));` },
   // The app keeps the side panel and its tab between launches, and so between nights: each of these two sets both.
   {
@@ -38,7 +38,7 @@ export const MAC_WALK: { name: string; go: string }[] = [
   { name: "skill", go: `await click(".sidebar .side-main", /^Learning/); await until("the skill's page", () => seen(".desk-bar .skill-name"));` },
   {
     name: "review",
-    go: `await click(".sidebar .side-main", /^Home/); await click(".home-today button", /^Start review/);
+    go: `await click(".sidebar .side-main", /^Home/); await click(".home-path button", /^Choose skills/);
       const pick = await until("review", () => seen('[role="dialog"][aria-label="What to review"]') || seen(".review-q"));
       if (pick.matches('[role="dialog"]')) key("Enter");
       await until("an exercise", () => seen(".review-q"));`,

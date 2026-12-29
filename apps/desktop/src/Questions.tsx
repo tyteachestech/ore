@@ -492,7 +492,7 @@ export function AskQuestion({ skills, item, onDone, notify, editor }: {
       setTimeout(() => {
         if (document.activeElement && document.activeElement !== document.body) return;
         // Ask one disappears while editing. Afterward the filter may leave only Clear.
-        const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question'], .qp-empty button, .cp-tools button:only-of-type");
+        const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question'], .desk-new, .qp-empty button, .cp-tools button:only-of-type");
         const to = opener && opener !== document.body && usable(opener) ? opener : plus;
         if (usable(to)) focusQuietly(to);
       });

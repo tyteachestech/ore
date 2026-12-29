@@ -35,7 +35,7 @@ for (const [key, name] of Object.entries(SKILLS)) {
 }
 
 journey("phone, other languages: a review of every due exercise keeps each question and answer inside the screen", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await layout(page, "phone-review-pick");
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   for (let i = 0; i < 16; i++) {

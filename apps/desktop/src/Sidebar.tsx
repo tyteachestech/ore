@@ -1,7 +1,7 @@
-import { CaretRight, FileText, House, MagnifyingGlass, Plus, Rss, Stack } from "./icons";
+import { CaretRight, FileText, House, Plus, Rss, Stack } from "./icons";
 import { glideFold } from "./glide";
 import { watchMore } from "./more";
-import { keepKeysIn, label, useKeymap } from "./keys";
+import { keepKeysIn } from "./keys";
 import {
   closestCenter, defaultDropAnimationSideEffects, DndContext, DragOverlay, pointerWithin, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type DropAnimation, type UniqueIdentifier,
@@ -46,14 +46,13 @@ const SETTLE: DropAnimation = { duration: 180, easing: "cubic-bezier(0.2, 0, 0, 
  *  where it will land and the other rows slide aside; a skill drops into, out of and within any
  *  collection. Icons sit bare (Dia, Notion); the open skill's row takes its color, as Dia tints a space,
  *  and holds a fainter tint while one of its sources is open. */
-export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, onFeed, loose, noSkill, onNoSkill, hidden, peek, drop, onPointer, onOpen, menu, onCreated, onError, newSkill: asked, collection: wanted, onArrange, onDeleteCollection }: {
+export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loose, noSkill, onNoSkill, hidden, peek, drop, onPointer, onOpen, menu, onCreated, onError, newSkill: asked, collection: wanted, onArrange, onDeleteCollection }: {
   /** A collection ⌘K found: the keys go to its header, or its name opens to rename. `n` counts the asks. */
   collection?: { name: string; rename: boolean; n: number };
   skills: Skill[];
   skill: string | null;
   /** A source is open: the selected row is where it sits, so it takes a quieter tint than its own page. */
   within: boolean;
-  onSearch: () => void;
   home: boolean;
   onHome: () => void;
   /** The Feed is open (posts from the blogs and newsletters he follows). */
@@ -295,7 +294,6 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
   const nav = useRef<HTMLElement>(null);
   const none = noSkill && !home && !feed && !skill;
   const roving = useRoving(nav);
-  const shortcut = label(useKeymap().palette);
   useEffect(() => (nav.current ? watchMore(nav.current) : undefined), []);
 
   return (
@@ -310,17 +308,6 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
       onMouseEnter={peek ? () => onPointer(true) : undefined}
       onMouseLeave={peek ? () => onPointer(false) : undefined}
     >
-      <Hint text="Search sources or run a command" keys="palette" side="right" through>
-        <button className="side-main side-search" onClick={(e) => {
-          // WebKit doesn't focus a clicked button. Give Esc an opener to come back to.
-          focusQuietly(e.currentTarget);
-          onSearch();
-        }}>
-          <MagnifyingGlass size={15} aria-hidden="true" />
-          <span className="label">Search</span>
-          {shortcut && <kbd aria-hidden="true">{shortcut}</kbd>}
-        </button>
-      </Hint>
       {/* The places as a row of tiles over the skills (Ardia's pinned tiles, D460): each says its name on hover. */}
       <div className="side-places">
         <Hint text="Home" keys="home" side="bottom">

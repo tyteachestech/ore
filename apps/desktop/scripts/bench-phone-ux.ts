@@ -102,7 +102,7 @@ export async function timePhone(dir: string, root: string, sample: Sample, round
       await page.locator(".phone-reader .phone-back").first().tap();
       await page.locator(".phone-reader").waitFor({ state: "detached" });
       await tab("Today").tap();
-      const feedback = await time("feedback", page.locator(".home .home-go"));
+      const feedback = await time("feedback", page.locator(".home").getByRole("button", { name: "Choose skills" }));
       const start = await time("start", page.locator(".review-pick .home-go"));
       await page.getByRole("button", { name: /^No idea/ }).tap();
       const next = await time("next", page.locator(".review button.rate-2"));

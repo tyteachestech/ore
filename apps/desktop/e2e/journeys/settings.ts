@@ -147,7 +147,7 @@ journey("settings: a new daily goal reaches an open Review, and ⌘Z of it reach
   await ore("goal", "--minutes", "30");
   try {
     await page.reload();
-    await page.locator(".home-today .goal-of").waitFor();
+    await page.locator(".home-path h1.home-time").waitFor();
     await startReview(page, null);
     // Paused on a card's source, as he would step out to Settings (⌘, is the app's, not Review's).
     const open = page.getByRole("button", { name: /Open in source/ });
@@ -175,7 +175,7 @@ journey("settings: a new daily goal reaches an open Review, and ⌘Z of it reach
     await page.keyboard.press("Escape");
     await page.locator(".review-foot").getByRole("button", { name: "Done", exact: true }).click();
     await page.locator(".review").waitFor({ state: "detached" });
-    const of = page.locator(".home-today .goal-of");
+    const of = page.locator(".home-path h1.home-time");
     await until("Home says of 5", async () => (await of.innerText()).includes("of 5 min"));
     await pickGoal(page, 15);
     await until("Home says of 15", async () => (await of.innerText()).includes("of 15 min"));
@@ -265,7 +265,7 @@ journey("settings: a goal set outside the list (ore goal --minutes 7) shows pick
   try {
     await page.reload();
     // The page takes keys only once it has drawn: ⌘, pressed as the reload returned opened nothing (F750).
-    await page.locator(".home-today").waitFor();
+    await page.locator(".home-path").waitFor();
     await loaded(page);
     await page.keyboard.press("Meta+Comma");
     await page.getByRole("tab", { name: "Review" }).click();

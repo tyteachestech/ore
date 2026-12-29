@@ -19,7 +19,7 @@ journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel,
   // One Esc closes the sheet, even with the hint Tab opened on a control showing.
   await page.keyboard.press("Escape");
   await page.locator(".settings-sheet").waitFor({ state: "detached" });
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.waitFor();
   await pick.getByRole("checkbox").first().focus();
@@ -34,7 +34,7 @@ journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel,
 // D359: a Fact exercise asked only how sure he was, then showed the answer, so recognising it could
 // pass for recalling it (the Learning Science guidebook, ch. 5: "Every review prompt should require generation").
 journey("review: a Fact exercise is typed: keys go in the box, ↵ checks with no confidence picked, and ↵ suggests Good only when it is the answer", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();
@@ -84,7 +84,7 @@ journey("review: a Fact exercise is typed: keys go in the box, ↵ checks with n
 
 journey("review: Tab and ⇧Tab stay on the card, never in the sidebar or sources hidden behind it", async (page) => {
   const inside = () => page.evaluate(() => !!document.activeElement?.closest(".review"));
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   await page.getByRole("dialog", { name: "What to review" }).waitFor();
   await page.keyboard.press("Enter");
   await page.locator(".review-q").waitFor();
@@ -97,7 +97,7 @@ journey("review: Tab and ⇧Tab stay on the card, never in the sidebar or source
 });
 
 journey("What to review by keyboard: it opens on its first row, Space unticks it, ↵ starts with the rest", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).focus();
+  await page.getByRole("button", { name: "Choose skills" }).focus();
   await page.keyboard.press("Enter");
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.waitFor();
@@ -109,7 +109,7 @@ journey("What to review by keyboard: it opens on its first row, Space unticks it
 });
 
 journey("What to review: Deselect all and Select all flip every row in one click, ⌥-click solos one", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.waitFor();
   const ticks = () => pick.locator(".pick-row").evaluateAll((rows) => rows.map((r) => r.getAttribute("aria-checked")));
@@ -404,14 +404,14 @@ journey("Review: ⌘K and ⌘/ open over it, Esc goes back to the card, and a pa
   await page.keyboard.type("Go to Feed");
   await page.keyboard.press("Enter");
   await page.locator(".review").waitFor({ state: "detached" });
-  await page.locator(".home-goal").waitFor({ state: "detached" });
+  await page.locator(".home-path").waitFor({ state: "detached" });
 });
 
 journey("review: Esc keeps a half-typed answer and how sure he was, for when the card comes back", async (page) => {
   const pick = page.getByRole("dialog", { name: "What to review" });
   /** Starts a review of only the skills `only` names (null: every skill). */
   const start = async (only: RegExp | null) => {
-    await page.getByRole("button", { name: "Start review" }).click();
+    await page.getByRole("button", { name: "Choose skills" }).click();
     await pick.waitFor();
     for (const row of await pick.getByRole("checkbox").all()) {
       const want = !only || only.test(await row.innerText());
@@ -729,7 +729,7 @@ journey("review: Start review clicked before the skills have loaded still asks w
   // Home's numbers can land before the skill list (CI, 2026-11-07): the click must not start every skill unasked.
   await page.addInitScript("window.__ORE_SLOW = { skills: 1500 }");
   await page.reload();
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.or(page.locator(".review")).first().waitFor();
   if (!(await pick.isVisible())) throw new Error("a review started without asking what to review");
@@ -744,7 +744,7 @@ journey("review: Start review clicked before the skills have loaded still asks w
 });
 
 journey("review: Open in source pauses on the card; Back to Review picks it up where he was", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();
@@ -795,7 +795,7 @@ journey("review: Enter activates the focused button (Again, Edit exercise, Open 
     const m = /"--rating=(\d)"/.exec(r.postData() ?? "");
     if (r.url().endsWith("/ore") && m) ratings.push(m[1]!);
   });
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();
@@ -895,7 +895,7 @@ journey("review: after an answer the mole is in his corner, waves at the session
 });
 
 journey("review: rate a card, the session moves on, and Undo brings the card back", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   // The "What to review" sheet comes first once Home knows his skills; Enter takes them all.
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
@@ -981,7 +981,7 @@ journey("review: Again pressed right after No idea rates it; only the key that s
 });
 
 journey("review: a toast still up when the session ends stands above the ending's foot, so a press on Done lands (real-use round 17)", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();

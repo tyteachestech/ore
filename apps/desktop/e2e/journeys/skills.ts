@@ -16,6 +16,9 @@ journey("All sources and a skill: a slow first read shows which lists are still 
     await page.getByRole("button", { name: /^All sources/ }).click();
     await sources.waitFor();
 
+    // Home left its own reads of them waiting.
+    const asked = () => page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter((k) => k === "questions").length);
+    const before = await asked();
     await learning();
     await skillTab(page, "Tries");
     // F1926: an unread skill cannot say the learner has no plans.
@@ -29,7 +32,7 @@ journey("All sources and a skill: a slow first read shows which lists are still 
     await pane.locator(".list").getByRole("status").waitFor();
     await skillTab(page, "Questions");
     await questions.waitFor();
-    const waiting = await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter((k) => k === "questions").length);
+    const waiting = (await asked()) - before;
     if (waiting !== 1) throw new Error(`One skill opened ${waiting} question reads for the list and its source hints`);
     if (await pane.getByText(/^What do you want to be able to answer/).isVisible()) throw new Error("Questions claimed to be empty before the read finished");
     await unhold(page, "ls");
@@ -137,7 +140,7 @@ journey("skill page search: the magnifying glass in To read and Questions opens 
   }
 });
 
-journey("skill picker: a filing that fails takes its tick back, on Home and in the reader, and clicking the skill again files it", async (page) => {
+journey("skill picker: a filing that fails takes its tick back, in a list and in the reader, and clicking the skill again files it", async (page) => {
   type W = { __ORE_FAIL?: Record<string, string> };
   const check = async (button: ReturnType<Page["locator"]>) => {
     await button.click();
@@ -151,7 +154,7 @@ journey("skill picker: a filing that fails takes its tick back, on Home and in t
     await until(`the failed tick on ${name} goes back`, async () => !(await ticked()));
     await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
     await target.click();
-    // The newest toast: one source's filings share a toast, so Home's for another source may still be up in the reader.
+    // The newest toast: one source's filings share a toast, so the list's for another source may still be up in the reader.
     await page.locator(".toast", { hasText: `under ${name}` }).last().waitFor();
     if (!(await ticked())) throw new Error("clicking again did not file it");
     await target.click(); // as it was, for the journeys after this one
@@ -159,7 +162,8 @@ journey("skill picker: a filing that fails takes its tick back, on Home and in t
     await page.keyboard.press("Escape");
     await picker.waitFor({ state: "detached" });
   };
-  await check(page.locator(".home").getByRole("button", { name: /^Skills for / }).first());
+  await page.keyboard.press("Meta+1");
+  await check(page.locator("main").getByRole("button", { name: /^Skills for / }).first());
   await openSource(page, TESTING);
   await check(page.getByRole("button", { name: `Skills for ${TESTING}` }));
 });
@@ -1073,6 +1077,8 @@ journey("delete skill: with its note open and just edited, ⌘Z still puts the s
 });
 
 journey("a skill's menu in the sidebar has Review this skill, which starts a review of that skill alone, and ⌘K offers it on the skill's page (real-use round 7)", async (page) => {
+  // Home reads its own question first, for every skill.
+  await page.locator("button.home-ask").waitFor();
   const app = oreCalls(page);
   const row = page.locator(".sidebar .side-item", { hasText: /^Learning$/ }).first();
   await row.click({ button: "right" });
