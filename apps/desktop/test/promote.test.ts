@@ -185,7 +185,7 @@ test("a signed helper must work in the staged app before it can replace the curr
   expect(local.checks).toEqual(["run release:check", "run bench:ux --rounds 5", "staged helper"]);
 });
 
-// F-new-promote-folder
+// F3251
 test("the build and its speed check run in the installer's own folder, cleared of a killed run and removed after", async () => {
   const { sha, go, work } = fixture();
   mkdirSync(join(work, "run-killed/source"), { recursive: true });
