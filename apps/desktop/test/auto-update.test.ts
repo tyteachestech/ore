@@ -1,8 +1,11 @@
-// Never let these tests talk to launchd, GitHub or a phone, even if the old updater returns.
+// Never let these tests talk to launchd, GitHub or a phone.
 import { afterAll, expect, test } from "bun:test";
-import { copyFileSync, symlinkSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, symlinkSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pass } from "../scripts/auto-update";
+import type { Run } from "../scripts/master-checks";
 
 const home = mkdtempSync(join(tmpdir(), "ore-paused-"));
 afterAll(() => rmSync(home, { recursive: true, force: true }));
@@ -25,13 +28,142 @@ function run(script: string, ...args: string[]) {
   });
 }
 
-// F1610
-test("the old updater never pulls, retries a failed install, contacts a phone or advances a build marker", () => {
-  const job = "../scripts/auto-update.ts";
-  expect(run(job, "run").exitCode).toBe(0);
-  expect(run(job, "install").exitCode).not.toBe(0);
-  expect(existsSync(attempts)).toBe(false);
-  for (const file of ["app-built", "phone-built"]) expect(readFileSync(join(cache, file), "utf8")).toBe("old");
+// D433, amended 2026-12-29: automatic installs, only of a green master, only while he is away from the Mac.
+function mac() {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ore-auto-")));
+  const at = { cache: join(root, "cache"), applications: join(root, "Applications"), releases: join(root, "releases") };
+  const macos = join(at.applications, "Ore.app/Contents/MacOS");
+  for (const d of [at.cache, at.releases, macos]) mkdirSync(d, { recursive: true });
+  for (const f of ["ore", "ore-cli"]) writeFileSync(join(macos, f), f, { mode: 0o755 });
+  const old = "a".repeat(40), sha = "b".repeat(40);
+  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {} };
+  const did: string[] = [];
+  let asked = "";
+  const run: Run = (cmd) => {
+    const c = cmd.join(" ");
+    if (c.startsWith("ioreg -c")) return `"HIDIdleTime" = ${is.idle * 1e9}`;
+    if (c.startsWith("ioreg -n")) return is.locked ? "<key>CGSSessionScreenIsLocked</key>\n\t<true/>" : "";
+    if (c.startsWith("pmset")) return `PreventUserIdleDisplaySleep    0\n${is.playing}`;
+    if (c.startsWith("sysctl")) return `{ ${is.load} 3.0 3.0 }`;
+    if (c === "git branch --show-current") return "master";
+    if (c === "git status --porcelain") return is.dirty;
+    if (c.startsWith("git pull")) return "";
+    if (c === "git rev-parse HEAD") return is.docs[0] ?? is.newer[0]!;
+    if (c.startsWith(`git rev-list --first-parent ${old}..HEAD -- apps/desktop `)) return is.newer.join("\n");
+    if (c === `git rev-list --first-parent ${is.newer.at(-1)}^..HEAD`) return [...is.docs, ...is.newer].join("\n");
+    if (c.startsWith("bun apps/desktop/scripts/mac-load.ts") || cmd[0] === "codesign") return "";
+    if (c.startsWith("gh api")) return "ahead";
+    if (c.startsWith("gh run list")) { asked = cmd[cmd.indexOf("--commit") + 1]!; if (is.back) is.idle = 1; return JSON.stringify([{ databaseId: c.includes("test.yml") ? 1 : 2 }]); }
+    if (c.startsWith("gh run view")) {
+      const jobs = (cmd[3] === "1" ? ["test", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)] : ["bench", "stress"]).map((name) => ({ name, status: "completed", conclusion: "success" }));
+      return JSON.stringify({ headSha: asked, headBranch: "master", event: "push", status: "completed", conclusion: is.red.includes(asked) ? "failure" : "success", jobs });
+    }
+    if (cmd[0] === "lsappinfo") return is.open ? "ASN:0x0" : "";
+    if (c.includes("CGDisplayIsAsleep")) return is.dark ? "1" : "0";
+    if (cmd[0] === "osascript") { did.push("quit"); is.open = !is.closes; return ""; }
+    if (cmd[0] === "caffeinate") { did.push(`promote ${cmd.at(-1)}`); is.promote(); return ""; }
+    if (cmd[0] === "open") { did.push("open"); is.open = true; return ""; }
+    throw new Error(`unexpected: ${c}`);
+  };
+  // The receipt app:promote leaves for the build now installed.
+  const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+  mkdirSync(join(at.releases, old));
+  writeFileSync(join(at.releases, old, "receipt.json"), JSON.stringify({ sha: old, after: `${hash("ore")}.${hash("ore-cli")}` }));
+  return { is, did, sha, releases: at.releases, go: () => pass({ repo: root, ...at, run, sleep: async () => {} }) };
+}
+
+test("automatic installs: a green master goes on once he is away: Ore closes, the checked install runs, Ore opens again", async () => {
+  const { did, sha, go } = mac();
+  expect(await go()).toBe(`installed ${sha.slice(0, 9)}`);
+  expect(did).toEqual(["quit", `promote ${sha}`, "open"]);
+});
+
+test("automatic installs: while the newest merge is red or still running, the newest green one goes on", async () => {
+  const { is, did, sha, go } = mac();
+  is.newer.unshift("c".repeat(40));
+  is.red = ["c".repeat(40)];
+  await go();
+  expect(did).toContain(`promote ${sha}`);
+});
+
+test("automatic installs: an app change GitHub tested only as part of the docs merge after it still goes on", async () => {
+  const { is, did, sha, go } = mac();
+  is.docs = ["d".repeat(40)];
+  is.red = [sha];
+  await go();
+  expect(did).toContain(`promote ${is.docs[0]}`);
+});
+
+test("automatic installs: over a build of unknown age only master's newest goes on, and Ore stays open while that one is red", async () => {
+  const { is, did, releases, go } = mac();
+  rmSync(join(releases, "a".repeat(40)), { recursive: true });
+  is.docs = ["d".repeat(40)];
+  is.red = [...is.docs];
+  expect(await go()).toContain("has not passed");
+  expect(did).toEqual([]);
+  is.red = [];
+  await go();
+  expect(did).toContain(`promote ${is.docs[0]}`);
+});
+
+test("automatic installs: Ore stays closed if it was closed", async () => {
+  const { is, did, sha, go } = mac();
+  is.open = false;
+  await go();
+  expect(did).toEqual([`promote ${sha}`]);
+});
+
+test("automatic installs: nothing closes Ore while he is there, the Mac is locked, dark or busy, something plays, a check is red, or only docs changed", async () => {
+  const waits: [string, (is: ReturnType<typeof mac>["is"]) => void][] = [
+    ["in use", (is) => (is.idle = 60)],
+    ["in use", (is) => (is.back = true)], // he came back while GitHub was asked
+    ["locked", (is) => (is.locked = true)],
+    ["display is off", (is) => (is.dark = true)],
+    ["playing", (is) => (is.playing = "pid 410(coreaudiod): [0x1] PreventUserIdleSystemSleep")],
+    ["playing", (is) => (is.playing = "PreventUserIdleDisplaySleep    1")],
+    ["busy", (is) => (is.load = "14.2")],
+    ["has not passed", (is) => (is.red = is.newer)],
+    ["clean master", (is) => (is.dirty = " M package.json")],
+    ["up to date", (is) => (is.newer = [])],
+  ];
+  for (const [says, set] of waits) {
+    const { is, did, go } = mac();
+    set(is);
+    expect(await go()).toContain(says);
+    expect(did).toEqual([]);
+  }
+});
+
+test("automatic installs: a build that fails twice waits for the next merge, and Ore opens again each time", async () => {
+  const { is, did, go } = mac();
+  is.promote = () => { throw new Error("too slow"); };
+  expect(await go()).toContain("too slow");
+  await go();
+  expect(await go()).toContain("waits for the next merge");
+  expect(did.filter((d) => d === "open").length).toBe(2);
+  is.newer.unshift("c".repeat(40));
+  is.promote = () => {};
+  expect(await go()).toBe("installed ccccccccc");
+});
+
+test("automatic installs: coming back while a check runs doesn't count against the build", async () => {
+  const { is, go } = mac();
+  is.promote = () => { is.idle = 1; throw new Error("Quit Ore before changing builds."); };
+  for (let i = 0; i < 3; i++) { is.idle = 600; expect(await go()).toContain("Quit Ore"); }
+});
+
+test("automatic installs: an Ore that won't close is left alone", async () => {
+  const { is, did, go } = mac();
+  is.closes = false;
+  expect(await go()).toContain("didn't close");
+  expect(did).toEqual(["quit", "open"]);
+});
+
+test("automatic installs: a rollback pauses them, so the build he removed doesn't come back", async () => {
+  const { did, releases, go } = mac();
+  writeFileSync(join(releases, "paused"), "x");
+  expect(await go()).toContain("paused");
+  expect(did).toEqual([]);
 });
 
 test("a failed Nightly build on master cannot retry the everyday install", () => {

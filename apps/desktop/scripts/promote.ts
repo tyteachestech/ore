@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Only the explicit command can replace Ore.app. No build, hook or updater invokes it.
+// Only this command can replace Ore.app: run by hand, or by auto-update.ts once master is green and the Mac is idle (D433).
 import { checkMaster, execute, masterFrom, type Run } from "./master-checks";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -30,14 +30,20 @@ function exact(sha: string, cwd: string, run: Run) {
   clean(cwd, run);
 }
 
+/** The installed app's hashes, and the commit it was built from when this command put it there. */
+export function installedBuild(applications: string, state: string, run: Run) {
+  const hashes = verify(join(applications, "Ore.app"), run);
+  const sha = readdirSync(state).find((name) => {
+    const receipt = join(state, name, "receipt.json");
+    return /^[a-f0-9]{40}$/.test(name) && existsSync(receipt) && JSON.parse(readFileSync(receipt, "utf8")).after === hashes;
+  });
+  return { hashes, sha };
+}
+
 // An older build could open a library the installed one has already written to. Going back is app:rollback's job.
 // Returns the installed build's hashes: it must still be that build when the new one takes its place.
 function notOlder(sha: string, { repo, applications, state, run }: Machine) {
-  const installed = verify(join(applications, "Ore.app"), run);
-  const from = readdirSync(state).find((name) => {
-    const receipt = join(state, name, "receipt.json");
-    return /^[a-f0-9]{40}$/.test(name) && existsSync(receipt) && JSON.parse(readFileSync(receipt, "utf8")).after === installed;
-  });
+  const { hashes: installed, sha: from } = installedBuild(applications, state, run);
   // A build this command didn't install (a downloaded one) doesn't say its age, so only master's newest is surely not older.
   if (!from && masterFrom(sha, run) !== "identical")
     throw new Error("app:promote didn't install the current build, so it can't tell which is newer. Pull, and use the HEAD of master.");
@@ -89,7 +95,7 @@ function build(sha: string, scratch: string, machine: Machine) {
   const cli = join(app, "Contents/MacOS/ore-cli");
   // Check the release front-end before Nightly builds its own. Both use this exact CLI.
   run(["bun", "run", "release:check"], { ...opts, env: { ...env, ORE_BRIDGE_BIN: cli } });
-  run(["bun", "run", "bench:ux", "--rounds", "5"], { ...opts, env: { ...env, ORE_BIN: cli } });
+  run(["bun", "run", "bench:ux", "--rounds", "5"], { ...opts, env: { ...env, ORE_BIN: cli, ORE_NIGHTLY_ON_TOP: "1" } });
   exact(sha, cwd, run);
   // A copy has its own filesystem identity. Its signed helper must start from that exact location.
   const checkStaged = (copy: string) => run(["bun", "apps/desktop/scripts/check-bundle.ts", copy], opts);
@@ -169,7 +175,11 @@ export async function promote(args: string[], machine: Machine) {
     try {
       // Compiled before the long build: a merge pulled into this checkout meanwhile must not change what runs.
       machine.run(["swiftc", join(import.meta.dir, "swap.swift"), "-o", join(scratch, "swap")]);
-      if (action === "rollback") return exchange(sha, scratch, machine);
+      if (action === "rollback") {
+        exchange(sha, scratch, machine);
+        // Or the next pass of auto-update.ts would put back the build he just removed.
+        return writeFileSync(join(state, "paused"), `${sha}\n`);
+      }
       checkout(sha, machine);
       const installed = flag === "--check" ? undefined : notOlder(sha, machine);
       checkMaster(sha, machine.run);
@@ -191,7 +201,7 @@ if (import.meta.main) {
       work: join(homedir(), "Library/Caches/ore/promote"), run: execute,
     });
     const [action, sha, flag] = args;
-    if (action === "rollback") console.log(`Restored the Ore build before ${sha}.`);
+    if (action === "rollback") console.log(`Restored the Ore build before ${sha}. Automatic installs are paused until bun run auto-update install.`);
     else if (flag === "--check") console.log(`Checked ${sha}. Everyday builds are unchanged.`);
     else console.log(`Installed ${sha}. To undo, quit Ore and run bun run app:rollback ${sha}`);
   } catch (e) {

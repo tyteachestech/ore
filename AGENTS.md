@@ -54,7 +54,7 @@ What someone learns from imports as fully as possible: web articles, video, podc
 - **Review pictures stay out of git (they made the repo 1.1 GB).** Put them in the project's shared files and link them. A picture a test reads lives beside its test.
 - **Ship by `docs/WORKFLOW.md`.**
   - Once `/code-review` is clean, `bun run ship --reviewed` merges on green, on the Mac and in the cloud.
-  - Everyday builds change only through `app:promote`. `app:build` and Nightly are for testing.
+  - The everyday Mac app changes only through `app:promote`, which a job runs by itself on a green master (D433). `app:build` and Nightly are for testing.
   - A physical iPhone install happens only when Tyler asks (D433). His yes in the project chat counts as asking.
   - `~/Developer/ore` stays on `master`, and branches live in worktrees. Git housekeeping is yours, never Tyler's.
 
