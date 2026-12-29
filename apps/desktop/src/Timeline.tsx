@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { RATINGS } from "./DayLine";
 import { Hint } from "./Hint";
-import { span, stepsOf, type Step } from "./memory";
+import { heightOf, heightsOf, span, stepsOf, type Step } from "./memory";
 import { PHONE, type CardHistory } from "./ore";
 import { count } from "./util";
 
@@ -12,13 +12,10 @@ const SHOWN = 8;
 const HIGH = 56, WIDEST = 300;
 const log = (days: number) => Math.log1p(Math.max(0, days));
 
-/** Where the line stands at each review: up by the longest gap held, so a new longest always rises past everything before it,
- *  and along by the days between, squeezed so an early week still shows beside a late month. After a miss it keeps part of
- *  its height: something learned well and missed is not back at nothing. */
+/** Where the line stands at each review: up by `heightsOf`, and along by the days between, squeezed so an early week still
+ *  shows beside a late month. */
 function place(steps: readonly Step[], high: number) {
-  const best = Math.max(1, ...steps.map((s) => s.best));
-  const share = (held: number) => 0.16 + 0.84 * (held / best) ** 0.6;
-  const tall = steps.map((s) => (s.rating === 1 ? 0.45 * share(s.best) : share(s.held)));
+  const tall = heightsOf(steps);
   const wide = steps.map((s, i) => (i ? (high / 56) * (12 + 14 * log(s.gap)) : 0));
   const k = Math.min(1, (WIDEST - 8) / (wide.reduce((n, w) => n + w, 0) || 1));
   const up = (t: number) => high - 4 - t * (high - 8);
@@ -30,7 +27,7 @@ function place(steps: readonly Step[], high: number) {
     const foot = p.x - Math.min(9, (p.x - from.x) * 0.45), low = steps[i + 1]!.rating === 1 ? Math.max(slip, p.y) : slip;
     return `C${from.x + (foot - from.x) * 0.3} ${from.y + (slip - from.y) * 0.75} ${foot - (foot - from.x) * 0.3} ${slip} ${foot} ${slip}C${foot + 4} ${slip} ${p.x - 4} ${low === slip ? p.y : low} ${p.x} ${p.y}`;
   });
-  return { at, parts, wide: x + 4, up: (held: number) => up(share(held)) };
+  return { at, parts, wide: x + 4, up: (held: number) => up(heightOf(held, steps)) };
 }
 
 /** One exercise's memory as a line that builds up (D-new-memory-line): each recall lifts it, the slope after it is gentler each
@@ -58,7 +55,7 @@ export function Timeline({ history }: { history: CardHistory }) {
   const steps = stepsOf(history.reviews).slice(-SHOWN);
   // A touch has no hover: on the phone a tap on the row lists each review's rating and date under it (Codex UX sweep 9).
   const [listed, setListed] = useState(false);
-  const said = steps.map((s) => `${RATINGS[s.rating - 1]} · ${day(s.ts)}${s.gap && s.rating > 1 ? ` · after ${span(s.gap)}` : ""}`);
+  const said = steps.map((s) => `${s.day.map((r) => RATINGS[r.rating - 1]).join(", then ")} · ${day(s.ts)}${s.gap && s.rating > 1 ? ` · after ${span(s.gap)}` : ""}`);
   const { at } = place(steps, HIGH);
   const { best, held } = steps.at(-1)!;
   // What he has proved, in words: the line has no scale of its own.

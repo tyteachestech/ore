@@ -1004,7 +1004,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
           <div className="review-moment" key={moment.n} data-kind={moment.kind} data-color={moment.color} role="status">
-            <MemoryLine steps={stepsOf(moment.reviews).slice(-4)} high={28} past={moment.past} fresh />
+            {/* The iPhone's head bar and the quick quiz have room for the newest rise and its words. */}
+            {moment.reviews.length > 0 && <MemoryLine steps={stepsOf(moment.reviews).slice(PHONE || quick ? -2 : -4)} high={28} past={moment.past} fresh />}
             <span className="moment-why">{moment.line}</span>
           </div>
         )}

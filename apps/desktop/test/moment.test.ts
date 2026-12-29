@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { span, stepsOf } from "../src/memory";
+import { heightsOf, span, stepsOf } from "../src/memory";
 import { momentFor } from "../src/moment";
 import type { CardHistory } from "../src/ore";
 
@@ -33,6 +33,27 @@ test("the relearn pass on the day of a miss is no gap held, and an evening to th
   expect(stepsOf(h([[30, 3], [10, 3], [9.99, 1]]).reviews).map((x) => [x.rating, x.held, x.best])).toEqual([[3, 0, 0], [1, 0, 20]]);
   const night = [new Date(2026, 10, 1, 22), new Date(2026, 10, 2, 7)].map((d) => ({ ts: d.toISOString(), rating: 3 as R }));
   expect(stepsOf(night)[1]!.held).toBe(1);
+});
+
+test("a second go minutes later is no gap held, even across midnight, and the day keeps every rating he gave", () => {
+  const at = (d: number, hour: number, min: number, rating: R) => ({ ts: new Date(2026, 10, d, hour, min).toISOString(), rating });
+  const s = stepsOf([at(1, 12, 0, 3), at(9, 23, 55, 1), at(10, 0, 5, 3)]);
+  expect(s.map((x) => [x.rating, x.held, x.day.map((r) => r.rating)])).toEqual([[3, 0, [3]], [1, 0, [1, 3]]]);
+});
+
+test("a recall never draws the line lower, however short its gap after a miss", () => {
+  for (const back of [1, 2, 3, 7, 20, 28]) {
+    const tall = heightsOf(stepsOf(h([[90, 3], [62, 3], [30, 1], [30 - back, 3]]).reviews));
+    expect(tall[2]!).toBeLessThan(tall[1]!);
+    expect(tall[3]!).toBeGreaterThan(tall[2]!);
+    expect(tall[3]!).toBeLessThanOrEqual(1);
+  }
+  expect(heightsOf(stepsOf(h([[60, 3], [30, 3], [25, 3]]).reviews)).slice(1)).toEqual([1, 1]);
+});
+
+test("a new case solved in the day's second go shows its words with no line: nothing on the line rose", () => {
+  const m = momentFor(h([[40, 3], [0.01, 1]]), 3, { now: NOW, remix: true })!;
+  expect([m.kind, m.reviews]).toEqual(["applied", []]);
 });
 
 test("a gap is said in the unit a person would use, never more than he held", () => {

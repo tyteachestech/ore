@@ -5,13 +5,16 @@ import type { CardHistory } from "./ore";
 
 type Rated = CardHistory["reviews"][number];
 /** One review on its exercise's line. `gap`: whole days since the one before. `held`: the longest gap he has recalled it
- *  across since he last missed it, 0 on a miss. `best`: the longest he ever had, this review included. */
-export type Step = Rated & { gap: number; held: number; best: number };
+ *  across since he last missed it, 0 on a miss. `best`: the longest he ever had, this review included. `day`: this
+ *  review and any second look the same day. */
+export type Step = Rated & { gap: number; held: number; best: number; day: Rated[] };
 
 const DAY = 86_400_000;
 const midnight = (ts: string | number) => new Date(ts).setHours(0, 0, 0, 0);
+/** Less than this between two reviews is a second look, even across midnight. */
+const SECOND_LOOK = 4 * 3_600_000;
 /** Days between two reviews on his calendar: an evening and the next morning are a day apart. */
-const daysBetween = (a: string, b: string) => Math.max(0, Math.round((midnight(b) - midnight(a)) / DAY));
+const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a) < SECOND_LOOK ? 0 : Math.max(0, Math.round((midnight(b) - midnight(a)) / DAY)));
 
 /** The line's steps, oldest first. A second go on the same day (the relearn pass after a miss) is no gap held, so it
  *  adds no step; it leaves the miss standing. */
@@ -21,12 +24,25 @@ export function stepsOf(reviews: readonly Rated[]): Step[] {
     const was = out.at(-1), gap = was ? daysBetween(was.ts, r.ts) : 0;
     if (was && !gap) {
       // Missed on a second look that day: the day ends on a miss.
-      if (r.rating === 1) out[out.length - 1] = { ...was, rating: 1, held: 0 };
+      out[out.length - 1] = { ...was, ...(r.rating === 1 ? { rating: 1, held: 0 } : {}), day: [...was.day, r] };
       continue;
     }
     const held = r.rating === 1 ? 0 : Math.max(was?.held ?? 0, gap);
-    out.push({ ...r, gap, held, best: Math.max(was?.best ?? 0, held) });
+    out.push({ ...r, gap, held, best: Math.max(was?.best ?? 0, held), day: [r] });
   }
+  return out;
+}
+
+export const heightOf = (held: number, steps: readonly Step[]) => 0.16 + 0.84 * (held / Math.max(1, ...steps.map((s) => s.best))) ** 0.6;
+/** How high the line stands at each step, 0 to 1: up by the longest gap held, against the longest he ever held, so a new
+ *  longest always rises past everything before it. After a miss it keeps part of its height (something learned well and
+ *  missed is not back at nothing), and the recall after it always lifts it. */
+export function heightsOf(steps: readonly Step[]): number[] {
+  const out: number[] = [];
+  steps.forEach((s, i) => {
+    const lifted = steps[i - 1]?.rating === 1 ? out[i - 1]! + 0.08 : 0;
+    out.push(s.rating === 1 ? 0.45 * heightOf(s.best, steps) : Math.max(heightOf(s.held, steps), lifted));
+  });
   return out;
 }
 

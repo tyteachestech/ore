@@ -4268,6 +4268,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 :is(.quick, .phone) .review-moment { position: static; flex: 0 1 auto; translate: none; }
 .quick .review-moment { height: 30px; }
 /* An iPhone's head bar is narrow: the words take a second line, never an ellipsis. */
+.phone .review-moment { gap: 8px; margin-right: -14px; padding: 0 12px; }
 .phone .moment-why { white-space: normal; line-height: 16px; }
 .quick .quick-ring { order: -1; }
 /* At the top, over the centred exercise: the answer's controls and the ratings are the foot (D414), and there it lay
