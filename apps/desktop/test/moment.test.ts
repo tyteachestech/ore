@@ -1,51 +1,89 @@
 import { expect, test } from "bun:test";
-import { MOMENT_MOOD, momentFor } from "../src/moment";
-import type { CardGem, CardHistory } from "../src/ore";
+import { heightsOf, span, stepsOf } from "../src/memory";
+import { momentFor } from "../src/moment";
+import type { CardHistory } from "../src/ore";
 
-const NOW = Date.parse("2026-11-12T12:00:00Z");
+const NOW = new Date(2026, 10, 12, 12).getTime();
 const DAY = 86_400_000;
-const h = (now: CardGem, after: Partial<Record<1 | 2 | 3 | 4, CardGem & { days: number }>>, lastDaysAgo = 38, longest = 30): CardHistory => ({
-  reviews: [{ ts: new Date(NOW - lastDaysAgo * DAY).toISOString(), rating: 3 }],
-  longest_days: longest,
-  next: { 1: "", 2: "", 3: "", 4: "" },
-  gem: { ...now, after: { 1: { kind: "rough", days: 0 }, 2: { kind: "rough", days: 1 }, 3: { kind: "rough", days: 3 }, 4: { kind: "rough", days: 6 }, ...after } },
+type R = 1 | 2 | 3 | 4;
+/** Reviews that many days ago, each with its rating. */
+const h = (past: [ago: number, rating: R][], o: { longest?: number; applied?: boolean } = {}) => ({
+  reviews: past.map(([ago, rating]) => ({ ts: new Date(NOW - ago * DAY).toISOString(), rating })),
+  longest_days: o.longest ?? 400,
+  applied: !!o.applied,
+  next: { 1: "a", 2: "h", 3: "g", 4: "e" },
+}) as unknown as CardHistory;
+const line = (past: [number, R][], rating: R, o: Parameters<typeof h>[1] & Parameters<typeof momentFor>[2] = {}) => {
+  const m = momentFor(h(past, o), rating, { now: NOW, ...o });
+  return m && `${m.kind}: ${m.line}`;
+};
+
+test("the line rises only to gaps he recalled across, falls on a miss, and keeps the longest he held", () => {
+  const s = stepsOf(h([[100, 3], [97, 3], [87, 2], [59, 3], [29, 1], [22, 3], [10, 4]]).reviews);
+  expect(s.map((x) => [x.gap, x.held, x.best])).toEqual([[0, 0, 0], [3, 3, 3], [10, 10, 10], [28, 28, 28], [30, 0, 28], [7, 7, 28], [12, 12, 28]]);
 });
 
-test("the moment after a rating (D237): only a gem that is cut, comes loose, is polished, or a recall worth three weeks; an everyday rating has none", () => {
-  // An everyday Good on a growing rock, and on a cut gem that gains a few days: no moment.
-  expect(momentFor(h({ kind: "rough" }, {}), 3, { now: NOW })).toBeNull();
-  expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 9 } }), 3, { now: NOW })).toBeNull();
-  // No history (a phone without it): nothing, and no crash.
+test("a recall sooner than the last gap never lowers the line", () => {
+  expect(stepsOf(h([[60, 3], [30, 3], [25, 3]]).reviews).map((x) => x.held)).toEqual([0, 30, 30]);
+});
+
+test("the relearn pass on the day of a miss is no gap held, and an evening to the next morning is a day", () => {
+  expect(stepsOf(h([[30, 3], [10, 1], [9.99, 3]]).reviews).map((x) => [x.rating, x.held])).toEqual([[3, 0], [1, 0]]);
+  // Two looks on a day, the second a miss: the day ends on the miss.
+  expect(stepsOf(h([[30, 3], [10, 3], [9.99, 1]]).reviews).map((x) => [x.rating, x.held, x.best])).toEqual([[3, 0, 0], [1, 0, 20]]);
+  const night = [new Date(2026, 10, 1, 22), new Date(2026, 10, 2, 7)].map((d) => ({ ts: d.toISOString(), rating: 3 as R }));
+  expect(stepsOf(night)[1]!.held).toBe(1);
+});
+
+test("a second go minutes later is no gap held, even across midnight, and the day keeps every rating he gave", () => {
+  const at = (d: number, hour: number, min: number, rating: R) => ({ ts: new Date(2026, 10, d, hour, min).toISOString(), rating });
+  const s = stepsOf([at(1, 12, 0, 3), at(9, 23, 55, 1), at(10, 0, 5, 3)]);
+  expect(s.map((x) => [x.rating, x.held, x.day.map((r) => r.rating)])).toEqual([[3, 0, [3]], [1, 0, [1, 3]]]);
+});
+
+test("a recall never draws the line lower, however short its gap after a miss", () => {
+  for (const back of [1, 2, 3, 7, 20, 28]) {
+    const tall = heightsOf(stepsOf(h([[90, 3], [62, 3], [30, 1], [30 - back, 3]]).reviews));
+    expect(tall[2]!).toBeLessThan(tall[1]!);
+    expect(tall[3]!).toBeGreaterThan(tall[2]!);
+    expect(tall[3]!).toBeLessThanOrEqual(1);
+  }
+  expect(heightsOf(stepsOf(h([[60, 3], [30, 3], [25, 3]]).reviews)).slice(1)).toEqual([1, 1]);
+});
+
+test("a new case solved in the day's second go shows its words with no line: nothing on the line rose", () => {
+  const m = momentFor(h([[40, 3], [0.01, 1]]), 3, { now: NOW, remix: true })!;
+  expect([m.kind, m.reviews]).toEqual(["applied", []]);
+});
+
+test("a gap is said in the unit a person would use, never more than he held", () => {
+  expect([1, 13, 14, 27, 60, 61, 95, 729, 730].map(span)).toEqual(["1 day", "13 days", "2 weeks", "3 weeks", "8 weeks", "2 months", "3 months", "23 months", "2 years"]);
+});
+
+test("each rating says what it showed: a recall its gap, a miss only a gap of a week or more held before (D479)", () => {
+  expect(line([[70, 3], [56, 3]], 3)).toBe("held: Held 8 weeks");
+  expect(line([[70, 3], [56, 3]], 2)).toBe("held: Held 8 weeks"); // Hard is still a recall
+  expect(line([[70, 3], [42, 3]], 1)).toBe("miss: Held 4 weeks before");
+  // Nothing worth naming: a first look, a second one the same day, a short gap missed, a second miss running, no history.
+  expect(line([], 3)).toBeNull();
+  expect(line([[0.01, 3]], 3)).toBeNull();
+  expect(line([[9, 3], [6, 3]], 1)).toBeNull();
+  expect(line([[70, 3], [42, 3], [5, 1]], 1)).toBeNull();
   expect(momentFor(undefined, 3)).toBeNull();
-  // Cut: the days it added and how long since he saw it.
-  const cut = momentFor(h({ kind: "ready" }, { 3: { kind: "cut", days: 27 } }), 3, { now: NOW })!;
-  expect(cut).toMatchObject({ tone: "cut", kind: "cut", days: 27, from: { kind: "ready" }, to: { kind: "cut" } });
-  expect(cut.line).toBe("Cut · last seen 38 days ago");
-  // Missed a cut gem: it comes loose, no days, and the line is true to whether he was sure.
-  const miss = momentFor(h({ kind: "cut" }, { 1: { kind: "dull", days: 0 } }), 1, { now: NOW, sure: true })!;
-  expect(miss).toMatchObject({ tone: "miss", kind: "miss", days: 0, to: { kind: "dull" } });
-  expect(miss.line).toBe("Came loose");
-  expect(momentFor(h({ kind: "cut" }, { 1: { kind: "dull", days: 0 } }), 1, { now: NOW })!.line).toBe("Came loose");
-  // A first cut with no earlier review to count from still says what a cut gem is.
-  expect(momentFor({ ...h({ kind: "ready" }, { 3: { kind: "cut", days: 27 } }), reviews: [] }, 3, { now: NOW })!.line).toBe("Cut");
-  // A miss on a rock that was never cut loses nothing he had: no moment.
-  expect(momentFor(h({ kind: "rough" }, {}), 1, { now: NOW, sure: true })).toBeNull();
-  // Won back: the rim.
-  const back = momentFor(h({ kind: "dull" }, { 3: { kind: "cut", seam: true, days: 22 } }), 3, { now: NOW })!;
-  expect(back).toMatchObject({ tone: "cut", kind: "won", to: { kind: "cut", seam: true } });
-  expect(back.line).toBe("Won back");
-  // Polished: a new case passed on a cut gem, once.
-  expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 4 } }), 3, { now: NOW, remix: true })).toMatchObject({ tone: "cut", kind: "polished", to: { polished: true }, line: "Polished" });
-  expect(momentFor(h({ kind: "cut", polished: true }, { 3: { kind: "cut", polished: true, days: 4 } }), 3, { now: NOW, remix: true })).toBeNull();
-  // A hard recall on a gem already cut: three weeks or more of memory is the biggest reward there is.
-  expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 61 } }), 3, { now: NOW })).toMatchObject({ tone: "deep", kind: "deep", days: 61, line: "Longest gap yet · 38 days" });
-  // Only past the longest gap he has recalled anything across (D462): in a grown library an on-time review
-  // of any old gem adds three weeks, so without this the rarest moment came every few answers.
-  expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 61 } }, 38, 38), 3, { now: NOW })).toBeNull();
+});
+
+test("winning a memory back is said once, when he passes the gap he had, with the reviews it took", () => {
+  const lost: [number, R][] = [[107, 3], [79, 3], [40, 1], [33, 3]];
+  expect(line(lost, 3)).toBe("back: Past 4 weeks again, in 2 reviews");
+  expect(line([[80, 3], [52, 3], [20, 1], [10, 3]], 3)).toBe("held: Held 10 days"); // not there yet
+  expect(line([[140, 3], [112, 3], [73, 1], [66, 3], [33, 3]], 3)).toBe("held: Held 4 weeks"); // already back
+});
+
+test("his longest gap across anything, and the first time he solves one as a new case, say so instead (D462, D66)", () => {
+  expect(line([[70, 3], [38, 3]], 3, { longest: 30 })).toBe("longest: Longest gap yet · 5 weeks");
   // The next exercise was fetched before the last rating was in the log, so this session's own longest counts too.
-  expect(momentFor(h({ kind: "cut" }, { 3: { kind: "cut", days: 61 } }), 3, { now: NOW, longest: 53 })).toBeNull();
-  // A gem that is cut still gets its moment, however short the gap.
-  expect(momentFor(h({ kind: "ready" }, { 3: { kind: "cut", days: 27 } }, 38, 90), 3, { now: NOW })!.kind).toBe("cut");
-  // The mole's pose per kind: the laugh is for a gem won back alone, and a miss never gets a sad one (D62).
-  expect(MOMENT_MOOD).toEqual({ cut: "proud", won: "laugh", polished: "wink", deep: "surprised", miss: "nod" });
+  expect(momentFor(h([[70, 3], [38, 3]], { longest: 30 }), 3, { now: NOW, longest: 53 })!.kind).toBe("held");
+  expect(line([[70, 3], [38, 3]], 3, { remix: true })).toBe("applied: Solved a new case");
+  expect(line([[70, 3], [38, 3]], 2, { remix: true })).toBe("held: Held 5 weeks");
+  expect(line([[70, 3], [38, 3]], 3, { remix: true, applied: true })).toBe("held: Held 5 weeks");
 });

@@ -2049,7 +2049,7 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .phone .clear-filters { position: relative; }
 .phone .clear-filters::after { content: ""; position: absolute; inset: -15px -6px; }
 /* The phone's review history: the line is a 44 pt tap that lists each review's rating and date (Codex UX sweep 9). */
-.timeline-tap { display: block; width: 100%; text-align: left; min-height: 44px; padding: 18px 0; margin: -18px 0; background: none; border: 0; }
+.timeline-tap { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; width: 100%; text-align: left; min-height: 44px; background: none; border: 0; }
 .timeline-list { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 /* The Dig's Close, Cancel and Done are 44 pt taps on the phone (Codex UX sweep 8). */
 .phone .skill-recall-close { width: 44px; height: 44px; margin: -9px -9px -9px auto; }
@@ -3565,7 +3565,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .review-end .review-foot { flex-direction: column-reverse; align-self: stretch; gap: 12px; margin-top: auto; padding-top: 32px; }
 .phone .review-end .review-foot .pill-btn.quiz-go { width: 100%; height: 52px; justify-content: center; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
 .phone .review-end .review-foot .quiz-ghost { height: 44px; font-size: 15px; }
-.phone .review-memory { padding-top: 8px; } /* its line's 44 pt tap ends below Open in source's */
+.phone .review-memory { padding-top: 12px; } /* its line's 44 pt tap ends below Open in source's */
 .phone .review-card:not(:has(textarea)) > #review-sure, .phone .review-card > .review-memory { margin-top: auto; }
 /* The ratings bar on the iPhone (F887): it ends at the clear space over the home indicator, which the page then
    no longer keeps for itself, and a toast stands above it as on the Mac. */
@@ -4251,35 +4251,40 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 :is(.home-gear, .review-passage figcaption button, .review-quotes button, .review-tools button, .ask-starters button, .cite, .tutor-sources,
   .library-sources button, .settings-back, .tutor-chip button, .tutor-acts button, .tutor-title):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
-/* Timeline.tsx (D149): a card's reviews on a line above the ratings. A hairline, 8px dots in the rating's
-   colour at their time to scale, and a hollow dot where the rating under the pointer puts the next one.
-   Nothing moves: it shows on every card. */
-.timeline { display: inline-flex; align-items: center; gap: 4px; }
-.timeline i { width: 6px; height: 6px; border-radius: 50%; background: var(--rate); }
-.timeline .rate-1 { --rate: var(--c-red); }
-.timeline .rate-2 { --rate: var(--c-orange); }
-.timeline .rate-3 { --rate: var(--c-green); }
-.timeline .rate-4 { --rate: var(--c-blue); }
-/* The exercise's gem beside its reviews (D237): one line, the gem on the timeline's midline. */
-.review-memory { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
-.review-gem { flex: none; display: inline-grid; border-radius: 4px; }
-.review-gem:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Timeline.tsx (D149, D479): an exercise's memory as a line that builds up, filled in under it. */
+.memory-line { flex: none; display: block; overflow: visible; }
+.memory-path { fill: none; stroke: var(--skill, var(--muted)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.memory-fill { fill: var(--skill, var(--muted)); opacity: 0.16; }
+.memory-best { stroke: var(--skill, var(--muted)); stroke-width: 1; opacity: 0.5; }
+.memory-dot { fill: var(--skill, var(--muted)); stroke: var(--skill, var(--muted)); stroke-width: 1.5; }
+.memory-dot[data-missed] { fill: var(--bg); }
+.timeline { position: relative; display: inline-block; }
+.timeline i { position: absolute; width: 14px; height: 18px; border-radius: 4px; translate: -50% -50%; }
+.review-memory { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 22px; }
+.timeline-list { flex-basis: 100%; }
+.timeline-held { flex: none; color: var(--muted); font-size: 13px; }
 /* A rating waiting for its second press. */
 .review-guard { margin: 10px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
-/* The moment after a rating that changed the gem: it sits over the next card and never holds it back. */
-/* D271: the reward after a rating is a chip in the head bar: the gem, then the days it added in
-   dots, then what became of it. It never sits over the question or a button. */
-.review-moment { position: absolute; z-index: 5; left: 50%; top: 6px; display: flex; align-items: center; gap: 10px; height: 40px; width: max-content; max-width: calc(100% - 32px); padding: 0 16px 0 12px; box-shadow: var(--float); border-radius: 999px; background: var(--bg-raised, var(--bg)); translate: -50% 0; overflow: hidden; animation: moment-drop var(--t-4) var(--ease-out) both, moment-leave var(--t-3) var(--ease-out) 3.7s forwards; pointer-events: none; }
-.review-moment[data-tone="miss"] { animation-delay: 0s, 5.7s; }
-.moment-days { display: flex; align-items: center; gap: 6px; color: var(--muted); font: 500 12px/14px var(--mono); }
-.moment-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
-.review-moment[data-days] .moment-why::before { content: "· "; }
-/* The quick quiz and the iPhone have no room beside the buttons for more than the gem and its days. */
-:is(.quick, .phone) .review-moment { position: static; flex: none; translate: none; }
+/* What a rating showed (D271, D479): a chip in the head bar, its line climbing to the gap he just held, then
+   the words. It never sits over the question or a button, and never holds the next exercise back. */
+.review-moment { position: absolute; z-index: 5; left: 50%; top: 6px; display: flex; align-items: center; gap: 12px; height: 40px; width: max-content; max-width: calc(100% - 32px); padding: 0 16px 0 12px; box-shadow: var(--float); border-radius: 999px; background: var(--bg-raised, var(--bg)); translate: -50% 0; overflow: hidden; animation: moment-drop var(--t-4) var(--ease-out) both, moment-leave var(--t-3) var(--ease-out) 3.2s forwards; pointer-events: none; }
+.review-moment[data-kind="miss"] { animation-delay: 0s, 4.7s; }
+.review-moment .memory-dot[data-missed] { fill: var(--bg-raised, var(--bg)); }
+.moment-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+.memory-line[data-fresh] .memory-path[data-now] { stroke-dasharray: 1; animation: memory-climb var(--t-moment) var(--ease-out) 120ms backwards; }
+.memory-line[data-fresh] .memory-dot[data-now] { transform-box: fill-box; transform-origin: center; animation: memory-land var(--t-3) var(--ease-out) 460ms backwards; }
+/* Winning one back is the rare one: its landing springs. */
+.memory-line[data-back] .memory-dot[data-now] { animation: memory-land-big var(--t-moment) var(--ease-spring) 460ms backwards; }
+@keyframes memory-climb { from { stroke-dashoffset: 1; } }
+@keyframes memory-land { from { opacity: 0; } }
+@keyframes memory-land-big { from { opacity: 0; transform: scale(2.6); } }
+/* The quick quiz and the iPhone keep the chip among the head bar's buttons. */
+:is(.quick, .phone) .review-moment { position: static; flex: 0 1 auto; translate: none; }
 .quick .review-moment { height: 30px; }
+/* An iPhone's head bar is narrow: the words take a second line, never an ellipsis. */
+.phone .review-moment { gap: 8px; margin-right: -14px; padding: 0 12px; }
+.phone .moment-why { white-space: normal; line-height: 16px; }
 .quick .quick-ring { order: -1; }
-.phone .review-moment .moment-mole { display: none; }
-:is(.quick, .phone) .review-moment[data-days] .moment-why { display: none; }
 /* At the top, over the centred exercise: the answer's controls and the ratings are the foot (D414), and there it lay
    over the last key point as he compared. */
 .review-goal { position: absolute; z-index: 5; left: 50%; top: 56px; display: flex; align-items: flex-end; gap: 12px; translate: -50% 0; animation: moment-rise var(--t-4) var(--ease-out) both; }
@@ -4295,19 +4300,9 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .review-goal { position: static; translate: none; justify-content: center; margin-bottom: 16px; }
 .phone .review-goal .says { white-space: normal; flex-wrap: wrap; justify-content: center; }
 .phone .review-goal .mole { display: none; }
-.moment-mole { flex: none; align-self: flex-end; display: inline-grid; margin: 0 0 -14px 2px; }
-.moment-gem { flex: none; display: inline-grid; }
-.moment-gem > .gem { grid-area: 1 / 1; }
-.moment-gem > .gem:first-child { animation: moment-was var(--t-3) var(--ease-out) 350ms both; }
-.moment-gem > .gem:last-child { animation: moment-now var(--t-moment) var(--ease-spring) 350ms both; }
-.review-moment[data-tone="miss"] .moment-gem > .gem:last-child { animation-timing-function: var(--ease-out); animation-duration: var(--t-4); }
 @keyframes moment-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes moment-drop { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes moment-leave { to { opacity: 0; transform: translateY(-4px); } }
-@keyframes moment-was { to { opacity: 0; transform: scale(0.9); } }
-@keyframes moment-now { from { opacity: 0; transform: scale(0.8); } }
-/* Still (the global rule stops every animation): only the gem it became shows. */
-@media (prefers-reduced-motion: reduce) { .moment-gem > .gem:first-child { display: none; } }
 
 /* Settings › Reading previews (D151): a choice shown as small cards of itself. 64×44 cards 6px apart, the picked
    one ringed in `focus`; arrows move and pick. A page card draws three text lines on its own page colour; a

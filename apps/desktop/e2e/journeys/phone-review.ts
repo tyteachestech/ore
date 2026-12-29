@@ -955,6 +955,18 @@ journey("phone: a tap on an exercise's history line lists each review's rating a
   await line.waitFor({ timeout: 3000 });
   await tap(page, line);
   await page.locator(".timeline-list").filter({ hasText: /(Again|Hard|Good|Easy) · / }).waitFor();
+  // What the rating showed fits the head bar whole, its longest words too: they were cut off beside a long line.
+  await tap(page, page.getByRole("button", { name: "Again", exact: true }));
+  const chip = page.locator(".review-moment");
+  await chip.waitFor();
+  for (const words of [null, "Past 4 weeks again, in 2 reviews", "Longest gap yet · 23 months"]) {
+    const cut = await chip.evaluate((el, words) => {
+      const why = el.querySelector<HTMLElement>(".moment-why")!;
+      if (words) why.textContent = words;
+      return why.scrollHeight > why.clientHeight || why.getBoundingClientRect().height > el.clientHeight || why.scrollWidth > why.clientWidth;
+    }, words);
+    if (cut) throw new Error(`the chip cuts off "${words ?? (await chip.innerText())}"`);
+  }
 }, "phone");
 
 journey("phone: after a rating scrolled down a long answer, the next exercise opens at the top of its question (F740)", async (page) => {

@@ -429,8 +429,8 @@ function longestRecalled(lib: Library): number {
 
 /** A card's reviews, where each rating would put the next one (D149), and its gem: as it is now and as each
  *  rating would leave it, with the days of memory (FSRS stability) that rating adds. `longest_days`: the longest gap he
- *  has recalled any exercise across, so review can tell his longest yet (D462). */
-export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; longest_days: number; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
+ *  has recalled any exercise across, so review can tell his longest yet (D462). `applied`: he has solved it as a new case. */
+export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; longest_days: number; applied: boolean; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
   const card = typeof cardRef === "string" ? findCard(lib, cardRef) : cardRef;
   const { retention, w, prior, before, at } = stateBefore(lib, card, now);
   const after = (rating: Rating) => nextState(before, at, rating, retention, w, zoneOf(now));
@@ -459,6 +459,7 @@ export function cardHistory(lib: Library, cardRef: string | Card, now = new Date
   return {
     reviews: prior.map((r) => ({ ts: r.ts, rating: r.rating as Rating })),
     longest_days: longestRecalled(lib),
+    applied: past.applied,
     next: { 1: after(1).due, 2: after(2).due, 3: after(3).due, 4: after(4).due },
     gem: { ...today(), after: { 1: then(1), 2: then(2), 3: then(3), 4: then(4) } },
   };
