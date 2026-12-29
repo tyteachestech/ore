@@ -10,11 +10,10 @@ import { stepsOf } from "../memory";
 import { opt, ore, type HeldCard, type Question, type Skill, type Try } from "../ore";
 import { questionText, type useQuestionEdits, type useQuestions } from "../Questions";
 import { questionActions } from "../skill/QuestionsView";
-import { useSources } from "../skill/sources";
 import { byNear } from "../skill/Strip";
 import { useLibraryChanges, type Notify } from "../util";
 import { useLate, Working } from "../Working";
-import { isUsed } from "./quest";
+import { askedFirst, isUsed } from "./quest";
 import { AskQuest, Mini, QuestBoard, Ticket } from "./QuestBoard";
 
 /** This many before "Show all": what fits a glance. */
@@ -37,10 +36,9 @@ export function QuestSkill({ skill, qs, edits, tries, open, onOpen, asking, onAs
 }) {
   const all = qs.qs ?? [];
   const cards = useHeldCards(skill.id);
-  const sources = useSources(all.flatMap((q) => [q.item, ...q.matches.map((m) => m.item)]));
   const [every, setEvery] = useState({ tiles: false, next: false });
   const late = useLate(qs.qs === null && !qs.failed, 300);
-  const live = byNear(all), on = live[0], ahead = live.slice(1);
+  const live = askedFirst(byNear(all)), on = live[0], ahead = live.slice(1);
   const it = open ? all.find((q) => q.id === open) : undefined;
   useEffect(() => { if (open && qs.qs && !it) onOpen(null); }, [open, qs.qs, it]);
 
@@ -71,7 +69,7 @@ export function QuestSkill({ skill, qs, edits, tries, open, onOpen, asking, onAs
     <div className="quest-page">
       {on ? (
         <div className="quest-on">
-          <Mini q={on} sources={sources} actions={questionActions(on, { edits, onSource })} onOpen={() => onOpen(on.id)} />
+          <Mini q={on} actions={questionActions(on, { edits, onSource })} onOpen={() => onOpen(on.id)} />
           <button className="pill-btn quest-go" onClick={() => onOpen(on.id)}>{on.answers.length ? "Carry on" : "Start"}</button>
         </div>
       ) : !asking && <AskQuest main skills={[skill]} skill={skill} notify={notify} onAsked={(id) => (qs.reload(), onAdded(), onOpen(id))} />}
@@ -102,7 +100,7 @@ export function QuestSkill({ skill, qs, edits, tries, open, onOpen, asking, onAs
       {(on || asking) && <section>
         <h2>{ahead.length ? "Next questions" : "Another question"}</h2>
         <div className="quest-next">
-          {ahead.slice(0, every.next ? undefined : NEXT).map((q) => <Mini key={q.id} q={q} sources={sources} actions={questionActions(q, { edits, onSource })} onOpen={() => onOpen(q.id)} />)}
+          {ahead.slice(0, every.next ? undefined : NEXT).map((q) => <Mini key={q.id} q={q} actions={questionActions(q, { edits, onSource })} onOpen={() => onOpen(q.id)} />)}
           {asking ? <AskQuest skills={[skill]} skill={skill} notify={notify} onClose={() => onAsking(false)} onAsked={(id) => (onAsking(false), qs.reload(), onAdded(), onOpen(id))} /> : <button className="quest-new" onClick={() => onAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" />Ask a question</button>}
         </div>
         {ahead.length > NEXT && !every.next && <button className="settings-btn quest-quiet" onClick={() => setEvery((e) => ({ ...e, next: true }))}>Show all</button>}

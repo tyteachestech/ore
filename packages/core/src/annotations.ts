@@ -267,9 +267,11 @@ export function findAnnotation(lib: Library, ref: string): { item: Item; annotat
   return { item, annotation: own.annotation };
 }
 
-/** A question and nothing to read, also once he has planned to use its answer (the plan is a mark on the question). */
+/** A question and nothing to read. A question that is its own text stays one once he plans to use its answer (the plan
+ *  is a mark on it); a question asked about a passage does not, since the passage is there to read. */
 export function onlyQuestion(a: Annotation): boolean {
-  return hasMark(a, "question") && !hasMark(a, "card") && !markText(a, "keep");
+  const others = marksOf(a).filter((m) => m !== "question");
+  return hasMark(a, "question") && !markText(a, "keep") && (!others.length || (others.join() === "apply" && !markText(a, "question")));
 }
 
 /** A snippet that only carries a question (typed on a skill page, or captured with Question intent) or

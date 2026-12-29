@@ -44,6 +44,8 @@
 .pc.gap b { display: block; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
 .pc.gap span { font-size: 13px; line-height: 18px; }
 .pc.gap.find { padding: 24px 18px 18px; font-size: 14px; color: var(--muted); }
+.pc.gap.find:has(> .settings-btn) { padding: 0; }
+.pc.gap.find > .settings-btn { height: auto; min-height: 56px; font: inherit; font-weight: 500; color: var(--text); background: none; }
 .pc.gap.find .desk-found { display: grid; gap: 14px; }
 
 /* The answer: a sheet. */
@@ -72,9 +74,9 @@
 .quest-mini .t { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .quest-new { align-items: center; color: var(--muted); }
 .quest-new svg { width: 14px; }
-.pips { flex: none; display: flex; justify-content: flex-start; gap: 3px; width: 45px; padding-top: 3px; }
-.pips i { flex: 1; height: 15px; border-radius: 2px; background: var(--bg-active); }
-.pips i[data-full] { background: var(--question-solid); }
+.quest-mini > svg { flex: none; width: 20px; height: 20px; color: var(--question-solid); }
+.pips { flex: none; display: flex; gap: 2px; margin-left: auto; padding-top: 4px; }
+.pips i { width: 12px; height: 12px; border-radius: 3px; background: var(--question-solid); }
 .quest-ask { grid-column: 1 / -1; padding: 12px 0; }
 .quest-home > .quest-ask { padding-top: 24px; }
 .quest-ask > .field { width: 100%; max-width: 640px; padding: 12px 14px; border-radius: 10px; font-size: 16px; line-height: 24px; }
@@ -93,9 +95,9 @@
 .quest-on { display: flex; align-items: center; gap: 20px; padding: 16px 18px; border-radius: 14px; background: color-mix(in srgb, var(--question-solid) 15%, var(--bg)); }
 .quest-on .quest-mini { flex: 1; width: auto; align-items: center; gap: 18px; margin: 0; padding: 0; border-radius: 4px; font-size: 20px; font-weight: 600; line-height: 26px; letter-spacing: -0.01em; }
 .quest-on .quest-mini .t { -webkit-line-clamp: 4; }
-.quest-on .pips { width: 66px; padding: 0; }
-.quest-on .pips i { height: 26px; border-radius: 4px; }
-.quest-on .pips i:not([data-full]) { background: color-mix(in srgb, var(--question-solid) 24%, var(--bg)); }
+.quest-on .quest-mini > svg { width: 24px; height: 24px; }
+.quest-on .pips { padding: 0; }
+.quest-on .pips i { width: 18px; height: 18px; border-radius: 4px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .tile { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 152px; padding: 16px 18px; border-radius: 12px; background: var(--bg-raised); text-align: left; transition: background var(--t-1) var(--ease-out); }
 .tile .t { font-size: 15px; font-weight: 500; line-height: 21px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }

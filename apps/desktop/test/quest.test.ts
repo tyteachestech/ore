@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Item, Question, Try } from "../src/ore";
-import { leadsOf, parts, pips, questToday, stepOf } from "../src/quests/quest";
+import { askedFirst, leadsOf, parts, questToday, stepOf } from "../src/quests/quest";
 
 const q = (p: Partial<Question> = {}) => ({ id: "q", item: "own", item_title: "Own", typed: true, status: "open", answers: [], matches: [], ...p }) as unknown as Question;
 const piece = (item?: string) => ({ ts: item ?? "t", text: "a piece", item }) as Question["answers"][number];
@@ -36,10 +36,10 @@ test("his last words are the answer only once he has said so", () => {
   expect(parts(q({ status: "done" }), answers)).toEqual({ said: answers[1]!, pieces: [answers[0]!] });
 });
 
-test("an open quest always shows a gap, and never more than four blocks", () => {
-  expect(pips(q(), [])).toEqual([false]);
-  expect(pips(q({ answers: Array(9).fill(piece()) }), [])).toEqual([true, true, true, false]);
-  expect(pips(q({ answers: [piece()] }), Array(9).fill({ item: "x", title: "x" }))).toEqual([true, false, false, false]);
+test("a question he worded comes before a passage only marked as one, and before a lone mark", () => {
+  const passage = q({ id: "p", typed: false, exact: "The gap only shows after a delay" }), mark = q({ id: "m", typed: false, exact: "A page", note: "?" });
+  const noted = q({ id: "n", typed: false, exact: "A page", note: "Why does it fade" }), typed = q({ id: "t", exact: "How long" }), other = q({ id: "o", typed: false, exact: "对儿童也成立吗？" });
+  expect(askedFirst([passage, mark, noted, typed, other]).map((x) => x.id)).toEqual(["n", "t", "o", "p", "m"]);
 });
 
 test("today's quest stays through the day it is answered, then gives way", () => {

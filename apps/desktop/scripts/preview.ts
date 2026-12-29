@@ -41,7 +41,7 @@ writeFileSync(join(out, "index.html"), `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <title>${title}</title>
-<meta name="claude:search" content="A working preview of the Ore app on a made-up month of learning: its skill page on Mac and iPhone.">
+<meta name="claude:search" content="A working preview of the Ore app on a made-up month of learning: Home and its skill page on Mac and iPhone.">
 </head>
 <body>
 <div id="root"></div>

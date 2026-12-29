@@ -9,13 +9,14 @@ import { Grow } from "../Grow";
 import { Hint } from "../Hint";
 import { is, keepKeysIn, label, useKeymap } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
-import { opt, ore, PHONE, type Item, type Question, type Skill, type Try } from "../ore";
+import { opt, ore, PHONE, type Question, type Skill, type Try } from "../ore";
 import { announce, Piece, questionText, useAnswer, type useQuestionEdits, type useQuestions } from "../Questions";
 import { Found, questionActions, useResearch } from "../skill/QuestionsView";
 import { placeIn, howFar, useSources } from "../skill/sources";
 import { count, soFar } from "../skill/Strip";
 import { focusQuietly, kept, type Notify } from "../util";
-import { isUsed, leadsOf, parts, pips, stepOf } from "./quest";
+import { isUsed, leadsOf, parts, stepOf } from "./quest";
+import { Question as QuestionIcon } from "../icons";
 import "./quests.css";
 
 const plans = kept<string>("ore.quest-plan-drafts", 30 * 24 * 3600_000);
@@ -187,13 +188,14 @@ export function Ticket({ t, onOpen, fresh }: { t: Try; onOpen: () => void; fresh
   );
 }
 
-/** A question when it isn't the one open: how much of it he has, then the question. */
-export function Mini({ q, sources, actions, onOpen }: { q: Question; sources: Map<string, Item>; actions?: MenuAction[]; onOpen: () => void }) {
+/** A question when it isn't the one open, and the pieces of it he has. */
+export function Mini({ q, actions, onOpen }: { q: Question; actions?: MenuAction[]; onOpen: () => void }) {
   const said = soFar(q);
   const it = (
     <button className="quest-mini" onClick={onOpen}>
-      <span className="pips" aria-hidden="true">{pips(q, leadsOf(q, sources, placeIn)).map((full, i) => <i key={i} data-full={full || undefined} />)}</span>
-      <span className="t">{questionText(q)}</span>{said && <span className="sr-only">. {said}</span>}
+      <QuestionIcon size={20} aria-hidden="true" />
+      <span className="t">{questionText(q)}</span>
+      {q.answers.length > 0 && <span className="pips" aria-hidden="true">{q.answers.slice(0, 4).map((a) => <i key={a.ts} />)}</span>}{said && <span className="sr-only">. {said}</span>}
     </button>
   );
   return actions ? <WithMenu actions={actions} hold>{it}</WithMenu> : it;
@@ -236,7 +238,7 @@ export function AskQuest({ skills, skill, notify, onAsked, onClose, main }: { sk
       <div className="quest-acts">
         <button className={main ? "pill-btn quest-go" : "settings-btn quest-quiet"} disabled={busy}>Ask</button>
         {!skill && skills.length > 1 && <MoreButton className="settings-btn quest-quiet" align="start" hint="The skill it belongs to" label={`Skill: ${under?.name}`} icon={<>{under?.name}</>} actions={skills.map((s) => ({ id: s.id, label: s.name, checked: s.id === under?.id, run: () => setUnder(s) }))} />}
-        {onClose && <button type="button" className="settings-btn quest-quiet" onClick={onClose}>Cancel</button>}
+        {onClose && <button type="button" className="settings-btn quest-quiet" onClick={onClose}>Cancel{!PHONE && <> <kbd>Esc</kbd></>}</button>}
       </div>
     </form>
   );

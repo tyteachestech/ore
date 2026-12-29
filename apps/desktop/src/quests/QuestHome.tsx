@@ -22,7 +22,7 @@ import { errorText, load, save, useDay, useKeptScroll, useLibraryChanges, type N
 import { focusQuietly } from "../focus-near";
 import { useLate, Working } from "../Working";
 import { Plus } from "../icons";
-import { questToday, type Kept } from "./quest";
+import { askedFirst, questToday, type Kept } from "./quest";
 import { AskQuest, Mini, QuestBoard, Ticket } from "./QuestBoard";
 
 type Props = {
@@ -79,11 +79,11 @@ export function QuestHome({ items, empty, skills, skillsLoading, itemsReady = tr
   const ready = !!open && itemsReady && (!skillsLoading || skills.length > 0);
   // A question he just typed is its own source, which no list shows: until the sources are read again it has no skill.
   const mine = (open?.questions ?? []).filter(skillOf);
-  const quest = ready ? questToday(mine, kept, day, () => questionToSettle(mine, items, skills)?.q) : undefined;
+  const quest = ready ? questToday(mine, kept, day, () => askedFirst([questionToSettle(mine, items, skills)?.q, ...byNear(mine)].filter((q) => !!q))[0]) : undefined;
   const skill = quest && skillOf(quest);
   const go = (id: string) => { const next = { day, id }; save(KEY, JSON.stringify(next)); setKept(next); setAsking(false); (PHONE ? root.current?.closest(".phone-page") : root.current)?.scrollTo({ top: 0 }); };
   useEffect(() => { if (quest && (kept?.id !== quest.id || (quest.status !== "done" && kept.day !== day))) { const next = { day, id: quest.id }; save(KEY, JSON.stringify(next)); setKept(next); } }, [quest?.id, quest?.status, day]);
-  const others = byNear(mine).filter((q) => q.id !== quest?.id);
+  const others = askedFirst(byNear(mine)).filter((q) => q.id !== quest?.id);
 
   const waits = tryInPlay((open?.tries ?? []).filter((t) => t.id !== quest?.id), skills);
   const book = continueReading(items).find((i) => i.status === "reading" && !i.archived_at && !archivedOnly(i.skills, skills));
@@ -132,7 +132,7 @@ export function QuestHome({ items, empty, skills, skillsLoading, itemsReady = tr
 
   return (
     <div className="home quest-home" ref={root}>
-      {late && <Working label={PHONE ? "Opening Today…" : "Opening Home…"} />}
+      {late && !drawn && <Working label={PHONE ? "Opening Today…" : "Opening Home…"} />}
       {error && <div className="home-error" role="alert"><p className="err">{error}</p><button className="pill-btn" onClick={() => (void retry(), onRetry?.())}>Try again</button></div>}
       {empty && today ? (
         <EmptyStart onAdd={onAdd}>{PHONE ? "Nothing to read yet. Add a link, any text, a file or a photo with +." : <>Nothing to read yet. Paste a link, a file or any text with <b>{label(keys.add)}</b>, or drop files here.</>}</EmptyStart>
@@ -145,7 +145,7 @@ export function QuestHome({ items, empty, skills, skillsLoading, itemsReady = tr
       </>}
       {quest && !empty && (
         <nav className="quest-next" aria-label="Your other questions">
-          {others.slice(0, 3).map((q) => <Mini key={q.id} q={q} sources={sources} onOpen={() => go(q.id)} />)}
+          {others.slice(0, 3).map((q) => <Mini key={q.id} q={q} onOpen={() => go(q.id)} />)}
           {asking ? <AskQuest skills={live} notify={notify} onClose={() => setAsking(false)} onAsked={(id) => (go(id), onAdded())} /> : <button className="quest-new" onClick={() => setAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" />Ask a question</button>}
         </nav>
       )}

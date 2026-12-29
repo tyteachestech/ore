@@ -35,11 +35,10 @@ export function parts(q: Pick<Question, "status">, answers: Question["answers"])
   return { said, pieces: said ? answers.slice(0, -1) : answers };
 }
 
-/** How a quest looks when it is small: a block for each piece and a gap for each reading that may hold one. There is
- *  always a gap while it is open, and never more than four blocks. */
-export function pips(q: Question, leads: Lead[]): boolean[] {
-  const have = Math.min(3, q.answers.length), gaps = Math.min(4 - have, Math.max(1, leads.length));
-  return [...Array<boolean>(have).fill(true), ...Array<boolean>(gaps).fill(false)];
+/** Questions he worded himself come before passages only marked as one: "The gap shows later" names nothing to find out. */
+export function askedFirst(list: Question[]): Question[] {
+  const asked = (q: Question) => (q.typed || !!q.note?.trim() || /[?\uFF1F\u061F]/.test(q.exact)) && /\p{L}{2}/u.test(q.note?.trim() || q.exact);
+  return [...list.filter(asked), ...list.filter((q) => !asked(q))];
 }
 
 export type Kept = { day: string; id: string };
