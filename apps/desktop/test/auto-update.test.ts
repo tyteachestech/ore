@@ -37,7 +37,7 @@ function mac() {
   for (const d of [at.cache, at.releases, macos]) mkdirSync(d, { recursive: true });
   for (const f of ["ore", "ore-cli"]) writeFileSync(join(macos, f), f, { mode: 0o755 });
   const old = "a".repeat(40), sha = "b".repeat(40);
-  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {} };
+  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {}, crowded: false };
   const did: string[] = [];
   let asked = "";
   const run: Run = (cmd) => {
@@ -62,7 +62,8 @@ function mac() {
     if (c.startsWith(`git rev-list --first-parent ${old}..HEAD -- apps/desktop `)) return is.newer.join("\n");
     if (!is.newer.length && c === `git rev-list --first-parent ${is.phoneNewer.at(-1)}^..HEAD`) return is.phoneNewer.join("\n");
     if (c === `git rev-list --first-parent ${is.newer.at(-1)}^..HEAD`) return [...is.docs, ...is.newer].join("\n");
-    if (c.startsWith("bun apps/desktop/scripts/mac-load.ts") || cmd[0] === "codesign") return "";
+    if (c.startsWith("bun apps/desktop/scripts/mac-load.ts")) { if (is.crowded) throw new Error("wait for them"); return ""; }
+    if (cmd[0] === "codesign") return "";
     if (c.startsWith("gh api")) return "ahead";
     if (c.startsWith("gh run list")) { asked = cmd[cmd.indexOf("--commit") + 1]!; if (is.back) is.idle = 1; return JSON.stringify([{ databaseId: c.includes("test.yml") ? 1 : 2 }]); }
     if (c.startsWith("gh run view")) {
@@ -85,7 +86,7 @@ function mac() {
   const hash = (s: string) => createHash("sha256").update(s).digest("hex");
   mkdirSync(join(at.releases, old));
   writeFileSync(join(at.releases, old, "receipt.json"), JSON.stringify({ sha: old, after: `${hash("ore")}.${hash("ore-cli")}` }));
-  return { is, did, sha, releases: at.releases, go: () => pass({ repo: root, ...at, run, sleep: async () => {} }) };
+  return { is, did, sha, releases: at.releases, applications: at.applications, go: () => pass({ repo: root, ...at, run, sleep: async () => {} }) };
 }
 
 test("automatic installs: a green master goes on once he is away: Ore closes, the checked install runs, Ore opens again", async () => {
@@ -228,20 +229,30 @@ test("automatic installs: the iPhone waits while Ore is open there, while newer 
   }
 });
 
-test("automatic installs: a phone build that fails twice waits for the next merge; opening Ore there meanwhile, or taking the phone away, doesn't count", async () => {
+test("automatic installs: a broken Ore on the Mac doesn't hold up the iPhone", async () => {
+  const { is, applications, sha, go } = mac();
+  is.phone = BEHIND;
+  rmSync(join(applications, "Ore.app"), { recursive: true });
+  const said = await go();
+  expect(said).toStartWith("Mac: stopped: ");
+  expect(said).toEndWith(`iPhone: installed ${sha.slice(0, 9)}`);
+});
+
+test("automatic installs: a phone build that fails twice waits for the next merge; opening Ore there meanwhile, taking the phone away or a busy Mac doesn't count", async () => {
   const { is, did, go } = mac();
   is.newer = [];
   is.phoneInstall = () => { is.phone += "\nOre is open on the iPhone."; throw new Error("open"); };
   for (let i = 0; i < 3; i++) { is.phone = BEHIND; await go(); }
   is.phoneInstall = () => { is.phone = ""; throw new Error("gone"); };
   for (let i = 0; i < 3; i++) { is.phone = BEHIND; await go(); }
-  expect(did.length).toBe(6);
-  is.phone = BEHIND;
+  is.phoneInstall = () => { is.crowded = true; throw new Error("crowded"); };
+  for (let i = 0; i < 3; i++) { is.phone = BEHIND; await go(); is.crowded = false; }
+  expect(did.length).toBe(9);
   is.phoneInstall = () => { throw new Error("signing"); };
   expect(await go()).toContain("signing");
   await go();
   expect(await go()).toContain("iPhone: bbbbbbbbb failed 2 times");
-  expect(did.length).toBe(8);
+  expect(did.length).toBe(11);
 });
 
 test("a failed Nightly build on master cannot retry the everyday install", () => {

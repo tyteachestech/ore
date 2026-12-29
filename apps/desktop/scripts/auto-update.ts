@@ -80,7 +80,9 @@ export async function pass(m: Machine): Promise<string> {
   // The iPhone's too: its build takes the whole Mac for minutes.
   if (untouched(run) < AWAY_S) return "waiting: the Mac is in use";
   if (git("branch", "--show-current") !== "master" || git("status", "--porcelain")) return "waiting: ~/Developer/ore isn't a clean master";
-  if (answers(run, ["bun", "apps/desktop/scripts/mac-load.ts", "check", "--alone"], repo) === undefined) return "waiting: a tester is running, or memory is low";
+  const crowded = () => answers(run, ["bun", "apps/desktop/scripts/mac-load.ts", "check", "--alone"], repo) === undefined && "waiting: a tester is running, or memory is low";
+  const full = crowded();
+  if (full) return full;
   if (answers(run, ["git", "pull", "--ff-only", "--quiet", "origin", "master"], repo) === undefined) return "waiting: couldn't pull master";
 
   /** The newest green commit with an app change this device lacks; nothing when it lacks none. */
@@ -97,8 +99,9 @@ export async function pass(m: Machine): Promise<string> {
     });
     return { sha, why: `waiting: ${why}` };
   };
-  /** Installs it, unless it failed too often. `hisDoing`: he came in the way, which says nothing about the build. */
-  const attempt = async (device: Device, sha: string, work: () => unknown, hisDoing: () => boolean) => {
+  /** Installs it, unless it failed too often. `inTheWay`: he, or the Mac, had other things to do, which says nothing
+   *  about the build. */
+  const attempt = async (device: Device, sha: string, work: () => unknown, inTheWay: () => boolean) => {
     const file = join(cache, "auto-update.json");
     const memory: Memory = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
     const short = sha.slice(0, 9), was = memory.failed?.[device], times = was?.sha === sha ? was.times : 0;
@@ -109,7 +112,7 @@ export async function pass(m: Machine): Promise<string> {
       await work();
       return `installed ${short}`;
     } catch (e) {
-      if (!hisDoing()) writeFileSync(file, JSON.stringify({ ...memory, failed: { ...memory.failed, [device]: { sha, times: times + 1 } } }));
+      if (!inTheWay()) writeFileSync(file, JSON.stringify({ ...memory, failed: { ...memory.failed, [device]: { sha, times: times + 1 } } }));
       return `${short} was not installed. ${(e as Error).message}`;
     }
   };
@@ -140,12 +143,16 @@ export async function pass(m: Machine): Promise<string> {
     // It is built from the checkout as it stands, so nothing unchecked may have come after the green commit.
     if (git("diff", "--name-only", next.sha, "HEAD", "--", ...PHONE_APP)) return "waiting: master's newest is still being checked";
     if (now.includes("Ore is open on the iPhone")) return "waiting: Ore is open there";
+    const head = git("rev-parse", "HEAD"), full = crowded(); // the Mac's own install may just have ended
+    if (full) return full;
     return attempt("iPhone", next.sha, () => {
       run(["bun", "install", "--frozen-lockfile"], { cwd: repo });
       run(["bun", "run", "phone:install", "--install-if-closed"], { cwd: repo, live: true });
-    }, () => status() === undefined || isOpen());
+    }, () => status() === undefined || isOpen() || git("rev-parse", "HEAD") !== head || !!crowded());
   };
-  return `Mac: ${await mac()}; iPhone: ${await phone()}`;
+  // One that can't be read (a broken Ore.app) doesn't hold up the other.
+  const say = (work: () => Promise<string>) => work().catch((e) => `stopped: ${(e as Error).message}`);
+  return `Mac: ${await say(mac)}; iPhone: ${await say(phone)}`;
 }
 
 /** Marks this install's way back as the job's own and removes the job's oldest. One from an install by hand has no mark,
