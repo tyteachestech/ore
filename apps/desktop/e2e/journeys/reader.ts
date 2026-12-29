@@ -1068,7 +1068,7 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     }));
     await answer(1);
     await page.reload();
-    // It shows once his note stands above it: drawn first, the note pushed the × from under his press (F-new-recall-dismiss-press-moved).
+    // It shows once his note stands above it: drawn first, the note pushed the × from under his press (F3254).
     await page.evaluate(() => void ((window as unknown as { __ORE_HOLD: Record<string, unknown[]> }).__ORE_HOLD = { notes: ["manual"] }));
     await openSource(page, "A book in two chapters");
     await until("the note is on its way", () => isHeld(page, "notes"));

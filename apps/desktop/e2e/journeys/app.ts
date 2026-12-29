@@ -855,7 +855,7 @@ journey("skill page: proof counts show without levels, a ring or optional-use ga
   if (!(await counts.innerText()).includes("Applied 4")) throw new Error("Applied is missing");
   if (/Used|Part of how I work/.test(await counts.innerText())) throw new Error("optional use looks unfinished");
   if (await page.locator(".skill-level, .skill-badge .gem").count()) throw new Error("memory still earns a level or gem");
-  if (await page.locator(".skill-badge .progress-ring").count()) throw new Error("the icon wears a ring again (D-new-skill-no-ring)");
+  if (await page.locator(".skill-badge .progress-ring").count()) throw new Error("the icon wears a ring again (D485)");
   // The line of it over time shows where the window has room.
   await page.setViewportSize({ width: 1500, height: 800 });
   try { await counts.locator(".shown-line").waitFor(); } finally { await page.setViewportSize({ width: 1280, height: 800 }); }

@@ -585,7 +585,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   }, [key, scroller]);
   // Text from outside the editor (a saved recall, ⌘Z) draws it anew, empty for a few frames: his place is put back.
   // Feedback standing under the note waits out of sight till then: the note came in above it and pushed its × from
-  // under his press (F-new-recall-dismiss-press-moved).
+  // under his press (F3254).
   useLayoutEffect(() => {
     restoring.current = true;
     mark.current!.dataset.settling = "";

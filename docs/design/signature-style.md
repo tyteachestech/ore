@@ -17,7 +17,7 @@ What that means for new work:
 
 Everything below is how the look got here. Where it says dots, mono labels, jewel colours or dark only, the quiet look has replaced it.
 
-## Starting a session (2026-12-29, D-new-home-asks)
+## Starting a session (2026-12-29, D484)
 
 Home opens on the question the next session starts with; pressing it answers it. Minutes, plan and week as three things over the reading list read as "thrown there randomly" to Tyler, so Today is one panel with one thing to do. What follows is how it got there (D417, 2026-12-12).
 
