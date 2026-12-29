@@ -6,6 +6,7 @@ import { listCards, writeNewCard } from "../src/cards.ts";
 import { addText } from "../src/ingest/index.ts";
 import { findItem } from "../src/items.ts";
 import { paths } from "../src/library.ts";
+import { PLAN_CHANGED } from "../src/marks.ts";
 import { withLock } from "../src/lock.ts";
 import { addTry, listTries, markTried, planTry, reflections, tryingNow, useCount } from "../src/tries.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -304,4 +305,21 @@ test("a saved use can become part of how he works and reopen without inventing a
   await new Promise(resolve => setTimeout(resolve, 5));
   const back = (await markTried(lib, a.id, { again: true, reflection: done.reflection })).tried;
   expect(back.uses).toEqual(used.uses);
+});
+
+test("the use saved last takes his words, a next plan or makes the try his, without adding a use or losing the plan he follows", async () => {
+  const lib = await tempLibrary();
+  const { tried: t } = await addTry(lib, { skill: "learning", plan: "Shoes by the door" });
+  await expect(markTried(lib, t.id, { last: true, reflection: "None yet" })).rejects.toThrow("no saved use");
+  await markTried(lib, t.id, { again: true });
+  await planTry(lib, t.id, { plan: "Shoes on the mat" }); // changed on the iPhone meanwhile
+  await expect(markTried(lib, t.id, { last: true, reflection: "Ran", next: "Shoes and socks", ifPlan: "Shoes by the door" })).rejects.toThrow(PLAN_CHANGED);
+  const worded = (await markTried(lib, t.id, { last: true, reflection: "Ran" })).tried;
+  expect(worded).toMatchObject({ status: "open", note: "Shoes on the mat" });
+  expect(worded.uses).toMatchObject([{ plan: "Shoes by the door", reflection: "Ran" }]);
+  expect((await markTried(lib, t.id, { last: true, reflection: "" })).tried.uses![0]!.reflection).toBeUndefined();
+  await markTried(lib, t.id, { last: true, reflection: "Ran", next: "Shoes and socks", ifPlan: "Shoes on the mat" });
+  const his = (await markTried(lib, t.id, { last: true, mine: true })).tried;
+  expect(his).toMatchObject({ status: "done", note: "Shoes and socks", reflection: "Ran", uses: [] });
+  await expect(markTried(lib, t.id, { last: true, mine: true })).rejects.toThrow("no saved use"); // finished on another device first
 });

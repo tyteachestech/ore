@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
@@ -77,6 +77,9 @@ function fromResearch(intent: unknown) {
 /** A source's highlight log, read across devices (`annotations.jsonl` and `annotations.<device>.jsonl`). */
 export const annotationsPath = (dir: string) => join(dir, "annotations.jsonl");
 export { waitingForHighlights };
+
+/** Whether a source's highlight log names a mark at all, read without parsing it: most sources hold no try. */
+export const logNames = (dir: string, mark: MarkField | Intent) => logFiles(annotationsPath(dir)).some((f) => readFileSync(f, "utf8").includes(`"${mark}"`));
 
 /** Every revision of every highlight in the source folder `dir`, deleted ones included. */
 export function annotationRevs(dir: string): Annotation[] {

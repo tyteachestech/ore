@@ -146,7 +146,7 @@ test("what he recalled is said as it was: all of it, one, none, and a day caught
   expect(await said({ kept: 5 })).toBe("Remembered 5 of 5. This is when each one comes back.");
   expect(await said({ kept: 1, ahead: [{ due: days(1), skill: "ai" }] })).toBe("Remembered 1 of 1. This is when it comes back.");
   // Nothing recalled is never counted out loud (D62); the days ahead still say when.
-  expect(await said({ kept: 0, missed_count: 2 })).toBe("Remembered 0 of 2. This is when each one comes back.");
+  expect(await said({ kept: 0, missed_count: 2 })).toBe("This is when each one comes back.");
   expect(await said({ kept: 5 }, { ...today(true, 240_000), caught_up: true })).toBe("Remembered 5 of 5. You’re all caught up, so today counts. This is when each one comes back.");
   // An app that ran before the CLI knew the days ahead shows none.
   expect(await said({ kept: 5, ahead: undefined })).toBe("Remembered 5 of 5.");

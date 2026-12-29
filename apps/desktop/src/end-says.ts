@@ -6,9 +6,11 @@ import { longGapText, rescuedWorthSaying, type SessionEnd } from "./ore";
  *  `question`: the exercise a long gap is about, shown under his words (D462). */
 export type Said = { text: string; hint?: string; question?: string; verdict?: true; rare?: { kind: "then" } | { kind: "long" } | { kind: "rescued" } };
 
-/** The session's first proofs, otherwise the memories it kept. */
+/** The session's first proofs, otherwise the memories it kept. Nothing recalled is never counted out loud (D62), nor is
+ *  a second count beside what survived a break. */
 export function sessionLine(s: SessionEnd): string {
   const parts = [s.explained ? `Explained ${s.explained}.` : "", s.applied ? `Solved ${s.applied} new ${s.applied === 1 ? "case" : "cases"}.` : ""].filter(Boolean);
+  if (!parts.length && (s.kept === 0 || s.return_recall?.answered)) return "";
   return parts.join(" ") || `Remembered ${s.kept} of ${s.kept + (s.missed_count ?? 0)}.`;
 }
 

@@ -1051,6 +1051,11 @@ journey("review: a double click on the rating line rates once: its second click 
   if (!(await page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest(".review-rate"), [x, y]))) throw new Error("no rating stands where No idea was, so this says nothing");
   const first = await card();
   await page.mouse.move(x, y);
+  // An Explain exercise with its key points missed asks for Good twice (D237): that press comes first, on its own.
+  if (await page.locator(".quiz-kicker", { hasText: "Key points" }).count()) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(700);
+  }
   await page.mouse.down();
   await page.mouse.up();
   await until("the next exercise", async () => (await card()) !== first && (await noIdea.count()) > 0);

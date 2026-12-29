@@ -126,24 +126,43 @@ const moleSaid = new Map<string, string>();
 /** Uses (their try, and when) whose missing line was asked for as the try's page opened. */
 const owed = new Set<string>();
 
+const stale = (e: unknown): never => {
+  const message = errorText(e);
+  throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
+};
+
+/** Changes the use he saved last: its words, the plan from here on, or that it makes the try his. `t`: the try as it
+ *  stands, that use included. With its way back. */
+export const amendUse = (t: Try, text: string, mine: boolean, next?: string) => {
+  const was = t.uses?.at(-1)?.reflection ?? "";
+  return {
+    msg: mine ? "Part of how you work now" : text ? "Reflection saved" : "Plan changed",
+    run: async () => {
+      await ore<Try>("tried", t.id, "--last", ...(text ? [opt("text", text)] : []), ...(next ? [opt("next", next), opt("if-plan", t.note ?? "")] : []), ...(mine ? ["--mine"] : [])).catch(stale);
+      if (mine) showTryMoment(t, "habit");
+      for (const heard of useStands) heard(keyOf(t.id, text, next), true);
+    },
+    undo: async () => {
+      clearTryMoment(t.id);
+      // His again to practise: the round closes with the words it had, under the plan it had.
+      if (mine) await ore("tried", t.id, ...(was ? [opt("text", was)] : []), ...(next && t.note ? [opt("next", t.note)] : ["--again"]));
+      else await ore("tried", t.id, "--last", opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : []));
+      for (const heard of useStands) heard(keyOf(t.id, text, next), false);
+    },
+  };
+};
+
 /** Writes a use of a try: how it went, and whether it is his now or stays in the works, with `next` as its plan from
  *  here on (left out: the same plan). With its way back. */
-export const writeUse = (t: Try, text: string, mine: boolean, next?: string, { finishExisting = false, quiet = false }: { finishExisting?: boolean; /** Its moment has been shown. */ quiet?: boolean } = {}) => ({
+export const writeUse = (t: Try, text: string, mine: boolean, next?: string) => ({
   msg: `${mine ? "Part of how you work now" : "Used"}${text ? " · reflection saved" : ""}`,
   run: async () => {
-    const saved = await (finishExisting ? ore<Try>("tried", t.id, "--undo") : ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"]))).catch(e => {
-      const message = errorText(e);
-      throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
-    });
-    if (!quiet && (firstUse(saved) || mine)) showTryMoment({ ...t, color: saved.color }, firstUse(saved) ? "first" : "habit");
+    const saved = await ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"])).catch(stale);
+    if (firstUse(saved) || mine) showTryMoment({ ...t, color: saved.color }, firstUse(saved) ? "first" : "habit");
     for (const heard of useStands) heard(keyOf(t.id, text, next), true);
   },
   undo: async () => {
     clearTryMoment(t.id);
-    if (finishExisting) {
-      await ore("tried", t.id, ...(t.note ? [opt("next", t.note)] : ["--again"]), opt("text", t.uses?.at(-1)?.reflection ?? ""));
-      return;
-    }
     await ore("tried", t.id, "--undo");
     if (!mine) await ore("tried", t.id, "--undo");
     for (const heard of useStands) heard(keyOf(t.id, text, next), false);

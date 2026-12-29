@@ -15,6 +15,12 @@ test("a calendar day, not 24 hours, qualifies; same-day gains share one history 
   expect(shown(cards, reviews, "s").history).toEqual([{ date: "2026-12-02", total: 2 }]);
 });
 
+test("a pass minutes after a miss proves nothing; the next day's first answer does", () => {
+  const reviews = [r("p", "2026-12-01T10:00:00"), r("p", "2026-12-08T10:00:00", 1), r("p", "2026-12-08T10:05:00"), r("f", "2026-12-08T10:06:00", 1, "v"), r("f", "2026-12-08T10:11:00", 3, "v")];
+  expect(shown(cards, reviews, "s")).toMatchObject({ explained: 0, applied: 0, history: [] });
+  expect(shown(cards, [...reviews, r("p", "2026-12-09T10:00:00")], "s").explained).toBe(1);
+});
+
 import { tempLibrary } from "./helpers";
 import { addSnippet } from "../src/ingest";
 import { writeNewCard } from "../src/cards";
@@ -33,6 +39,23 @@ test("receipts count the first delayed explanation once and write no memory gems
   const next = await startSession(lib, new Date("2026-12-03T12:00:00"));
   await recordReview(lib, c.meta.id, { rating: 4, session: next.id, now: new Date("2026-12-03T12:01:00") });
   expect(await endSession(lib, new Date("2026-12-03T12:02:00"), false, next.id)).toMatchObject({ explained: 0, applied: 0 });
+});
+
+test("then and now leaves out one he missed first and got right on its retry", async () => {
+  const lib = await tempLibrary();
+  const { item } = await addSnippet(lib, { text: "A principle to explain." });
+  const make = (question: string) => writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: ["learning"], topics: [], content_type: "concept", question, answer: "Because.", rubric: [] }).meta.id;
+  const old = make("Why?"), other = make("How?");
+  await recordReview(lib, old, { rating: 3, answer: "first words", now: new Date("2026-01-01T12:00:00") });
+  await recordReview(lib, other, { rating: 3, now: new Date("2026-08-01T12:00:00") });
+  const s = await startSession(lib, new Date("2026-08-02T12:00:00"));
+  await recordReview(lib, other, { rating: 3, session: s.id, now: new Date("2026-08-02T12:01:00") });
+  await recordReview(lib, old, { rating: 1, answer: "wrong", session: s.id, now: new Date("2026-08-02T12:02:00") });
+  await recordReview(lib, old, { rating: 3, answer: "just read it", session: s.id, now: new Date("2026-08-02T12:08:00") });
+  expect((await endSession(lib, new Date("2026-08-02T12:09:00"), false, s.id)).then_now).toBeUndefined();
+  const next = await startSession(lib, new Date("2026-08-09T12:00:00"));
+  await recordReview(lib, old, { rating: 3, answer: "my own words", session: next.id, now: new Date("2026-08-09T12:01:00") });
+  expect((await endSession(lib, new Date("2026-08-09T12:02:00"), false, next.id)).then_now).toMatchObject({ then: "first words", now: "my own words" });
 });
 
 import { addTry, markTried } from "../src/tries";

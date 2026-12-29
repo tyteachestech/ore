@@ -166,6 +166,10 @@ export interface TriedInput {
   ifPlan?: string;
   /** He used it and keeps going: the round closes into `uses` and the try stays open with the same plan. */
   again?: boolean;
+  /** Changes the use he saved last instead of adding one: `reflection` its words ("" takes them off), `next` the plan
+   *  from here on. With `mine`, that use makes the try his, under the plan he follows now. */
+  last?: boolean;
+  mine?: boolean;
   /** One step back (Undo): a tried try goes back to "to try" and its reflection goes too; a try
    *  re-planned with `next` gets its last round back as it was. Redo sends the step again. */
   undo?: boolean;
@@ -192,6 +196,16 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
       return { tried, item, card: false };
     }
     if (next && input.ifPlan !== undefined && input.ifPlan !== (plan ?? "")) throw new Error(PLAN_CHANGED);
+    if (input.last) {
+      const last = status === "open" ? annotation.uses?.at(-1) : undefined;
+      if (!last) throw new Error("This try has no saved use to change. Reopen it to see the latest changes.");
+      const use = input.reflection === undefined || reflection === last.reflection ? last : { ...last, reflection, line: undefined };
+      const uses = annotation.uses!.slice(0, -1), note = input.next === undefined ? plan : next;
+      const tried = input.mine
+        ? save({ status: "done", note, done_at: use.ts, reflection: use.reflection, line: use.line, uses })
+        : save({ note, uses: [...uses, use] });
+      return { tried, item, card: !!reflection };
+    }
     const tried = next || input.again
       ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, uses: [...(annotation.uses ?? []), { ts: status === "done" ? annotation.done_at ?? nowIso() : nowIso(), plan: planned, reflection, ...(annotation.when ? { when: annotation.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
       : save({ status: "done", done_at: status === "done" ? annotation.done_at : nowIso(), ...(reflection ? { reflection, ...(reflection !== annotation.reflection ? { line: undefined } : {}) } : {}) });

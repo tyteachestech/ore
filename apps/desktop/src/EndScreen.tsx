@@ -210,8 +210,8 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
         </h2>
       </header>
       <p className="end-recall">
-        {sessionLine(s)}{short && " You’re all caught up, so today counts."}
-        {ahead.length > 0 && (ahead.length === 1 ? " This is when it comes back." : " This is when each one comes back.")}
+        {[sessionLine(s), short && "You’re all caught up, so today counts.",
+          ahead.length > 0 && (ahead.length === 1 ? "This is when it comes back." : "This is when each one comes back.")].filter(Boolean).join(" ")}
       </p>
       {ahead.length > 0 && <AheadLine dues={ahead} colorOf={(id) => skill(id)?.color} go={step !== "start"} />}
       {/* "Caught up" never hides the new exercises the daily limits hold back (D65). */}

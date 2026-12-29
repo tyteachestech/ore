@@ -314,7 +314,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           </div>
           <div className="desk-goal" data-tauri-drag-region>
             <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
-            {stats && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
+            {stats && <StrengthLine s={stats} />}
           </div>
         </div>
       </header>

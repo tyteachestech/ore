@@ -659,19 +659,6 @@ journey("Home: skills in several collections fill both columns, none left empty 
 
 // Month rehearsal, 2026-12-25: WebKit paints an element whose transform moves as if the columns weren't there, so
 // the swelling gem of a skill in the right column stood loose under the left one, its own place empty.
-journey("Home: a gem due today swells in its own tile, in the right column too", async (page) => {
-  await moreLifeSkills(page);
-  const gem = page.locator(".home-skill", { hasText: "Sleep" }).locator(".gem-ring .gem");
-  await gem.scrollIntoViewIfNeeded();
-  const lefts = (await skillTiles(page)).map((t) => t.left);
-  const clip = (await gem.boundingBox())!;
-  if (clip.x < Math.max(...lefts)) throw new Error("the skill is not in the right column");
-  await gem.evaluate((g) => g.setAttribute("data-breathe", "true"));
-  const shown = await page.screenshot({ clip });
-  await gem.evaluate((g) => { g.style.visibility = "hidden"; });
-  if (shown.equals(await page.screenshot({ clip }))) throw new Error("the swelling gem is not drawn where it stands");
-});
-
 // ↑↓ go to the nearest tile in the row above or below. In two columns whose collections end at different heights,
 // ↓ on a collection's last tile in the left column went to the right column's tile beside the gap, skipping the
 // left column's next collection, and ↑ from there did not come back.

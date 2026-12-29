@@ -279,9 +279,10 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
     active.set(day, so + Math.min(x.elapsed_ms ?? 0, ACTIVE_CAP_MS));
   }
   const extra = Math.round(kept.filter((x) => pastGoal.has(x.ts + x.card)).reduce((n, x) => n + gain(x), 0));
-  // A comparison stays rare on the end screen; it remains available on the skill.
+  // A comparison stays rare on the end screen; it remains available on the skill. Only for one he recalled at its
+  // first answer: a retry minutes after a miss is no recall after months.
   const pairShown = readSessions(lib).some((r) => r.type === "end" && r.id !== id && r.then_now && +now - Date.parse(r.ts) < THEN_NOW_EVERY_DAYS * 864e5);
-  const thenNow = pairShown ? undefined : explanationPair(all, (r) => explanationQuestion(lib, r), new Set(own.filter((r) => r.rating > 1)));
+  const thenNow = pairShown ? undefined : explanationPair(all, (r) => explanationQuestion(lib, r), new Set(kept));
   let longest = 0, longestOf: (typeof kept)[number] | undefined;
   for (const x of kept) {
     if (!(x.state_before.reps > 0 && x.state_before.last_review)) continue;

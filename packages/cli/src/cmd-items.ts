@@ -585,16 +585,16 @@ export const itemCommands: Record<string, Command> = {
   },
 
   tried: {
-    usage: '<try> [--text "<how it went>"] [--next "<plan>" [--if-plan "<the plan it replaces>"] | --again] [--undo] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
-    options: { text: { type: "string" }, next: { type: "string" }, "if-plan": { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, line: { type: "boolean" } },
+    usage: '<try> [--text "<how it went>"] [--next "<plan>" [--if-plan "<the plan it replaces>"] | --again] [--undo] | <try> --last [--text "<its words>"] [--next "<plan>"] [--mine] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --last changes the use saved last instead of adding one (--mine: that use makes the try his); --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
+    options: { text: { type: "string" }, next: { type: "string" }, "if-plan": { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, last: { type: "boolean" }, mine: { type: "boolean" }, line: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.line) {
-        if (f.text !== undefined || f.next !== undefined || f.again || f.undo) throw new Error("--line goes alone");
+        if (f.text !== undefined || f.next !== undefined || f.again || f.undo || f.last) throw new Error("--line goes alone");
         const r = await tryLine(lib, need(ref, "<try>"));
         return { data: r, text: `${r.line.text}\n(${r.line.ai.vendor} ${r.line.ai.model} ${r.line.ai.prompt_version})` };
       }
-      const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), ifPlan: str(f["if-plan"]), again: !!f.again, undo: !!f.undo });
+      const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), ifPlan: str(f["if-plan"]), again: !!f.again, undo: !!f.undo, last: !!f.last, mine: !!f.mine });
       const enrich = card ? startEnrich(lib, [item.meta.id]) : "skipped";
       const view = tryView(item, tried);
       const color = loadSkills(lib).skills.find(s => item.meta.skills.includes(s.id))?.color;

@@ -1,4 +1,4 @@
-import { readAnnotations, type Annotation } from "./annotations.ts";
+import { logNames, readAnnotations, type Annotation } from "./annotations.ts";
 import { hasMark, markStatus } from "./marks.ts";
 import { useCount } from "./tries.ts";
 import { dirname, join } from "node:path";
@@ -51,14 +51,17 @@ export interface SkillShown {
   history: { date: string; total: number }[];
 }
 
-/** First proof of each kind, including retired exercises. Reviews arrive in time order. */
+/** First proof of each kind, including retired exercises. Reviews arrive in time order. Only the first answer to an
+ *  exercise in a day can prove anything: a retry comes minutes after he saw the answer. */
 export function shown(cards: Pick<CardRow, "id" | "kind" | "skills">[], reviews: Pick<Review, "card" | "ts" | "rating" | "variant">[], skill: string, tries: Annotation[] = [], onProof?: (review: Pick<Review, "card" | "ts" | "rating" | "variant">, kind: "explained" | "applied") => void): SkillShown {
   const mine = new Map(cards.filter((c) => c.skills.includes(skill)).map((c) => [c.id, c.kind]));
   const first = new Map<string, string>(), explained = new Set<string>(), applied = new Set<string>();
-  const days = new Map<string, number>();
+  const days = new Map<string, number>(), seen = new Map<string, string>();
   for (const r of reviews) {
     if (!mine.has(r.card)) continue;
     const day = localDay(r.ts);
+    if (seen.get(r.card) === day) continue;
+    seen.set(r.card, day);
     let gain = 0;
     if (mine.get(r.card) === "prompt" && r.rating >= 3 && first.has(r.card) && first.get(r.card)! < day && !explained.has(r.card)) {
       explained.add(r.card);
@@ -84,7 +87,9 @@ export function shownTries(index: LibraryIndex, only?: string): Map<string, Anno
   const groups = new Map<string, Annotation[]>();
   for (const item of index.items()) {
     if (only && !item.skills.includes(only)) continue;
-    const tries = readAnnotations({ dir: dirname(join(index.lib.root, item.path)) }).filter((a) => hasMark(a, "apply"));
+    const dir = dirname(join(index.lib.root, item.path));
+    if (!logNames(dir, "apply")) continue;
+    const tries = readAnnotations({ dir }).filter((a) => hasMark(a, "apply"));
     for (const skill of item.skills) {
       const group = groups.get(skill) ?? [];
       group.push(...tries);

@@ -272,7 +272,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
           <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         </div>
         <div className="pocket-lines">
-          {stats && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
+          {stats && <StrengthLine s={stats} />}
         </div>
         </div>
       </header>
@@ -666,7 +666,7 @@ export function Contents({ parts, part, onPick }: { parts: { depth: number; text
 }
 
 /** What he has shown, shared by the Mac and iPhone. */
-export function StrengthLine({ s }: { s: SkillStats; skill: Skill; onReview?: () => void }) {
+export function StrengthLine({ s }: { s: SkillStats }) {
   return <div className="skill-shown"><ShownCounts value={s.shown} /><ShownLine history={s.shown.history} /></div>;
 }
 

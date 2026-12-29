@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "./icons";
 import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
-import { askMole, Did, planOf, TryLine, writeUse } from "./Forge";
+import { amendUse, askMole, Did, planOf, TryLine, writeUse } from "./Forge";
 import { ore, type Try } from "./ore";
 import { askable, checkedIn, checkIn, markAsked, plansFor } from "./try-asked";
 import { Trap } from "./Trap";
@@ -94,33 +94,33 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
   );
 }
 
-function Question({ t, notify, pass, notYet, onUsed }: { t: Try; notify: Notify; pass: () => void; notYet: () => void; onUsed: () => void }) {
+function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: Notify; pass: () => void; notYet: () => void; onUsed: () => void }) {
+  const [t, setT] = useState(asked);
+  /** As it stands in the library: the use just saved, and a plan changed elsewhere meanwhile. */
+  const again = () => ore<Try[]>("tries").then((ts) => setT((was) => ts.find((x) => x.id === was.id) ?? was), () => {});
   const [habit] = useState(() => canBecomeHabit(t, habitAsked(t.id)));
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   useEffect(() => { if (habit) markHabit(t.id, { offered: true }); }, [habit, t.id]);
   /** He used it and it is saved: what happened and what next are his to add, or to leave (D477). */
   const [used, setUsed] = useState(false);
+  const write = (use: ReturnType<typeof writeUse>) => change(notify, { message: use.msg, kind: "quiet", write: on => on ? use.run() : use.undo() });
   const save = async () => {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
-    const use = writeUse(t, "", habit, undefined, { finishExisting: habit });
-    const ok = await change(notify, { message: use.msg, kind: "quiet", write: on => on ? use.run() : use.undo() });
+    const ok = await write(habit ? amendUse(t, "", true) : writeUse(t, "", false));
+    if (!ok || !habit) await again();
     saving.current = false;
     setBusy(false);
     if (ok) (habit ? pass() : (onUsed(), setUsed(true)));
   };
-  // His words go on the use just saved: it is written again with them, and undoing them leaves it as it was.
+  // His words go on the use just saved.
   const addWords = async (text: string, mine: boolean, next?: string) => {
     if (!text && !mine && !next) return true;
-    const bare = writeUse(t, "", false, undefined, { quiet: true }), full = writeUse(t, text, mine, next, { quiet: !mine });
-    const ok = await change(notify, { message: full.msg, kind: "quiet", write: async (on) => {
-      if (!on) return (await full.undo(), await bare.run());
-      await bare.undo();
-      await full.run().catch(async (e) => (await bare.run(), Promise.reject(e))); // the use stands, whatever became of the words
-    } });
-    if (ok && text) askMole(t.id);
+    const ok = await write(amendUse(t, text, mine, next));
+    if (!ok) await again();
+    else if (text) askMole(t.id);
     return ok;
   };
   const disable = async () => {
@@ -136,7 +136,7 @@ function Question({ t, notify, pass, notYet, onUsed }: { t: Try; notify: Notify;
   return (
     <div className="checkin" data-try={t.id}>
       <p className="checkin-ask">{used ? "How did it go?" : habit ? "Is this just how you work now?" : "Did it come up?"}</p>
-      <h1 className="checkin-plan"><TryMark t={used ? { ...t, uses: [...(t.uses ?? []), { ts: "" }] } : t} size={18} /><span><TryLine t={t} /></span></h1>
+      <h1 className="checkin-plan"><TryMark t={t} size={18} /><span><TryLine t={t} /></span></h1>
       {t.when && <p className="checkin-when">{t.when}</p>}
       {!t.point && planOf(t) && <p className="checkin-when">“<Formulas text={passageText(t.exact, true)} />”</p>}
       {busy && <Working label="Saving…" />}
