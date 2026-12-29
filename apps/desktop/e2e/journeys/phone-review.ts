@@ -767,6 +767,31 @@ journey("phone: a try typed and left with Back is there when Tries' + opens agai
   if ((await page.getByLabel("When…").inputValue()) !== "On the bus home") throw new Error("its When is gone");
 }, "phone");
 
+journey("phone: with the keyboard up, one tap on Save keeps how a try went", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Storytelling" }));
+  await phoneTries(page);
+  await tap(page, page.getByRole("button", { name: "Add something to try" }));
+  await page.getByLabel("I’ll…").fill("Explain one idea before opening my notes");
+  // The press itself must leave the field its focus: the keyboard goes with it, and the button moves from under the finger.
+  const press = async (button: ReturnType<typeof page.locator>) => {
+    const b = (await button.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    const typing = await page.evaluate(() => document.activeElement?.tagName);
+    await page.mouse.up();
+    if (typing !== "TEXTAREA") throw new Error(`pressing ${await button.textContent().catch(() => "it")} put the keyboard away (focus on ${typing})`);
+  };
+  await press(page.locator(".forge-add").getByRole("button", { name: "Add" }));
+  const row = page.locator(".phone-full button").filter({ hasText: "Explain one idea" }).first();
+  await row.waitFor();
+  await tap(page, page.locator(".phone-full button").filter({ hasText: "Outline Thursday" }).first());
+  await page.getByLabel("What happened").fill("It held together");
+  await press(page.locator(".desk-write").getByRole("button", { name: "Save" }));
+  await page.getByText("It held together").first().waitFor();
+  await page.getByRole("button", { name: "I did it again" }).waitFor();
+}, "phone");
+
 journey("phone: a skill's note opens again where he was in it, and the Dig's buttons are 44 pt taps (Codex UX sweep 8)", async (page) => {
   await phoneTab(page, "Skills");
   const learning = page.locator(".phone-skills button").filter({ hasText: "Learning" });

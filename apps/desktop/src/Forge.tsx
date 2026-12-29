@@ -354,6 +354,10 @@ export const MoleLine = ({ text, thinks, spoke }: { text?: string; thinks: boole
     <p className="try-mole" role="status" aria-label="The mole is thinking"><Mole bare size={24} mood="thinking" /></p>
   ) : null;
 
+/** A press on a form's button leaves its field the focus: on the iPhone the keyboard went with it, the page moved,
+ *  and the button was no longer under the finger, so the tap saved nothing. */
+export const keepField = (e: { preventDefault: () => void }) => e.preventDefault();
+
 /** The debrief after a use, where Ore asked "Did you try it?" (Review's check-in, Ten minutes): what happened, then what
  *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "Part of how I work"
  *  makes it a tool. On the Mac the mole's line on it comes back here, and he can go on without waiting for it. Esc
@@ -437,7 +441,7 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip }: { t:
           onChange={(e) => (setNext(e.target.value), e.target.value ? nexts.set(t.id, e.target.value) : nexts.delete(t.id))}
           onKeyDown={keys(() => save(false))} />
       </label>
-      <div className="try-did-actions">
+      <div className="try-did-actions" onMouseDown={keepField}>
         {/* Save, not "Again": he looked for Save, and Again is Review's lowest rating (F2312). */}
         <Hint text={<>Save how it went <kbd>↵</kbd></>}>
           <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(false)}>Save</button>
@@ -516,7 +520,7 @@ export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan:
       <Grow className="field" aria-label="When…" placeholder="when…" value={when} onChange={(e) => setWhen(e.target.value)} onKeyDown={keys} />
       {/* The pointer's way to add it, as the Add box's ↵ Add is (F306). */}
       <Hint text={<>Add <kbd>↵</kbd></>}>
-        <button className="settings-btn" disabled={!plan.trim()} onClick={add}>Add</button>
+        <button className="settings-btn" disabled={!plan.trim()} onMouseDown={keepField} onClick={add}>Add</button>
       </Hint>
     </div>
   );
