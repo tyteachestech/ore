@@ -599,8 +599,11 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     let n = 0;
     const since = performance.now();
     let raf = 0;
+    let stood = -1;
     const stop = () => {
       restoring.current = false;
+      // A scroll in the last frame before this was his, and `keep` let it pass as ours.
+      if (stood >= 0 && Math.abs(el.scrollTop - stood) > 1) save(key, String(Math.round(el.scrollTop)));
       delete mark.current?.dataset.settling;
     };
     const drawn = () => !notes.text?.trim() || !!el.querySelector(".ProseMirror")?.textContent;
@@ -614,6 +617,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
         return void (raf = requestAnimationFrame(++n < 60 ? put : stop));
       }
       el.scrollTop = want;
+      stood = el.scrollTop;
       if (drawn() ? Math.abs(el.scrollTop - want) > 1 && ++n < 60 : performance.now() - since < 15_000) raf = requestAnimationFrame(put);
       else raf = requestAnimationFrame(stop);
     };

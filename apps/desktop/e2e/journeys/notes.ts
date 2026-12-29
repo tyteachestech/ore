@@ -601,12 +601,21 @@ journey("source note: Collected, the docked tutor and another source each come b
   const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
   const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title.startsWith(STORY))!.id;
   await ore(["notes", id, `--set=${Array.from({ length: 80 }, (_, i) => `Line ${i + 1} of a long note.`).join("\n\n")}`]);
+  // He scrolls in the very frame the note is drawn, the one a slow machine stretches (F-new-note-place-slow).
+  await page.evaluate(() => {
+    const look = () => {
+      const el = document.querySelector<HTMLElement>(".mynotes-text");
+      if (el?.querySelector(".ProseMirror")?.textContent?.includes("Line 80")) setTimeout(() => (el.scrollTop = 900), 0);
+      else requestAnimationFrame(look);
+    };
+    look();
+  });
   await openSource(page, STORY);
   const side = page.locator(".mynotes");
   if (!(await side.count())) await page.keyboard.press("n");
   const panel = page.locator(".mynotes-text");
   await page.getByText("Line 80 of a long note.").waitFor();
-  await panel.evaluate((el) => (el.scrollTop = 900));
+  await until("the note took his scroll", async () => (await panel.evaluate((el) => el.scrollTop)) === 900);
   await page.waitForTimeout(100);
   // The caret in the middle of line 40, as he left it mid-sentence.
   const line = page.locator(".note-editor p", { hasText: /^Line 40 of a long note\.$/ });
