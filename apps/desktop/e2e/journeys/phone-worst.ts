@@ -23,20 +23,6 @@ const lineStarts = (row: Locator) => row.evaluateAll((all) => {
   return [...lines.values()];
 });
 
-journey("phone, worst case: at the largest text Today's skills stand clear of each other, rings beside their names", async (page) => {
-  await page.locator(".home-skill").first().waitFor();
-  await largest(page);
-  const rows = await page.locator(".home-skill").evaluateAll((all) => all.map((e) => {
-    const n = e.querySelector(".home-skill-name")!.getBoundingClientRect(), ring = e.querySelector(".home-shown")?.getBoundingClientRect();
-    return { name: e.textContent!.slice(0, 20), top: n.top, bottom: Math.max(n.bottom, ring?.bottom ?? 0), overlap: !!ring && (ring.left < n.right || ring.right > innerWidth) };
-  }));
-  if (rows.some((r) => r.overlap)) throw new Error("a ring lies over a skill's name or past the edge");
-  rows.forEach((r, i) => {
-    if (i && r.top < rows[i - 1]!.bottom) throw new Error(`“${r.name}” lies ${Math.round(rows[i - 1]!.bottom - r.top)} pt over the name above it`);
-  });
-
-}, "phone");
-
 journey("phone, worst case: Skills stands on the same margins as Sources, and a tap outside a skill's menu only closes it", async (page) => {
   await phoneTab(page, "Sources");
   await page.locator(".phone-sources button").first().waitFor();
@@ -138,7 +124,7 @@ journey("phone, worst case: at the largest text a highlight's kinds fit their bu
 
 journey("phone, worst case: Review's four ratings stand clear of each other at the largest text, and Keep going stands clear of Done", async (page) => {
   await small(page);
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   const pick = page.locator(".review-pick");
   await tap(page, pick.getByRole("button", { name: "Deselect all" }));
   await tap(page, pick.locator(".pick-row").filter({ hasText: "Vietnamese" }));

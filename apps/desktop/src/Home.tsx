@@ -16,7 +16,7 @@ import { Thumb, thumbSrc } from "./Thumb";
 import { siteOf } from "./details";
 import { kindOf } from "./filters";
 import { Roll } from "./Roll";
-import { count, errorText, load, useKeptScroll, useDay, useLibraryChanges, type Notify } from "./util";
+import { count, errorText, load, useKeptScroll, useDay, useLibraryChanges } from "./util";
 import { focusQuietly } from "./focus-near";
 import { DndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
 import { pointer, RowSensor, skillUnder } from "./drag";
@@ -120,7 +120,7 @@ export function EmptyStart({ onAdd, children }: { onAdd?: () => void; children: 
   );
 }
 
-export function Home({ onAdd, items, empty, skills, skillsLoading = false, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, onRefile, onCreateSkill, onSettings, sourceMenu, onRename, onCopy, skillMenu, onRetry, notify, manyMenu, onDragSkill, onDropOnSkill}: {
+export function Home({ onAdd, items, empty, skills, skillsLoading = false, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, onRefile, onCreateSkill, sourceMenu, onRename, onCopy, onRetry, manyMenu, onDragSkill, onDropOnSkill}: {
   items: Item[];
   /** The library has no sources yet (loaded, not loading): Home says how to add the first. */
   empty?: boolean;
@@ -139,16 +139,13 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   /** Files a source under other skills from its chips (the same picker as the source lists). */
   onRefile?: (item: Item, next: string[], before: string[], changed: Skill) => void;
   onCreateSkill?: (name: string) => Promise<Skill | undefined>;
-  /** The Mac has shortcuts to Review settings. The phone keeps Settings on Today. */
-  onSettings?: () => void;
-  /** A source's and a skill's actions: the same right-click menus as in the source list and sidebar.
+  /** A source's actions: the same right-click menu as in the source list.
    *  Left out (the phone), a row has no menu at all: a long-press must not open an empty one. */
   sourceMenu?: (item: Item) => MenuAction[];
   /** Saves a source's title, typed in place on its row from Rename…. */
   onRename?: (item: Item, title: string) => Promise<boolean>;
   /** ⌘C on a focused Continue reading row: copies it as Markdown with its link, as the source lists do. */
   onCopy?: (item: Item) => void;
-  skillMenu?: (skill: Skill) => MenuAction[];
   /** The picked rows' actions (⌘- or ⇧-click), as a source list's for its pick (F9). */
   manyMenu?: (items: Item[]) => MenuAction[];
   /** A row dragged from Home: the sidebar skill under the pointer, to light it, and the drop that files it (F10). */
@@ -156,7 +153,6 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   onDropOnSkill?: (items: Item[], skill: string) => void;
   /** Try again also reloads what failed with today's numbers: the sources and the skills. */
   onRetry?: () => void;
-  notify: Notify;
 }) {
   const keys = useKeymap();
   const onOpenSource = (id: string) => ((focusOnBack = `.home-read[data-id="${CSS.escape(id)}"]`), openSource(id));
@@ -233,14 +229,14 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
     return () => window.removeEventListener("keydown", onKey);
   }, [canStart, start, blocked]);
 
-  // Arrows move between skill tiles and Continue reading (Raycast's grid): ←→ in order, ↑↓ to the
-  // nearest one in the row above or below. Nothing is selected until an arrow is pressed.
+  // Arrows move down and up Home's one column: what he is reading, then what is still open. Nothing is selected until
+  // an arrow is pressed.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.key.startsWith("Arrow") || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement;
       if (t.closest?.("input, textarea, [contenteditable='true'], [role='dialog'], [role='menu']")) return;
-      // A tile is placed by its box, and focused by its name: the one control in it Tab reaches (#193).
+      // A row is focused by its name: the one control in it Tab reaches (#193).
       const all = [...document.querySelectorAll<HTMLElement>(".home .home-read, .home .home-thing")];
       if (!all.length) return;
       const tile = t.closest<HTMLElement>(".home-read, .home-thing");
@@ -251,24 +247,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
       e.preventDefault();
       const go = (el: HTMLElement | undefined) => el?.querySelector<HTMLElement>(".home-open")?.focus();
       if (at < 0) return go(all[0]);
-      const box = (el: HTMLElement) => el.getBoundingClientRect();
-      const here = box(all[at]!);
-      let next: HTMLElement | undefined;
-      if (e.key === "ArrowRight") next = all[at + 1];
-      else if (e.key === "ArrowLeft") next = all[at - 1];
-      else {
-        const down = e.key === "ArrowDown";
-        const past = all.filter((el) => (down ? box(el).top > here.bottom - 1 : box(el).bottom < here.top + 1));
-        // In the tile's own column first (D445: the skills stand in two, a collection whole in one, so their rows
-        // don't line up): the nearest row overall was the other column's beside a collection's end.
-        const mine = past.filter((el) => box(el).left < here.right - 1 && box(el).right > here.left + 1);
-        const rows = mine.length ? mine : past;
-        const rowTop = down ? Math.min(...rows.map((el) => box(el).top)) : Math.max(...rows.map((el) => box(el).top));
-        const cx = here.left + here.width / 2;
-        next = rows
-          .filter((el) => Math.abs(box(el).top - rowTop) < 2)
-          .sort((a, b) => Math.abs(box(a).left + box(a).width / 2 - cx) - Math.abs(box(b).left + box(b).width / 2 - cx))[0];
-      }
+      const next = all[at + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1)];
       go(next);
       next?.scrollIntoView({ block: "nearest" });
     };

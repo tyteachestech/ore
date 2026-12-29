@@ -1394,8 +1394,6 @@ function LibraryApp() {
                 }}
                 sourceMenu={row.menu}
                 onRename={row.retitle}
-                skillMenu={menuOf}
-                notify={notify}
               />
             ) : rootTab === "skills" ? (
               <div className="phone-skills">

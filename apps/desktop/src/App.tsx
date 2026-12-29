@@ -2528,7 +2528,6 @@ export function App() {
             onOpenSkill={openSkill}
             onRefile={(i, next, before, k) => void refile(i, next, before, k)}
             onCreateSkill={createSkill}
-            onSettings={() => setSettings({ section: "review" })}
             // Home renames its own rows (onRename) and takes the lists' row keys on its focused row or pick
             // (D232, D234), so its menus show them as the lists' do.
             sourceMenu={rowActions}
@@ -2542,9 +2541,7 @@ export function App() {
               else void fileSource(sel[0]!, k);
             }}
             onRename={(i, t) => retitle(i.id, i.title, t.trim())}
-            skillMenu={skillMenu}
             onRetry={reload}
-            notify={notify}
           />
         ) : onFeed ? null : (
           sources

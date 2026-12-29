@@ -21,15 +21,15 @@ function Clock({ since }: { since: number }) {
   return <span className="radio-clock">{clock(performance.now() / 1000 - since)}</span>;
 }
 
-const BARS = 28;
-/** The sound itself, as a player's bars: they follow what is playing, and lie flat with nothing on. */
+const BARS = 28, ROWS = 8;
+/** The sound itself, as a set's dot screen: its columns follow what is playing, and none is lit with nothing on. */
 function Bars({ on }: { on: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const bars = [...(box.current?.children ?? [])] as HTMLElement[];
     // Middle bars stand taller, as a voice does. Reduce Motion holds that shape still.
     const shape = bars.map((_, i) => 0.35 + 0.65 * Math.sin((Math.PI * (i + 0.5)) / BARS));
-    const draw = (h: (i: number) => number) => bars.forEach((b, i) => (b.style.transform = `scaleY(${Math.max(0.08, Math.min(1, h(i))).toFixed(3)})`));
+    const draw = (h: (i: number) => number) => bars.forEach((b, i) => b.style.setProperty("--h", String(Math.round(Math.max(0, Math.min(1, h(i))) * ROWS) / ROWS)));
     if (!on || still()) return draw((i) => (on ? shape[i]! * 0.6 : 0));
     let raf = 0, loud = 0;
     const tick = (now: number) => {

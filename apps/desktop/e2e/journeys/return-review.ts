@@ -14,7 +14,7 @@ journey("return: Home and What to review hide the backlog until the session ends
     const start = page.getByRole("button", { name: "Start review", exact: true }).first();
     await start.hover();
     if (/\d+ due|\d+ min in all/.test(await page.locator("body").innerText())) throw new Error("Home exposed the backlog");
-    await start.click();
+    await page.keyboard.press("Meta+KeyR");
     const picker = page.getByRole("dialog", { name: "What to review" });
     await picker.waitFor();
     if (/\d+ exercises? ready/.test(await picker.textContent() ?? "")) throw new Error("VoiceOver exposed the backlog");
@@ -33,7 +33,7 @@ journey("return: Home and What to review hide the backlog until the session ends
 journey("phone: a fortnight return hides the picker count and ends with remembered answers", async (page) => {
   await page.clock.setFixedTime(new Date(Date.now() + 20 * 864e5));
   await page.reload();
-  await tap(page, page.getByRole("button", { name: "Start review", exact: true }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills", exact: true }).first());
   const picker = page.getByRole("dialog", { name: "What to review" });
   await picker.waitFor();
   if (/\d+ exercises? ready/.test(await picker.textContent() ?? "")) throw new Error("VoiceOver exposed the backlog");

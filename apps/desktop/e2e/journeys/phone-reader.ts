@@ -217,9 +217,6 @@ journey("phone: a long title on Today and in Sources shows on two lines, with th
     await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
     // The text itself: the cut is on the button's span, since WebKit draws a clamped <button> whole.
     await check(`Today at ${t.toFixed(2)}`, ".home-read", ".title > span");
-    // A skill's name was cut at one line beside room for its count (month rehearsal, science M3).
-    const cut = await page.locator(".home-skill-name").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
-    if (cut.length) throw new Error(`Today at ${t.toFixed(2)}: a skill's name is cut on one line: ${cut.join("; ")}`);
   }
   const meter = await page.locator(".home-read:has(.thumb-line)").first().evaluate((row) => {
     const pic = row.querySelector(".thumb")!.getBoundingClientRect();
@@ -694,7 +691,7 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
   await page.locator(".sections-sheet").waitFor({ state: "detached" });
   await tap(page, page.getByRole("button", { name: "Back" }));
   await phoneTab(page, "Today");
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await page.locator(".review-pick").waitFor();
   await check("What to review");
 }, "phone");

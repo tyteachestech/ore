@@ -196,7 +196,7 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
   await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600e3));
   await page.reload();
   await page.locator(".side-item").first().waitFor();
-  const home = page.getByRole("button", { name: "Start review" });
+  const home = page.getByRole("button", { name: "Choose skills" });
   const picker = page.getByRole("dialog", { name: "What to review" });
   const waiting = page.getByRole("dialog", { name: "Review", exact: true });
   const { calls } = oreCalls(page);
@@ -225,7 +225,7 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
         if (!(await hint.textContent())?.includes("Esc")) throw new Error("Leave review was missing its Escape shortcut");
         await page.keyboard.press("Escape");
         await page.locator(".review").waitFor({ state: "detached", timeout: 3000 });
-        await until("focus returns to Start review", () => home.evaluate(el => el === document.activeElement));
+        await until("focus returns to Choose skills", () => home.evaluate(el => el === document.activeElement));
       } else {
         await waiting.getByRole("button", { name: "Skip check-in" }).click();
         await page.locator(".review-q").waitFor();
@@ -486,7 +486,7 @@ journey("how sure: one Tab stop in Review and the finish quiz, ← → move betw
 
 journey("review that can't start because ore failed offers Try again, focused, which starts it", async (page) => {
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { due: "The `ore` command isn’t answering." }));
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   await page.getByRole("dialog", { name: "What to review" }).waitFor();
   await page.keyboard.press("Enter");
   await page.locator(".review .err").filter({ hasText: "isn’t answering" }).waitFor();
@@ -861,7 +861,7 @@ journey("review: while he answers, the radio never sits on how sure he is, at an
 journey("What to review: a list longer than its box fades its last row, and not once scrolled to the end (F436)", async (page) => {
   // The box is half the window's height: a short window stands in for a long list of skills.
   await page.setViewportSize({ width: 1280, height: 280 });
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const list = page.getByRole("dialog", { name: "What to review" }).locator(".pick-list");
   await list.waitFor();
   if (!(await list.evaluate((e) => e.scrollHeight > e.clientHeight + 1))) throw new Error("the seed's skills fit the box: nothing to fade");
@@ -872,13 +872,8 @@ journey("What to review: a list longer than its box fades its last row, and not 
   await page.keyboard.press("Escape");
 });
 
-journey("Home and What to review: a skill's ring says what he has shown, and neither shows memory gems or the size of the pile", async (page) => {
-  const ring = page.locator(".home-shown").first();
-  await ring.waitFor();
-  const words = await ring.getAttribute("aria-label") ?? "";
-  if (!/^(Explained|Applied) \d+/.test(words) || / 0\b/.test(words)) throw new Error(`the ring says "${words}"`);
-  if (await page.locator(".home .gem").count()) throw new Error("Home still shows memory gems");
-  await page.getByRole("button", { name: "Start review" }).click();
+journey("What to review never shows memory gems or the size of the pile", async (page) => {
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.waitFor();
   const seen = await pick.locator(".pick-row").evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll("span:not(.sr-only)")].filter((e) => !e.children.length).map((e) => e.textContent).join(" ")));

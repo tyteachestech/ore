@@ -760,9 +760,11 @@ export async function withReviewExercise(page: Page, edit: (exercise: CardFull) 
 /** Starts a review of the skills whose row in "What to review" matches `only` (null: every skill). */
 export async function startReview(page: Page, only: RegExp | null, keys = false, first: "question" | "check-in" = "question") {
   const pick = page.getByRole("dialog", { name: "What to review" });
-  // Home has the button; `keys` starts it with ⌘R from any other screen.
-  if (keys) await page.keyboard.press("Meta+KeyR");
-  else await page.getByRole("button", { name: "Start review" }).click();
+  // Home's Choose skills opens it; `keys` does with ⌘R from any other screen, as after days away, when Home offers two minutes there.
+  const choose = page.getByRole("button", { name: "Choose skills" });
+  if (!keys) await page.getByRole("button", { name: "Start review" }).waitFor();
+  if (keys || !(await choose.isVisible())) await page.keyboard.press("Meta+KeyR");
+  else await choose.click();
   await pick.waitFor();
   await pick.getByRole("checkbox").first().waitFor(); // the rows can land after the sheet
   for (const row of await pick.getByRole("checkbox").all()) {

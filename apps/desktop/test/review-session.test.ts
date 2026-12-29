@@ -24,7 +24,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 type Route = (args: string[], canned: () => unknown) => Promise<unknown>;
 type Call = { args: string[]; land: (v?: unknown) => void; fail: (why: string) => void };
 /** A session on a fake library and a fake history. Commands in `slow` wait until the test lands or fails them. */
-async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
+async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; asked?: string; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
   const calls: string[] = [];
   const waiting: Call[] = [];
   const slow = new Set(o.slow ?? []);
@@ -62,6 +62,7 @@ async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolea
   let closed = 0, logged = 0;
   let shown: { id: string; shown: string; answered?: boolean } | null = null;
   const s = new ReviewSession<string>(!!o.quick, run);
+  s.first = o.asked;
   s.screen = {
     notify: (name, kind, undo, redo, show) => {
       const step: (typeof steps)[number] = { name, undo, redo };
@@ -100,6 +101,11 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.ids()).toEqual(["b", "c"]);
   expect([t.s.done, t.s.reviewed, t.s.canUndo, t.s.busy]).toEqual([1, 1, true, false]);
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
+});
+
+test("a session opens on the exercise Home asked, wherever it stood; one no longer due changes nothing", async () => {
+  expect((await open({ asked: "b" })).ids()).toEqual(["b", "a", "c"]);
+  expect((await open({ asked: "gone" })).ids()).toEqual(["a", "b", "c"]);
 });
 
 // The rating lands on its day for a moment (DayLine): the exercise after it waits for that, what he rated never does.

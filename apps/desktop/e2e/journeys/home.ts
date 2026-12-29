@@ -21,7 +21,7 @@ journey("Home: a slow first read shows progress until today is ready (F1320)", a
 });
 
 // F1934
-journey("Home: a failed Skills read keeps Today's choices for Start review and ⌘R", async (page) => {
+journey("Home: a failed Skills read keeps Today's choices for Choose skills and ⌘R", async (page) => {
   await page.addInitScript(`
     localStorage.removeItem("ore.skills.last");
     window.__ORE_FAIL = { skills: "Skills are downloading." };
@@ -29,12 +29,12 @@ journey("Home: a failed Skills read keeps Today's choices for Start review and �
   await page.reload();
   await page.locator(".toast").filter({ hasText: "Skills are downloading." }).waitFor();
   await page.locator(".home-goal").waitFor();
-  const start = page.getByRole("button", { name: "Start review" });
+  const start = page.getByRole("button", { name: "Choose skills" });
   const available = await start.isVisible();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await page.keyboard.press("Meta+r");
   await until("⌘R offered a choice or began Review", async () => await pick.isVisible() || await page.locator(".review").isVisible());
-  if (!available || !await pick.isVisible()) throw new Error(`Start review visible: ${available}. ⌘R showed the picker: ${await pick.isVisible()}.`);
+  if (!available || !await pick.isVisible()) throw new Error(`Choose skills visible: ${available}. ⌘R showed the picker: ${await pick.isVisible()}.`);
   const choices = pick.locator(".pick-row");
   await choices.nth(1).waitFor();
   const names = await choices.allInnerTexts();
@@ -42,7 +42,7 @@ journey("Home: a failed Skills read keeps Today's choices for Start review and �
   await pick.waitFor({ state: "detached" });
   await start.click();
   await choices.nth(1).waitFor();
-  if ((await choices.allInnerTexts()).join() !== names.join()) throw new Error("Start review and ⌘R offered different skills");
+  if ((await choices.allInnerTexts()).join() !== names.join()) throw new Error("Choose skills and ⌘R offered different skills");
 });
 
 // F901
@@ -70,25 +70,24 @@ journey("Home: focus starts at Start review, returns there from a palette-opened
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), due: 0 } });
   });
-  let fallback;
+  let fallback: string | undefined;
   try {
     await page.reload();
     // This launch opens on the last numbers it read, with Start review, until these land; the next one on these.
     await start.waitFor({ state: "detached" });
     await page.reload();
-    await home.getByRole("button", { name: /Plan when you review|^After .* I review\.$/ }).waitFor();
-    fallback = await focused();
+    await until("focus lands on the first thing to read", async () => (fallback = await focused()) === (await home.locator(".home-read .title").first().innerText()).trim());
   } finally {
     await page.unroute(path);
     await page.reload();
   }
-  if (launch !== "Start review" || returned !== "Start review" || !/^(Plan when you review|After .* I review\.)$/.test(fallback ?? "")) {
+  if (launch !== "Start review" || returned !== "Start review") {
     throw new Error(`Home focus at launch, after the reader, and without review: ${launch}, ${returned}, ${fallback}`);
   }
   await start.waitFor();
 }, "webkit");
 
-journey("Home: missing due skills leave focus on the review plan", async (page) => {
+journey("Home: missing due skills leave focus on the first thing to read", async (page) => {
   const path = /\/ore$/;
   await page.route(path, async (route) => {
     if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
@@ -100,33 +99,38 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
     // first row (F401). Cleared as the page loads: cleared before it, a read still on its way saved them again (CI on #928).
     await page.addInitScript('localStorage.removeItem("ore.today")');
     await page.reload();
-    const plan = page.locator(".home").getByRole("button", { name: /Plan when you review|^After .* I review\.$/ });
-    await until("the review plan has focus", () => plan.evaluate((el) => el === document.activeElement));
+    const first = page.locator(".home-read .home-open").first();
+    await until("the first row has focus", () => first.evaluate((el) => el === document.activeElement));
   } finally {
     await page.unroute(path);
   }
 }, "webkit");
 
-journey("Home: the ring, today's minutes and Start review stand on one line, the ring unframed (D417, D467)", async (page) => {
-  await page.locator(".home-goal .home-go").waitFor();
+journey("Home: Today is one panel: the question his session opens with leads, and a press on it opens Review on that very question", async (page) => {
+  const ask = page.locator(".home-ask");
+  await ask.waitFor();
   const look = await page.evaluate(() => {
-    const css = (sel: string) => getComputedStyle(document.querySelector(sel)!);
     const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
-    const number = rect(".home-goal h1 .roll"), circle = rect(".home-goal .ring"), go = rect(".home-goal .home-go");
-    const within = (r: DOMRect) => r.top >= circle.top && r.bottom <= circle.bottom;
+    const panel = rect(".home-goal"), q = rect(".home-ask"), go = rect(".home-goal .home-go"), ring = rect(".home-goal .home-progress");
     return {
-      minutes: css(".home-goal h1 .roll").fontSize, unit: css(".home-goal .goal-of").fontSize, ring: css(".home-goal .ring").boxShadow,
-      order: circle.right <= number.left && rect(".home-goal .goal-of").right < go.left, line: within(number) && within(go),
+      above: q.bottom <= go.top, line: Math.abs((ring.top + ring.bottom) / 2 - (go.top + go.bottom) / 2) < 2, order: go.right < ring.left,
+      inside: [q, go, ring].every((r) => r.left >= panel.left && r.right <= panel.right && r.bottom <= panel.bottom),
     };
   });
-  if (look.minutes !== "24px" || look.unit !== "24px") throw new Error(`goal number ${look.minutes}, unit ${look.unit}`);
-  if (look.ring !== "none") throw new Error(`goal ring framed: ${look.ring}`);
-  if (!look.order || !look.line) throw new Error(`Home's goal and button: ${JSON.stringify(look)}`);
+  if (!look.above || !look.line || !look.order || !look.inside) throw new Error(`Today's panel: ${JSON.stringify(look)}`);
+  const words = (s: string) => s.replace(/\s+/g, " ").trim();
+  const asked = words(await ask.locator(".home-ask-q").innerText());
+  await ask.click();
+  const q = page.locator(".review-q");
+  await q.waitFor();
+  if (await page.getByRole("dialog", { name: "What to review" }).count()) throw new Error("the question asked what to review first");
+  if (words(await q.innerText()) !== asked) throw new Error(`Home asked “${asked}”, Review opened on “${await q.innerText()}”`);
+  await page.keyboard.press("Escape");
+  await page.locator(".review").waitFor({ state: "detached" });
 });
 
 journey("Home: one column in the middle of the window, clear of the mole (D445)", async (page) => {
   await page.locator(".home-read").first().waitFor();
-  await page.locator(".home-skill").first().waitFor();
   const look = await page.evaluate(() => {
     const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
     const main = rect(".home"), column = rect(".home-cols"), mole = document.querySelector(".tutor-bubble")?.getBoundingClientRect();
@@ -136,7 +140,7 @@ journey("Home: one column in the middle of the window, clear of the mole (D445)"
   if (look.mole !== null && look.mole < 0) throw new Error(`the mole sits on Home's column: ${JSON.stringify(look)}`);
 });
 
-journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible heading and a long plan fits (F1322, F1323)", async (page) => {
+journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible heading (F1322)", async (page) => {
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
     const response = await route.fetch();
@@ -144,7 +148,6 @@ journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible h
       response,
       json: {
         ...(await response.json()),
-        plan: "I close my laptop after the morning meeting and put the first pot of coffee on",
         active_ms: 573_084, goal_minutes: 10, goal_ms: 600_000, counts: true, met: false, caught_up: false,
       },
     });
@@ -155,8 +158,6 @@ journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible h
   // Home opens on its last saved numbers, and the ones above replace them a moment later (#918).
   await until('Home says "9 of 10 min"', async () => (await heading.innerText()).replace(/\s+/g, " ").trim() === "9 of 10 min");
   if (await goal.getByRole("img", { name: /minutes today$/ }).count()) throw new Error("The ring repeats the goal as a second accessible item");
-  const plan = goal.locator("button.home-plan");
-  if (await plan.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) throw new Error("Home cuts off a long daily plan");
   // iOS also repeated the heading label on both pieces of visible text.
   const accessible = await heading.ariaSnapshot();
   if (accessible !== '- heading "9 of 10 minutes today" [level=1]') throw new Error(`Expected one spoken goal, got ${accessible}`);
@@ -275,7 +276,7 @@ journey("Home: Continue reading rows rename from their menu, in place; Esc keeps
 const focusedOn = (page: Page) => page.evaluate(() => (document.activeElement === document.body ? null : (document.activeElement?.textContent ?? "").trim()));
 
 // In WebKit, where a click focuses no button: after Edit skill… only the row's own memory of it can bring focus back.
-journey("Home: after Rename… or Edit skill… from a row's menu, focus is on the renamed row or tile (Finder)", async (page) => {
+journey("Home: after Rename… from a row's menu, focus is on the renamed row (Finder)", async (page) => {
   await openSource(page, TESTING);
   await page.getByRole("button", { name: /^Home/ }).click();
   const row = page.locator(".home-read").filter({ hasText: TESTING }).first();
@@ -286,19 +287,9 @@ journey("Home: after Rename… or Edit skill… from a row's menu, focus is on t
   await until("focus is on the renamed row", async () => (await focusedOn(page)) === "Testing, renamed");
   await page.keyboard.press("Meta+z");
   await until("⌘Z puts the old title back", async () => (await page.locator(".home-read .title").allInnerTexts()).includes(TESTING));
-  const tile = page.locator(".home-skill").first();
-  const name = (await tile.locator(".home-open").innerText()).trim();
-  await tile.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Edit skill…" }).click();
-  const field = page.getByRole("dialog").getByRole("textbox").first();
-  await field.fill(`${name} too`);
-  await page.keyboard.press("Enter");
-  await until("focus is on the renamed tile", async () => (await focusedOn(page)) === `${name} too`);
-  await page.keyboard.press("Meta+z");
-  await until("⌘Z puts the old name back", async () => (await page.locator(".home-skill .home-open").allInnerTexts()).includes(name));
 }, "webkit");
 
-journey("Home: archiving a Continue reading row or a skill tile from its menu puts focus on the one after it; ⌘Z brings it back", async (page) => {
+journey("Home: archiving a Continue reading row from its menu puts focus on the one after it; ⌘Z brings it back", async (page) => {
   await openSource(page, AGENTS);
   await openSource(page, TESTING);
   await page.getByRole("button", { name: /^Home/ }).click();
@@ -309,28 +300,21 @@ journey("Home: archiving a Continue reading row or a skill tile from its menu pu
   await until(`focus moves to “${titles[1]}”`, async () => (await focusedOn(page)) === titles[1]);
   await page.keyboard.press("Meta+z");
   await inLibrary(page, [titles[0]!]);
-  await page.locator(".home-skill").nth(1).waitFor();
-  const names = (await page.locator(".home-skill .home-open").allInnerTexts()).map((n) => n.trim());
-  await page.locator(".home-skill").first().click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Archive skill" }).click();
-  await until(`focus moves to “${names[1]}”`, async () => (await focusedOn(page)) === names[1]);
-  await page.keyboard.press("Meta+z");
-  await until("⌘Z brings the skill back", async () => (await page.locator(".home-skill .home-open").allInnerTexts()).map((n) => n.trim()).includes(names[0]!));
 });
 
-journey("Home: Back puts Home where it was scrolled, and focus on the row or tile he opened by the keyboard", async (page) => {
+journey("Home: Back puts Home where it was scrolled, and focus on the row he opened by the keyboard", async (page) => {
   await page.setViewportSize({ width: 1280, height: 480 });
   await openSource(page, TESTING);
   await page.getByRole("button", { name: /^Home/ }).click();
   const home = page.locator(".home");
-  await page.locator(".home-skill").last().waitFor();
-  await page.locator(".home-skill").last().scrollIntoViewIfNeeded();
+  await page.locator(".home-thing").last().waitFor();
+  await page.locator(".home-thing").last().scrollIntoViewIfNeeded();
   const want = await home.evaluate((el) => el.scrollTop);
   if (want < 40) throw new Error(`Home doesn't scroll at 480 high (${want})`);
-  await page.locator(".home-skill .home-open").last().click();
+  await page.locator(".home-thing .home-open").last().click();
   await page.locator(".skill-page").waitFor();
   await page.keyboard.press("Meta+BracketLeft");
-  await page.locator(".home-skill").last().waitFor();
+  await page.locator(".home-thing").last().waitFor();
   await until(`Home is back at ${want}`, async () => Math.abs((await home.evaluate((el) => el.scrollTop)) - want) < 2);
   const row = page.locator(".home-read .home-open").first();
   const title = (await row.innerText()).trim();
@@ -425,7 +409,7 @@ journey("Home: ⇧↓ grows the pick on Continue reading, a click on empty space
   await page.keyboard.press("Escape");
   await rows.nth(0).locator(".home-open").focus();
   await page.keyboard.press("Shift+Meta+KeyA");
-  await until("⇧⌘A archives the row and focus goes to the next", async () => (await page.locator(".home-read .title", { hasText: first }).count()) === 0 && (await page.evaluate(() => !!document.activeElement?.closest(".home-read, .home-skill"))));
+  await until("⇧⌘A archives the row and focus goes to the next", async () => (await page.locator(".home-read .title", { hasText: first }).count()) === 0 && (await page.evaluate(() => !!document.activeElement?.closest(".home-read, .home-thing"))));
   await page.keyboard.press("Meta+z");
   await page.locator(".home-read .title", { hasText: first }).waitFor();
   await rows.nth(0).locator(".home-open").click({ button: "right" });
@@ -479,7 +463,7 @@ journey("Home: focus put on a row after an archive never comes back later: a rev
   }
 });
 
-journey("Home: archiving the only Continue reading row puts focus on what is left of Home, a skill tile, not <body>", async (page) => {
+journey("Home: archiving the only Continue reading row puts focus on what is left of Home, not <body>", async (page) => {
   await openSource(page, AGENTS);
   await openSource(page, TESTING);
   await page.getByRole("button", { name: /^Home/ }).click();
@@ -492,8 +476,7 @@ journey("Home: archiving the only Continue reading row puts focus on what is lef
       await page.getByRole("menuitem", { name: /^Archive/ }).click();
       await until(`${n - 1} rows left`, async () => (await rows.count()) === n - 1);
     }
-    const tiles = (await page.locator(".home-skill .home-open").allInnerTexts()).map((t) => t.trim());
-    await until("focus is on a skill tile", async () => tiles.includes((await focusedOn(page)) ?? ""));
+    await until("focus is on something still on Home", () => page.evaluate(() => !!document.activeElement?.closest(".home")));
   } finally {
     for (let n = 0; n < titles.length; n++) await page.keyboard.press("Meta+z");
     await inLibrary(page, titles);
@@ -514,7 +497,7 @@ journey("Home: a row opened by the keyboard gets focus back on Back only, not wh
   if ((await focusedOn(page)) === title) throw new Error("Home put focus on the row though he came by Go to Home, not Back");
 });
 
-journey("home: a reading row and a skill tile show ⋯ on hover; it opens their menu without opening them", async (page) => {
+journey("home: a reading row shows ⋯ on hover; it opens its menu without opening the source", async (page) => {
   await page.getByRole("button", { name: /^Home/ }).click();
   const row = page.locator(".home-read").first();
   await row.hover();
@@ -522,29 +505,23 @@ journey("home: a reading row and a skill tile show ⋯ on hover; it opens their 
   await page.getByRole("menuitem", { name: "Rename…" }).waitFor();
   await page.keyboard.press("Escape");
   await until("still on Home", async () => (await page.locator(".home-read").count()) > 0 && (await page.locator(".doc-head").count()) === 0);
-  const tile = page.locator(".home-skill").first();
-  await tile.hover();
-  await tile.getByRole("button", { name: "Skill actions" }).click();
-  await until("its menu is open", async () => (await page.getByRole("menuitem").count()) > 0);
-  await page.keyboard.press("Escape");
-  await until("still on Home", async () => (await page.locator(".home-skill").count()) > 0);
 });
 
-// #193 made a tile's name its one focusable control, and the arrows went on looking for focus on the tile.
-journey("home: arrows move between skill tiles and Continue reading, from the focused name", async (page) => {
+journey("home: arrows move down Continue reading and Still open, from the focused name", async (page) => {
   await page.getByRole("button", { name: /^Home/ }).click();
-  await page.locator(".home-skill").nth(1).waitFor();
-  const focused = () => page.evaluate(() => document.activeElement?.closest(".home-skill, .home-read")?.querySelector(".home-open")?.textContent ?? null);
-  const names = await page.locator(".home .home-skill .home-open").allTextContents();
-  await page.locator(".home-skill .home-open").first().focus();
-  await page.keyboard.press("ArrowRight");
-  await until("→ moves to the next tile", async () => (await focused()) === names[1]);
-  if (!(await page.evaluate(() => document.activeElement?.classList.contains("home-open")))) throw new Error("focus is not on the tile's name");
-  await page.keyboard.press("ArrowLeft");
-  await until("← moves back", async () => (await focused()) === names[0]);
+  await page.locator(".home-thing").first().waitFor();
+  const focused = () => page.evaluate(() => (document.activeElement?.classList.contains("home-open") ? document.activeElement.textContent : null));
+  const names = await page.locator(".home .home-open").allTextContents();
+  await page.locator(".home .home-open").first().focus();
+  for (const name of names.slice(1)) {
+    await page.keyboard.press("ArrowDown");
+    await until(`↓ moves to “${name}”`, async () => (await focused()) === name);
+  }
+  await page.keyboard.press("ArrowUp");
+  await until("↑ moves back", async () => (await focused()) === names.at(-2));
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press("ArrowDown");
-  await until("an arrow with nothing focused picks the first", async () => (await focused()) !== null);
+  await until("an arrow with nothing focused picks the first", async () => (await focused()) === names[0]);
 });
 
 journey("Home: Done after meeting the goal keeps Continue reading still from its first paint (F125)", async (page) => {
@@ -606,80 +583,6 @@ journey("Home: two Continue reading rows picked with ⌘ show the pick's bar, as
   await bar.getByRole("button", { name: "Mark done" }).waitFor();
   await page.keyboard.press("Escape");
   await bar.waitFor({ state: "detached" });
-});
-
-// F2296 (learning week, 2026-12-22): with every skill in no collection, Home's one Skills group was
-// cut by the two columns into two raised boxes, its heading alone on an empty box on the left. A box broken across
-// columns has a rect per column.
-journey("Home: one group of skills stays one raised box, its skills in two columns inside it", async (page) => {
-  const skills = await ore("skills") as { id: string; collection?: string }[];
-  try {
-    for (const s of skills) if (s.collection) await ore("skills", "set", s.id, "--collection", "");
-    await page.reload();
-    const box = page.locator(".home-skill-col > div");
-    await until("Home shows one group of skills", async () => await box.count() === 1 && await box.locator(".home-skill").count() > 2);
-    const rects = await box.evaluate((e) => e.getClientRects().length);
-    if (rects !== 1) throw new Error(`the Skills group is drawn as ${rects} boxes`);
-    const lefts = new Set(await box.locator(".home-skill").evaluateAll((tiles) => tiles.map((t) => Math.round(t.getBoundingClientRect().left))));
-    if (lefts.size !== 2) throw new Error(`the skills sit in ${lefts.size} columns, not two`);
-  } finally {
-    for (const s of skills) if (s.collection) await ore("skills", "set", s.id, "--collection", s.collection);
-  }
-});
-
-/** Five more skills in Life, each with a source, so Home's skills fill two columns of unequal groups (D445). */
-async function moreLifeSkills(page: Page) {
-  const names = ["Baking", "Cooking", "Gardening", "Running", "Sleep"];
-  const have = ((await ore("skills")) as { id: string; name: string }[]).map((s) => s.name);
-  for (const name of names) if (!have.includes(name)) await ore("skills", "add", name, "--collection", "Life");
-  const src = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === AGENTS)!;
-  await ore("edit", src.id, "--skills", [...new Set([...src.skills, ...names.map((n) => n.toLowerCase())])].join(","));
-  await page.reload();
-  await page.getByRole("button", { name: /^Home/ }).click();
-  await page.locator(".home-skill", { hasText: "Sleep" }).waitFor();
-}
-
-const skillTiles = (page: Page) =>
-  page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".home .home-skill")].map((t) => {
-    const r = t.getBoundingClientRect();
-    return { name: t.querySelector(".home-open")!.textContent!, left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom) };
-  }));
-
-// D445 sets Home's skills in two columns, a collection whole in one. In WebKit a collection's gap below it (a bottom
-// margin on a group that may not break) stopped the columns balancing: every collection stood in the left column
-// and the right half of Home was empty.
-journey("Home: skills in several collections fill both columns, none left empty (D445)", async (page) => {
-  await moreLifeSkills(page);
-  const tiles = await skillTiles(page);
-  if (new Set(tiles.map((t) => t.left)).size < 2) throw new Error(`Home's skills stand in one column: ${JSON.stringify(tiles)}`);
-  // The gap sits above each collection after the first, so a column's first one must still start level with the other's.
-  const tops = [...new Set(tiles.map((t) => t.left))].map((left) => Math.min(...tiles.filter((t) => t.left === left).map((t) => t.top)));
-  if (Math.max(...tops) - Math.min(...tops) > 1) throw new Error(`Home's two columns start at different heights: ${JSON.stringify(tops)}`);
-});
-
-// Month rehearsal, 2026-12-25: WebKit paints an element whose transform moves as if the columns weren't there, so
-// the swelling gem of a skill in the right column stood loose under the left one, its own place empty.
-// ↑↓ go to the nearest tile in the row above or below. In two columns whose collections end at different heights,
-// ↓ on a collection's last tile in the left column went to the right column's tile beside the gap, skipping the
-// left column's next collection, and ↑ from there did not come back.
-journey("Home: ↓ and ↑ stay in a skill tile's own column (D445)", async (page) => {
-  await moreLifeSkills(page);
-  const tiles = await skillTiles(page);
-  if (new Set(tiles.map((t) => t.left)).size < 2) throw new Error(`Home's skills stand in one column: ${JSON.stringify(tiles)}`);
-  const focused = () => page.evaluate(() => document.activeElement?.closest(".home-skill")?.querySelector(".home-open")?.textContent ?? null);
-  const wrong: string[] = [];
-  for (const [i, t] of tiles.entries()) {
-    for (const key of ["ArrowDown", "ArrowUp"] as const) {
-      const column = tiles.filter((o) => Math.abs(o.left - t.left) < 2 && (key === "ArrowDown" ? o.top > t.bottom - 1 : o.bottom < t.top + 1));
-      if (!column.length) continue;
-      const want = column.sort((a, b) => (key === "ArrowDown" ? a.top - b.top : b.top - a.top))[0]!.name;
-      await page.locator(".home .home-skill .home-open").nth(i).focus();
-      await page.keyboard.press(key);
-      const got = await focused();
-      if (got !== want) wrong.push(`${key} from ${t.name} went to ${got}, not ${want}`);
-    }
-  }
-  if (wrong.length) throw new Error(wrong.join("; "));
 });
 
 // Month rehearsal, 2026-12-26, course M11: it said "8 min left" over an empty progress line, as if he had stopped partway.

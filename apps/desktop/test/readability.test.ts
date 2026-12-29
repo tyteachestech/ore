@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Window } from "happy-dom";
 import { boldFontWeights, scaleFontSizes, typeScale } from "../src/phone/dynamic-type";
 
-const css = ["styles.css", "retro.css"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
+const css = ["styles.css", "retro.css", "home.css"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
 
 function screen(preference?: string, phone = false) {
   const w = new Window(phone ? { width: 390, height: 844 } : {});
@@ -76,12 +76,12 @@ test("a source or skill name leads the Mac list, above its section label and its
   d.body.innerHTML = `<div class="home"><h2 class="home-h">Continue reading</h2>
     <div class="home-read"><div class="home-text"><button class="title home-open"><span>How memory changes</span></button>
     <div class="home-meta">12 min left</div></div></div>
-    <button class="home-skill-name">Learning</button></div>
+    <div class="home-thing"><button class="title">Learning</button></div></div>
     <div class="list"><div class="row"><span class="row-main"><span class="row-line"><span class="title">How memory changes</span></span></span></div></div>`;
   const size = (selector: string) => parseFloat(w.getComputedStyle(d.querySelector(selector)!).fontSize);
   const heading = size(".home-h");
   expect(heading).toBeGreaterThan(size(".home-meta"));
-  for (const name of [".home-read .title", ".home-skill-name", ".row .title"]) expect(size(name)).toBeGreaterThan(heading);
+  for (const name of [".home-read .title", ".home-thing .title", ".row .title"]) expect(size(name)).toBeGreaterThan(heading);
   w.close();
 });
 

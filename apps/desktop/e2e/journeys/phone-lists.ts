@@ -19,31 +19,20 @@ journey("phone: Today still shows progress when the lists load before the goal (
   if (await status.isVisible()) throw new Error("Today still says it is opening after the goal arrived");
 }, "phone");
 
-journey("phone: Today's seven days fit without sideways scrolling at 320 pt, under Start review (F1319, D467)", async (page) => {
-  await page.locator(".home-goal .home-go").waitFor();
-  const layout = await page.locator(".home-goal").evaluate((goal) => {
-    const rect = (s: string) => goal.querySelector(s)!.getBoundingClientRect();
-    const start = rect(".home-go"), ring = rect(".ring"), week = rect(".home-week");
-    return {
-      start: start.top >= ring.bottom && start.width >= goal.clientWidth - 1,
-      week: week.top > start.bottom && week.width >= goal.clientWidth - 1,
-    };
-  });
-  if (!layout.start || !layout.week) throw new Error(`Today at 390 pt: ${JSON.stringify(layout)}`);
-  await page.setViewportSize({ width: 320, height: 640 });
-  for (const scale of [1, 1.647]) {
+journey("phone: Today's Start review is as wide as its panel, and nothing in it runs past the edge at 320 pt and the largest text (F1319)", async (page) => {
+  await page.locator(".home-ask").waitFor();
+  for (const [width, scale] of [[390, 1], [320, 1], [320, 1.647]] as const) {
+    await page.setViewportSize({ width, height: 640 });
     await page.evaluate((s) => document.documentElement.style.setProperty("--type", String(s)), scale);
-    const week = await page.locator(".home").evaluate((home) => {
-      const days = [...home.querySelectorAll(".home-day")].map((d) => d.getBoundingClientRect());
-      const goal = home.querySelector(".home-today")!.getBoundingClientRect();
-      const start = home.querySelector(".home-go")!.getBoundingClientRect();
-      const ring = home.querySelector(".ring")!.getBoundingClientRect();
-      // The goal sits on a raised surface with its own padding (D451): a full row is the width inside it.
-      const inside = home.querySelector(".home-goal")!.getBoundingClientRect();
-      const fullRow = start.top >= ring.bottom && start.bottom <= days[0]!.top && start.width >= inside.width - 1;
-      return { fullRow, days: days.length, outside: days.filter((r) => r.left < goal.left - 1 || r.right > goal.right + 1).length, spill: home.scrollWidth - home.clientWidth };
+    const look = await page.locator(".home-goal").evaluate((goal) => {
+      const pad = getComputedStyle(goal), inside = goal.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+      const box = goal.getBoundingClientRect(), start = goal.querySelector(".home-go")!.getBoundingClientRect(), ask = goal.querySelector(".home-ask")!.getBoundingClientRect();
+      return {
+        full: start.width >= inside - 1, under: start.top >= ask.bottom,
+        outside: [...goal.querySelectorAll("button, .home-progress")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1; }).map((e) => e.textContent),
+      };
     });
-    if (week.days !== 7 || week.outside || week.spill > 1 || (scale > 1 && !week.fullRow)) throw new Error(`Today at ${scale}×: ${JSON.stringify(week)}`);
+    if (!look.full || !look.under || look.outside.length) throw new Error(`Today at ${width} pt, ${scale}×: ${JSON.stringify(look)}`);
   }
 }, "phone");
 
@@ -643,7 +632,7 @@ journey("phone: Today starts the new day at midnight without a reload (F172)", a
   const ring = page.locator(".home-goal [aria-label$='minutes today']").first();
   await ring.waitFor();
   const before = await ring.getAttribute("aria-label");
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
   await sure.waitFor();
@@ -775,16 +764,12 @@ journey("phone: each list keeps its scroll when he goes to another and back", as
 }, "phone");
 
 // iOS takes a first tap as a hover when the hover shows or hides something, and clicks only on the second (F54).
-journey("phone: a hover on a Today row or skill shows or hides nothing, so one tap opens it", async (page) => {
+journey("phone: a hover on a Today row shows or hides nothing, so one tap opens it", async (page) => {
   const row = page.locator(".home-read").first();
   await row.waitFor();
   await row.hover();
   const read = await row.evaluate((el) => ({ more: getComputedStyle(el.querySelector(".more")!).display, meter: el.querySelector(".thumb-line") ? getComputedStyle(el.querySelector(".thumb-line")!).visibility : "visible" }));
   if (read.more !== "none" || read.meter !== "visible") throw new Error(`a hover on a Today row changes it: ⋯ ${read.more}, the reading line ${read.meter}`);
-  const skill = page.locator(".home-skill").first();
-  await skill.hover();
-  const more = await skill.evaluate((el) => (el.querySelector(".more") ? getComputedStyle(el.querySelector(".more")!).visibility : "hidden"));
-  if (more !== "hidden") throw new Error("a hover on a Today skill shows its ⋯");
   await tap(page, row.locator(".home-open"));
   await page.locator(".phone-reader").waitFor();
 }, "phone");
@@ -975,7 +960,7 @@ journey("phone Skills: the skills in no collection come first with no heading, a
 journey("phone: on a small phone the end screen opens at its top, its first lines in sight (Codex UX sweep)", async (page) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.reload(); // a phone this size from the start: a window shrunk after load reads as the keyboard coming up
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   for (let i = 0; ; i++) {
     if (i > 20) throw new Error("the review never ended");
