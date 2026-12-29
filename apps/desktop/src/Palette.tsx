@@ -4,6 +4,7 @@ import { CaretRight, Folder, GraduationCap, X } from "./icons";
 import { Command } from "cmdk";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { SkillIcon } from "./IconPicker";
+import { SkillChips, SkillSaid } from "./Skills";
 import { isOther } from "../../../packages/core/src/collection-name";
 import { LABEL } from "./Collected";
 import { courseThumb, landing, lessonsOf, nextLesson, ore, opt, PHONE, rereadLocal, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
@@ -96,8 +97,10 @@ const sourceLabel = (i: Source, query = "") => (
   </>
 );
 
-type SkillNames = ReadonlyMap<string, string>;
-const skillNames = (item: Item, names: SkillNames) => item.skills.map((id) => names.get(id)).filter(Boolean);
+type SkillsById = ReadonlyMap<string, Skill>;
+const skillsOf = (item: Item, skills: SkillsById) => item.skills.flatMap((id) => skills.get(id) ?? []);
+/** A phone result's last line: its skills, then where in the recording the match is. */
+const detailOf = (skills: Skill[], time?: string) => (skills.length || time ? <span className="palette-detail">{skills.map((s) => <SkillSaid key={s.id} skill={s} />)}{time && <span>{time}</span>}</span> : null);
 
 /** A recording's paragraph time belongs beside the skill, as in Review. Never invent one for a cut snippet. */
 function excerptOf(item: Item | undefined, words: string) {
@@ -141,7 +144,7 @@ function useExcerpts(shown: Item[] | null, near?: string) {
 
 const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
 /** A phone result has room for one sentence. Lead with the match if it is in the opening paragraph. */
-function phoneSourceLabel(item: Item, query: string, skills: SkillNames, passage: SourceExcerpt | null | undefined) {
+function phoneSourceLabel(item: Item, query: string, skills: SkillsById, passage: SourceExcerpt | null | undefined) {
   const { text: read, time } = excerptOf(item, passage?.text ?? "");
   const { line: text, put } = holdFormulas(read);
   const at = matchSpans(text, query)[0]?.[0] ?? 0;
@@ -151,14 +154,13 @@ function phoneSourceLabel(item: Item, query: string, skills: SkillNames, passage
   const offset = at - (sentence?.index ?? 0);
   if (offset > 70) line = "…" + line.slice(offset - 54).replace(/^\S{0,32}\s+/, "");
   if (line.length > 104) line = Array.from(line).slice(0, 104).join("").replace(/\s+\S{0,28}$/, "") + "…";
-  const detail = [...skillNames(item, skills), time].filter(Boolean).join(" · ");
   return (
     <>
       <Thumb item={item} format={kindOf(item)} iconSize={16} />
       <span className="palette-result">
         <Name><Marked text={item.title} query={query} /></Name>
         {line && <span className="palette-passage" dir="auto"><Marked text={put(line)} query={query} /></span>}
-        {detail && <span className="palette-detail">{detail}</span>}
+        {detailOf(skillsOf(item, skills), time)}
       </span>
     </>
   );
@@ -172,7 +174,7 @@ const bare = (s: string) => s.replace(/[[\]…]/g, "").replace(/\s+/g, " ").trim
 
 /** The field, arrows and Enter never wait on a preview. A match (`hit`) previews the passage it is in; one in his own
  *  highlight, note or exercise is its words. */
-function SourcePreview({ item, skills, hit, query }: { item: Item; skills: SkillNames; hit?: Hit; query: string }) {
+function SourcePreview({ item, skills, hit, query }: { item: Item; skills: SkillsById; hit?: Hit; query: string }) {
   const shown = useMemo(() => [item], [item]);
   const own = hit?.what && hit.snippet;
   const read = useExcerpts(own ? null : shown, hit?.snippet).get(item);
@@ -181,7 +183,11 @@ function SourcePreview({ item, skills, hit, query }: { item: Item; skills: Skill
   const { text, time } = excerptOf(item, passage?.text ?? "");
   return (
     <aside className="palette-preview" aria-label="Source preview">
-      <div className="preview-meta">{[kindLabel(kindOf(item)), skillNames(item, skills).join(", "), time?.padStart(5, "0")].filter(Boolean).join("  ·  ")}</div>
+      <div className="preview-meta">
+        <span>{kindLabel(kindOf(item))}</span>
+        <SkillChips ids={item.skills.filter((id) => skills.has(id))} skills={[...skills.values()]} pill />
+        {time && <span>{time.padStart(5, "0")}</span>}
+      </div>
       {passage ? <div className="preview-text" dir="auto">{own ? snippet(own, query) : <Marked text={text} query={query} />}</div>
         : passage === null ? "Preview unavailable"
         : waiting && <Working label="Loading preview…" />}
@@ -275,7 +281,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const query = q.trim();
   const link = !page && onLink ? linkOf(q) : null;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const names = useMemo(() => new Map(skills.map((s) => [s.id, s.name])), [skills]);
+  const skillById = useMemo(() => new Map(skills.map((s) => [s.id, s])), [skills]);
   const byRecent = useMemo(() => [...items].sort((a, b) => touched(b).localeCompare(touched(a))), [items]);
   const touchedAt = useMemo(() => new Map(items.map((i) => [i.id, touched(i)])), [items]);
   /** What else a source is known by, as in a list's search (`searchFields`): its course, author, site, skills and type. */
@@ -339,7 +345,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     const out: Hit[] = [];
     for (const r of rows) {
       if (r.kind === "skill-notes") {
-        out.push({ key: `skill notes ${r.ref}`, skill: r.ref, title: names.get(r.ref) ?? r.title, what: "Skill note", snippet: r.snippet });
+        out.push({ key: `skill notes ${r.ref}`, skill: r.ref, title: skillById.get(r.ref)?.name ?? r.title, what: "Skill note", snippet: r.snippet });
         continue;
       }
       const item = r.item ?? (r.kind === "item" ? r.ref : undefined);
@@ -452,7 +458,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const hitRow = (h: Hit, under = false): Row => {
     const item = h.item ? byId.get(h.item) : undefined;
     const { text, time } = excerptOf(PHONE && !h.what ? item : undefined, h.snippet ?? "");
-    const detail = PHONE && item && [...(under ? [] : skillNames(item, names)), time].filter(Boolean).join(" · ");
+    const skill = h.skill ? skillById.get(h.skill) : undefined;
     return {
       value: h.key,
       label: (
@@ -460,9 +466,9 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           {h.item && !under && <Thumb item={item ?? { type: "article", thumbnail: undefined }} format={PHONE && item ? kindOf(item) : undefined} />}
           <span className={`palette-hit${under ? " under" : ""}`}>
             {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
-            {!under && <span className="title"><span><Marked text={h.title} query={query} /></span>{!PHONE && h.what && <span className="what">{` · ${h.what.toLowerCase()}`}</span>}</span>}
+            {!under && <span className="title"><span>{skill ? <SkillSaid skill={skill}><Marked text={h.title} query={query} /></SkillSaid> : <Marked text={h.title} query={query} />}</span>{!PHONE && h.what && <span className="what">{` · ${h.what.toLowerCase()}`}</span>}</span>}
             {text && <span className="sub" dir="auto">{under && !PHONE && h.what && <bdi>{h.what} · </bdi>}{snippet(text, query)}</span>}
-            {detail && <span className="palette-detail">{detail}</span>}
+            {PHONE && item && detailOf(under ? [] : skillsOf(item, skillById), time)}
           </span>
         </>
       ),
@@ -533,7 +539,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           // A lesson names its course: "Skills" alone doesn't say which one it is from.
           return {
             value: row.value,
-            label: PHONE ? phoneSourceLabel(i, query, names, excerpts.get(i)) : sourceLabel(i, query),
+            label: PHONE ? phoneSourceLabel(i, query, skillById, excerpts.get(i)) : sourceLabel(i, query),
             extra: i.course && <span className="sub course-of">{i.course.title}</span>,
             run: () => onOpen(i.id),
           };
@@ -566,7 +572,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       // A link (Raycast and Arc put what a pasted link can do first): the source it already is, its feed, adding it.
       group("Link", linked.map((r): Row => {
         return r.kind === "open" && have
-          ? { value: `source ${have.id}`, label: PHONE ? phoneSourceLabel(have, query, names, excerpts.get(have)) : sourceLabel(have), run: () => onOpen(have.id) }
+          ? { value: `source ${have.id}`, label: PHONE ? phoneSourceLabel(have, query, skillById, excerpts.get(have)) : sourceLabel(have), run: () => onOpen(have.id) }
           : r.kind === "follow"
             ? { value: "link follow", label: <Name>Follow {r.feed?.title ?? siteOf(link!)}</Name>, extra: r.feed && <span className="sub">{feedProof(r.feed)}</span>, run: () => onLink!.follow(link!) }
             : { value: "link add", label: "Add as a source", run: () => onLink!.add(link!) };
@@ -797,7 +803,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           ))}
         </Command.List>
         {PHONE && searchError && <div className="phone-error"><p role="alert">{searchError}</p>{retryButton}</div>}
-        {!PHONE && query && stepInto && <SourcePreview key={selected + stepInto.text_sha256} item={stepInto} skills={names} hit={hits.find((h) => h.key === selected)} query={query} />}
+        {!PHONE && query && stepInto && <SourcePreview key={selected + stepInto.text_sha256} item={stepInto} skills={skillById} hit={hits.find((h) => h.key === selected)} query={query} />}
         <div className="panel-foot">
           {page && error && <span className="err">{error}</span>}
           {!PHONE && searchError && <><span className="err" role="alert">{searchError}</span>{retryButton}</>}

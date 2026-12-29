@@ -13,6 +13,7 @@ import { ore, opt, PHONE, type AddedSource, type Question, type Research, type S
 import { addedAgain, importHistory } from "../import-actions";
 import { announce, AskQuestion, Piece, questionText, typedQuestion, useAnswer, type useQuestions } from "../Questions";
 import { spokenPassage } from "../math-md";
+import { SkillSaid } from "../Skills";
 import { passageText } from "../text";
 import { errorText, settleFocus, type Notify } from "../util";
 import { useLate, Working } from "../Working";
@@ -87,7 +88,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
         {done.map(row)}
       </nav>}
       {one === false && (q || asking || find) ? null : q ? <One key={q.id} q={q} onStay={() => onOpen(q.id)} {...c} /> : c.qs.qs && !asking && (
-        <div className="desk-none"><p>What do you want to be able to answer about {c.skill.name}?</p><button className="pill-btn" onClick={() => onAsking(true)}>Ask a question</button></div>
+        <div className="desk-none"><p>What do you want to be able to answer about <SkillSaid skill={c.skill} />?</p><button className="pill-btn" onClick={() => onAsking(true)}>Ask a question</button></div>
       )}
     </div>
   );

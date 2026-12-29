@@ -34,9 +34,9 @@ import { BAR_OPEN } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { PickBar } from "../PickBar";
 import { linesOf, type Line } from "../lines";
-import { FIELDS, kindLabel, options, passes, summary, toggle, type Filter } from "../filters";
+import { FIELDS, kindLabel, oneSkill, options, passes, summary, toggle, type Filter } from "../filters";
 import { Palette } from "../Palette";
-import { SkillEditor, sidebarGroups, skillMade } from "../Skills";
+import { SkillEditor, SkillSaid, sidebarGroups, skillMade } from "../Skills";
 import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
@@ -484,7 +484,7 @@ function NewSkill({ skills, refused, notify, onEdit, onDone, onFailed }: {
 
 /** Back slides its screen away, then closes it. `stay`: this Back is a step inside the screen (the note back to its source).
  *  `title`: the screen's name, shown small in the bar once its big title has scrolled up under it (iOS's large title). */
-function Back({ label, onClick, stay, title, children, disabled }: { children?: ReactNode; disabled?: boolean; label: string; onClick: () => void; stay?: boolean; title?: string }) {
+function Back({ label, onClick, stay, title, mark, children, disabled }: { mark?: ReactNode; children?: ReactNode; disabled?: boolean; label: string; onClick: () => void; stay?: boolean; title?: string }) {
   const pop = useContext(Pop);
   const bar = useRef<HTMLElement>(null);
   const [small, setSmall] = useState(false);
@@ -503,7 +503,7 @@ function Back({ label, onClick, stay, title, children, disabled }: { children?: 
       </button>
       {title && (
         <span className="phone-bar-title" data-shown={small || undefined} aria-hidden={!small}>
-          {title}
+          {mark}{title}
         </span>
       )}
       {children}
@@ -1506,12 +1506,12 @@ function LibraryApp() {
                   <>
                     {filters.length > 0 && (
                       <div className="phone-filters">
-                        {filters.map((f) => (
+                        {filters.map((f) => { const one = oneSkill(f, skills); return (
                           <button key={f.field} className="phone-filter-tag" aria-label={`Remove the ${f.field} filter: ${summary(f, valueLabel(f))}`} onClick={() => setFilters((all) => all.filter((x) => x.field !== f.field))}>
-                            <span>{summary(f, valueLabel(f))}</span>
+                            <span>{one ? <SkillSaid skill={one} /> : summary(f, valueLabel(f))}</span>
                             <XSmall aria-hidden="true" />
                           </button>
-                        ))}
+                        ); })}
                       </div>
                     )}
                     <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
@@ -1563,7 +1563,7 @@ function LibraryApp() {
       {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
       {skill && skillOf && (
         <Screen className="phone-full" onBack={skillBack} stay={viaForge}>
-          <Back label={skillSub === "forge" ? skillOf.name : viaForge ? "Tries" : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} stay={viaForge} onClick={skillBack}>
+          <Back label={skillSub === "forge" ? skillOf.name : viaForge ? "Tries" : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={viaForge} onClick={skillBack}>
             {/* The note's Contents goes here (SkillPage puts it in this slot). */}
             <span className="phone-bar-tools" ref={setSkillBar} />
           </Back>
