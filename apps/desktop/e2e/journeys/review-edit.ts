@@ -329,6 +329,14 @@ journey("review: a day after he last touched what he is trying, a session starts
     await ask.getByLabel("What happened").fill("The shoes got me out");
     await ask.getByRole("button", { name: "Save" }).click();
     await until("his words go on that same use", async () => { const u = await uses(); return u.length === 1 && (u[0] as { reflection?: string }).reflection === "The shoes got me out"; });
+    // Undone and redone, both steps: the words come back on the use, though it was saved anew.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Meta+z");
+    await page.keyboard.press("Meta+z");
+    await until("both steps are taken back", async () => (await uses()).length === 0);
+    await page.keyboard.press("Shift+Meta+z");
+    await page.keyboard.press("Shift+Meta+z");
+    await until("both steps are back", async () => { const u = await uses(); return u.length === 1 && (u[0] as { reflection?: string }).reflection === "The shoes got me out"; });
     await ask.getByRole("button", { name: "Start review" }).click();
     await page.locator(".review-q").waitFor();
     await page.keyboard.press("Escape");

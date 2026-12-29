@@ -134,11 +134,11 @@ const stale = (e: unknown): never => {
 /** Changes the use he saved last: its words, the plan from here on, or that it makes the try his. `t`: the try as it
  *  stands, that use included. With its way back. */
 export const amendUse = (t: Try, text: string, mine: boolean, next?: string) => {
-  const { reflection: was = "", ts = "" } = t.uses?.at(-1) ?? {};
+  const was = t.uses?.at(-1)?.reflection ?? "", nth = opt("last", String(t.uses?.length ?? 0));
   return {
     msg: mine ? "Part of how you work now" : text ? "Reflection saved" : "Plan changed",
     run: async () => {
-      await ore<Try>("tried", t.id, opt("last", ts), ...(text ? [opt("text", text)] : []), ...(next ? [opt("next", next), opt("if-plan", t.note ?? "")] : []), ...(mine ? ["--mine"] : [])).catch(stale);
+      await ore<Try>("tried", t.id, nth, ...(text ? [opt("text", text)] : []), ...(next ? [opt("next", next), opt("if-plan", t.note ?? "")] : []), ...(mine ? ["--mine"] : [])).catch(stale);
       if (mine) showTryMoment(t, "habit");
       for (const heard of useStands) heard(keyOf(t.id, text, next), true);
     },
@@ -146,7 +146,7 @@ export const amendUse = (t: Try, text: string, mine: boolean, next?: string) => 
       clearTryMoment(t.id);
       // His again to practise: the round closes with the words it had, under the plan it had.
       if (mine) await ore("tried", t.id, ...(was ? [opt("text", was)] : []), ...(next && t.note ? [opt("next", t.note)] : ["--again"]));
-      else await ore("tried", t.id, opt("last", ts), opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : []));
+      else await ore("tried", t.id, nth, opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : []));
       for (const heard of useStands) heard(keyOf(t.id, text, next), false);
     },
   };
@@ -279,7 +279,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
       return ok;
     },
     /** A tool goes back to being tried. The use that made it his stays: it happened, and its gem with it. */
-    reopen: (t: Try) => step("Back to trying it", () => ore("tried", t.id, "--again", ...(t.reflection ? [opt("text", t.reflection)] : [])), () => ore("tried", t.id, opt("last", t.done_at ?? ""), "--mine")),
+    reopen: (t: Try) => step("Back to trying it", () => ore("tried", t.id, "--again", ...(t.reflection ? [opt("text", t.reflection)] : [])), () => ore("tried", t.id, opt("last", String((t.uses?.length ?? 0) + 1)), "--mine")),
     remove: (t: Try) => {
       const write = removeEntry(t.id, "apply");
       return step("Removed", () => write(true), () => write(false), "info");
