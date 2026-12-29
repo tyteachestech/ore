@@ -675,7 +675,7 @@ describe("the due queue never serves more than two likely misses in a row (D360)
     const plain = dueQueue(lib, now);
     expect(plain.map((e) => e.id).sort()).toEqual([...faded, ...fresh].map((c) => c.meta.id).sort());
     expect(miss(plain)).toBe("mmwmmwmw");
-    // After a fortnight away, the first eight are in recall order (D-new-return).
+    // After a fortnight away, the first eight are in recall order (D482).
     const opening = dueQueue(lib, now, { start: true });
     expect(miss(opening)).toBe("wwwmmmmm");
     expect(opening.map((e) => e.retrievability)).toEqual(opening.map((e) => e.retrievability).sort((a, b) => b - a));

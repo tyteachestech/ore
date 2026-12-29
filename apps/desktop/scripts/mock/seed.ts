@@ -158,7 +158,7 @@ for (const [i, c] of cards.slice(0, 4).entries()) await recordReview(lib, c.meta
 // again just before the loop's Good above, so it is due today.
 for (const [d, rating] of [[60, 3], [57, 3], [50, 1], [49, 3], [42, 3], [30, 3], [9, 1]] as const) await recordReview(lib, cards[2]!.meta.id, { rating, confidence: 2, now: past(d) });
 // One he explained from memory days apart and then solved as a new case, so Learning has something shown. Retired, so it
-// is never due and changes no queue: what he has shown still counts (D-new-shown-ring).
+// is never due and changes no queue: what he has shown still counts (D480).
 const proven = card(a1.meta.id, ["learning"], "Explain why a test a week later beats one the same day.", "Some forgetting makes the recall effortful, and effortful recall is what strengthens it.", ["Names the effort of recall"]);
 const remix = { id: "01MOCKPROVENREMIX000000000", rev: 1, card: proven.meta.id, type: "new-case", setting: "a choir", question: "A choir rehearses a new piece. When should they first sing it without the score?", answer: "Some days later, once a little has faded.", rubric: ["Waits for some forgetting"], maps: [0], status: "ready", created: past(48).toISOString(), ai: { vendor: "claude", model: "mock", prompt_version: "variant@1" } };
 appendJsonl(paths.variants(lib, proven.meta.id), remix);
