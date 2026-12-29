@@ -99,7 +99,11 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
 function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: Notify; pass: () => void; notYet: () => void; onUsed: (yes: boolean) => void }) {
   const [t, setT] = useState(asked);
   /** As it stands in the library: the use just saved, and a plan changed elsewhere meanwhile. */
-  const again = () => ore<Try[]>("tries").then((ts) => setT((was) => ts.find((x) => x.id === was.id) ?? was), () => {});
+  const reads = useRef(0);
+  const again = () => {
+    const read = ++reads.current; // an older answer never replaces a newer one
+    return ore<Try[]>("tries").then((ts) => { if (read === reads.current) setT((was) => ts.find((x) => x.id === was.id) ?? was); }, () => {});
+  };
   const [habit] = useState(() => canBecomeHabit(t, habitAsked(t.id)));
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -120,7 +124,8 @@ function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: 
       stands.current = on;
       onUsed(on);
       if (!on) setUsed(false);
-      if (!saving.current) void again().then(() => setUsed(stands.current));
+      const read = again();
+      if (!saving.current) void read.then(() => setUsed(stands.current));
     }));
     if (!ok || !habit) await again();
     saving.current = false;

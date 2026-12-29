@@ -337,6 +337,7 @@ journey("review: a day after he last touched what he is trying, a session starts
     await page.keyboard.press("Shift+Meta+z");
     await page.keyboard.press("Shift+Meta+z");
     await until("both steps are back", async () => { const u = await uses(); return u.length === 1 && (u[0] as { reflection?: string }).reflection === "The shoes got me out"; });
+    await until("they no longer wait as a draft, to be saved twice", () => page.evaluate(() => !JSON.stringify({ ...localStorage }).includes("The shoes got me out")));
     await ask.getByRole("button", { name: "Start review" }).click();
     await page.locator(".review-q").waitFor();
     await page.keyboard.press("Escape");

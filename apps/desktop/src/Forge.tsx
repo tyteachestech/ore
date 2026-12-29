@@ -134,19 +134,24 @@ const stale = (e: unknown): never => {
 /** Changes the use he saved last: its words, the plan from here on, or that it makes the try his. `t`: the try as it
  *  stands, that use included. With its way back. */
 export const amendUse = (t: Try, text: string, mine: boolean, next?: string) => {
-  const was = t.uses?.at(-1)?.reflection ?? "", nth = opt("last", String(t.uses?.length ?? 0));
+  const was = t.uses?.at(-1)?.reflection ?? "", which = opt("last", t.uses?.at(-1)?.ts ?? "");
+  let undone = false;
   return {
     msg: mine ? "Part of how you work now" : text ? "Reflection saved" : "Plan changed",
     run: async () => {
-      await ore<Try>("tried", t.id, nth, ...(text ? [opt("text", text)] : []), ...(next ? [opt("next", next), opt("if-plan", t.note ?? "")] : []), ...(mine ? ["--mine"] : [])).catch(stale);
+      await ore<Try>("tried", t.id, which, ...(text ? [opt("text", text)] : []), ...(next ? [opt("next", next), opt("if-plan", t.note ?? "")] : []), ...(mine ? ["--mine"] : [])).catch(stale);
       if (mine) showTryMoment(t, "habit");
+      // Redone: the words Undo put back in their fields are saved again, so they wait there no longer.
+      if (undone && drafts.get(t.id)?.trim() === text) drafts.delete(t.id);
+      if (undone && nexts.get(t.id)?.trim() === next) nexts.delete(t.id);
       for (const heard of useStands) heard(keyOf(t.id, text, next), true);
     },
     undo: async () => {
+      undone = true;
       clearTryMoment(t.id);
       // His again to practise: the round closes with the words it had, under the plan it had.
       if (mine) await ore("tried", t.id, ...(was ? [opt("text", was)] : []), ...(next && t.note ? [opt("next", t.note)] : ["--again"]));
-      else await ore("tried", t.id, nth, opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : []));
+      else await ore("tried", t.id, which, opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : []));
       for (const heard of useStands) heard(keyOf(t.id, text, next), false);
     },
   };
@@ -154,10 +159,14 @@ export const amendUse = (t: Try, text: string, mine: boolean, next?: string) => 
 
 /** Writes a use of a try: how it went, and whether it is his now or stays in the works, with `next` as its plan from
  *  here on (left out: the same plan). With its way back. */
-export const writeUse = (t: Try, text: string, mine: boolean, next?: string) => ({
+export const writeUse = (t: Try, text: string, mine: boolean, next?: string) => {
+  /** When it was saved: redone, it is the same use, and what he said about it finds it. */
+  let at = "";
+  return {
   msg: `${mine ? "Part of how you work now" : "Used"}${text ? " · reflection saved" : ""}`,
   run: async () => {
-    const saved = await ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"])).catch(stale);
+    const saved = await ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"]), ...(at ? [opt("at", at)] : [])).catch(stale);
+    at = (mine ? saved.done_at : saved.uses?.at(-1)?.ts) ?? "";
     if (firstUse(saved) || mine) showTryMoment(t, firstUse(saved) ? "first" : "habit");
     for (const heard of useStands) heard(keyOf(t.id, text, next), true);
   },
@@ -167,7 +176,8 @@ export const writeUse = (t: Try, text: string, mine: boolean, next?: string) => 
     if (!mine) await ore("tried", t.id, "--undo");
     for (const heard of useStands) heard(keyOf(t.id, text, next), false);
   },
-});
+  };
+};
 /** Told when a use is written, and when ⌘Z takes it back: the debrief on screen says which. */
 const useStands = new Set<(use: string, stands: boolean) => void>();
 const keyOf = (id: string, text: string, next = "") => JSON.stringify([id, text, next]);
@@ -279,7 +289,12 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
       return ok;
     },
     /** A tool goes back to being tried. The use that made it his stays: it happened, and its gem with it. */
-    reopen: (t: Try) => step("Back to trying it", () => ore("tried", t.id, "--again", ...(t.reflection ? [opt("text", t.reflection)] : [])), () => ore("tried", t.id, opt("last", String((t.uses?.length ?? 0) + 1)), "--mine")),
+    reopen: (t: Try) => {
+      let ts = "";
+      return step("Back to trying it", async () => {
+        ts = (await ore<Try>("tried", t.id, "--again", ...(t.reflection ? [opt("text", t.reflection)] : []))).uses?.at(-1)?.ts ?? "";
+      }, () => ore("tried", t.id, opt("last", ts), "--mine"));
+    },
     remove: (t: Try) => {
       const write = removeEntry(t.id, "apply");
       return step("Removed", () => write(true), () => write(false), "info");
@@ -354,9 +369,12 @@ export const MoleLine = ({ text, thinks, spoke }: { text?: string; thinks: boole
     <p className="try-mole" role="status" aria-label="The mole is thinking"><Mole bare size={24} mood="thinking" /></p>
   ) : null;
 
-/** A press on a form's button leaves its field the focus: on the iPhone the keyboard went with it, the page moved,
- *  and the button was no longer under the finger, so the tap saved nothing. */
-export const keepField = (e: { preventDefault: () => void }) => e.preventDefault();
+/** A press on a form's button leaves that form's field the focus: on the iPhone the keyboard went with it, the page
+ *  moved, and the button was no longer under the finger, so the tap saved nothing. A field outside the form (a plan
+ *  line) saves as it is left, so it is left. */
+export const keepField = (e: { currentTarget: Element; preventDefault: () => void }) => {
+  if (e.currentTarget.parentElement?.contains(document.activeElement)) e.preventDefault();
+};
 
 /** The debrief after a use, where Ore asked "Did you try it?" (Review's check-in, Ten minutes): what happened, then what
  *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "Part of how I work"

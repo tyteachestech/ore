@@ -585,8 +585,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   tried: {
-    usage: '<try> [--text "<how it went>"] [--next "<plan>" [--if-plan "<the plan it replaces>"] | --again] [--undo] | <try> --last <n> [--text "<its words>"] [--next "<plan>"] [--mine] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --last changes the use saved last, the nth, instead of adding one (--mine: that use makes the try his); --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
-    options: { text: { type: "string" }, next: { type: "string" }, "if-plan": { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, last: { type: "string" }, mine: { type: "boolean" }, line: { type: "boolean" } },
+    usage: '<try> [--text "<how it went>"] [--next "<plan>" [--if-plan "<the plan it replaces>"] | --again] [--at <ts>] [--undo] | <try> --last <its ts> [--text "<its words>"] [--next "<plan>"] [--mine] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --at: when a use saved again was first saved; --last changes the use saved last instead of adding one (--mine: that use makes the try his); --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
+    options: { text: { type: "string" }, next: { type: "string" }, "if-plan": { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, at: { type: "string" }, last: { type: "string" }, mine: { type: "boolean" }, line: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.line) {
@@ -594,7 +594,7 @@ export const itemCommands: Record<string, Command> = {
         const r = await tryLine(lib, need(ref, "<try>"));
         return { data: r, text: `${r.line.text}\n(${r.line.ai.vendor} ${r.line.ai.model} ${r.line.ai.prompt_version})` };
       }
-      const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), ifPlan: str(f["if-plan"]), again: !!f.again, undo: !!f.undo, last: f.last === undefined ? undefined : Number(f.last), mine: !!f.mine });
+      const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), ifPlan: str(f["if-plan"]), again: !!f.again, undo: !!f.undo, last: str(f.last), at: str(f.at), mine: !!f.mine });
       const enrich = card ? startEnrich(lib, [item.meta.id]) : "skipped";
       const view = tryView(item, tried);
       return { data: { ...view, enrich }, text: `Try ${tried.id}: ${view.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };

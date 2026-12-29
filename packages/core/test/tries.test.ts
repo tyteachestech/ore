@@ -310,10 +310,13 @@ test("a saved use can become part of how he works and reopen without inventing a
 test("the use saved last takes his words, a next plan or makes the try his, without adding a use or losing the plan he follows", async () => {
   const lib = await tempLibrary();
   const { tried: t } = await addTry(lib, { skill: "learning", plan: "Shoes by the door" });
-  await expect(markTried(lib, t.id, { last: 0, reflection: "None yet" })).rejects.toThrow("no saved use");
-  const last = 1;
-  await markTried(lib, t.id, { again: true });
-  await expect(markTried(lib, t.id, { last: 2, reflection: "Another day" })).rejects.toThrow("no saved use"); // the use he meant was taken back
+  await expect(markTried(lib, t.id, { last: "", reflection: "None yet" })).rejects.toThrow("no saved use");
+  const last = (await markTried(lib, t.id, { again: true })).tried.uses![0]!.ts;
+  await expect(markTried(lib, t.id, { last: "2026-01-01T00:00:00Z", reflection: "Another day" })).rejects.toThrow("no saved use"); // the use he meant was taken back, and another saved
+  // Undone and redone it is the same use, so his words find it.
+  await markTried(lib, t.id, { undo: true });
+  await markTried(lib, t.id, { undo: true });
+  expect((await markTried(lib, t.id, { again: true, at: last })).tried.uses!.map((u) => u.ts)).toEqual([last]);
   await planTry(lib, t.id, { plan: "Shoes on the mat" }); // changed on the iPhone meanwhile
   await expect(markTried(lib, t.id, { last, reflection: "Ran", next: "Shoes and socks", ifPlan: "Shoes by the door" })).rejects.toThrow(PLAN_CHANGED);
   const worded = (await markTried(lib, t.id, { last, reflection: "Ran" })).tried;

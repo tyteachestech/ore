@@ -164,9 +164,11 @@ export interface TriedInput {
   ifPlan?: string;
   /** He used it and keeps going: the round closes into `uses` and the try stays open with the same plan. */
   again?: boolean;
-  /** Which use it is, counted from 1: changes the use he saved last instead of adding one, and refuses once that isn't the last: `reflection` its words ("" takes them off), `next` the plan
+  /** That use's `ts`: changes the use he saved last instead of adding one, and refuses once another is last: `reflection` its words ("" takes them off), `next` the plan
    *  from here on. With `mine`, that use makes the try his, under the plan he follows now. */
-  last?: number;
+  last?: string;
+  /** When a use saved again (Redo) was first saved: it is the same use. */
+  at?: string;
   mine?: boolean;
   /** One step back (Undo): a tried try goes back to "to try" and its reflection goes too; a try
    *  re-planned with `next` gets its last round back as it was. Redo sends the step again. */
@@ -196,7 +198,7 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
     if (next && input.ifPlan !== undefined && input.ifPlan !== (plan ?? "")) throw new Error(PLAN_CHANGED);
     if (input.last !== undefined) {
       const last = status === "open" ? annotation.uses?.at(-1) : undefined;
-      if (!last || annotation.uses!.length !== input.last) throw new Error("This try has no saved use to change. Reopen it to see the latest changes.");
+      if (!last || last.ts !== input.last) throw new Error("This try has no saved use to change. Reopen it to see the latest changes.");
       const use = input.reflection === undefined || reflection === last.reflection ? last : { ...last, reflection, line: undefined };
       const uses = annotation.uses!.slice(0, -1), note = input.next === undefined ? plan : next;
       const tried = input.mine
@@ -207,8 +209,8 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
     // The use that made it his keeps the plan it was made under.
     const under = (status === "done" && annotation.used_under) || { plan: planned, when: annotation.when };
     const tried = next || input.again
-      ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, used_under: undefined, uses: [...(annotation.uses ?? []), { ts: status === "done" ? annotation.done_at ?? nowIso() : nowIso(), plan: under.plan, reflection, ...(under.when ? { when: under.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
-      : save({ status: "done", done_at: status === "done" ? annotation.done_at : nowIso(), ...(reflection ? { reflection, ...(reflection !== annotation.reflection ? { line: undefined } : {}) } : {}) });
+      ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, used_under: undefined, uses: [...(annotation.uses ?? []), { ts: (status === "done" && annotation.done_at) || (input.at ?? nowIso()), plan: under.plan, reflection, ...(under.when ? { when: under.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
+      : save({ status: "done", done_at: status === "done" ? annotation.done_at : input.at ?? nowIso(), ...(reflection ? { reflection, ...(reflection !== annotation.reflection ? { line: undefined } : {}) } : {}) });
     return { tried, item, card: !!reflection };
   });
 }
