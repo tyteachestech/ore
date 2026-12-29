@@ -73,15 +73,13 @@ test("Reduce Transparency keeps recall answers and hidden passages behind an opa
 test("a source or skill name leads the Mac list, above its section label and its metadata", () => {
   const w = screen();
   const d = w.document;
-  d.body.innerHTML = `<div class="home"><h2 class="home-h">Continue reading</h2>
-    <div class="home-read"><div class="home-text"><button class="title home-open"><span>How memory changes</span></button>
-    <div class="home-meta">12 min left</div></div></div>
-    <div class="home-thing"><button class="title">Learning</button></div></div>
+  d.body.innerHTML = `<div class="home"><div class="home-step home-read"><div class="home-text"><button class="home-title home-open"><span>How memory changes</span></button>
+    <p class="home-sub">Nature</p></div><p class="home-time">12 min left</p></div></div>
+    <div class="cp-section"><h3>Learning</h3></div>
     <div class="list"><div class="row"><span class="row-main"><span class="row-line"><span class="title">How memory changes</span></span></span></div></div>`;
   const size = (selector: string) => parseFloat(w.getComputedStyle(d.querySelector(selector)!).fontSize);
-  const heading = size(".home-h");
-  expect(heading).toBeGreaterThan(size(".home-meta"));
-  for (const name of [".home-read .title", ".home-thing .title", ".row .title"]) expect(size(name)).toBeGreaterThan(heading);
+  for (const less of [".home-sub", ".home-time"]) expect(size(".home-read .home-title")).toBeGreaterThan(size(less));
+  expect(size(".row .title")).toBeGreaterThan(size(".cp-section h3"));
   w.close();
 });
 

@@ -14,21 +14,6 @@ const width = async (page: Page, w: number, h = 800) => {
   await page.setViewportSize({ width: w, height: h });
   await page.waitForTimeout(300); // the panes measure themselves
 };
-const AUTHOR = "بودكاست التعلّم";
-
-journey("worst case: on Home an author written right to left stands clear of the dot before it", async (page) => {
-  const letter = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "Q")!;
-  await ore("edit", letter.id, "--author", AUTHOR);
-  await page.reload();
-  const by = page.locator(".home-by", { hasText: AUTHOR });
-  await by.waitFor();
-  const gap = await by.evaluate((el) => {
-    const words = document.createRange();
-    words.selectNodeContents(el);
-    return words.getBoundingClientRect().left - el.previousElementSibling!.getBoundingClientRect().right;
-  });
-  if (gap < 9) throw new Error(`${gap}px stand between an Arabic author and what is before it`);
-});
 
 journey("worst case: a long collection's name ends before its arrow, ⋯ and + when the keyboard is on it", async (page) => {
   const head = page.locator(".side-head", { hasText: "Continuing professional" });

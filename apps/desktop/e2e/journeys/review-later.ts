@@ -104,7 +104,7 @@ journey("review: Later on the only exercise left ends the session and leaves it 
   const calls = oreCalls(page);
   const log = reviewLog();
   const before = (await ore("today")) as TodayNow;
-  const minutes = page.locator(".home-goal h1 .roll");
+  const minutes = page.locator(".home-path h1 .roll");
   const shown = await minutes.innerText();
   // Teaching's one exercise is a question he answers in his own words; ⌘L works from inside the answer, as ⌘⌫ does.
   await startReview(page, /Teaching/);

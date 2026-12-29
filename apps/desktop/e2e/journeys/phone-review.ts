@@ -266,7 +266,7 @@ journey("phone: Settings on Today changes the daily goal and the reminder, and t
 }, "phone");
 
 journey("phone: a goal changed in Settings shows on Today on the way back, without a relaunch (Codex sweep 4)", async (page) => {
-  const of = page.locator(".home-today .goal-of");
+  const of = page.locator(".home-path h1.home-time");
   await of.waitFor();
   const was = await of.innerText();
   const want = was.includes("of 5 min") ? "15" : "5";
@@ -282,7 +282,7 @@ journey("phone: a goal changed in Settings shows on Today on the way back, witho
 }, "phone");
 
 journey("phone: ⌘Z on a rating after leaving Review puts Today's minutes back (F159)", async (page) => {
-  const ring = page.locator(".home-goal [aria-label$='minutes today']").first();
+  const ring = page.locator(".home-path [aria-label$='minutes today']").first();
   await ring.waitFor();
   const before = await ring.getAttribute("aria-label");
   await tap(page, page.getByRole("button", { name: "Choose skills" }).first());

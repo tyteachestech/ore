@@ -326,6 +326,8 @@ export function sweep(phone: boolean) {
   };
 
   const look = () => {
+    // Narrowed, with the old, wider layout still standing (F1349, below): every size here is of a page on its way out.
+    if (phone && document.documentElement.clientWidth > innerWidth) return;
     contrast();
     hardCut();
     // A journey that narrows the window (setViewportSize) can be looked at in the moment WebKit has the new

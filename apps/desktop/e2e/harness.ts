@@ -10,6 +10,7 @@ import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
+import { listItems } from "../../../packages/core/src/index";
 import { phoneShell, serveShell } from "../scripts/mock/phone-shell";
 
 // It is about midday wherever a run starts, so no run lives through a midnight (midday.ts). This process, the
@@ -492,6 +493,23 @@ export const TESTING = "The Testing Effect: Why Retrieval Beats Rereading";
 export const AGENTS = "Building Effective Agents";
 
 /** Opens a source from All sources, by its title. */
+/** Home, with the source called `title` as today's reading (home-path.ts chooses one a day). */
+export async function readToday(page: Page, title: string) {
+  const phone = await page.evaluate(() => document.documentElement.classList.contains("phone"));
+  const list = listItems({ root: phone ? PHONE_LIB : LIB });
+  const id = list.find((i) => i.meta.title === title)?.meta.id;
+  if (!id) throw new Error(`no source “${title}” to read today`);
+  await page.keyboard.press("Meta+0");
+  await page.locator(".home").waitFor();
+  // As the page goes, so nothing Home still has to draw writes its own choice over it.
+  await Promise.all([page.waitForEvent("load"), page.evaluate((id) => {
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    addEventListener("pagehide", () => localStorage.setItem("ore.path", JSON.stringify({ day, read: id, from: { [id]: Number(localStorage.getItem(`ore.pos.${id}`)) || 0 }, at: d.toISOString() })));
+    location.reload();
+  }, id)]);
+  await page.locator(".home-read .home-title").filter({ hasText: title }).waitFor();
+}
+
 export async function openSource(page: Page, title: string, tab?: "Done") {
   await page.getByRole("button", { name: /^All sources/ }).click();
   if (tab) await page.getByRole("tab", { name: tab }).click();
@@ -582,7 +600,9 @@ async function calm(page: Page) {
 /** Waits for every `ore` call the page has made to answer, however long a slow machine takes (past the library
  *  lock's 15 s, so a write stuck there answers with its error first); a call that never answers is named. */
 export async function settled(page: Page, ms = 20_000) {
-  await until("its ore calls have answered", () => page.evaluate(() => !(window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING), ms).catch(async () => {
+  // Quiet at two looks running: an Undo that writes in steps is quiet between them too (F3261).
+  let quiet = 0;
+  await until("its ore calls have answered", async () => (quiet = (await page.evaluate(() => (window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING)) ? 0 : quiet + 1) > 1, ms).catch(async () => {
     throw new Error(`ore calls still in flight: ${JSON.stringify(await page.evaluate(() => (window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT))}`);
   });
 }
@@ -1033,7 +1053,7 @@ export async function skillSheet(page: Page, name: "Reading" | "Questions") {
   await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: name }));
   const sheet = page.locator(".phone-sheet");
   await sheet.waitFor();
-  await page.waitForTimeout(350);
+  await atRest(sheet); // a fixed wait can end before a slow machine has begun the rise
   return sheet;
 }
 

@@ -1,47 +1,77 @@
-/* Home: one thing to do now, what he is reading, and what is still open. */
-.home-goal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 24px 28px; border-radius: 14px; background: var(--bg-raised); }
-.home-goal > p { margin: 0; font-size: 16px; line-height: 24px; color: var(--text); }
-.home-ask { display: grid; align-content: start; gap: 10px; justify-items: start; min-width: 0; min-height: 94px; border-radius: 8px; text-align: left; animation: home-ask-in var(--t-3) var(--ease-out); }
-/* Two lines of room, held while the question is read, so nothing under it moves. */
-.home-ask.waits { animation: none; }
-.home-ask:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; }
+/* Home: today's path. One short way down the page; the step he is on is large, a step he has done closes to a line. */
+.home-path, .home-error, .home-unreadable { max-width: 720px; margin-inline: auto; }
+.home-path { padding-top: 60px; }
+.home-error { margin-bottom: 24px; }
+.home-step { --node: 44px; position: relative; display: grid; grid-template-columns: var(--node) minmax(0, 1fr) auto; column-gap: 20px; padding-bottom: 44px; color: var(--text); }
+.home-step[data-last] { padding-bottom: 0; }
+.home-step[data-done] { padding-bottom: 28px; }
+/* The way on to the next step, and how much of it he has come: the review's fills with its minutes. */
+.home-step:not([data-last])::before, .home-step:not([data-last])::after { content: ""; position: absolute; left: calc(var(--node) / 2 - 1px); top: calc(var(--node) + 6px); bottom: 6px; width: 2px; border-radius: 2px; background: var(--bg-active); }
+.home-step:not([data-last])::after { background: var(--c-green); transform: scaleY(var(--way)); transform-origin: top; transition: transform var(--t-moment) var(--ease-out); }
+.home-node { display: grid; place-items: center; width: var(--node); height: var(--node); border-radius: 50%; background: var(--bg-raised); color: var(--muted); }
+.home-step[data-on] > .home-node { background: var(--bg-active); }
+.home-step[data-done] > .home-node { color: var(--c-green); }
+.home-node > svg { width: 20px; height: 20px; }
+.home-text { display: grid; justify-items: start; align-content: center; min-width: 0; min-height: var(--node); }
+.home-title { max-width: 100%; margin: 0; border-radius: 4px; text-align: left; font-size: 17px; font-weight: 600; line-height: 24px; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+/* The clamp is on the button's text: WebKit draws a clamped <button> whole. */
+.home-title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.home-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.home-step[data-on] .home-title { font-size: 30px; line-height: 38px; letter-spacing: -0.02em; text-wrap: balance; }
+.home-step[data-on] .home-title > span { -webkit-line-clamp: 4; padding-bottom: 2px; }
+.home-step[data-done] .home-title { font-size: 15px; font-weight: 500; line-height: 20px; letter-spacing: 0; color: var(--muted); }
+.home-step[data-done]:not([data-step="review"]) .home-title > span { -webkit-line-clamp: 1; }
+/* Its place is held while the question is read, so nothing under it moves. */
+.home-title.waits { min-height: 80px; }
+.home-ask { animation: home-ask-in var(--t-3) var(--ease-out); }
 @keyframes home-ask-in { from { opacity: 0; } }
-.home-ask-of { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; line-height: 20px; color: var(--muted); }
-.home-ask-of .skill-icon.glyph { width: 16px; height: 16px; -webkit-mask-size: 16px; mask-size: 16px; }
-.home-ask-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; font-size: 24px; font-weight: 600; line-height: 32px; letter-spacing: -0.015em; text-wrap: balance; }
-.home-goal-text { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px; }
-.home-goal-text .home-short { height: 36px; padding: 0 12px; border-radius: 8px; font-size: 14px; color: var(--muted); }
-.home-goal-text .home-short:hover { color: var(--text); background: var(--bg-hover); }
-/* The day so far, beside the button that adds to it. */
-.home-progress { display: flex; align-items: center; gap: 10px; margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-.home-progress h1 { margin: 0; font: 500 14px/20px var(--font); letter-spacing: 0; }
-.home-progress h1 > span { display: flex; align-items: center; gap: 0.28em; }
-.home-progress .ring { flex: none; }
-.home-progress .progress-ring { width: 100%; height: 100%; }
-.goal-of { white-space: nowrap; }
-.goal-of::after { content: " today"; }
-.home-unreadable { margin-top: 12px; padding: 0; border-radius: 4px; color: var(--muted); font-size: 14px; text-align: left; }
+.home-sub { max-width: 100%; margin: 4px 0 0; font-size: 14px; line-height: 20px; color: var(--muted); }
+.home-sub > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
+.home-step[data-on] .home-sub { margin-top: 8px; }
+.home-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.home-step[data-done] .home-acts { margin: 6px 0 0 -10px; }
+.home-acts .home-quiet { height: 36px; padding: 0 12px; border-radius: 10px; font-size: 14px; color: var(--muted); }
+.home-step[data-done] .home-acts .home-quiet { height: 28px; padding: 0 10px; border-radius: 6px; font-size: 13px; }
+.home-acts .bare, .home-step[data-done] .home-quiet { background: none; }
+.home-acts .home-quiet:hover { color: var(--text); background: var(--bg-hover); }
+.home-time { margin: 0; padding-top: 12px; font: 500 13px/20px var(--font); letter-spacing: 0; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.home-time > span { display: flex; gap: 0.28em; }
+.home-step .row-rename { justify-self: stretch; height: 40px; padding: 0 10px; margin-left: -10px; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font-size: 17px; color: var(--text); }
+/* Its ⋯ takes the place of how long is left while the pointer is on it (Linear). */
+.home-read > .more { position: absolute; right: 0; top: 9px; width: 26px; height: 26px; border-radius: 6px; display: none; place-items: center; color: var(--muted); }
+.home-read > .more:hover, .home-read > .more[aria-expanded="true"] { color: var(--text); background: var(--bg-active); }
+.home-read > .more:is(:focus-visible, [aria-expanded="true"]) { display: grid; }
+.home-read:has(> .more:is(:focus-visible, [aria-expanded="true"])) > .home-time { visibility: hidden; }
+@media (hover: hover) {
+  .home-step:is(.home-read, .home-thing):hover > .home-node { background: var(--bg-active); color: var(--text); }
+  .home-step[data-done]:is(.home-read, .home-thing):hover .home-title { color: var(--text); }
+  :root:not(.phone) .home-read:hover > .more { display: grid; }
+  :root:not(.phone) .home-read:hover > .home-time { visibility: hidden; }
+}
+.home-unreadable { display: block; margin-top: 44px; padding: 0; border-radius: 4px; color: var(--muted); font-size: 14px; text-align: left; width: 100%; }
 .home-unreadable:hover { color: var(--text); }
+.home-unreadable-why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--muted); }
 
-.home-still { margin-top: 32px; }
-.home-thing { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 60px; margin: 0 -12px; padding: 8px 12px; border-radius: 8px; }
-.home-thing:hover { background: var(--bg-hover); }
-.home-thing:has(.home-open:focus-visible) { box-shadow: inset 0 0 0 2px var(--focus); }
-.home-thing > .desk-mark { margin-inline: 1px 2px; }
-.home-thing .title { font-size: 15px; font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; }
-.home-thing .title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-/* The whole row is the touch, not only its words. */
-.home-thing .home-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-
-.phone .home-goal { padding: 20px; }
-.phone .home-ask { min-height: calc(30px + 57px * var(--type, 1)); }
-.phone .home-ask-q { font-size: calc(22px * var(--type, 1)); line-height: 1.3; }
-.phone .home-ask-of { font-size: calc(14px * var(--type, 1)); }
-.phone .home-goal-text > .home-go { flex: 1 0 100%; justify-content: center; order: -1; }
-.phone .home-goal-text .home-short { height: 44px; font-size: calc(15px * var(--type, 1)); }
-.phone .home-progress h1 { font-size: calc(15px * var(--type, 1)); }
-.phone .home-thing { margin: 0; padding: 8px 0; gap: 12px; }
-.phone .home-thing:active { background: var(--bg-hover); }
-.phone .home-thing .title { font-size: 17px; line-height: 1.3; }
-@media (hover: none) { .home-thing:hover { background: none; } }
-@media (prefers-reduced-motion: reduce) { .home-ask { animation: none; } }
+.phone .home-path { padding-top: 16px; }
+.phone .home-step { --node: 40px; grid-template-columns: var(--node) minmax(0, 1fr); column-gap: 14px; padding-bottom: 36px; }
+.phone .home-step[data-last] { padding-bottom: 0; }
+.phone .home-title { font-size: calc(17px * var(--type, 1)); line-height: 1.3; }
+/* A step answers a touch anywhere on it, and is never a target under 44 pt. */
+.phone .home-step:is(.home-read, .home-thing) .home-open::after { content: ""; position: absolute; inset: -4px 0 0; }
+.phone .home-step .home-acts { position: relative; z-index: 1; }
+.phone .home-step[data-on] .home-title { font-size: calc(26px * var(--type, 1)); line-height: 1.22; }
+.phone .home-step[data-on] .home-title > span { -webkit-line-clamp: 6; }
+.phone .home-step[data-done] .home-title { font-size: calc(16px * var(--type, 1)); line-height: 1.3; }
+.phone .home-title.waits { min-height: calc(62px * var(--type, 1)); }
+.phone .home-sub { font-size: calc(15px * var(--type, 1)); line-height: 1.35; }
+.phone .home-sub { display: flex; flex-wrap: wrap; column-gap: 14px; }
+.phone .home-time { padding: 0; font-size: inherit; line-height: inherit; white-space: normal; }
+.phone .home-title > span { -webkit-line-clamp: 4; }
+.phone .home-sub > span:first-child { -webkit-line-clamp: 2; }
+.phone .home-acts { justify-self: stretch; gap: 10px 8px; margin-top: 18px; }
+.phone .home-acts > .home-go { flex: 1 0 100%; justify-content: center; }
+.phone .home-step .home-acts .home-quiet { height: auto; min-height: 44px; padding: 0 12px; font-size: calc(15px * var(--type, 1)); }
+.phone .home-step:is(.home-read, .home-thing):active > .home-node { background: var(--bg-active); }
+.phone .home-error .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
+.phone .home-read { -webkit-touch-callout: none; }
+@media (prefers-reduced-motion: reduce) { .home-ask { animation: none; } .home-step::after { transition: none; } }

@@ -5,8 +5,33 @@ import { act, useState } from "react";
 import { dropAhead } from "../src/ahead";
 import { comingBackHome, Home } from "../src/Home";
 import { rememberToday, ReviewPick } from "../src/ReviewPick";
-import { questionToSettle } from "../src/HomeNow";
+import { questionToSettle } from "../src/home-path";
 import type { Item, Question, Skill, Today } from "../src/ore";
+
+const caughtUp = () => ({
+  goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 0, skills: [], week: [], unreadable: [],
+} as unknown as Today);
+
+// First in the file: a later one starts from the questions the last one read.
+test("this morning's path outlives a launch where the sources land last, and questions that can't be read leave the reading", () => withRoot(async (w, slot, root) => {
+  const item = { id: "source", title: "Story spine", status: "reading", type: "article", words: 300, skills: [] } as unknown as Item;
+  const today = caughtUp();
+  rememberToday(today);
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
+    if (args[0] === "questions" || args[0] === "tries") throw new Error("can't be read");
+    return today;
+  } } });
+  const render = (items: Item[], ready: boolean) => act(async () => root.render(<TooltipProvider>
+    <Home items={items} itemsReady={ready} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
+  </TooltipProvider>));
+  await render([item], true);
+  expect(slot.querySelector(".home-read .home-title")?.textContent).toBe(item.title);
+  const kept = localStorage.getItem("ore.path");
+  expect(JSON.parse(kept!).read).toBe(item.id);
+  await act(async () => root.render(null));
+  await render([], false);
+  expect(localStorage.getItem("ore.path")).toBe(kept);
+}));
 
 test("Home returns focus to a clicked source and falls back after skills load", () => withRoot(async (w, slot, root) => {
   const item = { id: "source", title: "Retrieval practice", status: "reading", type: "article", words: 300, skills: [] } as unknown as Item;
@@ -34,14 +59,10 @@ test("Home returns focus to a clicked source and falls back after skills load", 
   expect(document.activeElement?.textContent).toBe(item.title);
 }));
 
-const caughtUp = () => ({
-  goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 0, skills: [], week: [], unreadable: [],
-} as unknown as Today);
-
 const skill = (id: string, name: string, more = {}) => ({ id, name, ...more }) as Skill;
 const ask = (id: string, item: string, more = {}) => ({ id, item, text: `Question ${id}`, ts: "2026-12-01T00:00:00Z", status: "open", answers: [], matches: [], ...more }) as unknown as Question;
 
-test("Still open offers the newest plan he is trying, and leads to it; nothing open, nothing shown", () => withRoot(async (w, slot, root) => {
+test("The path ends on the newest plan he is trying, and leads to it; nothing open, nothing shown", () => withRoot(async (w, slot, root) => {
   const item = { id: "source", title: "Story spine", status: "done", type: "article", skills: ["writing", "video"] } as unknown as Item;
   const skills = [skill("video", "Video"), skill("writing", "Writing"), skill("old", "Old", { archived: true })];
   const today = caughtUp();
@@ -57,7 +78,7 @@ test("Still open offers the newest plan he is trying, and leads to it; nothing o
   </TooltipProvider>));
   await render("a");
   const rows = [...slot.querySelectorAll(".home-thing")];
-  expect(rows.map((r) => r.querySelector(".title")!.textContent)).toEqual(["Lead with the mistake"]);
+  expect(rows.map((r) => r.querySelector(".home-title")!.textContent)).toEqual(["Lead with the mistake"]);
   await act(async () => rows[0]!.querySelector<HTMLButtonElement>(".home-open")!.click());
   expect(opened).toEqual(["writing", "try:new"]);
   await act(async () => root.render(null));
@@ -66,7 +87,7 @@ test("Still open offers the newest plan he is trying, and leads to it; nothing o
   expect(document.activeElement?.textContent).toContain(plan.note);
   tries = [];
   await render("c");
-  expect(slot.querySelector(".home-still")).toBeNull();
+  expect(slot.querySelector(".home-thing")).toBeNull();
 }));
 
 test("the open question on Home is the one nearest an answer in a skill that matters; age only breaks close calls", () => {
@@ -90,7 +111,7 @@ test("Today asks the question the session opens with, and starting hands Review 
     <Home items={[]} skills={[skill("writing", "Writing")]} reload={0} onReview={(...args) => { started = args; }} onOpenSource={() => {}} onOpenSkill={() => {}} />
   </TooltipProvider>));
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-  expect(slot.querySelector(".home-ask")!.textContent).toBe("WritingWhy start with the mistake?");
+  expect(slot.querySelector(".home-ask")!.textContent).toBe("Why start with the mistake?");
   await act(async () => slot.querySelector<HTMLButtonElement>(".home-go")!.click());
   expect(started.slice(1)).toEqual([false, "x1", false]);
   // A press on the question itself goes straight to it: no check-in before it.

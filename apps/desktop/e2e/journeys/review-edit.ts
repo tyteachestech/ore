@@ -258,7 +258,7 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
     await until("the palette owns the keyboard", () => palette.locator("input").evaluate(el => el === document.activeElement));
     await page.keyboard.type("Go to Feed");
     await page.keyboard.press("Enter");
-    await page.locator(".home-goal").waitFor({ state: "detached" });
+    await page.locator(".home-path").waitFor({ state: "detached" });
     await page.locator(".review").waitFor({ state: "detached", timeout: 3000 });
   });
   await settled(page);
@@ -412,7 +412,7 @@ journey("review: the end asks for the plan he is on from memory, Enter shows the
 // F1858
 journey("review: a first day with no exercises yet says how to get one, not that he is caught up (Codex sweep 4)", async (page) => {
   await page.reload();
-  await page.locator(".home-goal h1").waitFor();
+  await page.locator(".home-path h1").waitFor();
   await page.evaluate(() => {
     const w = window as unknown as { __ORE_EDIT: Record<string, (j: unknown) => unknown> };
     // Preserve the real opening response, including the minimum progress fields Review reads.
@@ -897,11 +897,8 @@ journey("e2e harness: undoAll right after a rating is pressed still takes it bac
   if (!(await due()).includes(id)) throw new Error("undoAll left the rating in the library");
 });
 
-journey("Home: back after days away it offers two minutes; one tap starts a review with no questions asked (D365)", async (page) => {
+journey("Home: two minutes starts a review with no questions asked, and days away are never counted (D365)", async (page) => {
   const short = page.getByRole("button", { name: "2 minutes", exact: true });
-  await page.getByRole("button", { name: "Start review" }).waitFor();
-  // The seed was reviewed today: no gap, no offer.
-  if (await short.count()) throw new Error("two minutes is offered on a day he already reviewed");
   await page.route(/\/ore$/, async (route) => {
     const args = (JSON.parse(route.request().postData() ?? "{}") as { args?: string[] }).args ?? [];
     if (args[0] !== "today") return route.fallback();
@@ -913,7 +910,7 @@ journey("Home: back after days away it offers two minutes; one tap starts a revi
     await page.reload();
     await short.waitFor();
     // Never how long it has been (D62).
-    if (/\d+ days|missed|streak/i.test(await page.locator(".home-today").innerText())) throw new Error("Home counts the days he was away");
+    if (/\d+ days|missed|streak/i.test(await page.locator(".home-path").innerText())) throw new Error("Home counts the days he was away");
     await short.click();
     // Straight into the first exercise: no pick of skills in between.
     await page.locator(".review .review-q").waitFor();

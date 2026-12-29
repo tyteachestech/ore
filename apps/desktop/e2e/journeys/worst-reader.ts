@@ -83,7 +83,7 @@ journey("worst case: in a wide table a sentence keeps a width it can be read at,
 
 journey("worst case: What to review shows a skill's name, a long question opens with its box in view, and his whole answer shows after it", async (page) => {
   await page.setViewportSize({ width: 720, height: 700 });
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   await page.keyboard.press("Meta+r");
   const rows = page.locator(".review-pick .pick-row");
   await rows.first().waitFor();

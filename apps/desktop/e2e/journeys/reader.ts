@@ -1480,8 +1480,8 @@ journey("the app reopens in the source whose note he was writing, and on Home on
     });
     try {
       await page.reload();
-      await page.locator(".doc-head, .home-today").first().waitFor();
-      if (await page.locator(".home-today").isVisible()) throw new Error("a stale preview closed the source being written in");
+      await page.locator(".doc-head, .home-path").first().waitFor();
+      if (await page.locator(".home-path").isVisible()) throw new Error("a stale preview closed the source being written in");
       await page.locator(".mynotes .note-editor").getByText("Back where I was.").first().waitFor();
     } finally {
       preview();
@@ -1492,11 +1492,11 @@ journey("the app reopens in the source whose note he was writing, and on Home on
     await page.keyboard.press("Escape");
     await page.locator(".doc-head").waitFor({ state: "detached" });
     await page.reload();
-    await page.locator(".home-today").waitFor();
+    await page.locator(".home-path").waitFor();
     if (await page.locator(".doc-head").count()) throw new Error("the app reopened a source he had left");
     await openSource(page, AGENTS);
     await page.reload();
-    await page.locator(".home-today").waitFor();
+    await page.locator(".home-path").waitFor();
     if (await page.locator(".doc-head").count()) throw new Error("the app reopened a source he was only reading");
   } finally {
     await ore("notes", id, `--set=${was}`);

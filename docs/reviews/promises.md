@@ -35,7 +35,7 @@ One row per promise a learner would notice broken, under the five in the [North 
 | Weeks of sessions never lose, repeat or starve an exercise. | `ten weeks of sessions keep every rule of the schedule and the daily session` | every merge |
 | A miss comes back in the same session, also past midnight. | `a miss just before midnight keeps its relearn pass in a session that runs past it, once` | every merge |
 | A big backlog still opens on something he can likely recall, with one new exercise in five. | `over a backlog the session opens on the likeliest recall of its first ten (D176)`, `over a backlog of due cards, every fifth card is new, up to new_per_day (D144)` | every merge |
-| Days away carry no penalty. | `Home: back after days away it offers two minutes; one tap starts a review with no questions asked (D365)` | every merge |
+| Days away carry no penalty. | `Home: two minutes starts a review with no questions asked, and days away are never counted (D365)` | every merge |
 | Only he sets the rating. The AI suggests. | `a grade that lands after the rating is read with it: his rating and schedule stay, and Undo still takes it back` | every merge |
 | The AI judges an answer rightly. | `bun run eval:grade` | 2026-12-25 on Opus: 23 of 23 golden cases twice, 87% of 143 outside answers |
 | The AI writes exercises worth answering. | `bun run eval:questions` | 2026-12-25 on Opus: 93% and 90% pass |

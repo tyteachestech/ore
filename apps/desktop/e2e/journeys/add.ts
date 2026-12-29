@@ -175,7 +175,7 @@ journey("Add: Esc puts focus back on the + Add or Add a source that opened it, o
     await page.keyboard.press("Escape");
     await until(`${where}: focus is back on what opened Add`, () => button.evaluate((el) => el === document.activeElement));
   };
-  await page.locator(".home-goal").waitFor();
+  await page.locator(".home-path").waitFor();
   await roundTrip("Home", page.getByRole("button", { name: "+ Add" }));
   await page.getByRole("button", { name: /^Feed/ }).click();
   await roundTrip("Feed", page.getByRole("button", { name: "+ Add" }));

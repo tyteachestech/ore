@@ -2521,24 +2521,21 @@ export function App() {
             empty={sourcesReady && !listError && items?.length === 0}
             skills={skills}
             skillsLoading={skillsLoading}
+            // Read, though one file in it may be damaged: that one's error never holds back the rest of today.
+            itemsReady={sourcesReady}
             reload={homeTick}
             blocked={overlay}
             onReview={(pick, short, first, straight) => startReview(pick, undefined, short, first, straight)}
             onOpenSource={openSource}
             onOpenSkill={openSkill}
-            onRefile={(i, next, before, k) => void refile(i, next, before, k)}
-            onCreateSkill={createSkill}
-            // Home renames its own rows (onRename) and takes the lists' row keys on its focused row or pick
-            // (D232, D234), so its menus show them as the lists' do.
+            // Home renames its own rows (onRename) and takes the lists' row keys on its focused row
+            // (D232, D234), so its menu shows them as the lists' do.
             sourceMenu={rowActions}
             onCopy={(i) => copySources([i])}
-            manyMenu={(sel) => manyActions(sel).filter((a) => a.id !== "show")}
             onDragSkill={setHomeDrop}
-            onDropOnSkill={(sel, id) => {
+            onDropOnSkill={(i, id) => {
               const k = skills.find((x) => x.id === id);
-              if (!k || sel.every((i) => i.skills.includes(k.id))) return;
-              if (sel.length > 1) fileMany(k, true, sel);
-              else void fileSource(sel[0]!, k);
+              if (k && !i.skills.includes(k.id)) void fileSource(i, k);
             }}
             onRename={(i, t) => retitle(i.id, i.title, t.trim())}
             onRetry={reload}

@@ -693,7 +693,7 @@ journey("list drag to select: a drag from beside the rows boxes the ones it cros
   await boxDrag(page, x, (await at(0)).y + 10, x + 240, await mid(1), false);
   await until("two picked", async () => (await pickedRows(page)).length === 2);
   await page.keyboard.press("Meta+0");
-  await page.locator(".home-goal").waitFor();
+  await page.locator(".home-path").waitFor();
   await page.mouse.move(x + 260, 400, { steps: 4 });
   if (await page.locator(".marquee").count()) throw new Error("the box followed the pointer over Home");
   await page.mouse.up();

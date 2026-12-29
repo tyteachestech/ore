@@ -404,7 +404,7 @@ journey("Review: ⌘K and ⌘/ open over it, Esc goes back to the card, and a pa
   await page.keyboard.type("Go to Feed");
   await page.keyboard.press("Enter");
   await page.locator(".review").waitFor({ state: "detached" });
-  await page.locator(".home-goal").waitFor({ state: "detached" });
+  await page.locator(".home-path").waitFor({ state: "detached" });
 });
 
 journey("review: Esc keeps a half-typed answer and how sure he was, for when the card comes back", async (page) => {

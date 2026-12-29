@@ -261,7 +261,7 @@ kbd {
 img.thumb[data-kind="pdf"], img.thumb[data-kind="epub"] { object-position: top; }
 /* No white glare on dark; full strength on hover and selection. */
 img.thumb { filter: brightness(0.86); }
-.row:hover .thumb, .row.on .thumb, .row.sel .thumb, .home-read:hover .thumb, .home-read.sel .thumb, [cmdk-item][data-selected="true"] .thumb { opacity: 1; filter: none; }
+.row:hover .thumb, .row.on .thumb, .row.sel .thumb, [cmdk-item][data-selected="true"] .thumb { opacity: 1; filter: none; }
 .thumb-at { position: relative; flex: none; display: flex; }
 /* How far he has read: a line on the picture's bottom edge over a slim dark shade (D326), so it reads on any
    picture and takes no room of its own. The shade is the track; the lit part is white. */
@@ -298,14 +298,13 @@ img.thumb { filter: brightness(0.86); }
 :root:not(.phone) .list:not(:has(img.thumb)) .row:not(.lesson):not(.post) .thumb.none { height: 28px; }
 .list .row:not(.post) .row-main { gap: 2px; }
 /* Source names sit one step above the section heading, including while renaming. */
-:root:not(.phone) :is(.list .row:not(.post), .home-read) :is(.title, .row-rename) { font-size: 14px; font-weight: 500; }
+:root:not(.phone) .list .row:not(.post) :is(.title, .row-rename) { font-size: 14px; font-weight: 500; }
 .row .kind-line { flex: none; color: var(--faint); font-size: 12px; }
 .row-meta > .by + .kind-line::before, .row-line > .by + .kind-line::before { content: "·"; margin-right: 6px; }
 /* Its skills stand in a column, so one skill's sources can be picked out down the list. */
 .row-skills { flex: 0 0 190px; min-width: 0; display: flex; align-items: center; }
 .row-skills .chip { height: auto; }
 @media (max-width: 760px) { .row-skills { flex-basis: auto; max-width: 35%; } }
-.home-read .row-skills { padding-right: 0; }
 .desk .row-skills { flex-basis: auto; max-width: 190px; }
 .row:is(:hover, .on, .sel) .kind-line { color: var(--muted); }
 .row .row-q { flex: none; align-self: center; display: inline-flex; color: var(--question-solid); }
@@ -326,9 +325,9 @@ img.thumb { filter: brightness(0.86); }
    never the rounded button around them: WebKit draws a masked icon's colour along a rounded clip's corner (F105). */
 /* A grid, not a flex row, so chips short of room each get an equal share and a short name keeps its whole one:
    flex took from every chip by its width, and "C" beside a long name was left a bare dot. */
-:is(.row-skills, .home-read) .chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, max-content); justify-content: start; min-width: 0; }
+.row-skills .chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, max-content); justify-content: start; min-width: 0; }
 .chips-button > .chips { overflow: hidden; }
-:is(.row-skills, .home-read) .chips .chip { min-width: 0; max-width: 28ch; }
+.row-skills .chips .chip { min-width: 0; max-width: 28ch; }
 .chip .icon { flex: none; }
 .row .snip { color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .snip mark { background: var(--keep); color: var(--text); border-radius: 2px; }
@@ -2301,23 +2300,9 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .draw-find { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 3px; background: var(--bg-raised); box-shadow: var(--float); }
 .draw-find .field { width: 200px; height: 28px; padding: 0 8px; }
 
-/* Home (D58): Apple Fitness's ring for the goal, Linear's filter chips for the skill pick. */
+/* Home (D58): its own look is in home.css. */
 .home { flex: 1; overflow-y: auto; overscroll-behavior: none; padding: 20px 32px var(--mole-room); }
-/* One column in the middle of the window (D445): at 1120px in two columns the reading list held the
-   left edge and the skills the right, with nothing between. The skills follow in two short columns. */
-.home > section, .home-cols { max-width: 720px; margin: 0 auto; }
-.home-cols { margin-top: 28px; }
-@media (min-width: 761px) {
-  /* One collection (or skills in none): its skills fill both columns instead of leaving the right one empty. The
-     columns are inside its one box: set on the section, they cut the box in two, its heading alone on the left
-     (F2296, since the groups were raised, D451). */
-}
-.home-today { --skill: var(--c-green); }
-/* Start alongside today's minutes. The week follows the skills column, wrapping below the pair in a narrow window. */
-/* His week stands between today and Start review, so the row reads: today, the week, go. */
-/* Back after days away, the ring takes a line of its own, so the two ways in stand side by side under it (D365). */
-/* Today's minutes beside their ring, one line in the page's biggest words. */
-.home-unreadable-why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--muted); }
+.home > section { max-width: 720px; margin: 0 auto; }
 /* What to review (D80): a short checklist, Duolingo's raised green box with a dark check. */
 .review-pick { --skill: var(--c-green); width: min(420px, 90vw); padding: 18px 10px 14px; outline: none; }
 .review-pick-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 12px 10px; }
@@ -2343,63 +2328,6 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .review-pick-foot { display: flex; justify-content: flex-end; padding: 14px 12px 0; }
 .review-pick .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; }
 .home .pill-btn.home-go, .empty-start .pill-btn.home-go { height: 36px; padding: 0 16px; font-size: 14px; }
-/* Back after days away (D365): the mole's line, and the short way in beside Start review, quieter
-   than it (one primary per view). */
-.home-h { margin: 26px 0 10px; color: var(--faint); font-size: 12px; font-weight: 500; }
-/* The name is the tile's control; its focus ring is drawn on the whole tile (retro.css). */
-.home-open { text-align: left; }
-.home-open:focus-visible { outline: none; }
-/* The icon inside its ring, as on the skill's page; the same room is kept before there is a ring. */
-.home-cont .home-h { margin: 8px 12px 4px; color: var(--text); font-size: 14px; font-weight: 600; }
-.home-reading { display: flex; flex-direction: column; }
-.home-read { display: flex; align-items: center; gap: 12px; height: var(--row); border-radius: var(--radius); text-align: left; color: var(--text); min-width: 0; }
-.home-read:hover { background: var(--bg-hover); }
-.home-read.sel { background: var(--bg-active); }
-/* A row's or tile's ⋯ shows on hover (Linear). A row keeps its room at the right, where New sits on a source not
-   opened yet, so the skill pills never run under it. */
-:root:not(.phone) .home-read::after { content: ""; flex: none; width: 24px; }
-.home-read { position: relative; }
-.home-read .more { position: absolute; width: 24px; height: 24px; border-radius: 6px; display: none; place-items: center; color: var(--faint); }
-.home-read .more { right: 12px; top: 50%; transform: translateY(-50%); }
-/* A skill's ⋯ shows while the pointer is on the row, so the name has the rest of the width. */
-/* Hover reveals are the Mac's: on the phone a hover that shows or hides something turns the first tap into a hover (F54). */
-:root:not(.phone) .home-read:hover .more, .home-read .more:focus-visible, .home-read .more[aria-expanded="true"] { display: grid; }
-.home-read .more:hover, .home-read .more[aria-expanded="true"] { color: var(--text); background: var(--bg-active); }
-.home-read:has(.home-open:focus-visible) { box-shadow: inset 0 0 0 2px var(--focus); }
-/* The title comes first: long skill pills give way to it, ending in … (DESIGN: long text). */
-.home-read .chips-button { max-width: 100%; }
-/* A row is Readwise Reader's (D341): one picture box, the title, and under it one quiet line of what he
-   picks a source by. Every real picture uses the source lists' 96×54 box:
-   a wide picture fills it, a page or a tall capture fills it from its top, and a cover or square art is shown
-   whole on a blurred copy of itself (data-fit, set once the picture loads). The iPhone's row is the same one at
-   its own sizes (`.phone .home-text`, below). */
-:root:not(.phone) .home-read { height: auto; min-height: 68px; padding-block: 6px; }
-:root:not(.phone) .home-read .title { white-space: normal; line-height: 1.4; }
-:root:not(.phone) .home-read .title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-/* A format icon keeps the picture's place, so every title starts in one column (D341, D447). */
-:root:not(.phone) .home-read .thumb.none { background: none; outline: none; color: var(--muted); }
-:root:not(.phone) .home-read .thumb { width: 96px; height: 54px; }
-.home-read img.thumb[data-fit="top"] { object-position: top; }
-.home-read img.thumb[data-fit="whole"] { position: relative; object-fit: contain; background: none; outline: 0; }
-.home-read .thumb-at:has(img[data-fit="whole"])::before { content: ""; position: absolute; inset: -12px; background: var(--pic) center / cover; filter: blur(10px) brightness(0.55) saturate(1.2); }
-:root:not(.phone) .home-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-:root:not(.phone) .home-text > :is(.title, .row-rename) { flex: none; max-width: 100%; }
-:root:not(.phone) .home-text > .row-rename { align-self: stretch; }
-/* One line: what doesn't fit wraps out of sight whole, from the end, so nothing is left as a stub of two letters. */
-:root:not(.phone) .home-meta { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; height: 20px; overflow: hidden; color: var(--faint); font-size: 12px; white-space: nowrap; }
-:root:not(.phone) .home-read:is(:hover, .sel) .home-meta { color: var(--muted); }
-:root:not(.phone) .home-meta > span { display: block; flex: none; width: auto; max-width: min(100%, 40ch); line-height: 20px; overflow: hidden; text-overflow: ellipsis; text-align: left; visibility: visible; }
-/* With no picture in the whole list, the icon takes only its own width, as in a source list. */
-:root:not(.phone) .home-reading:not(:has(img.thumb)) .thumb.none { width: 28px; height: 28px; }
-/* No skill has shown anything yet: with no ring to line up with, the icons stand at the edge their headings do. */
-/* The dot is placed, not typed before the words: in a name that runs right to left it went to the name's far side. */
-.home-meta > span + span { position: relative; padding-left: 15px; }
-.home-meta > span + span::before { content: "·"; position: absolute; left: 6px; }
-.home-meta > .home-new { color: var(--text); }
-:root:not(.phone) .home-read:hover .chips-add { opacity: 1; }
-.home-read .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-read .row-rename { flex: 1; min-width: 0; height: 26px; margin: 0 -6px; padding: 0 6px; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: inherit; color: var(--text); }
-.home-read .course-of { flex: none; max-width: 35%; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* One track for Settings, the side panel and highlight types (D135). Keep the selected fill
    distinct from its track even when the pointer or keyboard highlights a different choice. */
 .seg, .side-tabs, .intents { display: flex; align-items: center; gap: 0; height: 32px; padding: 4px; border-radius: 8px; background: var(--bg-hover); }
@@ -3189,7 +3117,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-sources .phone-row-rename input { flex: 1; min-width: 0; height: 32px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
 .phone-sources li button[hidden] { display: none; }
 /* A long press opens our menu on these (WithMenu hold), never iOS's own callout. */
-.phone :is(.home-read, .phone-skills button) { -webkit-touch-callout: none; }
+.phone .phone-skills button { -webkit-touch-callout: none; }
 /* A long press opens our menu on these (WithMenu hold), never iOS's own callout. */
 .phone-sources li button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 0; background: var(--bg); border: 0; color: var(--text); text-align: left; font: 16px var(--font); }
 .phone-swipe { position: absolute; inset: 0; display: flex; align-items: center; color: var(--muted); font: 400 12px var(--label); }
@@ -3229,42 +3157,8 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .touch-highlight .card svg { color: var(--card-solid); }
 .touch-highlight .question svg { color: var(--question-solid); }
 .touch-highlight .apply svg { color: var(--apply-solid); }
-/* Today on the phone (Tyler's pick of A/B, 2026-10-31): sections are a label, never framed, and skills are list
-   rows, so a screen shows the day's work and every skill. No line under a label or a row (D329):
-   each row's picture or icon marks it, rows sit close and sections far, as Spotify and Books lay out picture lists. */
-.phone .home-today { border: 0; padding: 12px 0 0; }
-.phone .home-today > [role="alert"] .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
-/* Let the button take the rest of the row, or a full line if the text needs it. */
-.phone .home-cont { border: 0; padding: 0; margin-top: 0; }
-.phone .home-h { margin: 36px 0 0; }
-.phone .home-read { margin: 0; }
-/* A title gets the row's whole width beside the picture on two lines (Tyler's pick C, 2026-11-13). The picture is as
-   big as a two-line row allows, and how far he is sits on its bottom edge: the line over a slim dark shade
-   (D326, after D262's dots), so it reads on a white page and a dark picture alike and takes no
-   room of its own. New sources share a heading below what he has started. */
-.phone .home-read { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; align-items: center; height: auto; padding: 8px 0; }
-.phone .home-read .thumb { width: 112px; height: 63px; }
-/* A missing picture makes room for the title, even when the image failed after first paint. */
-.phone .home-read:has(.thumb.none) { grid-template-columns: 24px minmax(0, 1fr); padding-block: 8px; }
-.phone .home-read .thumb-at:has(.thumb.none) { align-self: center; border-radius: 2px; }
-.phone .home-read .thumb.none { width: 24px; height: 44px; border-radius: 0; color: var(--muted); }
-.phone .home-read .thumb.none svg { width: 22px; height: 22px; }
-/* Beside the picture, the Mac's two parts (D341): the title, and under it one quiet line of how long is left, where
-   it is from and who made it. What doesn't fit the line drops whole, from the end. Its skills stay off the phone's
-   row: a chip there would be a tap under 44 pt that opens a picker instead of the source. */
-.phone .home-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.phone .home-text > :is(.title, .row-rename) { flex: none; }
-.phone .home-meta { display: flex; flex-wrap: wrap; height: 1.4em; overflow: hidden; color: var(--muted); font-size: 13px; line-height: 1.4; white-space: nowrap; }
-.phone .home-meta > span { flex: none; max-width: 100%; font-size: inherit; overflow: hidden; text-overflow: ellipsis; }
-/* The clamp is on the button's text: WebKit draws a clamped <button> whole. */
-.phone .home-read .title { white-space: normal; line-height: 1.3; }
-.phone .home-read .title > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.phone .home-read .thumb-at { align-self: start; }
-/* As tall as its name: at the largest text two lines need more than 52 (F2836). */
-/* Its ⋯ shows on hover, which a finger has none of (a hold opens the same menu): the name takes the ⋯'s room. */
 /* A tap shows on the row it lands on, as in Apple's lists. */
-/* A tap shows on the row it lands on, as in Apple's lists. */
-.phone :is(.home-read, .phone-sources li button, .pick-row):active { background: var(--bg-hover); }
+.phone :is(.phone-sources li button, .pick-row):active { background: var(--bg-hover); }
 /* What to review, on the phone: a sheet across the bottom, as iOS shows a short list of options. */
 .phone .overlay:has(.review-pick) { align-items: flex-end; padding: 0; }
 .phone .review-pick { width: 100%; padding: 20px 8px max(16px, env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; }
@@ -3292,11 +3186,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .phone-bar .phone-back:active:not(:disabled), .phone .phone-source .reader-tools .width-toggle:active:not(:disabled) { background: var(--bg-active); }
 .phone .phone-bar .phone-back svg { width: 22px; height: 22px; }
 .phone .phone-source .reader-tools .width-toggle { display: grid; place-items: center; }
-.phone :is(.home-h, .phone-sources h2) { font: 600 13px var(--label); color: var(--muted); margin-top: 36px; padding-bottom: 2px; }
-.phone .home-read { min-height: 60px; }
-.phone .home-cont .home-h { margin: 26px 0 6px; padding: 0; }
-.phone .home-reading .home-h:not(:first-child) { margin-top: 18px; }
-.phone .home-read .title { font-size: 17px; font-weight: 500; }
+.phone .phone-sources h2 { font: 600 13px var(--label); color: var(--muted); margin-top: 36px; padding-bottom: 2px; }
 .phone .phone-sources li button { min-height: 60px; font-size: 17px; gap: 12px; }
 .phone :is(.home, .empty-start, .review-pick) .pill-btn.home-go { height: 52px; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
 /* Finish comes straight after the text; the room that lets the end scroll clear of the bars goes under Finish
@@ -3488,7 +3378,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .doc-head h1.whole { -webkit-line-clamp: unset; }
 /* A tap leaves :hover on the element under the finger: on touch, hover looks like rest. */
 @media (hover: none) {
-  .phone :is(.home-read, .pick-row, .phone-sources li button):hover:not(:active) { background: transparent; }
+  .phone :is(.pick-row, .phone-sources li button):hover:not(:active) { background: transparent; }
   .phone .quiz-sure button:hover { background: none; color: var(--muted); }
   .phone .front-head:hover:not(:active) { color: var(--muted); }
   .phone :is(.quiz-ghost, .quiz-close):hover:not(:active, :focus-visible, .then-now *) { background: none; color: var(--muted); }
@@ -4732,7 +4622,7 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
    The short return also lets the last row go before the next one lights on a fast sweep. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   :root:not(.phone, [data-keys]) :where(
-    .side-item, .side-tool, .row, .home-read, .home-thing, .home-ask,
+    .side-item, .side-tool, .row, .home-step,
     .desk-cell, .desk-source, .desk-hang, .desk-row, .desk-asked, .desk-may button,
     .preq-head, .front-head, .side-tabs button, .head-tab-btn, .filter-tag-open, .filter-tag-x,
     .pick-row, .menu-item, [cmdk-item], .settings-result, .cite, .tutor-sources, .library-sources button, .tutor-title
@@ -4740,7 +4630,7 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
   :root:not(.phone, [data-keys]) :is(.side-head-tools, .side-more, .chips-add) {
     transition: opacity var(--t-1) var(--ease-out), background-color var(--t-1) var(--ease-out);
   }
-  :root:not(.phone, [data-keys]) :is(.home-read, .row, .desk-pic) img.thumb {
+  :root:not(.phone, [data-keys]) :is(.row, .desk-pic) img.thumb {
     transition: filter var(--t-2) var(--ease-out);
   }
   .tutor .ask-text :is(.cite, .tutor-sources):hover {
