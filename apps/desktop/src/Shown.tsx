@@ -25,9 +25,11 @@ export function ShownLine({ history }: { history: Shown["history"] }) {
   const start = Date.parse(history[0]!.date), span = Date.parse(history.at(-1)!.date) - start || 1;
   const max = history.at(-1)!.total;
   const points = history.map((p) => ({ x: 3 + 174 * (Date.parse(p.date) - start) / span, y: 32 - 28 * p.total / max }));
-  // Dots nearer than their own width read as a smudge: of two that close, the later stands.
-  const dots = points.map((p, i) => ({ ...p, i })).filter((p, i) => i === points.length - 1 || points[i + 1]!.x - p.x >= 12);
-  const path = dots.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join("");
+  // Dots nearer than their own width read as a smudge: the first and last stand, and the ones with room between them.
+  const dots: { x: number; y: number; i: number }[] = [];
+  const end = points.length - 1;
+  points.forEach((p, i) => (!i || i === end || (p.x - dots.at(-1)!.x >= 12 && points[end]!.x - p.x >= 12)) && dots.push({ ...p, i }));
+  const path = points.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join("");
   return <svg className="memory-line shown-line" width={180} height={36} viewBox="0 0 180 36" role="img" aria-label={`Explained and applied: ${history[0]!.total} to ${max}`}>
     <path className="memory-fill" d={`${path}V36H3Z`} />
     <path className="memory-path" d={path} />

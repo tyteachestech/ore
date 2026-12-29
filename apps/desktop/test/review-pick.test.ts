@@ -1,6 +1,6 @@
 import { expect, setSystemTime, test } from "bun:test";
 import type { Skill, Today } from "../src/ore";
-import { dueSkills, knowsDue, pickerSkills } from "../src/ReviewPick";
+import { dueSkills, knowsDue, pickerSkills, stillDue } from "../src/ReviewPick";
 
 test("the picker prefers the queue’s labels over last launch, then honors an arriving archive or deletion", () => {
   const today = {
@@ -80,4 +80,10 @@ test("Home opens on the last numbers it read: the same day as they were, a later
     setSystemTime();
     g.localStorage = before;
   }
+});
+
+test("Home starts on the skills he picked that still have something due, and on all once they are done", () => {
+  expect(stillDue(["a", "b"], ["b", "c"])).toEqual(["b"]);
+  expect(stillDue(["a"], ["b", "c"])).toBeNull();
+  expect(stillDue(null, ["b"])).toBeNull();
 });

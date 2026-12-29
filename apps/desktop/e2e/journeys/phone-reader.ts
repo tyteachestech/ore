@@ -152,7 +152,7 @@ journey("phone: Move to To read from a done source's ⋯ moves it, and it stays 
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await tap(page, page.locator(".action-sheet button").filter({ hasText: "Move to To read" }));
   await tap(page, page.getByRole("button", { name: "Back" }));
-  await tap(page, page.locator(".phone-parts button", { hasText: "To read" }));
+  await tap(page, page.locator(".phone-which button", { hasText: "To read" }));
   const toRead = page.locator(".phone-sources section").filter({ has: page.locator("h2", { hasText: "To read" }) });
   await toRead.getByText("The Story Spine").waitFor();
   await page.reload();

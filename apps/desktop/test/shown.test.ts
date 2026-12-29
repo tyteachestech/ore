@@ -20,3 +20,12 @@ test("history needs two dates and shares MemoryLine drawing styles", () => {
   expect(line).toContain("memory-fill");
   expect(line.match(/class="memory-dot"/g)).toHaveLength(2);
 });
+test("a month of proof keeps its line and its ends, with room between the dots", () => {
+  const history = Array.from({ length: 30 }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, "0")}`, total: i + 1 }));
+  const line = renderToStaticMarkup(createElement(ShownLine, { history }));
+  expect(line.match(/class="memory-path" d="([^"]+)"/)![1]!.match(/L/g)).toHaveLength(29);
+  const xs = [...line.matchAll(/cx="([\d.]+)"/g)].map((m) => Number(m[1]));
+  expect([xs[0], xs.at(-1)]).toEqual([3, 177]);
+  expect(xs.length).toBeGreaterThan(8);
+  for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(12);
+});

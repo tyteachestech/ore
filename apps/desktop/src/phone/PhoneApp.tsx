@@ -407,7 +407,7 @@ function SourceList({ title, items, onOpen, row, place, head, tools, flat, only,
               <h2 className={only && "sr-only"}>{label}</h2>
               <Rows lines={lines} row={row} onOpen={onOpen} place={place && `${place}:${id}`} />
             </section>
-          ) : only ? <p key={id} className="phone-empty">{id === "done" ? "Nothing finished yet." : "Nothing left to read. Add one with +."}</p> : null,
+          ) : only ? <p key={id} className="phone-empty">{filters.length ? empty : id === "done" ? "Nothing finished yet." : "Nothing left to read. Add one with +."}</p> : null,
         )
       )}
     </div>
@@ -593,7 +593,7 @@ function LibraryApp() {
   const [recorded, setRecorded] = useState(false);
   useEffect(() => void (finishing || setRecorded(false)), [finishing]);
   /** `source`: Review this source, only its exercises. */
-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
+  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: boolean; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
   const [reviewOver, setReviewOver] = useState(false);
   const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
   /** The skill whose editor (name, icon, colour, collection) is open. */
@@ -1207,6 +1207,7 @@ function LibraryApp() {
             source={reviewing.source}
             short={reviewing.short}
             first={reviewing.first}
+            straight={reviewing.straight}
             skills={skills}
             onOpenSource={(item, at) => {
               endReview();
@@ -1383,7 +1384,7 @@ function LibraryApp() {
                 skills={skills}
                 skillsLoading={!skillsKnown}
                 reload={tick}
-                onReview={(pick, short, first) => setReviewing({ pick, short, first, run: 0 })}
+                onReview={(pick, short, first, straight) => setReviewing({ pick, short, first, straight, run: 0 })}
                 onOpenSource={(id) => open(id)}
                 blocked={!!(skill || openId || reviewing)}
                 onOpenSkill={(id, sub = null) => {
@@ -1486,9 +1487,9 @@ function LibraryApp() {
                 tools={
                   <>
                     {!!items?.length && (
-                      <div className="seg phone-parts" role="group" aria-label="Sources shown">
+                      <div className="seg phone-which" role="group" aria-label="Sources shown">
                         {([["toread", "To read"], ["done", "Done"]] as const).map(([id, label]) => (
-                          <button key={id} className="seg-item" data-state={part === id ? "on" : "off"} aria-pressed={part === id} onClick={() => setPart(id)}>{label}</button>
+                          <button key={id} className="seg-item" data-state={part === id ? "on" : "off"} aria-pressed={part === id} onClick={() => (setPart(id), setPicking((p) => p && []))}>{label}</button>
                         ))}
                       </div>
                     )}
@@ -1517,7 +1518,7 @@ function LibraryApp() {
                 }
                 onAdd={items?.length === 0 && !waiting.length ? () => (setNaming(false), setAdding({})) : undefined}
                 empty={
-                  filters.length && items?.length ? <>No sources match these filters. <button className="link clear-filters" onClick={() => setFilters([])}>Clear them</button></>
+                  filters.length && items?.length ? <>No sources here match these filters. <button className="link clear-filters" onClick={() => setFilters([])}>Clear them</button></>
                   : waiting.length ? "" : undefined
                 }
               />

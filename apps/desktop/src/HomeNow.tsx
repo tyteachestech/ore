@@ -19,8 +19,11 @@ export function useOpening(today: Today | null, pick: string[] | null, paused: b
   const [first, set] = useState(last);
   const setFirst = (o: Opening | null | undefined) => set((last = o));
   // Something was answered in a review over it: the question he saw is not what is next.
-  const [seen, setSeen] = useState(reload);
-  if (seen !== reload) (setSeen(reload), paused && setFirst(undefined));
+  const [under, setUnder] = useState({ paused, reload });
+  if (under.paused !== paused || (!paused && under.reload !== reload)) {
+    if (under.paused && !paused && under.reload !== reload) setFirst(undefined);
+    setUnder({ paused, reload });
+  }
   const picked = pick?.join(",") ?? null;
   const due = !!today?.due;
   useEffect(() => {
@@ -63,6 +66,9 @@ export function questionToSettle(questions: Question[], items: Item[], skills: S
 export const tryInPlay = (tries: Try[], skills: Skill[]) =>
   [...tries].sort((a, b) => b.ts.localeCompare(a.ts)).find((t) => t.active && t.status === "open" && planOf(t) && skills.some((s) => s.id === t.activeSkill && !s.archived));
 
+/** As last read, so Back finds the row he left from. */
+let lastOpen: { questions: Question[]; tries: Try[] } = { questions: [], tries: [] };
+
 export function StillOpen({ items, skills, reload, onQuestion, onTry }: {
   items: Item[];
   skills: Skill[];
@@ -71,8 +77,9 @@ export function StillOpen({ items, skills, reload, onQuestion, onTry }: {
   onTry: (skill: string, id: string) => void;
 }) {
   const changes = useLibraryChanges();
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [tries, setTries] = useState<Try[]>([]);
+  const [questions, setQuestions] = useState(lastOpen.questions);
+  const [tries, setTries] = useState(lastOpen.tries);
+  useEffect(() => void (lastOpen = { questions, tries }), [questions, tries]);
   useEffect(() => {
     let live = true;
     const list = <T,>(set: (v: T[]) => void) => (v: unknown) => live && set(Array.isArray(v) ? (v as T[]) : []);

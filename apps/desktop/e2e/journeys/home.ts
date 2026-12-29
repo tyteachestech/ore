@@ -606,3 +606,33 @@ journey("Home: a course's next lesson, not opened yet, says its whole length, wi
     for (const id of made) await ore("archive", id).catch(() => {});
   }
 });
+
+journey("Home: a review started there keeps its exercise through Open in source, and Back from a Still open row lands on it", async (page) => {
+  await page.locator("button.home-ask").waitFor();
+  await page.keyboard.press("Enter");
+  await page.locator(".review-q").waitFor();
+  const calls = oreCalls(page);
+  const link = page.getByRole("button", { name: /Open in source/ });
+  for (let n = 0; n < 8; n++) {
+    await reveal(page);
+    if (await link.waitFor({ timeout: 1500 }).then(() => true, () => false)) break;
+    const was = await page.locator(".review-card").getAttribute("data-id");
+    await page.keyboard.press("Meta+KeyL");
+    await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
+  }
+  const card = await page.locator(".review-card").getAttribute("data-id");
+  await link.click();
+  await page.locator(".reader").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".review-rate").waitFor();
+  if ((await page.locator(".review-card").getAttribute("data-id")) !== card) throw new Error("Back from the source opened another exercise");
+  if (calls.calls.some((a) => a[0] === "session")) throw new Error("Back from the source started a new session");
+  await page.keyboard.press("Escape");
+  await page.locator(".review").waitFor({ state: "detached" });
+  const row = page.locator(".home-thing").first();
+  await row.locator(".home-open").focus();
+  await page.keyboard.press("Enter");
+  await page.locator(".desk-bar").waitFor();
+  await page.keyboard.press("Meta+BracketLeft");
+  await until("Back puts the keys on the row he left from", () => row.locator(".home-open").evaluate((e) => e === document.activeElement));
+});

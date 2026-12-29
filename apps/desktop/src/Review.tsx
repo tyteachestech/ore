@@ -81,8 +81,10 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   pick: string[] | null;
   /** The mole's two minutes after days away (D365): the session ends itself once two minutes are in. */
   short?: boolean;
-  /** The exercise it opens with, the one Home asked; empty when Home started it before it had one. */
+  /** The exercise it opens with, the one Home asked. */
   first?: string;
+  /** He pressed that question itself: no check-in comes before it. */
+  straight?: boolean;
   /** Review this source: only its exercises, its new ones included. */
   source?: string;
   /** Hidden while he reads the source a card opened; it waits on that card, its keys off. */
@@ -1449,8 +1451,8 @@ const GOAL_SAID = [{ text: "Goal met. The rest is extra." }];
 
 export function Review(props: Parameters<typeof Session>[0]) {
   const session = <Session {...props} />;
-  // Quick quizzes, a single source, the two-minute return and the question Home asked go straight to an exercise.
-  if (props.quick || props.source || props.short || props.first !== undefined) return session;
+  // Quick quizzes, a single source, the two-minute return and a press on the question Home asks go straight to an exercise.
+  if (props.quick || props.source || props.short || props.straight) return session;
   return (
     <ReviewCheckIn pick={props.pick} skills={props.skills} under={props.under} onClose={props.onClose} notify={props.notify} giveBack={props.giveBack}>
       {session}

@@ -255,7 +255,7 @@ export function App() {
   /** Review mode (D59) over the window, for these skills (null: all). */
   /** `run` counts sessions, so "Keep going" mounts a fresh Review. */
   /** `paused`: the source he opened from a card (Open in source); Review waits, hidden, on the same card. */
-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; run: number; paused?: string } | null>(null);
+  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: boolean; run: number; paused?: string } | null>(null);
   /** What to review (D80), asked by ⌘R and the palette; Home asks from its own button. */
   const [asking, setAsking] = useState<Today | null>(null);
   const [homeTick, setHomeTick] = useState(0);
@@ -892,13 +892,13 @@ export function App() {
   /** The source open when review started: leaving review puts him back in it, where he was. */
   const beforeReview = useRef<string | null>(null);
   /** `source`: Review this source, only its exercises. */
-  const startReview = useCallback((pick: string[] | null, source?: string, short?: boolean, first?: string) => {
+  const startReview = useCallback((pick: string[] | null, source?: string, short?: boolean, first?: string, straight?: boolean) => {
     setOpenId((id) => {
       beforeReview.current = id;
       return null;
     });
     setFinishing(false);
-    setReviewing((r) => ({ pick, source, short, first, run: (r?.run ?? 0) + 1 }));
+    setReviewing((r) => ({ pick, source, short, first, straight, run: (r?.run ?? 0) + 1 }));
   }, []);
 
   /** ⌘R: ask what to review when more than one skill has cards due, else start. Home's last numbers
@@ -944,7 +944,7 @@ export function App() {
   // Leaving the source he opened from a card (Esc, the Back pill, a link) goes back to Review, on that card.
   useEffect(() => {
     if (reviewing?.paused && openId !== reviewing.paused) {
-      setReviewing((r) => r && { pick: r.pick, source: r.source, run: r.run });
+      setReviewing((r) => r && { ...r, paused: undefined });
       setOpenId(null);
     }
   }, [openId, reviewing?.paused]);
@@ -2523,7 +2523,7 @@ export function App() {
             skillsLoading={skillsLoading}
             reload={homeTick}
             blocked={overlay}
-            onReview={(pick, short, first) => startReview(pick, undefined, short, first)}
+            onReview={(pick, short, first, straight) => startReview(pick, undefined, short, first, straight)}
             onOpenSource={openSource}
             onOpenSkill={openSkill}
             onRefile={(i, next, before, k) => void refile(i, next, before, k)}
@@ -2585,6 +2585,7 @@ export function App() {
           source={reviewing.source}
           short={reviewing.short}
           first={reviewing.first}
+          straight={reviewing.straight}
           skills={skills}
           paused={!!reviewing.paused}
           under={palette || help}

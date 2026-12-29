@@ -27,6 +27,11 @@ export function loadPick(): string[] | null {
     return null;
   }
 }
+/** The skills he picked earlier that still have something due; none left means all, as the picker would tick them. */
+export const stillDue = (pick: string[] | null, due: string[]): string[] | null => {
+  const left = pick?.filter((id) => due.includes(id));
+  return left?.length ? left : null;
+};
 const savePick = (skills: string[] | null) => save(PICK, JSON.stringify({ day: day(), skills }));
 
 /** Today's numbers as last read, so ⌘R from anywhere opens the picker at once. Kept through a quit too: Home opens
@@ -87,8 +92,8 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
   const ids = rows.map((r) => r.skill.id);
   // Null is every row, also one that fresh numbers bring while he looks (a skill due since last night's numbers).
   const [ticked, setTicked] = useState<Set<string> | null>(() => {
-    const prev = loadPick()?.filter((id) => ids.includes(id));
-    return prev?.length ? new Set(prev) : null;
+    const prev = stillDue(loadPick(), ids);
+    return prev && new Set(prev);
   });
   const on = ticked ?? new Set(ids);
   const box = useRef<HTMLDivElement>(null);

@@ -528,7 +528,7 @@ export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan:
   const setPlan = (p: string) => (setPlanState(p), keep(p, when));
   const setWhen = (w: string) => (setWhenState(w), keep(plan, w));
   const first = useRef<HTMLTextAreaElement>(null);
-  useFocusWhileMounted(first, () => document.querySelector<HTMLElement>(".forge-head .icon-btn"));
+  useFocusWhileMounted(first, () => document.querySelector<HTMLElement>(".forge-head :is(.icon-btn, .desk-new)"));
   // One add at a time: a double-click or a second Enter while it is out would make the try twice.
   const adding = useRef(false);
   const add = () => {

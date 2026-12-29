@@ -10,7 +10,7 @@ import { lastRead, lessonsOf, nextLesson, ore, PHONE, rereadLocal, type Item, ty
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { ThumbLine, minutes, minutesText, Ring } from "./Ring";
-import { asksWhat, knowsDue, lastToday, loadPick, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
+import { asksWhat, knowsDue, lastToday, loadPick, pickerSkills, stillDue, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly, SkillChips, SkillPicker } from "./Skills";
 import { Thumb, thumbSrc } from "./Thumb";
 import { siteOf } from "./details";
@@ -132,8 +132,9 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   reload: number;
   /** Review or a sheet is open over Home: its keys are theirs, even while focus is still on the page. */
   blocked?: boolean;
-  /** `short`: two minutes after days away (D365). `first`: the exercise it opens with, the one Home asked. */
-  onReview: (pick: string[] | null, short?: boolean, first?: string) => void;
+  /** `short`: two minutes after days away (D365). `first`: the exercise it opens with, the one
+   *  Home asked; `straight`: he pressed that question itself, so nothing is asked before it. */
+  onReview: (pick: string[] | null, short?: boolean, first?: string, straight?: boolean) => void;
   onOpenSource: (id: string) => void;
   onOpenSkill: (id: string, sub?: Sub) => void;
   /** Files a source under other skills from its chips (the same picker as the source lists). */
@@ -210,10 +211,11 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   const choices = pickerSkills(today, skills, skillsLoading);
   const canStart = !!today && today.due > 0 && knowsDue(today, choices);
   /** The skills he picked earlier today still stand. */
-  const chosen = useMemo(() => loadPick(), [today, picking, reload]);
+  const ready = choices.map((s) => s.id).join();
+  const chosen = useMemo(() => stillDue(loadPick(), ready.split(",")), [today, picking, reload, ready]);
   const first = useOpening(canStart ? today : null, chosen, blocked, reload);
   const firstSkill = skills.find((s) => s.id === first?.skill);
-  const start = useCallback(() => onReview(chosen, false, first?.id ?? ""), [onReview, chosen, first]);
+  const start = useCallback((straight = false) => onReview(chosen, false, first?.id, straight), [onReview, chosen, first]);
 
   // ↵ starts review (D58, D80) unless focus is on something that takes Enter itself.
   useEffect(() => {
@@ -456,7 +458,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
             {/* One thing to do now: the question his next session opens with, and the way into it. */}
             {first === undefined && canStart && <span className="home-ask waits" aria-hidden="true" />}
             {first && (
-              <button className="home-ask" onClick={start} aria-label={`Answer: ${first.question}`} data-color={firstSkill?.color}>
+              <button className="home-ask" onClick={() => start(true)} aria-label={`Answer: ${first.question}`} data-color={firstSkill?.color}>
                 {firstSkill && <span className="home-ask-of"><SkillIcon icon={firstSkill.icon} color={firstSkill.color} dot />{firstSkill.name}</span>}
                 <span className="home-ask-q"><ExerciseText text={first.question} inline /></span>
               </button>
@@ -467,7 +469,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
                 {/* The due count stays in the hint (D65.4). No dead button when there's nothing due. */}
                 {canStart && (
                   <Hint text={today.returning ? "Start review" : `Start review · ${today.due} due, about ${Math.max(1, minutes(today.estimate_ms))} min in all`} keys="review">
-                    <button className="pill-btn home-go" onClick={start}>
+                    <button className="pill-btn home-go" onClick={() => start()}>
                       Start review
                     </button>
                   </Hint>
