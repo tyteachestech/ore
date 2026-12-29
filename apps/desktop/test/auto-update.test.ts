@@ -61,7 +61,12 @@ function mac() {
     if (cmd[0] === "lsappinfo") return is.open ? "ASN:0x0" : "";
     if (c.includes("CGDisplayIsAsleep")) return is.dark ? "1" : "0";
     if (cmd[0] === "osascript") { did.push("quit"); is.open = !is.closes; return ""; }
-    if (cmd[0] === "caffeinate") { did.push(`promote ${cmd.at(-1)}`); is.promote(); return ""; }
+    if (cmd[0] === "caffeinate") {
+      did.push(`promote ${cmd.at(-1)}`);
+      is.promote();
+      mkdirSync(join(at.releases, cmd.at(-1)!), { recursive: true }); // the way back app:promote leaves
+      return "";
+    }
     if (cmd[0] === "open") { did.push("open"); is.open = true; return ""; }
     throw new Error(`unexpected: ${c}`);
   };
@@ -108,13 +113,18 @@ test("automatic installs: over a build of unknown age only master's newest goes 
 
 test("automatic installs: the last three can be undone, older ones make room, and one made by hand is never removed", async () => {
   const { is, releases, go } = mac();
-  const [b, c, d, e] = ["b", "c", "d", "e"].map((x) => x.repeat(40)) as [string, string, string, string];
-  for (const sha of [b, c, d, e]) {
+  const [a, b, c, d, e, f] = [..."abcdef"].map((x) => x.repeat(40)) as [string, string, string, string, string, string];
+  const install = async (sha: string) => {
     is.newer = [sha];
-    mkdirSync(join(releases, sha)); // what app:promote leaves
-    expect(await go()).toContain("installed");
-  }
-  expect(readdirSync(releases).sort()).toEqual(["a".repeat(40), c, d, e]);
+    expect(await go()).toBe(`installed ${sha.slice(0, 9)}`);
+    await Bun.sleep(5); // the order is the marks' times
+  };
+  for (const sha of [b, c, d, e]) await install(sha);
+  expect(readdirSync(releases).sort()).toEqual([a, c, d, e]);
+  // A rollback takes e's folder away: c is then still one of the last three.
+  rmSync(join(releases, e), { recursive: true });
+  await install(f);
+  expect(readdirSync(releases).sort()).toEqual([a, c, d, f]);
 });
 
 test("automatic installs: Ore stays closed if it was closed", async () => {

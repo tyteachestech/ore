@@ -5,7 +5,7 @@
 //   bun run auto-update status     what the last pass said
 //   bun run auto-update run        one pass: what the job runs
 // It decides only when: app:promote does the work, with all of its own checks.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { checkMaster, execute, type Run } from "./master-checks";
@@ -21,7 +21,7 @@ const TRIES = 2;
 const KEEP = 3;
 
 export type Machine = { repo: string; cache: string; applications: string; releases: string; run: Run; sleep: (ms: number) => Promise<void> };
-type Memory = { said?: string; kept?: string[]; failed?: { sha: string; times: number } };
+type Memory = { said?: string; failed?: { sha: string; times: number } };
 
 /** What the Mac app is built from. A merge of docs or tests alone installs nothing, and has no bench run to go by. */
 const APP = ["apps/desktop", "packages/core", "packages/cli", "package.json", "bun.lock", ":!apps/desktop/test", ":!apps/desktop/e2e", ":!packages/*/test"];
@@ -105,16 +105,22 @@ export async function pass(m: Machine): Promise<string> {
   if (untouched(run) < AWAY_S) return "waiting: the Mac is in use";
   try {
     await install(sha, m);
-    // Only its own: an install made by hand keeps its way back until he says otherwise.
-    const kept = [...(memory.kept ?? []).filter((c) => c !== sha), sha];
-    for (const old of kept.splice(0, kept.length - KEEP)) rmSync(join(m.releases, old), { recursive: true, force: true });
-    writeFileSync(file, JSON.stringify({ ...memory, kept }));
-    return `installed ${short}`;
   } catch (e) {
     // He came back while it ran, and may have opened Ore: that says nothing about the build.
     if (untouched(run) >= AWAY_S) writeFileSync(file, JSON.stringify({ ...memory, failed: { sha, times: times + 1 } }));
     return `${short} was not installed. ${(e as Error).message}`;
   }
+  tidy(m.releases, sha);
+  return `installed ${short}`;
+}
+
+/** Marks this install's way back as the job's own and removes the job's oldest. One from an install by hand has no mark,
+ *  and stays until he says otherwise. The mark goes with its folder when a rollback removes it. */
+function tidy(releases: string, sha: string) {
+  const mark = (name: string) => join(releases, name, "automatic");
+  writeFileSync(mark(sha), "");
+  const own = readdirSync(releases).filter((name) => existsSync(mark(name))).sort((a, b) => statSync(mark(b)).mtimeMs - statSync(mark(a)).mtimeMs);
+  for (const old of own.slice(KEEP)) rmSync(join(releases, old), { recursive: true });
 }
 
 if (import.meta.main) {
