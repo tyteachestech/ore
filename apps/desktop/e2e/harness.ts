@@ -492,6 +492,20 @@ export const TESTING = "The Testing Effect: Why Retrieval Beats Rereading";
 export const AGENTS = "Building Effective Agents";
 
 /** Opens a source from All sources, by its title. */
+/** Home, with the source called `title` as today's reading (home-path.ts chooses one a day). */
+export async function readToday(page: Page, title: string) {
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)?.id;
+  if (!id) throw new Error(`no source “${title}” to read today`);
+  await page.evaluate((id) => {
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    localStorage.setItem("ore.path", JSON.stringify({ day, read: id, from: Number(localStorage.getItem(`ore.pos.${id}`)) || 0, at: d.toISOString() }));
+  }, id);
+  await page.keyboard.press("Meta+0");
+  await page.locator(".home").waitFor();
+  await page.reload();
+  await page.locator(".home-read .home-title").filter({ hasText: title }).waitFor();
+}
+
 export async function openSource(page: Page, title: string, tab?: "Done") {
   await page.getByRole("button", { name: /^All sources/ }).click();
   if (tab) await page.getByRole("tab", { name: tab }).click();

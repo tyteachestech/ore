@@ -5,7 +5,7 @@ import { act, useState } from "react";
 import { dropAhead } from "../src/ahead";
 import { comingBackHome, Home } from "../src/Home";
 import { rememberToday, ReviewPick } from "../src/ReviewPick";
-import { questionToSettle } from "../src/HomeNow";
+import { questionToSettle } from "../src/home-path";
 import type { Item, Question, Skill, Today } from "../src/ore";
 
 test("Home returns focus to a clicked source and falls back after skills load", () => withRoot(async (w, slot, root) => {
@@ -41,7 +41,7 @@ const caughtUp = () => ({
 const skill = (id: string, name: string, more = {}) => ({ id, name, ...more }) as Skill;
 const ask = (id: string, item: string, more = {}) => ({ id, item, text: `Question ${id}`, ts: "2026-12-01T00:00:00Z", status: "open", answers: [], matches: [], ...more }) as unknown as Question;
 
-test("Still open offers the newest plan he is trying, and leads to it; nothing open, nothing shown", () => withRoot(async (w, slot, root) => {
+test("The path ends on the newest plan he is trying, and leads to it; nothing open, nothing shown", () => withRoot(async (w, slot, root) => {
   const item = { id: "source", title: "Story spine", status: "done", type: "article", skills: ["writing", "video"] } as unknown as Item;
   const skills = [skill("video", "Video"), skill("writing", "Writing"), skill("old", "Old", { archived: true })];
   const today = caughtUp();
@@ -57,7 +57,7 @@ test("Still open offers the newest plan he is trying, and leads to it; nothing o
   </TooltipProvider>));
   await render("a");
   const rows = [...slot.querySelectorAll(".home-thing")];
-  expect(rows.map((r) => r.querySelector(".title")!.textContent)).toEqual(["Lead with the mistake"]);
+  expect(rows.map((r) => r.querySelector(".home-title")!.textContent)).toEqual(["Lead with the mistake"]);
   await act(async () => rows[0]!.querySelector<HTMLButtonElement>(".home-open")!.click());
   expect(opened).toEqual(["writing", "try:new"]);
   await act(async () => root.render(null));
@@ -66,7 +66,7 @@ test("Still open offers the newest plan he is trying, and leads to it; nothing o
   expect(document.activeElement?.textContent).toContain(plan.note);
   tries = [];
   await render("c");
-  expect(slot.querySelector(".home-still")).toBeNull();
+  expect(slot.querySelector(".home-thing")).toBeNull();
 }));
 
 test("the open question on Home is the one nearest an answer in a skill that matters; age only breaks close calls", () => {
@@ -90,7 +90,7 @@ test("Today asks the question the session opens with, and starting hands Review 
     <Home items={[]} skills={[skill("writing", "Writing")]} reload={0} onReview={(...args) => { started = args; }} onOpenSource={() => {}} onOpenSkill={() => {}} />
   </TooltipProvider>));
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-  expect(slot.querySelector(".home-ask")!.textContent).toBe("WritingWhy start with the mistake?");
+  expect(slot.querySelector(".home-ask")!.textContent).toBe("Why start with the mistake?");
   await act(async () => slot.querySelector<HTMLButtonElement>(".home-go")!.click());
   expect(started.slice(1)).toEqual([false, "x1", false]);
   // A press on the question itself goes straight to it: no check-in before it.

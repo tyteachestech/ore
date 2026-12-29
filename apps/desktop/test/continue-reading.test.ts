@@ -36,22 +36,12 @@ test("a source just added and not opened yet joins the list by when it was added
   expect(continueReading(items, now).map((i) => i.id)).toEqual(["new", "read", "older", "long"]);
 });
 
-test("iPhone Today puts unfinished sources ahead of recent arrivals before the five-row limit", () => {
-  const now = Date.parse("2026-12-14T12:00:00Z");
-  const fresh = (day: number): Item => ({ ...item(String(day), "New"), status: "inbox", captured_at: `2026-12-${day}T08:00:00Z` });
-  const older = item("reading", "Return here", "2026-11-01T09:00:00Z");
-  const newer = item("started", "Most recent", "2026-12-12T09:00:00Z");
-  const items = [fresh(14), older, fresh(10), fresh(13), fresh(12), newer, fresh(11)];
-  expect(continueReading(items, now, "unfinished-first").slice(0, 5).map((i) => i.id)).toEqual(["started", "reading", "14", "13", "12"]);
-  expect(continueReading(items, now).slice(0, 3).map((i) => i.id)).toEqual(["14", "13", "started"]);
-});
-
 test("a course just added shows once, as its first lesson, until he opens one (month rehearsal)", () => {
   // Six talks waited and Home had nothing to read: only a single source counted as new.
   const now = Date.parse("2026-12-25T12:00:00Z");
   const lesson = (part: number, more: object = {}) => ({ ...item(`l${part}`, `Lesson ${part}`), status: "inbox", captured_at: `2026-12-25T08:0${part}:00Z`, course: { id: "c", title: "Stories", part }, ...more }) as Item;
   const course = [lesson(3), lesson(1), lesson(2)];
-  for (const order of ["recent", "unfinished-first"] as const) expect(continueReading(course, now, order).map((i) => i.id)).toEqual(["l1"]);
+  expect(continueReading(course, now).map((i) => i.id)).toEqual(["l1"]);
   // One opened, on this Mac or another: the course is being read, and shows once.
   expect(continueReading(course, now).map((i) => i.id)).toEqual(["l1"]);
   expect(continueReading([lesson(1, { status: "done", opened_at: "2026-12-25T09:00:00Z" }), lesson(2, { status: "reading", opened_at: "2026-12-25T10:00:00Z" }), lesson(3)], now).map((i) => i.id)).toEqual(["l2"]);
@@ -61,7 +51,7 @@ test("a course just added shows once, as its first lesson, until he opens one (m
   expect(continueReading([fresh, ...old], now).map((i) => i.id)).toEqual(["l2", "new"]);
   // The last lesson he opened is done, and this device never opened it (the iPhone, after a talk read on the Mac): the
   // next one still shows (month rehearsal, course M38).
-  for (const order of ["recent", "unfinished-first"] as const) expect(continueReading([lesson(1, { status: "done", opened_at: "2026-12-25T09:00:00Z" }), lesson(2), lesson(3)], now, order).map((i) => i.id)).toEqual(["l2"]);
+  expect(continueReading([lesson(1, { status: "done", opened_at: "2026-12-25T09:00:00Z" }), lesson(2), lesson(3)], now).map((i) => i.id)).toEqual(["l2"]);
   // Added long ago and never opened, it stays in To read, as a single source does.
   expect(continueReading(course.map((l) => ({ ...l, captured_at: "2026-11-01T00:00:00Z" })), now)).toEqual([]);
 });

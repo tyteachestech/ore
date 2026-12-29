@@ -20,7 +20,7 @@ const act = async (page: Page, on: Locator, name: RegExp) => {
 };
 
 journey("worst case: ⌘K keeps a found name in one piece, a long question on one line, and a book's headings without their marks", async (page) => {
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   await page.keyboard.press("Meta+k");
   const field = page.locator(".panel-input");
   for (const [typed, name] of [["ind", LONG], ["ngọc", "Đặng Thị Ngọc Hân's Vietnamese lessons"]] as const) {
@@ -74,7 +74,7 @@ journey("worst case: at the smallest window Settings keeps × and every section 
 
 journey("worst case: the Add box with five skills names two and counts the rest, says a refused page whole, and shows when Add is off", async (page) => {
   await page.setViewportSize(SMALL);
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   await page.keyboard.press("Meta+n");
   const add = page.locator(".add-box .panel-foot button", { hasText: "Add" });
   const look = () => add.evaluate((e) => { const s = getComputedStyle(e); return `${s.opacity} ${s.backgroundColor}`; });
@@ -150,14 +150,12 @@ journey("worst case: at the smallest window the pick bar stays on the list it ac
   await page.setViewportSize(SMALL);
   await page.keyboard.press("Meta+1");
   const bar = page.locator(".pick-bar");
-  // Home has a bar of its own.
-  for (const [open, titles] of [["Meta+0", ".home-read .home-open"], ["Meta+1", ".row .title"]] as const) {
-    await page.keyboard.press(open);
-    for (const i of [0, 1]) await page.locator(`main ${titles}`).nth(i).click({ modifiers: ["Meta"] });
+  {
+    for (const i of [0, 1]) await page.locator("main .row .title").nth(i).click({ modifiers: ["Meta"] });
     await bar.waitFor();
     await until("the bar has settled", () => bar.evaluate((e) => e.getAnimations().length === 0));
     const [b, main, mole] = [await box(bar), await box(page.locator("main.main")), await box(page.locator(".tutor-bubble"))];
-    if (b.x < main.x || b.x + b.width > mole.x) throw new Error(`on ${open} the bar runs from ${b.x} to ${b.x + b.width}: the list starts at ${main.x}, the mole at ${mole.x}`);
+    if (b.x < main.x || b.x + b.width > mole.x) throw new Error(`the bar runs from ${b.x} to ${b.x + b.width}: the list starts at ${main.x}, the mole at ${mole.x}`);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   const [w, m] = [await box(bar), await box(page.locator("main.main"))];

@@ -11,7 +11,7 @@ journey("phone: Today still shows progress when the lists load before the goal (
   await page.locator(".home").waitFor();
   await page.locator(".phone-opening").waitFor({ state: "detached" });
   const status = page.locator(".home").getByRole("status");
-  const goal = page.locator(".home-goal");
+  const goal = page.locator(".home-path");
   await status.or(goal).first().waitFor();
   if (!await status.isVisible()) throw new Error("Today stayed blank after the library loaded");
   await page.evaluate(() => (window as unknown as { __GOAL: () => void }).__GOAL());
@@ -19,17 +19,17 @@ journey("phone: Today still shows progress when the lists load before the goal (
   if (await status.isVisible()) throw new Error("Today still says it is opening after the goal arrived");
 }, "phone");
 
-journey("phone: Today's Start review is as wide as its panel, and nothing in it runs past the edge at 320 pt and the largest text (F1319)", async (page) => {
+journey("phone: Today's Start review is as wide as its step, and nothing in it runs past the edge at 320 pt and the largest text (F1319)", async (page) => {
   await page.locator(".home-ask").waitFor();
   for (const [width, scale] of [[390, 1], [320, 1], [320, 1.647]] as const) {
     await page.setViewportSize({ width, height: 640 });
     await page.evaluate((s) => document.documentElement.style.setProperty("--type", String(s)), scale);
-    const look = await page.locator(".home-goal").evaluate((goal) => {
-      const pad = getComputedStyle(goal), inside = goal.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+    const look = await page.locator(".home-path").evaluate((goal) => {
+      const inside = goal.querySelector(".home-text")!.clientWidth;
       const box = goal.getBoundingClientRect(), start = goal.querySelector(".home-go")!.getBoundingClientRect(), ask = goal.querySelector(".home-ask")!.getBoundingClientRect();
       return {
         full: start.width >= inside - 1, under: start.top >= ask.bottom,
-        outside: [...goal.querySelectorAll("button, .home-progress")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1; }).map((e) => e.textContent),
+        outside: [...goal.querySelectorAll("button, .home-sub, .home-time")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1; }).map((e) => e.textContent),
       };
     });
     if (!look.full || !look.under || look.outside.length) throw new Error(`Today at ${width} pt, ${scale}×: ${JSON.stringify(look)}`);
@@ -39,16 +39,16 @@ journey("phone: Today's Start review is as wide as its panel, and nothing in it 
 // F1321: measure the default before changing Dynamic Type.
 journey("phone: Today's list titles are 17 pt and the bar's buttons are 44 pt rounds (iPhone sizing A)", async (page) => {
   await page.locator(".home-read").first().waitFor();
-  const size = await page.locator(".home-read .title").first().evaluate((e) => getComputedStyle(e).fontSize);
-  if (size !== "17px") throw new Error(`Continue reading titles are ${size}, the Mac's size; iOS lists are 17 pt`);
+  const size = await page.locator(".home-read .home-title").first().evaluate((e) => getComputedStyle(e).fontSize);
+  if (size !== "17px") throw new Error(`the path's titles are ${size}, the Mac's size; iOS lists are 17 pt`);
   const bar = await page.locator(".phone-root .phone-bar .phone-icon").first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height, getComputedStyle(e).borderRadius]; });
   if (bar[0] !== 44 || bar[1] !== 44 || !String(bar[2]).startsWith("999")) throw new Error(`the bar's Settings button is ${bar[0]}×${bar[1]}, radius ${bar[2]}: want a 44 pt round`);
 }, "phone");
 
-journey("phone: renaming a low Continue reading row on Today keeps the field above the keyboard (F71)", async (page) => {
+journey("phone: renaming the reading on Today keeps the field above the keyboard (F71)", async (page) => {
   // Today's lower rows sat where the keyboard comes up, and only the reader and Skills lifted their fields.
   const rows = page.locator(".home-read");
-  await rows.nth(2).waitFor();
+  await rows.waitFor();
   await press(page, rows.last());
   await tap(page, page.getByRole("menuitem", { name: "Rename…" }));
   const field = page.locator(".home-read input");
@@ -64,7 +64,7 @@ journey("phone: a hold's lift lands on the menu that opened under the finger: no
   // The every-control sweep read the lift's click as a press on the item under the finger, and failed the journey
   // above whenever its next tap came more than a second later (a slow runner).
   const rows = page.locator(".home-read");
-  await rows.nth(2).waitFor();
+  await rows.waitFor();
   await rows.last().evaluate((r) => r.scrollIntoView({ block: "center" }));
   await press(page, rows.last());
   const menu = page.getByRole("menu");
@@ -181,54 +181,6 @@ journey("phone: a Sources row is a small picture, the title, a line of how long 
   const lines = await page.locator(".phone-sources section").first().locator(".phone-lined > small").allInnerTexts();
   if (!lines.some((l) => /^\d+ min( left)?( · .+)?$/.test(l))) throw new Error(`no To read row says how long it is: ${lines.slice(0, 5).join(" | ")}`);
   if (!(await page.locator(".phone-sources .phone-row-skills .skill-icon").count())) throw new Error("no row shows a skill's icon");
-}, "phone");
-
-journey("phone: under a Today title one line says how long is left and where the source is from, as the Mac's rows do (D341, F1325, F1326)", async (page) => {
-  await page.locator(".home-read .title").first().waitFor();
-  // Unfinished rows keep their progress, unopened rows share a single heading. Neither heading stands alone.
-  const groups = await page.locator(".home-cont h2, .home-cont .home-read").evaluateAll((els) =>
-    els.map((e) => e.matches("h2") ? e.textContent : e.querySelector(".thumb-line") ? "started" : "fresh").join("|"));
-  if (!/^Continue reading(\|started)+\|New to read(\|fresh)+$/.test(groups)) throw new Error(`Today groups: ${groups}`);
-  const headings = await page.locator(".home-cont h2").evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize));
-  if (headings.some((size) => size !== "13px")) throw new Error(`Today’s section names at 390 pt: ${headings}`);
-  // A larger phone still has room for the site at 28 pt. On a narrower one the time comes first.
-  for (const [width, t] of [[390, 1], [390, 28 / 17], [430, 28 / 17]] as const) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
-    const rows = await page.locator(".home-read").evaluateAll((els) => els.map((row) => {
-      const [title, meta, r] = [row.querySelector(".title")!.getBoundingClientRect(), row.querySelector(".home-meta")!.getBoundingClientRect(), row.getBoundingClientRect()];
-      const parts = [...row.querySelectorAll<HTMLElement>(".home-meta > span")].map((c) => ({ text: c.textContent ?? "", box: c.getBoundingClientRect() }));
-      const onLine = parts.filter(({ box }) => box.width > 0 && box.height > 0 && Math.abs(box.top - meta.top) <= 1);
-      const icon = row.querySelector(".thumb.none")?.getBoundingClientRect();
-      return {
-        name: row.querySelector(".title")!.textContent!.slice(0, 30),
-        line: onLine.map((c) => c.text).join(" | "),
-        fresh: !row.querySelector(".thumb-line"),
-        compact: icon && icon.width === 24 && icon.height === 44 && Math.abs(title.left - icon.right - 12) <= 1,
-        repeated: !!row.querySelector(".home-new"),
-        // Under the title, in the row, and nothing on the line cut to a stub: what doesn't fit drops whole.
-        under: meta.top >= title.bottom - 1 && Math.abs(meta.left - title.left) <= 1 && meta.bottom <= r.bottom + 1,
-        stubs: onLine.filter((c) => c.box.right > meta.right + 1).map((c) => c.text),
-        // No chip to mis-tap: a skill chip here would be a tap under 44 pt.
-        chips: [...row.querySelectorAll<HTMLElement>(".chips-button, .chips-add")].filter((c) => c.getBoundingClientRect().width > 0).length,
-      };
-    }));
-    if (!rows.some((r) => r.compact) || rows.some((r) => r.compact === false)) throw new Error(`Today at ${t.toFixed(2)}: missing covers should be the kind's icon: ${JSON.stringify(rows)}`);
-    const bad = rows.filter((r) => !r.under || r.stubs.length || r.chips || r.repeated || (r.fresh && !/^\d+ (min|h)/.test(r.line)));
-    if (bad.length) throw new Error(`Today at ${t.toFixed(2)}: the detail line is off: ${JSON.stringify(bad)}`);
-    if (!rows.some((r) => /\d+ (min|h)/.test(r.line))) throw new Error(`Today at ${t.toFixed(2)}: no row says how long is left: ${rows.map((r) => `"${r.line}"`).join(", ")}`);
-    if ((t === 1 || width === 430) && !rows.some((r) => r.line.includes("anthropic.com"))) throw new Error(`Today at ${t.toFixed(2)}: no row says where its source is from: ${rows.map((r) => `"${r.line}"`).join(", ")}`);
-  }
-  // Give a new row the duration of a book at the largest bold size. Don't seed a book just to measure its label.
-  await page.setViewportSize({ width: 320, height: 700 });
-  const fits = await page.locator(".home-read:not(:has(.thumb-line)) .home-left").first().evaluate((time) => {
-    document.documentElement.style.setProperty("--bold", "1");
-    time.textContent = "12 h 45 min";
-    const box = time.getBoundingClientRect(), meta = time.parentElement!.getBoundingClientRect();
-    return box.width > 0 && box.height > 0 && box.top >= meta.top - 1 &&
-      box.bottom <= meta.bottom + 1 && box.right <= meta.right + 1 && time.scrollWidth <= time.clientWidth + 1;
-  });
-  if (!fits) throw new Error("A new book’s duration falls out of sight at 320 pt");
 }, "phone");
 
 journey("phone: an episode on a phone that can't hear speech says the Mac fills its transcript, not that it is on its way (F77)", async (page) => {
@@ -630,7 +582,7 @@ journey("phone: Today starts the new day at midnight without a reload (F172)", a
   await ownClock(page, late);
   await page.reload();
   await page.locator(".phone-opening").waitFor({ state: "detached" });
-  const ring = page.locator(".home-goal [aria-label$='minutes today']").first();
+  const ring = page.locator(".home-path [aria-label$='minutes today']").first();
   await ring.waitFor();
   const before = await ring.getAttribute("aria-label");
   await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
@@ -769,8 +721,8 @@ journey("phone: a hover on a Today row shows or hides nothing, so one tap opens 
   const row = page.locator(".home-read").first();
   await row.waitFor();
   await row.hover();
-  const read = await row.evaluate((el) => ({ more: getComputedStyle(el.querySelector(".more")!).display, meter: el.querySelector(".thumb-line") ? getComputedStyle(el.querySelector(".thumb-line")!).visibility : "visible" }));
-  if (read.more !== "none" || read.meter !== "visible") throw new Error(`a hover on a Today row changes it: ⋯ ${read.more}, the reading line ${read.meter}`);
+  const read = await row.evaluate((el) => ({ more: getComputedStyle(el.querySelector(".more")!).display, time: getComputedStyle(el.querySelector(".home-time")!).visibility }));
+  if (read.more !== "none" || read.time !== "visible") throw new Error(`a hover on a Today row changes it: ⋯ ${read.more}, how long is left ${read.time}`);
   await tap(page, row.locator(".home-open"));
   await page.locator(".phone-reader").waitFor();
 }, "phone");

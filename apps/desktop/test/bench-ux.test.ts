@@ -160,7 +160,7 @@ async function timeScreens(hide?: "before" | "rating", audioNode?: unknown) {
   }
   show('<div class="sidebar"><button class="side-main">All sources</button><button class="side-main">Home</button><button class="side-main">Learning</button><button class="side-main">Feed</button></div>' +
     '<div class="head-tabs"><button role="tab" aria-selected="true">To read</button></div>' +
-    '<main><button class="row"><span>Retrieval versus restudy</span></button></main><div class="home home-today"><button class="home-go">Start review</button><button class="home-short">Choose skills</button></div>');
+    '<main><button class="row"><span>Retrieval versus restudy</span></button></main><div class="home home-path"><button class="home-go">Start review</button><button class="home-quiet">Choose skills</button></div>');
   const home = new Function("document", "performance", "innerWidth", "innerHeight", homeProbe);
   const launch = () => home(doc, { timeOrigin: 123 }, 1000, 800);
   show('<div role="dialog" class="cover"></div>');

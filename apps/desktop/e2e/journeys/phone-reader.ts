@@ -196,8 +196,8 @@ journey("phone: Aa sets the text size, line spacing, margins, font and page, eac
   if (!want(after)) throw new Error(`after a relaunch the source read at ${JSON.stringify(after)}`);
 }, "phone");
 
-journey("phone: a long title on Today and in Sources shows on two lines, with the reading line on the picture's foot, at every text size (F87)", async (page) => {
-  // The picture and the reading dots left a Continue reading title about 25 letters, and the lists cut theirs at one line.
+journey("phone: a long title in Sources shows on two lines (F87)", async (page) => {
+  // The picture and the reading dots left a title about 25 letters, and the lists cut theirs at one line.
   const check = async (where: string, rows: string, title: string) => {
     const bad = await page.locator(rows).evaluateAll((els, title) => els.flatMap((row) => {
       const t = row.querySelector<HTMLElement>(title);
@@ -213,19 +213,6 @@ journey("phone: a long title on Today and in Sources shows on two lines, with th
     }), title);
     if (bad.length) throw new Error(`${where}: a title is cut short: ${bad.join("; ")}`);
   };
-  await page.locator(".home-read .title").first().waitFor();
-  for (const t of [1, 28 / 17]) {
-    await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
-    // The text itself: the cut is on the button's span, since WebKit draws a clamped <button> whole.
-    await check(`Today at ${t.toFixed(2)}`, ".home-read", ".title > span");
-  }
-  // With a picture the line stands on its foot (112 wide); with none, the words under the title say how far he is.
-  const drawn = await page.locator(".home-read .thumb-line").evaluateAll((lines) => lines.map((line) => {
-    const pic = line.closest(".thumb-at")!.querySelector(".thumb")!, p = pic.getBoundingClientRect(), at = line.getBoundingClientRect();
-    return pic.matches(".none") ? !at.width && / left/.test(line.closest(".home-read")!.textContent!) : p.width === 112 && Math.abs(at.bottom - p.bottom) <= 6 && at.left >= p.left - 1 && at.right <= p.right + 1;
-  }));
-  if (!drawn.length || drawn.includes(false)) throw new Error(`Today: how far he is shows on neither the picture nor the line under the title: ${drawn}`);
-  await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
   await phoneTab(page, "Sources");
   await page.locator(".phone-sources li button").first().waitFor();
   await check("Sources", ".phone-sources li button", ".phone-lined > span");
@@ -447,10 +434,10 @@ journey("phone: a file picked with + is read on the phone; a picture waits for t
   await pick("outline.pdf");
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “Remembering on purpose”").waitFor();
-  const cover = page.locator(".home-read", { hasText: "Remembering on purpose" }).locator("img.thumb");
-  await cover.waitFor();
-  await until("Today keeps the PDF's first page at its full size", () => cover.evaluate((i: HTMLImageElement) =>
-    i.naturalWidth > 0 && i.width === 112 && i.height === 63));
+  await phoneTab(page, "Sources");
+  const cover = page.locator(".phone-sources li button", { hasText: "Remembering on purpose" }).locator("img");
+  await cover.first().waitFor();
+  await until("Sources shows the PDF's first page", () => cover.first().evaluate((i: HTMLImageElement) => i.naturalWidth > 0 && i.width === 44 && i.height === 44));
   // Codex sweep 4: a Korean PDF whose font names its encoding read as only its punctuation without the CMaps.
   await pick("korean.pdf");
   await page.locator(".add-link").waitFor({ state: "detached" });

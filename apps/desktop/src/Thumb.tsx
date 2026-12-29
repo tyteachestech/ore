@@ -38,3 +38,9 @@ export function Thumb({ item, className = "thumb", iconSize = 12, format }: { fo
     </span>
   );
 }
+
+/** A source's kind as its icon alone, as large as a skill's. */
+export const KindMark = ({ item }: { item: Pick<Item, "type"> }) => {
+  const K = KIND_ICON[item.type] ?? Article;
+  return <K size={16} />;
+};

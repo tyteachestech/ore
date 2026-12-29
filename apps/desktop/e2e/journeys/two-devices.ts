@@ -305,7 +305,7 @@ journey("two devices: an article the scan couldn't check holds only itself, and 
       localStorage.removeItem("ore-phone-place");
     });
     await phone.reload();
-    const today = phone.locator(".home-today");
+    const today = phone.locator(".home-path");
     const againToday = today.getByRole("button", { name: "Try again", exact: true });
     await againToday.waitFor();
     const area = (await againToday.boundingBox())!;

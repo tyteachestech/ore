@@ -108,25 +108,17 @@
 :root.phone .skill-page .skill-card .card-head { margin-bottom: 15px; }
 .skill-page .head-tab.on .head-tab-btn { padding-left: 0; }
 
-/* Home is an open page (Style rules: one level of boxes): sections are a label set apart by space (D329), skills are rows. */
-.home-today, .home-cont { border-radius: 0; box-shadow: none; background: transparent; border: 0; }
-.home-h, .home-cont .home-h { margin: 32px 0 4px; }
-.home-cont .home-h { margin-top: 0; }
-.home-read { margin: 0 -12px; padding: 0 12px; }
-.home-read .title { font-size: 15px; letter-spacing: -0.01em; }
 :root:not(.phone) .main .list > div { padding: 0; }
 :root:not(.phone) .home { padding-top: 44px; }
-:root:not(.phone) :is(.home > section, .home-cols) { max-width: 720px; }
-:root:not(.phone) .home-cols { margin-top: 48px; }
+:root:not(.phone) .home > section { max-width: 720px; }
 /* A row as a source row is: 8px corners, and keyboard focus the same 2px ring inside its edge (round 8, pick 6). */
 
 /* Labels: section and card titles, sidebar groups, metadata. */
-.card-title h2, .home-h, .home-cont .home-h { font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
+.card-title h2 { font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
 .side-label { font-family: var(--label); font-size: 12px; font-weight: 500; color: var(--faint); }
 /* A page's section names are bigger and brighter than the sidebar's group labels (D226). */
 /* A section's name is quieter than what it names (D409): 13px semibold in muted, as Things and Linear set theirs. */
-.head-tab .head-tab-name > *, .home-h, .home-cont .home-h { font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
-.home-h, .home-cont .home-h { line-height: 30px; font-weight: 500; color: var(--faint); }
+.head-tab .head-tab-name > * { font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
 
 /* A section's views (D226): the open one is named, the others are their icons; the one he clicks grows out to its name. */
 .skill-card .card-head, .list-bar { align-items: flex-end; padding-bottom: 0; }
@@ -183,13 +175,10 @@
 
 /* Soft corners (D184, Tyler's pick B, 2026-11-10). Rows 8, controls 6,
    chips 4, what floats 12, what he reads or writes in Review 10. */
-.row, .home-read, .side-item, .pick-row, [cmdk-item], .quiz-sure button { border-radius: 8px; }
+.row, .side-item, .pick-row, [cmdk-item], .quiz-sure button { border-radius: 8px; }
 .icon-button, .icon-btn, .field, .quiz-stepper, .pick-box, .thumb, .settings-tab, .settings-btn { border-radius: 6px; }
 .panel, .popover, .popover.menu, .popup, .quiz, .settings-sheet { border-radius: 12px; }
 .toast, .mynotes-text, .review-passage, .quiz-answer, .quiz-leave, .quiz-verdict, .skill-badge { border-radius: 10px; }
-.home-read .thumb, .home-read .thumb-at { border-radius: 8px; overflow: hidden; }
-/* On the phone a reading row is a full-width line with a hairline under it (iOS list), so it keeps straight ends. */
-.phone .home-read { border-radius: 0; }
 
 /* Primary buttons: one flat ink-coloured button to a view, in the labels' face. */
 .pill-btn, .home .pill-btn.home-go, .empty-start .pill-btn.home-go, .review-pick .pill-btn.home-go, .quiz .pill-btn.quiz-go, .review .pill-btn.quiz-go { background: var(--paper); color: var(--ink); box-shadow: none; border-radius: 10px; font-family: var(--label); font-weight: 500; }
@@ -363,8 +352,6 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) .mac .skill-rail .skill-card { background: var(--bg-raised); border-radius: 12px; --bg-hover: var(--group-hover); --bg-active: var(--group-active); }
 .mac .skill-rail .skill-card { margin: 0 -16px; padding: 12px 16px 14px; }
 .mac .skill-rail .skill-rail-lists { gap: 12px; }
-/* The iPhone's Today: the same groups. */
-.phone .home-cols { margin-top: 36px; }
 .phone .home { padding-inline: 20px; }
 
 /* Review's four ratings (D452): each carries a dot in its own colour and its name in plain text, so
@@ -375,8 +362,6 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 /* Roomier (D453): the Mac's rows get about a seventh more height, the measure the shadcn trial read
    better at. The sidebar's rows, Home's reading and skill rows, and the air inside a raised group. */
 :root:not(.phone) .side-main { height: 32px; }
-:root:not(.phone) .home-read { min-height: 76px; }
-:root:not(.phone) .home-reading:not(:has(img.thumb)) .home-read { min-height: 56px; }
 /* The gap is room at the top of every group's own box, the first too: a margin below a group that may not break stops
    WebKit balancing the two columns (every collection stood in the left one), and one above it is sometimes kept at the
    top of a column, which then starts lower than the other. */
@@ -399,7 +384,7 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 .phone .phone-skill > .skill-page > .skill-card { padding: 4px 14px 12px; }
 /* A source with no picture shows its kind's icon bare, as on the Mac (D447); a list with no picture in it gives the
    icon only its own width, so the title sits beside it (D450). Its reading line stays on the icon's foot. */
-.phone :is(.phone-sources, .home-read) .thumb.none { background: none; outline: none; color: var(--muted); }
+.phone .phone-sources .thumb.none { background: none; outline: none; color: var(--muted); }
 .phone .phone-sources .phone-thumb.none svg { width: 20px; height: 20px; }
 .phone .phone-sources:not(:has(img.thumb)) .phone-thumb.none { width: 24px; }
 

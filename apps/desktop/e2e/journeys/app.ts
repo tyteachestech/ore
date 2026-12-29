@@ -24,7 +24,7 @@ journey("a sheet opened in the same moment as All sources keeps the keys: the li
 
 journey("Tab shows a focus ring on a control whose hover is a fill (Home's Choose skills)", async (page) => {
   await page.keyboard.press("Tab");
-  const button = page.locator(".home-short").first();
+  const button = page.locator(".home-quiet").first();
   await button.focus();
   const ring = await button.evaluate((b) => b.matches(":focus-visible") && getComputedStyle(b).boxShadow);
   if (!ring || ring === "none") throw new Error(`the focused button shows ring ${ring}`);
@@ -423,7 +423,7 @@ journey("⌘K: a match in a skill note opens the skill's note scrolled to the wo
   await until("Esc gives focus back to the note it searched", () => page.evaluate(() => !!document.activeElement?.closest(".skill-note")));
 });
 
-journey("focus comes back to what opened it: the tutor's ✦ after Esc, and a Continue reading row after Esc from its source", async (page) => {
+journey("focus comes back to what opened it: the tutor's ✦ after Esc, and today's reading after Esc from its source", async (page) => {
   const on = (sel: string) => page.evaluate((sel) => !!document.activeElement?.matches(sel), sel);
   await page.locator(".tutor-bubble").focus();
   await page.keyboard.press("Enter");
@@ -432,7 +432,7 @@ journey("focus comes back to what opened it: the tutor's ✦ after Esc, and a Co
   await until("focus is back on the ✦", () => on(".tutor-bubble"));
   const row = page.locator(".home-read").first();
   await row.locator(".home-open").focus();
-  const title = (await row.innerText()).split("\n")[0]!;
+  const title = (await row.locator(".home-title").innerText()).trim();
   await page.keyboard.press("Enter");
   await page.locator(".doc").waitFor();
   await page.keyboard.press("Escape");
@@ -487,7 +487,7 @@ journey("ore down at launch: Home's Try again brings back the skills and the sou
   const skills = await skillRows.count();
   await page.addInitScript(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { ls: "The `ore` command isn’t installed.", skills: "The `ore` command isn’t installed.", today: "The `ore` command isn’t installed." }));
   await page.reload();
-  const retry = page.locator(".home-today").getByRole("button", { name: "Try again" });
+  const retry = page.locator(".home-error").getByRole("button", { name: "Try again" });
   await retry.waitFor();
   // Still down: each Try again says so again in the same toast, not one more each press.
   for (let n = 0; n < 3; n++) await retry.click();
@@ -498,9 +498,9 @@ journey("ore down at launch: Home's Try again brings back the skills and the sou
   // A slow answer: the press shows at once that it is trying (real-use round 5: five seconds of the old error).
   await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = { today: 1500 }));
   await retry.click();
-  await page.locator(".home-today").getByRole("button", { name: "Trying again…" }).waitFor({ timeout: 1000 });
+  await page.locator(".home-error").getByRole("button", { name: "Trying again…" }).waitFor({ timeout: 1000 });
   await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: unknown }).__ORE_SLOW);
-  await page.locator(".home-goal").waitFor();
+  await page.locator(".home-path").waitFor();
   await until("the sidebar lists the skills again", async () => (await skillRows.count()) === skills);
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.locator(".row").filter({ hasText: TESTING }).first().waitFor();
@@ -987,7 +987,7 @@ journey("skill page: proof counts stay in a short window", async (page) => {
 // and that scroll closed the hint Tab had just opened (a hint closes when its page scrolls).
 journey("a11y: a hint opened by Tab stays when that Tab scrolls its control into view", async (page) => {
   await page.locator("button.home-ask").waitFor();
-  const go = page.locator(".home-goal .home-go");
+  const go = page.locator(".home-path .home-go");
   // The button's top 6 px in view at the bottom of Home, so Tab has to scroll it in.
   await page.setViewportSize({ width: 1280, height: Math.round((await go.boundingBox())!.y + 6 + 8) });
   try {
@@ -1292,7 +1292,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
     (window as unknown as { __ORE_HOLD: Record<string, string[]> }).__ORE_HOLD = { ls: Array(12).fill("manual"), search: Array(60).fill("manual") }; // every list asked for until the journey lets them in (two at launch, more on a slow machine: F1029); a search a keystroke at the slowest
   });
   await page.reload();
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   await page.keyboard.press("Meta+k");
   await page.keyboard.type(TESTING);
   await page.keyboard.press("Enter");
@@ -1312,7 +1312,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
 
 journey("⌘K: words from a source's text and Enter before the search answers never asks the tutor; the passage opens once it is in (F1007)", async (page) => {
   type W = { __ORE_HOLD: Record<string, string[]>; __ORE_RELEASE: (k: string) => void };
-  await page.locator(".home-today").waitFor();
+  await page.locator(".home-path").waitFor();
   await loaded(page); // the sources are in: this one is about the text search alone
   await page.evaluate(() => ((window as unknown as W).__ORE_HOLD = { search: Array(60).fill("manual") }));
   await page.keyboard.press("Meta+k");
