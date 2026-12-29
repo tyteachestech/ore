@@ -335,6 +335,9 @@ journey("phone: the mole's note that the goal is met never covers the buttons he
   for (let n = 0; n < 24 && checked < 2; n++) {
     await sure.or(good).or(end).first().waitFor();
     if (await end.count()) break;
+    // The note waits behind the last rating's words (up to 5 s) and goes with the next rating. On a slow runner those
+    // words left between this look and the tap below, so the note came and went unseen.
+    await page.locator(".phone-full .review-moment").waitFor({ state: "detached" });
     if (await note.isVisible()) {
       for (const row of [".review-q", "#review-sure", ".review-rate"]) if ((await over(row)) > 0) throw new Error(`the goal note covers ${row} by ${await over(row)}px`);
       checked++;

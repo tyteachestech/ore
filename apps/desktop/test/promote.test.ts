@@ -2,7 +2,7 @@
 // candidate's CLI are real. GitHub, the heavy builds and system tools stay offline.
 import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, renameSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, renameSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { promote, type Run } from "../scripts/promote";
@@ -12,7 +12,7 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 function fixture() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "ore install test-")));
   dirs.push(root);
-  const repo = join(root, "repo"), applications = join(root, "Applications"), state = join(root, "releases");
+  const repo = join(root, "repo"), applications = join(root, "Applications"), state = join(root, "releases"), work = join(root, "work");
   const app = join(applications, "Ore.app"), cli = join(app, "Contents/MacOS/ore-cli");
   mkdirSync(repo);
   mkdirSync(join(app, "Contents/MacOS"), { recursive: true });
@@ -96,6 +96,7 @@ function fixture() {
     if (cmd[0] === "bun") {
       const { cwd, env: build } = opts;
       expect(cwd).not.toBe(repo);
+      expect(cwd).toStartWith(join(work, "run-"));
       expect(readFileSync(join(cwd!, "version"), "utf8")).toBe("new");
       expect(build?.ORE_CLOUD_URL).toBe("http://127.0.0.1:9");
       expect(build?.ORE_SYNC_HOME).toStartWith(build!.HOME!);
@@ -133,7 +134,7 @@ function fixture() {
     }
     throw new Error(`unexpected ${cmd.join(" ")}`);
   };
-  return { sha, ci, run, local, state, app, repo, git, read: () => readFileSync(cli, "utf8"), go: (...args: string[]) => promote(args, { repo, applications, state, run }) };
+  return { sha, ci, run, local, state, work, app, repo, git, read: () => readFileSync(cli, "utf8"), go: (...args: string[]) => promote(args, { repo, applications, state, work, run }) };
 }
 
 test("promotion requires an explicit full SHA and refuses a stale commit before building", async () => {
@@ -182,6 +183,14 @@ test("a signed helper must work in the staged app before it can replace the curr
   await go("promote", sha);
   await go("rollback", sha);
   expect(local.checks).toEqual(["run release:check", "run bench:ux --rounds 5", "staged helper"]);
+});
+
+// F3251
+test("the build and its speed check run in the installer's own folder, cleared of a killed run and removed after", async () => {
+  const { sha, go, work } = fixture();
+  mkdirSync(join(work, "run-killed/source"), { recursive: true });
+  await go("promote", sha, "--check"); // every build step checks that it starts in a run's folder in `work`
+  expect(readdirSync(work)).toEqual([]);
 });
 
 test("a WebKit smoke failure or a missed native timing leaves the working app alone", async () => {
