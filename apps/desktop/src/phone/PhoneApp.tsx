@@ -383,7 +383,7 @@ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen:
 }
 
 /** Sources by To read and Done, as one list; `flat`: as given, no sections or courses (Archive, a course's lessons). */
-function SourceList({ title, items, onOpen, row, place, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +.", onAdd }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; /** Where its scroll is kept (LibraryPage). */ place?: string; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode; /** An empty library's list opens on the mole and its button, as the Mac's All sources does (D449). */ onAdd?: () => void }) {
+function SourceList({ title, items, onOpen, row, place, head, tools, flat, only, filters = [], empty = "Nothing here yet. Add one with +.", onAdd }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; /** Where its scroll is kept (LibraryPage). */ place?: string; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; /** The one part shown, picked above the list. */ only?: "toread" | "done"; filters?: Filter[]; empty?: ReactNode; /** An empty library's list opens on the mole and its button, as the Mac's All sources does (D449). */ onAdd?: () => void }) {
   return (
     <div className="phone-sources">
       <div className="phone-list-head">
@@ -399,15 +399,15 @@ function SourceList({ title, items, onOpen, row, place, head, tools, flat, filte
          <Rows lines={items.map((item) => ({ kind: "item", item }))} row={row} onOpen={onOpen} place={place} />
       ) : (
         ([
-          ["To read", linesOf(items, "toread", filters)],
-          ["Done", linesOf(items, "done", filters)],
-        ] as const).map(([label, lines]) =>
+          ["toread", "To read", linesOf(items, "toread", filters)],
+          ["done", "Done", linesOf(items, "done", filters)],
+        ] as const).filter(([id]) => !only || id === only).map(([id, label, lines]) =>
           lines.length ? (
-            <section key={label}>
-              <h2>{label}</h2>
-              <Rows lines={lines} row={row} onOpen={onOpen} place={place} />
+            <section key={id}>
+              <h2 className={only && "sr-only"}>{label}</h2>
+              <Rows lines={lines} row={row} onOpen={onOpen} place={place && `${place}:${id}`} />
             </section>
-          ) : null,
+          ) : only ? <p key={id} className="phone-empty">{id === "done" ? "Nothing finished yet." : "Nothing left to read. Add one with +."}</p> : null,
         )
       )}
     </div>
@@ -1275,6 +1275,7 @@ function LibraryApp() {
     ) : null;
 
   /** Sources as its filters leave it. */
+  const [part, setPart] = useState<"toread" | "done">("toread");
   const shownItems = useMemo(() => (items && filters.length ? items.filter((i) => passes(i, filters)) : items), [items, filters]);
   const skillOf = skills.find((s) => s.id === skill);
   const courseOf = course ? lessonsOf(items ?? [], course) : [];
@@ -1482,10 +1483,19 @@ function LibraryApp() {
                 row={row}
                 place="phone:sources"
                 filters={filters}
+                only={part}
                 tools={
                   <>
-                    <button className="phone-head-tool phone-list-link" onClick={() => go("archive")}>
-                      <Archive size={16} aria-hidden="true" />Archive
+                    {!!items?.length && (
+                      <div className="seg phone-parts" role="group" aria-label="Sources shown">
+                        {([["toread", "To read"], ["done", "Done"]] as const).map(([id, label]) => (
+                          <button key={id} className="seg-item" data-state={part === id ? "on" : "off"} aria-pressed={part === id} onClick={() => setPart(id)}>{label}</button>
+                        ))}
+                      </div>
+                    )}
+                    <span className="fold-fill" />
+                    <button className="phone-head-tool phone-list-link" aria-label="Archive" onClick={() => go("archive")}>
+                      <Archive size={20} aria-hidden="true" />
                     </button>
                     {!picking && !!items?.length && <MoreButton label="Filter by kind, skill or author" className="phone-head-tool" icon="Filter" actions={filterActions} />}
                     {select(shownItems)}

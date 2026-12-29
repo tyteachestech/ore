@@ -1,5 +1,5 @@
 import { SkillThenNow } from "./SkillThenNow";
-import { ArrowLeft, TryIcon, Archive, BookOpen, ListBullets, Pickaxe, Plus, Question as QuestionIcon, Target, X } from "./icons";
+import { ArrowLeft, TryIcon, Archive, BookOpen, ListBullets, Pickaxe, Plus, Question as QuestionIcon, X } from "./icons";
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
 import { HeadSearch } from "./HeadSearch";
@@ -253,10 +253,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
       )}
       <header className="skill-hero">
         <BadgePicker skill={skill} k={stats?.shown} onChanged={onSkillChanged} notify={notify} />
-        {/* The Mac lays the title and measures over the note's column; the iPhone keeps them children of the header. */}
-        <div className="skill-head-phone">
-        <div className="skill-title">
-          <div className="skill-name-row" ref={wordsFit}>
+        <div className="skill-name-row" ref={wordsFit}>
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
             {/* How much it matters (D173), Linear's priority bars; archived, the one thing to do is bring it back. */}
             {skill.archived ? (
@@ -267,14 +264,10 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             ) : (
               <MoreButton className="skill-importance" label={`Importance: ${levelOf(skill).label}`} hint={`Importance: ${levelOf(skill).label}`} icon={<ImportanceIcon skill={skill} />} actions={importance} align="start" />
             )}
-
-          </div>
-          <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         </div>
-        <div className="pocket-lines">
-          {stats && <StrengthLine s={stats} />}
-        </div>
-        </div>
+        {/* What the skill is for, across the page's whole width, then what he has shown. */}
+        <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
+        {stats && <StrengthLine s={stats} />}
       </header>
       <>
           <Strip
@@ -419,7 +412,7 @@ export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?:
       <Hint text={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
         <Popover.Trigger asChild>
           <button ref={badge} className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
-            <ProgressRing size={72} share={shownShare(k)} />
+            <ProgressRing size={48} share={shownShare(k)} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
           </button>
         </Popover.Trigger>
@@ -551,7 +544,6 @@ export function Goal({ skill, onChanged, notify }: { skill: Skill; onChanged: ()
       <Hint text={goal ? "Edit your goal" : "A goal you could show gives this skill a target"}>
         {/* A span, not a button: a button is always a box, and the goal's lines must wrap as text. */}
         <span ref={goalRef} role="button" tabIndex={0} className={`skill-goal${goal ? "" : " empty"}`} onClick={() => setDraft(goal)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setDraft(goal))}>
-          <Target size={15} weight="bold" aria-hidden="true" />
           <span>{goal || "What could you show you can do?"}</span>
         </span>
       </Hint>

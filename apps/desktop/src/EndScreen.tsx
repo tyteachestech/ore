@@ -272,7 +272,18 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           </ul>
         </section>
       )}
-      <div className="review-foot center">
+      {/* Done first, under the line everything here starts at; the rest beside it. */}
+      <div className="review-foot">
+        <Hint text={<>Done <kbd>↵</kbd></>}>
+          <button ref={done} className="pill-btn quiz-go" onClick={onDone}>
+            Done
+          </button>
+        </Hint>
+        {!missedOpen && t.due > 0 && (
+          <button className="quiz-ghost" onClick={onAgain}>
+            Keep going
+          </button>
+        )}
         {missedOpen ? (
           <Hint text={<>Back <kbd>Esc</kbd></>}>
             <button className="quiz-ghost" onClick={() => setMissedOpen(false)}>
@@ -286,16 +297,6 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
             </button>
           </Hint>
         )}
-        {!missedOpen && t.due > 0 && (
-          <button className="quiz-ghost" onClick={onAgain}>
-            Keep going
-          </button>
-        )}
-        <Hint text={<>Done <kbd>↵</kbd></>}>
-          <button ref={done} className="pill-btn quiz-go" onClick={onDone}>
-            Done
-          </button>
-        </Hint>
       </div>
     </div>
   );

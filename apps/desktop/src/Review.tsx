@@ -582,16 +582,11 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   );
   // Plain Return checks a typed Fact even after a rebind. On a blank line it reveals the answer.
   const answerBar = !PHONE && !quick;
-  const shortcut = (id: KeyId) => {
-    if (!answerBar) return null;
-    const key = id === "finish" && card?.kind === "card" && answer.trim() ? "↵" : label(keymap[id]);
-    return key ? <kbd aria-hidden="true">{key}</kbd> : null;
-  };
   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
   const hintButton = cued < hints && (
     <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
       <button className="quiz-ghost" onClick={() => setCued(cued + 1)}>
-        {cued ? "More" : "Hint"}{shortcut("hint")}
+        {cued ? "More" : "Hint"}
       </button>
     </Hint>
   );
@@ -968,26 +963,26 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         {card.kind === "prompt" && card.in_head_ok && (
           <Hint text="Answered in my head" keys="in-head" side="top">
             <button id="review-head" className="quiz-ghost" disabled={!!answer.trim()} onClick={answerInHead}>
-              In my head{shortcut("in-head")}
+              In my head
             </button>
           </Hint>
         )}
         {hintButton}
         <Hint text={tried ? "Show the answer" : "No idea"} keys="no-idea" side="top">
           <button className="quiz-ghost" onClick={() => void check(!tried, tried)}>
-            {tried ? "Show answer" : "No idea"}{shortcut("no-idea")}
+            {tried ? "Show answer" : "No idea"}
           </button>
         </Hint>
         {answerBar && (
           <Hint text="Later: at the end of this session" keys="later" side="top">
             <button className="quiz-ghost" onClick={later}>
-              Later{shortcut("later")}
+              Later
             </button>
           </Hint>
         )}
         <Hint text="Check your answer" keys="finish" side="top">
           <button id="review-check" className="pill-btn quiz-go" disabled={!answer.trim()} onClick={() => void check()}>
-            Check{shortcut("finish")}
+            Check
           </button>
         </Hint>
       </div>
@@ -1300,6 +1295,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   </figure>
                 )}
 
+                <div className="review-after">
                 {/* How it has gone so far (D149); one never reviewed has nothing to show. */}
                 {card.history && card.history.reviews.length > 0 && (
                   <div className="review-memory" data-color={skillOf(entry.skills[0] ?? "").color}>
@@ -1345,6 +1341,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     </Hint>
                   )}
                 </div>}
+                </div>
                 {quick && askPanel}
               </>
             )}

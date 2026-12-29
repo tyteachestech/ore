@@ -160,9 +160,9 @@ function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: 
       {!t.point && planOf(t) && <p className="checkin-when">“<Formulas text={passageText(t.exact, true)} />”</p>}
       {busy && <Working label="Saving…" />}
       {used ? <Did t={t} skip="Start review" onward="Start review" onSave={addWords} onClose={pass} /> : <div className="try-did-actions">
-        <button className="settings-btn" disabled={busy} onClick={() => void save()}>{habit ? "Yes" : "Yes, I used it"}</button>
+        <button className="pill-btn" disabled={busy} onClick={() => void save()}>{habit ? "Yes" : "Yes, I used it"}</button>
         <Hint text={<>{habit ? "Still practising" : "Not yet"} <kbd>Esc</kbd></>}><button className="settings-btn" onClick={habit ? pass : notYet}>{habit ? "Still practising" : "Not yet"}</button></Hint>
-        <button className="settings-btn" disabled={busy} onClick={() => void disable()}>Don’t ask me these</button>
+        <button className="quiz-ghost" disabled={busy} onClick={() => void disable()}>Don’t ask me these</button>
       </div>}
     </div>
   );

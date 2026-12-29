@@ -282,40 +282,39 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         />
       )}
       <header className="desk-bar" data-tauri-drag-region>
-        <BadgePicker skill={skill} k={stats?.shown} onChanged={onSkillChanged} notify={notify} />
-        <div className="desk-head" data-tauri-drag-region>
-          <div className="desk-head-row" data-tauri-drag-region>
-            <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
-            {skill.archived ? (
-              <button className="skill-unarchive" onClick={onBringBack}><Archive size={16} aria-hidden="true" />Bring back</button>
-            ) : (
-              <MoreButton className="skill-importance" label={`Importance: ${levelOf(skill).label}`} hint={`Importance: ${levelOf(skill).label}`} icon={<ImportanceIcon skill={skill} />} actions={importance} align="start" />
-            )}
-            <Tabs.Root value={view} onValueChange={(v) => show(v as View)} className="desk-tabs">
-              <Tabs.List className="side-tabs" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
-                {VIEWS.map(([id, name, Mark]) => <Tabs.Trigger key={id} value={id}><Mark size={15} aria-hidden="true" />{name}</Tabs.Trigger>)}
-              </Tabs.List>
-            </Tabs.Root>
-            <span className="fold-fill" />
-            {onNote && parts.length > 1 && <Contents parts={parts.map((p) => ({ depth: p.depth, text: plain(p.heading) }))} part={part} onPick={toPart} />}
-            <Hint text={`Add a source to ${skill.name}`} keys="add">
-              <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={15} weight="bold" aria-hidden="true" /></button>
-            </Hint>
-            {!skill.archived && loaded && !inFocus && (!canRecall(skill, parts, drawings, recall.onTen) ? (
-              <button className="pill-btn small desk-recall" aria-label="Write what you know" onClick={() => recall.whole("warm")}>Write<span>what you know</span></button>
-            ) : (
-              <RecallMenu
-                skill={skill} parts={parts} drawings={drawings} recalls={recalls} onPart={recall.start}
-                onDrawing={(name) => (show("note"), requestAnimationFrame(() => drawFrom(name)))}
-                onWhole={skill.goal ? () => recall.whole("goal") : undefined}
-                onTen={recall.onTen}
-              />
-            ))}
-          </div>
-          <div className="desk-goal" data-tauri-drag-region>
-            <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
-            {stats && <StrengthLine s={stats} />}
-          </div>
+        <div className="desk-head-row" data-tauri-drag-region>
+          <BadgePicker skill={skill} k={stats?.shown} onChanged={onSkillChanged} notify={notify} />
+          <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
+          {skill.archived ? (
+            <button className="skill-unarchive" onClick={onBringBack}><Archive size={16} aria-hidden="true" />Bring back</button>
+          ) : (
+            <MoreButton className="skill-importance" label={`Importance: ${levelOf(skill).label}`} hint={`Importance: ${levelOf(skill).label}`} icon={<ImportanceIcon skill={skill} />} actions={importance} align="start" />
+          )}
+          <span className="fold-fill" />
+          {onNote && parts.length > 1 && <Contents parts={parts.map((p) => ({ depth: p.depth, text: plain(p.heading) }))} part={part} onPick={toPart} />}
+          <Hint text={`Add a source to ${skill.name}`} keys="add">
+            <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={15} weight="bold" aria-hidden="true" /></button>
+          </Hint>
+          {!skill.archived && loaded && !inFocus && (!canRecall(skill, parts, drawings, recall.onTen) ? (
+            <button className="pill-btn small desk-recall" aria-label="Write what you know" onClick={() => recall.whole("warm")}>Write<span>what you know</span></button>
+          ) : (
+            <RecallMenu
+              skill={skill} parts={parts} drawings={drawings} recalls={recalls} onPart={recall.start}
+              onDrawing={(name) => (show("note"), requestAnimationFrame(() => drawFrom(name)))}
+              onWhole={skill.goal ? () => recall.whole("goal") : undefined}
+              onTen={recall.onTen}
+            />
+          ))}
+        </div>
+        {/* What the skill is for, the first line under its name and on the page's own left edge. */}
+        <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
+        <div className="desk-nav" data-tauri-drag-region>
+          <Tabs.Root value={view} onValueChange={(v) => show(v as View)} className="desk-tabs">
+            <Tabs.List className="side-tabs" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
+              {VIEWS.map(([id, name, Mark]) => <Tabs.Trigger key={id} value={id}><Mark size={15} aria-hidden="true" />{name}</Tabs.Trigger>)}
+            </Tabs.List>
+          </Tabs.Root>
+          {stats && <StrengthLine s={stats} />}
         </div>
       </header>
       <div className="desk-body">

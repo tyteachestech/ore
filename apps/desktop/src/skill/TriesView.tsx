@@ -12,7 +12,7 @@ import { opt, ore, PHONE, type CardFull, type Skill, type Try } from "../ore";
 import { hasRehearsal, Rehearsal } from "../Rehearsal";
 import { passageText } from "../text";
 import { day } from "./drawn";
-import { TryMark } from "./Marks";
+import { NewRow, TryMark } from "./Marks";
 import { moveRow } from "./rows";
 import { SourceLine, useSources } from "./sources";
 
@@ -46,8 +46,8 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
   return (
     <div className="desk-split" data-one={one}>
       {one !== true && <nav className="desk-list" aria-label="Tries" ref={list} tabIndex={-1}>
-        <div className="desk-list-head forge-head"><h2>Tries</h2>
-          <Hint text="Add something to try"><button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>
+        <div className="desk-list-head forge-head">{PHONE ? <h2>Tries</h2> : <NewRow label="Add something to try" onClick={() => setAdding(true)} />}
+          {PHONE && <Hint text="Add something to try"><button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>}
         </div>
         <TechniqueStatus tries={tries} />
         {adding && <AddTry skill={skill.id} onAdd={(plan, when) => tries.add(plan, when)} onClose={() => setAdding(false)} />}

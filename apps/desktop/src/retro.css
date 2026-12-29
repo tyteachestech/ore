@@ -116,15 +116,14 @@
 .home-read .title { font-size: 15px; letter-spacing: -0.01em; }
 :root:not(.phone) .main .list > div { padding: 0; }
 :root:not(.phone) .home { padding-top: 44px; }
-:root:not(.phone) :is(.home > section, .home-cols) { max-width: 640px; }
-:root:not(.phone) .home-cols { margin-top: 44px; }
+:root:not(.phone) :is(.home > section, .home-cols) { max-width: 720px; }
+:root:not(.phone) .home-cols { margin-top: 48px; }
 :root:not(.phone) .home-skill-col { margin-top: 12px; }
 .home-skills { display: flex; flex-direction: column; gap: 0; }
 .home-skill { flex-direction: row; align-items: center; height: var(--row); margin: 0 -8px; padding: 0 8px; }
 /* A row as a source row is: 8px corners, and keyboard focus the same 2px ring inside its edge (round 8, pick 6). */
 .home-skill { border-radius: var(--radius); }
 .home-skill:has(.home-open:focus-visible) { box-shadow: inset 0 0 0 2px var(--focus); }
-.home-skill-top { flex: 1; }
 
 /* Labels: section and card titles, sidebar groups, metadata. */
 .card-title h2, .home-h, .home-cont .home-h { font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -160,8 +159,16 @@
 .source-bar { container: sources / inline-size; flex-wrap: wrap; row-gap: 8px; }
 .source-bar .head-tab-name { grid-template-columns: 1fr; }
 .source-bar .head-tab-name > * { padding-left: 6px; opacity: 1; }
-.source-bar .head-tab:not(.on) .head-tab-name > * { font-weight: 500; color: var(--muted); }
-.source-bar .head-tab.on .head-tab-name > * { color: var(--text); font-weight: 600; }
+/* The same tabs as a skill page's: one track, the open one raised on it. */
+.source-bar .head-tabs { align-items: center; gap: 0; height: 36px; padding: 4px; border-radius: 8px; background: var(--bg-hover); }
+.source-bar .head-tab, .source-bar .head-tab.on { height: 28px; padding: 0; }
+.source-bar .head-tab .head-tab-btn, .source-bar .head-tab.on .head-tab-btn { padding: 0 12px; border-radius: 6px; }
+.source-bar .head-tab.on .head-tab-btn { background: var(--seg-on); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.source-bar .head-tab .card-icon { color: currentColor; }
+.source-bar .head-tab-name > * { line-height: 28px; }
+.source-bar .head-tab:not(.on) .head-tab-name > * { font-weight: 500; color: var(--faint); }
+.source-bar .head-tab.on :is(.head-tab-btn, .head-tab-name > *) { color: var(--text); }
+.source-bar .head-tab.on .head-tab-name > * { font-weight: 500; }
 /* The search gives way before the tabs and Row details do: they keep one line down to 630px, with an Archived tab too. */
 .source-bar .filter { flex: 1 1 200px; min-width: 0; max-width: min(320px, 40%); }
 .source-bar .filter.filtered { max-width: min(480px, 55%); }
@@ -325,13 +332,11 @@
 }
 
 /* The skill's icon stands inside its level ring (D370, Tyler's pick 4B of three, 2026-11-28): a
-   tinted rounded tile behind an icon holds nothing, the ring says how far the level is. Home's rows keep their
-   ring at the right, so the icon there stands bare. */
-.skill-badge, .skill-badge.tinted { background: none; width: 72px; height: 72px; border-radius: 50%; position: relative; }
+   tinted rounded tile behind an icon holds nothing, the ring says how much he has shown. Home's rows wear the same. */
+.skill-badge, .skill-badge.tinted { background: none; width: 48px; height: 48px; border-radius: 50%; position: relative; }
 .skill-hero .skill-badge { margin-top: 0; }
 .skill-badge > .progress-ring { position: absolute; inset: 0; --ring: var(--skill, var(--text)); }
-.skill-badge .initial { font-size: 28px; }
-.home-skill .mark.tile { background: none; }
+.skill-badge .initial { font-size: 20px; }
 
 /* No stripe down a quote's left edge (D371, Tyler's pick 3E, 2026-11-28): a passage from a source
    is marked by its type alone, the book face it was read in, set at the edge of the words it belongs to. His own
@@ -384,7 +389,7 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
    better at. The sidebar's rows, Home's reading and skill rows, and the air inside a raised group. */
 :root:not(.phone) .side-main { height: 32px; }
 :root:not(.phone) .home-read { min-height: 76px; }
-:root:not(.phone) .home-skill { height: 44px; }
+:root:not(.phone) .home-skill { height: auto; min-height: 56px; }
 /* The gap is room at the top of every group's own box, the first too: a margin below a group that may not break stops
    WebKit balancing the two columns (every collection stood in the left one), and one above it is sometimes kept at the
    top of a column, which then starts lower than the other. */

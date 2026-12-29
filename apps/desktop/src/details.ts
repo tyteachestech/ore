@@ -2,10 +2,9 @@ import { load, save } from "./util";
 
 /** What a source row can show besides its title and skills (D77, D108): picked per list from the
  *  row's right-click "Show" menu or the view menu, as columns on the right. Author is on until he turns
- *  it off (D114); Type is off, since the row's picture already says what kind it is. */
-export type Detail = "type" | "author" | "site" | "added";
+ *  it off (D114). What kind it is always stands on the row's second line. */
+export type Detail = "author" | "site" | "added";
 export const DETAILS: { id: Detail; label: string }[] = [
-  { id: "type", label: "Type" },
   { id: "author", label: "Author" },
   { id: "site", label: "Site" },
   { id: "added", label: "Date added" },

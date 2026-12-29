@@ -9,7 +9,7 @@ import { ArrowRight, Check, Plus } from "../icons";
 import { is, keepKeysIn, label, useKeymap } from "../keys";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ranked } from "../match";
-import { ore, opt, type AddedSource, type Question, type Research, type Skill } from "../ore";
+import { ore, opt, PHONE, type AddedSource, type Question, type Research, type Skill } from "../ore";
 import { addedAgain, importHistory } from "../import-actions";
 import { announce, AskQuestion, Piece, questionText, typedQuestion, useAnswer, type useQuestions } from "../Questions";
 import { spokenPassage } from "../math-md";
@@ -18,7 +18,7 @@ import { errorText, settleFocus, type Notify } from "../util";
 import { useLate, Working } from "../Working";
 import { DIG, type NotePart } from "../../../../packages/core/src/note-parts";
 import { day } from "./drawn";
-import { QuestionMark } from "./Marks";
+import { NewRow, QuestionMark } from "./Marks";
 import { moveRow, toFirstRow } from "./rows";
 import { partFor, plain } from "./Margin";
 import { Picture, useSources } from "./sources";
@@ -73,9 +73,10 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
   return (
     <div className="desk-split" data-one={one}>
       {one !== true && <nav className="desk-list" aria-label="Questions" data-tone="question">
-        {asked === undefined && <div className="desk-list-head"><h2>Questions</h2>
+        {asked === undefined && <div className="desk-list-head">{PHONE && <h2>Questions</h2>}
+          {!PHONE && <NewRow label="Ask a question" onClick={() => onAsking(true)} />}
           {(all.length > 6 || searching) && <HeadSearch label="Search questions" value={query} onChange={setQuery} open={searching} setOpen={setSearching} onKeys={toFirstRow} />}
-          <Hint text="Ask a question"><button className="icon-btn" aria-label="Ask a question" onClick={() => onAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>
+          {PHONE && <Hint text="Ask a question"><button className="icon-btn" aria-label="Ask a question" onClick={() => onAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>}
         </div>}
         {asking && <AskQuestion skills={[c.skill.id]} notify={c.notify} onDone={(added) => (onAsking(false), added && (c.qs.reload(), c.onAdded()))} />}
         {c.qs.failed && <div className="empty-state err" role="alert"><p>{c.qs.failed}</p><button className="pill-btn" onClick={c.qs.retry}>Try again</button></div>}

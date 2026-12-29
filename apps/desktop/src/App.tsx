@@ -2044,9 +2044,9 @@ export function App() {
             </span>
           );
         })()}
-        {/* Two lines (D114): the title at full width, then the other skills it is under as icons (the
-            page's own is left out), or, matched in its text, highlights or note, the line that says why.
-            A lesson's skills are its course's, so it shows none. Renaming swaps the title alone, so the row keeps
+        {/* Two lines (D114): the title, then who made it and what kind it is, or, matched in its text,
+            highlights or note, the line that says why. Its skills (the page's own left out) have a column of
+            their own, so they line up down the list; a lesson's are its course's, so it shows none. Renaming swaps the title alone, so the row keeps
             its height and the list stays still. */}
         <span className="row-main">
           <span className="row-line">
@@ -2060,24 +2060,7 @@ export function App() {
             <span className="snip">Unavailable</span>
           ) : snip ? (
             <span className="snip">{snippet(snip, q)}</span>
-          ) : !lesson && (() => {
-            const by = authorOf(r);
-            const picker = (
-              <SkillPicker inRow skills={skills} value={r.skills} title={r.title} onChange={(next, before, k) => void live.current.refile(r, next, before, k)} onCreate={(name) => live.current.createSkill(name)}>
-                {others.length > 0 && skillsOf(others)}
-              </SkillPicker>
-            );
-            // No author and no skill to show: the hover + joins the kind line, so no empty line sits
-            // between the title and it (F384).
-            const bare = !by && !others.length;
-            return (
-              <>
-                {!bare && <span className="row-line">{by}{picker}</span>}
-                {/* A skill page's rows are Reader's (D130): a third line says what kind it is (its length joins once import records one). */}
-                <span className={`kind-line${bare ? " row-line" : ""}`}>{kindLabel(kindOf(r))}{bare && picker}</span>
-              </>
-            );
-          })()}
+          ) : !lesson && <span className="row-line row-meta">{authorOf(r)}<span className="kind-line">{kindLabel(kindOf(r))}</span></span>}
         </span>
         {!PHONE && onSkillPage && mayAnswer.has(r.id) && (
           <span className="row-q said" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
@@ -2091,7 +2074,13 @@ export function App() {
             </span>
           </Hint>
         )}
-        {details.includes("type") && <span className="col kind">{kindLabel(kindOf(r))}</span>}
+        {!lesson && !snip && !r.unavailable && (
+          <span className="row-skills">
+            <SkillPicker inRow skills={skills} value={r.skills} title={r.title} onChange={(next, before, k) => void live.current.refile(r, next, before, k)} onCreate={(name) => live.current.createSkill(name)}>
+              {others.length > 0 && skillsOf(others)}
+            </SkillPicker>
+          </span>
+        )}
         {detailCols(r, [r.captured_at])}
         <MoreButton label={pickN > 1 ? `Actions for ${count(pickN, "source")}` : `Actions for ${r.title}`} actions={acts} hoverOnly inRow />
       </DragRow>
@@ -2145,14 +2134,16 @@ export function App() {
           </span>
           <span className="row-line">
             {authorOf({ author: courseAuthor(c.lessons), url: c.url ?? c.lessons[0]?.url })}
-            <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
-              {others.length > 0 && skillsOf(others)}
-            </SkillPicker>
+            <span className="kind-line">Course</span>
             {/* Closed, it says which lesson a click opens; open, the lessons below say it. */}
             {!c.open && c.next && started && <span className="course-next">{c.next.course!.part} · {c.next.title}</span>}
           </span>
         </span>
-        {details.includes("type") && <span className="col kind">course</span>}
+        <span className="row-skills">
+          <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
+            {others.length > 0 && skillsOf(others)}
+          </SkillPicker>
+        </span>
         {detailCols({ url: c.url ?? c.lessons[0]?.url }, c.lessons.map((l) => l.captured_at))}
         <MoreButton label={`Actions for ${c.title}`} actions={courseActions(c)} hoverOnly inRow />
       </DragRow>

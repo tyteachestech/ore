@@ -1,11 +1,10 @@
-import { GearSix } from "./icons";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
 import { ShownRing } from "./Shown";
 import { Mole } from "./Mole";
 import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
-import { hasIcon, SkillIcon } from "./IconPicker";
+import { SkillIcon } from "./IconPicker";
 import { lastRead, lessonsOf, nextLesson, opt, ore, PHONE, rereadLocal, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
@@ -481,11 +480,20 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
             <div className="home-goal-text">
               <div className="home-progress" style={{ "--digits": elapsed.length } as CSSProperties}>
                 <Ring value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} size={44} label={null} />
+                <div className="home-now">
                 <h1 aria-label={`${elapsed === "<1" ? "Less than 1" : elapsed} of ${today.goal_minutes} minutes today`}>
                   <span aria-hidden="true">
                     <Roll id="goal" value={elapsed} /> <span className="goal-of">of {today.goal_minutes} min</span>
                   </span>
                 </h1>
+                {onSettings && (
+                  <Hint text={today.plan ? "Change your plan" : "Pick when you review each day"}>
+                    <button className={`home-plan${today.plan ? "" : " empty"}`} onClick={onSettings}>
+                      {today.plan ? `After ${today.plan}, I review.` : "Plan when you review"}
+                    </button>
+                  </Hint>
+                )}
+                </div>
               </div>
               {/* The due count stays in the hint (D65.4). No dead button when there's nothing due. */}
               {canStart && (
@@ -511,24 +519,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
                   <Mole bare size={22} /> Two minutes is plenty today.
                 </p>
               )}
-            </div>
-            <div className="home-routine">
-              {onSettings && (
-                <Hint text={today.plan ? "Change your plan" : "Pick when you review each day"}>
-                  <button className={`home-plan${today.plan ? "" : " empty"}`} onClick={onSettings}>
-                    {today.plan ? `After ${today.plan}, I review.` : "Plan when you review"}
-                  </button>
-                </Hint>
-              )}
               <Week week={today.week} goal={today.goal_ms} />
-              {/* It opens Review settings, not where ⌘, opens, so it shows no shortcut. */}
-              {onSettings && (
-                <Hint text="Review settings">
-                  <button className="home-gear" aria-label="Review settings" onClick={onSettings}>
-                    <GearSix size={16} aria-hidden="true" />
-                  </button>
-                </Hint>
-              )}
             </div>
             <Unreadable list={today.unreadable} />
           </div>
@@ -616,19 +607,19 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
                     <button className="title home-open" onClick={(e) => clickRow(e, i)}><span>{i.title}</span></button>
                   )}
                   {/* Under the title, what he picks a source by (Readwise Reader's row): how long is left of it,
-                      where it is from and who made it, then its skills. What doesn't fit drops whole, from the end. */}
+                      where it is from and who made it. What doesn't fit drops whole, from the end. */}
                   <span className="home-meta">
                     {!PHONE && fresh && <span className="home-new">New</span>}
                     {left && <span className="home-left">{left}</span>}
                     {i.course ? <span className="course-of">{i.course.title}</span> : siteOf(i.url) && <span className="home-site">{siteOf(i.url)}</span>}
                     {i.author?.trim() && <span className="home-by">{i.author.trim()}</span>}
-                    {onRefile && onCreateSkill && (
-                      <SkillPicker skills={skills} value={i.skills} title={i.title} onChange={(next, before, k) => onRefile(i, next, before, k)} onCreate={onCreateSkill}>
-                        {i.skills.length > 0 && <SkillChips ids={i.skills} skills={skills} />}
-                      </SkillPicker>
+                  </span>
+                  </span>
+                  {!PHONE && onRefile && onCreateSkill && (
+                    <span className="row-skills"><SkillPicker skills={skills} value={i.skills} title={i.title} onChange={(next, before, k) => onRefile(i, next, before, k)} onCreate={onCreateSkill}>
+                      {i.skills.length > 0 && <SkillChips ids={i.skills} skills={skills} />}
+                    </SkillPicker></span>
                     )}
-                  </span>
-                  </span>
                   {/* The ⋯ shows on hover, as on every other row (Linear). */}
                   {sourceMenu && <MoreButton label="Source actions" actions={() => actionsFor(i)} hoverOnly />}
                 </HomeRow>
@@ -685,14 +676,17 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   const due = k?.due ?? 0;
   const tile = (
     <div {...trigger} className="home-skill" data-id={s.id} data-color={s.color} onClick={(e) => !(e.target as Element).closest("button, a, input") && onOpen()}>
-      <span className="home-skill-top">
-        <span className={`mark${hasIcon(s.icon) && s.color ? " tile" : ""}`} data-color={s.color} aria-hidden="true">
+      <ShownRing value={k?.shown} onPointerEnter={() => setOnRing(true)} onPointerLeave={() => setOnRing(false)} onFocus={() => setOnRing(true)} onBlur={() => setOnRing(false)}>
+        <span className="mark" data-color={s.color} aria-hidden="true">
           <SkillIcon icon={s.icon} color={s.color} dot />
         </span>
+      </ShownRing>
+      <span className="home-skill-text">
         <button className="home-skill-name home-open" onClick={onOpen}><span>{s.name}</span></button>
-        {more}
+        {/* What the skill is for: the one thing the sidebar's list of them can't say. */}
+        {s.goal && <span className="home-skill-goal">{s.goal}</span>}
       </span>
-      {k && <ShownRing value={k.shown} onPointerEnter={() => setOnRing(true)} onPointerLeave={() => setOnRing(false)} onFocus={() => setOnRing(true)} onBlur={() => setOnRing(false)} />}
+      {more}
     </div>
   );
   if (!due || PHONE) return tile;

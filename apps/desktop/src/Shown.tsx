@@ -27,11 +27,11 @@ export function ShownCounts({ value: s }: { value: Shown }) {
     : <Hint key={label} text={hint}><span tabIndex={0}>{label} {n}</span></Hint>)}</span>;
 }
 
-/** Home's row: the skill's ring, and what fills it in words on hover. Nothing before he has shown something. */
-export function ShownRing({ value: s, ...on }: { value: Shown } & ComponentProps<"span">) {
-  const words = rowsOf(s).map(([label, n]) => `${label} ${n}`).join(" · ");
-  if (!words) return null;
-  return <Hint text={words}><span className="home-shown" role="img" aria-label={words} tabIndex={0} {...on}><ProgressRing size={22} share={shownShare(s)} /></span></Hint>;
+/** Home's row: the skill's icon inside its ring, as on its page, and what fills the ring in words on hover. The icon alone before he has shown something. */
+export function ShownRing({ value: s, children, ...on }: { value?: Shown } & ComponentProps<"span">) {
+  const words = s ? rowsOf(s).map(([label, n]) => `${label} ${n}`).join(" · ") : "";
+  if (!words) return <span className="home-mark">{children}</span>;
+  return <Hint text={words}><span className="home-mark home-shown" role="img" aria-label={words} tabIndex={0} {...on}><ProgressRing size={34} share={shownShare(s)} />{children}</span></Hint>;
 }
 
 /** Cumulative proof, with the same ink, fill and review dots as MemoryLine. */
