@@ -183,9 +183,9 @@ test("opening Review gets Today and the ordered exercises from one check of the 
     const { data: result } = await studyCommands.due.run([], { review: true, start: true, json: true, skill: ["learning"], "with-today": true });
   `);
   // The ring needs the current level. A forecast for every exercise belongs to Home and the end screen.
-  const { active_ms, goal_ms, goal_minutes, counts, met, new_per_day, new_waiting, exercises, due } = expected;
+  const { active_ms, goal_ms, goal_minutes, counts, met, new_per_day, new_waiting, exercises, due, returning } = expected;
   expect(probe.result.today).toEqual({
-    active_ms, goal_ms, goal_minutes, counts, met, new_per_day, new_waiting, exercises, due,
+    active_ms, goal_ms, goal_minutes, counts, met, new_per_day, new_waiting, exercises, due, returning,
     skills: expected.skills.map(({ skill, solid, peak, level }) => ({ skill, solid, peak, level })),
   });
   expect(probe.result.queue.map((e: { id: string }) => e.id)).toEqual([card.meta.id]);

@@ -3,9 +3,10 @@ import { PICK_CHANGED, PLAN_CHANGED, triedText } from "../../../packages/core/sr
 import { Grow } from "./Grow";
 import { Stale } from "./history";
 import { Hint } from "./Hint";
-import { SkillIcon } from "./IconPicker";
 import { keepKeysIn } from "./keys";
 import { facets } from "./Gem";
+import { firstUse } from "./try-progress";
+import { showTryMoment, clearTryMoment } from "./TryMoment";
 import { change, valueChange, type Change } from "./change";
 import { ore, opt, removeEntry, rereadLocal, PHONE, type SavedTry, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
@@ -30,7 +31,7 @@ export const TryLine = ({ t }: { t: Try }) => <>{planOf(t) || <Formulas text={pa
 export const tryLabel = (t: Try): string => planOf(t) || spokenPassage(t.exact);
 /** Times he has used it: the rounds he closed, and the last one once it is his. */
 export const usesOf = (t: Try): number => (t.uses?.length ?? 0) + (t.status === "done" ? 1 : 0);
-/** Uses before "It's mine" is offered on its own pages: this one would be the third. */
+/** Uses before "Part of how I work" is offered on its own pages: this one would be the third. */
 const MINE_FROM = 2;
 
 /** Where a struck stone's sparks land, from its centre. */
@@ -69,8 +70,29 @@ export function Stone({ uses = 0, waiting = false, size = 14 }: { uses?: number;
   );
 }
 
-/** A try that is his: a tool. */
-export const Pick = ({ fresh = false }: { fresh?: boolean }) => <SkillIcon icon="mc:pickax" className={`tool${fresh ? " forged" : ""}`} />;
+const ARMS = [
+  { all: "M11.9 6.4 6 8.6 1 16 7 12.9 11.9 12.2Z", lit: "M11.9 6.4 6 8.6 1 16 6.6 11 11.9 9.4Z" },
+  { all: "M12.1 6.4 18 8.6 23 16 17 12.9 12.1 12.2Z", lit: "M12.1 6.4 18 8.6 23 16 17.4 11 12.1 9.4Z" },
+] as const;
+const HAFT = "M10.6 8.6H13.4L13.7 27H10.3Z";
+function PickArt({ n, mine, fresh }: { n: number; mine?: boolean; fresh?: boolean }) {
+  return (
+    <g transform="rotate(45 12 12) translate(0 -4)" strokeLinejoin="round">
+      <path className="pick-rest" d={HAFT} />
+      {ARMS.map((a, i) => <path key={i} className="pick-rest" d={a.all} />)}
+      {mine && <g className={fresh ? "laid haft-laid" : undefined}><path className="paper-under" d={HAFT} /><path className="haft" d={HAFT} /><path className="haft-lit" d="M10.6 8.6H12L11.9 27H10.3Z" /></g>}
+      {ARMS.map((a, i) => (mine || n > i) && (
+        <g key={i} className={fresh && !mine && n === i + 1 ? "laid" : undefined} data-arm={i}>
+          <path className="paper-under" d={a.all} /><path className="iron-front" d={a.all} /><path className="iron-top" d={a.lit} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+export const Pick = ({ fresh = false }: { fresh?: boolean }) => (
+  <svg className="tool paper-pick" viewBox="0.5 0.5 23 23" aria-hidden="true"><PickArt n={2} mine fresh={fresh} /></svg>
+);
 
 /** Tries the mole is writing a line for, so their page shows him thinking. */
 const thinking = new Set<string>();
@@ -106,16 +128,22 @@ const owed = new Set<string>();
 
 /** Writes a use of a try: how it went, and whether it is his now or stays in the works, with `next` as its plan from
  *  here on (left out: the same plan). With its way back. */
-export const writeUse = (t: Pick<Try, "id" | "note">, text: string, mine: boolean, next?: string) => ({
-  msg: `${mine ? "Yours now" : "Used"}${text ? " · reflection saved" : ""}`,
+export const writeUse = (t: Try, text: string, mine: boolean, next?: string, { finishExisting = false, quiet = false }: { finishExisting?: boolean; /** Its moment has been shown. */ quiet?: boolean } = {}) => ({
+  msg: `${mine ? "Part of how you work now" : "Used"}${text ? " · reflection saved" : ""}`,
   run: async () => {
-    await ore("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"])).catch(e => {
+    const saved = await (finishExisting ? ore<Try>("tried", t.id, "--undo") : ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"]))).catch(e => {
       const message = errorText(e);
       throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
     });
+    if (!quiet && (firstUse(saved) || mine)) showTryMoment({ ...t, color: saved.color }, firstUse(saved) ? "first" : "habit");
     for (const heard of useStands) heard(keyOf(t.id, text, next), true);
   },
   undo: async () => {
+    clearTryMoment(t.id);
+    if (finishExisting) {
+      await ore("tried", t.id, ...(t.note ? [opt("next", t.note)] : ["--again"]), opt("text", t.uses?.at(-1)?.reflection ?? ""));
+      return;
+    }
     await ore("tried", t.id, "--undo");
     if (!mine) await ore("tried", t.id, "--undo");
     for (const heard of useStands) heard(keyOf(t.id, text, next), false);
@@ -308,10 +336,10 @@ export const MoleLine = ({ text, thinks, spoke }: { text?: string; thinks: boole
   ) : null;
 
 /** The debrief after a use, where Ore asked "Did you try it?" (Review's check-in, Ten minutes): what happened, then what
- *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "It's mine"
+ *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "Part of how I work"
  *  makes it a tool. On the Mac the mole's line on it comes back here, and he can go on without waiting for it. Esc
  *  closes and keeps both drafts. */
-export function Did({ t, onSave, onClose, skip, onward, onEscape }: { t: Try; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
+export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip }: { t: Try; onSkip?: () => void; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
   const [v, setV] = useState(() => drafts.get(t.id) ?? "");
   const [next, setNext] = useState(() => nexts.get(t.id) ?? "");
   /** Saved: the plan from here on, over what the mole says back. */
@@ -396,10 +424,10 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape }: { t: Try; on
           <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(false)}>Save</button>
         </Hint>
         <Hint text="You can do this now: it becomes a tool beside your goal">
-          <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(true)}>It’s mine</button>
+          <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(true)}>Part of how I work</button>
         </Hint>
         <Hint text={onEscape ? skip : <>{skip} <kbd>Esc</kbd></>}>
-          <button className="settings-btn" onClick={onClose}>{skip}</button>
+          <button className="settings-btn" onClick={onSkip ?? onClose}>{skip}</button>
         </Hint>
       </div>
     </div>

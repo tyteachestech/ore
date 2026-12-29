@@ -16,7 +16,7 @@ import { TryMark } from "./Marks";
 import { moveRow } from "./rows";
 import { SourceLine, useSources } from "./sources";
 
-const STEPS = ["Idea", "Planned", "Used", "Used again", "Yours"] as const;
+const STEPS = ["Idea", "Planned", "Used", "Used again", "Part of how I work"] as const;
 /** How far it has come, as one of the steps. */
 const stepOf = (t: Try): number => (t.status === "done" ? 4 : usesOf(t) >= 2 ? 3 : usesOf(t) === 1 ? 2 : t.when ? 1 : 0);
 /** `bare`'s way back: the line with its word again, as it is saved. */
@@ -36,7 +36,7 @@ export function TriesView({ one, skill, tries, sub, onSub, onPassage, onNotYet, 
     ["Trying now", all.filter((x) => x.active)],
     ["Planned", all.filter((x) => x.status === "open" && !x.active && stepOf(x) > 0)],
     ["Ideas", all.filter((x) => x.status === "open" && !x.active && stepOf(x) === 0)],
-    ["Yours", all.filter((x) => x.status === "done")],
+    ["Part of how I work", all.filter((x) => x.status === "done")],
   ];
   const rowActions = (x: Try): MenuAction[] => [
     ...(x.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(x) }] : x.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(x) }]),
@@ -171,7 +171,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
             {!PHONE && <button className="btn ghost try-rehearse" onClick={() => setRehearsing(true)}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>}
             <span className="fold-fill" />
             {!said.trim() && <button className="settings-btn" onClick={onNotYet}>Not yet</button>}
-            {usesOf(t) >= 2 && <Hint text="You do this now without planning it" side="top"><button className="settings-btn" disabled={busy} onClick={() => void save(true)}>It’s mine</button></Hint>}
+            {usesOf(t) >= 2 && <Hint text="You do this now without planning it" side="top"><button className="settings-btn" disabled={busy} onClick={() => void save(true)}>Part of how I work</button></Hint>}
             <button className="pill-btn small" disabled={busy || !said.trim()} onClick={() => void save(false)}>Save <kbd>↵</kbd></button>
           </div>
         </section>

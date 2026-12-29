@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Cutting, Gem } from "../src/Gem";
 import { ProgressBar, ProgressRing, minutes, minutesText, ThumbLine } from "../src/Ring";
 
 test("goal minutes stay below the target until enough time has elapsed (F877)", () => {
@@ -46,38 +45,6 @@ test("how far he has read is one line on the picture, as wide as his share, and 
   // Never wider than the picture, never negative.
   expect(line(1.4)).toContain("--at:1");
   expect(line(-1)).toContain("--at:0");
-});
-
-test("a gem's shape says its state: a pebble, half cut, a cut gem of eight faces, an outline once missed (D467)", () => {
-  const draw = (kind: Parameters<typeof Gem>[0]["kind"], more = {}) => renderToStaticMarkup(<Gem kind={kind} {...more} />);
-  const outline = (kind: Parameters<typeof Gem>[0]["kind"]) => [...draw(kind).matchAll(/ d="(M[^"]+Z)"/g)].map((m) => m[1]).join();
-  const solid = ["rough", "ready", "cut"] as const;
-  for (const kind of solid) expect(draw(kind).match(/<path/g)?.length).toBe(8);
-  expect(new Set(solid.map(outline)).size).toBe(3);
-  // Missed or not begun: the gem's outline alone, his in its colour, the other in grey.
-  for (const kind of ["dull", "empty"] as const) expect(draw(kind).match(/<path/g)?.length).toBe(1);
-  expect(draw("dull")).toContain("--gem:var(--skill");
-  expect(draw("empty")).toContain("--gem:var(--faint)");
-  // Won back: a gold rim for good, kept if it is missed again. Polished: a sparkle.
-  expect(draw("cut", { seam: true })).toContain("gem-seam");
-  expect(draw("dull", { seam: true })).toContain("gem-seam");
-  expect(draw("rough", { seam: true })).not.toContain("gem-seam");
-  expect(draw("cut", { polished: true })).toContain("gem-sparkle");
-  expect(draw("cut")).not.toMatch(/gem-seam|gem-sparkle/);
-});
-
-test("a stone at a session's end waits as a pebble, is cut in one move, and is cut at once when nothing may move (D239)", () => {
-  const faces = (html: string) => [...html.matchAll(/ d="(M[^"]+Z)"/g)].map((m) => m[1]).join();
-  const waiting = renderToStaticMarkup(<Cutting go={false} />);
-  expect(waiting).toContain("data-cutting");
-  expect(faces(waiting)).toBe(faces(renderToStaticMarkup(<Gem kind="rough" size={36} />)));
-  const cut = renderToStaticMarkup(<Cutting go still seam />);
-  expect(cut).not.toContain("data-cutting");
-  expect(faces(cut)).toContain(faces(renderToStaticMarkup(<Gem kind="cut" size={36} />)));
-  expect(cut).toContain("gem-seam");
-  // Halfway, it is neither.
-  const half = faces(renderToStaticMarkup(<Gem kind="cut" size={36} cut={0.5} />));
-  expect([faces(waiting), faces(cut)]).not.toContain(half);
 });
 
 test("the mark beside a wait is one arc on its track, whatever the wait is for", async () => {

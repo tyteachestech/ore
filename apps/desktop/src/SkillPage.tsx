@@ -1,3 +1,4 @@
+import { SkillThenNow } from "./SkillThenNow";
 import { ArrowLeft, TryIcon, Archive, BookOpen, ListBullets, Pickaxe, Plus, Question as QuestionIcon, Target, X } from "./icons";
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
@@ -15,16 +16,15 @@ import { escTaken, Hint } from "./Hint";
 import { MoreButton, useTapCloses, type MenuAction } from "./Menu";
 import { wordsFit } from "./fit-words";
 import { ProgressRing } from "./Ring";
-import { Gem, GEM_WORD, gemCount, gemHint, levelRing, levelWords, useLevelShown, type GemKind } from "./Gem";
+import { ShownCounts, ShownLine, shownShare } from "./Shown";
 import { change, valueChange } from "./change";
-import { depthText, levelProgress, ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
+import { ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
 import { questionText, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
 import { useTries, type Sub } from "./Forge";
 import { MINUTES, type Ten, type TenStep } from "./ten-minutes";
-import { ExerciseText } from "./ExerciseText";
 import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
 import { store } from "./store";
 import { SkillDesk } from "./skill/SkillDesk";
@@ -35,7 +35,7 @@ import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu
 import { toFirstRow } from "./skill/rows";
 import { Strip } from "./skill/Strip";
 import { TriesView } from "./skill/TriesView";
-import { UseLine } from "./skill/UseLine";
+
 import { useDrawingFocus } from "./skill/useDrawingFocus";
 
 export type Props = {
@@ -252,8 +252,8 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
         />
       )}
       <header className="skill-hero">
-        <BadgePicker skill={skill} k={stats?.strength} onChanged={onSkillChanged} notify={notify} />
-        {/* The Mac lays the title and gems over the note's column; the iPhone keeps them children of the header. */}
+        <BadgePicker skill={skill} k={stats?.shown} onChanged={onSkillChanged} notify={notify} />
+        {/* The Mac lays the title and measures over the note's column; the iPhone keeps them children of the header. */}
         <div className="skill-head-phone">
         <div className="skill-title">
           <div className="skill-name-row" ref={wordsFit}>
@@ -272,8 +272,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
           <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         </div>
         <div className="pocket-lines">
-          {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
-          <UseLine tries={tries.ts} onTry={(id) => onSub(`try:${id}`)} />
+          {stats && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
         </div>
         </div>
       </header>
@@ -285,6 +284,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
           />
           {/* The note is the page (D438): read and written in place, as in Apple Notes. */}
           <section className="skill-note phone-skill-note" data-tone="note" ref={noteCol}>
+            <SkillThenNow pair={stats?.then_now} />
             {recall.warmUp && (
               <div className="warm-up">
                 <b>What do you already know about {skill.name}?</b>
@@ -394,11 +394,10 @@ export function holdScroll(el: HTMLElement, want: number, restoring: { current: 
 }
 
 /** The skill's badge opens the icon picker in place, as a Notion page icon does; picks save at once. */
-export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillStats["strength"]; onChanged: () => void; notify: Notify }) {
+export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillStats["shown"]; onChanged: () => void; notify: Notify }) {
   const [open, setOpen] = useState(false);
   useTapCloses(open, () => setOpen(false));
   const badge = useRef<HTMLButtonElement>(null);
-  const lv = useLevelShown(skill.id, k, badge);
   // What each was last set to here: two picks in a row, the second before the first's re-read, undo to the first.
   const shown = useRef({ icon: skill.icon ?? "", color: skill.color ?? "" });
   useEffect(() => void (shown.current = { icon: skill.icon ?? "", color: skill.color ?? "" }), [skill.icon, skill.color]);
@@ -419,11 +418,9 @@ export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?:
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Hint text={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
         <Popover.Trigger asChild>
-          <button ref={badge} className={`skill-badge${skill.color ? " tinted" : ""}`} data-moving={lv?.moving || undefined} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
-            {/* The icon wears its level (D370, D475): the ring says how far it is, the number which one. */}
-            <ProgressRing key={`${skill.id} ${lv ? lv.lap : "unread"}`} size={72} share={lv?.share ?? 0} ghost={k && !lv?.moving ? levelRing(k).ghost : 0} />
+          <button ref={badge} className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
+            <ProgressRing size={72} share={shownShare(k)} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
-            {!!lv?.level && <span key={lv.level} className="skill-level" data-landed={lv.moving || undefined} aria-hidden="true">{lv.level}</span>}
           </button>
         </Popover.Trigger>
       </Hint>
@@ -454,19 +451,22 @@ function initial(name: string): string {
 }
 
 
-/** `ore stats --skill`: the D23 numbers, strength and its growth line, read again when the library changes under the
- *  open page (an exercise retired in Review over it) and once a write to its `questions` saved (store.ts): a read
+/** `ore stats --skill`: what he has shown in the skill, read again when the library changes under the
+ *  open page (an exercise retired in Review over it) and once a write to its `questions` or `tries` saved (store.ts): a read
  *  crossed by one never lands. */
 export function useStats(skill: string): SkillStats | null {
   const [s, setS] = useState<SkillStats | null>(null);
   const [again, setAgain] = useState(0);
   const changes = useLibraryChanges();
   const reads = useRef(store.reader()).current;
-  useEffect(() => store.follow("questions", () => setAgain((n) => n + 1)), []);
+  useEffect(() => {
+    const off = ["questions", "tries"].map((key) => store.follow(key, () => setAgain((n) => n + 1)));
+    return () => off.forEach((f) => f());
+  }, []);
   useEffect(() => setS(null), [skill]);
   useEffect(() => {
     let live = true;
-    const read = reads.begin(["questions"]);
+    const read = reads.begin(["questions", "tries"]);
     ore<SkillStats[]>("stats", opt("skill", skill)).then(
       (r) => live && read.lands() && setS(r[0] ?? null),
       () => live && read.lands() && setS(null),
@@ -560,7 +560,6 @@ export function Goal({ skill, onChanged, notify }: { skill: Skill; onChanged: ()
 }
 
 
-const EXPLAIN_SHOWN = 5;
 
 
 /** The note's headings, from a Contents button over the note (D440, as the iPhone's D438): the one he is in marked, a click goes there.
@@ -666,89 +665,9 @@ export function Contents({ parts, part, onPick }: { parts: { depth: number; text
   );
 }
 
-/** The skill's strength as one quiet line beside its goal: the gems to its next level; the level is on its icon. It opens what
- *  they mean, in the words Review and Home use (D249), with a review of only this skill. */
-export function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onReview?: () => void }) {
-  const k = s.strength;
-  const [open, setOpen] = useState(false);
-  useTapCloses(open, () => setOpen(false));
-  const p = levelProgress(k);
-  const c = gemCount(k);
-  const level = levelWords(k); // before a gem is cut, the ones nearly cut lead (F2317)
-  const rows: [GemKind, number, string, string, { seam?: boolean; polished?: boolean }?][] = [
-    ["cut", k.polished ?? 0, "Polished", "cut, and passed as a remix", { polished: true }],
-    ["cut", k.mended ?? 0, "Won back", "cut, came loose, and cut again", { seam: true }],
-    ["cut", k.solid - (k.polished ?? 0) - (k.mended ?? 0), "Cut", "you'd still recall these three weeks from now"],
-    ["ready", k.ready, "Nearly cut", "one good answer in Review from cut"],
-    ["dull", k.win_back, "Came loose", "was cut, then slipped; one good answer wins it back"],
-    ["rough", k.growing - k.ready - k.win_back, "Rough", "reviewed, not near cut yet"],
-    ["empty", k.new, "New", "waiting for its first review"],
-  ];
-  const shown = rows.filter(([, n]) => n > 0);
-  return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button className="skill-strength-line" aria-label={`How strong ${skill.name} is: ${gemHint(k, p.line)}`}>
-          <Gem kind={c.kind} size={18} />
-          <span className="lv">{c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `${k.next_level_at - k.solid} to level ${k.level + 1}`}</span>
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          onKeyDown={(e) => { if (e.key === "Escape" && !escTaken(e.nativeEvent)) { e.preventDefault(); setOpen(false); } }}
-          aria-label={`How strong ${skill.name} is`} className="popover strength-pop skill-strength-pop" data-color={skill.color} side="bottom" align="start" sideOffset={8} collisionPadding={12}>
-          <h2>How strong {skill.name} is</h2>
-          <p className="what">A gem is one idea you hold. It is cut when you would still recall it three weeks from now.</p>
-          <ul className="states">
-            {shown.map(([kind, n, word, why, look]) => (
-              <li key={word}>
-                <Gem kind={kind} size={16} {...look} />
-                <span><b>{word}</b> {n.toLocaleString()}<span className="why">{why}</span></span>
-              </li>
-            ))}
-          </ul>
-          <p className="what">The level goes up as gems are cut. {level}.</p>
-          {k.depth > 0 && <p className="strength-depth"><b>{depthText(k.depth)}</b> deep</p>}
-          <Growth points={s.growth} />
-          {k.explain.length > 0 && (
-            <div className="strength-explain">
-              <h3>You can now explain</h3>
-              <ul>{k.explain.slice(0, EXPLAIN_SHOWN).map((e) => <li key={e.id}><ExerciseText text={e.question} inline /></li>)}</ul>
-            </div>
-          )}
-          {onReview && k.solid + k.growing > 0 && (
-            <button className="pill-btn" onClick={() => (setOpen(false), onReview())}>Review only {skill.name}</button>
-          )}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
-
-/** Solid memories over the last 12 weeks: an area line with the latest point marked; nothing at
- *  all until two weeks differ, so a new skill shows no flat line (D23: no trend at small n). */
-function Growth({ points }: { points: SkillStats["growth"] }) {
-  if (points.length < 2 || new Set(points.map((p) => p.solid)).size < 2) return null;
-  const w = 300;
-  const h = 56;
-  const max = Math.max(...points.map((p) => p.solid), 1);
-  const xy = points.map((p, i) => [(i / (points.length - 1)) * (w - 4) + 2, h - 3 - (p.solid / max) * (h - 8)] as const);
-  const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  const [lx, ly] = xy.at(-1)!;
-  const first = points[0]!;
-  return (
-    <figure className="strength-growth">
-      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={`Solid memories over 12 weeks: ${first.solid} to ${points.at(-1)!.solid}`}>
-        <polygon points={`2,${h - 3} ${line} ${w - 2},${h - 3}`} className="area" />
-        <polyline points={line} className="stroke" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <span className="dot" style={{ left: `${(lx / w) * 100}%`, top: ly }} aria-hidden="true" />
-      <figcaption>
-        <span>12 weeks ago</span>
-        <span>Now</span>
-      </figcaption>
-    </figure>
-  );
+/** What he has shown, shared by the Mac and iPhone. */
+export function StrengthLine({ s }: { s: SkillStats; skill: Skill; onReview?: () => void }) {
+  return <div className="skill-shown"><ShownCounts value={s.shown} /><ShownLine history={s.shown.history} /></div>;
 }
 
 // Kept past a quit, as a dig's and a try's words are: held in memory alone, a restart lost them (real-use round 9).

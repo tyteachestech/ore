@@ -134,9 +134,6 @@ journey("What to review: Deselect all and Select all flip every row in one click
   await soloHint("Option-click to select all");
   await pick.locator(".pick-row").nth(1).click({ modifiers: ["Alt"] });
   await until("⌥-click again ticks every row", async () => (await ticks()).every((t) => t === "true"));
-  await pick.locator(".pick-gems .near").first().hover();
-  await page.getByRole("tooltip").filter({ hasText: "one good answer from cut" }).waitFor();
-  if (await page.getByRole("tooltip").filter({ hasText: "Option-click" }).count()) throw new Error("the skill hint covers the gem hint");
   await page.keyboard.press("Escape");
 });
 
@@ -228,23 +225,21 @@ journey("review: a key pressed in Review never types into the skill note selecte
   if (!now.includes(line) || /^[ex]+$/.test(now.trim())) throw new Error(`the note behind Review changed: ${JSON.stringify(now.slice(0, 80))}`);
 }, "webkit");
 
-journey("retiring an exercise in Review updates the strength of the skill page left open under it (Codex sweep 3, numbers)", async (page) => {
+journey("retiring an exercise keeps the skill's proofs", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
-  const gems = page.locator(".skill-strength-line");
-  await gems.waitFor();
-  const before = await gems.getAttribute("aria-label");
+  const counts = page.locator(".skill-shown .shown-counts");
+  await counts.waitFor();
+  const before = await counts.innerText();
   await startReview(page, /Learning/, true);
   await page.keyboard.press("Shift+Meta+Backspace");
   await page.locator(".toast", { hasText: "Exercise retired" }).waitFor();
-  await until("the open skill page counts the retired exercise out", async () => (await gems.getAttribute("aria-label")) !== before);
-  await page.keyboard.press("Meta+z");
-  await until("Undo counts it back in", async () => (await gems.getAttribute("aria-label")) === before);
   await page.keyboard.press("Escape");
+  if (await counts.innerText() !== before) throw new Error("retiring lowered proof counts");
 });
 
 journey("a rating in Review updates the strength of the skill page left open under it once he leaves Review (real-use round 7)", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
-  await page.locator(".skill-strength-line").waitFor();
+  await page.locator(".skill-shown").waitFor();
   const app = oreCalls(page);
   try {
     await startReview(page, /Learning/, true);

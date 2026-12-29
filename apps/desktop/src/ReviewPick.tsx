@@ -1,5 +1,5 @@
 import { Check } from "./icons";
-import { Gem } from "./Gem";
+
 import { Hint } from "./Hint";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { SkillIcon } from "./IconPicker";
@@ -40,6 +40,7 @@ export const lastToday = () => (seen ??= savedToday());
 function savedToday(): Today | null {
   try {
     const { day: on, today } = JSON.parse(load(TODAY) ?? "null") as { day: string; today: Today };
+    if (today.skills.some((s) => !s.shown)) return null; // before cumulative proof counts
     if (on === day()) return today;
     const now = today.week.find((d) => d.date === day());
     return today.due && now ? { ...today, counts: now.status !== "off", active_ms: 0, met: false, caught_up: false, away: false } : null;
@@ -58,10 +59,10 @@ export const pickerSkills = (today: Today | null, skills: Skill[], loading: bool
 export const dueSkills = (today: Today, skills: Skill[]) => [
   ...today.skills
     .filter((x) => x.due > 0)
-    .flatMap((x) => skills.filter((s) => s.id === x.skill && !s.archived).map((s) => ({ skill: s, due: x.due, near: x.ready_today ?? 0, loose: x.win_back ?? 0 })))
+    .flatMap((x) => skills.filter((s) => s.id === x.skill && !s.archived).map((s) => ({ skill: s, due: x.due })))
     // Focus first, then Normal, then Light (D173), most due first within each.
     .sort((a, b) => (a.skill.priority ?? "P2").localeCompare(b.skill.priority ?? "P2") || b.due - a.due),
-  ...(today.no_skill_due > 0 ? [{ skill: { id: NO_SKILL, name: "No skill", color: "gray" } as Skill, due: today.no_skill_due, near: 0, loose: 0 }] : []),
+  ...(today.no_skill_due > 0 ? [{ skill: { id: NO_SKILL, name: "No skill", color: "gray" } as Skill, due: today.no_skill_due }] : []),
 ];
 
 /** Whether Start review asks what to review (D80): when there is a choice, and while what is due is from before he
@@ -168,7 +169,7 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
           )}
         </div>
         <div className="pick-list" ref={more}>
-          {rows.map(({ skill: s, due, near, loose }) => (
+          {rows.map(({ skill: s, due }) => (
             <button key={s.id} className="pick-row" role="checkbox" aria-checked={on.has(s.id)} onClick={(e) => toggle(s.id, e.altKey)}>
               <Hint through side="left" off={PHONE || rows.length < 2} text={on.size === 1 && on.has(s.id) ? "Option-click to select all" : "Option-click to select only this skill"}>
                 <span className="pick-choice">
@@ -181,15 +182,8 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
                   <span className="name">{s.name}</span>
                 </span>
               </Hint>
-              {/* D249: what a session here could win, never the size of the pile: gems one Good from cut
-                  today, and cut ones that came loose, as a gem and a number with the words on hover (Tyler's pick). The count of what is due is for a screen reader only. */}
-              {(near > 0 || loose > 0) && (
-                <span className="pick-gems" data-color={s.color}>
-                  {near > 0 && <Hint text={`${near} ${near === 1 ? "gem" : "gems"} one good answer from cut`}><span className="near"><Gem kind="ready" size={16} />{near}<span className="sr-only"> one good answer from cut</span></span></Hint>}
-                  {loose > 0 && <Hint text={`${loose} ${loose === 1 ? "gem" : "gems"} to win back`}><span className="loose"><Gem kind="dull" size={16} />{loose}<span className="sr-only"> to win back</span></span></Hint>}
-                </span>
-              )}
-              <span className="sr-only">{due} {due === 1 ? "exercise" : "exercises"} ready</span>
+              {/* D249: never the size of the pile on screen; a screen reader alone hears what is due. */}
+              {!today.returning && <span className="sr-only">{due} {due === 1 ? "exercise" : "exercises"} ready</span>}
             </button>
           ))}
         </div>

@@ -312,19 +312,16 @@ journey("review: a day after he last touched what he is trying, a session starts
     // A new day: he writes how it went, and it is a use of that try.
     await page.evaluate(() => (localStorage.removeItem("ore.try-checkin"), localStorage.removeItem("ore.try-asked"))); // a new day
     await startReview(page, null, false, "check-in");
-    await page.getByLabel("What happened").fill("Ran before breakfast twice.");
-    await page.keyboard.press("Enter");
-    await until("Enter goes on to the second question", () => page.getByLabel("Next time I’ll").evaluate((el) => el === document.activeElement));
-    await page.keyboard.type("Shoes on the mat");
-    await page.keyboard.press("Enter");
-    // His answer is the plan now, and the mole answers it here.
-    await ask.locator(".try-last").filter({ hasText: "Shoes on the mat" }).waitFor();
-    await ask.locator(".try-mole").filter({ hasText: "Cut the rewind to two beats" }).waitFor();
-    await until("the next plan is saved", async () => ((await ore("tries", "--skill", "habits")) as { id: string; note?: string }[]).find((t) => t.id === mine.id)?.note === "Shoes on the mat");
-    await page.keyboard.press("Enter");
-    await ask.waitFor({ state: "detached" });
+    await ask.getByRole("button", { name: "Yes, I used it" }).click();
+    // One press is the whole answer: the use is saved, with its gem, and the two questions after it are his to leave.
+    await page.locator(".try-moment").filter({ hasText: "Your first real use of this" }).waitFor();
+    const uses = async () => ((await ore("tries", "--skill", "habits")) as TryRec[]).find(t => t.id === mine.id)?.uses ?? [];
+    await until("the use is kept on the try", async () => (await uses()).length === 1);
+    await ask.getByLabel("What happened").fill("The shoes got me out");
+    await ask.getByRole("button", { name: "Save" }).click();
+    await until("his words go on that same use", async () => { const u = await uses(); return u.length === 1 && (u[0] as { reflection?: string }).reflection === "The shoes got me out"; });
+    await ask.getByRole("button", { name: "Start review" }).click();
     await page.locator(".review-q").waitFor();
-    await until("the use is kept on the try", async () => ((await ore("tries", "--skill", "habits")) as { id: string; uses?: { reflection?: string; when?: string }[] }[]).find((t) => t.id === mine.id)?.uses?.[0]?.reflection === "Ran before breakfast twice.");
     await page.keyboard.press("Escape");
   } finally {
     await ore("annotate", mine.id, "--status", "deleted");
@@ -341,10 +338,8 @@ journey("review: ⌘Z while the check-in's use is being saved takes back that us
     await page.locator(".side-item").first().waitFor();
     await startReview(page, null, false, "check-in");
     await page.locator(".checkin").filter({ hasText: "Stretch at the kettle" }).waitFor();
-    await page.getByLabel("What happened").fill("Did it twice.");
     await hold(page, "tried");
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter"); // the second question left empty: the same plan
+    await page.getByRole("button", { name: "Yes, I used it" }).click();
     await until("the use's write is out", () => isHeld(page, "tried"));
     await page.keyboard.press("Meta+z");
     const landed = answered(page, "tried");
@@ -859,24 +854,18 @@ journey("What to review: a list longer than its box fades its last row, and not 
   await page.keyboard.press("Escape");
 });
 
-journey("Home and What to review: each skill's ring, numbers and gems keep their columns down the list (F439)", async (page) => {
-  // Home's skills stand in two columns (D445), so a tile's parts are measured from its own left edge.
-  const lefts = (rows: string, parts: string) =>
-    page.evaluate(([rows, parts]) => [...document.querySelectorAll(rows!)].map((r) => [...r.querySelectorAll(parts!)].map((c) => `${c.className.split(" ")[0]}@${Math.round(c.getBoundingClientRect().left - (r.closest(".home-skill")?.getBoundingClientRect().left ?? 0))}`)).flat(), [rows, parts]);
-  const oneColumnEach = (found: string[]) => {
-    const at = new Map<string, Set<string>>();
-    for (const f of found) at.set(f.split("@")[0]!, (at.get(f.split("@")[0]!) ?? new Set()).add(f.split("@")[1]!));
-    return [...at].filter(([, xs]) => xs.size > 1).map(([name, xs]) => `${name} at ${[...xs].join(", ")}`);
-  };
-  await page.locator(".home-level .gem-ring").first().waitFor(); // a skill's first weeks leave the count empty (F2317)
-  const home = await lefts(".home-level:has(.home-solid)", ".gem-ring, .near-goal");
-  if (home.length < 2) throw new Error("the seed has fewer than two skills with a ring on Home");
-  const off = oneColumnEach(home);
-  if (off.length) throw new Error(`Home's columns drift: ${off.join("; ")}`);
+journey("Home and What to review: a skill's ring says what he has shown, and neither shows memory gems or the size of the pile", async (page) => {
+  const ring = page.locator(".home-shown").first();
+  await ring.waitFor();
+  const words = await ring.getAttribute("aria-label") ?? "";
+  if (!/^(Explained|Applied) \d+/.test(words) || / 0\b/.test(words)) throw new Error(`the ring says "${words}"`);
+  if (await page.locator(".home .gem").count()) throw new Error("Home still shows memory gems");
   await page.getByRole("button", { name: "Start review" }).click();
-  await page.getByRole("dialog", { name: "What to review" }).waitFor();
-  const offPick = oneColumnEach(await lefts(".pick-gems", ".near, .loose"));
-  if (offPick.length) throw new Error(`What to review's columns drift: ${offPick.join("; ")}`);
+  const pick = page.getByRole("dialog", { name: "What to review" });
+  await pick.waitFor();
+  const seen = await pick.locator(".pick-row").evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll("span:not(.sr-only)")].filter((e) => !e.children.length).map((e) => e.textContent).join(" ")));
+  if (seen.some((t) => /\d/.test(t))) throw new Error(`What to review shows the size of the pile: ${seen.join(" | ")}`);
+  if (await pick.locator(".gem").count()) throw new Error("review picker still shows memory gems");
   await page.keyboard.press("Escape");
 });
 
@@ -1015,5 +1004,43 @@ journey("review: ⌘Z then ⇧⌘Z while an exercise edit saves end on the edit"
   } finally {
     await ore("card", "set", entry.id, "--question", original.question, "--answer", original.answer);
     await page.reload();
+  }
+});
+
+journey("review: optional plan check-ins and becoming part of how I work", async (page) => {
+  const mine = await ore("try", "--skill", "habits", "--plan", "Pause before answering") as { id: string };
+  const settings = await ore("settings") as { review: { ask_plans: boolean } };
+  try {
+    await ore("goal", "--ask-plans=true");
+    for (let n = 0; n < 3; n++) await ore("tried", mine.id, "--again");
+    await Bun.sleep(1100);
+    for (const t of await ore("tries", "--now") as { id: string }[]) if (t.id !== mine.id) await ore("try", t.id, "--pick");
+    await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
+    await ownClock(page, new Date(Date.now() + 5 * 86400e3));
+    await page.reload();
+    await page.locator(".side-item").first().waitFor();
+    await startReview(page, null, false, "check-in");
+    await page.getByText("Is this just how you work now?", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Yes", exact: true }).click();
+    await page.locator(".review-q").waitFor();
+    await until("the plan is done with exactly its three uses", async () => {
+      const t = (await ore("tries") as { id: string; status: string; uses?: unknown[] }[]).find(t => t.id === mine.id);
+      return t?.status === "done" && t.uses?.length === 2;
+    });
+    await page.keyboard.press("Meta+z");
+    await until("Undo reopens the plan", async () => (await ore("tries") as { id: string; status: string }[]).find(t => t.id === mine.id)?.status === "open");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => { localStorage.removeItem("ore.try-checkin"); localStorage.removeItem("ore.try-asked"); });
+    await startReview(page, null, false, "check-in");
+    await page.getByText("Did it come up?", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Don’t ask me these" }).click();
+    await page.locator(".review-q").waitFor();
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => { localStorage.removeItem("ore.try-checkin"); localStorage.removeItem("ore.try-asked"); });
+    await startReview(page, null);
+    if (await page.locator(".checkin").count()) throw new Error("a disabled check-in returned");
+  } finally {
+    await ore("goal", `--ask-plans=${settings.review.ask_plans !== false}`);
+    await ore("annotate", mine.id, "--status", "deleted");
   }
 });

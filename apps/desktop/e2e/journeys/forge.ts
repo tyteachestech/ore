@@ -47,9 +47,10 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
   await field.focus();
   await page.keyboard.press("Enter");
+  await page.locator(".try-moment").filter({ hasText: "Your first real use of this" }).waitFor();
   const round = tryPage(page).locator(".desk-log > div").filter({ hasText: "Caught two gaps before recording" });
   await round.waitFor();
-  if (await page.getByRole("button", { name: "It’s mine" }).count()) throw new Error("It's mine was offered before the third use");
+  if (await page.getByRole("button", { name: "Part of how I work" }).count()) throw new Error("It's mine was offered before the third use");
   await Bun.sleep(500);
   await page.reload();
   await openTry();
@@ -64,12 +65,13 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   // The third use: it can be his, and then it is under Yours.
   await page.getByRole("button", { name: "I did it again" }).click();
   await whatHappened(page).fill("No notes needed");
-  await page.getByRole("button", { name: "It’s mine" }).click();
-  const tool = page.getByRole("region", { name: "Yours" }).locator(".desk-row").filter({ hasText: PLAN });
+  await page.getByRole("button", { name: "Part of how I work" }).click();
+  await page.locator(".try-moment").filter({ hasText: "Part of how you work now" }).waitFor();
+  const tool = page.getByRole("region", { name: "Part of how I work" }).locator(".desk-row").filter({ hasText: PLAN });
   await tool.waitFor();
   // Real use has its own line on the page, beside the gems and never in them.
   await skillTab(page, "Note");
-  await page.locator(".desk-used").filter({ hasText: "3 times" }).waitFor();
+  await page.locator(".skill-shown").getByText("Part of how I work 1", { exact: true }).waitFor();
   if (await now.count()) throw new Error("a try that is his is still the one in the works");
   // ⌘Z takes it back: it is the one he is trying again, with its two uses.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -352,11 +354,13 @@ journey("try it: 4 on the reading focus makes a try that shows on a skill page o
   await page.keyboard.press("Escape");
   const read = answered(page, "tries");
   await page.locator(".sidebar .side-item", { hasText: /^Habits$/ }).first().click();
-  const shown = (await (await read).json()) as unknown[];
-  if (shown.length) throw new Error("the skill page read a try before the one being made");
-  await release(page, "highlight");
+  await read;
   await skillTab(page, "Tries");
-  await until("the try shows once it is made", async () => (await page.locator(".desk-row[data-kind=try]").count()) === 1);
+  // The source's first line is its heading, "Loops". Another journey's try may stand in the list already.
+  const made = tryRow(page, "Loops");
+  if (!(await isHeld(page, "highlight")) || (await made.count())) throw new Error("the skill page did not read its tries before the one being made");
+  await release(page, "highlight");
+  await until("the try shows once it is made", async () => (await made.count()) === 1);
 });
 
 journey("dig: a finished session offers one skill's dig; he explains the goal from memory, answers the mole's question, and its key points show as stones, with nothing graded (D325)", async (page) => {

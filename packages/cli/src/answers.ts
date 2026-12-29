@@ -165,3 +165,7 @@ export function touches(args: readonly string[]): string[] {
       return [];
   }
 }
+
+export type Shown = ReturnType<typeof import("../../core/src/today").shown>;
+/** Daily review preferences returned by goal and settings. */
+export type { ReviewSettings } from "@ore/core";

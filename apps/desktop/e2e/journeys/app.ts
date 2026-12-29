@@ -842,30 +842,22 @@ journey("the sidebar slides from where it stood however long the page takes to l
   await until("a key ends it", async () => (await page.locator("[data-leaving], [data-morph]").count()) === 0);
 });
 
-journey("skill page: the level on the icon holds what he last saw while something covers it, then closes its ring and turns to the new number", async (page) => {
-  const kept = () => page.evaluate(() => localStorage.getItem("ore.level-seen.learning"));
-  const arc = () => page.locator(".skill-badge .progress-ring .on").getAttribute("stroke-dashoffset");
-  const number = () => page.locator(".skill-badge .skill-level").textContent();
+journey("skill page: proof counts fill the icon without levels or optional-use gaps", async (page) => {
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "stats") return route.fallback();
     const response = await route.fetch();
-    const json = ((await response.json()) as { strength: object }[]).map((s) => ({ ...s, strength: { ...s.strength, solid: 24, level: 2, next_level_at: 45 } }));
+    const json = ((await response.json()) as object[]).map((s) => ({ ...s, shown: { explained: 6, applied: 4, used: 0, habit: 0, history: [{ date: "2026-12-01", total: 3 }, { date: "2026-12-02", total: 10 }] } }));
     await route.fulfill({ response, json });
   });
-  await page.evaluate(() => {
-    localStorage.setItem("ore.level-seen.learning", "1 0.5");
-    document.body.insertAdjacentHTML("beforeend", '<div id="cover" style="position:fixed;inset:0 0 0 300px;z-index:999"></div>');
-  });
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
-  await page.locator(".skill-badge .skill-level").waitFor();
-  const before = await arc();
-  if (Number(before) !== 0.5 || (await number()) !== "1") throw new Error(`it opens at ${before}, level ${await number()}, not where he left it`);
-  await page.waitForTimeout(1200); // longer than the ring takes to close
-  if ((await kept()) !== "1 0.5" || (await arc()) !== before) throw new Error("it filled under the cover, and he never saw it");
-  await page.evaluate(() => document.getElementById("cover")!.remove());
-  await until("the ring closes under the old number", async () => (await arc()) === "0" && (await number()) === "1", 2000);
-  await until("the new level is on it, its ring as far as it is", async () => (await number()) === "2" && Math.abs(Number(await arc()) - 0.84) < 0.01);
-  await until("its move is kept as seen", async () => /^2 0\.16/.test((await kept()) ?? ""));
+  const counts = page.locator(".skill-shown");
+  await counts.getByText("Explained 6", { exact: true }).waitFor();
+  if (!(await counts.innerText()).includes("Applied 4")) throw new Error("Applied is missing");
+  if (/Used|Part of how I work/.test(await counts.innerText())) throw new Error("optional use looks unfinished");
+  if (await page.locator(".skill-level, .skill-badge .gem").count()) throw new Error("memory still earns a level or gem");
+  const arc = Number(await page.locator(".skill-badge .progress-ring .on").getAttribute("stroke-dashoffset"));
+  if (Math.abs(arc - 0.5) > 0.01) throw new Error(`wrong proof share: ${arc}`);
+  await counts.locator(".shown-line").waitFor();
 });
 
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {
@@ -984,49 +976,27 @@ journey("a11y: revealing a Fact announces its answer and rating phase (F113)", a
   await page.keyboard.press("Escape");
 });
 
-journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)", async (page) => {
-  const home = page.locator('.home-skill[data-id="learning"] .home-level');
-  await home.waitFor();
-  const homeTree = await home.ariaSnapshot();
-  if (!homeTree.includes("cut gems") || !homeTree.includes("recall")) throw new Error(`Home count has no meaning: ${homeTree}`);
-  await page.locator('.home-skill[data-id="learning"] .home-open').focus();
-  // More is between the name and count; walk the actual Tab order.
-  for (let i = 0; i < 4 && !(await home.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
-  if (!(await home.evaluate((e) => e === document.activeElement))) throw new Error("Home count cannot be reached by Tab");
-  await page.getByRole("tooltip").filter({ hasText: "recall" }).waitFor();
+journey("a11y: Home's ring and the skill page's counts say what they mean on keyboard focus", async (page) => {
+  const count = page.locator('.home-skill[data-id="learning"] .home-shown').first();
+  await page.keyboard.press("Tab");
+  await count.focus();
+  await page.getByRole("tooltip").filter({ hasText: /Explained \d/ }).waitFor();
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
-  // The Mac's strength is one line beside the goal; what each gem means is written out in its popover.
-  const trigger = page.locator(".skill-strength-line");
-  if (!/cut gems?/.test((await trigger.getAttribute("aria-label")) ?? "")) throw new Error(`the strength line has no meaning: ${await trigger.getAttribute("aria-label")}`);
-  await trigger.focus();
-  await page.keyboard.press("Enter");
-  const pop = page.getByRole("dialog", { name: "How strong Learning is" });
-  await pop.waitFor();
-  const states = await pop.locator(".states li").allInnerTexts();
-  if (!states.length || states.some((t) => !/Polished|Won back|Cut|Nearly cut|Came loose|Rough|New/.test(t) || t.split("\n").length < 2)) throw new Error(`a gem state has no words: ${JSON.stringify(states)}`);
-  await page.keyboard.press("Escape");
-  await pop.waitFor({ state: "hidden" });
-  await until("closing it puts focus back on the line", async () => await trigger.evaluate((e) => e === document.activeElement));
+  await page.keyboard.press("Tab");
+  const counts = page.locator(".skill-shown .shown-counts > span");
+  await counts.first().focus();
+  await page.getByRole("tooltip").filter({ hasText: "a day or more" }).waitFor();
+  await counts.nth(1).focus();
+  await page.getByRole("tooltip").filter({ hasText: "never seen" }).waitFor();
 });
 
-journey("skill page: the strength line's panel stays in a short window (month rehearsal, mind M35)", async (page) => {
-  const size = page.viewportSize()!;
+journey("skill page: proof counts stay in a short window", async (page) => {
   await page.setViewportSize({ width: 1280, height: 460 });
-  try {
-    await page.getByRole("button", { name: "Learning", exact: true }).first().click();
-    const line = page.locator(".skill-strength-line");
-    await line.click();
-    const pop = page.getByRole("dialog", { name: "How strong Learning is" });
-    await pop.waitFor();
-    await until("the panel is in the window, top and foot", async () => {
-      const b = (await pop.boundingBox())!;
-      return b.y >= 0 && b.y + b.height <= 460;
-    });
-    await page.keyboard.press("Escape");
-    await pop.waitFor({ state: "hidden" });
-  } finally {
-    await page.setViewportSize(size);
-  }
+  await page.getByRole("button", { name: "Learning", exact: true }).first().click();
+  const line = page.locator(".skill-shown");
+  await line.waitFor();
+  const b = (await line.boundingBox())!;
+  if (b.y < 0 || b.y + b.height > 460) throw new Error("proof counts are outside the window");
 });
 
 // F2319 (master's CI, run 50974849158): Tab onto Home's gem count when it sat a few pixels past the
@@ -1035,18 +1005,18 @@ journey("skill page: the strength line's panel stays in a short window (month re
 journey("a11y: a hint opened by Tab stays when that Tab scrolls its control into view", async (page) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   try {
-    const level = page.locator('.home-skill[data-id="learning"] .home-level');
+    const level = page.locator('.home-skill[data-id="learning"] .home-shown');
     await level.waitFor();
     // The count's top 6 px into view at the bottom of Home, so Tab has to scroll it in.
     await page.locator(".home").evaluate((home, sel) => {
       const l = document.querySelector(sel)!.getBoundingClientRect();
       home.scrollTop += l.top + 6 - home.getBoundingClientRect().bottom;
-    }, '.home-skill[data-id="learning"] .home-level');
+    }, '.home-skill[data-id="learning"] .home-shown');
     const name = page.locator('.home-skill[data-id="learning"] .home-open');
     await name.evaluate((e: HTMLElement) => e.focus({ preventScroll: true }));
     for (let i = 0; i < 4 && !(await level.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
     if (!(await level.evaluate((e) => e === document.activeElement))) throw new Error("Tab never reached the count");
-    const hint = page.getByRole("tooltip").filter({ hasText: "recall" });
+    const hint = page.getByRole("tooltip").filter({ hasText: /Explained \d/ });
     await hint.waitFor({ timeout: 2000 });
     // The scroll that Tab's focus starts can land after the hint is up, a frame later or more: the same few pixels.
     await page.locator(".home").evaluate((home) => (home.scrollTop += 3));
@@ -1105,9 +1075,9 @@ journey("a11y: tutor citations and hovered secondary text meet AA contrast (F116
   await row.hover();
   await measure(row.locator(".kind-line"));
   await skillTab(page, "Note");
-  const strength = page.locator(".skill-strength-line");
+  const strength = page.locator(".skill-shown");
   await strength.hover();
-  await measure(strength.locator(".lv"));
+  await measure(strength.locator(".shown-counts > span").first());
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
   await page.getByRole("textbox", { name: "Message the tutor" }).fill("Why does this work?");

@@ -197,3 +197,10 @@ export function pace(ordered: QueueEntry[], already = 0): QueueEntry[] {
   }
   return taken.size ? out : ordered;
 }
+
+/** Eight familiar exercises make a short opening, then normal ordering resumes. Order only; no schedule or priority changes. */
+export function returnFirst(ordered: QueueEntry[]): QueueEntry[] {
+  const first = ordered.filter((e) => e.due && !e.relearn).sort((a, b) => b.retrievability - a.retrievability).slice(0, 8);
+  const ids = new Set(first.map((e) => e.id));
+  return [...first, ...ordered.filter((e) => !ids.has(e.id))];
+}

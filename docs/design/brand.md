@@ -27,7 +27,7 @@ Learning makes people anxious, so Ore is calm first. Then satisfying, and a litt
 7. **Flat.** No glow, grain or gradient on the page, and only what floats has a shadow. Two exceptions: the lamp glows (amber, running now), and a reward glows in its own colour (the day's goal met, a to-do ticked).
 8. **Nothing decorative.** Every element is something he needs to see or do to learn.
 
-## Five key moments
+## Six key moments
 
 Everyday moves are quiet so these can be seen. Each says something true about his learning, takes about a second, and never holds up what he does next.
 
@@ -35,7 +35,8 @@ Everyday moves are quiet so these can be seen. Each says something true about hi
 | --- | --- |
 | **On the line** | rating an exercise is a place on the days ahead: the day it comes back lifts, and a dot stays there |
 | **Look ahead** | a session ends on the day's ring filling, then each exercise landing on the day it returns |
-| **Cut** | a memory that became solid: its pebble's points slide out into a gem and the light crosses it once |
+| **Memory line** | a recall lifts the line and what he has built fills in under it; winning a memory back passes the old mark |
+| **Cut** | the first real use of an idea: a pebble's points slide out into a gem and the light crosses it once |
 | **Ink** | a new highlight is drawn along the words like a pen |
 | **Title carries** | the title he clicked travels to the top of its page (Mac) |
 

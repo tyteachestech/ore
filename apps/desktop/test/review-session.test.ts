@@ -1481,3 +1481,9 @@ for (let from = 0; from < orders; from += 300) test("in any order of presses and
     { numRuns: Math.min(300, orders - from) },
   );
 });
+
+test("an empty return selection never names the backlog in the other skills", async () => {
+  const { nothingDue } = await import("../src/review-session");
+  expect(nothingDue(today({ returning: true, due: 900 }), ["one"])).toBe("Nothing is due in the skills you picked today. Exercises are ready in the others.");
+  expect(nothingDue(today({ returning: false, due: 900 }), ["one"])).toContain("900 exercises wait");
+});

@@ -16,12 +16,18 @@ const width = async (page: Page, w: number, h = 800) => {
 };
 const AUTHOR = "بودكاست التعلّم";
 
-journey("worst case: Home's skill groups are level and evenly spaced, two minutes stands beside Start review, and a gem's hint opens alone", async (page) => {
+journey("worst case: Home's skill groups are level and evenly spaced, two minutes stands beside Start review, and a ring's hint opens alone", async (page) => {
   const wrong: string[] = [];
   const letter = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "Q")!;
   await ore("edit", letter.id, "--author", AUTHOR);
   // Groups of two, two and four: WebKit breaks the columns between them where it kept the last one's margin.
   await ore("skills", "set", "machine-learning", "--collection", "Life");
+  // No exercise here has been explained on two days: give each skill its ring.
+  await page.route(/\/ore$/, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
+    const response = await route.fetch(), json = (await response.json()) as { skills: object[] };
+    await route.fulfill({ response, json: { ...json, skills: json.skills.map((s) => ({ ...s, shown: { explained: 1868, applied: 2400, used: 32, habit: 12, history: [] } })) } });
+  });
   await page.reload();
   await page.locator(".home-short").waitFor();
   const by = page.locator(".home-by", { hasText: AUTHOR });
@@ -51,20 +57,20 @@ journey("worst case: Home's skill groups are level and evenly spaced, two minute
   }
 
   await width(page, 1280);
-  const tile = page.locator(".home-skill", { hasText: "Machine Learning" });
+  const tile = page.locator(".home-skill", { has: page.locator(".home-shown") }).first();
   await tile.scrollIntoViewIfNeeded();
   await tile.locator(".home-open").hover();
   await page.locator(".skill-fan").waitFor();
-  await tile.locator(".home-level").hover();
+  await tile.locator(".home-shown").hover();
   await page.locator(".hint").waitFor();
   await page.waitForTimeout(400); // past the fan's own delay
-  if (await page.locator(".skill-fan").count()) wrong.push("the due questions stay open under the gem's hint");
+  if (await page.locator(".skill-fan").count()) wrong.push("the due questions stay open under the ring's hint");
   await page.mouse.move(2, 2);
   await page.locator(".skill-fan, .hint").first().waitFor({ state: "detached" });
   await tile.locator(".home-open").focus();
-  for (let i = 0; i < 3 && !(await tile.locator(".home-level").evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 3 && !(await tile.locator(".home-shown").evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
   await page.waitForTimeout(800); // both hints' delays
-  if (await page.locator(".skill-fan").count()) wrong.push("the due questions open on the focused gem ring");
+  if (await page.locator(".skill-fan").count()) wrong.push("the due questions open on the focused ring");
   none(wrong);
 });
 
@@ -141,17 +147,17 @@ journey("worst case: in a small window a post's title keeps the room, whatever i
   }
 });
 
-journey("worst case: a skill's level stays on one line beside every kind of gem", async (page) => {
+journey("worst case: a skill's proof counts fit beside its goal", async (page) => {
   const wrong: string[] = [];
-  // Every state a gem can be in, so the level has the least room it ever gets.
+  // Every count at its longest, so they have the least room they ever get.
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "stats") return route.fallback();
     const response = await route.fetch();
-    const json = ((await response.json()) as { strength: object }[]).map((s) => ({ ...s, strength: { ...s.strength, solid: 19, polished: 2, mended: 3, ready: 3, win_back: 1, growing: 9, new: 4, level: 2, next_level_at: 45 } }));
+    const json = ((await response.json()) as { strength: object }[]).map((s) => ({ ...s, shown: { explained: 1868, applied: 2400, used: 32, habit: 12, history: [] } }));
     await route.fulfill({ response, json });
   });
   await page.locator(".side-main", { hasText: "Machine Learning" }).first().click();
-  const level = page.locator(".skill-strength-line .lv", { hasText: "26 to level 3" });
+  const level = page.locator(".skill-shown .shown-counts > span", { hasText: "Explained 1868" });
   for (const w of [720, 800, 900, 1280, 1728]) {
     await width(page, w);
     await level.waitFor();

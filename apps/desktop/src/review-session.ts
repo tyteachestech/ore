@@ -92,6 +92,7 @@ export function nothingDue(t: ReviewProgress | null, pick: string[] | null, sour
   // No exercises at all is not "none due": waiting won't bring one, so it says what does (real-use round 5, iPhone).
   if (source && none) return `This source has no exercises yet. ${PHONE ? "AI runs on your Mac for now: it drafts them after you Finish the source." : "Mark Key points in it and Finish it: they start the next day."}`;
   if (source) return "Nothing from this source is due right now.";
+  if (pick && t?.returning && t.due > 0) return "Nothing is due in the skills you picked today. Exercises are ready in the others.";
   if (pick && t && t.due > 0) return `Nothing is due in the skills you picked today. ${t.due} ${t.due === 1 ? "exercise waits" : "exercises wait"} in the others.`;
   if (t && !t.exercises) return "No exercises yet. Mark Key points in a source and Finish it: they start the next day.";
   return t?.new_waiting ? `All caught up. ${waiting(t)}` : "All caught up. Nothing is due right now.";

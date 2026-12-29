@@ -15,6 +15,8 @@ import { loadSkills } from "./skills.ts";
 
 export interface TryView extends Annotation {
   item_title: string;
+  /** Skill colour carried by a saved use for its moment. */
+  color?: string;
   /** The heading its passage sits under in the source, when there is one. */
   section?: string;
   /** The note he wrote on the passage itself: here `note` is the plan. */
@@ -191,7 +193,7 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
     }
     if (next && input.ifPlan !== undefined && input.ifPlan !== (plan ?? "")) throw new Error(PLAN_CHANGED);
     const tried = next || input.again
-      ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, uses: [...(annotation.uses ?? []), { ts: nowIso(), plan: planned, reflection, ...(annotation.when ? { when: annotation.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
+      ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, uses: [...(annotation.uses ?? []), { ts: status === "done" ? annotation.done_at ?? nowIso() : nowIso(), plan: planned, reflection, ...(annotation.when ? { when: annotation.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
       : save({ status: "done", done_at: status === "done" ? annotation.done_at : nowIso(), ...(reflection ? { reflection, ...(reflection !== annotation.reflection ? { line: undefined } : {}) } : {}) });
     return { tried, item, card: !!reflection };
   });

@@ -1,3 +1,4 @@
+import { TryMoment } from "./TryMoment";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { backgroundFailed, callsOut, callsSettled, ore, PHONE, type BackgroundFailure, type BackgroundRetry } from "./ore";
 import { motionMs } from "./glide";
@@ -439,7 +440,7 @@ export function useToast() {
       ))}
     </div>
   );
-  return { notify, progress, clear, view, history: history.current, undo, redo };
+  return { notify, progress, clear, view: <>{view}<TryMoment /></>, history: history.current, undo, redo };
 }
 
 /** The nearest box around `el`, itself included, that scrolls along `axis`. */

@@ -332,7 +332,7 @@ test("asked again about a try he wrote up, he sees what he wrote and can end it 
   const saved: unknown[][] = [];
   const show = (uses: { ts: string; plan?: string; reflection?: string }[]) =>
     act(async () => root.render(<TooltipProvider><Did key={uses.length} t={{ id: "t", status: "open", uses } as never} skip="Not yet" onward="Start review" onSave={async (...a) => (saved.push(a), true)} onClose={() => {}} /></TooltipProvider>));
-  const mine = () => [...at.querySelectorAll("button")].find((b) => b.textContent === "It’s mine");
+  const mine = () => [...at.querySelectorAll("button")].find((b) => b.textContent === "Part of how I work");
   const used = [{ ts: "2026-12-01", reflection: "Asked my sister first; it went well." }, { ts: "2026-12-05" }];
   await show(used);
   expect(at.textContent).toContain("Asked my sister first; it went well.");
@@ -405,7 +405,7 @@ test("the debrief asks what happened, then what he'll do next time; the answer i
     expect(closed).toBe(1);
     // It's mine has no next plan: those words wait for "Try it again".
     await act(async () => use.undo());
-    await act(async () => [...at.querySelectorAll("button")].find((b) => b.textContent === "It’s mine")!.click());
+    await act(async () => [...at.querySelectorAll("button")].find((b) => b.textContent === "Part of how I work")!.click());
     expect([closed, nexts.get("debrief"), drafts.get("debrief")]).toEqual([2, "Say it twice", undefined]);
   } finally {
     await act(async () => root.unmount());

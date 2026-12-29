@@ -1,9 +1,9 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { askAhead, orAhead } from "./ahead";
 import { planOf } from "./Forge";
 import { ore, type Try } from "./ore";
 import { pickArgs } from "./review-session";
-import { kept, load, save } from "./util";
+import { kept, load, save, useLibraryChanges } from "./util";
 
 /** "Did you try it?" is asked about one try at most once a day, wherever it comes up (Review's check-in, D324, or
  *  Ten minutes' Your try, D442), and not in the days after he wrote how it went (F2301: in the learning-week
@@ -51,6 +51,18 @@ export function markAsked(id: string) {
 
 /** Worth asking about now: not asked today, and not just written up. */
 export const askable = (t: Pick<Try, "id" | "uses" | "done_at">, now = Date.now()) => !askedToday(t.id) && !resting(t, now);
+
+/** Whether Ore may ask about his plans at all: Settings › Review › Ask if a plan came up. No until it is read. */
+export function useAsksPlans(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  const changes = useLibraryChanges();
+  useEffect(() => {
+    let live = true;
+    void ore<{ review: import("../../../packages/cli/src/answers").ReviewSettings }>("settings").then(d => { if (live) setEnabled(d?.review?.ask_plans !== false); }, () => {});
+    return () => { live = false; };
+  }, [changes]);
+  return enabled;
+}
 
 /** `askable`, drawn again when a question is asked anywhere in the app. */
 export function useAskable(t: Pick<Try, "id" | "uses" | "done_at"> | undefined): boolean {

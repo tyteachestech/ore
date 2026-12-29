@@ -19,7 +19,6 @@
   --lamp: light-dark(#b45f00, #ffb224); /* something is running now: the radio, Listen (D254, D263) */
 
   /* Skill colors (skills.yaml `color`) */
-  --seam: #ffb000; /* the gold rim of a won-back gem (D197, D236), the one colour a gem carries beside its skill's */
 
   --titlebar: 38px;
   --bar: 12px; /* the title bar's 24px controls start here, so they are level with the window's own buttons, which
@@ -226,8 +225,6 @@ kbd {
 [data-color="blue"] { --skill: var(--c-blue); }
 [data-color="purple"] { --skill: var(--c-purple); }
 [data-color="pink"] { --skill: var(--c-pink); }
-/* A won-back gem's gold rim would vanish on a skill that is gold itself: there it is white gold. */
-[data-color="yellow"], [data-color="orange"] { --seam: #fff3cf; }
 .main { position: relative; min-width: 0; height: 100%; display: flex; flex-direction: column; padding-top: var(--titlebar); }
 
 /* Sources list: its title is the view menu (To read, Done, Archived), then the filter (⌘F). */
@@ -1820,7 +1817,6 @@ body.resizing iframe { pointer-events: none; }
 [data-tone="question"] .card-icon { color: var(--question-solid); }
 [data-tone="apply"] .card-icon { color: var(--apply-solid); }
 
-.strength-pop { width: 320px; padding: 14px; }
 /* Fixed line boxes so the badge spans the text's ink: its top meets the title's cap height, its bottom
    the subtitle's baseline. `normal` line-height left 7px of air above the title and pushed the subtitle low. */
 .skill-hero h1 { font-size: 28px; line-height: 34px; font-weight: 700; margin: 0; letter-spacing: -0.01em; overflow-wrap: anywhere; }
@@ -1893,21 +1889,8 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .skill-goal-left { flex: none; padding-bottom: 4px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 .skill-goal-left.none { color: var(--error); }
 .pill-btn.small { height: 24px; padding: 0 11px; font-size: 13px; }
-/* Strength (D62, D63): solid memories, the solid / growing / new split, growth, what he can explain. */
-.strength { display: flex; flex-direction: column; gap: 12px; padding: 2px 6px 4px; }
-/* Gems (D90, Gem.tsx): one slot per memory to the next level. */
+/* A cut gem means real use (Gem.tsx). */
 .gem { flex: none; display: block; }
-.gem-hollow { fill: color-mix(in srgb, var(--gem) 14%, transparent); stroke: var(--gem); stroke-width: 1.7; }
-.gem[data-kind="empty"] .gem-hollow { fill: none; stroke-width: 1.4; opacity: 0.6; }
-.gem-seam { fill: none; stroke: var(--c-yellow); stroke-width: 1.7; }
-.gem-sparkle { fill: var(--text); }
-/* Nearly cut and due today (D236): the swollen dots swell and settle slowly; prefers-reduced-motion stops it globally. No glow. */
-/* On the drawing inside the svg, not the svg: WebKit gives a moving box its own layer, and in Home's two columns
-   paints that layer where it would stand without them. */
-.gem[data-breathe] > g { animation: gem-swell 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes gem-swell { 50% { transform: scale(1.1); } }
-.gem-ring { position: relative; flex: none; display: inline-grid; place-items: center; }
-.gem-ring > .progress-ring { position: absolute; inset: 0; }
 /* A ring (Ring.tsx): one smooth arc over a pale track, from 12 o'clock. */
 .progress-ring { display: block; transform: rotate(-90deg); overflow: visible; --ring: var(--skill, var(--accent)); }
 .progress-ring circle { fill: none; stroke: var(--track); stroke-linecap: round; transition: stroke-dashoffset var(--t-moment) var(--ease-out); }
@@ -1920,27 +1903,7 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .progress-bar { display: block; height: 4px; border-radius: 4px; background: var(--track); overflow: hidden; }
 .progress-bar::before { content: ""; display: block; height: 100%; border-radius: 4px; background: var(--fill); transform: scaleX(var(--at)); transform-origin: 0 50%; transition: transform var(--t-4) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .progress-ring circle, .progress-bar::before { transition: none; } }
-[data-color="gray"] .gem-ring .progress-ring { --ring: var(--text); }
-.gem-ring-lv { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 0 6px; height: 16px; line-height: 14px; background: var(--bg); border: 1px solid transparent; background: var(--bg-active); color: var(--muted); font-family: var(--round); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.near-goal { display: inline-flex; align-items: center; height: 18px; gap: 12px; color: var(--muted); font-family: var(--mono); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.near-goal > span { display: inline-flex; align-items: center; gap: 5px; color: var(--faint); font-size: 12px; }
-.near-goal > .near-glow { color: var(--text); font-size: inherit; }
-.home-level .near-goal { gap: 10px; font-size: 12px; margin-left: 6px; }
-.home-solid { color: var(--text); font-family: var(--round); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.strength-depth { margin: 0; color: var(--muted); font-size: 12px; }
-.strength-depth b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
-.home-level:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-.strength-growth { position: relative; margin: 0; }
-.strength-growth svg { display: block; width: 100%; height: 56px; }
-.strength-growth .area { fill: color-mix(in srgb, var(--skill, var(--c-green)) 14%, transparent); }
-.strength-growth .stroke { fill: none; stroke: var(--skill, var(--c-green)); stroke-width: 2; stroke-linejoin: round; }
-.strength-growth .dot { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--skill, var(--c-green)); }
-.strength-growth figcaption { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; margin-top: 2px; }
-.strength-explain h3 { margin: 0 0 6px; color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
-.strength-explain ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.strength-explain li { display: flex; gap: 10px; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
-.strength-explain li::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 50%; background: var(--skill, var(--c-green)); }
 /* Narrow window: one column, questions and sources below the note, the whole page scrolling. */
 @media (max-width: 1000px) {
   .skill-page { display: block; overflow-y: auto; }
@@ -1957,11 +1920,7 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .stone .spark { opacity: 0; animation: stone-spark var(--t-moment) var(--ease-out); }
 @keyframes stone-strike { from { transform: scale(0.7); } }
 @keyframes stone-spark { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
-/* An idea that just became his: the tool lands on the spring. */
-.skill-icon.glyph.tool.forged { animation: tool-forged var(--t-moment) var(--ease-spring); }
-@keyframes tool-forged { from { transform: scale(0.3) rotate(-40deg); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .stone .struck, .stone .lit, .stone .spark, .skill-icon.glyph.tool.forged { animation: none; } }
-.skill-icon.glyph.tool { flex: none; width: 16px; height: 16px; -webkit-mask-size: 16px; mask-size: 16px; background: var(--apply-solid); }
+@media (prefers-reduced-motion: reduce) { .stone .struck, .stone .lit, .stone .spark { animation: none; } }
 .try-did { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 22px 0 0; }
 .try-did label > span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
 .try-did .field { width: 100%; height: auto; min-height: 38px; padding: 7px 10px; line-height: 1.45; }
@@ -2401,12 +2360,6 @@ button.home-plan:hover { color: var(--text); }
 .pick-choice { display: flex; flex: 1; min-width: 0; align-self: stretch; align-items: center; gap: inherit; }
 .pick-icon { flex: none; display: grid; place-items: center; width: 20px; font-size: 16px; }
 .pick-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-/* Fixed columns, so the gems and their numbers line up down the list whatever each row holds (F439): two only while
-   both kinds are in the list, or an empty one takes its room from every name. */
-.pick-gems { flex: none; display: grid; grid-template-columns: calc(22px + 3ch); gap: 14px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.pick-gems > span { display: inline-flex; align-items: center; gap: 6px; }
-.pick-list:has(.near):has(.loose) .pick-gems { grid-template-columns: repeat(2, calc(22px + 2ch)); }
-.pick-list:has(.near) .pick-gems > .loose { grid-column: 2; }
 .pick-row[aria-checked="false"] .name { color: var(--faint); }
 .pick-row[aria-checked="false"] .pick-icon { opacity: 0.55; }
 .pick-box {
@@ -2433,13 +2386,6 @@ button.home-plan:hover { color: var(--text); }
 .home-skill .mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; }
 .home-skill .mark.tile .skill-icon { font-size: 14px; } /* a few px of tile around the emoji */
 .home-skill-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-level { display: flex; align-items: center; gap: 8px; }
-/* The ring, the cut count and the gems near cut each keep a column, so they line up down Home whether a
-   number has one digit or two, and whether a row has gems near cut at all (F439). */
-.home-level:has(.home-solid) { display: grid; grid-template-columns: 26px auto minmax(40px, auto); }
-.home-level .home-solid { min-width: 2ch; text-align: right; }
-.home-lv { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.home-meter { flex: 1; height: 6px; border-radius: 4px; background: var(--bg-active); overflow: hidden; }
 .home-cont .home-h { margin: 8px 12px 4px; color: var(--text); font-size: 14px; font-weight: 600; }
 .home-reading { display: flex; flex-direction: column; }
 .home-read { display: flex; align-items: center; gap: 12px; height: var(--row); border-radius: var(--radius); text-align: left; color: var(--text); min-width: 0; }
@@ -2451,9 +2397,8 @@ button.home-plan:hover { color: var(--text); }
 .home-read { position: relative; }
 .home-read .more { position: absolute; width: 24px; height: 24px; border-radius: 6px; display: none; place-items: center; color: var(--faint); }
 .home-read .more { right: 12px; top: 50%; transform: translateY(-50%); }
-/* A skill's ⋯ takes the place of its gems near cut while the pointer is on the row, so the name has the rest of the width. */
+/* A skill's ⋯ shows while the pointer is on the row, so the name has the rest of the width. */
 .home-skill .more { position: absolute; right: 8px; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); visibility: hidden; }
-:root:not(.phone) .home-skill:is(:hover, :has(.more:is(:focus-visible, [aria-expanded="true"]))) .near-goal { visibility: hidden; }
 /* Hover reveals are the Mac's: on the phone a hover that shows or hides something turns the first tap into a hover (F54). */
 :root:not(.phone) .home-skill:hover .more, .home-skill .more:focus-visible, .home-skill .more[aria-expanded="true"] { visibility: visible; }
 .home-skill .more:hover, .home-skill .more[aria-expanded="true"] { color: var(--text); background: var(--bg-active); }
@@ -2619,6 +2564,7 @@ button.home-plan:hover { color: var(--text); }
 .end-missed-q { color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.35; }
 .end-missed-a { color: var(--text-read); font-size: 15px; line-height: 1.5; }
 .phone .end-missed-q, .phone .end-missed-a { font-size: 16px; }
+.return-recall { margin: 12px 0; color: var(--muted); font-size: 14px; }
 .then-now { width: min(520px, 100%); margin: 18px auto 0; text-align: left; }
 .then-now-interval { margin: 0 0 8px; color: var(--muted); }
 .then-now-q { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
@@ -2733,7 +2679,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .review-end { position: relative; display: flex; flex-direction: column; align-items: stretch; text-align: left; margin: 7vh auto 0; width: 100%; max-width: 480px; animation: card-in var(--t-4) ease-out both; }
 /* The end of a session (D467, "Look ahead"): the day's ring and minutes, one line, and the days ahead. */
 /* Only on the session that closed the ring: one echo of its stroke as the ends meet.
-   The level settles with the last cut. Neither changes the room the result takes. */
+   It never changes the room the result takes. */
 @media (prefers-reduced-motion: no-preference) {
   .end-day[data-closed] .ring { animation: ring-close var(--t-moment) var(--ease-out) var(--t-4); }
   .end-day[data-closed] .ring::after {
@@ -2741,11 +2687,9 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
     box-shadow: inset 0 0 0 3px var(--c-green); opacity: 0;
     animation: ring-echo var(--t-moment) var(--ease-out) var(--t-moment);
   }
-  .end-won-level[data-landed] { animation: level-land var(--t-moment) var(--ease-out); }
 }
 @keyframes ring-close { 28% { scale: 0.97; } 50% { scale: 1.055; } }
 @keyframes ring-echo { from { scale: 1; opacity: 0.36; } to { scale: 1.36; opacity: 0; } }
-@keyframes level-land { 30% { scale: 1.08; } }
 .end-day { display: flex; align-items: center; gap: 16px; }
 .review-end h2 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .end-recall { margin: 14px 0 0; color: var(--muted); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
@@ -2756,17 +2700,8 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .ahead-ends { display: flex; justify-content: space-between; margin-top: 4px; color: var(--faint); font-size: 12px; }
 .ahead .day-dot { opacity: 0; transform: translateY(-16px); transition: opacity var(--t-3) var(--ease-out) var(--after), transform var(--t-4) var(--ease-out) var(--after); }
 .ahead[data-go] .day-dot { opacity: 1; transform: none; }
-/* What became solid, a row for each skill: its gems are cut where they stand. */
 /* Review's own green is not a skill's: one without a colour is as grey here as on Home. */
-:is(.review, .review-pick) :is(.skill-icon, .pick-gems, .review-memory, .review-moment, .ahead .day-dot, .end-won li):not([data-color]) { --skill: initial; }
-.end-won { list-style: none; display: grid; gap: 4px; margin: 24px 0 0; padding: 0; }
-.end-won li { display: flex; flex-wrap: wrap; /* its gems go under a name that needs the row */ align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
-.end-won-name { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.end-won-level { flex: none; color: color-mix(in srgb, var(--skill, var(--text)) var(--word), var(--text)); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.end-won-gems { flex: none; margin-left: auto; display: flex; align-items: center; gap: 4px; }
-.end-won .end-won-more { min-height: 0; margin-top: 4px; color: var(--muted); font-size: 13px; }
-.end-won-gems > span { display: grid; }
-.end-won-gems b { margin-left: 4px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+:is(.review, .review-pick) :is(.skill-icon, .review-memory, .review-moment, .ahead .day-dot):not([data-color]) { --skill: initial; }
 /* The mole and his one line, last. Their room is held from the start, so nothing moves when he comes. */
 .end-mole { display: flex; align-items: center; gap: 16px; margin: 28px 0 0; transition: opacity var(--t-4) var(--ease-out), transform var(--t-4) var(--ease-out); }
 .end-mole[data-waits] { opacity: 0; transform: translateY(8px); }
@@ -2817,8 +2752,6 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .review-dig .review-try-from { flex: none; white-space: pre; }
 .review-dig .review-try-from::before { content: " · "; }
 .review-try-from { color: var(--faint); font-size: 12px; }
-.gem-cutting { position: relative; display: inline-grid; place-items: center; }
-.gem-cutting > span { display: block; transform-origin: 50% 85%; will-change: transform; }
 @keyframes pop { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
 
 /* Ask about this (D61): a short thread under the card, ChatGPT-style, with one input. */
@@ -3559,7 +3492,6 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .review-end { max-width: none; }
 .phone .review-end h2 { font-size: 30px; }
 .phone .end-recall { font-size: 17px; }
-.phone .end-won-name { font-size: 16px; }
 
 .phone .review-end .quiz-faint { margin-top: 24px; }
 .phone .review-end .review-foot { flex-direction: column-reverse; align-self: stretch; gap: 12px; margin-top: auto; padding-top: 32px; }
@@ -3898,7 +3830,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .phone-settings .apple-btn { height: 44px; border-radius: 8px; font-size: 19px; }
 .phone .phone-settings .cloud-error { padding: 0 14px 12px; font-size: 13px; }
 /* "How did it go?" on a try and at the check-in: its buttons are thumb-sized, under the field. */
-.phone :is(.try-did, .end-plan, .forge-add) .settings-btn { height: 44px; padding: 0 16px; font-size: 15px; }
+.phone :is(.checkin, .try-did, .end-plan, .forge-add) .settings-btn { height: 44px; padding: 0 16px; font-size: 15px; }
 /* The new try's fields are 44 pt taps too (Codex UX sweep 5). */
 .phone .forge-add .field { min-height: 44px; }
 .phone :is(.checkin, .part-recall, .review-end) :is(.try-did, .end-plan) .field { min-height: 44px; padding: 9px 12px; font-size: 17px; }
@@ -4741,23 +4673,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .skill-contents-pop .skill-part:is(:hover, :focus-visible) { outline: none; background: var(--bg-hover); color: var(--text); }
 .skill-contents-pop .skill-part[aria-current] { color: var(--text); }
 .skill-contents-pop .skill-part[aria-current]::before { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--text); left: 8px; top: 11px; }
-/* With more gems than leave room beside them, the level goes under them whole, never broken down to a lone "3". */
-.skill-strength-line { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 36px; margin: 6px 0 0; padding: 4px 9px; border-radius: 8px; color: var(--muted); font-size: 13px; text-align: left; }
-.skill-strength-line:hover { background: var(--bg-hover); color: var(--text); }
-.skill-strength-line .lv { min-width: 0; } /* clear of the mole */
-/* The level a skill is at, on the foot of its icon's ring. */
-.skill-level { position: absolute; left: 50%; bottom: -8px; min-width: 22px; height: 22px; margin-left: -11px; padding: 0 5px; border-radius: 999px; box-shadow: 0 0 0 3px var(--bg); background: color-mix(in srgb, var(--skill, var(--text)) 86%, var(--text)); /* its number at 4.5:1 */ color: var(--bg); font: 700 13px/22px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
-.skill-level[data-landed] { animation: mark-landed var(--t-moment) var(--ease-spring); }
-@media (prefers-reduced-motion: reduce) { .skill-level[data-landed] { animation: none; } }
-.skill-strength-pop { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: var(--radix-popper-available-height); }
-.skill-strength-pop h2 { margin: 0; font-size: 14px; font-weight: 600; }
-.skill-strength-pop .what { margin: 0; color: var(--text-read); font-size: 13px; line-height: 19px; }
-.skill-strength-pop .states { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.skill-strength-pop .states li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13px; }
-.skill-strength-pop .states b { font-weight: 600; }
-.skill-strength-pop .states .why { display: block; color: var(--muted); }
-.skill-strength-pop .pill-btn { align-self: flex-start; }
-.phone .skill-strength-pop .pill-btn { min-height: 44px; }
 .part-recall-mark { position: absolute; transform: translateY(-50%); height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
 .part-recall-mark:hover, .part-recall-mark:focus-visible { color: var(--text); background: color-mix(in srgb, var(--skill, var(--accent)) 18%, transparent); }
 .part-recall { max-width: var(--note); padding-bottom: 48px; }
@@ -4908,3 +4823,37 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 @media (prefers-reduced-motion: reduce) {
   .overlay, .overlay .panel, .review, .main > *, .preq-body, .front-body { transition: none !important; }
 }
+
+/* What he has shown; the optional real-use measures take no space until earned. */
+.shown-counts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.skill-shown { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.shown-line { max-width: 100%; flex-shrink: 0; }
+
+/* Home keeps to the ring alone: it lines up down the list, and its words are on hover and on the skill's page. */
+.home-shown { flex: none; display: grid; border-radius: 50%; --ring: var(--skill, var(--muted)); }
+.home-shown:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.phone .shown-counts { font-size: calc(13px * var(--type, 1)); }
+.shown-count { padding: 4px 0; min-height: 44px; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+.shown-info { max-width: min(300px, calc(100vw - 24px)); padding: 12px; color: var(--text); font-size: 14px; }
+
+.shown-counts > span { outline-offset: 3px; }
+.phone .pocket-lines { margin: 0; }
+/* A real use, or a plan that no longer needs a reminder. Never covers an action. */
+.try-moment { position: fixed; top: max(56px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 1500; display: flex; align-items: center; gap: 12px; padding: 12px 16px; width: max-content; max-width: calc(100vw - 32px); background: var(--bg-float); box-shadow: var(--float); border-radius: 12px; pointer-events: none; }
+.try-moment > span { min-width: 0; font-size: 14px; }
+.try-moment strong { display: block; font-size: 13px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.try-moment > .tool { width: 40px; height: 40px; }
+.paper-pick { overflow: visible; }
+.paper-pick .paper-under { fill: color-mix(in srgb, var(--skill, var(--apply-solid)) 42%, #0c0a14); transform: translate(0.55px, 0.85px); }
+.paper-pick .iron-front { fill: color-mix(in srgb, var(--skill, var(--apply-solid)) 88%, #10231e); }
+.paper-pick .iron-top { fill: color-mix(in srgb, var(--skill, var(--apply-solid)) 66%, #fff); }
+.paper-pick .pick-rest { fill: color-mix(in srgb, var(--skill, var(--apply-solid)) 30%, var(--bg-active)); }
+.paper-pick .haft { fill: color-mix(in srgb, var(--skill, var(--apply-solid)) 72%, #10231e); }
+.paper-pick .haft-lit { fill: var(--skill, var(--apply-solid)); }
+.paper-pick .laid { transform-box: fill-box; transform-origin: 50% 0; animation: try-pick-laid var(--t-moment) var(--ease-out) both; }
+.tool.paper-pick { width: 16px; height: 16px; flex: none; }
+.desk-mark .paper-pick { width: var(--mark); height: var(--mark); }
+@keyframes try-pick-laid { from { transform: scaleY(0.1); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .paper-pick .laid { animation: none; } }
+
+.checkin > .try-did-actions { margin-top: 22px; }

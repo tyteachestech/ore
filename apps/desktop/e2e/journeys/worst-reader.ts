@@ -87,9 +87,9 @@ journey("worst case: What to review shows a skill's name, a long question opens 
   await page.keyboard.press("Meta+r");
   const rows = page.locator(".review-pick .pick-row");
   await rows.first().waitFor();
-  // No row here has a gem to win back: its column takes no room from the names.
-  const gap = await rows.first().evaluate((row) => row.getBoundingClientRect().right - Math.max(...[...row.querySelectorAll(".pick-gems > span")].map((e) => e.getBoundingClientRect().right)));
-  if (gap > 40) throw new Error(`an empty column ${Math.round(gap)}px wide stands after the gems while a name is cut (F2818)`);
+  // Nothing stands after a name, so it has the whole row.
+  const gap = await rows.first().evaluate((row) => row.getBoundingClientRect().right - Math.max(...[...row.querySelectorAll(".name")].map((e) => e.getBoundingClientRect().right)));
+  if (gap > 40) throw new Error(`an empty column ${Math.round(gap)}px wide stands after the name while a name is cut (F2818)`);
   await rows.filter({ has: page.locator(".name", { hasText: /^C$/ }) }).click({ modifiers: ["Alt"] });
   await page.locator(".review-pick").getByRole("button", { name: /^Start review/ }).click();
   const q = page.locator(".review-q");

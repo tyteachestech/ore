@@ -28,10 +28,10 @@ test("what to review puts Focus skills first, then Normal, then Light, and never
   expect(dueSkills(today, skills).map((r) => r.skill.id)).toEqual(["focus", "old", "light"]);
 });
 
-test("a row carries what a session there could win: gems one Good from cut today, and loose ones (D249)", () => {
+test("a row says how many exercises are due", () => {
   const skills = [{ id: "a", name: "A" }, { id: "b", name: "B" }] as Skill[];
   const today = { skills: [{ skill: "a", due: 3, ready_today: 2, win_back: 1 }, { skill: "b", due: 5, ready_today: 0, win_back: 0 }], no_skill_due: 1 } as Today;
-  expect(dueSkills(today, skills).map((r) => [r.skill.name, r.near, r.loose])).toEqual([["B", 0, 0], ["A", 2, 1], ["No skill", 0, 0]]);
+  expect(dueSkills(today, skills).map((r) => [r.skill.name, r.due])).toEqual([["B", 5], ["A", 3], ["No skill", 1]]);
 });
 
 // F931
@@ -71,6 +71,9 @@ test("Home opens on the last numbers it read: the same day as they were, a later
     expect((await launch()).lastToday()?.caught_up).toBe(true);
     at("2026-12-24"); // more may be due by now
     expect((await launch()).lastToday()).toBeNull();
+    at("2026-12-23");
+    kept.set("ore.today", JSON.stringify({ day: "2026-12-23", today: { ...today, skills: [{ skill: "learning", solid: 3 }] } }));
+    expect((await launch()).lastToday()).toBeNull(); // an old cache cannot supply the new measures
     kept.set("ore.today", "{half");
     expect((await launch()).lastToday()).toBeNull();
   } finally {

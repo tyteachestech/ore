@@ -378,7 +378,7 @@ journey("skill page at its worst: an empty skill says what each part is for; wor
   await open();
   const cells = page.locator(".desk-strip .desk-cell");
   await until("an empty skill's three ways to start", async () => (await cells.allInnerTexts()).map((t) => t.trim()).join("|") === "Add something to read|Plan something to try|Ask a question");
-  if (await page.locator(".skill-strength-line").count()) throw new Error("a strength line on a skill with no exercises");
+  if (await page.locator(".skill-shown .shown-line").count()) throw new Error("a history line before two proofs");
   await page.getByRole("button", { name: "Write what you know" }).waitFor();
 
   const made = (await ore("add", file, "--no-enrich", `--skill=${empty.id}`)) as { id: string };

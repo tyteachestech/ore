@@ -216,7 +216,7 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
       await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
       const sk = page.locator(".phone-skill");
       await sk.locator(".skill-goal").waitFor();
-      await sk.locator(".skill-strength-line").waitFor();
+      await sk.locator(".skill-shown").waitFor();
       await sk.locator(".phone-skill-note [contenteditable=true]").waitFor();
       await slid(page);
       const wide = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".phone-skill *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className).slice(0, 3));

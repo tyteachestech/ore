@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
-  TYLER_SKILLS, addHighlight, addSkill, addSource, addText, markEnrichSkipped, addTutorCard, findItem, initLibrary, readAnnotations, recordReview, setItemStatus, setSkillLook, skillNotesPath, updateItemMeta, writeCardMeta, writeNewCard, startSession, endSession,
+  TYLER_SKILLS, addHighlight, appendJsonl, findCard, paths, addSkill, addSource, addText, markEnrichSkipped, addTutorCard, findItem, initLibrary, readAnnotations, recordReview, setItemStatus, setSkillLook, skillNotesPath, updateItemMeta, writeCardMeta, writeNewCard, startSession, endSession,
 } from "../../../../packages/core/src/index.ts";
 
 const root = process.argv[2]!;
@@ -157,6 +157,13 @@ for (const [i, c] of cards.slice(0, 4).entries()) await recordReview(lib, c.meta
 // One card with a history for its timeline (D149): kept with the gaps widening, slipped, kept, slipped
 // again just before the loop's Good above, so it is due today.
 for (const [d, rating] of [[60, 3], [57, 3], [50, 1], [49, 3], [42, 3], [30, 3], [9, 1]] as const) await recordReview(lib, cards[2]!.meta.id, { rating, confidence: 2, now: past(d) });
+// One he explained from memory days apart and then solved as a new case, so Learning has something shown. Retired, so it
+// is never due and changes no queue: what he has shown still counts (D-new-shown-ring).
+const proven = card(a1.meta.id, ["learning"], "Explain why a test a week later beats one the same day.", "Some forgetting makes the recall effortful, and effortful recall is what strengthens it.", ["Names the effort of recall"]);
+const remix = { id: "01MOCKPROVENREMIX000000000", rev: 1, card: proven.meta.id, type: "new-case", setting: "a choir", question: "A choir rehearses a new piece. When should they first sing it without the score?", answer: "Some days later, once a little has faded.", rubric: ["Waits for some forgetting"], maps: [0], status: "ready", created: past(48).toISOString(), ai: { vendor: "claude", model: "mock", prompt_version: "variant@1" } };
+appendJsonl(paths.variants(lib, proven.meta.id), remix);
+for (const [d, variant] of [[52, undefined], [47, undefined], [38, remix.id]] as const) await recordReview(lib, proven.meta.id, { rating: 3, confidence: 2, now: past(d), variant });
+writeCardMeta(proven, { ...findCard(lib, proven.meta.id).meta, state: "retired" });
 await startSession(lib); await recordReview(lib, cards[4]!.meta.id, { rating: 3, confidence: 3 }); await endSession(lib);
 // A card the tutor kept yesterday: it knows its source but no passage in it, and is new in review today.
 const kept = await addTutorCard(lib, a3.meta.id, { kind: "card", content_type: "fact", question: "Which word links the Story Spine's middle beats?", answer: "Because.", rubric: [] }, { vendor: "claude", model: "mock", prompt_version: "tutor@3" });

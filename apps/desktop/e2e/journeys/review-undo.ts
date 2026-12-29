@@ -135,28 +135,26 @@ journey("review: a session's end places what came back on the days ahead, then t
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Set back whatever happens, or every journey after a failure here would run with Reduce Motion on.
   // A day most of the session comes back on, and a skill with no colour and a longer name that cut nine gems.
-  const path = /\/ore$/, skill = "self-regulation-motivation", name = "Self-Regulation & Motivation";
+  const path = /\/ore$/, skill = "self-regulation-motivation";
   await page.route(path, async (route) => {
     const args = route.request().postDataJSON().args as string[];
     if (args[0] !== "session" || args[1] !== "end") return route.fallback();
     const response = await route.fetch(), ended = await response.json();
     const due = new Date(Date.now() + 15 * 86_400_000).toISOString();
-    await route.fulfill({ response, json: { ...ended, ahead: Array(13).fill({ due, skill }), cut: Array(9).fill(skill), grades: [], polished: [] } });
+    await route.fulfill({ response, json: { ...ended, ahead: Array(13).fill({ due, skill }), explained: 9, applied: 0 } });
   });
   try {
     await finish();
     // Month rehearsal, maker M13, M14 and M29.
     const drawn = await page.evaluate(() => {
-      const row = document.querySelector<HTMLElement>(".end-won li")!, title = row.querySelector(".end-won-name")!;
-      row.parentElement!.style.width = "342px"; // the iPhone's
       const green = getComputedStyle(document.querySelector(".review")!).getPropertyValue("--skill").trim();
       return {
-        name: title.textContent, cut: title.scrollWidth > title.clientWidth,
+        summary: document.querySelector(".end-recall")?.textContent,
         places: new Set([...document.querySelectorAll(".ahead .day-dot")].map((d) => d.getAttribute("cy"))).size,
-        green: [".ahead .day-dot", ".end-won li", ".end-won .skill-icon", ".end-won .gem"].filter((q) => getComputedStyle(document.querySelector(q)!).getPropertyValue("--skill").trim() === green),
+        green: [".ahead .day-dot"].filter((q) => getComputedStyle(document.querySelector(q)!).getPropertyValue("--skill").trim() === green),
       };
     });
-    if (drawn.name !== name || drawn.cut || drawn.places !== 13 || drawn.green.length) throw new Error(`the end of a big session in a skill without a colour: ${JSON.stringify(drawn)}`);
+    if (!drawn.summary?.startsWith("Explained 9.") || drawn.places !== 13 || drawn.green.length) throw new Error(`the end of a big session in a skill without a colour: ${JSON.stringify(drawn)}`);
     const still = await look();
     if (still.waits || !still.dots) throw new Error(`Reduce Motion: ${JSON.stringify(still)}`);
     // The ring lights a frame after the screen is up (Ring.tsx), and a second session only adds minutes (F2395).
@@ -270,9 +268,9 @@ journey("review: when the day's goal closes the mole says so and the session goe
 
 journey("review: a session whose receipt carries then and now shows the question with his answer then over his answer today (D248)", async (page) => {
   const log = oreCalls(page);
-  // The receipt's then and now needs a typed miss three weeks old, which no journey can make: the rule is
+  // The receipt's then and now needs a written explanation six months old, which no journey can make: the rule is
   // core's (today.test.ts). Here the receipt is given one, to see it on the end screen.
-  const then_now = { card: "x", question: "Why does retrieval practice beat rereading?", then_ts: new Date(Date.now() - 29 * 864e5).toISOString(), then: "not sure", now: "Pulling it out of memory strengthens it" };
+  const then_now = { card: "x", question: "Why does retrieval practice beat rereading?", then_ts: new Date(Date.now() - 190 * 864e5).toISOString(), then: "not sure", now: "Pulling it out of memory strengthens it" };
   await page.route(/\/ore$/, async (route) => {
     const args = ((JSON.parse(route.request().postData() ?? "{}") as { args?: string[] }).args ?? []);
     if (!(args[0] === "session" && args[1] === "end")) return route.fallback();
@@ -293,7 +291,7 @@ journey("review: a session whose receipt carries then and now shows the question
     await page.keyboard.press("Enter");
     await box.getByRole("button", { name: "Hide answers" }).waitFor();
     const text = await box.innerText();
-    for (const want of [then_now.question, "4 weeks ago", then_now.then, "Today", then_now.now]) if (!text.includes(want)) throw new Error(`then and now lacks ${JSON.stringify(want)}: ${JSON.stringify(text)}`);
+    for (const want of [then_now.question, "6 months ago", then_now.then, "Today", then_now.now]) if (!text.includes(want)) throw new Error(`then and now lacks ${JSON.stringify(want)}: ${JSON.stringify(text)}`);
     await page.keyboard.press("Enter");
     await compare.waitFor();
     await page.getByRole("button", { name: "Done", exact: true }).click();

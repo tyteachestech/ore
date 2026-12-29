@@ -82,7 +82,6 @@ describe("review sounds", () => {
   test("the mole speaks only at a session's end worth a word: a new level, a rare recall, the day's goal met", () => {
     const s = (o: Partial<SessionEnd> = {}) => ({ kept: 5, ...o }) as SessionEnd;
     const voice = (first: Parameters<typeof endVoice>[0], o: Partial<Parameters<typeof endVoice>[1]> = {}) => endVoice(first, { session: s(), closed: false, ...o });
-    expect(voice({ text: "", rare: { kind: "level", skill: "x" } })).toBe("cheer");
     expect(voice({ text: "", rare: { kind: "then" } })).toBe("curious");
     expect(voice({ text: "", rare: { kind: "long" } })).toBe("surprised");
     expect(voice({ text: "", rare: { kind: "rescued" } })).toBe("proud");

@@ -7,7 +7,7 @@ import { store } from "./store";
 import { touches } from "../../../packages/cli/src/answers";
 // What each `ore` command answers is described once, where it is built (packages/cli/src/answers.ts): a field
 // renamed there is a type error here, never a value that silently reads as empty.
-import type { Annotation, BackgroundFailure, CardFull, ReviewEntry, Intent, Item, SearchHit, Skill, SkillColor, Status, Strength } from "../../../packages/cli/src/answers";
+import type { Annotation, BackgroundFailure, CardFull, ReviewEntry, Intent, Item, SearchHit, Skill, SkillColor, Status } from "../../../packages/cli/src/answers";
 export type * from "../../../packages/cli/src/answers";
 
 /** The iPhone build (`ORE_PHONE=1 vite build`, apps/phone). */
@@ -261,14 +261,6 @@ export const visible = (a: Annotation) => a.status !== "deleted";
 
 /** Where the next level stands, framed from the last level until halfway and from the goal after
  *  (D63: motivation sags in the middle when it is counted from one end only). */
-export function levelProgress(k: Pick<Strength, "solid" | "level" | "next_level_at">): { share: number; line: string } {
-  const from = 5 * k.level ** 2;
-  const left = k.next_level_at - k.solid;
-  const since = k.solid - from;
-  const share = Math.max(0, Math.min(1, since / Math.max(1, k.next_level_at - from)));
-  return { share, line: k.level > 0 && since > 0 && since < left ? `${since} since level ${k.level}` : `${left} to level ${k.level + 1}` };
-}
-
 /** `ore session end` (D62). */
 /** The end screen says how many were rescued only when they are a minority of the session: over a backlog
  *  (the normal state, docs/design/daily-session.md) nearly every card is, so the line would say nothing. */

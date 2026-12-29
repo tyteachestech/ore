@@ -1,4 +1,7 @@
-import { dirname } from "node:path";
+import { readAnnotations, type Annotation } from "./annotations.ts";
+import { hasMark, markStatus } from "./marks.ts";
+import { useCount } from "./tries.ts";
+import { dirname, join } from "node:path";
 import { withIndex, withReviewIndex, type CardRow, type LibraryIndex } from "./db.ts";
 import { errorLine } from "./fsutil.ts";
 import { readItemDir } from "./items.ts";
@@ -24,12 +27,6 @@ export const nextLevelAt = (solid: number) => 5 * (level(solid) + 1) ** 2;
 export const passedVariant = (r: Pick<Review, "variant" | "rating">) => !!r.variant && r.rating >= 3;
 
 export type GemGrade = "cut" | "mended" | "polished";
-/** The grade of one card's gem from its reviews in time order (D197), null while it isn't solid: polished once
- *  a remix was passed, else mended if it fell from solid and came back. The session receipt's rule; `strength` counts by the same one. */
-export function gemGrade(reviews: Pick<Review, "variant" | "rating" | "state_after">[]): GemGrade | null {
-  const { solid, fell, applied } = gemPast(reviews);
-  return !solid ? null : applied ? "polished" : fell ? "mended" : "cut";
-}
 /** One card's gem history from its reviews in time order, the one rule every screen reads: `solid` after the
  *  last review, `cutOnce` ever solid, `fell` from solid at least once, `wonBack` solid again after a fall,
  *  `applied` a remix passed. */
@@ -44,6 +41,57 @@ export function gemPast(reviews: Pick<Review, "variant" | "rating" | "state_afte
     if (passedVariant(r)) p.applied = true;
   }
   return p;
+}
+
+export interface SkillShown {
+  explained: number;
+  applied: number;
+  used: number;
+  habit: number;
+  history: { date: string; total: number }[];
+}
+
+/** First proof of each kind, including retired exercises. Reviews arrive in time order. */
+export function shown(cards: Pick<CardRow, "id" | "kind" | "skills">[], reviews: Pick<Review, "card" | "ts" | "rating" | "variant">[], skill: string, tries: Annotation[] = [], onProof?: (review: Pick<Review, "card" | "ts" | "rating" | "variant">, kind: "explained" | "applied") => void): SkillShown {
+  const mine = new Map(cards.filter((c) => c.skills.includes(skill)).map((c) => [c.id, c.kind]));
+  const first = new Map<string, string>(), explained = new Set<string>(), applied = new Set<string>();
+  const days = new Map<string, number>();
+  for (const r of reviews) {
+    if (!mine.has(r.card)) continue;
+    const day = localDay(r.ts);
+    let gain = 0;
+    if (mine.get(r.card) === "prompt" && r.rating >= 3 && first.has(r.card) && first.get(r.card)! < day && !explained.has(r.card)) {
+      explained.add(r.card);
+      onProof?.(r, "explained");
+      gain++;
+    }
+    if (passedVariant(r) && !applied.has(r.card)) {
+      applied.add(r.card);
+      onProof?.(r, "applied");
+      gain++;
+    }
+    if (!first.has(r.card)) first.set(r.card, day);
+    if (gain) days.set(day, (days.get(day) ?? 0) + gain);
+  }
+  let total = 0;
+  return { explained: explained.size, applied: applied.size, used: tries.filter((t) => useCount(t) > 0).length,
+    habit: tries.filter((t) => markStatus(t, "apply") === "done").length,
+    history: [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, gain]) => ({ date, total: total += gain })) };
+}
+
+/** Read each source's marks once, including archived sources. */
+export function shownTries(index: LibraryIndex, only?: string): Map<string, Annotation[]> {
+  const groups = new Map<string, Annotation[]>();
+  for (const item of index.items()) {
+    if (only && !item.skills.includes(only)) continue;
+    const tries = readAnnotations({ dir: dirname(join(index.lib.root, item.path)) }).filter((a) => hasMark(a, "apply"));
+    for (const skill of item.skills) {
+      const group = groups.get(skill) ?? [];
+      group.push(...tries);
+      groups.set(skill, group);
+    }
+  }
+  return groups;
 }
 
 /** A skill's strength (D62, D63). `solid`: live cards with stability of 21 days or more. `growing`:
@@ -168,7 +216,9 @@ export interface Today {
   /** Back after a gap (D365): he has reviewed before, not today, and not on the two days before
    *  today that count (weekends are skipped under weekdays only), and something is due. */
   away: boolean;
-  skills: ({ skill: string; due: number } & Omit<Strength, "explain">)[];
+  /** Hide the backlog until the first session after fourteen days away ends. */
+  returning?: boolean;
+  skills: ({ skill: string; due: number } & Omit<Strength, "explain"> & { shown: SkillShown })[];
   /** Labels from the same read as the counts, for What to review at launch. */
   review_skills?: Pick<Skill, "id" | "name" | "priority" | "icon" | "color">[];
   /** Sources whose doc.md can't be read (files-10): they drop out of every list, so Home names them. */
@@ -224,7 +274,7 @@ function progress({ reviews, selected, w }: DayInputs) {
   const history = mergedReviews(cards, reviews, w);
   const totals = {
     goal_minutes: s.goal_minutes, goal_ms: goal, counts: counts(day), active_ms: activeMs, met,
-    due: queue.length, new_per_day: s.new_per_day,
+    ...({ returning: selected.returning } as Pick<Today, "returning">), due: queue.length, new_per_day: s.new_per_day,
     new_waiting: cards.filter((c) => c.state !== "retired" && !c.fsrs).length - drafts.length,
     exercises: cards.filter((c) => c.state !== "retired").length,
   };
@@ -284,9 +334,14 @@ function summarize(index: LibraryIndex, now: Date, inputs: DayInputs): Today {
 
   const med = medians(reviews, new Map(cards.map((c) => [c.id, c.kind])));
   const estimate = queue.reduce((t, e) => t + med[e.kind], 0);
+  const bySkill = new Map<string, CardRow[]>(), reviewGroups = new Map<string, Review[]>();
+  const cardSkills = new Map(cards.map((c) => [c.id, c.skills]));
+  for (const c of cards) for (const id of c.skills) { const group = bySkill.get(id) ?? []; group.push(c); bySkill.set(id, group); }
+  for (const r of history) for (const id of cardSkills.get(r.card) ?? []) { const group = reviewGroups.get(id) ?? []; group.push(r); reviewGroups.set(id, group); }
+  const tries = shownTries(index);
   const skills = skillList.map((k) => {
-    const { explain: _, ...st } = strength(cards, history, k.id, w, now, k.earned_peak);
-    return { skill: k.id, due: k.archived ? 0 : queue.filter((e) => e.skills.includes(k.id)).length, ...st };
+    const { explain: _, ...st } = strength(bySkill.get(k.id) ?? [], reviewGroups.get(k.id) ?? [], k.id, w, now, k.earned_peak);
+    return { shown: shown(bySkill.get(k.id) ?? [], reviewGroups.get(k.id) ?? [], k.id, tries.get(k.id)), skill: k.id, due: k.archived ? 0 : queue.filter((e) => e.skills.includes(k.id)).length, ...st };
   });
   return {
     ...s,

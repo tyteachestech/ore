@@ -86,7 +86,7 @@ export function Margin({ host, parts, text, tries, questions, onSource, onTry, o
               <TryMark t={t} size={22} />
               <span>
                 <span className="t">{planOf(t)}</span>
-                <span className="s">{t.status === "done" ? "Yours" : t.active ? last ? `Last time: ${last}` : "Trying now" : usesOf(t) ? `Used · ${t.when}` : t.when}</span>
+                <span className="s">{t.status === "done" ? "Part of how I work" : t.active ? last ? `Last time: ${last}` : "Trying now" : usesOf(t) ? `Used · ${t.when}` : t.when}</span>
               </span>
             </button>
           ),

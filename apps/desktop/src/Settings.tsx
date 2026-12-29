@@ -31,7 +31,7 @@ import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpaci
 import * as RadioGroup from "@radix-ui/react-radio-group";
 
 type Vendor = "claude" | "codex";
-type Review = { goal_minutes: number; weekdays_only: boolean; new_per_day: number; remix: boolean; plan: string; reminder: string };
+type Review = import("../../../packages/cli/src/answers").ReviewSettings;
 /** `problems`: values in skills.yaml Ore left out for their defaults (a hand edit it can't use). */
 type Job = "tutor" | "grade" | "write" | "ask";
 type JobAi = { ai: Vendor; model: string } | null;
@@ -102,7 +102,7 @@ export function useReminderAgent() {
  *  what it does and its control. Every change saves at once; Esc goes back to where he was. */
 export type { Section as SettingsSection };
 /** The iPhone's Settings says the same (phone/Settings.tsx). */
-export const VOICE_TEXT = "A word from the mole when a session ends on a new level, a met goal or a rare recall.";
+export const VOICE_TEXT = "A word from the mole when a session ends on a met goal or a rare recall.";
 
 export function Settings({ section: initial, onClose, notify, giveBack }: { giveBack: () => HTMLElement | null; section?: Section; onClose: () => void; notify: Notify }) {
   const [section, setSection] = useState<Section>(() => initial ?? (SECTIONS.some((s) => s.id === load(LAST)) ? (load(LAST) as Section) : SECTIONS[0].id));
@@ -243,7 +243,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
     return ok;
   };
   /** What each goal setting is called in an Undone toast. */
-  const NAMES: Record<string, string> = { minutes: "Minutes a day", "weekdays-only": "Weekdays only", "new-per-day": "New exercises a day", plan: "When you review", remix: "Remix exercises" };
+  const NAMES: Record<string, string> = { "ask-plans": "Ask if a plan came up", minutes: "Minutes a day", "weekdays-only": "Weekdays only", "new-per-day": "New exercises a day", plan: "When you review", remix: "Remix exercises" };
   const setGoal = async <K extends keyof Review>(key: K, flag: string, value: Review[K]): Promise<boolean> => {
     const d = dataRef.current;
     if (!d) return false;
@@ -540,6 +540,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                       onChange={(v) => void setGoal("goal_minutes", "minutes", Number(v))}
                     />
                   </Row>
+                  <Row title="Ask if a plan came up" htmlFor="ask-plans"><Switch.Root id="ask-plans" className="switch" checked={data.review.ask_plans} onCheckedChange={(v) => void setGoal("ask_plans", "ask-plans", v)}><Switch.Thumb className="switch-thumb" /></Switch.Root></Row>
                   <Row title="Weekdays only" text="Weekends never count against your week." htmlFor="weekdays">
                     <Switch.Root
                       id="weekdays"

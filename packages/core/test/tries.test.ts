@@ -292,3 +292,16 @@ test("Trying now links a shared plan to a visible skill and a typed plan directl
   await archiveSkill(lib, "teaching", true);
   expect(tryingNow(lib).map((t) => t.id).sort()).toEqual([tried.id, a.id].sort()); // Review still sees archived-only plans
 });
+
+test("a saved use can become part of how he works and reopen without inventing another use", async () => {
+  const lib = await tempLibrary();
+  const source = await addText(lib, ARTICLE, { skills: ["storytelling"] });
+  const item = findItem(lib, source.meta.id);
+  const a = addHighlight(item, { exact: "Open on the moment of change", intent: "apply" });
+  const used = (await markTried(lib, a.id, { again: true, reflection: "Used it at work" })).tried;
+  const done = (await markTried(lib, a.id, { undo: true })).tried;
+  expect(useCount(done)).toBe(useCount(used));
+  await new Promise(resolve => setTimeout(resolve, 5));
+  const back = (await markTried(lib, a.id, { again: true, reflection: done.reflection })).tried;
+  expect(back.uses).toEqual(used.uses);
+});

@@ -12,10 +12,10 @@ import { ore, opt } from "../ore";
 import { errorText, type Notify } from "../util";
 import { allowReminders, planReminders } from "./reminder";
 
-type Review = { goal_minutes: number; weekdays_only: boolean; new_per_day: number; plan: string; reminder: string };
-type Key = keyof Review;
-const FLAG: Record<Key, string> = { goal_minutes: "minutes", weekdays_only: "weekdays-only", new_per_day: "new-per-day", plan: "plan", reminder: "reminder" };
-const NAME: Record<Key, string> = { goal_minutes: "Minutes a day", weekdays_only: "Weekdays only", new_per_day: "New exercises a day", plan: "When you review", reminder: "the reminder" };
+type Review = import("../../../../packages/cli/src/answers").ReviewSettings;
+type Key = Exclude<keyof Review, "remix">;
+const FLAG: Record<Key, string> = { ask_plans: "ask-plans", goal_minutes: "minutes", weekdays_only: "weekdays-only", new_per_day: "new-per-day", plan: "plan", reminder: "reminder" };
+const NAME: Record<Key, string> = { ask_plans: "Ask if a plan came up", goal_minutes: "Minutes a day", weekdays_only: "Weekdays only", new_per_day: "New exercises a day", plan: "When you review", reminder: "the reminder" };
 /** A reminder turned on starts here; the wheel changes it. */
 const FIRST_TIME = "09:00";
 
@@ -154,6 +154,7 @@ export function PhoneSettings({ reload, notify, switching }: { switching: boolea
             <Row title="Minutes a day" text="Review time that fills the ring on Today.">
               <Seg label="Minutes a day" value={String(review.goal_minutes)} options={goalOptions(review.goal_minutes).map((m) => ({ id: String(m), label: String(m) }))} onChange={(v) => void set("goal_minutes", Number(v))} />
             </Row>
+            <Row title="Ask if a plan came up" htmlFor="ask-plans"><PhoneSwitch id="ask-plans" checked={review.ask_plans} onCheckedChange={(v) => void set("ask_plans", v)} /></Row>
             <Row title="Weekdays only" text="Weekends never count against your week." htmlFor="weekdays">
               <PhoneSwitch id="weekdays" checked={review.weekdays_only} onCheckedChange={(v) => void set("weekdays_only", v)} />
             </Row>

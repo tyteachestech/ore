@@ -1,16 +1,16 @@
 import { GearSix } from "./icons";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
-import { Gem, gemCount, gemHint, GemRing, NearGoal } from "./Gem";
+import { ShownRing } from "./Shown";
 import { Mole } from "./Mole";
 import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { hasIcon, SkillIcon } from "./IconPicker";
-import { lastRead, lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, rereadLocal, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
+import { lastRead, lessonsOf, nextLesson, opt, ore, PHONE, rereadLocal, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { ProgressBar, ThumbLine, minutes, minutesText, Ring } from "./Ring";
+import { ThumbLine, minutes, minutesText, Ring } from "./Ring";
 import { asksWhat, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly, SkillChips, skillGroups, SkillPicker } from "./Skills";
 import { Thumb, thumbSrc } from "./Thumb";
@@ -273,7 +273,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   }, []);
 
   /** Skills with sources or cards; empty ones stay in the sidebar only. */
-  const shown = skills.filter((s) => !s.archived && (items.some((i) => i.skills.includes(s.id)) || today?.skills.some((x) => x.skill === s.id && (x.due || x.solid))));
+  const shown = skills.filter((s) => !s.archived && (items.some((i) => i.skills.includes(s.id)) || today?.skills.some((x) => x.skill === s.id && (x.due || x.shown.explained || x.shown.applied || x.shown.used || x.shown.habit))));
 
   // An archived skill's sources wait off Home too (D173).
   const now = Date.now();
@@ -489,7 +489,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
               </div>
               {/* The due count stays in the hint (D65.4). No dead button when there's nothing due. */}
               {canStart && (
-                <Hint text={`Start review · ${today.due} due, about ${Math.max(1, minutes(today.estimate_ms))} min in all`} keys="review">
+                <Hint text={today.returning ? "Start review" : `Start review · ${today.due} due, about ${Math.max(1, minutes(today.estimate_ms))} min in all`} keys="review">
                   <button className="pill-btn home-go" onClick={ask}>
                     Start review
                   </button>
@@ -672,17 +672,15 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   );
 }
 
-/** One skill's strength (D62, D63): its level, which never drops, and the way to the next one. */
+/** What the learner has shown in this skill. */
 // The rest (ref and handlers) comes from the right-click menu's trigger.
 // The name is the tile's one control, its ⋯ beside it (as the reading rows); a click anywhere else on the tile opens it too.
 function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }: { skill: Skill; strength?: Today["skills"][number]; onOpen: () => void; onStart: () => void; more?: ReactNode } & ComponentProps<"div">) {
-  const lv = k?.level ?? 0;
-  const p = levelProgress({ solid: k?.solid ?? 0, level: lv, next_level_at: k?.next_level_at ?? 5 });
   // Its next due questions fan out under the tile while he hovers or focuses it (D154), read once per visit.
   const [fan, setFan] = useState<DueEntry[]>([]);
   const requested = useRef(false);
   const [showFan, setShowFan] = useState(false);
-  // On the gem ring its own hint speaks, so the questions wait: the two opened over each other.
+  // A count's explanation and the due questions never open over each other.
   const [onRing, setOnRing] = useState(false);
   const due = k?.due ?? 0;
   const tile = (
@@ -694,34 +692,7 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
         <button className="home-skill-name home-open" onClick={onOpen}><span>{s.name}</span></button>
         {more}
       </span>
-      <Hint text={k ? gemHint(k, p.line) : p.line}>
-        <span className="home-level" role="img" aria-label={k ? gemHint(k, p.line) : p.line} tabIndex={0}
-          onPointerEnter={() => setOnRing(true)} onPointerLeave={() => setOnRing(false)} onFocus={() => setOnRing(true)} onBlur={() => setOnRing(false)}>
-          {k ? (
-            <>
-              <GemRing k={k} size={26} />
-              {gemCount(k).kind === "ready" ? (
-                <>
-                  {/* Before a gem is cut, the ones nearly cut in the near-goal column, not a 0 (F2317); the count's
-                      column stays, empty, so the rings and gems line up down Home (F439). */}
-                  <span className="home-solid" />
-                  <span className="near-goal"><span className="near-glow"><Gem kind="ready" size={14} breathe={k.ready_today > 0} />{k.ready}</span></span>
-                </>
-              ) : (
-                <>
-                  <span className="home-solid"><Roll id={`solid:${s.id}`} value={k.solid} /></span>
-                  <NearGoal k={k} size={14} due />
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <span className="home-lv">Lv {lv}</span>
-              <ProgressBar className="home-meter" share={0} />
-            </>
-          )}
-        </span>
-      </Hint>
+      {k && <ShownRing value={k.shown} onPointerEnter={() => setOnRing(true)} onPointerLeave={() => setOnRing(false)} onFocus={() => setOnRing(true)} onBlur={() => setOnRing(false)} />}
     </div>
   );
   if (!due || PHONE) return tile;

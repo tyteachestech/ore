@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { addNew, orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "../src/queue.ts";
+import { returnFirst, addNew, orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "../src/queue.ts";
 
 let n = 0;
 function e(over: Partial<QueueEntry>): QueueEntry {
@@ -191,4 +191,14 @@ describe("never more than two likely misses in a row (D360)", () => {
     const q = winFirst(facts([0.2, 0.3, 0.9, 0.4, 0.7]));
     expect(ids(pace(q))).toEqual(["f2", "f0", "f1", "f4", "f3"]);
   });
+});
+
+test("a return opens with eight highest recalls and keeps the rest in normal order", () => {
+  const queue = Array.from({ length: 12 }, (_, i) => e({ retrievability: i / 12 }));
+  const fresh = e({ due: null, retrievability: 1 });
+  const before = structuredClone(queue);
+  const out = returnFirst([fresh, ...queue]);
+  expect(ids(out.slice(0, 8))).toEqual(ids(queue.slice(4).reverse()));
+  expect(ids(out.slice(8))).toEqual(ids([fresh, ...queue.slice(0, 4)]));
+  expect(queue).toEqual(before);
 });

@@ -97,7 +97,7 @@ const dueJson = (e: QueueEntry) => ({
   priority: e.priority, question: e.question,
 });
 export type DueRow = ReturnType<typeof dueJson>;
-/** `ore stats --skill`: a skill's row with its strength and its solid memories at each of the last 12 week ends. */
+/** `ore stats --skill`: a skill's row with its cumulative proofs. */
 export type SkillStatsRow = NonNullable<ReturnType<typeof skillReport>>;
 /** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69),
  *  what he missed in it, for the end screen's list (D373), and the day each exercise comes back. */
@@ -291,12 +291,12 @@ export const studyCommands: Record<string, Command> = {
           ]),
         ]);
         // remix: variant vs original pass rates, for us to watch the prompts (D66); ai_agreement and explain:
-        // his rating against the AI's, typed against in-head answers; near_cut: his ratings one Good from a cut gem
+        // his rating against the AI's, typed against in-head answers
         // against the other growing ones (D246). The app never shows them.
         if (one) return { data: [one], text };
         const w = loadParams(lib);
         const reviews = readReviews(lib);
-        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews), ...raterStats(mergedReviews(index.cards(), reviews, w), w) }, text };
+        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews), ...raterStats(mergedReviews(index.cards(), reviews, w)) }, text };
       } finally {
         index.close();
       }
@@ -320,8 +320,8 @@ export const studyCommands: Record<string, Command> = {
   },
 
   goal: {
-    usage: '[--minutes N] [--weekdays-only true|false] [--new-per-day N] [--remix true|false] [--plan "<cue>"] [--reminder HH:MM|off]   daily review settings (D60) in skills.yaml; --remix: cards he knows come back as variants (D66); --plan: "After <cue>, I review." ("" clears it); --reminder: one notification a day (D67)',
-    options: { minutes: { type: "string" }, "weekdays-only": { type: "string" }, "new-per-day": { type: "string" }, remix: { type: "string" }, plan: { type: "string" }, reminder: { type: "string" } },
+    usage: '[--minutes N] [--weekdays-only true|false] [--new-per-day N] [--remix true|false] [--ask-plans true|false] [--plan "<cue>"] [--reminder HH:MM|off]   daily review settings (D60) in skills.yaml; --remix: cards he knows come back as variants (D66); --plan: "After <cue>, I review." ("" clears it); --reminder: one notification a day (D67)',
+    options: { minutes: { type: "string" }, "weekdays-only": { type: "string" }, "new-per-day": { type: "string" }, remix: { type: "string" }, "ask-plans": { type: "string" }, plan: { type: "string" }, reminder: { type: "string" } },
     async run(_, f) {
       const lib = openLibrary();
       const bool = (k: string) => {
@@ -333,6 +333,7 @@ export const studyCommands: Record<string, Command> = {
         weekdays_only: bool("weekdays-only"),
         new_per_day: int(f["new-per-day"], "new-per-day"),
         remix: bool("remix"),
+        ask_plans: bool("ask-plans"),
         plan: str(f.plan),
         reminder: f.reminder === "off" ? "" : str(f.reminder),
       });
