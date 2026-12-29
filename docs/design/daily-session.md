@@ -25,7 +25,7 @@ With a backlog that never empties, the question is never "how do I finish?" but 
 | Step | What happens | Built as |
 | --- | --- | --- |
 | 1. Cue | Their own plan, "After my morning coffee, I review", and one reminder a day while the goal is unmet; both live in Settings › Review | D67, D484 |
-| 2. Open | Home asks the question the session opens with. Pressing it, Start review or ↵ starts there with the skills picked last; Choose skills picks others, and 2 minutes starts a short one. The rest of the day's path is under it: one reading, one question, one plan. The minutes so far stand beside it and the due count waits in the hint. | D58, D65.4, D80, D484, D-new-todays-path |
+| 2. Open | Home asks the question the session opens with. Pressing it, Start review or ↵ starts there with the skills picked last; Choose skills picks others, and 2 minutes starts a short one. The rest of the day's path is under it: one reading, one question, one plan. The minutes so far stand beside it and the due count waits in the hint. | D58, D65.4, D80, D484, D489 |
 | 3. Review | One card at a time, full window. The most valuable due cards first, with new cards mixed in at a fixed share (below) | D59, D22, D24 |
 | 4. A new card | Shows the **New** label on first sight, so they read it with care. Answering it approves it; E edits it; ⇧⌘⌫ deletes it. Its FSRS schedule starts from that first answer, like any card | D65.3, D9 |
 | 5. Close | When the goal closes the mole says so and the session flows on (D246); when he leaves, the end screen: what he explained or solved for the first time, and the day each exercise comes back (D478, D467). Keep going goes on | D62, D90, D65.4 |

@@ -601,7 +601,7 @@ journey("source note: Collected, the docked tutor and another source each come b
   const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
   const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title.startsWith(STORY))!.id;
   await ore(["notes", id, `--set=${Array.from({ length: 80 }, (_, i) => `Line ${i + 1} of a long note.`).join("\n\n")}`]);
-  // He scrolls in the very frame the note is drawn, the one a slow machine stretches (F-new-note-place-slow).
+  // He scrolls in the very frame the note is drawn, the one a slow machine stretches (F3259).
   await page.evaluate(() => {
     const look = () => {
       const el = document.querySelector<HTMLElement>(".mynotes-text");
