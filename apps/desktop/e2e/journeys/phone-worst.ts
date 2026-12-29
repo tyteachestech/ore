@@ -27,12 +27,12 @@ journey("phone, worst case: Skills stands on the same margins as Sources, and a 
   await phoneTab(page, "Sources");
   await page.locator(".phone-sources button").first().waitFor();
   const edge = (sel: string) => page.locator(sel).first().evaluate((e) => Math.round(e.getBoundingClientRect().left));
-  const sources = await edge(".phone-sources section");
+  const sources = await edge(".phone-sources section button");
   await phoneTab(page, "Skills");
   const rows = page.locator(".phone-skills section button");
   await rows.first().waitFor();
-  const skills = await edge(".phone-skills section");
-  if (skills !== sources) throw new Error(`Skills' groups start at ${skills}, Sources' at ${sources}`);
+  const skills = await edge(".phone-skills section button");
+  if (skills !== sources) throw new Error(`Skills' rows start at ${skills}, Sources' at ${sources}`);
   await press(page, rows.first());
   const menu = page.getByRole("menu");
   await menu.waitFor();
@@ -124,11 +124,9 @@ journey("phone, worst case: at the largest text a highlight's kinds fit their bu
 
 journey("phone, worst case: Review's four ratings stand clear of each other at the largest text, and Keep going stands clear of Done", async (page) => {
   await small(page);
-  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
-  const pick = page.locator(".review-pick");
-  await tap(page, pick.getByRole("button", { name: "Deselect all" }));
-  await tap(page, pick.locator(".pick-row").filter({ hasText: "Vietnamese" }));
-  await tap(page, pick.getByRole("button", { name: /^Start review/ }));
+  await phoneTab(page, "Skills");
+  await press(page, page.locator(".phone-skills button").filter({ hasText: "Vietnamese" }));
+  await tap(page, page.getByRole("menuitem", { name: "Review this skill" }));
   await largest(page);
   await tap(page, page.getByRole("button", { name: "No idea" }));
   const rates = page.locator(".review-rate button");

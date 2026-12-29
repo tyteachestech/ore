@@ -65,6 +65,7 @@ journey("phone: a hold's lift lands on the menu that opened under the finger: no
   // above whenever its next tap came more than a second later (a slow runner).
   const rows = page.locator(".home-read");
   await rows.nth(2).waitFor();
+  await rows.last().evaluate((r) => r.scrollIntoView({ block: "center" }));
   await press(page, rows.last());
   const menu = page.getByRole("menu");
   await menu.waitFor();
@@ -203,7 +204,7 @@ journey("phone: under a Today title one line says how long is left and where the
         name: row.querySelector(".title")!.textContent!.slice(0, 30),
         line: onLine.map((c) => c.text).join(" | "),
         fresh: !row.querySelector(".thumb-line"),
-        compact: icon && icon.width === 44 && icon.height === 44 && Math.abs(title.left - icon.right - 12) <= 1,
+        compact: icon && icon.width === 24 && icon.height === 44 && Math.abs(title.left - icon.right - 12) <= 1,
         repeated: !!row.querySelector(".home-new"),
         // Under the title, in the row, and nothing on the line cut to a stub: what doesn't fit drops whole.
         under: meta.top >= title.bottom - 1 && Math.abs(meta.left - title.left) <= 1 && meta.bottom <= r.bottom + 1,
@@ -212,7 +213,7 @@ journey("phone: under a Today title one line says how long is left and where the
         chips: [...row.querySelectorAll<HTMLElement>(".chips-button, .chips-add")].filter((c) => c.getBoundingClientRect().width > 0).length,
       };
     }));
-    if (!rows.some((r) => r.compact) || rows.some((r) => r.compact === false)) throw new Error(`Today at ${t.toFixed(2)}: missing covers should be 44pt icons: ${JSON.stringify(rows)}`);
+    if (!rows.some((r) => r.compact) || rows.some((r) => r.compact === false)) throw new Error(`Today at ${t.toFixed(2)}: missing covers should be the kind's icon: ${JSON.stringify(rows)}`);
     const bad = rows.filter((r) => !r.under || r.stubs.length || r.chips || r.repeated || (r.fresh && !/^\d+ (min|h)/.test(r.line)));
     if (bad.length) throw new Error(`Today at ${t.toFixed(2)}: the detail line is off: ${JSON.stringify(bad)}`);
     if (!rows.some((r) => /\d+ (min|h)/.test(r.line))) throw new Error(`Today at ${t.toFixed(2)}: no row says how long is left: ${rows.map((r) => `"${r.line}"`).join(", ")}`);
@@ -657,7 +658,7 @@ journey("phone: Today starts the new day at midnight without a reload (F172)", a
 }, "phone");
 
 journey("phone: VoiceOver hears Explain's answer and that marking is his, its marks show no extra pictures, a picker's Select all is a 44 pt tap, and Done gives focus back (Codex sweep 3, a11y)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }));
   const all = page.locator(".pick-all");
   await all.waitFor();
   const h = await all.evaluate((e) => Math.max(e.getBoundingClientRect().height, parseFloat(getComputedStyle(e, "::after").height) || 0));

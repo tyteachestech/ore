@@ -1047,7 +1047,11 @@ export async function phoneTries(page: Page) {
 /** Opens a source from the Sources tab, by its title. */
 export async function phoneSource(page: Page, title: string) {
   await phoneTab(page, "Sources");
-  await tap(page, page.locator(".phone-sources button").filter({ hasText: title }));
+  const row = page.locator(".phone-sources li button").filter({ hasText: title }).first();
+  await page.locator(".phone-sources li button").first().waitFor();
+  // To read and Done are two lists.
+  if (!(await row.count())) await tap(page, page.locator(".phone-parts button[aria-pressed=false]"));
+  await tap(page, row);
   await phoneReaderReady(page);
 }
 

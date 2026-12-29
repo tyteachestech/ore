@@ -982,7 +982,8 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
             </button>
           </Hint>
         )}
-        <Hint text="Check your answer" keys="finish" side="top">
+        {/* Plain Return checks a typed Fact; on a blank line it reveals the answer. */}
+        <Hint {...(card.kind === "card" && answer.trim() ? { text: <>Check your answer <kbd>↵</kbd></> } : { text: "Check your answer", keys: "finish" as const })} side="top">
           <button id="review-check" className="pill-btn quiz-go" disabled={!answer.trim()} onClick={() => void check()}>
             Check
           </button>

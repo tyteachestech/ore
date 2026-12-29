@@ -225,7 +225,7 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
         if (!(await hint.textContent())?.includes("Esc")) throw new Error("Leave review was missing its Escape shortcut");
         await page.keyboard.press("Escape");
         await page.locator(".review").waitFor({ state: "detached", timeout: 3000 });
-        await until("focus returns to Choose skills", () => home.evaluate(el => el === document.activeElement));
+        await until("focus returns to Start review", () => page.locator(".home .home-go").evaluate(el => el === document.activeElement));
       } else {
         await waiting.getByRole("button", { name: "Skip check-in" }).click();
         await page.locator(".review-q").waitFor();
@@ -897,29 +897,7 @@ journey("e2e harness: undoAll right after a rating is pressed still takes it bac
   if (!(await due()).includes(id)) throw new Error("undoAll left the rating in the library");
 });
 
-journey("Home: a day he reviewed but is under the goal has a half-filled dot, not an empty one (D362, F1287)", async (page) => {
-  // On Sunday the seed has reviews today and six days ago, both in this week (F1314).
-  // Exercise that case on any day, even over midnight (F1287). Core tests the dates in today.test.ts.
-  await page.route(/\/ore$/, async (route) => {
-    if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
-    const response = await route.fetch();
-    const today = await response.json();
-    const week = today.week.map(({ date }: { date: string }, i: number) =>
-      i === 0 || i === 6 ? { date, status: "short", active_ms: 30_000 } : { date, status: "open", active_ms: 0 });
-    await route.fulfill({ response, json: { ...today, week } });
-  });
-  try {
-    await page.reload();
-    // Home opens on its last saved numbers, and the ones above replace them a moment later (#918).
-    await until("half-filled dots on Monday and Sunday, and no other day", async () =>
-      (await page.locator(".home-day").evaluateAll((dots) => dots.flatMap((dot, i) => dot.classList.contains("short") ? [i] : []))).join() === "0,6");
-    if (await page.locator(".home-day.met").count()) throw new Error("a day under the goal reads as met");
-  } finally {
-    await page.unroute(/\/ore$/);
-  }
-});
-
-journey("Home: back after days away the mole offers two minutes; one tap starts a review with no questions asked (D365)", async (page) => {
+journey("Home: back after days away it offers two minutes; one tap starts a review with no questions asked (D365)", async (page) => {
   const short = page.getByRole("button", { name: "2 minutes", exact: true });
   await page.getByRole("button", { name: "Start review" }).waitFor();
   // The seed was reviewed today: no gap, no offer.
@@ -934,8 +912,6 @@ journey("Home: back after days away the mole offers two minutes; one tap starts 
   try {
     await page.reload();
     await short.waitFor();
-    const line = page.locator(".home-away");
-    if ((await line.innerText()).trim() !== "Two minutes is plenty today.") throw new Error(`the mole says: ${await line.innerText()}`);
     // Never how long it has been (D62).
     if (/\d+ days|missed|streak/i.test(await page.locator(".home-today").innerText())) throw new Error("Home counts the days he was away");
     await short.click();

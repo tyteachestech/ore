@@ -26,8 +26,8 @@ journey("Tab shows a focus ring on a control whose hover is a fill (Home's Choos
   await page.keyboard.press("Tab");
   const button = page.locator(".home-short").first();
   await button.focus();
-  const ring = await button.evaluate((b) => b.matches(":focus-visible") && getComputedStyle(b).outlineStyle);
-  if (ring !== "solid") throw new Error(`the focused button shows outline ${ring}`);
+  const ring = await button.evaluate((b) => b.matches(":focus-visible") && getComputedStyle(b).boxShadow);
+  if (!ring || ring === "none") throw new Error(`the focused button shows ring ${ring}`);
 });
 
 journey("the window takes the open skill's colour, and its source's; Home gives it back (D460)", async (page) => {
@@ -842,7 +842,7 @@ journey("the sidebar slides from where it stood however long the page takes to l
   await until("a key ends it", async () => (await page.locator("[data-leaving], [data-morph]").count()) === 0);
 });
 
-journey("skill page: proof counts fill the icon without levels or optional-use gaps", async (page) => {
+journey("skill page: proof counts show without levels, a ring or optional-use gaps", async (page) => {
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "stats") return route.fallback();
     const response = await route.fetch();
@@ -855,9 +855,10 @@ journey("skill page: proof counts fill the icon without levels or optional-use g
   if (!(await counts.innerText()).includes("Applied 4")) throw new Error("Applied is missing");
   if (/Used|Part of how I work/.test(await counts.innerText())) throw new Error("optional use looks unfinished");
   if (await page.locator(".skill-level, .skill-badge .gem").count()) throw new Error("memory still earns a level or gem");
-  const arc = Number(await page.locator(".skill-badge .progress-ring .on").getAttribute("stroke-dashoffset"));
-  if (Math.abs(arc - 0.5) > 0.01) throw new Error(`wrong proof share: ${arc}`);
-  await counts.locator(".shown-line").waitFor();
+  if (await page.locator(".skill-badge .progress-ring").count()) throw new Error("the icon wears a ring again (D-new-skill-no-ring)");
+  // The line of it over time shows where the window has room.
+  await page.setViewportSize({ width: 1500, height: 800 });
+  try { await counts.locator(".shown-line").waitFor(); } finally { await page.setViewportSize({ width: 1280, height: 800 }); }
 });
 
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {
@@ -901,19 +902,6 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
   if ((await focused()).inSide) throw new Error(`Tab inside the sidebar stopped on another of its items: ${(await focused()).label}`);
   await page.keyboard.press("Shift+Tab");
   await until("⇧Tab comes back to the item he left", async () => (await focused()).label === "Home");
-  const search = page.locator(".sidebar").getByRole("button", { name: "Search", exact: true });
-  if (!await search.count() || await search.locator("kbd").textContent() !== "⌘K") throw new Error("No Search with its shortcut above Home");
-  await page.keyboard.press("ArrowUp");
-  await until("↑ from Home reaches Search", () => search.evaluate((b) => document.activeElement === b));
-  for (const open of [() => page.keyboard.press("Enter"), () => search.click()]) {
-    await open();
-    const input = page.getByRole("dialog", { name: "Command palette" }).locator("input");
-    await until("Search opens the command field with the caret", () => input.evaluate((i) => document.activeElement === i));
-    await page.keyboard.press("Escape");
-    await until("Esc gives the keys back to Search", () => search.evaluate((b) => document.activeElement === b));
-  }
-  await page.keyboard.press("ArrowDown");
-  await until("↓ from Search reaches Home", async () => (await focused()).label === "Home");
   // The places are a row of tiles (D460): → and ← move along it, ↓ leaves it for the skills.
   await page.keyboard.press("ArrowRight");
   await until("→ moves to the next tile", async () => (await focused()).label === "Feed");
@@ -998,12 +986,12 @@ journey("skill page: proof counts stay in a short window", async (page) => {
 // F2319 (master's CI, run 50974849158): Tab onto a control a few pixels past the window's edge scrolled Home to show it,
 // and that scroll closed the hint Tab had just opened (a hint closes when its page scrolls).
 journey("a11y: a hint opened by Tab stays when that Tab scrolls its control into view", async (page) => {
-  await page.locator(".home-ask").waitFor();
+  await page.locator("button.home-ask").waitFor();
   const go = page.locator(".home-goal .home-go");
   // The button's top 6 px in view at the bottom of Home, so Tab has to scroll it in.
   await page.setViewportSize({ width: 1280, height: Math.round((await go.boundingBox())!.y + 6 + 8) });
   try {
-    await page.locator(".home-ask").evaluate((e: HTMLElement) => e.focus({ preventScroll: true }));
+    await page.locator("button.home-ask").evaluate((e: HTMLElement) => e.focus({ preventScroll: true }));
     await page.keyboard.press("Tab");
     if (!(await go.evaluate((e) => e === document.activeElement))) throw new Error("Tab never reached Start review");
     const hint = page.getByRole("tooltip").filter({ hasText: "Start review" });

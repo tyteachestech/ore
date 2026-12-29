@@ -228,7 +228,7 @@ journey("add: a draft left with Esc comes back with the skills he picked for it 
   const file = box.getByRole("button", { name: "File", exact: true });
   await file.focus();
   await file.hover();
-  await page.locator(".hint", { hasText: "Choose a file" }).first().waitFor();
+  await page.locator(".hint", { hasText: "A PDF, book" }).first().waitFor();
   await page.keyboard.press("Escape");
   await box.waitFor({ state: "detached" });
 });

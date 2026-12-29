@@ -4155,7 +4155,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .memory-dot[data-missed] { fill: var(--bg); }
 .timeline { position: relative; display: inline-block; }
 .timeline i { position: absolute; width: 14px; height: 18px; border-radius: 4px; translate: -50% -50%; }
-.review-memory { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.review-memory { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .timeline-list { flex-basis: 100%; }
 .timeline-held { flex: none; color: var(--muted); font-size: 13px; }
 /* A rating waiting for its second press. */

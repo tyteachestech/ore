@@ -121,7 +121,7 @@ journey("worst case: a skill's proof counts fit beside its goal", async (page) =
     // What is in the bar above it stands side by side, whole or gone (F3232).
     const over = await page.locator(".desk-bar").evaluate((bar) => {
       const shown = [...bar.querySelectorAll(".skill-badge, .skill-name button, .skill-importance, .desk-tabs")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
-      return shown.some((r, i) => i > 0 && r.left < shown[i - 1]!.right - 1);
+      return shown.some((r, i) => shown.slice(0, i).some((o) => r.left < o.right - 1 && o.left < r.right - 1 && r.top < o.bottom - 1 && o.top < r.bottom - 1));
     });
     if (w >= 1280 && (await page.locator(".desk-bar .skill-name button").evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.clientWidth - 11; }))) wrong.push(`at ${w} the name is cut with room to spare`);
     if (over) wrong.push(`at ${w} the bar's name, importance and tabs lie over each other`);

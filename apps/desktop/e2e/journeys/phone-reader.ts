@@ -152,6 +152,7 @@ journey("phone: Move to To read from a done source's ⋯ moves it, and it stays 
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await tap(page, page.locator(".action-sheet button").filter({ hasText: "Move to To read" }));
   await tap(page, page.getByRole("button", { name: "Back" }));
+  await tap(page, page.locator(".phone-parts button", { hasText: "To read" }));
   const toRead = page.locator(".phone-sources section").filter({ has: page.locator("h2", { hasText: "To read" }) });
   await toRead.getByText("The Story Spine").waitFor();
   await page.reload();
@@ -218,16 +219,12 @@ journey("phone: a long title on Today and in Sources shows on two lines, with th
     // The text itself: the cut is on the button's span, since WebKit draws a clamped <button> whole.
     await check(`Today at ${t.toFixed(2)}`, ".home-read", ".title > span");
   }
-  const meter = await page.locator(".home-read:has(.thumb-line)").first().evaluate((row) => {
-    const pic = row.querySelector(".thumb")!.getBoundingClientRect();
-    const line = row.querySelector(".thumb-line")!;
-    const at = line.getBoundingClientRect();
-    // The line takes no room of its own under a picture or its compact format icon.
-    // The line is shown and the dots are not (D326).
-    const shown = getComputedStyle(line).display !== "none" && !(row.querySelector(".progress-bar") && getComputedStyle(row.querySelector(".progress-bar")!).display !== "none");
-    return shown && pic.width === (row.querySelector("img.thumb") ? 112 : 44) && at.top >= pic.top && Math.abs(at.bottom - pic.bottom) <= 6 && at.left >= pic.left - 1 && at.right <= pic.right + 1;
-  });
-  if (!meter) throw new Error("Today: the reading line is not on the foot of the picture or format icon");
+  // With a picture the line stands on its foot (112 wide); with none, the words under the title say how far he is.
+  const drawn = await page.locator(".home-read .thumb-line").evaluateAll((lines) => lines.map((line) => {
+    const pic = line.closest(".thumb-at")!.querySelector(".thumb")!, p = pic.getBoundingClientRect(), at = line.getBoundingClientRect();
+    return pic.matches(".none") ? !at.width && / left/.test(line.closest(".home-read")!.textContent!) : p.width === 112 && Math.abs(at.bottom - p.bottom) <= 6 && at.left >= p.left - 1 && at.right <= p.right + 1;
+  }));
+  if (!drawn.length || drawn.includes(false)) throw new Error(`Today: how far he is shows on neither the picture nor the line under the title: ${drawn}`);
   await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
   await phoneTab(page, "Sources");
   await page.locator(".phone-sources li button").first().waitFor();
@@ -1192,7 +1189,7 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   // The queue already read the names. Keep the separate Skills request
   // pending and check that the picker can offer the complete choice.
   await phoneTab(page, "Today");
-  const start = page.locator(".home .home-go");
+  const start = page.getByRole("button", { name: "Choose skills" });
   await start.waitFor({ timeout: 5000 });
   await tap(page, start);
   const choices = page.locator(".review-pick .pick-row");

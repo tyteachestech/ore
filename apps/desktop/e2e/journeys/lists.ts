@@ -474,7 +474,7 @@ journey("peeked sidebar: it stays while its own menu is open, and slides away on
   await until("it slides away under a menu of the page", async () => !(await shown()));
   await page.keyboard.press("Escape");
   await peek();
-  await page.locator(".sidebar").getByRole("button", { name: "Search" }).click();
+  await page.keyboard.press("Meta+k");
   await page.getByRole("dialog", { name: "Command palette" }).waitFor();
   await page.mouse.move(900, 400, { steps: 5 });
   await until("it slides away while Search is open", async () => !(await shown()));
@@ -1129,7 +1129,8 @@ journey("course: a rename from its menu goes on the history; ⌘Z puts the old n
     await ore("archive", made[2]!.id);
     await ore("ls", "--all");
     await setLessonTitles("Spacing course");
-    await page.addInitScript('window.__ORE_HOLD = { "ls --all": Array(8).fill("manual") }');
+    // Home's own reads would list the files again and bring the new name to the saved list first.
+    await page.addInitScript('window.__ORE_HOLD = { "ls --all": Array(8).fill("manual"), today: Array(8).fill("manual"), questions: Array(8).fill("manual"), tries: Array(8).fill("manual"), skills: Array(8).fill("manual") }');
     await page.reload();
     await until("checking the course lessons", () => isHeld(page, "ls --all"));
     await page.getByRole("button", { name: /^All sources/ }).click();
@@ -1146,7 +1147,7 @@ journey("course: a rename from its menu goes on the history; ⌘Z puts the old n
     await page.getByText(/This source changed/).first().waitFor();
     if (calls.calls.some((a) => a[0] === "course")) throw new Error("Rename used a stale course title");
     await page.keyboard.press("Escape");
-    await unhold(page, "ls --all");
+    for (const read of ["ls --all", "today", "questions", "tries", "skills"]) await unhold(page, read);
     await row.filter({ hasText: "Spacing course" }).waitFor();
     await row.filter({ hasText: "Spacing course" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rename…" }).click();

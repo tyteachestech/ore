@@ -359,8 +359,7 @@ journey("phone: a rating still saves after the clock is set back (F183)", async 
   await ownClock(page, new Date("2027-03-12T20:00:00Z"));
   await page.reload();
   await page.locator(".phone-opening").waitFor({ state: "detached" });
-  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
-  await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
+  await tap(page, page.getByRole("button", { name: "Start review" }).first());
   const rate = async () => {
     const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
     await sure.waitFor();

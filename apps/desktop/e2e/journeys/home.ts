@@ -554,7 +554,7 @@ journey("Home: Done after meeting the goal keeps Continue reading still from its
       setTimeout(frame, 10);
     });
     await page.locator(".review-foot").getByRole("button", { name: "Done", exact: true }).click();
-    await page.locator(".home-goal-text p").filter({ hasText: "Goal met" }).waitFor();
+    await page.locator(".home-goal > p").filter({ hasText: "Goal met" }).waitFor();
     // Once Review has gone, then past the slowed refresh of Today (500 ms), which is what could move the rows.
     await page.locator(".review").waitFor({ state: "detached" });
     await page.waitForTimeout(800);

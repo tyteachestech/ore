@@ -15,9 +15,12 @@ let last: Opening | null | undefined;
 
 /** The exercise the next session opens with, words and all, so Today can ask it. Undefined until it is read, null with
  *  nothing due. The same read starts the session if he starts within the minute (ahead.ts). */
-export function useOpening(today: Today | null, pick: string[] | null, paused: boolean): Opening | null | undefined {
+export function useOpening(today: Today | null, pick: string[] | null, paused: boolean, reload: number): Opening | null | undefined {
   const [first, set] = useState(last);
-  const setFirst = (o: Opening | null) => set((last = o));
+  const setFirst = (o: Opening | null | undefined) => set((last = o));
+  // Something was answered in a review over it: the question he saw is not what is next.
+  const [seen, setSeen] = useState(reload);
+  if (seen !== reload) (setSeen(reload), paused && setFirst(undefined));
   const picked = pick?.join(",") ?? null;
   const due = !!today?.due;
   useEffect(() => {

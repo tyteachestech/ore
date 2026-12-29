@@ -211,7 +211,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   const canStart = !!today && today.due > 0 && knowsDue(today, choices);
   /** The skills he picked earlier today still stand. */
   const chosen = useMemo(() => loadPick(), [today, picking, reload]);
-  const first = useOpening(canStart ? today : null, chosen, blocked);
+  const first = useOpening(canStart ? today : null, chosen, blocked, reload);
   const firstSkill = skills.find((s) => s.id === first?.skill);
   const start = useCallback(() => onReview(chosen, false, first?.id ?? ""), [onReview, chosen, first]);
 
