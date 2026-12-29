@@ -81,7 +81,7 @@ export function QuestSkill({ skill, qs, edits, tries, open, onOpen, asking, onAs
             const steps = stepsOf(lineOf(c.id)?.reviews ?? []).slice(-8);
             const tile = (
               <button key={c.id} className="tile" onClick={c.run}>
-                <span className="t">{c.words}</span>
+                <span className="words">{c.q && <span className="tile-q">{questionText(c.q)}</span>}<span className="t">{c.words}</span></span>
                 <span className="foot">{steps.length > 0 && <MemoryLine steps={steps} high={48} />}{c.used && <><Gem size={24} /><span className="sr-only">Used for real</span></>}</span>
               </button>
             );

@@ -100,6 +100,8 @@
 .quest-on .pips i { width: 18px; height: 18px; border-radius: 4px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .tile { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 152px; padding: 16px 18px; border-radius: 12px; background: var(--bg-raised); text-align: left; transition: background var(--t-1) var(--ease-out); }
+.tile .words { display: grid; gap: 4px; }
+.tile .tile-q { font-size: 13px; line-height: 18px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .tile .t { font-size: 15px; font-weight: 500; line-height: 21px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
 .tile .foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: 24px; }
 .tile .foot > .memory-line { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 36px); }
@@ -142,7 +144,7 @@
 .phone .settings-btn.quest-quiet { height: auto; min-height: 44px; font-size: calc(15px * var(--type, 1)); }
 .phone :is(.quest-board, .quest-board[data-two]) { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 28px; }
 .phone :is(.pc, .tk, .quest-sheet, .quest-mini, .quest-new, .tile .t, .quest-book .t) { font-size: calc(17px * var(--type, 1)); line-height: 1.4; }
-.phone :is(.pc-from, .pc.gap span, .tk .when, .tk label > span, .quest-book .s, .quest-page h2, .quest-board h2) { font-size: calc(15px * var(--type, 1)); line-height: 1.4; }
+.phone :is(.tile .tile-q, .pc-from, .pc.gap span, .tk .when, .tk label > span, .quest-book .s, .quest-page h2, .quest-board h2) { font-size: calc(15px * var(--type, 1)); line-height: 1.4; }
 .phone .pc-from { min-height: 44px; margin: 0 0 -12px; }
 .phone .quest .qa-piece { min-height: 44px; }
 .phone .quest-sheet { min-height: 140px; }
