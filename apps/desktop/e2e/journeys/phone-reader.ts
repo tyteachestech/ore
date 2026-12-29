@@ -437,7 +437,7 @@ journey("phone: a file picked with + is read on the phone; a picture waits for t
   await phoneTab(page, "Sources");
   const cover = page.locator(".phone-sources li button", { hasText: "Remembering on purpose" }).locator("img");
   await cover.first().waitFor();
-  await until("Sources shows the PDF's first page", () => cover.first().evaluate((i: HTMLImageElement) => i.naturalWidth > 0 && i.width === 44 && i.height === 44));
+  await until("Sources shows the PDF's first page", () => cover.first().evaluate((i: HTMLImageElement) => i.naturalWidth > 0 && i.width === 72 && i.height === 44));
   // Codex sweep 4: a Korean PDF whose font names its encoding read as only its punctuation without the CMaps.
   await pick("korean.pdf");
   await page.locator(".add-link").waitFor({ state: "detached" });

@@ -232,7 +232,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       const all = [...document.querySelectorAll<HTMLElement>(".home .home-read, .home .home-thing")];
       if (!all.length) return;
       const tile = t.closest<HTMLElement>(".home-read, .home-thing");
-      const at = tile && t.classList.contains("home-open") ? all.indexOf(tile) : -1;
+      // From a step's button too, the one Home puts focus on when a step below the review leads.
+      const at = tile && t.matches(".home-open, .home-go") ? all.indexOf(tile) : -1;
       if (at < 0 && t !== document.body) return;
       e.preventDefault();
       const go = (el: HTMLElement | undefined) => el?.querySelector<HTMLElement>(".home-open")?.focus();
@@ -474,7 +475,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
 
         {path.ask && (today || error) && (
           <div className="home-step home-thing" data-id={path.ask.q.id} {...frame("ask")} onClick={beside(goAsk)}>
-            {node(<QuestionMark q={path.ask.q} size={22} />, path.ask.done)}
+            {node(<QuestionMark q={path.ask.q} size={20} />, path.ask.done)}
             <div className="home-text">
               <button className="home-title home-open" onClick={goAsk}><span>{doneWord(path.ask.done)}{questionText(path.ask.q)}</span></button>
               {!path.ask.done && <Sub what={path.ask.fed ? "The reading above may answer it" : soFar(path.ask.q) || path.ask.skill.name} />}
@@ -485,7 +486,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
 
         {path.plan && (today || error) && (
           <div className="home-step home-thing" data-id={path.plan.t.id} {...frame("plan")} data-color={path.plan.skill.color} onClick={beside(goPlan)}>
-            {node(<TryMark t={path.plan.t} size={22} />, path.plan.done)}
+            {node(<TryMark t={path.plan.t} size={20} />, path.plan.done)}
             <div className="home-text">
               <button className="home-title home-open" onClick={goPlan}><span>{doneWord(path.plan.done)}<TryLine t={path.plan.t} /></span></button>
               {!path.plan.done && <Sub what={path.plan.t.when || path.plan.skill.name} />}

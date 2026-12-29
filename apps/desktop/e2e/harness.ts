@@ -1051,7 +1051,7 @@ export async function skillSheet(page: Page, name: "Reading" | "Questions") {
   await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: name }));
   const sheet = page.locator(".phone-sheet");
   await sheet.waitFor();
-  await page.waitForTimeout(350);
+  await atRest(sheet); // a fixed wait can end before a slow machine has begun the rise
   return sheet;
 }
 

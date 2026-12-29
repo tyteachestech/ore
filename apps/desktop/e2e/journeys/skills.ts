@@ -140,7 +140,7 @@ journey("skill page search: the magnifying glass in To read and Questions opens 
   }
 });
 
-journey("skill picker: a filing that fails takes its tick back, on Home and in the reader, and clicking the skill again files it", async (page) => {
+journey("skill picker: a filing that fails takes its tick back, in a list and in the reader, and clicking the skill again files it", async (page) => {
   type W = { __ORE_FAIL?: Record<string, string> };
   const check = async (button: ReturnType<Page["locator"]>) => {
     await button.click();
@@ -154,7 +154,7 @@ journey("skill picker: a filing that fails takes its tick back, on Home and in t
     await until(`the failed tick on ${name} goes back`, async () => !(await ticked()));
     await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
     await target.click();
-    // The newest toast: one source's filings share a toast, so Home's for another source may still be up in the reader.
+    // The newest toast: one source's filings share a toast, so the list's for another source may still be up in the reader.
     await page.locator(".toast", { hasText: `under ${name}` }).last().waitFor();
     if (!(await ticked())) throw new Error("clicking again did not file it");
     await target.click(); // as it was, for the journeys after this one
@@ -162,7 +162,8 @@ journey("skill picker: a filing that fails takes its tick back, on Home and in t
     await page.keyboard.press("Escape");
     await picker.waitFor({ state: "detached" });
   };
-  await check(page.locator(".home").getByRole("button", { name: /^Skills for / }).first());
+  await page.keyboard.press("Meta+1");
+  await check(page.locator("main").getByRole("button", { name: /^Skills for / }).first());
   await openSource(page, TESTING);
   await check(page.getByRole("button", { name: `Skills for ${TESTING}` }));
 });
