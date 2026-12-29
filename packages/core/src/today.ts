@@ -88,8 +88,11 @@ export function shownTries(index: LibraryIndex, only?: string): Map<string, Anno
   for (const item of index.items()) {
     if (only && !item.skills.includes(only)) continue;
     const dir = dirname(join(index.lib.root, item.path));
-    if (!logNames(dir, "apply")) continue;
-    const tries = readAnnotations({ dir }).filter((a) => hasMark(a, "apply"));
+    let tries: Annotation[];
+    // A log that can't be read now (still in iCloud, no permission) leaves out its own tries, never the whole of Home.
+    try { tries = logNames(dir, "apply") ? readAnnotations({ dir }).filter((a) => hasMark(a, "apply")) : []; }
+    catch { continue; }
+    if (!tries.length) continue;
     for (const skill of item.skills) {
       const group = groups.get(skill) ?? [];
       group.push(...tries);

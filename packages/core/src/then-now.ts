@@ -2,12 +2,26 @@ import { findCard } from "./cards.ts";
 import { findVariant } from "./remix.ts";
 import { questionHash, type Review } from "./reviews.ts";
 import type { Library } from "./library.ts";
+import { localDay } from "./ids.ts";
 
 export interface ExplanationPair { card: string; question: string; then_ts: string; then: string; now: string }
 export const THEN_NOW_BACK_DAYS = 180;
 
-/** First and latest written answers to the same idea; the longest interval wins. */
-export function explanationPair(reviews: readonly Review[], question: (r: Review) => string | undefined, latest?: ReadonlySet<Review>): ExplanationPair | undefined {
+/** What he recalled: the first answer to an exercise each day, when it was not a miss. A retry comes minutes after he
+ *  saw the answer, so it shows nothing. `reviews` in time order. */
+export function recalledFirst(reviews: readonly Review[]): Set<Review> {
+  const seen = new Map<string, string>(), out = new Set<Review>();
+  for (const r of reviews) {
+    const day = localDay(r.ts);
+    if (seen.get(r.card) === day) continue;
+    seen.set(r.card, day);
+    if (r.rating > 1) out.add(r);
+  }
+  return out;
+}
+
+/** First written answer and the last one in `latest` to the same idea; the longest interval wins. */
+export function explanationPair(reviews: readonly Review[], question: (r: Review) => string | undefined, latest: ReadonlySet<Review>): ExplanationPair | undefined {
   const groups = new Map<string, Review[]>();
   for (const r of reviews) {
     if (!r.answer?.trim() || !r.question_hash) continue;
@@ -19,9 +33,10 @@ export function explanationPair(reviews: readonly Review[], question: (r: Review
   let pair: ExplanationPair | undefined, longest = THEN_NOW_BACK_DAYS * 864e5 - 1;
   for (const group of groups.values()) {
     group.sort((a, b) => a.ts.localeCompare(b.ts));
-    const first = group[0]!, last = group.at(-1)!;
+    const first = group[0]!, last = group.findLast((r) => latest.has(r));
+    if (!last) continue;
     const gap = Date.parse(last.ts) - Date.parse(first.ts);
-    if (gap <= longest || (latest && !latest.has(last))) continue;
+    if (gap <= longest) continue;
     const q = question(last);
     if (!q) continue;
     longest = gap;

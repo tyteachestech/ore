@@ -1,4 +1,4 @@
-import { explanationPair, explanationQuestion } from "./then-now.ts";
+import { explanationPair, explanationQuestion, recalledFirst } from "./then-now.ts";
 import { returnAfter } from "./return.ts";
 import { visibleWords } from "./marks.ts";
 import { dirname, join } from "node:path";
@@ -308,7 +308,9 @@ export function orderedDue(selected: ReturnType<typeof selectDue>, reviews: Revi
   const mine = [...ownToday.values()].flat().sort((a, b) => a.ts.localeCompare(b.ts));
   let missed = 0;
   while (missed < mine.length && mine[mine.length - 1 - missed]!.rating === 1) missed++;
-  const live = pace(opts.start ? winFirst(ordered) : ordered, missed);
+  // After a break the easy opening goes first, on its own; everything after it is ordered as on any day.
+  const opening = opts.start && selected.returning ? returnFirst(ordered) : [];
+  const live = opening.length ? pace(ordered.filter((e) => !opening.includes(e))) : pace(opts.start ? winFirst(ordered) : ordered, missed);
   // New exercises get every fifth place while due exercises last (D144).
   const out: QueueEntry[] = [];
   const fresh = drafts.map((c) => entry(c));
@@ -318,7 +320,7 @@ export function orderedDue(selected: ReturnType<typeof selectDue>, reviews: Revi
   }
   while (fresh.length) addNew(out, fresh);
   const queue = retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
-  return opts.start && selected.returning ? returnFirst(queue) : queue;
+  return [...opening, ...queue];
 }
 
 export interface SkillStats {
@@ -359,10 +361,11 @@ export function skillReport(lib: Library, skill: string, now = new Date(), open?
     const { skills: [row], cards, reviews, w, peak } = stats(lib, index, skill);
     if (!row) return;
     const ids = new Set(cards.map((c) => c.id));
+    const mine = reviews.filter((r) => ids.has(r.card) && Date.parse(r.ts) <= +now);
     return {
       ...row,
       strength: strength(cards, reviews, skill, w, now, peak),
-      then_now: explanationPair(reviews.filter((r) => ids.has(r.card) && Date.parse(r.ts) <= +now), (r) => explanationQuestion(lib, r)),
+      then_now: explanationPair(mine, (r) => explanationQuestion(lib, r), recalledFirst(mine)),
       shown: shown(cards, reviews, skill, shownTries(index, skill).get(skill)),
     };
   });

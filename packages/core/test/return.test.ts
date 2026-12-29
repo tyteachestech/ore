@@ -14,4 +14,7 @@ test("a return session cut off by a crash does not keep him just back for good",
   const all = [r("a", 1, 3), { ...r("a", 16, 3, "s"), ts: at(16, 13).toISOString() }];
   expect(returnAfter(all, [start], at(16, 14))).toBe(start.return_after);
   expect(returnAfter(all, [start], at(18))).toBeUndefined();
+  // He quit, started again and finished: the one he quit has no end, and the return is over all the same.
+  const second = { ...start, id: "s2", ts: at(16, 13).toISOString() };
+  expect(returnAfter(all, [start, second, { ...second, type: "end" as const }], at(16, 14))).toBeUndefined();
 });

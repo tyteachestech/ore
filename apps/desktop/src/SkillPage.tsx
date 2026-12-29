@@ -76,7 +76,7 @@ export type Props = {
   shelf?: { toread: Item[]; finished: number; archived: number };
   /** The sources could not be read: the row of three says so. */
   unread?: boolean;
-  /** Review only this skill's exercises (the strength popover). */
+  /** Review only this skill's exercises (after a recall; the skill's menu has it too). */
   onReviewSkill?: () => void;
   /** Where the page is (D322): itself, its Tries, or one try's page. */
   sub: Sub;

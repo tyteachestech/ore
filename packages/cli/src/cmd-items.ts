@@ -597,8 +597,7 @@ export const itemCommands: Record<string, Command> = {
       const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), ifPlan: str(f["if-plan"]), again: !!f.again, undo: !!f.undo, last: !!f.last, mine: !!f.mine });
       const enrich = card ? startEnrich(lib, [item.meta.id]) : "skipped";
       const view = tryView(item, tried);
-      const color = loadSkills(lib).skills.find(s => item.meta.skills.includes(s.id))?.color;
-      return { data: { ...view, color, enrich }, text: `Try ${tried.id}: ${view.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };
+      return { data: { ...view, enrich }, text: `Try ${tried.id}: ${view.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };
     },
   },
 

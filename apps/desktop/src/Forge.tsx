@@ -278,8 +278,8 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
       if (!ok && rehearsal) await reload(); // so it can show the line that changed beside his
       return ok;
     },
-    /** A tool goes back to being tried. */
-    reopen: (t: Try) => step("Back to trying it", () => ore("tried", t.id, "--undo"), () => ore("tried", t.id, ...(t.reflection ? [opt("text", t.reflection)] : []))),
+    /** A tool goes back to being tried. The use that made it his stays: it happened, and its gem with it. */
+    reopen: (t: Try) => step("Back to trying it", () => ore("tried", t.id, "--again", ...(t.reflection ? [opt("text", t.reflection)] : [])), () => ore("tried", t.id, "--last", "--mine")),
     remove: (t: Try) => {
       const write = removeEntry(t.id, "apply");
       return step("Removed", () => write(true), () => write(false), "info");

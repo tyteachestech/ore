@@ -193,12 +193,9 @@ describe("never more than two likely misses in a row (D360)", () => {
   });
 });
 
-test("a return opens with eight highest recalls and keeps the rest in normal order", () => {
+test("a return opens with the eight highest recalls", () => {
   const queue = Array.from({ length: 12 }, (_, i) => e({ retrievability: i / 12 }));
-  const fresh = e({ due: null, retrievability: 1 });
   const before = structuredClone(queue);
-  const out = returnFirst([fresh, ...queue]);
-  expect(ids(out.slice(0, 8))).toEqual(ids(queue.slice(4).reverse()));
-  expect(ids(out.slice(8))).toEqual(ids([fresh, ...queue.slice(0, 4)]));
+  expect(ids(returnFirst(queue))).toEqual(ids(queue.slice(4).reverse()));
   expect(queue).toEqual(before);
 });

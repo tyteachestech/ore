@@ -1,11 +1,11 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import * as db from "../src/db.ts";
 import * as reviews from "../src/reviews.ts";
-import { copyFileSync, cpSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { findCard, writeCardContent, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
-import { findItem, setItemStatus } from "../src/items.ts";
+import { findItem, listItems, setItemStatus } from "../src/items.ts";
 import { appendJsonl } from "../src/fsutil.ts";
 import { localDay } from "../src/ids.ts";
 import { paths } from "../src/library.ts";
@@ -14,7 +14,8 @@ import { readReviews, reviewLogFiles, type Review } from "../src/reviews.ts";
 import { calibration, raterStats } from "../src/stats.ts";
 import { addSkill, archiveSkill, loadSkills, reviewSettings, setAiVendor, setReviewSettings, setSkillLook } from "../src/skills.ts";
 import { NO_SKILL } from "../src/no-skill.ts";
-import { cardHistory, dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
+import { cardHistory, dueQueue, libraryStats, orderedDue, recordReview, undoReview } from "../src/study.ts";
+import { emptyState } from "../src/scheduler.ts";
 import { level, nextLevelAt, reminderNote, reviewOpening, skillGrowth, skillStrength, SOLID_DAYS, today } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
 import { readProbe } from "./helpers/read-probe.ts";
@@ -1130,4 +1131,25 @@ test("a fortnight return stays quiet through ratings until the receipt ends it",
   expect(today(lib, new Date(+now + 11000)).returning).toBe(false);
   await reopenSession(lib, start.id);
   expect(today(lib, new Date(+now + 12000)).returning).toBe(true);
+});
+
+test("a highlight log that can't be read leaves Home up", async () => {
+  const { lib } = await library(1);
+  const item = listItems(lib)[0]!;
+  const log = join(item.dir, "annotations.jsonl");
+  writeFileSync(log, '{"marks":["apply"]}\n');
+  chmodSync(log, 0o000);
+  try { expect(today(lib).skills.length).toBeGreaterThan(0); } finally { chmodSync(log, 0o644); }
+});
+
+test("what follows the easy opening after a break is still paced: at most two likely misses in a row while recalls last", () => {
+  const now = new Date("2026-02-01T12:00:00Z");
+  const card = (id: string, stability: number, item = "I") => ({ id, kind: "card", state: "live", content_type: "fact", item, skills: ["ai"], topics: [id], question: id, retention: 0.9,
+    fsrs: { ...emptyState(now), due: "2026-01-10T00:00:00.000Z", stability, difficulty: 5, reps: 3, state: 2, last_review: "2026-01-01T12:00:00.000Z" } });
+  const due = [...Array.from({ length: 14 }, (_, i) => card(`good${i}`, 60 + i, i % 2 ? "high" : "I")), ...Array.from({ length: 24 }, (_, i) => card(`hard${i}`, 0.3))];
+  const selected = { skills: [], items: new Map([["high", { priority: "P1" }], ["I", { priority: "P3" }]]), due, retries: [], drafts: [], ownToday: new Map(), now, returning: true } as unknown as Parameters<typeof orderedDue>[0];
+  const ids = orderedDue(selected, [], { start: true }, undefined).map((e) => e.id);
+  expect(new Set(ids).size).toBe(38);
+  expect(ids.slice(0, 8).every((id) => id.startsWith("good"))).toBe(true);
+  expect(ids.slice(8, 26).map((id) => id[0]).join("")).toBe("hhg".repeat(6));
 });

@@ -88,7 +88,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
               {later && <button className="settings-btn" onClick={pass}>Skip check-in</button>}
             </div>
           ) : (
-            <Question t={plan} notify={notify} pass={pass} notYet={notYet} onUsed={() => void (used.current = true)} />
+            <Question t={plan} notify={notify} pass={pass} notYet={notYet} onUsed={(yes) => void (used.current = yes)} />
           )}
         </div>
       </div>
@@ -96,7 +96,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
   );
 }
 
-function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: Notify; pass: () => void; notYet: () => void; onUsed: () => void }) {
+function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: Notify; pass: () => void; notYet: () => void; onUsed: (yes: boolean) => void }) {
   const [t, setT] = useState(asked);
   /** As it stands in the library: the use just saved, and a plan changed elsewhere meanwhile. */
   const again = () => ore<Try[]>("tries").then((ts) => setT((was) => ts.find((x) => x.id === was.id) ?? was), () => {});
@@ -111,11 +111,14 @@ function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: 
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
+    onUsed(true); // from the press: leaving while it saves is no "Not yet"
     const ok = await write(habit ? amendUse(t, "", true) : writeUse(t, "", false));
     if (!ok || !habit) await again();
     saving.current = false;
     setBusy(false);
-    if (ok) (habit ? pass() : (onUsed(), setUsed(true)));
+    if (!ok) onUsed(false);
+    else if (habit) pass();
+    else setUsed(true);
   };
   // His words go on the use just saved.
   const addWords = async (text: string, mine: boolean, next?: string) => {

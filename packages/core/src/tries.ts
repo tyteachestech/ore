@@ -15,8 +15,6 @@ import { loadSkills } from "./skills.ts";
 
 export interface TryView extends Annotation {
   item_title: string;
-  /** Skill colour carried by a saved use for its moment. */
-  color?: string;
   /** The heading its passage sits under in the source, when there is one. */
   section?: string;
   /** The note he wrote on the passage itself: here `note` is the plan. */
@@ -191,8 +189,8 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
       const last = status === "open" && !annotation.reflection ? annotation.uses?.at(-1) : undefined;
       // His note on the passage was the plan, unless he had written one, which a try he keeps going with still holds.
       const tried = last
-        ? save({ status: "done", note: plan !== last.plan && last.plan === plannedText(withMarkText(annotation, "apply", "")) ? undefined : last.plan, reflection: last.reflection, line: last.line, done_at: last.ts, uses: annotation.uses!.slice(0, -1) })
-        : save({ status: "open", reflection: undefined, line: undefined, done_at: undefined });
+        ? save({ status: "done", note: plan !== last.plan && last.plan === plannedText(withMarkText(annotation, "apply", "")) ? undefined : last.plan, reflection: last.reflection, line: last.line, done_at: last.ts, used_under: undefined, uses: annotation.uses!.slice(0, -1) })
+        : save({ status: "open", reflection: undefined, line: undefined, done_at: undefined, used_under: undefined });
       return { tried, item, card: false };
     }
     if (next && input.ifPlan !== undefined && input.ifPlan !== (plan ?? "")) throw new Error(PLAN_CHANGED);
@@ -202,12 +200,14 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
       const use = input.reflection === undefined || reflection === last.reflection ? last : { ...last, reflection, line: undefined };
       const uses = annotation.uses!.slice(0, -1), note = input.next === undefined ? plan : next;
       const tried = input.mine
-        ? save({ status: "done", note, done_at: use.ts, reflection: use.reflection, line: use.line, uses })
+        ? save({ status: "done", note, done_at: use.ts, reflection: use.reflection, line: use.line, uses, used_under: use.plan === planned && use.when === annotation.when ? undefined : { plan: use.plan, when: use.when } })
         : save({ note, uses: [...uses, use] });
       return { tried, item, card: !!reflection };
     }
+    // The use that made it his keeps the plan it was made under.
+    const under = (status === "done" && annotation.used_under) || { plan: planned, when: annotation.when };
     const tried = next || input.again
-      ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, uses: [...(annotation.uses ?? []), { ts: status === "done" ? annotation.done_at ?? nowIso() : nowIso(), plan: planned, reflection, ...(annotation.when ? { when: annotation.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
+      ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, used_under: undefined, uses: [...(annotation.uses ?? []), { ts: status === "done" ? annotation.done_at ?? nowIso() : nowIso(), plan: under.plan, reflection, ...(under.when ? { when: under.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
       : save({ status: "done", done_at: status === "done" ? annotation.done_at : nowIso(), ...(reflection ? { reflection, ...(reflection !== annotation.reflection ? { line: undefined } : {}) } : {}) });
     return { tried, item, card: !!reflection };
   });

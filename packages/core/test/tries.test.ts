@@ -322,4 +322,9 @@ test("the use saved last takes his words, a next plan or makes the try his, with
   const his = (await markTried(lib, t.id, { last: true, mine: true })).tried;
   expect(his).toMatchObject({ status: "done", note: "Shoes and socks", reflection: "Ran", uses: [] });
   await expect(markTried(lib, t.id, { last: true, mine: true })).rejects.toThrow("no saved use"); // finished on another device first
+  // "Try it again" keeps the use that made it his: its day, its words and the plan it was made under.
+  const back = (await markTried(lib, t.id, { again: true, reflection: "Ran" })).tried;
+  expect(back).toMatchObject({ status: "open", note: "Shoes and socks" });
+  expect(back.uses).toMatchObject([{ ts: worded.uses![0]!.ts, plan: "Shoes by the door", reflection: "Ran" }]);
+  expect(back.used_under).toBeUndefined();
 });
