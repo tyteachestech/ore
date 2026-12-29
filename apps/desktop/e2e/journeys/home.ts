@@ -170,9 +170,12 @@ journey("Home: a source whose doc.md can't be read gets one quiet line that show
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "doc.md"), "---\nid: [cut off\n");
   try {
+    // A day not begun: the path is chosen with this file in the library, and the line stands under all of it.
+    await page.evaluate(() => addEventListener("pagehide", () => localStorage.removeItem("ore.path")));
     await page.reload();
     const line = page.getByRole("button", { name: "1 source couldn’t be read" });
     await line.waitFor();
+    await page.locator(".home-read").waitFor({ timeout: 2000 });
     await line.hover();
     await page.locator(".hint", { hasText: "Show it in Finder" }).waitFor();
     await line.click();

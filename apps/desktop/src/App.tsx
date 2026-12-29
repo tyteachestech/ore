@@ -2521,7 +2521,8 @@ export function App() {
             empty={sourcesReady && !listError && items?.length === 0}
             skills={skills}
             skillsLoading={skillsLoading}
-            itemsReady={sourcesReady && !listError}
+            // Read, though one file in it may be damaged: that one's error never holds back the rest of today.
+            itemsReady={sourcesReady}
             reload={homeTick}
             blocked={overlay}
             onReview={(pick, short, first, straight) => startReview(pick, undefined, short, first, straight)}

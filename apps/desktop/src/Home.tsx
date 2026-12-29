@@ -497,7 +497,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       </section>
       )}
       {/* After the whole path, so a step that comes in never moves it from under the pointer. */}
-      {today && open && <Unreadable list={today.unreadable} />}
+      {today && open && itemsReady && <Unreadable list={today.unreadable} />}
       {picking && today && (
         <ReviewPick
           today={today}
