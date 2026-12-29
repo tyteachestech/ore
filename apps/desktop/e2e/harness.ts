@@ -10,6 +10,7 @@ import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
+import { listItems } from "../../../packages/core/src/index";
 import { phoneShell, serveShell } from "../scripts/mock/phone-shell";
 
 // It is about midday wherever a run starts, so no run lives through a midnight (midday.ts). This process, the
@@ -494,15 +495,18 @@ export const AGENTS = "Building Effective Agents";
 /** Opens a source from All sources, by its title. */
 /** Home, with the source called `title` as today's reading (home-path.ts chooses one a day). */
 export async function readToday(page: Page, title: string) {
-  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)?.id;
+  const phone = await page.evaluate(() => document.documentElement.classList.contains("phone"));
+  const list = listItems({ root: phone ? PHONE_LIB : LIB });
+  const id = list.find((i) => i.meta.title === title)?.meta.id;
   if (!id) throw new Error(`no source “${title}” to read today`);
-  await page.evaluate((id) => {
-    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    localStorage.setItem("ore.path", JSON.stringify({ day, read: id, from: Number(localStorage.getItem(`ore.pos.${id}`)) || 0, at: d.toISOString() }));
-  }, id);
   await page.keyboard.press("Meta+0");
   await page.locator(".home").waitFor();
-  await page.reload();
+  // As the page goes, so nothing Home still has to draw writes its own choice over it.
+  await Promise.all([page.waitForEvent("load"), page.evaluate((id) => {
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    addEventListener("pagehide", () => localStorage.setItem("ore.path", JSON.stringify({ day, read: id, from: Number(localStorage.getItem(`ore.pos.${id}`)) || 0, at: d.toISOString() })));
+    location.reload();
+  }, id)]);
   await page.locator(".home-read .home-title").filter({ hasText: title }).waitFor();
 }
 

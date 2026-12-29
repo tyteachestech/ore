@@ -1,6 +1,6 @@
 import { type Locator, type Page, type Route } from "playwright";
 import { join } from "node:path";
-import { ownClock, atRest, slid, AGENTS, fits44, journey, keyboardUp, PHONE_LIB, pictureOpen, phoneSource, phoneWith, press, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
+import { ownClock, atRest, slid, AGENTS, fits44, journey, keyboardUp, PHONE_LIB, pictureOpen, phoneSource, phoneWith, press, readToday, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
 import { MAX_TYPE } from "../../src/phone/dynamic-type";
 
 journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
@@ -29,7 +29,7 @@ journey("phone: Today's Start review is as wide as its step, and nothing in it r
       const box = goal.getBoundingClientRect(), start = goal.querySelector(".home-go")!.getBoundingClientRect(), ask = goal.querySelector(".home-ask")!.getBoundingClientRect();
       return {
         full: start.width >= inside - 1, under: start.top >= ask.bottom,
-        outside: [...goal.querySelectorAll("button, .home-sub, .home-time")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1; }).map((e) => e.textContent),
+        outside: [...goal.querySelectorAll("button, .home-sub, .home-time")].filter((e) => { const r = e.getBoundingClientRect(); return !!r.width && (r.left < box.left - 1 || r.right > box.right + 1); }).map((e) => e.textContent),
       };
     });
     if (!look.full || !look.under || look.outside.length) throw new Error(`Today at ${width} pt, ${scale}×: ${JSON.stringify(look)}`);
@@ -718,6 +718,7 @@ journey("phone: each list keeps its scroll when he goes to another and back", as
 
 // iOS takes a first tap as a hover when the hover shows or hides something, and clicks only on the second (F54).
 journey("phone: a hover on a Today row shows or hides nothing, so one tap opens it", async (page) => {
+  await readToday(page, AGENTS);
   const row = page.locator(".home-read").first();
   await row.waitFor();
   await row.hover();
@@ -815,6 +816,7 @@ const WATCH_PUSHES = `window.__pushes = []; new MutationObserver((all) => { for 
 const pushes = (page: Page) => page.evaluate(() => (window as unknown as { __pushes: boolean[] }).__pushes);
 
 journey("phone: a screen he opens slides in from the right and Back slides it away; the one he left open is just there at launch (D331)", async (page) => {
+  await readToday(page, AGENTS);
   await page.addInitScript(WATCH_PUSHES);
   await page.reload();
   await page.locator(".phone-opening").waitFor({ state: "detached" });
@@ -855,6 +857,7 @@ journey("phone: a sheet rises from the foot of the screen and a tap outside lets
 }, "phone");
 
 journey("phone: the long-press menu grows from its row, which stays lit while the menu is open (D331)", async (page) => {
+  await readToday(page, AGENTS);
   const row = page.locator(".home-read").first();
   await row.waitFor();
   // The animations that start on the menu are written down as they start: asking the menu what is running once

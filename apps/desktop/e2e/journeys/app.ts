@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead, skillTab } from "../harness";
+import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, readToday, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead, skillTab } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 import { skillReady, visibility } from "../../scripts/bench-ux";
 
@@ -430,6 +430,7 @@ journey("focus comes back to what opened it: the tutor's ✦ after Esc, and toda
   await page.locator(".tutor textarea, .tutor [contenteditable=true]").first().waitFor();
   await page.keyboard.press("Escape");
   await until("focus is back on the ✦", () => on(".tutor-bubble"));
+  await readToday(page, TESTING);
   const row = page.locator(".home-read").first();
   await row.locator(".home-open").focus();
   const title = (await row.locator(".home-title").innerText()).trim();
@@ -862,6 +863,7 @@ journey("skill page: proof counts show without levels, a ring or optional-use ga
 });
 
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {
+  await readToday(page, TESTING);
   // axe-core (MPL-2.0) runs in the page on the rules a row's shape can break: a button inside a button or an
   // option, and a grid's rows and cells. The whole app under every rule is another pass (keyboard-a11y memo).
   const rules = ["nested-interactive", "aria-required-children", "aria-required-parent", "aria-allowed-attr", "aria-allowed-role"];
@@ -873,8 +875,6 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
     }, rules);
     if (bad.length) throw new Error(`${where}: ${bad.length} axe findings: ${bad.slice(0, 4).join("; ")}`);
   };
-  await openSource(page, TESTING);
-  await page.getByRole("button", { name: /^Home/ }).click();
   await page.locator(".home-read").first().waitFor();
   await page.locator(".home-thing").first().waitFor();
   await check("Home");

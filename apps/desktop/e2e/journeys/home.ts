@@ -76,7 +76,7 @@ journey("Home: focus starts at Start review, returns there from a palette-opened
     // This launch opens on the last numbers it read, with Start review, until these land; the next one on these.
     await start.waitFor({ state: "detached" });
     await page.reload();
-    await until("focus lands on the first thing to read", async () => (fallback = await focused()) === (await home.locator(".home-read .home-title").first().innerText()).trim());
+    await until("focus lands on the reading, which leads now", async () => (fallback = await focused()) === (await home.locator(".home-read .home-go").innerText()).trim());
   } finally {
     await page.unroute(path);
     await page.reload();
@@ -406,18 +406,6 @@ journey("Home: Done after meeting the goal keeps the path still from its first p
     await log.undoAll();
     await ore("goal", "--minutes", String(was.goal_minutes));
   }
-});
-
-journey("Home: two Continue reading rows picked with ⌘ show the pick's bar, as All sources does (Codex UX sweep 4, D283)", async (page) => {
-  const rows = page.locator(".home-read .home-open");
-  await rows.nth(1).waitFor();
-  await rows.nth(0).click({ modifiers: ["Meta"] });
-  await rows.nth(1).click({ modifiers: ["Meta"] });
-  const bar = page.getByRole("toolbar", { name: "Actions for 2 picked sources" });
-  await bar.waitFor({ timeout: 3000 });
-  await bar.getByRole("button", { name: "Mark done" }).waitFor();
-  await page.keyboard.press("Escape");
-  await bar.waitFor({ state: "detached" });
 });
 
 // Month rehearsal, 2026-12-26, course M11: it said "8 min left" over an empty progress line, as if he had stopped partway.

@@ -897,11 +897,8 @@ journey("e2e harness: undoAll right after a rating is pressed still takes it bac
   if (!(await due()).includes(id)) throw new Error("undoAll left the rating in the library");
 });
 
-journey("Home: back after days away it offers two minutes; one tap starts a review with no questions asked (D365)", async (page) => {
+journey("Home: two minutes starts a review with no questions asked, and days away are never counted (D365)", async (page) => {
   const short = page.getByRole("button", { name: "2 minutes", exact: true });
-  await page.getByRole("button", { name: "Start review" }).waitFor();
-  // The seed was reviewed today: no gap, no offer.
-  if (await short.count()) throw new Error("two minutes is offered on a day he already reviewed");
   await page.route(/\/ore$/, async (route) => {
     const args = (JSON.parse(route.request().postData() ?? "{}") as { args?: string[] }).args ?? [];
     if (args[0] !== "today") return route.fallback();

@@ -56,6 +56,9 @@
 .phone .home-step { --node: 40px; grid-template-columns: var(--node) minmax(0, 1fr); column-gap: 14px; padding-bottom: 36px; }
 .phone .home-step[data-last] { padding-bottom: 0; }
 .phone .home-title { font-size: calc(17px * var(--type, 1)); line-height: 1.3; }
+/* A step answers a touch anywhere on it, and is never a target under 44 pt. */
+.phone .home-step:is(.home-read, .home-thing) .home-open::after { content: ""; position: absolute; inset: -4px 0 0; }
+.phone .home-step .home-acts { position: relative; z-index: 1; }
 .phone .home-step[data-on] .home-title { font-size: calc(26px * var(--type, 1)); line-height: 1.22; }
 .phone .home-step[data-on] .home-title > span { -webkit-line-clamp: 6; }
 .phone .home-step[data-done] .home-title { font-size: calc(16px * var(--type, 1)); line-height: 1.3; }
