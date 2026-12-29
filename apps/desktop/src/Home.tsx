@@ -204,7 +204,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const still = JSON.stringify(pickLeft(today, choices));
   const chosen = useMemo<string[] | null>(() => JSON.parse(still), [still]);
   const first = useOpening(canStart ? today : null, chosen, blocked, reload);
-  const firstSkill = skills.find((s) => s.id === first?.skill);
+  const firstSkill = choices.find((s) => s.id === first?.skill);
   const start = useCallback((straight = false) => onReview(chosen, false, first?.id, straight), [onReview, chosen, first]);
 
   // ↵ does the step he is on (D58) unless focus is on something that takes Enter itself.
