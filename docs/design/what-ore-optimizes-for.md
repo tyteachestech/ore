@@ -65,7 +65,7 @@ Ore has no streaks, XP, quotas, badges, leaderboards, random rewards or guilt (D
 
 ## Must-haves: check every design
 
-The 80/20 of each field: the few things a design must get right, drawn from the guidebooks and the research briefs (Tyler, 2026-12-29). The ten marked ★ can never fail: a design that fails one goes back before Tyler sees it, or the PR says why the rule should bend ("Rules are defaults", root `AGENTS.md`). The rest are a second look. The PR lists each check as **pass**, **fail** or **n/a**, with what on the screen proves it (a shot, a step, the words). When two fail, fix learning first, then motivation, then effort. The test of this list: it catches what Tyler would spot himself; when he has to point out something it missed, add it here.
+The 80/20 of each field: the few things a design must get right, drawn from the guidebooks and the research briefs (Tyler, 2026-12-29). The ten marked ★ can never fail: a design that fails one goes back before Tyler sees it, or the PR says why the rule should bend ("Rules are defaults", root `AGENTS.md`). The rest are a second look. The PR lists the ten starred checks and any other that fails, each as **pass**, **fail** or **n/a** with what on the screen proves it (a shot, a step, the words). When two fail, fix learning first, then motivation, then effort. The test of this list: it catches what Tyler would spot himself; when he has to point out something it missed, add it here.
 
 Before the checks, answer three lines: which step of the loop this serves and what the learner can do better because of it; which evidence backs it (guidebook chapter or brief) and which part is a guess; what you removed. For a new screen, compare far-apart directions before polishing one, built from what the skill needs rather than from the screen that exists.
 
@@ -95,10 +95,10 @@ Before the checks, answer three lines: which step of the loop this serves and wh
 7. **Curiosity pulls forward.** What is worth doing next is in view: a goal near done, a source almost read, a question worth answering, a try waiting.
 
 ### Effort (UX: [UX and UI Design](../guidebooks/ux-ui-design/UX%20and%20UI%20Design.md), `apps/desktop/AGENTS.md`)
-1. ★ **One obvious next step** in one glance.
+1. ★ **One obvious next step** in one glance: one filled button. Quieter invitations beside it (curiosity) are fine.
 2. **The learner thinks, the app does the chores** (filing, formatting, scheduling, drafting).
 3. ★ **Every element has a job** in learning (the purpose rule); nothing repeats what another part of the window already shows, and nothing adds a second goal to the screen.
-4. **Instant and safe.** Every press answers at once, and every change can be undone.
+4. **Instant and safe.** Every press answers at once, nothing moves under the pointer, and every change can be undone.
 5. **Works like the device.** Mac keys, menus and drag; iPhone touch, 44 pt targets and one hand. The same action does the same job on both.
 6. **Plain words.** Ore's names, short lines at rest, the detail on hover or click.
 
