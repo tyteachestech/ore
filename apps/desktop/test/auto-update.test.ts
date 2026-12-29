@@ -28,7 +28,8 @@ function run(script: string, ...args: string[]) {
   });
 }
 
-// D433, amended 2026-12-29: automatic installs, only of a green master, only while he is away from the Mac.
+// D433, amended 2026-12-29: automatic installs, only of a green master, only while he is away from the Mac. The iPhone
+// can't be reached unless a test says what it runs.
 function mac() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "ore-auto-")));
   const at = { cache: join(root, "cache"), applications: join(root, "Applications"), releases: join(root, "releases") };
@@ -36,7 +37,7 @@ function mac() {
   for (const d of [at.cache, at.releases, macos]) mkdirSync(d, { recursive: true });
   for (const f of ["ore", "ore-cli"]) writeFileSync(join(macos, f), f, { mode: 0o755 });
   const old = "a".repeat(40), sha = "b".repeat(40);
-  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {} };
+  const is = { newer: [sha], docs: [] as string[], idle: 600, back: false, locked: false, dark: false, playing: "", load: "2.0", open: true, closes: true, red: [] as string[], dirty: "", promote: () => {}, phone: "", phoneNewer: [sha], unchecked: "", phoneInstall: () => {} };
   const did: string[] = [];
   let asked = "";
   const run: Run = (cmd) => {
@@ -48,8 +49,18 @@ function mac() {
     if (c === "git branch --show-current") return "master";
     if (c === "git status --porcelain") return is.dirty;
     if (c.startsWith("git pull")) return "";
+    if (c === "bun run phone:install --status") {
+      if (!is.phone) throw new Error("not reachable");
+      return is.phone;
+    }
+    if (c === "bun install --frozen-lockfile") return "";
+    if (c === "bun run phone:install --install-if-closed") { did.push("phone"); is.phoneInstall(); return ""; }
+    if (c === "git rev-parse HEAD~3") return "e".repeat(40);
+    if (c.startsWith(`git rev-list --first-parent ${"e".repeat(40)}..HEAD -- apps/desktop `)) { expect(c).toEndWith(" apps/phone"); return is.phoneNewer.join("\n"); }
+    if (c.startsWith(`git diff --name-only ${is.phoneNewer[0]} HEAD -- `)) return is.unchecked;
     if (c === "git rev-parse HEAD") return is.docs[0] ?? is.newer[0]!;
     if (c.startsWith(`git rev-list --first-parent ${old}..HEAD -- apps/desktop `)) return is.newer.join("\n");
+    if (!is.newer.length && c === `git rev-list --first-parent ${is.phoneNewer.at(-1)}^..HEAD`) return is.phoneNewer.join("\n");
     if (c === `git rev-list --first-parent ${is.newer.at(-1)}^..HEAD`) return [...is.docs, ...is.newer].join("\n");
     if (c.startsWith("bun apps/desktop/scripts/mac-load.ts") || cmd[0] === "codesign") return "";
     if (c.startsWith("gh api")) return "ahead";
@@ -79,7 +90,7 @@ function mac() {
 
 test("automatic installs: a green master goes on once he is away: Ore closes, the checked install runs, Ore opens again", async () => {
   const { did, sha, go } = mac();
-  expect(await go()).toBe(`installed ${sha.slice(0, 9)}`);
+  expect(await go()).toBe(`Mac: installed ${sha.slice(0, 9)}; iPhone: waiting: it can't be reached`);
   expect(did).toEqual(["quit", `promote ${sha}`, "open"]);
 });
 
@@ -116,7 +127,7 @@ test("automatic installs: the last three can be undone, older ones make room, an
   const [a, b, c, d, e, f] = [..."abcdef"].map((x) => x.repeat(40)) as [string, string, string, string, string, string];
   const install = async (sha: string) => {
     is.newer = [sha];
-    expect(await go()).toBe(`installed ${sha.slice(0, 9)}`);
+    expect(await go()).toStartWith(`Mac: installed ${sha.slice(0, 9)};`);
     await Bun.sleep(5); // the order is the marks' times
   };
   for (const sha of [b, c, d, e]) await install(sha);
@@ -164,7 +175,7 @@ test("automatic installs: a build that fails twice waits for the next merge, and
   expect(did.filter((d) => d === "open").length).toBe(2);
   is.newer.unshift("c".repeat(40));
   is.promote = () => {};
-  expect(await go()).toBe("installed ccccccccc");
+  expect(await go()).toStartWith("Mac: installed ccccccccc;");
 });
 
 test("automatic installs: coming back while a check runs doesn't count against the build", async () => {
@@ -185,6 +196,52 @@ test("automatic installs: a rollback pauses them, so the build he removed doesn'
   writeFileSync(join(releases, "paused"), "x");
   expect(await go()).toContain("paused");
   expect(did).toEqual([]);
+});
+
+const BEHIND = "The phone runs build 1122, 3 commits behind this checkout (1125).";
+
+test("automatic installs: the iPhone gets it too, also while the Mac is locked", async () => {
+  const { is, did, sha, go } = mac();
+  is.locked = true;
+  is.phone = BEHIND;
+  expect(await go()).toBe(`Mac: waiting: the Mac is locked; iPhone: installed ${sha.slice(0, 9)}`);
+  expect(did).toEqual(["phone"]);
+});
+
+test("automatic installs: the iPhone waits while Ore is open there, while newer app changes are unchecked, and while he is at the Mac", async () => {
+  const waits: [string, (is: ReturnType<typeof mac>["is"]) => void][] = [
+    ["Ore is open there", (is) => (is.phone += "\nOre is open on the iPhone.")],
+    ["still being checked", (is) => (is.unchecked = "apps/phone/ios/Hear.swift")],
+    ["has not passed", (is) => (is.red = is.phoneNewer)],
+    ["in use", (is) => (is.idle = 20)],
+    ["up to date", (is) => (is.phoneNewer = [])],
+    ["up to date", (is) => (is.phone = "The phone runs build 1125, the same number as this checkout.")],
+    ["ahead of this checkout", (is) => (is.phone = "The phone runs build 1130, ahead of this checkout (1125).")],
+  ];
+  for (const [says, set] of waits) {
+    const { is, did, go } = mac();
+    is.newer = [];
+    is.phone = BEHIND;
+    set(is);
+    expect(await go()).toContain(says);
+    expect(did).toEqual([]);
+  }
+});
+
+test("automatic installs: a phone build that fails twice waits for the next merge; opening Ore there meanwhile, or taking the phone away, doesn't count", async () => {
+  const { is, did, go } = mac();
+  is.newer = [];
+  is.phoneInstall = () => { is.phone += "\nOre is open on the iPhone."; throw new Error("open"); };
+  for (let i = 0; i < 3; i++) { is.phone = BEHIND; await go(); }
+  is.phoneInstall = () => { is.phone = ""; throw new Error("gone"); };
+  for (let i = 0; i < 3; i++) { is.phone = BEHIND; await go(); }
+  expect(did.length).toBe(6);
+  is.phone = BEHIND;
+  is.phoneInstall = () => { throw new Error("signing"); };
+  expect(await go()).toContain("signing");
+  await go();
+  expect(await go()).toContain("iPhone: bbbbbbbbb failed 2 times");
+  expect(did.length).toBe(8);
 });
 
 test("a failed Nightly build on master cannot retry the everyday install", () => {

@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
-// Keeps Ore on Tyler's Mac at the newest master, once every check on it is green (D433, amended 2026-12-29).
+// Keeps Ore on Tyler's Mac and iPhone at the newest master, once every check on it is green (D433, amended 2026-12-29).
 //   bun run auto-update install    writes and loads the launchd job (a pass every 5 minutes), and ends a pause
 //   bun run auto-update uninstall  stops and removes it
 //   bun run auto-update status     what the last pass said
 //   bun run auto-update run        one pass: what the job runs
-// It decides only when: app:promote does the work, with all of its own checks.
+// It decides only when: app:promote and phone:install do the work, with all of their own checks.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -21,10 +21,12 @@ const TRIES = 2;
 const KEEP = 3;
 
 export type Machine = { repo: string; cache: string; applications: string; releases: string; run: Run; sleep: (ms: number) => Promise<void> };
-type Memory = { said?: string; failed?: { sha: string; times: number } };
+type Memory = { said?: string; failed?: Partial<Record<Device, { sha: string; times: number }>> };
+type Device = "Mac" | "iPhone";
 
-/** What the Mac app is built from. A merge of docs or tests alone installs nothing, and has no bench run to go by. */
+/** What each app is built from. A merge of docs or tests alone installs nothing, and has no bench run to go by. */
 const APP = ["apps/desktop", "packages/core", "packages/cli", "package.json", "bun.lock", ":!apps/desktop/test", ":!apps/desktop/e2e", ":!packages/*/test"];
+const PHONE_APP = [...APP, "apps/phone"];
 
 // Asks an app to quit as its Dock menu does, without the permission prompt an AppleScript "quit" from a background job
 // would raise. Ore's pages aren't told, as they are on ⌘Q (F15), but what he types is saved within a second, and he
@@ -69,49 +71,81 @@ async function install(sha: string, m: Machine) {
   }
 }
 
-/** One pass. Returns what it did or what it waits for. */
+/** One pass. Returns what it did or what it waits for, for each device. */
 export async function pass(m: Machine): Promise<string> {
   const { repo, cache, run } = m;
   const git = (...args: string[]) => run(["git", ...args], { cwd: repo });
-  const file = join(cache, "auto-update.json");
-  const memory: Memory = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const commits = (...args: string[]) => git("rev-list", "--first-parent", ...args).split("\n").filter(Boolean);
   if (existsSync(join(m.releases, "paused"))) return "paused: a build was rolled back. `bun run auto-update install` starts it again";
+  // The iPhone's too: its build takes the whole Mac for minutes.
   if (untouched(run) < AWAY_S) return "waiting: the Mac is in use";
   if (git("branch", "--show-current") !== "master" || git("status", "--porcelain")) return "waiting: ~/Developer/ore isn't a clean master";
   if (answers(run, ["bun", "apps/desktop/scripts/mac-load.ts", "check", "--alone"], repo) === undefined) return "waiting: a tester is running, or memory is low";
   if (answers(run, ["git", "pull", "--ff-only", "--quiet", "origin", "master"], repo) === undefined) return "waiting: couldn't pull master";
 
-  const { sha: installed } = installedBuild(m.applications, m.releases, run);
-  const commits = (...args: string[]) => git("rev-list", "--first-parent", ...args).split("\n").filter(Boolean);
-  // A build app:promote didn't install doesn't say its age, so only master's newest is surely not older.
-  let newer = [git("rev-parse", "HEAD")];
-  if (installed) {
-    const work = commits(`${installed}..HEAD`, "--", ...APP);
-    if (!work.length) return "up to date";
+  /** The newest green commit with an app change this device lacks; nothing when it lacks none. */
+  const due = (installed: string, app: string[]) => {
+    const work = commits(`${installed}..HEAD`, "--", ...app);
     // A docs merge after the app's counts too: it holds the change, and GitHub may have tested only it.
-    newer = commits(`${work.at(-1)}^..HEAD`);
-  }
-  // The newest whose checks are green: the newest of all may still be running, or red.
-  let why = "";
-  const sha = newer.slice(0, 10).find((c) => {
-    try { checkMaster(c, run); return true; } catch (e) { why ||= (e as Error).message; }
-  });
-  if (!sha) return `waiting: ${why}`;
-  const short = sha.slice(0, 9), times = memory.failed?.sha === sha ? memory.failed.times : 0;
-  if (times >= TRIES) return `${short} failed ${times} times, so it waits for the next merge: see the log`;
-  const busy = macWaits(run);
-  if (busy) return `waiting: ${busy}`;
-  // The checks above took a while: he may be back.
-  if (untouched(run) < AWAY_S) return "waiting: the Mac is in use";
-  try {
-    await install(sha, m);
-  } catch (e) {
-    // He came back while it ran, and may have opened Ore: that says nothing about the build.
-    if (untouched(run) >= AWAY_S) writeFileSync(file, JSON.stringify({ ...memory, failed: { sha, times: times + 1 } }));
-    return `${short} was not installed. ${(e as Error).message}`;
-  }
-  tidy(m.releases, sha);
-  return `installed ${short}`;
+    return work.length ? green(commits(`${work.at(-1)}^..HEAD`)) : undefined;
+  };
+  // The newest of all may still be running, or red.
+  const green = (newest: string[]) => {
+    let why = "";
+    const sha = newest.slice(0, 10).find((c) => {
+      try { checkMaster(c, run); return true; } catch (e) { why ||= (e as Error).message; }
+    });
+    return { sha, why: `waiting: ${why}` };
+  };
+  /** Installs it, unless it failed too often. `hisDoing`: he came in the way, which says nothing about the build. */
+  const attempt = async (device: Device, sha: string, work: () => unknown, hisDoing: () => boolean) => {
+    const file = join(cache, "auto-update.json");
+    const memory: Memory = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+    const short = sha.slice(0, 9), was = memory.failed?.[device], times = was?.sha === sha ? was.times : 0;
+    if (times >= TRIES) return `${short} failed ${times} times, so it waits for the next merge: see the log`;
+    // The checks above took a while: he may be back.
+    if (untouched(run) < AWAY_S) return "waiting: the Mac is in use";
+    try {
+      await work();
+      return `installed ${short}`;
+    } catch (e) {
+      if (!hisDoing()) writeFileSync(file, JSON.stringify({ ...memory, failed: { ...memory.failed, [device]: { sha, times: times + 1 } } }));
+      return `${short} was not installed. ${(e as Error).message}`;
+    }
+  };
+
+  const mac = async () => {
+    const { sha: installed } = installedBuild(m.applications, m.releases, run);
+    // A build app:promote didn't install doesn't say its age, so only master's newest is surely not older.
+    const next = installed ? due(installed, APP) : green([git("rev-parse", "HEAD")]);
+    if (!next) return "up to date";
+    const { sha } = next, busy = macWaits(run);
+    if (!sha) return next.why;
+    if (busy) return `waiting: ${busy}`;
+    const said = await attempt("Mac", sha, () => install(sha, m), () => untouched(run) < AWAY_S);
+    if (said.startsWith("installed")) tidy(m.releases, sha);
+    return said;
+  };
+  const phone = async () => {
+    const status = () => answers(run, ["bun", "run", "phone:install", "--status"], repo);
+    const isOpen = () => !!status()?.includes("Ore is open on the iPhone");
+    const now = status();
+    if (!now) return "waiting: it can't be reached";
+    if (now.includes("the same number as this checkout")) return "up to date";
+    const behind = now.match(/, (\d+) commits behind this checkout/)?.[1];
+    if (!behind) return now.split("\n").find((l) => / the phone|The phone/.test(l)) ?? now; // not there, or of some other branch: his to sort out
+    const next = due(git("rev-parse", `HEAD~${behind}`), PHONE_APP);
+    if (!next) return "up to date";
+    if (!next.sha) return next.why;
+    // It is built from the checkout as it stands, so nothing unchecked may have come after the green commit.
+    if (git("diff", "--name-only", next.sha, "HEAD", "--", ...PHONE_APP)) return "waiting: master's newest is still being checked";
+    if (now.includes("Ore is open on the iPhone")) return "waiting: Ore is open there";
+    return attempt("iPhone", next.sha, () => {
+      run(["bun", "install", "--frozen-lockfile"], { cwd: repo });
+      run(["bun", "run", "phone:install", "--install-if-closed"], { cwd: repo, live: true });
+    }, () => status() === undefined || isOpen());
+  };
+  return `Mac: ${await mac()}; iPhone: ${await phone()}`;
 }
 
 /** Marks this install's way back as the job's own and removes the job's oldest. One from an install by hand has no mark,

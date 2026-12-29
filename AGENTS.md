@@ -55,7 +55,7 @@ What someone learns from imports as fully as possible: web articles, video, podc
 - **Ship by `docs/WORKFLOW.md`.**
   - Once `/code-review` is clean, `bun run ship --reviewed` merges on green, on the Mac and in the cloud.
   - The everyday Mac app changes only through `app:promote`, which a job runs by itself on a green master (D433). `app:build` and Nightly are for testing.
-  - A physical iPhone install happens only when Tyler asks (D433). His yes in the project chat counts as asking.
+  - The same job puts green masters on his iPhone (D433). An iPhone install by hand happens only when he asks; his yes in the project chat counts.
   - `~/Developer/ore` stays on `master`, and branches live in worktrees. Git housekeeping is yours, never Tyler's.
 
 ## Agent skills (Tyler, 2026-11-26, D355)
