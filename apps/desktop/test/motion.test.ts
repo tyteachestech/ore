@@ -35,7 +35,7 @@ test("the spring is kept for moments: nothing that opens, slides or toggles uses
   }
 });
 
-test("standing buttons give once under a press (F-new-press-once)", () => {
+test("standing buttons give once under a press (F3236)", () => {
   // scale and transform:scale multiply, even across two different stylesheets.
   for (const [rule] of css.matchAll(/[^{}]*:active[^{]*\{[^{}]*transform:\s*scale\([^{}]*\}/g)) {
     expect(rule).not.toMatch(/\.(pill-btn|settings-btn|note-toggle|warm-start)\b/);

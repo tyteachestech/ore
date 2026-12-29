@@ -789,7 +789,7 @@ journey("a side pane sliding shut never holds up the next press or key, and leav
   await hide.click();
   if (!(await moving())) throw new Error("the sidebar went without sliding, so this checks nothing");
   if (await page.locator(".main[data-morph]").evaluate(el => getComputedStyle(el).overflowX !== "visible"))
-    throw new Error("the page clips its contents at its new edge before they reach it (F-new-pane-clip)");
+    throw new Error("the page clips its contents at its new edge before they reach it (F3237)");
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").waitFor();
   if (!(await moving())) throw new Error("the slide was over before the press landed, so this checks nothing");

@@ -48,7 +48,7 @@ journey("tutor mole: the mouse landing on him gets a friendly move that ends, th
   if ((await mood()) !== "idle") throw new Error(`focus played ${await mood()}`);
   await page.keyboard.down("Space");
   if (await button.evaluate(el => getComputedStyle(el).scale !== "none" || getComputedStyle(el).transform !== "none"))
-    throw new Error("a keyboard press moved the tutor button (F-new-mole-key)");
+    throw new Error("a keyboard press moved the tutor button (F3241)");
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.up("Space");
   const seen: string[] = [];
@@ -256,7 +256,7 @@ journey("tutor: ⌘J opens it over the source it sees, a reply shows its sources
   await tutor.getByRole("button", { name: "Sources" }).click();
   await tutor.locator(".library-sources li").nth(1).waitFor();
   if (!await tutor.locator(".tutor-sources").evaluate(el => el === document.activeElement))
-    throw new Error("Sources left the keys (F-new-tutor-sources-escape) on " + await page.evaluate(() => document.activeElement?.tagName + "." + document.activeElement?.className));
+    throw new Error("Sources left the keys (F3238) on " + await page.evaluate(() => document.activeElement?.tagName + "." + document.activeElement?.className));
   await page.keyboard.press("Escape");
   await until("Esc closes it", async () => (await tutor.count()) === 0);
   if (!await page.locator(".doc-head").isVisible()) throw new Error("Esc closed the source too");
@@ -585,9 +585,9 @@ journey("tutor draft: a half-written message and its @ mention survive closing a
       const r = list.getBoundingClientRect();
       return !!list.closest("[data-fitting]") && list.contains(document.elementFromPoint(r.left + 24, r.top + 16));
     });
-    if (!visible) throw new Error("the moving pane cut off the mention list (F-new-moving-mention)");
+    if (!visible) throw new Error("the moving pane cut off the mention list (F3239)");
     await page.keyboard.press("Escape");
-    await until("one Escape dismisses @ after moving the tutor (F-new-fit-escape)", async () => (await list.count()) === 0);
+    await until("one Escape dismisses @ after moving the tutor (F3240)", async () => (await list.count()) === 0);
     await page.keyboard.type(letter);
     await list.getByRole("option", { name: new RegExp(AGENTS) }).waitFor();
   }
