@@ -9,12 +9,13 @@ import { timesWoken } from "./util";
  *  Terminal, the other device: `timesWoken`). */
 const asked = new Map<string, { fresh: () => boolean; answer: Promise<unknown> }>();
 
-export function askAhead(...args: string[]) {
+export function askAhead<T = unknown>(...args: string[]): Promise<T> {
   const at = Date.now(), day = localDay(new Date()), woken = timesWoken();
   const read = store.reader().begin(["today", "questions", "reviews", "tries"]);
-  const answer = ore(...args);
+  const answer = ore<T>(...args);
   answer.catch(() => {}); // asked again, and any trouble said, when he starts
   asked.set(args.join("\0"), { answer, fresh: () => Date.now() - at < 60_000 && day === localDay(new Date()) && woken === timesWoken() && read.unchanged() });
+  return answer;
 }
 
 /** `ore <args>`: the answer asked for ahead if it still stands once `after` is done, else read now. */

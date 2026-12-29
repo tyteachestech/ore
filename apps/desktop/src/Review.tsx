@@ -76,11 +76,13 @@ export const sameText = (a: EditText, b: EditText) => a.question === b.question 
  *  rating is logged at once, so leaving with Esc loses nothing. `quick` is the quick quiz window (D76):
  *  today's ring instead of the session bar, and leaving closes it with no end screen unless the goal
  *  just closed or nothing is left. */
-function Session({ pick, source, short = false, skills, onOpenSource, onDig, onClose, onOver, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
+function Session({ pick, source, short = false, first, skills, onOpenSource, onDig, onClose, onOver, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
   /** Skills to review, or null for all. */
   pick: string[] | null;
   /** The mole's two minutes after days away (D365): the session ends itself once two minutes are in. */
   short?: boolean;
+  /** The exercise it opens with, the one Home asked; empty when Home started it before it had one. */
+  first?: string;
   /** Review this source: only its exercises, its new ones included. */
   source?: string;
   /** Hidden while he reads the source a card opened; it waits on that card, its keys off. */
@@ -105,7 +107,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   giveBack?: () => HTMLElement | null | undefined;
 }) {
   /** The session: what is next, the time and the goal, every step he can take back. This screen draws it. */
-  const [s] = useState(() => Object.assign(new ReviewSession<Shown>(quick), { short: short ? TWO_MINUTES_MS : 0 }));
+  const [s] = useState(() => Object.assign(new ReviewSession<Shown>(quick), { short: short ? TWO_MINUTES_MS : 0, first }));
   const [, draw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => s.watch(draw), [s]);
   const { queue, done, busy, end, start } = s;
@@ -1045,7 +1047,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         )}
         <Hint text={<>Leave review <kbd>Esc</kbd></>}>
           <button className="quiz-close" aria-label="Leave review" onClick={() => (end ? onClose() : void s.finish(!quick))}>
-            {answerBar && controls && <>Leave <kbd aria-hidden="true">Esc</kbd></>}
             <X size={16} weight="bold" aria-hidden="true" />
           </button>
         </Hint>
@@ -1447,10 +1448,10 @@ const GOAL_SAID = [{ text: "Goal met. The rest is extra." }];
 
 export function Review(props: Parameters<typeof Session>[0]) {
   const session = <Session {...props} />;
-  // Quick quizzes, a single source and the two-minute return go straight to an exercise.
-  if (props.quick || props.source || props.short) return session;
+  // Quick quizzes, a single source, the two-minute return and the question Home asked go straight to an exercise.
+  if (props.quick || props.source || props.short || props.first !== undefined) return session;
   return (
-    <ReviewCheckIn pick={props.pick} under={props.under} onClose={props.onClose} notify={props.notify} giveBack={props.giveBack}>
+    <ReviewCheckIn pick={props.pick} skills={props.skills} under={props.under} onClose={props.onClose} notify={props.notify} giveBack={props.giveBack}>
       {session}
     </ReviewCheckIn>
   );

@@ -1,23 +1,22 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
-import { ShownRing } from "./Shown";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
+import { StillOpen, useOpening } from "./HomeNow";
+import { openOnQuestion } from "./skill/open-question";
 import { Mole } from "./Mole";
 import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { SkillIcon } from "./IconPicker";
-import { lastRead, lessonsOf, nextLesson, opt, ore, PHONE, rereadLocal, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
-import * as HoverCard from "@radix-ui/react-hover-card";
+import { lastRead, lessonsOf, nextLesson, ore, PHONE, rereadLocal, type Item, type Skill, type Today } from "./ore";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { ThumbLine, minutes, minutesText, Ring } from "./Ring";
-import { asksWhat, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
-import { archivedOnly, SkillChips, skillGroups, SkillPicker } from "./Skills";
+import { asksWhat, knowsDue, lastToday, loadPick, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
+import { archivedOnly, SkillChips, SkillPicker } from "./Skills";
 import { Thumb, thumbSrc } from "./Thumb";
 import { siteOf } from "./details";
 import { kindOf } from "./filters";
-import { localDay } from "../../../packages/core/src/ids";
 import { Roll } from "./Roll";
-import { count, errorText, load, typedLast, useKeptScroll, useDay, useLibraryChanges, type Notify } from "./util";
+import { count, errorText, load, useKeptScroll, useDay, useLibraryChanges, type Notify } from "./util";
 import { focusQuietly } from "./focus-near";
 import { DndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
 import { pointer, RowSensor, skillUnder } from "./drag";
@@ -27,12 +26,9 @@ import { keepFocusNear } from "./focus-near";
 import { ExerciseText } from "./ExerciseText";
 import { PickBar } from "./PickBar";
 import "./home.css";
-import { change } from "./change";
-import { TryLine, type Sub } from "./Forge";
+import type { Sub } from "./Forge";
 import { store } from "./store";
 import { useLate, Working } from "./Working";
-
-const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
 /** Home (D58): today's goal and what is due, the sources he is reading, and each skill's
  *  strength. Apple Fitness for the ring; Start review asks what to review (D80). */
@@ -74,6 +70,10 @@ export function continueReading(items: Item[], now = Date.now(), order: "recent"
   return list;
 }
 
+/** How far he is in a source, 0 to 1, and from where it counts as nearly read. */
+const readTo = (id: string) => Number(load(`ore.pos.${id}`) ?? 0) || 0;
+const NEARLY = 0.7;
+
 /** How long is left of a source, from where he is in it: "6 min left", "1 h 12 min left"; one not opened yet says
  *  its whole length, "22 min". Read at 230 words a minute; a video or a talk is heard at about 150, the pace its
  *  transcript was spoken at. At its end and not finished yet, that Finish waits. Nothing for a source with no text to count. */
@@ -102,7 +102,7 @@ let backHome = false;
 export const comingBackHome = () => void (backHome = true);
 
 /** What a press on Home is not on, for it to be a click on empty space. */
-const BLANK_NOT = ".home-read, .home-skill, button, a, input, [role=menu], [role=dialog]";
+const BLANK_NOT = ".home-read, .home-thing, button, a, input, [role=menu], [role=dialog]";
 
 /** An empty library's first screen (D449): the mole large, the one line that says what comes in, and
  *  the button that adds it, so the first screen has something to press. The line is the caller's. */
@@ -132,8 +132,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   reload: number;
   /** Review or a sheet is open over Home: its keys are theirs, even while focus is still on the page. */
   blocked?: boolean;
-  /** `short`: the mole's two minutes after days away (D365). */
-  onReview: (pick: string[] | null, short?: boolean) => void;
+  /** `short`: two minutes after days away (D365). `first`: the exercise it opens with, the one Home asked. */
+  onReview: (pick: string[] | null, short?: boolean, first?: string) => void;
   onOpenSource: (id: string) => void;
   onOpenSkill: (id: string, sub?: Sub) => void;
   /** Files a source under other skills from its chips (the same picker as the source lists). */
@@ -160,7 +160,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
 }) {
   const keys = useKeymap();
   const onOpenSource = (id: string) => ((focusOnBack = `.home-read[data-id="${CSS.escape(id)}"]`), openSource(id));
-  const onOpenSkill = (id: string) => ((focusOnBack = typedLast() ? `.home-skill[data-id="${CSS.escape(id)}"]` : null), openSkill(id));
+  /** Off to a row's own page: Back lands on the row. */
+  const leaveTo = (id: string, go: () => void) => ((focusOnBack = `.home-thing[data-id="${CSS.escape(id)}"]`), go());
   const [renaming, setRenaming] = useState<string | null>(null);
   /** Rename… where the source list has it, typed on the row itself. */
   const withRename = (acts: MenuAction[], i: Item): MenuAction[] =>
@@ -212,7 +213,11 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   /** Never start every skill unasked if any due skill still lacks its name. */
   const choices = pickerSkills(today, skills, skillsLoading);
   const canStart = !!today && today.due > 0 && knowsDue(today, choices);
-  const ask = useCallback(() => (today && asksWhat(today, choices) ? setPicking(true) : onReview(null)), [today, choices, onReview]);
+  /** The skills he picked earlier today still stand. */
+  const chosen = useMemo(() => loadPick(), [today, picking, reload]);
+  const first = useOpening(canStart ? today : null, chosen, blocked);
+  const firstSkill = skills.find((s) => s.id === first?.skill);
+  const start = useCallback(() => onReview(chosen, false, first?.id ?? ""), [onReview, chosen, first]);
 
   // ↵ starts review (D58, D80) unless focus is on something that takes Enter itself.
   useEffect(() => {
@@ -222,11 +227,11 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
       if ((e.target as HTMLElement).closest?.("button, a, input, textarea, [contenteditable='true'], [role='dialog']")) return;
       if (!canStart) return;
       e.preventDefault();
-      ask();
+      start();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canStart, ask, blocked]);
+  }, [canStart, start, blocked]);
 
   // Arrows move between skill tiles and Continue reading (Raycast's grid): ←→ in order, ↑↓ to the
   // nearest one in the row above or below. Nothing is selected until an arrow is pressed.
@@ -236,9 +241,9 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
       const t = e.target as HTMLElement;
       if (t.closest?.("input, textarea, [contenteditable='true'], [role='dialog'], [role='menu']")) return;
       // A tile is placed by its box, and focused by its name: the one control in it Tab reaches (#193).
-      const all = [...document.querySelectorAll<HTMLElement>(".home .home-skill, .home .home-read")];
+      const all = [...document.querySelectorAll<HTMLElement>(".home .home-read, .home .home-thing")];
       if (!all.length) return;
-      const tile = t.closest<HTMLElement>(".home-skill, .home-read");
+      const tile = t.closest<HTMLElement>(".home-read, .home-thing");
       if (e.shiftKey && tile?.classList.contains("home-read") && (e.key === "ArrowDown" || e.key === "ArrowUp")) return; // ⇧↑↓ grow the pick (below)
       if (!e.shiftKey) setPicked([]); // a plain arrow moves on alone, as in the lists
       const at = tile && t.classList.contains("home-open") ? all.indexOf(tile) : -1;
@@ -271,12 +276,12 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  /** Skills with sources or cards; empty ones stay in the sidebar only. */
-  const shown = skills.filter((s) => !s.archived && (items.some((i) => i.skills.includes(s.id)) || today?.skills.some((x) => x.skill === s.id && (x.due || x.shown.explained || x.shown.applied || x.shown.used || x.shown.habit))));
-
   // An archived skill's sources wait off Home too (D173).
   const now = Date.now();
-  const reading = continueReading(items, now, PHONE ? "unfinished-first" : "recent").filter((i) => !archivedOnly(i.skills, skills)).slice(0, 5);
+  const all = continueReading(items, now, PHONE ? "unfinished-first" : "recent").filter((i) => !archivedOnly(i.skills, skills));
+  // The one nearly read comes first: a few minutes end it.
+  const close = all.find((i) => !unopened(i) && readTo(i.id) >= NEARLY);
+  const reading = (close ? [close, ...all.filter((i) => i !== close)] : all).slice(0, 4);
   const firstNew = PHONE ? reading.findIndex((i) => isNew(i, items, now)) : -1;
 
   // Continue reading rows pick as a source list's do (F9, Finder): ⌘-click adds or drops one, ⇧-click
@@ -339,8 +344,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
       const { reading, picked, actionsFor } = live.current;
       const rowEl = t.classList?.contains("home-open") ? t.closest<HTMLElement>(".home .home-read") : null;
       const row = reading.find((i) => i.id === rowEl?.dataset.id);
-      const tiles = [...(root.current?.querySelectorAll<HTMLElement>(".home-skill, .home-read") ?? [])];
-      const onTile = (!!rowEl || !!t.closest?.(".home .home-skill") || t === document.body) && tiles.length > 0;
+      const tiles = [...(root.current?.querySelectorAll<HTMLElement>(".home-read, .home-thing") ?? [])];
+      const onTile = (!!rowEl || !!t.closest?.(".home .home-thing") || t === document.body) && tiles.length > 0;
       const from = tiles.findIndex((el) => el.contains(t) && t !== document.body);
       const jump = onTile ? typed.current(e, tiles.map((el) => el.querySelector(".home-open")?.textContent ?? ""), from) : null;
       if (row && e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -442,14 +447,6 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
     }
   });
 
-  // Back places focus before the asynchronous plan arrives. Return it only if he hasn't moved since.
-  const restorePlan = (el: HTMLButtonElement | null) => {
-    if (!el || PHONE || blocked || !backTo.current || !el.matches(backTo.current) || document.activeElement !== placed.current) return;
-    backTo.current = null;
-    placed.current = el;
-    focusQuietly(el);
-  };
-
   // The phone already shows a status until the lists arrive. Today's numbers can take longer.
   const waitingForToday = !today && !error;
   const opening = useLate(waitingForToday, 300);
@@ -477,53 +474,48 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
         )}
         {today && (
           <div className="home-goal">
-            <div className="home-goal-text">
-              <div className="home-progress" style={{ "--digits": elapsed.length } as CSSProperties}>
-                <Ring value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} size={44} label={null} />
-                <div className="home-now">
-                <h1 aria-label={`${elapsed === "<1" ? "Less than 1" : elapsed} of ${today.goal_minutes} minutes today`}>
-                  <span aria-hidden="true">
-                    <Roll id="goal" value={elapsed} /> <span className="goal-of">of {today.goal_minutes} min</span>
-                  </span>
-                </h1>
-                {onSettings && (
-                  <Hint text={today.plan ? "Change your plan" : "Pick when you review each day"}>
-                    <button className={`home-plan${today.plan ? "" : " empty"}`} onClick={onSettings}>
-                      {today.plan ? `After ${today.plan}, I review.` : "Plan when you review"}
+            {/* One thing to do now: the question his next session opens with, and the way into it. */}
+            {first === undefined && canStart && <span className="home-ask waits" aria-hidden="true" />}
+            {first && (
+              <button className="home-ask" onClick={start} aria-label={`Answer: ${first.question}`} data-color={firstSkill?.color}>
+                {firstSkill && <span className="home-ask-of"><SkillIcon icon={firstSkill.icon} color={firstSkill.color} dot />{firstSkill.name}</span>}
+                <span className="home-ask-q"><ExerciseText text={first.question} inline /></span>
+              </button>
+            )}
+            {message && !(empty && today.due === 0) && <p>{message}</p>}
+            {!empty && (
+              <div className="home-goal-text">
+                {/* The due count stays in the hint (D65.4). No dead button when there's nothing due. */}
+                {canStart && (
+                  <Hint text={today.returning ? "Start review" : `Start review · ${today.due} due, about ${Math.max(1, minutes(today.estimate_ms))} min in all`} keys="review">
+                    <button className="pill-btn home-go" onClick={start}>
+                      Start review
                     </button>
                   </Hint>
                 )}
+                {offerShort && (
+                  <Hint text="A short review: it ends by itself after about two minutes">
+                    <button className="settings-btn home-short" onClick={() => onReview(null, true, first?.id)}>
+                      2 minutes
+                    </button>
+                  </Hint>
+                )}
+                {canStart && !offerShort && asksWhat(today, choices) && (
+                  <button className="settings-btn home-short" onClick={() => setPicking(true)}>Choose skills</button>
+                )}
+                <div className="home-progress" style={{ "--digits": elapsed.length } as CSSProperties}>
+                  <Ring value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} size={24} label={null} />
+                  <h1 aria-label={`${elapsed === "<1" ? "Less than 1" : elapsed} of ${today.goal_minutes} minutes today`}>
+                    <span aria-hidden="true">
+                      <Roll id="goal" value={elapsed} /> <span className="goal-of">of {today.goal_minutes} min</span>
+                    </span>
+                  </h1>
                 </div>
               </div>
-              {/* The due count stays in the hint (D65.4). No dead button when there's nothing due. */}
-              {canStart && (
-                <Hint text={today.returning ? "Start review" : `Start review · ${today.due} due, about ${Math.max(1, minutes(today.estimate_ms))} min in all`} keys="review">
-                  <button className="pill-btn home-go" onClick={ask}>
-                    Start review
-                  </button>
-                </Hint>
-              )}
-              {offerShort && (
-                <Hint text="A short review: it ends by itself after about two minutes">
-                  <button className="home-short" onClick={() => onReview(null, true)}>
-                    2 minutes
-                  </button>
-                </Hint>
-              )}
-              {message === READ_NEW && !error && !skillsLoading && skills.length > 0 && !(PHONE && blocked)
-                ? <HomeTry skills={skills} reload={reload} open={openSkill} notify={notify} restore={restorePlan} />
-                : message && <p>{message}</p>}
-              {/* On returning after two or more days away (D365), until the first rating. */}
-              {offerShort && (
-                <p className="home-away">
-                  <Mole bare size={22} /> Two minutes is plenty today.
-                </p>
-              )}
-              <Week week={today.week} goal={today.goal_ms} />
-            </div>
-            <Unreadable list={today.unreadable} />
+            )}
           </div>
         )}
+        {today && <Unreadable list={today.unreadable} />}
         {picking && today && (
           <ReviewPick
             today={today}
@@ -573,7 +565,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
           >
           <div className="home-reading">
             {reading.map((i, index) => {
-              const at = Number(load(`ore.pos.${i.id}`) ?? 0) || 0;
+              const at = readTo(i.id);
               const fresh = isNew(i, items, now);
               // A course's next lesson is not opened yet either, though its row is no New one: its whole length, and no line.
               const unread = unopened(i);
@@ -638,22 +630,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
         </section>
       )}
 
-      {shown.length > 0 && today && (
-        <section className="home-skill-col" aria-label="Skills">
-          {skillGroups(shown).map((g) => (
-            <div key={g.collection}>
-              <h2 className="home-h">{g.name}</h2>
-              <div className="home-skills">
-                {g.skills.map((s) => (
-                  <WithMenu key={s.id} actions={skillMenu ? () => skillMenu(s) : []} hold>
-                    <SkillTile skill={s} strength={today.skills.find((x) => x.skill === s.id)} onOpen={() => onOpenSkill(s.id)} onStart={() => onReview([s.id])} more={skillMenu && <MoreButton label="Skill actions" actions={() => skillMenu(s)} hoverOnly />} />
-                  </WithMenu>
-                ))}
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
+      {(today || error) && <StillOpen items={items} skills={skills} reload={reload} onQuestion={(k, id) => leaveTo(id, () => (openOnQuestion(k, id), openSkill(k)))} onTry={(k, id) => leaveTo(id, () => openSkill(k, `try:${id}`))} />}
       </div>
       {/* The pick's bar, as All sources has (D283): a pick seen only through its rows' menus wasn't one he could act on. */}
       {!PHONE && manyMenu && pick.length > 1 && (
@@ -663,119 +640,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   );
 }
 
-/** What the learner has shown in this skill. */
-// The rest (ref and handlers) comes from the right-click menu's trigger.
-// The name is the tile's one control, its ⋯ beside it (as the reading rows); a click anywhere else on the tile opens it too.
-function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }: { skill: Skill; strength?: Today["skills"][number]; onOpen: () => void; onStart: () => void; more?: ReactNode } & ComponentProps<"div">) {
-  // Its next due questions fan out under the tile while he hovers or focuses it (D154), read once per visit.
-  const [fan, setFan] = useState<DueEntry[]>([]);
-  const requested = useRef(false);
-  const [showFan, setShowFan] = useState(false);
-  // A count's explanation and the due questions never open over each other.
-  const [onRing, setOnRing] = useState(false);
-  const due = k?.due ?? 0;
-  const tile = (
-    <div {...trigger} className="home-skill" data-id={s.id} data-color={s.color} onClick={(e) => !(e.target as Element).closest("button, a, input") && onOpen()}>
-      <ShownRing value={k?.shown} onPointerEnter={() => setOnRing(true)} onPointerLeave={() => setOnRing(false)} onFocus={() => setOnRing(true)} onBlur={() => setOnRing(false)}>
-        <span className="mark" data-color={s.color} aria-hidden="true">
-          <SkillIcon icon={s.icon} color={s.color} dot />
-        </span>
-      </ShownRing>
-      <span className="home-skill-text">
-        <button className="home-skill-name home-open" onClick={onOpen}><span>{s.name}</span></button>
-        {/* What the skill is for: the one thing the sidebar's list of them can't say. */}
-        {s.goal && <span className="home-skill-goal">{s.goal}</span>}
-      </span>
-      {more}
-    </div>
-  );
-  if (!due || PHONE) return tile;
-  function preview(open: boolean) {
-    // F2149. The hover delay can end after a menu opens. A preview on top would take Escape.
-    if (open && document.querySelector('[role="menu"][data-state="open"]')) return;
-    setShowFan(open);
-    // Focus and pointer entry can both finish their delays before the first read answers.
-    if (!open || requested.current) return;
-    requested.current = true;
-    void ore<DueEntry[]>("due", opt("skill", s.id), opt("limit", "3")).then(setFan, () => setFan([]));
-  }
-  return (
-    <HoverCard.Root open={showFan} onOpenChange={preview} openDelay={300} closeDelay={150}>
-      {/* A press is for the tile or its ⋯: the questions already open go, so its menu never opens beside them. */}
-      <HoverCard.Trigger asChild onPointerDownCapture={() => setShowFan(false)}>{tile}</HoverCard.Trigger>
-      {!onRing && <HoverCard.Portal>
-        <HoverCard.Content className="skill-fan" side="bottom" align="start" sideOffset={6} collisionPadding={8} aria-label={`Next due in ${s.name}`}>
-          {fan.map((c, i) => (
-            <button key={c.id} className="skill-fan-q" style={{ "--i": i } as CSSProperties} onClick={onStart}>
-              <ExerciseText text={c.question} inline />
-            </button>
-          ))}
-        </HoverCard.Content>
-      </HoverCard.Portal>}
-    </HoverCard.Root>
-  );
-}
-
 const READ_NEW = "All caught up. Read something new.";
-
-/** One route back to the most recently touched active plan. Unlike the Review check-in, this
- *  includes today. Read only in the generic status slot, including when the iPhone uncovers
- *  Today after the Reader or Forge closes, so late saves wake this newly mounted view. */
-function HomeTry({ skills, reload, open, notify, restore }: {
-  skills: Skill[];
-  reload: number;
-  open: (skill: string, sub: Sub) => void;
-  notify: Notify;
-  restore: Ref<HTMLButtonElement>;
-}) {
-  const changes = useLibraryChanges();
-  const [tries, setTries] = useState<Try[]>([]);
-  useEffect(() => {
-    let live = true;
-    ore<Try[]>("tries", "--now").then(
-      (all) => live && setTries(Array.isArray(all) ? [...all].sort((a, b) => b.ts.localeCompare(a.ts)) : []),
-      () => live && setTries([]),
-    );
-    return () => { live = false; };
-  }, [changes, reload]);
-  const plan = tries.find((t) => t.active && t.status === "open" && skills.some((s) => s.id === t.activeSkill && !s.archived));
-  const skill = plan && skills.find((s) => s.id === plan.activeSkill);
-  const key = plan ? `ore.home-hide.${plan.id}` : "";
-  const hidden = useSyncExternalStore(watchHidden, () => !!key && load(key) === "1");
-  if (!plan || !skill) return <p className="home-try">{READ_NEW}</p>;
-  const openPlan = () => {
-    focusOnBack = `.home-try[data-try="${CSS.escape(plan.id)}"] .home-try-open`;
-    open(skill.id, `try:${plan.id}`);
-  };
-  const toggle = () => void change(notify, {
-    key,
-    kind: "quiet",
-    message: hidden ? "Plan shown" : "Plan hidden",
-    write: async (on) => {
-      if (on !== hidden) localStorage.setItem(key, "1");
-      else localStorage.removeItem(key);
-      hiddenListeners.forEach((f) => f());
-    },
-  });
-  return (
-    <div className="home-try" data-try={plan.id}>
-      {hidden ? <p>{READ_NEW}</p> : (
-        <button ref={restore} className="home-try-open" onClick={openPlan}>
-          <span>All caught up. Trying now · {skill.name}</span>
-          <span><TryLine t={plan} /></span>
-        </button>
-      )}
-      <button className="home-try-toggle" onClick={toggle}>{hidden ? "Show plan" : "Hide"}</button>
-    </div>
-  );
-}
-
-// An Undo may come from a previous visit to Home. Keep only the id on this device, never the text.
-const hiddenListeners = new Set<() => void>();
-function watchHidden(f: () => void) {
-  hiddenListeners.add(f);
-  return () => void hiddenListeners.delete(f);
-}
 
 /** `empty`: nothing to read, so the empty library's line below says what to do, not "Read something new". */
 function subline(t: Today, empty?: boolean): string {
@@ -812,27 +677,10 @@ function Unreadable({ list }: { list: Today["unreadable"] }) {
   );
   return (
     <Hint text={why}>
-      <button className="home-plan home-unreadable" onClick={() => void revealItemInDir(`${list[0]!.dir}/doc.md`)}>
+      <button className="home-unreadable" onClick={() => void revealItemInDir(`${list[0]!.dir}/doc.md`)}>
         {text}
       </button>
     </Hint>
-  );
-}
-
-function Week({ week, goal }: { week: Today["week"]; goal: number }) {
-  const now = localDay(new Date());
-  const short = week.filter((d) => d.status === "short").length;
-  return (
-    <div className="home-week" role="img" aria-label={`${week.filter((d) => d.status === "met").length} of ${count(week.filter((d) => d.status !== "off").length, "day")} met this week${short ? `, ${short} part done` : ""}`}>
-      {week.map((d, i) => (
-        <Hint key={d.date} text={`${new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long" })} · ${d.status === "off" ? "off" : d.status === "short" && d.active_ms === 0 ? "reviewed" : `${minutesText(d.active_ms, goal)} min`}`}>
-          <span className={`home-day ${d.status}${d.date === now ? " today" : ""}${d.date > now ? " later" : ""}`}>
-            <i />
-            {DAYS[i]}
-          </span>
-        </Hint>
-      ))}
-    </div>
   );
 }
 

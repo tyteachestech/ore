@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { channelName, level, toggle, useAmbience } from "./ambience";
 import { CHANNEL_ICON, CHANNELS, clock, type ChannelId } from "./channels";
 import { Hint } from "./Hint";
-import { Volume } from "./icons";
+import { RadioIcon } from "./icons";
+import { still } from "./still";
 import { LampRing } from "./Lamp";
 
 /* The ambience radio (D254): a round button at the bottom left, the mole's twin at the bottom right (D160). Off until
@@ -20,14 +21,38 @@ function Clock({ since }: { since: number }) {
   return <span className="radio-clock">{clock(performance.now() / 1000 - since)}</span>;
 }
 
+const BARS = 28;
+/** The sound itself, as a player's bars: they follow what is playing, and lie flat with nothing on. */
+function Bars({ on }: { on: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bars = [...(box.current?.children ?? [])] as HTMLElement[];
+    // Middle bars stand taller, as a voice does. Reduce Motion holds that shape still.
+    const shape = bars.map((_, i) => 0.35 + 0.65 * Math.sin((Math.PI * (i + 0.5)) / BARS));
+    const draw = (h: (i: number) => number) => bars.forEach((b, i) => (b.style.transform = `scaleY(${Math.max(0.08, Math.min(1, h(i))).toFixed(3)})`));
+    if (!on || still()) return draw((i) => (on ? shape[i]! * 0.6 : 0));
+    let raf = 0, loud = 0;
+    const tick = (now: number) => {
+      loud += (level() - loud) * 0.18;
+      const t = now / 1000;
+      draw((i) => shape[i]! * (0.18 + loud * (0.62 + 0.38 * Math.sin(t * (2.1 + (i % 5) * 0.55) + i * 1.7))));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [on]);
+  return <div className="radio-bars" ref={box} aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <i key={i} />)}</div>;
+}
+
 /** What plays and for how long, or which channel has no sound file. */
 function Now() {
   const { playing, since, loading, missing } = useAmbience();
   const none = !playing && !loading ? missing.at(-1) : undefined;
   return (
-    <div className="radio-now">
-      <span role="status">{playing ?? loading ? channelName((playing ?? loading)!) : none ? `${channelName(none)} has no sound file` : "Ambience"}</span>
+    <div className="radio-now" data-on={playing ? "" : undefined}>
+      <span role="status">{playing ?? loading ? channelName((playing ?? loading)!) : none ? `${channelName(none)} has no sound file` : "Nothing playing"}</span>
       {playing && <Clock since={since} />}
+      <Bars on={!!playing} />
     </div>
   );
 }
@@ -71,7 +96,7 @@ export function Radio({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
             className={`radio-orb${playing ? " playing" : ""}`}
             aria-label={playing ? `Ambience: ${channelName(playing)} playing` : "Ambience"}
           >
-            {playing ?? loading ? <Icon id={(playing ?? loading)!} size={24} /> : <Volume />}
+            {playing ?? loading ? <Icon id={(playing ?? loading)!} size={24} /> : <RadioIcon size={18} />}
             {playing && <LampRing level={level} />}
           </button>
         </Popover.Trigger>

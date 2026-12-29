@@ -175,9 +175,6 @@ kbd {
 .side-item.on { background: var(--bg-active); color: var(--text); }
 .side-main { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 10px; border-radius: 6px; color: inherit; text-align: left; }
 .side-main .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-search { width: calc(100% - 8px); height: 34px; margin: 0 4px 12px; padding: 0 8px; color: var(--text-read); background: var(--bg-hover); border-radius: 8px; }
-.side-search:hover { color: var(--text); background: var(--bg-active); }
-.side-search kbd { flex: none; margin-left: auto; }
 .side-item kbd { margin-left: 6px; }
 .side-item .mark { flex: none; display: grid; place-items: center; width: 18px; height: 20px; margin-left: -2px; position: relative; top: -1px; } /* centred on the label's capitals, not its line box */
 /* Beside a Geist label an emoji reads ~1px low (measured on his Retina screen, 2026-10-29). */
@@ -206,7 +203,7 @@ kbd {
 /* A skill's icon is MingCute's solid drawing (skillIcons in vite.config.ts): 20px, or 40px in the big tiles, as
    icons.tsx draws them (D171). */
 .skill-icon.glyph { width: 20px; height: 20px; -webkit-mask-size: 20px; mask-size: 20px; }
-.skill-badge .skill-icon.glyph { width: 24px; height: 24px; -webkit-mask-size: 24px; mask-size: 24px; }
+.skill-badge .skill-icon.glyph { width: 42px; height: 42px; -webkit-mask-size: 42px; mask-size: 42px; }
 .icon-button .skill-icon.glyph { width: 40px; height: 40px; -webkit-mask-size: 40px; mask-size: 40px; }
 .chip .skill-icon.glyph { width: 16px; height: 16px; -webkit-mask-size: 16px; mask-size: 16px; } /* an 18px chip */
 .skill-icon.dot { width: 0.5em; height: 0.5em; border-radius: 50%; vertical-align: 0.1em; background: var(--skill, var(--faint)); opacity: var(--dot-opacity, 1); }
@@ -406,7 +403,7 @@ img.thumb { filter: brightness(0.86); }
 .chip.suggested { border: 1px solid transparent; background: var(--bg-hover); color: var(--muted); padding: 0 3px 0 7px; }
 .chip.suggested button:hover { color: var(--text); }
 .chip.suggested .x { color: var(--faint); padding: 0 2px; }
-/* The empty-state block is `.empty-state`, never bare `.empty`: `empty` is a modifier (`.home-plan.empty`, `.skill-goal.empty`), and a global `.empty` gave those its 18vh margin. */
+/* The empty-state block is `.empty-state`, never bare `.empty`: `empty` is a modifier (`.skill-goal.empty`), and a global `.empty` gave those its 18vh margin. */
 /* Keep a short question or instruction together when it wraps. Long passages, code
    and line breaks in the learner's answers keep the source's own layout. */
 :is(.empty-state, .review-q, .then-now-q, .try-title, .rehearsal > label, .rehearsal > p) { text-wrap: balance; }
@@ -1832,14 +1829,11 @@ body.resizing iframe { pointer-events: none; }
    only trades one for another. */
 /* A skill's icon leans in under the pointer, wherever its row stands. On its own page it does so on the spring, and
    the level's ring draws round again (D473). */
-:is(.side-item, .home-skill) .mark > .skill-icon { transition: scale var(--t-3) var(--ease-out), rotate var(--t-3) var(--ease-out); }
 .skill-badge > :is(.skill-icon, .initial) { transition: scale var(--t-4) var(--ease-spring), rotate var(--t-4) var(--ease-spring); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .sidebar:not(.sorting) .side-item:hover .mark > .skill-icon, .home-skill:hover .mark > .skill-icon { scale: 1.18; rotate: -8deg; }
-  .skill-badge:hover > :is(.skill-icon, .initial) { scale: 1.22; rotate: -10deg; }
-  .skill-badge:not([data-moving]):hover > .progress-ring .on { animation: ring-draw var(--t-moment) var(--ease-out); }
+  .sidebar:not(.sorting) .side-item:hover .mark > .skill-icon { scale: 1.18; rotate: -8deg; }
+  .skill-badge:hover > :is(.skill-icon, .initial) { scale: 1.08; rotate: -6deg; }
 }
-@keyframes ring-draw { from { stroke-dashoffset: 1; } }
 .skill-badge.tinted { background: color-mix(in srgb, var(--skill) 17%, transparent); }
 .skill-badge .initial { font-weight: 700; color: color-mix(in srgb, var(--skill) var(--word), var(--text)); }
 /* The player's controls take a click 4px above and below what they draw (D282; Dice UI's hitbox): one row,
@@ -1947,10 +1941,10 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 /* The check-in before a session (D324): one question, the plan, how it went. */
 .checkin { max-width: 640px; margin: 8vh auto 0; }
 .checkin-wait { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.checkin-ask { margin: 0 0 10px; font: 12px var(--label); color: var(--muted); }
-.checkin-plan { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
-.checkin-plan > .try-mark { flex: none; margin-top: 6px; }
-.checkin-when { margin: 6px 0 0; font: 12px var(--label); color: var(--faint); }
+.checkin-ask { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 500 13px var(--font); color: var(--muted); }
+.checkin-plan { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.checkin-when { margin: 8px 0 0; font: 15px/22px var(--font); color: var(--text-read); }
+.checkin-when.said { font-size: 13px; line-height: 20px; color: var(--muted); }
 /* The mole's line under a use (D324): him, small, and one or two sentences. */
 .try-mole { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 0 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .try-mole svg { flex: none; margin-top: -3px; }
@@ -2300,56 +2294,17 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
    left edge and the skills the right, with nothing between. The skills follow in two short columns. */
 .home > section, .home-cols { max-width: 720px; margin: 0 auto; }
 .home-cols { margin-top: 28px; }
-.home-skill-col { margin-top: 28px; }
-.home-skill-col > div .home-h { margin-top: 0; }
 @media (min-width: 761px) {
-  :root:not(.phone) .home-skill-col { columns: 2; column-gap: 40px; }
-  :root:not(.phone) .home-skill-col > div { break-inside: avoid; }
-  :root:not(.phone) .home-skill-col > div { margin-bottom: 26px; }
   /* One collection (or skills in none): its skills fill both columns instead of leaving the right one empty. The
      columns are inside its one box: set on the section, they cut the box in two, its heading alone on the left
      (F2296, since the groups were raised, D451). */
-  :root:not(.phone) .home-skill-col:has(> div:only-child) { columns: auto; }
-  :root:not(.phone) .home-skill-col > div:only-child { margin-bottom: 0; }
-  :root:not(.phone) .home-skill-col > div:only-child .home-skills { display: block; columns: 2; column-gap: 40px; }
-  :root:not(.phone) .home-skill-col > div:only-child .home-skill { break-inside: avoid; }
 }
 .home-today { --skill: var(--c-green); }
 /* Start alongside today's minutes. The week follows the skills column, wrapping below the pair in a narrow window. */
-.home-goal, .home-goal-text { display: flex; flex-wrap: wrap; align-items: center; gap: 22px 24px; }
-.home-goal-text { flex: 1 1 100%; min-width: 0; }
-.home-goal-text > .home-progress { margin-right: auto; }
 /* His week stands between today and Start review, so the row reads: today, the week, go. */
-:root:not(.phone) .home-goal-text > .home-week { order: 1; }
-:root:not(.phone) .home-goal-text > :not(.home-progress, .home-week) { order: 3; }
-:root:not(.phone) .home-goal-text > .home-short { order: 2; margin-right: -14px; }
 /* Back after days away, the ring takes a line of its own, so the two ways in stand side by side under it (D365). */
 /* Today's minutes beside their ring, one line in the page's biggest words. */
-.home-progress { display: flex; align-items: center; gap: 16px; font: 600 24px/1.2 var(--font); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.home-progress .ring { flex: none; }
-.home-progress .progress-ring { width: 100%; height: 100%; }
-.home-progress h1 { font: inherit; letter-spacing: inherit; margin: 0; }
-.home-now { min-width: 0; }
-.home-now .home-plan { margin-top: 3px; font: 400 14px/20px var(--font); letter-spacing: 0; }
-.home-progress h1 > span { display: flex; align-items: center; gap: 0.28em; }
-.home-goal .goal-of { white-space: nowrap; }
-.home-goal .goal-of::after { content: " today"; }
-.phone .home-goal .goal-of { white-space: normal; } /* at iOS's largest text "today" takes a second line */
-.home-plan { display: block; max-width: 100%; margin: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; color: var(--muted); font-size: 14px; text-align: left; border-radius: 4px; }
-button.home-plan:hover { color: var(--text); }
-.home-plan.empty { color: var(--faint); }
-.home-plan.home-unreadable { flex-basis: 100%; }
 .home-unreadable-why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--muted); }
-.home-plan.empty:hover { color: var(--muted); }
-.home-goal p { flex-basis: 100%; margin: 0; color: var(--muted); }
-.home-week { display: flex; gap: 4px; }
-.home-day { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 20px; color: var(--faint); font-size: 11px; font-weight: 500; }
-.home-day.today { color: var(--text); }
-.home-day i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; background: var(--track); }
-.home-day.today:not(.met, .short) i { background: none; border: 1.5px solid var(--muted); /* edge: check */ }
-.home-day.short i { background: linear-gradient(90deg, var(--c-green) 50%, color-mix(in srgb, var(--c-green) 26%, var(--bg)) 50%); }
-.home-day.met i { background: var(--c-green); }
-.home-day.later i { opacity: 0.5; }
 /* What to review (D80): a short checklist, Duolingo's raised green box with a dark check. */
 .review-pick { --skill: var(--c-green); width: min(420px, 90vw); padding: 18px 10px 14px; outline: none; }
 .review-pick-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 12px 10px; }
@@ -2377,24 +2332,11 @@ button.home-plan:hover { color: var(--text); }
 .home .pill-btn.home-go, .empty-start .pill-btn.home-go { height: 36px; padding: 0 16px; font-size: 14px; }
 /* Back after days away (D365): the mole's line, and the short way in beside Start review, quieter
    than it (one primary per view). */
-.home-goal p.home-away { display: flex; align-items: center; gap: 6px; color: var(--text); }
-.home-short { height: 36px; padding: 0 16px; background: var(--key); border-radius: 10px; color: var(--text); font: 500 13px var(--label); white-space: nowrap; }
-.home-short:hover { background: var(--bg-hover); }
-.home-short:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .home-h { margin: 26px 0 10px; color: var(--faint); font-size: 12px; font-weight: 500; }
-.home-skill { position: relative; display: flex; gap: 10px; background: var(--bg-card); text-align: left; color: var(--text); min-width: 0; }
-.home-skill:hover { background: var(--bg-hover); }
 /* The name is the tile's control; its focus ring is drawn on the whole tile (retro.css). */
 .home-open { text-align: left; }
 .home-open:focus-visible { outline: none; }
 /* The icon inside its ring, as on the skill's page; the same room is kept before there is a ring. */
-.home-mark { flex: none; position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; }
-.home-mark > .progress-ring { position: absolute; inset: 0; }
-.home-skill .mark { display: grid; place-items: center; }
-.home-mark .skill-icon.glyph { width: 17px; height: 17px; -webkit-mask-size: 17px; mask-size: 17px; }
-.home-skill-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.home-skill-goal { font-size: 12px; line-height: 17px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-skill-name { max-width: 100%; min-width: 0; text-align: left; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-cont .home-h { margin: 8px 12px 4px; color: var(--text); font-size: 14px; font-weight: 600; }
 .home-reading { display: flex; flex-direction: column; }
 .home-read { display: flex; align-items: center; gap: 12px; height: var(--row); border-radius: var(--radius); text-align: left; color: var(--text); min-width: 0; }
@@ -2407,10 +2349,7 @@ button.home-plan:hover { color: var(--text); }
 .home-read .more { position: absolute; width: 24px; height: 24px; border-radius: 6px; display: none; place-items: center; color: var(--faint); }
 .home-read .more { right: 12px; top: 50%; transform: translateY(-50%); }
 /* A skill's ⋯ shows while the pointer is on the row, so the name has the rest of the width. */
-.home-skill .more { position: absolute; right: 8px; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); visibility: hidden; }
 /* Hover reveals are the Mac's: on the phone a hover that shows or hides something turns the first tap into a hover (F54). */
-:root:not(.phone) .home-skill:hover .more, .home-skill .more:focus-visible, .home-skill .more[aria-expanded="true"] { visibility: visible; }
-.home-skill .more:hover, .home-skill .more[aria-expanded="true"] { color: var(--text); background: var(--bg-active); }
 :root:not(.phone) .home-read:hover .more, .home-read .more:focus-visible, .home-read .more[aria-expanded="true"] { display: grid; }
 .home-read .more:hover, .home-read .more[aria-expanded="true"] { color: var(--text); background: var(--bg-active); }
 .home-read:has(.home-open:focus-visible) { box-shadow: inset 0 0 0 2px var(--focus); }
@@ -2440,7 +2379,6 @@ button.home-plan:hover { color: var(--text); }
 /* With no picture in the whole list, the icon takes only its own width, as in a source list. */
 :root:not(.phone) .home-reading:not(:has(img.thumb)) .thumb.none { width: 28px; height: 28px; }
 /* No skill has shown anything yet: with no ring to line up with, the icons stand at the edge their headings do. */
-:root:not(.phone) .home:not(:has(.home-shown)) .home-mark { width: 18px; }
 /* The dot is placed, not typed before the words: in a name that runs right to left it went to the name's far side. */
 .home-meta > span + span { position: relative; padding-left: 15px; }
 .home-meta > span + span::before { content: "·"; position: absolute; left: 6px; }
@@ -2656,9 +2594,8 @@ button.home-plan:hover { color: var(--text); }
 .answer-row .review-foot { margin: 0 0 0 auto; flex-wrap: wrap; gap: 6px; }
 .answer-row .review-foot button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding-inline: 8px; font-size: 13px; font-weight: 500; }
 .answer-row .review-foot #review-check { height: 36px; padding-inline: 14px; margin-left: 6px; }
-.answer-row .review-foot kbd, .review-head .quiz-close kbd { margin: 0; font-size: 11px; color: var(--muted); }
+.answer-row .review-foot kbd { margin: 0; font-size: 11px; color: var(--muted); }
 .answer-row #review-check kbd { color: inherit; opacity: 0.72; padding: 0; box-shadow: none; background: none; }
-.review-head .quiz-close:has(kbd) { font-size: 12px; display: flex; align-items: center; width: auto; gap: 6px; padding-inline: 6px; }
 :where(:root:not(.phone)) .review:not(.quick *) .review-body:has(> .review-card) { display: flex; flex-direction: column; }
 :where(:root:not(.phone)) .review:not(.quick *) .review-body > .review-card { width: 100%; margin: auto; }
 /* Centre the question while he answers (D414). Once he can mark key points, a late passage below
@@ -2743,8 +2680,11 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .end-plan :is(.field, dl) { scroll-margin-bottom: 96px; } /* clear of the foot's bar, which sticks in a short window */
 .end-plan-ask { display: flex; gap: 8px; margin: 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .end-plan-ask .stone { flex: none; margin-top: 2px; }
+.end-plan-ask[data-color] { --try: var(--skill); }
+.end-plan-ask[data-color] .stone { color: var(--try); }
 .end-plan .field { width: 100%; height: auto; min-height: 38px; padding: 7px 10px; line-height: 1.45; }
 .end-plan .settings-btn { justify-self: start; }
+.end-plan + .review-foot { margin-top: 28px; }
 .end-plan dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; animation: card-in var(--t-3) var(--ease-out); }
 .end-plan dt { color: var(--muted); font-size: 13px; line-height: 22px; }
 .end-plan dd { margin: 0; color: var(--muted); }
@@ -3236,7 +3176,6 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone-sources .phone-row-rename input { flex: 1; min-width: 0; height: 32px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
 .phone-sources li button[hidden] { display: none; }
 /* A long press opens our menu on these (WithMenu hold), never iOS's own callout. */
-.phone :is(.home-read, .home-skill, .phone-skills button) { -webkit-touch-callout: none; }
 .phone-sources li button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 0; background: var(--bg); border: 0; color: var(--text); text-align: left; font: 16px var(--font); }
 .phone-swipe { position: absolute; inset: 0; display: flex; align-items: center; color: var(--muted); font: 400 12px var(--label); }
 .phone-swipe.left { justify-content: flex-end; }
@@ -3281,9 +3220,6 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .home-today { border: 0; padding: 12px 0 0; }
 .phone .home-today > [role="alert"] .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 /* Let the button take the rest of the row, or a full line if the text needs it. */
-.phone .home-goal-text > .home-go { flex: 1 0 auto; justify-content: center; padding-inline: 12px; }
-.phone .home-goal-text > .home-short { flex: 1 0 100%; height: 48px; border-radius: 999px; font: 600 16px var(--font); letter-spacing: 0; }
-@media (max-width: 350px) { .phone .home-goal-text { column-gap: 12px; } }
 .phone .home-cont { border: 0; padding: 0; margin-top: 0; }
 .phone .home-h { margin: 36px 0 0; }
 .phone .home-read { margin: 0; }
@@ -3309,15 +3245,9 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .home-read .title { white-space: normal; line-height: 1.3; }
 .phone .home-read .title > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .phone .home-read .thumb-at { align-self: start; }
-.phone .home-skills { display: flex; flex-direction: column; gap: 0; }
 /* As tall as its name: at the largest text two lines need more than 52 (F2836). */
-.phone .home-skill { flex-direction: row; align-items: center; gap: 12px; border: 0; margin: 0; padding: 4px 0; height: auto; min-height: 52px; }
 /* Its ⋯ shows on hover, which a finger has none of (a hold opens the same menu): the name takes the ⋯'s room. */
-.phone .home-skill .more { display: none; }
-.phone .home-skill-name { font-size: 17px; font-weight: 500; line-height: 1.25; white-space: normal; }
-.phone .home-skill-name > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 /* A tap shows on the row it lands on, as in Apple's lists. */
-.phone :is(.home-skill, .home-read, .phone-sources li button, .pick-row):active { background: var(--bg-hover); }
 /* What to review, on the phone: a sheet across the bottom, as iOS shows a short list of options. */
 .phone .overlay:has(.review-pick) { align-items: flex-end; padding: 0; }
 .phone .review-pick { width: 100%; padding: 20px 8px max(16px, env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; }
@@ -3351,7 +3281,6 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .home-reading .home-h:not(:first-child) { margin-top: 18px; }
 .phone .home-read .title { font-size: 17px; font-weight: 500; }
 .phone .phone-sources li button { min-height: 60px; font-size: 17px; gap: 12px; }
-.phone .home-day { font-size: 13px; }
 .phone :is(.home, .empty-start, .review-pick) .pill-btn.home-go { height: 52px; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
 /* Finish comes straight after the text; the room that lets the end scroll clear of the bars goes under Finish
    (the text's own room is taken off below, after the rules that set it). */
@@ -3542,7 +3471,6 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .doc-head h1.whole { -webkit-line-clamp: unset; }
 /* A tap leaves :hover on the element under the finger: on touch, hover looks like rest. */
 @media (hover: none) {
-  .phone :is(.home-skill, .home-read, .pick-row, .phone-sources li button):hover:not(:active) { background: transparent; }
   .phone .quiz-sure button:hover { background: none; color: var(--muted); }
   .phone .front-head:hover:not(:active) { color: var(--muted); }
   .phone :is(.quiz-ghost, .quiz-close):hover:not(:active, :focus-visible, .then-now *) { background: none; color: var(--muted); }
@@ -3782,13 +3710,13 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) { padding: 8px 20px 40px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-page { display: block; overflow: visible; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 12px; padding: 4px 0 20px; }
-.phone .skill-hero > :is(.skill-goal-row, .skill-goal-edit, .skill-shown) { grid-column: 1 / -1; }
-.phone .skill-hero > .skill-goal-row { margin-top: 8px; }
-.phone .skill-hero .skill-name-row { min-height: 48px; }
-.phone .skill-hero .skill-shown { margin-top: 8px; }
-.phone .skill-hero .shown-line { width: 180px; }
+.phone .skill-hero > .skill-badge { grid-row: 1 / 3; margin-top: 2px; }
+.phone .skill-hero > .skill-shown { grid-column: 1 / -1; }
+.phone .skill-hero .skill-name-row { min-height: 44px; }
+.phone .skill-hero .skill-shown { margin-top: 14px; }
+.phone .skill-hero .shown-line { width: 100%; height: auto; }
 
-.phone :is(.phone-skill, .phone-skill-sheet) .skill-name-row .skill-importance { margin-left: auto; margin-right: 6px; /* keep the touch area clear of the scrollbar */ z-index: 1; /* its 44 pt of touch lies over the goal line's, which has the rest of its width */ }
+.phone :is(.phone-skill, .phone-skill-sheet) .skill-name-row .skill-importance { margin-left: auto; margin-right: -4px; z-index: 1; /* its 44 pt of touch lies over the goal line's, which has the rest of its width */ }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-goal span { white-space: normal; }
 .phone :is(.phone-skill, .phone-skill-sheet) .phone-sources { padding: 0 6px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .phone-sources > .quiet { margin: 4px 2px; color: var(--faint); }
@@ -3990,8 +3918,13 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
   :root:has(.app.collapsed .reader) .radio-orb svg { transform: scale(2); } /* as big as Back and Forward beside it */
   :root:has(.app.collapsed .reader) .radio-orb:active { transform: scale(0.48); }
 }
-.popover.radio { width: 288px; padding: 12px; }
-.radio-now { display: flex; justify-content: space-between; gap: 8px; padding: 0 4px; font-size: 13px; font-weight: 500; line-height: 20px; }
+.popover.radio { width: 300px; padding: 10px; }
+/* The set's display: what is on, for how long, and the sound itself moving. */
+.radio-now { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 12px 14px; border-radius: 10px; background: var(--bg-hover); color: var(--muted); font-size: 13px; font-weight: 500; line-height: 20px; }
+.radio-now[data-on] { color: var(--text); }
+.radio-bars { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; height: 40px; margin-top: 8px; color: var(--faint); }
+.radio-now[data-on] .radio-bars { color: var(--lamp); }
+.radio-bars i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(0.08); }
 .radio-now .radio-clock { font-weight: 400; }
 .radio-pads { display: flex; gap: 6px; margin-top: 10px; }
 .radio-pad { flex: 1; aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; color: var(--muted); background: var(--bg-hover); transition: transform var(--t-1) var(--ease-out), color var(--t-2), background-color var(--t-2); }
@@ -4349,13 +4282,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* Skill fan (D154, Home): a skill's next three due questions fan out under its tile while he hovers or focuses
    it. Rows come from under the tile, one after another, 160ms ease-out each; none under reduced motion. A
    row starts review on that skill. */
-.skill-fan { z-index: 30; display: flex; flex-direction: column; gap: 2px; width: var(--radix-hover-card-trigger-width); min-width: 210px; padding: 6px; border-radius: 10px; background: var(--bg-raised); }
-.skill-fan:empty { display: none; }
-.skill-fan-q { display: block; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; font-size: 12px; line-height: 1.35; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: fan-out var(--t-2) var(--ease-out) calc(var(--i) * 30ms) both; }
-.skill-fan-q:hover { background: var(--bg-hover); }
-.skill-fan-q:focus-visible { outline: none; background: var(--bg-hover); box-shadow: inset 0 0 0 2px var(--focus); }
 @keyframes fan-out { from { transform: translateY(calc(var(--i) * -26px - 6px)); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .skill-fan-q { animation: none; } }
 /* The Original tab (D202): the PDF's page at the panel's width, its pager above it. */
 .mynotes-text:has(> .original) { padding: 12px 16px var(--mole-room); }
 /* The passage he clicked in the text, marked on the page (D315): the Key point gold, as a marker pen lays it. */
@@ -4446,13 +4373,14 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone-list-head { display: flex; align-items: center; gap: 4px; }
 .phone-list-head h1 { flex: 1; min-width: 0; }
 .phone-root .phone-list-head { flex-wrap: wrap; }
+.phone-root .phone-sources > .phone-list-head { margin-inline: 4px; }
 @media (max-width: 360px) {
   /* Leave room for Archive, Filter and Select together at the largest text size. */
   .phone-root .phone-sources .phone-head-tool { padding-inline: 4px; }
 }
 .phone-list-head .phone-list-link { display: grid; place-items: center; }
 .phone .phone-parts { height: 44px; padding: 4px; border-radius: 12px; }
-.phone .phone-parts .seg-item { position: relative; height: 36px; padding: 0 14px; border-radius: 9px; font-size: 15px; color: var(--muted); }
+.phone .phone-parts .seg-item { position: relative; height: 36px; padding: 0 14px; border-radius: 8px; font-size: 15px; color: var(--muted); }
 .phone .phone-parts .seg-item[data-state="on"] { color: var(--text); }
 .phone .phone-parts .seg-item::after { content: ""; position: absolute; inset: -4px 0; }
 .phone-feed .phone-list-head { justify-content: flex-end; }
@@ -4664,8 +4592,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone-parts .skill-part[aria-current] { color: color-mix(in srgb, var(--skill, var(--accent)) var(--word), var(--text)); font-weight: 600; }
 
 .phone .phone-skill .skill-goal { font-size: 17px; line-height: 24px; color: var(--text-read); }
-.phone .home-skill-goal { font-size: calc(14px * var(--type, 1)); line-height: 1.35; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.phone .home-now .home-plan { font-size: 15px; }
 /* The shelf's cards are not list rows. */
 .phone .phone-sources .phone-shelf li { overflow: visible; contain: none; }
 .phone .phone-sources .phone-shelf li button.shelf-card { display: block; min-height: 0; padding: 0; gap: 0; background: none; font-size: 17px; }
@@ -4786,7 +4712,7 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
    The short return also lets the last row go before the next one lights on a fast sweep. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   :root:not(.phone, [data-keys]) :where(
-    .side-item, .side-search, .side-tool, .row, .home-read, .home-skill, .home-try button,
+    .side-item, .side-tool, .row, .home-read, .home-thing, .home-ask,
     .desk-cell, .desk-source, .desk-hang, .desk-row, .desk-asked, .desk-may button,
     .preq-head, .front-head, .side-tabs button, .head-tab-btn, .filter-tag-open, .filter-tag-x,
     .pick-row, .menu-item, [cmdk-item], .settings-result, .cite, .tutor-sources, .library-sources button, .tutor-title
@@ -4810,7 +4736,7 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-keys]) :is(
     .pill-btn, .icon-btn, .icon-button, .ctl, .note-toggle, .side-tile, .side-toggle, .panel-toggle,
-    .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start, .home-short,
+    .width-toggle, .nav-arrows button, .settings-btn, .toast-undo, .warm-start,
     .quiz-sure button, .quiz-ghost, .quiz-close, .moment-done, .tutor-bubble, .tutor-quiz, .ask-send, .ask-use,
     .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle,
     .diagram-failed button, .phone-icon, .phone-head-tool, .phone-tabs button
@@ -4848,8 +4774,6 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .skill-shown { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
 .shown-line { max-width: 100%; flex-shrink: 0; }
 
-.home-shown { --ring: var(--skill, var(--muted)); }
-.home-shown:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .phone .shown-counts { font-size: calc(13px * var(--type, 1)); }
 .shown-count { padding: 4px 0; min-height: 44px; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
 .shown-info { max-width: min(300px, calc(100vw - 24px)); padding: 12px; color: var(--text); font-size: 14px; }

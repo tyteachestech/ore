@@ -15,8 +15,8 @@ import { FindBar, onceFound } from "./Find";
 import { escTaken, Hint } from "./Hint";
 import { MoreButton, useTapCloses, type MenuAction } from "./Menu";
 import { wordsFit } from "./fit-words";
-import { ProgressRing } from "./Ring";
-import { ShownCounts, ShownLine, shownShare } from "./Shown";
+import { questionOpened, wantedQuestion } from "./skill/open-question";
+import { ShownCounts, ShownLine } from "./Shown";
 import { change, valueChange } from "./change";
 import { ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
 import { questionText, useQuestionEdits, useQuestions } from "./Questions";
@@ -117,7 +117,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   }, [loaded, noteScroll]);
   const editor = useRef<NoteEditorHandle>(null);
   // The iPhone's sheets: one open at a time, at its medium height first.
-  const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(null);
+  const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(() => (wantedQuestion(skill.id) ? "questions" : null));
   const [large, setLarge] = useState(false);
   const setSheet = (s: typeof sheet) => (setLarge(false), setSheetState(s));
   /** The sheet on screen: none while a screen it led to is over the page; back with Back, as he left it. */
@@ -161,7 +161,8 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   // His questions, one open over the note at a time (skill/QuestionsView.tsx).
   const qs = useQuestions("skill", skill.id);
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
-  const [question, setQuestion] = useState<string | null>(null);
+  const [question, setQuestion] = useState<string | null>(() => wantedQuestion(skill.id));
+  useEffect(questionOpened, []);
   const [asking, setAsking] = useState(false);
   const [asked, setAsked] = useState({ query: "", open: false });
   const askSheet = (id: string | null, ask = false) => (setQuestion(id), setAsking(ask), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
@@ -252,7 +253,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
         />
       )}
       <header className="skill-hero">
-        <BadgePicker skill={skill} k={stats?.shown} onChanged={onSkillChanged} notify={notify} />
+        <BadgePicker skill={skill} onChanged={onSkillChanged} notify={notify} />
         <div className="skill-name-row" ref={wordsFit}>
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
             {/* How much it matters (D173), Linear's priority bars; archived, the one thing to do is bring it back. */}
@@ -265,7 +266,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
               <MoreButton className="skill-importance" label={`Importance: ${levelOf(skill).label}`} hint={`Importance: ${levelOf(skill).label}`} icon={<ImportanceIcon skill={skill} />} actions={importance} align="start" />
             )}
         </div>
-        {/* What the skill is for, across the page's whole width, then what he has shown. */}
+        {/* What the skill is for, straight under its name, then what he has shown. */}
         <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         {stats && <StrengthLine s={stats} />}
       </header>
@@ -387,7 +388,7 @@ export function holdScroll(el: HTMLElement, want: number, restoring: { current: 
 }
 
 /** The skill's badge opens the icon picker in place, as a Notion page icon does; picks save at once. */
-export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillStats["shown"]; onChanged: () => void; notify: Notify }) {
+export function BadgePicker({ skill, onChanged, notify }: { skill: Skill; onChanged: () => void; notify: Notify }) {
   const [open, setOpen] = useState(false);
   useTapCloses(open, () => setOpen(false));
   const badge = useRef<HTMLButtonElement>(null);
@@ -412,7 +413,6 @@ export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?:
       <Hint text={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
         <Popover.Trigger asChild>
           <button ref={badge} className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
-            <ProgressRing size={48} share={shownShare(k)} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
           </button>
         </Popover.Trigger>

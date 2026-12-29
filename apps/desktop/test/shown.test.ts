@@ -1,12 +1,6 @@
 import { expect, test } from "bun:test";
-import { shownShare } from "../src/Shown";
 import { sessionLine } from "../src/end-says";
 import type { SessionEnd } from "../src/ore";
-test("the skill ring depends only on proofs and never needs a logged use", () => {
-  expect(shownShare({ explained: 0, applied: 0 })).toBe(0);
-  expect(shownShare({ explained: 5, applied: 5 })).toBe(0.5);
-  expect(shownShare({ explained: 10, applied: 5 })).toBeGreaterThan(0.5);
-});
 test("a session names proofs and otherwise remembers the whole first-attempt count", () => {
   const s = { kept: 4, missed_count: 1 } as SessionEnd;
   expect(sessionLine(s)).toBe("Remembered 4 of 5.");

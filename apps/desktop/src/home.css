@@ -1,13 +1,44 @@
-/* Reserve the same two lines while the plan loads so a source never moves under a click. */
-.home-try { display: flex; align-items: center; flex-basis: 100%; min-width: 0; min-height: 44px; gap: 12px; }
-.home-try-open { flex: 1; min-width: 0; text-align: left; line-height: 1.4; border-radius: 4px; }
-.home-try-open span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home-try-open span:first-child, .home-try-toggle { color: var(--muted); font-size: calc(13px * var(--type, 1)); }
-.home-try-toggle { min-width: 44px; min-height: 32px; flex-shrink: 0; border-radius: 4px; }
-.home-try button:active { background: var(--bg-active); }
-@media (hover: hover) {
-  .home-try button:hover { background: var(--bg-hover); color: var(--text); }
-}
-.phone .home-try { min-height: max(44px, 41px * var(--type, 1)); }
-.phone .home-try button { min-height: 44px; }
-.phone .home-try-open { font-size: calc(16px * var(--type, 1)); }
+/* Home: one thing to do now, what he is reading, and what is still open. */
+.home-goal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 24px 28px; border-radius: 16px; background: var(--bg-raised); }
+.home-goal > p { margin: 0; font-size: 16px; line-height: 24px; color: var(--text); }
+.home-ask { display: grid; gap: 10px; justify-items: start; min-width: 0; border-radius: 8px; text-align: left; animation: home-ask-in var(--t-3) var(--ease-out); }
+/* Its place is held while the question is read, so nothing under it moves. */
+.home-ask.waits { height: 62px; animation: none; }
+.home-ask:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; }
+@keyframes home-ask-in { from { opacity: 0; } }
+.home-ask-of { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; line-height: 20px; color: var(--muted); }
+.home-ask-of .skill-icon.glyph { width: 16px; height: 16px; -webkit-mask-size: 16px; mask-size: 16px; }
+.home-ask-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; font-size: 24px; font-weight: 600; line-height: 32px; letter-spacing: -0.015em; text-wrap: balance; }
+.home-goal-text { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px; }
+.home-goal-text .home-short { height: 36px; padding: 0 12px; border-radius: 8px; font-size: 14px; color: var(--muted); }
+.home-goal-text .home-short:hover { color: var(--text); background: var(--bg-hover); }
+/* The day so far, beside the button that adds to it. */
+.home-progress { display: flex; align-items: center; gap: 10px; margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.home-progress h1 { margin: 0; font: 500 14px/20px var(--font); letter-spacing: 0; }
+.home-progress h1 > span { display: flex; align-items: center; gap: 0.28em; }
+.home-progress .ring { flex: none; }
+.home-progress .progress-ring { width: 100%; height: 100%; }
+.goal-of { white-space: nowrap; }
+.goal-of::after { content: " today"; }
+.home-unreadable { margin-top: 12px; padding: 0; border-radius: 4px; color: var(--muted); font-size: 14px; text-align: left; }
+.home-unreadable:hover { color: var(--text); }
+
+.home-still { margin-top: 32px; }
+.home-thing { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 60px; margin: 0 -12px; padding: 8px 12px; border-radius: 8px; }
+.home-thing:hover { background: var(--bg-hover); }
+.home-thing:has(.home-open:focus-visible) { box-shadow: inset 0 0 0 2px var(--focus); }
+.home-thing > .desk-mark { margin-inline: 1px 2px; }
+.home-thing .title { font-size: 15px; font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; }
+.home-thing .title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+
+.phone .home-goal { padding: 20px; }
+.phone .home-ask-q { font-size: calc(22px * var(--type, 1)); line-height: 1.3; }
+.phone .home-ask-of { font-size: calc(14px * var(--type, 1)); }
+.phone .home-goal-text > .home-go { flex: 1 0 100%; justify-content: center; order: -1; }
+.phone .home-goal-text .home-short { height: 44px; font-size: calc(15px * var(--type, 1)); }
+.phone .home-progress h1 { font-size: calc(15px * var(--type, 1)); }
+.phone .home-thing { margin: 0; padding: 8px 0; gap: 12px; }
+.phone .home-thing:active { background: var(--bg-hover); }
+.phone .home-thing .title { font-size: 17px; line-height: 1.3; }
+@media (hover: none) { .home-thing:hover { background: none; } }
+@media (prefers-reduced-motion: reduce) { .home-ask { animation: none; } }

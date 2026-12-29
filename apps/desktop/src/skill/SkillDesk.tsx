@@ -28,6 +28,7 @@ import { dropHeld, useHeld } from "../PartRecall";
 import { keepListScroll } from "../list-scroll";
 import { useSkillRecall } from "./recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./RecallMenu";
+import { questionOpened, wantedQuestion } from "./open-question";
 import { Strip } from "./Strip";
 import { TriesView } from "./TriesView";
 
@@ -86,6 +87,10 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   };
   const toNote = () => (show("note"), requestAnimationFrame(enterNote));
   const openQuestion = useCallback((id: string) => (setAsking(false), setQuestion(id), setTab("questions")), []);
+  useEffect(() => {
+    const id = wantedQuestion(skill.id);
+    if (id) (questionOpened(), openQuestion(id));
+  }, [skill.id]);
   const openTry = useCallback((id: string) => onSub(`try:${id}`), [onSub]);
 
   // Hints on source rows come from the questions still open here.
@@ -282,8 +287,8 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         />
       )}
       <header className="desk-bar" data-tauri-drag-region>
+        <BadgePicker skill={skill} onChanged={onSkillChanged} notify={notify} />
         <div className="desk-head-row" data-tauri-drag-region>
-          <BadgePicker skill={skill} k={stats?.shown} onChanged={onSkillChanged} notify={notify} />
           <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
           {skill.archived ? (
             <button className="skill-unarchive" onClick={onBringBack}><Archive size={16} aria-hidden="true" />Bring back</button>
@@ -306,7 +311,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
             />
           ))}
         </div>
-        {/* What the skill is for, the first line under its name and on the page's own left edge. */}
+        {/* What the skill is for, straight under its name; the icon stands beside the two. */}
         <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         <div className="desk-nav" data-tauri-drag-region>
           <Tabs.Root value={view} onValueChange={(v) => show(v as View)} className="desk-tabs">

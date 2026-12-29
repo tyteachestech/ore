@@ -593,7 +593,7 @@ function LibraryApp() {
   const [recorded, setRecorded] = useState(false);
   useEffect(() => void (finishing || setRecorded(false)), [finishing]);
   /** `source`: Review this source, only its exercises. */
-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
+  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
   const [reviewOver, setReviewOver] = useState(false);
   const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
   /** The skill whose editor (name, icon, colour, collection) is open. */
@@ -1206,6 +1206,7 @@ function LibraryApp() {
             pick={reviewing.pick}
             source={reviewing.source}
             short={reviewing.short}
+            first={reviewing.first}
             skills={skills}
             onOpenSource={(item, at) => {
               endReview();
@@ -1382,7 +1383,7 @@ function LibraryApp() {
                 skills={skills}
                 skillsLoading={!skillsKnown}
                 reload={tick}
-                onReview={(pick, short) => setReviewing({ pick, short, run: 0 })}
+                onReview={(pick, short, first) => setReviewing({ pick, short, first, run: 0 })}
                 onOpenSource={(id) => open(id)}
                 blocked={!!(skill || openId || reviewing)}
                 onOpenSkill={(id, sub = null) => {

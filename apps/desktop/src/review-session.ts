@@ -203,6 +203,8 @@ export class ReviewSession<S> {
   /** The length, in ms of active review, at which this session ends itself; 0 for one that flows on. The mole's
    *  two minutes after days away (D365). */
   short = 0;
+  /** The exercise it opens with, when the screen that started it already asked one. */
+  first: string | undefined;
   /** Active time rated in this session, whatever day it fell on: `activeMs` starts again at midnight. */
   private ratedMs = 0;
   constructor(private quick = false, private run: typeof ore = ore) {}
@@ -308,6 +310,8 @@ export class ReviewSession<S> {
           }
         }
         if (!live || this.closing) return;
+        const asked = q.findIndex((e) => e.id === this.first);
+        if (asked > 0) q.unshift(...q.splice(asked, 1));
         // The first question can travel with the queue. Only its own head
         // can consume it, once, just like the following questions.
         this.ahead = first && first.id === q[0]?.id ? { id: first.id, card: Promise.resolve(first), armed: true } : null;

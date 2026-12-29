@@ -255,7 +255,7 @@ export function App() {
   /** Review mode (D59) over the window, for these skills (null: all). */
   /** `run` counts sessions, so "Keep going" mounts a fresh Review. */
   /** `paused`: the source he opened from a card (Open in source); Review waits, hidden, on the same card. */
-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; run: number; paused?: string } | null>(null);
+  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; run: number; paused?: string } | null>(null);
   /** What to review (D80), asked by ⌘R and the palette; Home asks from its own button. */
   const [asking, setAsking] = useState<Today | null>(null);
   const [homeTick, setHomeTick] = useState(0);
@@ -892,13 +892,13 @@ export function App() {
   /** The source open when review started: leaving review puts him back in it, where he was. */
   const beforeReview = useRef<string | null>(null);
   /** `source`: Review this source, only its exercises. */
-  const startReview = useCallback((pick: string[] | null, source?: string, short?: boolean) => {
+  const startReview = useCallback((pick: string[] | null, source?: string, short?: boolean, first?: string) => {
     setOpenId((id) => {
       beforeReview.current = id;
       return null;
     });
     setFinishing(false);
-    setReviewing((r) => ({ pick, source, short, run: (r?.run ?? 0) + 1 }));
+    setReviewing((r) => ({ pick, source, short, first, run: (r?.run ?? 0) + 1 }));
   }, []);
 
   /** ⌘R: ask what to review when more than one skill has cards due, else start. Home's last numbers
@@ -1278,9 +1278,11 @@ export function App() {
         e.preventDefault();
         if (openId && !finishing) toggleSide();
       } else if (is(e, "filter")) {
-        // On Home it opens All sources; in a source or on a skill page it finds on the page (Reader, SkillPage).
+        // On a page of words it finds on the page (Reader, SkillPage), in the list it filters the list, and anywhere
+        // else it searches everything.
         if (openId || onSkillPage) return;
         close();
+        if (!filterRef.current) return void setPalette(!palette);
         setPlace("sources");
         requestAnimationFrame(() => filterRef.current?.focus());
       } else if (isNotes(e)) {
@@ -1539,7 +1541,7 @@ export function App() {
   // field (Rename from ⌘K opens it as the palette closes), or Search when Esc hands the keys back,
   // or any field he is typing in: the list's own search lost its words when the list re-read (F2226).
   useEffect(() => {
-    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, .side-search, input, textarea, [contenteditable='true']")) listRef.current?.focus({ preventScroll: true });
+    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, input, textarea, [contenteditable='true']")) listRef.current?.focus({ preventScroll: true });
   }, [openId, overlay, onSkillPage, items]);
   const skillPageShown = useRef<string | null>(null);
   useEffect(() => {
@@ -2346,7 +2348,6 @@ export function App() {
         skills={skills}
         skill={sideSkill}
         within={!!openItem}
-        onSearch={() => setPalette(true)}
         home={onHome}
         onHome={goHome}
         // A post read from the Feed sits under Feed, as a source sits under its skill.
@@ -2522,7 +2523,7 @@ export function App() {
             skillsLoading={skillsLoading}
             reload={homeTick}
             blocked={overlay}
-            onReview={(pick, short) => startReview(pick, undefined, short)}
+            onReview={(pick, short, first) => startReview(pick, undefined, short, first)}
             onOpenSource={openSource}
             onOpenSkill={openSkill}
             onRefile={(i, next, before, k) => void refile(i, next, before, k)}
@@ -2586,6 +2587,7 @@ export function App() {
           pick={reviewing.pick}
           source={reviewing.source}
           short={reviewing.short}
+          first={reviewing.first}
           skills={skills}
           paused={!!reviewing.paused}
           under={palette || help}
