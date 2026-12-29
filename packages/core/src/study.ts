@@ -1,3 +1,5 @@
+import { explanationPair, explanationQuestion, recalledFirst } from "./then-now.ts";
+import { returnAfter } from "./return.ts";
 import { visibleWords } from "./marks.ts";
 import { dirname, join } from "node:path";
 import { annotationRevs } from "./annotations.ts";
@@ -8,7 +10,7 @@ import { itemDirs, type AiStamp } from "./items.ts";
 import { localDay, nowIso } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { addNew, orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
+import { returnFirst, addNew, orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
 import { findVariant } from "./remix.ts";
 import { appendLateGrade, appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
 import { emptyState, loadParams, merged, nextState, replay, retrievability, zoneOf } from "./scheduler.ts";
@@ -16,7 +18,7 @@ import { NO_SKILL } from "./no-skill.ts";
 import { openSessionId, openSessionIds, readSessions, type SessionReceipt } from "./sessions.ts";
 import { archivedOnly, cardPriority, unfiled, desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
 import { retentionMetric } from "./stats.ts";
-import { gemPast, growth, mergedReviews, SOLID_DAYS, strength } from "./today.ts";
+import { gemPast, shown, shownTries, mergedReviews, SOLID_DAYS, strength } from "./today.ts";
 
 export interface ReviewInput {
   rating: 1 | 2 | 3 | 4;
@@ -216,7 +218,7 @@ function dueInputs(index: LibraryIndex, now: Date, reviews: Review[], receipts: 
     else ownToday.set(r.card, [r]);
   }
   return {
-    now, today, ownToday, items, cards: index.cards(), skills: file.skills,
+    returning: !!returnAfter(reviews, receipts, now), now, today, ownToday, items, cards: index.cards(), skills: file.skills,
     settings: reviewSettings(lib, file), newToday: firstSeenToday(reviews, today),
   };
 }
@@ -306,7 +308,9 @@ export function orderedDue(selected: ReturnType<typeof selectDue>, reviews: Revi
   const mine = [...ownToday.values()].flat().sort((a, b) => a.ts.localeCompare(b.ts));
   let missed = 0;
   while (missed < mine.length && mine[mine.length - 1 - missed]!.rating === 1) missed++;
-  const live = pace(opts.start ? winFirst(ordered) : ordered, missed);
+  // After a break the easy opening goes first, on its own; everything after it is ordered as on any day.
+  const opening = opts.start && selected.returning ? returnFirst(ordered) : [];
+  const live = opening.length ? pace(ordered.filter((e) => !opening.includes(e))) : pace(opts.start ? winFirst(ordered) : ordered, missed);
   // New exercises get every fifth place while due exercises last (D144).
   const out: QueueEntry[] = [];
   const fresh = drafts.map((c) => entry(c));
@@ -315,7 +319,8 @@ export function orderedDue(selected: ReturnType<typeof selectDue>, reviews: Revi
     if (out.length % NEW_EVERY === NEW_EVERY - 1 && fresh.length) addNew(out, fresh);
   }
   while (fresh.length) addNew(out, fresh);
-  return retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
+  const queue = retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
+  return [...opening, ...queue];
 }
 
 export interface SkillStats {
@@ -348,17 +353,22 @@ export function libraryStats(lib: Library, open?: LibraryIndex): { skills: Skill
   return { skills: s.skills, total: s.total! };
 }
 
-/** One skill's row with its strength and growth, or none for an id that isn't a skill (`ore stats --skill`, which a
+/** One skill's row with its review statistics and cumulative proofs, or none for an id that isn't a skill (`ore stats --skill`, which a
  *  skill page reads each time it opens): all from one read, ratings made just before it opened included, and only its
  *  own exercises, reviews and sources' highlight logs, not every skill's and the total. */
 export function skillReport(lib: Library, skill: string, now = new Date(), open?: LibraryIndex) {
-  const { skills: [row], cards, reviews, w, peak } = stats(lib, open, skill);
-  if (!row) return;
-  return {
-    ...row,
-    strength: strength(cards, reviews, skill, w, now, peak),
-    growth: growth(cards, reviews, skill, now),
-  };
+  return withIndex(lib, open, (index) => {
+    const { skills: [row], cards, reviews, w, peak } = stats(lib, index, skill);
+    if (!row) return;
+    const ids = new Set(cards.map((c) => c.id));
+    const mine = reviews.filter((r) => ids.has(r.card) && Date.parse(r.ts) <= +now);
+    return {
+      ...row,
+      strength: strength(cards, reviews, skill, w, now, peak),
+      then_now: explanationPair(mine, (r) => explanationQuestion(lib, r), recalledFirst(mine)),
+      shown: shown(cards, reviews, skill, shownTries(index, skill).get(skill)),
+    };
+  });
 }
 
 function stats(lib: Library, open: LibraryIndex | undefined, only?: string) {

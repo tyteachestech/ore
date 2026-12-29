@@ -13,7 +13,6 @@ import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { readTopic, writeTopic } from "./topics.ts";
 
-import { skillStrength } from "./today.ts";
 import { SkillId, skillDir } from "./skill-path.ts";
 
 export const Priority = z.enum(["P1", "P2", "P3"]);
@@ -27,7 +26,7 @@ export const SkillSchema = z.object({
   id: SkillId,
   name: z.string(),
   priority: Priority,
-  earned_peak: z.number().int().nonnegative().optional(), // D63: retained before exercises leave this skill
+  earned_peak: z.number().int().nonnegative().optional(), // Legacy memory peak, readable in existing files; no longer written.
   hook: z.string().optional(),
   goal: z.string().optional(), // D101: what he could show he can do, tried from memory on the skill page
   icon: z.string().optional(), // "mc:<name>", a pixel skill icon (D36, D157); emoji and "ph:" from before D157 draw nothing
@@ -43,12 +42,13 @@ export const ReviewSettingsSchema = z.object({
   goal_minutes: z.number().int().min(1).max(240).optional(),
   weekdays_only: z.boolean().optional(),
   new_per_day: z.number().int().min(0).max(200).optional(),
+  ask_plans: z.boolean().optional(),
   remix: z.boolean().optional(), // D66: cards he knows come back as variants
   plan: z.string().trim().max(80).optional(), // D67: the cue in "After <plan>, I review."; "" for none
   reminder: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, "reminder must be HH:MM, or empty for off").optional(), // D67: local time; "" off
 });
 export type ReviewSettings = Required<z.infer<typeof ReviewSettingsSchema>>;
-export const REVIEW_DEFAULTS: ReviewSettings = { goal_minutes: 10, weekdays_only: false, new_per_day: 10, remix: true, plan: "", reminder: "" };
+export const REVIEW_DEFAULTS: ReviewSettings = { goal_minutes: 10, weekdays_only: false, new_per_day: 10, remix: true, ask_plans: true, plan: "", reminder: "" };
 
 /** The AI's jobs, each of which can have its own AI (D356): the tutor chat and explaining a term; marking and
  *  feedback on his answers; writing exercises and quiz questions; answers from his library and finding sources. */
@@ -581,25 +581,6 @@ export function itemCardSkills(lib: Library, itemId: string): Record<string, str
   return Object.fromEntries(listCards(lib, itemId).map((c) => [c.meta.id, c.meta.skills]));
 }
 
-/** Caller holds the library lock. Save the peak before a change discards the
- * membership needed to replay it. YAML is canonical and syncs; the index is not. */
-function keepSkillPeaks(lib: Library, ids: string[]): void {
-  if (!ids.length) return;
-  const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
-  const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
-  let changed = false;
-  for (const id of new Set(ids)) {
-    const node = list.items.find((m) => m.get("id") === id);
-    if (!node) continue;
-    const peak = skillStrength(lib, id).peak;
-    if (peak > Number(node.get("earned_peak") ?? 0)) {
-      node.set("earned_peak", peak);
-      changed = true;
-    }
-  }
-  if (changed) writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
-}
-
 /** The filing and position changes on one existing source or lesson. */
 export const ImportFilingSchema = z.object({
   filed: z.array(SkillId),
@@ -615,10 +596,8 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
   return withLock(paths.lock(lib), () => fileItemsUnderLock(lib, [findItem(lib, ref)], to, cards)[0]!);
 }
 
-/** The caller holds the lock. Read every lesson's exercises and preserve the affected
- * skills' peaks before saving the first lesson. A later lesson may need history. */
+/** The caller holds the lock. Prepare every lesson before saving the first one. */
 export function fileItemsUnderLock(lib: Library, items: Item[], to: string[] | Filing, cards?: Record<string, string[]>) {
-  const peaks = new Set<string>();
   const changes = items.map((item) => {
     // A re-add and its inverses own only the skills they added. Compute the change against
     // the source under this lock, so another filing during the import cannot be lost.
@@ -672,10 +651,6 @@ export function fileItemsUnderLock(lib: Library, items: Item[], to: string[] | F
     const receipt = delta?.topicSkills;
     const topics = receipt && topicsForChange(lib, meta.topics,
       Object.keys(receipt).filter((topic) => filed.some((id) => receipt[topic]!.includes(id))));
-    // Not on an Undo (`cards`): a filing taken back gave its skill nothing to keep (code review of #538).
-    if (!cards && !delta?.undo) {
-      for (const id of removed) if (exercises.some((c) => c.meta.skills.includes(id))) peaks.add(id);
-    }
     return () => {
       // If the last save fails, a retry must not mistake an exercise we just
       // filed for one he had filed himself. Restore the bytes under the same lock.
@@ -723,7 +698,6 @@ export function fileItemsUnderLock(lib: Library, items: Item[], to: string[] | F
       }
     };
   });
-  keepSkillPeaks(lib, [...peaks]);
   return changes.map((save) => save());
 }
 
@@ -753,7 +727,6 @@ export async function removeSkill(lib: Library, id: string, opts: { archive?: bo
     const sources = itemsForChange(lib);
     const exercises = cardsForChange(lib);
     const topics = topicsForChange(lib);
-    keepSkillPeaks(lib, [id]);
     const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
     const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
     const i = list.items.findIndex((m) => m.get("id") === id);

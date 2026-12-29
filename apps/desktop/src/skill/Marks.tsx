@@ -2,13 +2,14 @@
 // how far it has come before a word is read (Tyler, 2026-12-28).
 import { useEffect, useRef, type CSSProperties } from "react";
 import { Pick, Stone, usesOf } from "../Forge";
+import { Gem } from "../Gem";
 import { SOLID } from "../line-icons";
 import type { Question, Try } from "../ore";
 
 /** A try as its stone, or as the tool it became. `size`: the box it stands in. `fresh`: it became his just now. */
 export const TryMark = ({ t, size = 16, fresh }: { t: Try; size?: number; fresh?: boolean }) => (
   <span className="desk-mark try-mark" style={{ "--mark": `${size}px` } as CSSProperties} aria-hidden="true">
-    {t.status === "done" ? <Pick fresh={fresh} /> : <Stone size={size * 0.76} uses={usesOf(t)} waiting={!usesOf(t) && !t.active} />}
+    {t.status === "done" ? <Pick fresh={fresh} /> : usesOf(t) > 0 ? <Gem size={size} /> : <Stone size={size * 0.76} uses={usesOf(t)} waiting={!usesOf(t) && !t.active} />}
   </span>
 );
 

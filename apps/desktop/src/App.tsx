@@ -1002,6 +1002,7 @@ export function App() {
     };
     const events = ["pointerout", "pointerup", "keyup", "focusout"] as const;
     for (const e of events) document.addEventListener(e, look);
+    look(); // the pointer can have left as it came out, before this listened: it stayed out
     return () => {
       clearTimeout(t);
       for (const e of events) document.removeEventListener(e, look);

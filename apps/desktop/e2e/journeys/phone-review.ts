@@ -52,12 +52,8 @@ journey("phone: the check-in before a session asks about what he is trying, its 
   if (cue !== "When I finish explaining") throw new Error(`the check-in's cue reads "${cue}"`); // month rehearsal, mind M12
   const small = await page.locator(".review").evaluate((root) => [...root.querySelectorAll<HTMLElement>("button")].map((b) => ({ r: b.getBoundingClientRect(), name: b.getAttribute("aria-label") ?? b.textContent })).filter(({ r }) => r.width < 44 || r.height < 44).map(({ r, name }) => `${name} ${Math.round(r.width)}×${Math.round(r.height)}`));
   if (small.length) throw new Error(`taps under 44 pt at the check-in: ${small.join(", ")}`);
-  // Its box grows with what he writes (month rehearsal, course M43).
-  const how = ask.getByLabel("What happened");
-  await how.fill("One line.\nTwo.\nThree.\nFour.\nFive.");
-  const cut = await how.evaluate((e) => e.scrollHeight - e.clientHeight);
-  if (cut > 0) throw new Error(`the box cuts ${cut} px off what he wrote`);
-  await how.fill("");
+  await ask.getByRole("button", { name: "Yes, I used it" }).waitFor();
+  await ask.getByRole("button", { name: "Don’t ask me these" }).waitFor();
   await tap(page, page.getByRole("button", { name: "Not yet" }));
   await ask.waitFor({ state: "detached" });
   await page.getByRole("radio", { name: "Think so" }).or(page.locator(".review-q")).first().waitFor();
@@ -101,41 +97,21 @@ journey("phone: in Review the buttons he taps on every exercise sit at the foot 
   if (!seen) throw new Error("no Fact exercise came up");
 }, "phone");
 
-journey("phone: a skill's strength is one line under its goal, whole at every text size, and a 44 pt tap (F141, F1855, F1876)", async (page) => {
+journey("phone: proof counts wrap at every text size without optional-use gaps", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
-  const line = page.locator(".phone-skill .skill-strength-line");
+  const line = page.locator(".phone-skill .skill-shown");
   await line.waitFor();
   await slid(page);
-  const at = (await line.boundingBox())!;
-  if (at.height < 44) throw new Error("The breakdown tap is under 44 pt");
-  // What is under the header (what to read on, his try, a question, then the note) starts in sight (F941).
-  const strip = (await page.locator(".phone-skill .desk-strip").boundingBox())!;
-  if (strip.y > 300) throw new Error(`the header ends at ${Math.round(strip.y)} pt: it takes too much room`);
-  // A busy skill's words, at every size iOS offers.
-  const clipped = await line.evaluate(async (el) => {
-    await document.fonts.ready;
-    const lv = el.querySelector<HTMLElement>(".lv")!, was = lv.textContent;
-    const range = document.createRange();
-    range.selectNodeContents(lv);
-    try {
-      for (const words of ["Level 4, 1,868 cut gems", "Level 21, 2,400 cut gems"]) {
-        lv.textContent = words;
-        range.selectNodeContents(lv);
-        for (const size of [1, 19 / 17, 21 / 17, 23 / 17, 28 / 17]) {
-          document.documentElement.style.setProperty("--type", String(size));
-          const edge = range.getBoundingClientRect().right;
-          if (range.getClientRects().length !== 1 || edge > innerWidth) return { words, size, edge };
-        }
-      }
-    } finally {
-      lv.textContent = was;
-      document.documentElement.style.removeProperty("--type");
-    }
-  });
-  if (clipped) throw new Error(`The level wraps or runs outside a busy skill: ${JSON.stringify(clipped)}`);
-  await tap(page, line);
-  await page.locator(".strength-pop").waitFor();
+  await tap(page, line.getByRole("button", { name: /^Explained/ }));
+  await page.getByRole("dialog", { name: "Explained", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  for (const size of [1, 19 / 17, 23 / 17, 28 / 17]) {
+    await page.evaluate((size) => document.documentElement.style.setProperty("--type", String(size)), size);
+    const clipped = await line.evaluate((el) => [...el.querySelectorAll(".shown-counts > button")].some((e) => e.getBoundingClientRect().right > innerWidth));
+    if (clipped) throw new Error(`proof counts overflow at ${size}`);
+  }
+  await page.evaluate(() => document.documentElement.style.removeProperty("--type"));
 }, "phone");
 
 journey("phone: Review's confidence labels stay in their buttons at the largest text, and Open in source is a 44 pt tap (F100, F101)", async (page) => {
@@ -789,6 +765,42 @@ journey("phone: a try typed and left with Back is there when Tries' + opens agai
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   if ((await page.getByLabel("I’ll…").inputValue()) !== "Explain one idea before opening my notes") throw new Error("the try he typed is gone");
   if ((await page.getByLabel("When…").inputValue()) !== "On the bus home") throw new Error("its When is gone");
+}, "phone");
+
+journey("phone: with the keyboard up, one tap on Save keeps how a try went", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Storytelling" }));
+  await phoneTries(page);
+  await tap(page, page.getByRole("button", { name: "Add something to try" }));
+  await page.getByLabel("I’ll…").fill("Explain one idea before opening my notes");
+  // The press itself must leave the field its focus: the keyboard goes with it, and the button moves from under the finger.
+  const press = async (button: ReturnType<typeof page.locator>) => {
+    const b = (await button.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    const typing = await page.evaluate(() => document.activeElement?.tagName);
+    await page.mouse.up();
+    if (typing !== "TEXTAREA") throw new Error(`pressing ${await button.textContent().catch(() => "it")} put the keyboard away (focus on ${typing})`);
+  };
+  await press(page.locator(".forge-add").getByRole("button", { name: "Add" }));
+  const row = page.locator(".phone-full button").filter({ hasText: "Explain one idea" }).first();
+  await row.waitFor();
+  await tap(page, page.locator(".phone-full button").filter({ hasText: "Outline Thursday" }).first());
+  await page.getByLabel("What happened").fill("It held together");
+  // The keyboard may be in a plan line instead: that line is saved first, and the use is kept under it.
+  await page.locator(".plan-line textarea").first().fill("Thursday at nine");
+  await press(page.locator(".desk-write").getByRole("button", { name: "Save" }));
+  await page.getByRole("button", { name: "I did it again" }).waitFor();
+  const used = await page.locator(".desk-log > div").filter({ hasText: "It held together" }).locator("small").innerText();
+  if (!used.includes("Thursday at nine")) throw new Error(`the use was kept as "${used}", without the When he had just written`);
+  await tap(page, page.getByRole("button", { name: "I did it again" }));
+  await page.getByRole("textbox", { name: "What happened" }).fill("It held again");
+  // Both plans at once, the line and the next one: his own edit is not "changed elsewhere".
+  await page.getByLabel("Next time I’ll").fill("Outline it on paper");
+  await page.locator(".plan-line textarea").nth(1).fill("Outline the next video");
+  await press(page.locator(".desk-write").getByRole("button", { name: "Save" }));
+  await page.getByText("It held again").first().waitFor();
+  await page.getByRole("button", { name: "I did it again" }).waitFor();
 }, "phone");
 
 journey("phone: a skill's note opens again where he was in it, and the Dig's buttons are 44 pt taps (Codex UX sweep 8)", async (page) => {

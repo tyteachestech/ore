@@ -3,9 +3,10 @@ import { PICK_CHANGED, PLAN_CHANGED, triedText } from "../../../packages/core/sr
 import { Grow } from "./Grow";
 import { Stale } from "./history";
 import { Hint } from "./Hint";
-import { SkillIcon } from "./IconPicker";
 import { keepKeysIn } from "./keys";
 import { facets } from "./Gem";
+import { firstUse } from "./try-progress";
+import { showTryMoment, clearTryMoment } from "./TryMoment";
 import { change, valueChange, type Change } from "./change";
 import { ore, opt, removeEntry, rereadLocal, PHONE, type SavedTry, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
@@ -30,7 +31,7 @@ export const TryLine = ({ t }: { t: Try }) => <>{planOf(t) || <Formulas text={pa
 export const tryLabel = (t: Try): string => planOf(t) || spokenPassage(t.exact);
 /** Times he has used it: the rounds he closed, and the last one once it is his. */
 export const usesOf = (t: Try): number => (t.uses?.length ?? 0) + (t.status === "done" ? 1 : 0);
-/** Uses before "It's mine" is offered on its own pages: this one would be the third. */
+/** Uses before "Part of how I work" is offered on its own pages: this one would be the third. */
 const MINE_FROM = 2;
 
 /** Where a struck stone's sparks land, from its centre. */
@@ -69,8 +70,29 @@ export function Stone({ uses = 0, waiting = false, size = 14 }: { uses?: number;
   );
 }
 
-/** A try that is his: a tool. */
-export const Pick = ({ fresh = false }: { fresh?: boolean }) => <SkillIcon icon="mc:pickax" className={`tool${fresh ? " forged" : ""}`} />;
+const ARMS = [
+  { all: "M11.9 6.4 6 8.6 1 16 7 12.9 11.9 12.2Z", lit: "M11.9 6.4 6 8.6 1 16 6.6 11 11.9 9.4Z" },
+  { all: "M12.1 6.4 18 8.6 23 16 17 12.9 12.1 12.2Z", lit: "M12.1 6.4 18 8.6 23 16 17.4 11 12.1 9.4Z" },
+] as const;
+const HAFT = "M10.6 8.6H13.4L13.7 27H10.3Z";
+function PickArt({ n, mine, fresh }: { n: number; mine?: boolean; fresh?: boolean }) {
+  return (
+    <g transform="rotate(45 12 12) translate(0 -4)" strokeLinejoin="round">
+      <path className="pick-rest" d={HAFT} />
+      {ARMS.map((a, i) => <path key={i} className="pick-rest" d={a.all} />)}
+      {mine && <g className={fresh ? "laid haft-laid" : undefined}><path className="paper-under" d={HAFT} /><path className="haft" d={HAFT} /><path className="haft-lit" d="M10.6 8.6H12L11.9 27H10.3Z" /></g>}
+      {ARMS.map((a, i) => (mine || n > i) && (
+        <g key={i} className={fresh && !mine && n === i + 1 ? "laid" : undefined} data-arm={i}>
+          <path className="paper-under" d={a.all} /><path className="iron-front" d={a.all} /><path className="iron-top" d={a.lit} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+export const Pick = ({ fresh = false }: { fresh?: boolean }) => (
+  <svg className="tool paper-pick" viewBox="0.5 0.5 23 23" aria-hidden="true"><PickArt n={2} mine fresh={fresh} /></svg>
+);
 
 /** Tries the mole is writing a line for, so their page shows him thinking. */
 const thinking = new Set<string>();
@@ -104,23 +126,60 @@ const moleSaid = new Map<string, string>();
 /** Uses (their try, and when) whose missing line was asked for as the try's page opened. */
 const owed = new Set<string>();
 
+const stale = (e: unknown): never => {
+  const message = errorText(e);
+  throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
+};
+
+/** Changes the use he saved last: its words, the plan from here on, or that it makes the try his. `t`: the try as it
+ *  stands, that use included. With its way back. */
+export const amendUse = (t: Try, text: string, mine: boolean, next?: string) => {
+  const was = t.uses?.at(-1)?.reflection ?? "", which = opt("last", t.uses?.at(-1)?.ts ?? "");
+  let undone = false;
+  return {
+    msg: mine ? "Part of how you work now" : text ? "Reflection saved" : "Plan changed",
+    run: async () => {
+      await ore<Try>("tried", t.id, which, ...(text ? [opt("text", text)] : []), ...(next ? [opt("next", next), opt("if-plan", t.note ?? "")] : []), ...(mine ? ["--mine"] : [])).catch(stale);
+      if (mine) showTryMoment(t, "habit");
+      // Redone: the words Undo put back in their fields are saved again, so they wait there no longer.
+      if (undone && drafts.get(t.id)?.trim() === text) drafts.delete(t.id);
+      if (undone && nexts.get(t.id)?.trim() === next) nexts.delete(t.id);
+      if (undone && text) askMole(t.id); // Undo took his line with the words
+      for (const heard of useStands) heard(keyOf(t.id, text, next), true);
+    },
+    undo: async () => {
+      undone = true;
+      clearTryMoment(t.id);
+      // His again to practise: the round closes with the words it had, under the plan it had.
+      if (mine) await ore("tried", t.id, ...(was ? [opt("text", was)] : []), ...(next && t.note ? [opt("next", t.note)] : ["--again"]));
+      else await ore("tried", t.id, which, opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : []));
+      for (const heard of useStands) heard(keyOf(t.id, text, next), false);
+    },
+  };
+};
+
 /** Writes a use of a try: how it went, and whether it is his now or stays in the works, with `next` as its plan from
  *  here on (left out: the same plan). With its way back. */
-export const writeUse = (t: Pick<Try, "id" | "note">, text: string, mine: boolean, next?: string) => ({
-  msg: `${mine ? "Yours now" : "Used"}${text ? " · reflection saved" : ""}`,
+export const writeUse = (t: Try, text: string, mine: boolean, next?: string) => {
+  /** When it was saved: redone, it is the same use, and what he said about it finds it. */
+  let at = "";
+  return {
+  msg: `${mine ? "Part of how you work now" : "Used"}${text ? " · reflection saved" : ""}`,
   run: async () => {
-    await ore("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"])).catch(e => {
-      const message = errorText(e);
-      throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
-    });
+    const saved = await ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"]), ...(at ? [opt("at", at)] : [])).catch(stale);
+    if (at && text) askMole(t.id); // redone: Undo took the mole's line with the use
+    at = (mine ? saved.done_at : saved.uses?.at(-1)?.ts) ?? "";
+    if (firstUse(saved) || mine) showTryMoment(t, firstUse(saved) ? "first" : "habit");
     for (const heard of useStands) heard(keyOf(t.id, text, next), true);
   },
   undo: async () => {
+    clearTryMoment(t.id);
     await ore("tried", t.id, "--undo");
     if (!mine) await ore("tried", t.id, "--undo");
     for (const heard of useStands) heard(keyOf(t.id, text, next), false);
   },
-});
+  };
+};
 /** Told when a use is written, and when ⌘Z takes it back: the debrief on screen says which. */
 const useStands = new Set<(use: string, stands: boolean) => void>();
 const keyOf = (id: string, text: string, next = "") => JSON.stringify([id, text, next]);
@@ -131,6 +190,17 @@ const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p
 // if the one that started the save closed before its reply. A later edit
 // and its Undo need this value before the list refresh can finish.
 const planSaved = new Set<(saved: SavedTry) => void>();
+/** Plan lines on their way to the library, by try and then by line (its latest write): the try as saved, or null when
+ *  that failed (and said so). */
+const planWrites = new Map<string, Map<string, Promise<Try | null>>>();
+/** The plan lines on the page, by draft key: each saves what it shows, or does nothing when that is saved. */
+const planFields = new Map<string, () => void>();
+/** The try once every plan line on its page is saved, so a use is kept under the plan he sees. Null when one failed. */
+export const planSettled = async (t: Try): Promise<Try | null> => {
+  for (const [key, save] of planFields) if (key.startsWith(`${t.id} `)) save();
+  const saved = await Promise.all(planWrites.get(t.id)?.values() ?? []);
+  return saved.reduce<Try | null>((last, s) => (last && s ? (s.rev >= last.rev ? s : last) : null), t);
+};
 
 /** A skill's tries, read again when the library changes, and every change to one: written, read back, and on
  *  the history with its way back (⌘Z). */
@@ -215,24 +285,36 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
     plan: async (t: Try, p: { plan?: string; when?: string; obstacle?: string }, rehearsal = false) => {
       // Every write checks the lines it replaces, including the actual
       // predecessor of a queued edit.
+      let landed = t;
       const write = async (patch: typeof p, inverse: typeof p) => {
         const saved = await ore<SavedTry>("try", t.id, ...flags(patch), opt("if-fields", JSON.stringify({ ...inverse, status: t.status }))).catch(e => {
           const message = errorText(e);
           throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
         });
+        landed = { ...saved, active: t.active, activeSkill: t.activeSkill };
         for (const update of planSaved) update(saved);
       };
       const before = { ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) };
       const key = `plan ${t.id}`;
-      const ok = await save(valueChange({
+      const saving = save(valueChange({
         message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`,
         before, after: p, write,
       }), false);
+      const settled = saving.then((ok) => (ok ? landed : null));
+      const lines = planWrites.get(t.id) ?? new Map<string, typeof settled>(), line = Object.keys(p).join(" ");
+      planWrites.set(t.id, lines.set(line, settled));
+      void settled.finally(() => lines.get(line) === settled && lines.delete(line));
+      const ok = await saving;
       if (!ok && rehearsal) await reload(); // so it can show the line that changed beside his
       return ok;
     },
-    /** A tool goes back to being tried. */
-    reopen: (t: Try) => step("Back to trying it", () => ore("tried", t.id, "--undo"), () => ore("tried", t.id, ...(t.reflection ? [opt("text", t.reflection)] : []))),
+    /** A tool goes back to being tried. The use that made it his stays: it happened, and its gem with it. */
+    reopen: (t: Try) => {
+      let ts = "";
+      return step("Back to trying it", async () => {
+        ts = (await ore<Try>("tried", t.id, "--again", ...(t.reflection ? [opt("text", t.reflection)] : []))).uses?.at(-1)?.ts ?? "";
+      }, () => ore("tried", t.id, opt("last", ts), "--mine"));
+    },
     remove: (t: Try) => {
       const write = removeEntry(t.id, "apply");
       return step("Removed", () => write(true), () => write(false), "info");
@@ -307,11 +389,15 @@ export const MoleLine = ({ text, thinks, spoke }: { text?: string; thinks: boole
     <p className="try-mole" role="status" aria-label="The mole is thinking"><Mole bare size={24} mood="thinking" /></p>
   ) : null;
 
+/** A press on a form's button leaves the field he is in the focus: on the iPhone the keyboard went with it, the page
+ *  moved, and the button was no longer under the finger, so the tap saved nothing. */
+export const keepField = (e: { preventDefault: () => void }) => e.preventDefault();
+
 /** The debrief after a use, where Ore asked "Did you try it?" (Review's check-in, Ten minutes): what happened, then what
- *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "It's mine"
+ *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "Part of how I work"
  *  makes it a tool. On the Mac the mole's line on it comes back here, and he can go on without waiting for it. Esc
  *  closes and keeps both drafts. */
-export function Did({ t, onSave, onClose, skip, onward, onEscape }: { t: Try; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
+export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip }: { t: Try; onSkip?: () => void; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
   const [v, setV] = useState(() => drafts.get(t.id) ?? "");
   const [next, setNext] = useState(() => nexts.get(t.id) ?? "");
   /** Saved: the plan from here on, over what the mole says back. */
@@ -390,16 +476,16 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape }: { t: Try; on
           onChange={(e) => (setNext(e.target.value), e.target.value ? nexts.set(t.id, e.target.value) : nexts.delete(t.id))}
           onKeyDown={keys(() => save(false))} />
       </label>
-      <div className="try-did-actions">
+      <div className="try-did-actions" onMouseDown={keepField}>
         {/* Save, not "Again": he looked for Save, and Again is Review's lowest rating (F2312). */}
         <Hint text={<>Save how it went <kbd>↵</kbd></>}>
           <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(false)}>Save</button>
         </Hint>
         <Hint text="You can do this now: it becomes a tool beside your goal">
-          <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(true)}>It’s mine</button>
+          <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(true)}>Part of how I work</button>
         </Hint>
         <Hint text={onEscape ? skip : <>{skip} <kbd>Esc</kbd></>}>
-          <button className="settings-btn" onClick={onClose}>{skip}</button>
+          <button className="settings-btn" onClick={onSkip ?? onClose}>{skip}</button>
         </Hint>
       </div>
     </div>
@@ -469,7 +555,7 @@ export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan:
       <Grow className="field" aria-label="When…" placeholder="when…" value={when} onChange={(e) => setWhen(e.target.value)} onKeyDown={keys} />
       {/* The pointer's way to add it, as the Add box's ↵ Add is (F306). */}
       <Hint text={<>Add <kbd>↵</kbd></>}>
-        <button className="settings-btn" disabled={!plan.trim()} onClick={add}>Add</button>
+        <button className="settings-btn" disabled={!plan.trim()} onMouseDown={keepField} onClick={add}>Add</button>
       </Hint>
     </div>
   );
@@ -518,6 +604,13 @@ export function PlanField({ label, hint, value, draftKey, onSave }: { label: str
       else planDrafts.set(draftKey, { from: to, to: draft.to });
     });
   };
+  const saveNow = useRef(save);
+  useLayoutEffect(() => void (saveNow.current = save));
+  useEffect(() => {
+    const go = () => saveNow.current();
+    planFields.set(draftKey, go);
+    return () => { if (planFields.get(draftKey) === go) planFields.delete(draftKey); };
+  }, [draftKey]);
   return (
     <label className="plan-line">
       <span>{label}</span>

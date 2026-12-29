@@ -28,7 +28,7 @@ With a backlog that never empties, the question is never "how do I finish?" but 
 | 2. Open | Home shows minutes inside the ring, with the goal and Start review alongside. The due count waits in the hint. ↵ starts review directly with one skill due and opens the picker with several. | D58, D417, D65.4, D80 |
 | 3. Review | One card at a time, full window. The most valuable due cards first, with new cards mixed in at a fixed share (below) | D59, D22, D24 |
 | 4. A new card | Shows the **New** label on first sight, so they read it with care. Answering it approves it; E edits it; ⇧⌘⌫ deletes it. Its FSRS schedule starts from that first answer, like any card | D65.3, D9 |
-| 5. Close | When the goal closes the mole says so and the session flows on (D246); when he leaves, the end screen: a gem for each card that became solid, and one row of three results (memories kept, days of memory, the rarest thing; D252). Keep going goes on | D62, D90, D65.4 |
+| 5. Close | When the goal closes the mole says so and the session flows on (D246); when he leaves, the end screen: what he explained or solved for the first time, and the day each exercise comes back (D478, D467). Keep going goes on | D62, D90, D65.4 |
 | 6. Read | Continue reading picks up where they left off. Highlights and notes as they go; Finish opens the quiz; Done drafts the source's cards, which start tomorrow | D58, D106, D65.3 |
 | Any time | Esc leaves. Nothing is lost and nothing is owed | D59 |
 
@@ -56,8 +56,8 @@ Tyler wants the daily session to be something people get hooked on in a good way
 | A cue | Their own "After X, I review" and one plain reminder | D67 | Implementation intentions, d ≈ 0.65 (Gollwitzer & Sheeran 2006) |
 | An easy start | One key from Home, never a card count | D65.4, D80 | Small, predictable load (brief §10) |
 | Wins during | The card comes in (ease-out, no spring, D185), rubric marks tick in, the words that earned each key point light up; a new card every few for variety | D62, D141 | Informational feedback (Deci, Koestner & Ryan 1999) |
-| A good ending | The goal ring closes; gems drop in for cards that became solid; "rescued" names near-misses saved | D62, D90 | Small wins noticed (`research/skill-metrics-motivation.md`) |
-| Growth over weeks | Levels that never drop, and gems a miss loosens but a recall wins back (D236); calibration once a week | D63, D90, D69 | Progress monitoring, d ≈ 0.40 (Harkin 2016) |
+| A good ending | The goal ring closes; one line says what he explained or solved for the first time | D62, D478 | Small wins noticed (`research/skill-metrics-motivation.md`) |
+| Growth over weeks | Counts of what he has shown that never drop, a skill's ring that fills from them, and a memory line that keeps what he held (D478, D479); calibration once a week | D63, D90, D69 | Progress monitoring, d ≈ 0.40 (Harkin 2016) |
 | Forgiveness | No streak; this week's met days and the total; a short day shows a half dot (D362); weekdays only if they like; nothing resets | D60, D23 | Broken streaks drop below baseline (Silverman & Barasch 2022) |
 
 **Never**, on top of D62's list (no XP, badges, hard-reset streaks, random rewards, leaderboards, guilt copy):
@@ -73,11 +73,10 @@ Each needs Tyler's call before it is built. None touches FSRS math (D22). `learn
 1. **Drop the full due count from Home's hover hint** (D65.4). Under a standing backlog it only grows, and nothing in the session changes because of it (purpose rule). The slice in minutes already says what today asks.
 2. **Start on a likely win.** The first card of a session is one they will probably recall, so the first ten seconds feel good. Order within today's slice only. **Built as D176** (Tyler, 2026-11-10). Carried past the first card as D360 (Tyler, 2026-11-27): never more than two likely misses in a row.
 3. **End on a win.** When the goal closes right after a miss, one more likely-recalled card first, so the session's last moment is a success (the peak-end rule, Kahneman et al. 1993; in the field, hard tasks that came last or back to back raised quitting, Kang, Daniels & Schweitzer 2022, `research/brief-learning-science.md` §10). **Built as D177** (Tyler, 2026-11-10).
-4. **The nearly cut gem as a one-click review** of the cards it stands for (D90's "later").
 
 ## Related
 
-- `DECISIONS.md`: D22 and D24 (queue order), D60 and D65 (daily goal and load), D62 and D90 (motivation and gems), D67 (cue and reminder).
+- `DECISIONS.md`: D22 and D24 (queue order), D60 and D65 (daily goal and load), D62, D478 and D479 (motivation, what progress means), D67 (cue and reminder).
 - `reviews/2026-11-08-stress-test.md`: review-07 and review-08, the calls that led here.
 - `research/brief-learning-science.md` §5 and §10: spacing costs and habit evidence.
 - `design/signature-style.md`: the calm feel (D129).

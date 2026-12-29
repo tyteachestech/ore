@@ -1,12 +1,11 @@
+import { ReturnRecall } from "./ReturnRecall";
 import { useEffect, useRef, useState } from "react";
 import { AheadLine } from "./DayLine";
-import { endMood, endSays, endVoice, levelUps, recallLine, weeksAgo } from "./end-says";
+import { endMood, endSays, endVoice, sessionLine, recallLine, weeksAgo } from "./end-says";
 import { ExerciseText } from "./ExerciseText";
 import { bare, planOf, Stone, usesOf } from "./Forge";
 import { Grow } from "./Grow";
-import { CUT_MS, Cutting } from "./Gem";
 import { Hint } from "./Hint";
-import { SkillIcon } from "./IconPicker";
 import { waiting } from "./Home";
 import { Letters } from "./Letters";
 import { Mole } from "./Mole";
@@ -15,7 +14,7 @@ import { keepKeysIn } from "./keys";
 import { PHONE, type ReviewProgress, type Skill, type Try } from "./ore";
 import type { End } from "./review-session";
 import { minutes, minutesText, Ring } from "./Ring";
-import { layer, sfx } from "./sfx";
+import { sfx } from "./sfx";
 import { still } from "./still";
 import { markPlanAsked, planToSay } from "./try-asked";
 
@@ -100,25 +99,12 @@ function useCount(from: number, to: number, ms: number): number {
   return n;
 }
 
-type Won = { skill: string; gems: { seam: boolean; polished: boolean; /** Solid before today: a remix passed polished it. */ old?: boolean }[]; level?: number };
-/** What the session made solid, a row for each skill: its gems, and its level where that is new. */
-export function wonBy({ session: s, today, before }: Pick<End, "session" | "today" | "before">): Won[] {
-  const rows = new Map<string, Won>();
-  const row = (skill: string) => rows.get(skill) ?? (rows.set(skill, { skill, gems: [] }), rows.get(skill)!);
-  (s.cut ?? []).forEach((skill, i) => row(skill).gems.push({ seam: s.grades?.[i] === "mended", polished: s.grades?.[i] === "polished" }));
-  (s.polished ?? []).forEach((skill) => row(skill).gems.push({ seam: false, polished: true, old: true }));
-  for (const k of levelUps(s, today, before)) row(k.skill).level = k.level;
-  return [...rows.values()].sort((a, b) => Number(!!b.level) - Number(!!a.level) || b.gems.length - a.gems.length);
-}
-/** More gems than this in a row, or rows on the screen, are a number. */
-const GEMS = 6, ROWS = 3;
-
 const RING_MS = 1300;
-/** When the ahead line starts, the first gem is cut, and how far apart the gems follow. */
-const AHEAD_AT = 350, GEM_AT = 900, GEM_GAP = 160;
+/** When the ahead line and the mole arrive. */
+const AHEAD_AT = 350, SAID_AT = 900;
 
 /** The end of a session (D62, D467 "Look ahead"): the day's minutes, what came back to him, and the days
- *  ahead with each exercise on the one it returns; then what became solid, and the mole's one line. The count is of
+ *  ahead with each exercise on the one it returns; then what he showed, and the mole's one line. The count is of
  *  memories kept, never a score. */
 export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end: End; skills: Skill[]; quick?: boolean; onDone: () => void; onAgain: () => void; onDig?: (skill: string) => void }) {
   // The screen opens at its top, with Done holding the keys: on a short phone it is taller than the window, and the
@@ -185,16 +171,13 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   const closed = t.met && !!b && !b.met;
   // Caught up short of the goal still counts (D60), but it isn't the goal being met.
   const short = t.counts && t.caught_up && t.active_ms < t.goal_ms;
-  const [won] = useState(() => wonBy(end));
   const [roll] = useState(Math.random);
-  const said = endSays({ session: s, closed, short, roll, plain: quick, ups: levelUps(s, t, b).map((k) => ({ skill: k.skill, name: skill(k.skill)?.name ?? k.skill })) });
+  const said = endSays({ session: s, closed, short, roll, plain: quick, ups: [] });
   // He says a word aloud as he takes it, on the few days that earn one (D330); the quick quiz has no mole.
   const aloud = quick ? null : endVoice(said, { session: s, closed });
 
-  // The order of it: the ring and its minutes, the days ahead, the gems one after another, then the mole's line.
+  // The order of it: the ring and its minutes, the days ahead, then the mole's line.
   const [step, setStep] = useState<"start" | "ahead" | "said">(calm ? "said" : "start");
-  const [cut, setCut] = useState(calm ? Infinity : 0);
-  const gems = Math.min(ROWS * GEMS, won.slice(0, ROWS).reduce((n, w) => n + w.gems.slice(0, GEMS).filter((x) => !x.old).length, 0));
   // Each sound once: an effect can run again for the same moment (React's strict mode runs a mount's twice).
   const played = useRef(new Set<string>());
   const once = (key: string, play: () => void) => void (!played.current.has(key) && (played.current.add(key), play()));
@@ -204,9 +187,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
     const ids: ReturnType<typeof setTimeout>[] = [];
     const at = (ms: number, f: () => void) => void ids.push(setTimeout(f, ms));
     at(AHEAD_AT, () => setStep("ahead"));
-    // Each gem chimes as it is cut, a step up a major scale from the one before.
-    for (let i = 0; i < gems; i++) at(GEM_AT + i * GEM_GAP, () => (setCut(i + 1), once(`gem${i}`, () => layer("right", { up: [0, 2, 4, 7, 9][Math.min(i, 4)], after: CUT_MS / 2000, level: 0.5 }))));
-    at(GEM_AT + (gems ? (gems - 1) * GEM_GAP + CUT_MS : 0), () => setStep("said"));
+    at(SAID_AT, () => setStep("said"));
     return () => ids.forEach(clearTimeout);
   }, []);
   const speaks = step === "said";
@@ -218,9 +199,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   const goal = goalMs > 0;
   // A session that crossed midnight counts the new day's minutes alone, and says so.
   const unit = `${goal ? ` of ${t.goal_minutes}` : ""} min${end.turned ? " today" : ""}`;
-  const seen = s.kept + (s.missed_count ?? 0), ahead = s.ahead ?? [];
-  const back = ahead.length === 1 ? "This is when it comes back." : "This is when each one comes back.";
-  let g = 0;
+  const ahead = s.ahead ?? [];
   return (
     <div className="review-end" role="status" ref={setHost} data-missed={missedOpen || undefined}>
       <header className="end-day" data-closed={closed && !calm ? "" : undefined}>
@@ -231,41 +210,12 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
         </h2>
       </header>
       <p className="end-recall">
-        {s.kept > 0 && <>You recalled {seen > s.kept ? <><b>{s.kept}</b> of {seen}</> : seen === 1 ? "it" : <>all <b>{s.kept}</b></>}. </>}
-        {short && "You’re all caught up, so today counts. "}
-        {ahead.length > 0 && back}
+        {[sessionLine(s), short && "You’re all caught up, so today counts.",
+          ahead.length > 0 && (ahead.length === 1 ? "This is when it comes back." : "This is when each one comes back.")].filter(Boolean).join(" ")}
       </p>
       {ahead.length > 0 && <AheadLine dues={ahead} colorOf={(id) => skill(id)?.color} go={step !== "start"} />}
       {/* "Caught up" never hides the new exercises the daily limits hold back (D65). */}
       {t.caught_up && t.new_waiting > 0 && <p className="quiz-faint">{waiting(t)}</p>}
-      {won.length > 0 && (
-        <ul className="end-won" aria-label="Solid now">
-          {won.slice(0, ROWS).map((w) => {
-            const sk = skill(w.skill), solid = w.gems.filter((x) => !x.polished).length, polished = w.gems.length - solid;
-            return (
-              <li key={w.skill} data-color={sk?.color}>
-                {sk && <SkillIcon icon={sk.icon} color={sk.color} dot />}
-                <span className="end-won-name">{sk?.name ?? "No skill"}</span>
-                {w.level && <span className="end-won-level" data-landed={speaks && !calm ? "" : undefined}>Level {w.level}</span>}
-                {w.gems.length > 0 && (
-                  <span className="end-won-gems" role="img" aria-label={[solid && `${solid} cut`, polished && `${polished} polished`].filter(Boolean).join(", ")}>
-                    {w.gems.slice(0, GEMS).map((x, i) => {
-                      const at = x.old ? 0 : g++;
-                      return (
-                        <Hint key={i} text={x.polished ? "Polished: you passed it as a remix" : x.seam ? "Won back: you missed it once and cut it again" : "Cut: you'd still recall it three weeks from now"}>
-                          <span><Cutting go={at < cut} still={calm || x.old} size={24} seam={x.seam} polished={x.polished} /></span>
-                        </Hint>
-                      );
-                    })}
-                    {w.gems.length > GEMS && <b>+{w.gems.length - GEMS}</b>}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-          {won.length > ROWS && <li className="end-won-more">Also {won.slice(ROWS).map((w) => skill(w.skill)?.name ?? "No skill").join(", ")}</li>}
-        </ul>
-      )}
       {/* D243, D252: the mole says one line, the rarest true thing or his verdict. Its room is kept from the start, so
           nothing under it moves when he speaks. The quick quiz has no mole, and only its rare lines are said. */}
       {said && (quick ? <p className="end-line">{said.text}</p> : (
@@ -277,6 +227,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           </div>
         </div>
       ))}
+      <ReturnRecall session={s} />
       {s.then_now && <ThenNow key={s.id} pair={s.then_now} showInterval={said?.rare?.kind !== "then"} />}
       {/* D165: how often he is right at each of his three taps, so he sees whether they mean anything, not only whether Sure is too sure. */}
       {s.calibration && (

@@ -229,7 +229,7 @@ describe("stats: own words vs no note (D34.8)", () => {
     expect(s.total).toMatchObject({ retention_own_words_n: 2, retention_no_note_n: 1 });
     // A skill page asks for its one skill (`ore stats --skill`): the same row, reading only that skill's sources.
     for (const row of s.skills) {
-      const { strength, growth, ...own } = skillReport(lib, row.skill)!;
+      const { strength, shown, ...own } = skillReport(lib, row.skill)!;
       expect(row).toEqual(own);
     }
     expect(skillReport(lib, "no-such-skill")).toBeUndefined();

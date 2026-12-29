@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
@@ -54,6 +54,8 @@ export const AnnotationSchema = z.object({
   // somewhere new) and the mole's one line on how it went (`line`, AI: never a grade).
   uses: z.array(z.object({ ts: z.string(), plan: z.string().optional(), reflection: z.string().optional(), when: z.string().optional(), line: TryLine.optional() })).optional(),
   line: TryLine.optional(), // Apply intent: the mole's line on `reflection`, the round not yet closed
+  // Apply intent, done: the plan its closing use was made under, where he has changed the plan since.
+  used_under: z.object({ plan: z.string().optional(), when: z.string().optional() }).optional(),
   // Apply intent (D322): the plan's cue ("When…", the note is what he'll do then), what might get in the
   // way and what he'll do about it, and a ULID from when he last picked it as the one he is trying now (the latest wins).
   when: z.string().optional(),
@@ -77,6 +79,9 @@ function fromResearch(intent: unknown) {
 /** A source's highlight log, read across devices (`annotations.jsonl` and `annotations.<device>.jsonl`). */
 export const annotationsPath = (dir: string) => join(dir, "annotations.jsonl");
 export { waitingForHighlights };
+
+/** Whether a source's highlight log names a mark at all, read without parsing it: most sources hold no try. */
+export const logNames = (dir: string, mark: MarkField | Intent) => logFiles(annotationsPath(dir)).some((f) => readFileSync(f, "utf8").includes(`"${mark}"`));
 
 /** Every revision of every highlight in the source folder `dir`, deleted ones included. */
 export function annotationRevs(dir: string): Annotation[] {
@@ -275,7 +280,7 @@ export function isQuestionOnly(item: Item, latest?: Annotation[]): boolean {
   return all.length > 0 && all.every((a) => onlyQuestion(a) || (a.point && marksOf(a).length === 1 && hasMark(a, "apply") && !markText(a, "keep")));
 }
 
-export type AnnotationPatch = Partial<Pick<Annotation, "marks" | "note" | "questionText" | "questionStatus" | "plan" | "tryStatus" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "done_at" | "line">>;
+export type AnnotationPatch = Partial<Pick<Annotation, "marks" | "note" | "questionText" | "questionStatus" | "plan" | "tryStatus" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "done_at" | "line" | "used_under">>;
 
 // Edits never rewrite history: they append the same id with rev + 1.
 export function reviseAnnotation(item: Item, current: Annotation, patch: AnnotationPatch, field?: MarkField): Annotation {

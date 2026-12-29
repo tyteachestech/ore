@@ -358,10 +358,12 @@ test("a save that begins while the note is read again keeps what the file gained
   const root = createRoot(document.createElement("div") as unknown as Element);
   await act(async () => root.render(React.createElement(Probe)));
   disk.p = "Mine.\n\nRecall.";
-  slow = 30;
+  // The read is out for longer than his edit and its save take, on a busy machine too; then it lands.
+  slow = 400;
   await act(async () => (window.dispatchEvent(new w.CustomEvent("ore:note-written", { detail: "p" as never }) as unknown as Event), await new Promise((r) => setTimeout(r, 5))));
-  await act(async () => (notes.edit("Mine. And more."), await notes.flush()));
   slow = 0;
+  await act(async () => (notes.edit("Mine. And more."), await notes.flush()));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 450))));
   expect(notes.text).toBe("Mine. And more.");
   expect(calls.findLast((c) => c[1] === "p" && c[2]?.startsWith("--set="))).toContain("--base=Mine.");
   await act(async () => root.unmount());

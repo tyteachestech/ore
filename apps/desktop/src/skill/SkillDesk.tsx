@@ -1,3 +1,4 @@
+import { SkillThenNow } from "../SkillThenNow";
 // The Mac's skill page. The note is a set of spreads: its words in a column to read, its drawings at the page's width
 // with every label readable, and what belongs to a line (its source, his question, his try) beside that line. A click on
 // a drawing steps into it. Reading, questions and tries are tabs over the same page, and the note keeps its place under
@@ -29,7 +30,7 @@ import { useSkillRecall } from "./recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./RecallMenu";
 import { Strip } from "./Strip";
 import { TriesView } from "./TriesView";
-import { UseLine } from "./UseLine";
+
 import "./skill.css";
 
 const DiagramFocus = lazy(() => import("./DiagramFocus"));
@@ -281,7 +282,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         />
       )}
       <header className="desk-bar" data-tauri-drag-region>
-        <BadgePicker skill={skill} k={stats?.strength} onChanged={onSkillChanged} notify={notify} />
+        <BadgePicker skill={skill} k={stats?.shown} onChanged={onSkillChanged} notify={notify} />
         <div className="desk-head" data-tauri-drag-region>
           <div className="desk-head-row" data-tauri-drag-region>
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
@@ -313,8 +314,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           </div>
           <div className="desk-goal" data-tauri-drag-region>
             <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
-            {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
-            <UseLine tries={tries.ts} onTry={openTry} />
+            {stats && <StrengthLine s={stats} />}
           </div>
         </div>
       </header>
@@ -338,6 +338,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
               />
             </div>
             <section className="skill-note" data-tone="note" ref={sheet} data-wide={beside > 0 || undefined}>
+              <SkillThenNow pair={stats?.then_now} />
               <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={empty ? "Start writing. Type / for blocks and drawings." : "Type / for blocks, [[ to link."} />
               <LinkedFrom target={ref} onOpen={onOpen} />
               {!skill.archived && <RecallMarks host={sheet} parts={parts} onRecall={recall.start} last={(i) => cameWords(recalls.get(parts[i]?.heading ?? ""))} />}

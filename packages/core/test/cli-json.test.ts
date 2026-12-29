@@ -333,7 +333,7 @@ async function refusedWhileAway(lib: Library, folder: "cards" | "reviews", args:
   renameSync(holder, dir);
 }
 
-for (const folder of ["cards", "reviews"] as const) test(`a course edit waits for all lessons before renaming or filing any (${folder}, F1847)`, async () => {
+test("a course edit waits for all lessons before renaming or filing any (F1847)", async () => {
   const lib = await tempLibrary();
   const lessons = [];
   for (const part of [1, 2]) {
@@ -341,10 +341,10 @@ for (const folder of ["cards", "reviews"] as const) test(`a course edit waits fo
     lessons.push(item.meta.id);
     await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, course: { id: "course-test", title: "Original course", part } }));
   }
-  // Only the last lesson has an exercise. Only its filing needs the review history.
+  // Only the last lesson has an exercise.
   const card = writeNewCard(lib, { kind: "card", item: lessons[1]!, skills: ["learning"], topics: [], content_type: "fact", question: "What helps?", answer: "Recall", rubric: [] });
   const edit = ["course", "set", "course-test", "--title", "Changed", "--skills", "teaching"];
-  await refusedWhileAway(lib, folder, edit);
+  await refusedWhileAway(lib, "cards", edit);
   expect((await ore(lib, edit)).code).toBe(0);
   for (const id of lessons) expect(findItem(lib, id).meta).toMatchObject({ course: { title: "Changed" }, skills: ["teaching"] });
   expect(findCard(lib, card.meta.id).meta.skills).toEqual(["teaching"]);
@@ -374,12 +374,12 @@ for (const action of ["file", "rename", "archive"]) test(`a course change waits 
   }
 });
 
-for (const folder of ["cards", "reviews"] as const) test(`a combined source edit waits for the filing before changing metadata (${folder}, F1846)`, async () => {
+test("a combined source edit waits for the filing before changing metadata (F1846)", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall helps.", skills: ["learning"] });
   const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "What helps?", answer: "Recall", rubric: [] });
   const edit = ["edit", item.meta.id, "--title", " Changed ", "--author", "Someone", "--priority", "p3", "--skills", "teaching"];
-  await refusedWhileAway(lib, folder, edit);
+  await refusedWhileAway(lib, "cards", edit);
   const result = await ore(lib, edit);
   expect(result.code).toBe(0);
   expect(result.data.cards_before).toEqual({ [card.meta.id]: ["learning"] });

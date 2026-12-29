@@ -6,6 +6,7 @@ import { listCards, writeNewCard } from "../src/cards.ts";
 import { addText } from "../src/ingest/index.ts";
 import { findItem } from "../src/items.ts";
 import { paths } from "../src/library.ts";
+import { PLAN_CHANGED } from "../src/marks.ts";
 import { withLock } from "../src/lock.ts";
 import { addTry, listTries, markTried, planTry, reflections, tryingNow, useCount } from "../src/tries.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -291,4 +292,44 @@ test("Trying now links a shared plan to a visible skill and a typed plan directl
   expect(now.find((t) => t.id === tried.id)?.activeSkill).toBe("learning");
   await archiveSkill(lib, "teaching", true);
   expect(tryingNow(lib).map((t) => t.id).sort()).toEqual([tried.id, a.id].sort()); // Review still sees archived-only plans
+});
+
+test("a saved use can become part of how he works and reopen without inventing another use", async () => {
+  const lib = await tempLibrary();
+  const source = await addText(lib, ARTICLE, { skills: ["storytelling"] });
+  const item = findItem(lib, source.meta.id);
+  const a = addHighlight(item, { exact: "Open on the moment of change", intent: "apply" });
+  const used = (await markTried(lib, a.id, { again: true, reflection: "Used it at work" })).tried;
+  const done = (await markTried(lib, a.id, { undo: true })).tried;
+  expect(useCount(done)).toBe(useCount(used));
+  await new Promise(resolve => setTimeout(resolve, 5));
+  const back = (await markTried(lib, a.id, { again: true, reflection: done.reflection })).tried;
+  expect(back.uses).toEqual(used.uses);
+});
+
+test("the use saved last takes his words, a next plan or makes the try his, without adding a use or losing the plan he follows", async () => {
+  const lib = await tempLibrary();
+  const { tried: t } = await addTry(lib, { skill: "learning", plan: "Shoes by the door" });
+  await expect(markTried(lib, t.id, { last: "", reflection: "None yet" })).rejects.toThrow("no saved use");
+  const last = (await markTried(lib, t.id, { again: true })).tried.uses![0]!.ts;
+  await expect(markTried(lib, t.id, { last: "2026-01-01T00:00:00Z", reflection: "Another day" })).rejects.toThrow("no saved use"); // the use he meant was taken back, and another saved
+  // Undone and redone it is the same use, so his words find it.
+  await markTried(lib, t.id, { undo: true });
+  await markTried(lib, t.id, { undo: true });
+  expect((await markTried(lib, t.id, { again: true, at: last })).tried.uses!.map((u) => u.ts)).toEqual([last]);
+  await planTry(lib, t.id, { plan: "Shoes on the mat" }); // changed on the iPhone meanwhile
+  await expect(markTried(lib, t.id, { last, reflection: "Ran", next: "Shoes and socks", ifPlan: "Shoes by the door" })).rejects.toThrow(PLAN_CHANGED);
+  const worded = (await markTried(lib, t.id, { last, reflection: "Ran" })).tried;
+  expect(worded).toMatchObject({ status: "open", note: "Shoes on the mat" });
+  expect(worded.uses).toMatchObject([{ plan: "Shoes by the door", reflection: "Ran" }]);
+  expect((await markTried(lib, t.id, { last, reflection: "" })).tried.uses![0]!.reflection).toBeUndefined();
+  await markTried(lib, t.id, { last, reflection: "Ran", next: "Shoes and socks", ifPlan: "Shoes on the mat" });
+  const his = (await markTried(lib, t.id, { last, mine: true })).tried;
+  expect(his).toMatchObject({ status: "done", note: "Shoes and socks", reflection: "Ran", uses: [], used_under: { plan: "Shoes by the door" } });
+  await expect(markTried(lib, t.id, { last, mine: true })).rejects.toThrow("no saved use"); // finished on another device first
+  // "Try it again" keeps the use that made it his: its day, its words and the plan it was made under.
+  const back = (await markTried(lib, t.id, { again: true, reflection: "Ran" })).tried;
+  expect(back).toMatchObject({ status: "open", note: "Shoes and socks" });
+  expect(back.uses).toMatchObject([{ ts: worded.uses![0]!.ts, plan: "Shoes by the door", reflection: "Ran" }]);
+  expect(back.used_under).toBeUndefined();
 });

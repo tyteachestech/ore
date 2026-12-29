@@ -23,19 +23,18 @@ const lineStarts = (row: Locator) => row.evaluateAll((all) => {
   return [...lines.values()];
 });
 
-journey("phone, worst case: at the largest text Today's skills stand clear of each other, their names up to their level", async (page) => {
+journey("phone, worst case: at the largest text Today's skills stand clear of each other, rings beside their names", async (page) => {
   await page.locator(".home-skill").first().waitFor();
   await largest(page);
   const rows = await page.locator(".home-skill").evaluateAll((all) => all.map((e) => {
-    const n = e.querySelector(".home-skill-name")!.getBoundingClientRect(), level = e.querySelector(".home-level")!.getBoundingClientRect();
-    return { name: e.textContent!.slice(0, 20), top: n.top, bottom: n.bottom, spare: level.left - n.right };
+    const n = e.querySelector(".home-skill-name")!.getBoundingClientRect(), ring = e.querySelector(".home-shown")?.getBoundingClientRect();
+    return { name: e.textContent!.slice(0, 20), top: n.top, bottom: Math.max(n.bottom, ring?.bottom ?? 0), overlap: !!ring && (ring.left < n.right || ring.right > innerWidth) };
   }));
-  if (!rows.some((r) => r.bottom - r.top > 52)) throw new Error("no skill's name is taller than a row's 52 pt: this journey tests nothing");
+  if (rows.some((r) => r.overlap)) throw new Error("a ring lies over a skill's name or past the edge");
   rows.forEach((r, i) => {
     if (i && r.top < rows[i - 1]!.bottom) throw new Error(`“${r.name}” lies ${Math.round(rows[i - 1]!.bottom - r.top)} pt over the name above it`);
   });
-  const spare = rows.filter((r) => r.spare > 24);
-  if (spare.length) throw new Error(`“${spare[0]!.name}” leaves ${Math.round(spare[0]!.spare)} pt empty before its level`);
+
 }, "phone");
 
 journey("phone, worst case: Skills stands on the same margins as Sources, and a tap outside a skill's menu only closes it", async (page) => {
@@ -89,13 +88,6 @@ journey("phone, worst case: a skill's title breaks between words, its shelf keep
   await largest(page);
   await until("the title's words whole at the largest text on the smallest iPhone", async () => !(await broken()).length);
   await page.evaluate(() => document.documentElement.style.removeProperty("--type"));
-  await tap(page, page.locator(".skill-strength-line"));
-  await page.locator(".strength-pop").waitFor();
-  await page.waitForTimeout(300);
-  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Reading" }));
-  await page.locator(".strength-pop").waitFor({ state: "detached" });
-  await page.waitForTimeout(500);
-  if (await page.locator(".phone-sheet").count()) throw new Error("the tap that closed the strength also opened Sources under it");
   const sheet = await skillSheet(page, "Reading");
   const card = sheet.locator(".shelf-card small").filter({ hasText: "Vaswani" }).first();
   const lines = await card.evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize)));

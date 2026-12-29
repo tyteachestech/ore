@@ -82,7 +82,7 @@ journey("review: Later puts the exercise off to the end of the session with noth
     await page.getByRole("button", { name: "Later", exact: true }).click();
     await doneButton.waitFor();
     const recalled = await page.locator(".end-recall").innerText();
-    if (!recalled.startsWith(total === 2 ? "You recalled it." : `You recalled all ${total - 1}.`)) throw new Error(`the end screen says “${recalled}” for ${total - 1} rated`);
+    if (!recalled.startsWith(`Remembered ${total - 1} of ${total - 1}`) && !/^Explained [1-9]/.test(recalled)) throw new Error(`the end screen says “${recalled}” for ${total - 1} rated`);
     if (logged() !== total - 1) throw new Error(`${logged()} reviews logged for ${total - 1} rated`);
     const lines = reviewLog().slice(log.length).trim().split("\n").length;
     if (lines !== total - 1) throw new Error(`the review log gained ${lines} lines for ${total - 1} rated`);

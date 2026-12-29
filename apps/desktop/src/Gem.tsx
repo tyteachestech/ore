@@ -1,16 +1,6 @@
-import { useEffect, useLayoutEffect, useState } from "react";
-import { levelProgress, type Strength } from "./ore";
-import { ProgressRing } from "./Ring";
-import { load, save } from "./util";
+import { useEffect, useState } from "react";
 
-// Gems (D90): shape tells the state. A memory is a pebble in the skill's colour, greyed (`--skill`, set by `data-color`
-// on an ancestor), half shaped when one review from cut, and a gem of flat facets once cut. Missed, the gem keeps its
-// outline and colour, hollow until he wins it back. A cut gem has a grade (D197): won back, its rim is gold for good
-// (`seam`); passed on a new case, it is polished and carries a sparkle (`polished`). The level is the gem being
-// cut: a ring that fills toward the next level. No glow. The art lives here alone, so it can be swapped.
-
-export type GemKind = "cut" | "ready" | "rough" | "dull" | "empty";
-
+// A gem means one thing: he used this for real (D478). Its flat facets are the art of a try's stone too.
 // A stone is eight flat facets over eight points: a rough one's points are a pebble's, a cut one's a gem's.
 type P = readonly [number, number];
 const CUT: readonly P[] = [[2.2, 9.6], [7.3, 4.4], [12, 4.4], [16.7, 4.4], [21.8, 9.6], [8, 9.6], [16, 9.6], [12, 20.6]];
@@ -20,9 +10,6 @@ const FACETS = [[0, 1, 5, -0.72, -0.5, 0.48], [1, 2, 5, -0.3, -0.72, 0.62], [5, 
 const C = "var(--skill, var(--accent))";
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
-
-/** How far each state is cut: 0 a pebble, 1 a gem. */
-const FORM: Record<GemKind, number> = { rough: 0, ready: 0.55, cut: 1, dull: 1, empty: 1 };
 
 /** The facets of a stone `cut` that far, under a light standing at `lx` (-0.5: up and to the left), `hue`% its own colour. */
 export function facets(cut: number, lx = -0.5, hue = mix(62, 100, cut)) {
@@ -37,35 +24,25 @@ export function facets(cut: number, lx = -0.5, hue = mix(62, 100, cut)) {
     return <path key={i} d={`M${at(a)}L${at(b)}L${at(c)}Z`} fill={tone} stroke={tone} />;
   });
 }
-const edge = `M${[0, 1, 3, 4, 7].map((i) => CUT[i]).join("L")}Z`;
-
-/** `breathe`: a nearly cut gem due today swells and settles slowly; one due later sits still. `cut` and `light`
- *  are for a gem caught mid-cut (`Cutting`): how far it is cut, and how far the light has gone across it. A missed gem keeps its
- *  outline and its colour, hollow until he wins it back. */
-export function Gem({ kind, size = 16, breathe, seam, polished, cut, light }: { kind: GemKind; size?: number; breathe?: boolean; seam?: boolean; polished?: boolean; cut?: number; light?: number }) {
-  const hollow = kind === "dull" || kind === "empty";
+/** The gem of a real use. `cut` and `light` are for one caught mid-cut: how far it is cut, and how far the light has gone across it. */
+export function Gem({ size = 16, cut = 1, light }: { size?: number; cut?: number; light?: number }) {
   return (
-    <svg className="gem" data-kind={kind} data-breathe={breathe || undefined} width={size} height={size} viewBox="1 1 22 22" aria-hidden="true">
-      <g strokeLinejoin="round" strokeWidth={0.5}>
-        {hollow ? <path className="gem-hollow" d={edge} style={{ "--gem": kind === "empty" ? "var(--faint)" : C } as React.CSSProperties} /> : facets(cut ?? FORM[kind], light === undefined ? undefined : -0.5 + Math.sin(clamp(light) * 2 * Math.PI) * 1.6)}
-        {seam && (kind === "cut" || kind === "dull") && <path className="gem-seam" d={edge} />}
-      </g>
-      {kind === "cut" && polished && <path className="gem-sparkle" d="M20.4 1.2 21 3.6 23 4.2 21 4.8 20.4 7.2 19.8 4.8 17.8 4.2 19.8 3.6Z" />}
+    <svg className="gem" width={size} height={size} viewBox="1 1 22 22" aria-hidden="true">
+      <g strokeLinejoin="round" strokeWidth={0.5}>{facets(cut, light === undefined ? undefined : -0.5 + Math.sin(clamp(light) * 2 * Math.PI) * 1.6)}</g>
     </svg>
   );
 }
 
 const easeOut = (x: number) => 1 - (1 - x) ** 4;
-/** How long a stone takes to be cut, then how long the light takes to cross it. */
-export const CUT_MS = 720, LIGHT_MS = 1000;
+const CUT_MS = 720, LIGHT_MS = 700;
 
-/** A stone being cut (D467): its rough outline draws in to a gem's in one easy move, dipping a little as
- *  it is worked, then light passes once across its faces. `go` starts it; with `still` it is simply cut. */
-export function Cutting({ go, still, size = 36, seam, polished }: { go: boolean; still?: boolean; size?: number; seam?: boolean; polished?: boolean }) {
+/** A stone being cut (D467): its rough outline draws in to a gem's in one easy move, dipping a little as it is worked,
+ *  then light passes once across its faces. With `still` it is simply cut. */
+export function Cutting({ still, size = 36 }: { still?: boolean; size?: number }) {
   // Milliseconds since it began; Infinity once it is cut and lit.
   const [at, setAt] = useState(still ? Infinity : 0);
   useEffect(() => {
-    if (!go || still) return;
+    if (still) return;
     const t0 = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
       const t = Math.max(0, now - t0);
@@ -74,139 +51,8 @@ export function Cutting({ go, still, size = 36, seam, polished }: { go: boolean;
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [go, still]);
-  if (at === Infinity) return <span className="gem-cutting"><Gem kind="cut" size={size} seam={seam} polished={polished} /></span>;
+  }, [still]);
+  if (at === Infinity) return <Gem size={size} />;
   const p = Math.min(1, at / CUT_MS), light = (at - CUT_MS) / LIGHT_MS;
-  return (
-    <span className="gem-cutting" data-cutting>
-      <span style={{ transform: `scale(${(1 - 0.045 * Math.sin(p * Math.PI)).toFixed(3)})` }}>
-        <Gem kind="cut" size={size} seam={seam} cut={easeOut(p)} light={light > 0 ? light : undefined} />
-      </span>
-    </span>
-  );
-}
-
-export const FILL_MS = 600, POP_MS = 400;
-const seenKey = (id: string) => `ore.level-seen.${id}`;
-/** What the level's ring shows: the level and the share of it. `lap`: a finished level starts a new ring. */
-export type LevelShown = { level: number; share: number; lap: number };
-/** How the ring goes from what he last saw to now, each step `at` ms after it began. `up`: a level was finished on the way,
- *  so the ring closes, the new number lands, and the next ring starts from nothing. */
-export function levelSteps(was: { level: number; share: number }, now: { level: number; share: number }): (LevelShown & { at: number })[] {
-  if (now.level <= was.level) return [{ at: 0, ...now, lap: 0 }];
-  const turned = FILL_MS + POP_MS;
-  return [
-    { at: 0, level: was.level, share: 1, lap: 0 },
-    { at: FILL_MS, level: now.level, share: 1, lap: 0 },
-    { at: turned, level: now.level, share: 0, lap: 1 },
-    { at: turned + 50, ...now, lap: 1 },
-  ];
-}
-
-/** Under Reduce Motion and from the keyboard nothing moves (D461). */
-const still = () => document.documentElement.hasAttribute("data-keys") || matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** Nothing lies over it and it is in the window. */
-const seenOn = (el: Element | null) => {
-  const r = el?.getBoundingClientRect();
-  return !!r && !!el!.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
-};
-
-/** The level the ring round a skill's icon shows. When he has cut gems since he last saw it, it holds where it stood then
- *  until `el` is in sight, and moves from there; the ring's own transition draws each step. */
-export function useLevelShown(id: string, k: Pick<Strength, "solid" | "level" | "next_level_at"> | undefined, el: { current: Element | null }): (LevelShown & { moving: boolean }) | null {
-  const level = k?.level, share = k && levelProgress(k).share;
-  const [shown, setShown] = useState<(LevelShown & { moving: boolean }) | null>(null);
-  useLayoutEffect(() => {
-    if (level === undefined || share === undefined) return setShown(null);
-    const now = { level, share };
-    // Never seen here (a new device): it is simply where it is.
-    const [l, s] = (load(seenKey(id)) ?? `${level} ${share}`).split(" ").map(Number) as [number, number];
-    const done = () => (setShown({ ...now, lap: 0, moving: false }), save(seenKey(id), `${level} ${share}`));
-    if (still() || level < l || (level === l && share <= s)) return done(); // a gem came loose: no show of it
-    setShown({ level: l, share: s, lap: 0, moving: true });
-    const waits: number[] = [];
-    // The page lives on under Review: the ring holds until he can see it, and counts as seen once it has moved.
-    const start = () => {
-      if (!seenOn(el.current)) return void waits.push(window.setTimeout(start, 250));
-      const steps = levelSteps({ level: l, share: s }, now);
-      for (const { at, ...step } of steps) waits.push(window.setTimeout(() => setShown({ ...step, moving: true }), at));
-      waits.push(window.setTimeout(() => (setShown((v) => v && { ...v, moving: false }), save(seenKey(id), `${level} ${share}`)), steps.at(-1)!.at + FILL_MS));
-    };
-    // Once where it stood has been drawn: moved in the same frame, the ring would set off from empty.
-    const frame = requestAnimationFrame(() => waits.push(window.setTimeout(start)));
-    return () => (cancelAnimationFrame(frame), waits.forEach(clearTimeout));
-  }, [id, level, share, el]);
-  return shown;
-}
-
-/** The hover line for a skill's gems: what a cut gem is, the level, and the near goal. */
-/** The gem breakdown's word after each count (D276): what the stone is, short enough to sit
- *  beside its number and never a noun, so "1 missed" and "214 missed" both read right. */
-export const GEM_WORD = { polished: "polished", mended: "won back", cut: "cut", ready: "nearly cut", dull: "missed", rough: "rough", empty: "new" } as const;
-
-export function gemHint(k: Pick<Strength, "solid" | "ready" | "ready_today" | "win_back">, levelLine: string): string {
-  const parts = [`${k.solid} cut ${k.solid === 1 ? "gem" : "gems"}: things you'd still recall three weeks from now`, levelLine];
-  if (k.ready) parts.push(`${k.ready} nearly cut: cut if you recall ${k.ready === 1 ? "it" : "them"} at the next review${k.ready_today ? ` (${k.ready_today} due today)` : ""}`);
-  if (k.win_back) parts.push(`${k.win_back} came loose: missed since, review to win ${k.win_back === 1 ? "it" : "them"} back`);
-  return parts.join(" · ");
-}
-
-/** The count a skill shows beside its gem (D90): its cut gems, or, before the first is cut, the ones nearly cut, so a
- *  skill's first weeks show what he has built and not a 0 (F2317, D457). */
-export function gemCount(k: Pick<Strength, "solid" | "ready">): { kind: "cut" | "ready"; n: number } {
-  return k.solid === 0 && k.ready > 0 ? { kind: "ready", n: k.ready } : { kind: "cut", n: k.solid };
-}
-
-/** The skill page's level line: "Level 2 · 6 gems to level 3", or before a gem is cut "5 nearly cut · 5 gems to level 1". */
-export function levelWords(k: Pick<Strength, "solid" | "ready" | "level" | "next_level_at">): string {
-  const line = levelProgress(k).line.replace(/^(\d+)/, (n) => `${n} ${n === "1" ? "gem" : "gems"}`);
-  const c = gemCount(k);
-  return `${c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `Level ${k.level}`} · ${line}`;
-}
-
-/** The gem being cut toward the next level: a ring fills as solid memories grow, and a fainter stretch
- *  after it shows what today's nearly cut cards would add. When they would finish the level, the gem swells
- *  and settles.
- *  `badge` puts the level on the ring (the skill page); Home leaves it to the hover. */
-/** How far the level is, for a ring: the share lit, and the fainter stretch today's nearly cut gems would add. */
-export function levelRing(k: Pick<Strength, "solid" | "ready_today" | "level" | "next_level_at">): { share: number; ghost: number; finishes: boolean } {
-  const share = levelProgress(k).share;
-  const span = Math.max(1, k.next_level_at - 5 * k.level ** 2);
-  return { share, ghost: Math.min(1 - share, k.ready_today / span), finishes: k.ready_today > 0 && share + k.ready_today / span >= 1 };
-}
-
-/** `ring={false}` leaves the ring out where the skill's icon already wears them (the skill page, D370). */
-export function GemRing({ k, size = 52, badge, ring = true }: { k: Pick<Strength, "solid" | "ready_today" | "level" | "next_level_at">; size?: number; badge?: boolean; ring?: boolean }) {
-  const { share, ghost, finishes } = levelRing(k);
-  return (
-    <span className="gem-ring" data-bare={ring ? undefined : ""} style={{ width: size, height: size }}>
-      {ring && <ProgressRing size={size} share={share} ghost={ghost} />}
-      <Gem kind="cut" size={Math.round(size * 0.56)} breathe={finishes} />
-      {badge && <span className="gem-ring-lv">Lv {k.level}</span>}
-    </span>
-  );
-}
-
-/** What today's review can do: nearly cut gems due today (one meaning on every screen; the total is in
- *  the hover and popover) and, off Home (`due`), missed ones to win back. */
-export function NearGoal({ k, size = 18, due }: { k: Pick<Strength, "ready" | "ready_today" | "win_back">; size?: number; due?: boolean }) {
-  const glow = k.ready_today;
-  const cracked = due ? 0 : k.win_back;
-  if (!glow && !cracked) return null;
-  return (
-    <span className="near-goal">
-      {glow > 0 && (
-        <span className="near-glow">
-          <Gem kind="ready" size={size} breathe />
-          {glow}
-        </span>
-      )}
-      {cracked > 0 && (
-        <span>
-          <Gem kind="dull" size={size} />
-          {cracked}
-        </span>
-      )}
-    </span>
-  );
+  return <span className="gem-cutting" style={{ transform: `scale(${(1 - 0.045 * Math.sin(p * Math.PI)).toFixed(3)})` }}><Gem size={size} cut={easeOut(p)} light={light > 0 ? light : undefined} /></span>;
 }

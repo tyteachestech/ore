@@ -20,13 +20,7 @@ const Cell = ({ label, children }: { label: string; children: ReactNode }) => (
 
 const Gems = () => (
   <div className="ds-row" data-color="blue">
-    <Cell label="Rough"><Gem kind="rough" size={36} /></Cell>
-    <Cell label="One answer from cut"><Gem kind="ready" size={36} /></Cell>
-    <Cell label="Cut"><Gem kind="cut" size={36} /></Cell>
-    <Cell label="Won back"><Gem kind="cut" size={36} seam /></Cell>
-    <Cell label="Polished"><Gem kind="cut" size={36} polished /></Cell>
-    <Cell label="To win back"><Gem kind="dull" size={36} /></Cell>
-    <Cell label="Empty"><Gem kind="empty" size={36} /></Cell>
+    <Cell label="Used for real"><Gem size={36} /></Cell>
   </div>
 );
 

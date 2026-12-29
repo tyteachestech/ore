@@ -657,7 +657,7 @@ describe("two sessions open at once (D76)", () => {
 });
 
 describe("the due queue never serves more than two likely misses in a row (D360)", () => {
-  test("a backlog of faded exercises with a few fresher ones: a likely recall comes after every two misses, with and without --start, and after misses just made", async () => {
+  test("a backlog of faded exercises with a few fresher ones: normal pacing continues after misses; a fortnight return opens with familiar exercises", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Retrieval practice strengthens memory more than restudy." });
     const mk = (n: number) => writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [`t${n}`], content_type: "fact", question: `Q${n}?`, answer: "A", rubric: [] });
@@ -675,8 +675,10 @@ describe("the due queue never serves more than two likely misses in a row (D360)
     const plain = dueQueue(lib, now);
     expect(plain.map((e) => e.id).sort()).toEqual([...faded, ...fresh].map((c) => c.meta.id).sort());
     expect(miss(plain)).toBe("mmwmmwmw");
-    // --start opens on the likeliest recall (D176), which counts toward the pacing.
-    expect(miss(dueQueue(lib, now, { start: true }))).toBe("wmmwmmwm");
+    // After a fortnight away, the first eight are in recall order (D482).
+    const opening = dueQueue(lib, now, { start: true });
+    expect(miss(opening)).toBe("wwwmmmmm");
+    expect(opening.map((e) => e.retrievability)).toEqual(opening.map((e) => e.retrievability).sort((a, b) => b - a));
     // Two misses just made: the next fetch (the quick quiz, an `/ore` batch) opens on a likely recall.
     const [m0, m1] = plain;
     await recordReview(lib, m0!.id, { rating: 1, confidence: 2, now });

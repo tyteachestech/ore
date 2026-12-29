@@ -58,7 +58,7 @@ async function mount(e: never, roll = 0, quick = false, onDone: () => void = () 
   open.add(done);
   return { q, body, done };
 }
-test("the end looks ahead: the minutes run up to today's, each exercise lands on the day it comes back, then the gems are cut and the mole speaks", async () => {
+test("the end looks ahead: the minutes run up to today's, each exercise lands on the day it comes back, then the mole speaks", async () => {
   jest.useFakeTimers();
   const e = end(["ai", "ai"], today(false, 120_000)) as unknown as { session: Record<string, unknown> };
   Object.assign(e.session, { kept: 2, missed_count: 1, ahead: [{ due: days(1), skill: "ai" }, { due: days(9), skill: "ai" }, { due: days(30), skill: "gone" }] });
@@ -66,12 +66,14 @@ test("the end looks ahead: the minutes run up to today's, each exercise lands on
   expect(s.q(".end-day[data-closed]")).toBe(1);
   expect(text(s.body, ".end-day h2 > [aria-hidden]")).toBe("2 of 10 min");
   expect(text(s.body, ".end-day h2 .sr-only")).toBe("10 of 10 min");
-  expect(text(s.body, ".end-recall")).toBe("You recalled 2 of 3. This is when each one comes back.");
-  expect([s.q(".ahead[data-go]"), s.q(".ahead .day-dot"), s.q(".gem-cutting[data-cutting]"), s.q(".end-mole[data-waits]")]).toEqual([0, 3, 2, 1]);
+  expect(text(s.body, ".end-recall")).toBe("Remembered 2 of 3. This is when each one comes back.");
+  expect([s.q(".ahead[data-go]"), s.q(".ahead .day-dot"), s.q(".gem-cutting[data-cutting]"), s.q(".end-mole[data-waits]")]).toEqual([0, 3, 0, 1]);
   await act(async () => void jest.advanceTimersByTime(400));
   expect([s.q(".ahead[data-go]"), s.q(".end-mole[data-waits]")]).toEqual([1, 1]);
+  await act(async () => void jest.advanceTimersByTime(500));
+  expect(s.q(".end-mole[data-waits]")).toBe(0);
   for (let i = 0; i < 200 && s.q(".end-mole[data-waits], .gem-cutting[data-cutting]"); i++) await act(async () => void jest.advanceTimersByTime(20));
-  expect([s.q(".end-mole[data-waits]"), s.q(".gem-cutting[data-cutting]"), s.q(".end-won .gem")]).toEqual([0, 0, 2]);
+  expect([s.q(".end-mole[data-waits]"), s.q(".gem-cutting[data-cutting]"), s.q(".end-won .gem")]).toEqual([0, 0, 0]);
 });
 
 test("under Reduce Motion the whole ending stands at once, Done holding the keys", async () => {
@@ -141,13 +143,13 @@ test("what he recalled is said as it was: all of it, one, none, and a day caught
     await s.done();
     return t;
   };
-  expect(await said({ kept: 5 })).toBe("You recalled all 5. This is when each one comes back.");
-  expect(await said({ kept: 1, ahead: [{ due: days(1), skill: "ai" }] })).toBe("You recalled it. This is when it comes back.");
+  expect(await said({ kept: 5 })).toBe("Remembered 5 of 5. This is when each one comes back.");
+  expect(await said({ kept: 1, ahead: [{ due: days(1), skill: "ai" }] })).toBe("Remembered 1 of 1. This is when it comes back.");
   // Nothing recalled is never counted out loud (D62); the days ahead still say when.
   expect(await said({ kept: 0, missed_count: 2 })).toBe("This is when each one comes back.");
-  expect(await said({ kept: 5 }, { ...today(true, 240_000), caught_up: true })).toBe("You recalled all 5. You’re all caught up, so today counts. This is when each one comes back.");
+  expect(await said({ kept: 5 }, { ...today(true, 240_000), caught_up: true })).toBe("Remembered 5 of 5. You’re all caught up, so today counts. This is when each one comes back.");
   // An app that ran before the CLI knew the days ahead shows none.
-  expect(await said({ kept: 5, ahead: undefined })).toBe("You recalled all 5. ");
+  expect(await said({ kept: 5, ahead: undefined })).toBe("Remembered 5 of 5.");
 });
 
 test("a minute not yet passed is under one, a day with no goal counts minutes alone, and past midnight they are the new day's", async () => {
@@ -160,20 +162,6 @@ test("a minute not yet passed is under one, a day with no goal counts minutes al
   expect(await title(today(false, 20_000))).toEqual(["<1 of 10 min", 1]);
   expect(await title({ ...today(false, 180_000), goal_ms: 0 })).toEqual(["3 min", 0]);
   expect(await title(today(false, 180_000), { turned: true })).toEqual(["3 of 10 min today", 1]);
-});
-
-test("what became solid: a row for each skill, a new level first; a won-back gem keeps its seam and a polished one counts as polished (D197)", async () => {
-  const { wonBy } = await import("../src/EndScreen");
-  const day = (n: number) => ({ ...today(true, 600_000), skills: [{ skill: "ai", level: 1 }, { skill: "writing", level: n }] });
-  const session = { id: "s", reviews: 4, kept: 4, rescued: 0, cut: ["ai", "ai", "writing"], grades: ["cut", "mended", "cut"], polished: ["ai"] };
-  const rows = wonBy({ session, today: day(2), before: day(1) } as never);
-  expect(rows.map((r) => [r.skill, r.level, r.gems.length])).toEqual([["writing", 2, 1], ["ai", undefined, 3]]);
-  expect(rows[1]!.gems).toEqual([{ seam: false, polished: false }, { seam: true, polished: false }, { seam: false, polished: true, old: true }]);
-  reduce = true;
-  const s = await mount({ session, today: day(2), before: day(1) } as never);
-  expect([...s.body.querySelectorAll(".end-won li")].map((li) => li.querySelector(".end-won-name")!.textContent)).toEqual(["Writing", "AI"]);
-  expect(text(s.body, ".end-won-level")).toBe("Level 2");
-  expect(s.body.querySelectorAll(".end-won-gems")[1]!.getAttribute("aria-label")).toBe("2 cut, 1 polished");
 });
 
 test("the quick quiz has no mole: it says a rare thing in plain words, and nothing on an ordinary day", async () => {
@@ -219,7 +207,6 @@ test("what the mole says at a session's end (D243): one line, the rarest true th
   expect(PUNS.missed.every((t) => t.includes("Every miss comes back sooner"))).toBe(true);
   // The rare things lead, rarest first; a long gap and memories pulled back take turns by the roll.
   const then_now = { card: "c", question: "q", then_ts: new Date(Date.now() - 29 * 864e5).toISOString(), then: "a", now: "b" };
-  expect(line({ session: session({ longest_days: 9, then_now }), ups: [{ skill: "ai", name: "AI" }] })).toBe("AI went up a level.");
   expect(line({ session: session({ longest_days: 9, then_now }) })).toBe("4 weeks later, you remembered it.");
   expect(line({ session: session({ longest_days: 9, rescued: 2 }) })).toBe("9 days gone and you still had it.");
   expect(line({ roll: 0.5, session: session({ longest_days: 9, rescued: 2 }) })).toBe("2 pulled back just before you’d have lost them.");
@@ -234,12 +221,12 @@ test("what the mole says at a session's end (D243): one line, the rarest true th
   expect(line({ plain: true })).toBeUndefined();
   // His pose is for the line he says, sized to how rare it is (D258): the hop is a new level's alone.
   const pose = (o: object, still?: boolean) => { const all = { ...base, session: session({}), ...o }; return endMood(endSays(all), { ...all, still }); };
-  expect(pose({ ups: [{ name: "AI" }] })).toBe("cheer");
+  expect(pose({ ups: [{ name: "AI" }] })).toBe("nod");
   expect(pose({ session: session({ then_now }) })).toBe("curious");
   expect(pose({ session: session({ rescued: 2 }) })).toBe("proud");
   expect(pose({ session: session({ longest_days: 41 }) })).toBe("surprised");
   expect(pose({ session: session({ kept: 0 }) })).toBe("nod");
-  expect(pose({ session: session({ cut: ["ai"] }) })).toBe("happy");
+  expect(pose({ session: session({ cut: ["ai"] }) })).toBe("nod");
   expect(pose({ closed: true })).toBe("happy");
   expect(pose({})).toBe("nod");
   // Reduce Motion holds one pose for as long as the screen is up: a resting one, never a start or a frown.
@@ -317,43 +304,19 @@ test("what he missed today: a quiet count beside Done opens each missed question
   await s.done();
 });
 
-test("a level-up still shows the recall interval with both answers closed (F1317)", async () => {
-  reduce = true;
-  const level = (n: number) => ({ ...today(true, 600_000), skills: [{ skill: "ai", level: n }] }) as never;
-  const e = end(["ai"], level(1), level(2)) as unknown as { session: Record<string, unknown> };
-  Object.assign(e.session, { then_now: { card: "c", question: "Why retrieval?", then_ts: new Date(Date.now() - 29 * 864e5).toISOString(), then: "No idea", now: "It strengthens recall" } });
-  const s = await mount(e as never);
-  expect(s.body.querySelector(".end-says .says-line")?.textContent).toBe("AI went up a level.");
-  expect(s.body.querySelector(".then-now")?.textContent).toContain("4 weeks later, you remembered it.");
-  expect(s.q(".then-now dd")).toBe(0);
-  await s.done();
-});
-
-test("a level synced during practice is not said in place of the skill practised here", async () => {
-  reduce = true;
-  const level = (n: number) => ({ ...today(true, 600_000), skills: ["elsewhere", "ai"].map((skill) => ({ skill, level: n })) }) as never;
-  const s = await mount(end(["ai"], level(1), level(2)));
-  expect(s.body.querySelector(".end-says .says-line")?.textContent).toBe("AI went up a level.");
-  await s.done();
-});
-
-test("a level reached in an exercise's second skill is this session's too (F1273)", async () => {
-  const { levelUps } = await import("../src/end-says");
-  const skill = (skill: string, level: number) => ({ skill, name: skill, level });
-  const before = { skills: [skill("writing", 2), skill("teaching", 2), skill("cooking", 2)] } as never;
-  const now = { skills: [skill("writing", 2), skill("teaching", 3), skill("cooking", 3)] } as never;
-  // The exercise is filed under Writing first and Teaching second; Cooking's level came in from another device.
-  const session = { id: "s", reviews: 1, kept: 1, rescued: 0, cut: ["writing"], kept_skills: [{ skill: "writing", n: 1 }], other_skills: ["teaching"] } as never;
-  expect(levelUps(session, now, before).map((k) => k.skill)).toEqual(["teaching"]);
-  expect(levelUps(session, now, null)).toEqual([]);
-});
-
-test("a gem a remix polished was solid already, so only the new one is cut; skills past the third are named, not dropped", async () => {
-  jest.useFakeTimers();
-  const e = end(["ai", "writing", "a", "b"]) as unknown as { session: Record<string, unknown> };
-  e.session.polished = ["ai"];
-  const s = await mount(e as never);
-  // Four cut, one of them on a row not shown; the polished one stands finished from the start.
-  expect([s.q(".end-won-gems .gem"), s.q(".gem-cutting[data-cutting]")]).toEqual([4, 3]);
-  expect(text(s.body, ".end-won-more")).toBe("Also No skill");
+test("the skill shows optional use only once earned", async () => {
+  const { ShownCounts } = await import("../src/Shown");
+  const body = document.createElement("div");
+  document.body.append(body);
+  const root = createRoot(body);
+  const value = { explained: 3, applied: 1, used: 0, habit: 0, history: [] };
+  try {
+    await act(async () => root.render(<TooltipProvider><ShownCounts value={value} /></TooltipProvider>));
+    expect(body.textContent).toBe("Explained 3Applied 1");
+    await act(async () => root.render(<TooltipProvider><ShownCounts value={{ ...value, used: 1, habit: 1 }} /></TooltipProvider>));
+    expect(body.textContent).toBe("Explained 3Applied 1Used 1Part of how I work 1");
+  } finally {
+    await act(async () => root.unmount());
+    body.remove();
+  }
 });

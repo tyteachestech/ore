@@ -234,12 +234,20 @@ journey("skill note Recall (D441): note and list hidden while he writes a part, 
     await until("the Reader is at that passage", () =>
       page.locator(".doc p", { hasText: "hypercorrection effect" }).first().evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }),
     );
-    // Back from the Reader (its jump first, then the page) is back where he was, the passage still there.
-    await until("back is back on the passage", async () => {
-      if (await page.locator(".doc-head").count()) await page.keyboard.press("Meta+BracketLeft");
-      return (await missed.locator(".part-passage").count()) > 0;
+    // Back from the Reader (its jump first, then the page) is back where he was, the passage still there. Esc in the
+    // very moment it is back is heard too: it was lost until the page had been drawn.
+    await page.evaluate(() => {
+      const seen = new MutationObserver(() => {
+        if (!document.querySelector(".part-missed .part-passage")) return;
+        seen.disconnect();
+        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      });
+      seen.observe(document.body, { childList: true, subtree: true });
     });
-    await page.keyboard.press("Escape");
+    await until("back is back on the passage, and Esc on the note", async () => {
+      if (await page.locator(".doc-head").count()) await page.keyboard.press("Meta+BracketLeft");
+      return page.locator(".skill-note").isVisible();
+    });
     await page.locator(".skill-note").waitFor();
 
     await marks.first().click();
@@ -378,7 +386,7 @@ journey("skill page at its worst: an empty skill says what each part is for; wor
   await open();
   const cells = page.locator(".desk-strip .desk-cell");
   await until("an empty skill's three ways to start", async () => (await cells.allInnerTexts()).map((t) => t.trim()).join("|") === "Add something to read|Plan something to try|Ask a question");
-  if (await page.locator(".skill-strength-line").count()) throw new Error("a strength line on a skill with no exercises");
+  if (await page.locator(".skill-shown .shown-line").count()) throw new Error("a history line before two proofs");
   await page.getByRole("button", { name: "Write what you know" }).waitFor();
 
   const made = (await ore("add", file, "--no-enrich", `--skill=${empty.id}`)) as { id: string };

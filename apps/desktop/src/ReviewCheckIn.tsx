@@ -1,8 +1,12 @@
+import { TryMark } from "./skill/Marks";
+import { clearTryMoment } from "./TryMoment";
+import { canBecomeHabit, habitAsked, markHabit } from "./try-progress";
+import type { ReviewSettings } from "../../../packages/cli/src/answers";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "./icons";
 import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
-import { askMole, Did, planOf, Stone, TryLine, writeUse, usesOf } from "./Forge";
+import { amendUse, askMole, Did, planOf, TryLine, writeUse } from "./Forge";
 import { ore, type Try } from "./ore";
 import { askable, checkedIn, checkIn, markAsked, plansFor } from "./try-asked";
 import { Trap } from "./Trap";
@@ -37,7 +41,8 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
     // An immediately discarded mount (Strict Mode) starts no library read.
     queueMicrotask(async () => {
       if (!live) return;
-      const plans = await plansFor(pick);
+      const enabled = await ore<{ review: ReviewSettings }>("settings").then(d => d.review.ask_plans !== false, () => false);
+      const plans = enabled ? await plansFor(pick) : [];
       if (!live) return;
       const today = dayOf(Date.now());
       setPlan(plans.filter(x => dayOf(x.ts) < today && askable(x)).sort((a, b) => a.ts.localeCompare(b.ts))[0] ?? null);
@@ -52,17 +57,21 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
     checkIn();
   }, [plan]);
 
+  /** He said yes: leaving the questions after it is no "Not yet". */
+  const used = useRef(false);
   if (plan === null) return children;
-  const pass = () => setPlan(null);
+  // The first exercise starts on a clear screen. A plan just made his keeps its moment: that press is what starts it.
+  const pass = () => { if (plan) clearTryMoment(plan.id, "first"); setPlan(null); };
+  const notYet = () => { if (plan && !used.current) markHabit(plan.id, { notYet: new Date().toISOString() }); pass(); };
   return (
     <Trap off={under}>
-      <div className="review" ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={waiting ? "Review" : "Did you try it?"} data-gives-back=""
+      <div className="review" ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={waiting ? "Review" : "Did it come up?"} data-gives-back=""
         onKeyDown={e => {
           if (under || e.key !== "Escape" || escTaken(e.nativeEvent)) return;
           e.preventDefault();
           e.stopPropagation();
           if (waiting) onClose();
-          else pass();
+          else notYet();
         }}>
         <div className="review-head" data-tauri-drag-region>
           <span className="review-head-gap" />
@@ -79,7 +88,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
               {later && <button className="settings-btn" onClick={pass}>Skip check-in</button>}
             </div>
           ) : (
-            <Question t={plan} notify={notify} pass={pass} />
+            <Question t={plan} notify={notify} pass={pass} notYet={notYet} onUsed={(yes) => void (used.current = yes)} />
           )}
         </div>
       </div>
@@ -87,28 +96,74 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
   );
 }
 
-function Question({ t: asked, notify, pass }: { t: Try; notify: Notify; pass: () => void }) {
+function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: Notify; pass: () => void; notYet: () => void; onUsed: (yes: boolean) => void }) {
   const [t, setT] = useState(asked);
-  const save = async (text: string, mine: boolean, next?: string) => {
-    const use = writeUse(t, text, mine, next);
-    if (!(await change(notify, { message: use.msg, kind: "quiet", write: (on) => (on ? use.run() : use.undo()) }))) {
-      // Its plan may have been changed elsewhere: he sees the one that stands, and Save can go through.
-      void ore<Try[]>("tries").then((ts) => setT((was) => ts.find((x) => x.id === was.id) ?? was), () => {});
-      return false;
-    }
-    if (text) askMole(t.id);
-    return true;
+  /** As it stands in the library: the use just saved, and a plan changed elsewhere meanwhile. */
+  const reads = useRef(0);
+  const again = () => {
+    const read = ++reads.current; // an older answer never replaces a newer one
+    return ore<Try[]>("tries").then((ts) => { if (read === reads.current) setT((was) => ts.find((x) => x.id === was.id) ?? was); }, () => {});
+  };
+  const [habit] = useState(() => canBecomeHabit(t, habitAsked(t.id)));
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  useEffect(() => { if (habit) markHabit(t.id, { offered: true }); }, [habit, t.id]);
+  /** He used it and it is saved: what happened and what next are his to add, or to leave (D477). */
+  const [used, setUsed] = useState(false);
+  /** Whether that use stands: ⌘Z can take it back while the try is still being read again. */
+  const stands = useRef(false);
+  const write = (use: ReturnType<typeof writeUse>, stands?: (on: boolean) => void) => change(notify, { message: use.msg, kind: "quiet",
+    write: async on => { await (on ? use.run() : use.undo()); stands?.(on); } });
+  const save = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    onUsed(true); // from the press: leaving while it saves is no "Not yet"
+    // ⌘Z takes the use back: the questions about it go too, and he is asked again.
+    const ok = await (habit ? write(amendUse(t, "", true)) : write(writeUse(t, "", false), on => {
+      stands.current = on;
+      onUsed(on);
+      if (!on) setUsed(false);
+      const read = again();
+      if (!saving.current) void read.then(() => setUsed(stands.current));
+    }));
+    if (!ok || !habit) await again();
+    saving.current = false;
+    setBusy(false);
+    if (!ok) onUsed(false);
+    else if (habit) pass();
+    else setUsed(stands.current);
+  };
+  // His words go on the use just saved.
+  const addWords = async (text: string, mine: boolean, next?: string) => {
+    if (!text && !mine && !next) return true;
+    const ok = await write(amendUse(t, text, mine, next));
+    if (!ok) await again();
+    else if (text) askMole(t.id);
+    return ok;
+  };
+  const disable = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    const ok = await change(notify, { message: "Changed “Ask if a plan came up”", kind: "quiet",
+      write: on => ore("goal", `--ask-plans=${!on}`) });
+    saving.current = false;
+    setBusy(false);
+    if (ok) pass();
   };
   return (
     <div className="checkin" data-try={t.id}>
-      <p className="checkin-ask">Did you try it?</p>
-      <h1 className="checkin-plan">
-        <Stone uses={usesOf(t)} size={18} />
-        <span><TryLine t={t} /></span>
-      </h1>
+      <p className="checkin-ask">{used ? "How did it go?" : habit ? "Is this just how you work now?" : "Did it come up?"}</p>
+      <h1 className="checkin-plan"><TryMark t={t} size={18} /><span><TryLine t={t} /></span></h1>
       {t.when && <p className="checkin-when">{t.when}</p>}
       {!t.point && planOf(t) && <p className="checkin-when">“<Formulas text={passageText(t.exact, true)} />”</p>}
-      <Did t={t} skip="Not yet" onward="Start review" onSave={save} onClose={pass} />
+      {busy && <Working label="Saving…" />}
+      {used ? <Did t={t} skip="Start review" onward="Start review" onSave={addWords} onClose={pass} /> : <div className="try-did-actions">
+        <button className="settings-btn" disabled={busy} onClick={() => void save()}>{habit ? "Yes" : "Yes, I used it"}</button>
+        <Hint text={<>{habit ? "Still practising" : "Not yet"} <kbd>Esc</kbd></>}><button className="settings-btn" onClick={habit ? pass : notYet}>{habit ? "Still practising" : "Not yet"}</button></Hint>
+        <button className="settings-btn" disabled={busy} onClick={() => void disable()}>Don’t ask me these</button>
+      </div>}
     </div>
   );
 }

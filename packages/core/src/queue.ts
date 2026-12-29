@@ -197,3 +197,7 @@ export function pace(ordered: QueueEntry[], already = 0): QueueEntry[] {
   }
   return taken.size ? out : ordered;
 }
+
+/** The eight he most likely recalls: a short opening after a break. Order only; no schedule or priority changes. */
+export const returnFirst = (ordered: QueueEntry[]): QueueEntry[] =>
+  ordered.toSorted((a, b) => b.retrievability - a.retrievability).slice(0, 8);

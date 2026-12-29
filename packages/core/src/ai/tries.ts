@@ -17,6 +17,8 @@ export async function tryLine(lib: Library, ref: string): Promise<{ id: string; 
   // The use he wrote last: a round still open on the try itself (it is his), else the last round he closed.
   const open = markStatus(a, "apply") === "done" && !!a.reflection;
   const last = a.uses?.at(-1);
+  // His now: the plan its last use was made under, where he has changed the plan since.
+  const under = open ? a.used_under : last;
   const went = open ? a.reflection : last?.reflection;
   if (!went) throw new Error("nothing to say yet: write how it went first");
   const skills = loadSkills(lib).skills.filter((s) => item.meta.skills.includes(s.id));
@@ -27,8 +29,8 @@ export async function tryLine(lib: Library, ref: string): Promise<{ id: string; 
     input: {
       skill: skills[0] ? { name: skills[0].name, goal: skills[0].goal ?? null } : null,
       passage: a.point ? null : a.exact,
-      plan: triedText(open ? a : { ...withMarkText(a, "apply", last?.plan ?? ""), when: last?.when }) || null,
-      when: (open ? a.when : last?.when) ?? null,
+      plan: triedText(under || !open ? { ...withMarkText(a, "apply", under?.plan ?? ""), when: under?.when } : a) || null,
+      when: (under || !open ? under?.when : a.when) ?? null,
       obstacle: a.obstacle ?? null,
       rounds: (open ? (a.uses ?? []) : (a.uses ?? []).slice(0, -1)).map((u) => ({ plan: u.plan ?? null, when: u.when ?? null, went: u.reflection ?? null })),
       went,

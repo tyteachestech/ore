@@ -2,7 +2,7 @@ import { type Page } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openLibrary, writeNewCard } from "../../../../packages/core/src/index";
-import { answered, awayAndBack, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, skillTab, startReview, TESTING, tryPage, tryRow, type TryRec, until, whatHappened } from "../harness";
+import { failNext, answered, awayAndBack, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, skillTab, startReview, TESTING, tryPage, tryRow, type TryRec, until, whatHappened } from "../harness";
 
 journey("try it: 4 marks a technique, the Forge makes it the one he is trying, each use is kept (through a failed save and a reload), and the third makes it his", async (page) => {
   await openSource(page, TESTING);
@@ -47,9 +47,10 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
   await field.focus();
   await page.keyboard.press("Enter");
+  await page.locator(".try-moment").filter({ hasText: "Your first real use of this" }).waitFor();
   const round = tryPage(page).locator(".desk-log > div").filter({ hasText: "Caught two gaps before recording" });
   await round.waitFor();
-  if (await page.getByRole("button", { name: "It’s mine" }).count()) throw new Error("It's mine was offered before the third use");
+  if (await page.getByRole("button", { name: "Part of how I work" }).count()) throw new Error("It's mine was offered before the third use");
   await Bun.sleep(500);
   await page.reload();
   await openTry();
@@ -64,12 +65,13 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   // The third use: it can be his, and then it is under Yours.
   await page.getByRole("button", { name: "I did it again" }).click();
   await whatHappened(page).fill("No notes needed");
-  await page.getByRole("button", { name: "It’s mine" }).click();
-  const tool = page.getByRole("region", { name: "Yours" }).locator(".desk-row").filter({ hasText: PLAN });
+  await page.getByRole("button", { name: "Part of how I work" }).click();
+  await page.locator(".try-moment").filter({ hasText: "Part of how you work now" }).waitFor();
+  const tool = page.getByRole("region", { name: "Part of how I work" }).locator(".desk-row").filter({ hasText: PLAN });
   await tool.waitFor();
   // Real use has its own line on the page, beside the gems and never in them.
   await skillTab(page, "Note");
-  await page.locator(".desk-used").filter({ hasText: "3 times" }).waitFor();
+  await page.locator(".skill-shown").getByText("Part of how I work 1", { exact: true }).waitFor();
   if (await now.count()) throw new Error("a try that is his is still the one in the works");
   // ⌘Z takes it back: it is the one he is trying again, with its two uses.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -352,11 +354,13 @@ journey("try it: 4 on the reading focus makes a try that shows on a skill page o
   await page.keyboard.press("Escape");
   const read = answered(page, "tries");
   await page.locator(".sidebar .side-item", { hasText: /^Habits$/ }).first().click();
-  const shown = (await (await read).json()) as unknown[];
-  if (shown.length) throw new Error("the skill page read a try before the one being made");
-  await release(page, "highlight");
+  await read;
   await skillTab(page, "Tries");
-  await until("the try shows once it is made", async () => (await page.locator(".desk-row[data-kind=try]").count()) === 1);
+  // The source's first line is its heading, "Loops". Another journey's try may stand in the list already.
+  const made = tryRow(page, "Loops");
+  if (!(await isHeld(page, "highlight")) || (await made.count())) throw new Error("the skill page did not read its tries before the one being made");
+  await release(page, "highlight");
+  await until("the try shows once it is made", async () => (await made.count()) === 1);
 });
 
 journey("dig: a finished session offers one skill's dig; he explains the goal from memory, answers the mole's question, and its key points show as stones, with nothing graded (D325)", async (page) => {
@@ -597,6 +601,34 @@ journey("try: a plan line whose save failed is still in its field after the app 
   await page.getByLabel("When").focus();
   await page.keyboard.press("Enter");
   await until("the cue is saved", async () => ((await ore("tries")) as { note?: string; when?: string }[]).some((t) => t.note === PLAN && t.when === "the meeting starts"));
+});
+
+journey("try: Save keeps a use only under the plan he sees: a line that failed holds it back, press after press", async (page) => {
+  const PLAN = "Draw the idea before reading on";
+  const { id } = (await ore("try", "--skill=learning", `--plan=${PLAN}`)) as { id: string };
+  await ore("try", id, "--pick");
+  type Row = { id: string; uses?: { when?: string }[] };
+  const uses = async () => ((await ore("tries")) as Row[]).find((t) => t.id === id)?.uses ?? [];
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Tries");
+  await tryRow(page, PLAN).click();
+  await tryPage(page).locator("h1").filter({ hasText: PLAN }).waitFor();
+  await failNext(page, "try", "The library is read-only.");
+  await page.getByLabel("What happened").fill("I saw the gap");
+  await page.locator(".plan-line textarea").first().fill("the page is closed");
+  const save = page.locator(".desk-write").getByRole("button", { name: "Save" });
+  const failed = page.locator(".toast[role=alert]").filter({ hasText: "The library is read-only." });
+  await save.click();
+  await failed.waitFor();
+  await until("Save is ready again", () => save.isEnabled());
+  await save.click();
+  await until("Save is ready again", () => save.isEnabled());
+  if ((await uses()).length) throw new Error("a use was kept under the plan from before his edit");
+  await failNext(page, "try", null);
+  await save.click();
+  await until("the use is kept under the line he wrote", async () => { const u = await uses(); return u.length === 1 && !!u[0]!.when?.includes("the page is closed"); });
+  await ore("annotate", id, "--status", "deleted");
 });
 
 journey("dig: in a skill with one key point nothing is checked, so no stone says it didn't come (real-use round 5)", async (page) => {

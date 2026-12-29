@@ -1,3 +1,4 @@
+import { markHabit } from "../try-progress";
 // What takes the note's place on a skill's page, Mac and iPhone (D440, D442): writing one part of the note from memory,
 // the recap after it, and Ten minutes. The page says where it is drawn; the steps, and where focus goes after them, are here.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
@@ -10,7 +11,7 @@ import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } fr
 import { SkillRecall, TenStrip, tenStep } from "../SkillPage";
 import { afterStep, pickPart, planTen, type Ten, type TenStep } from "../ten-minutes";
 import { passageText } from "../text";
-import { askable, markAsked, useAskable } from "../try-asked";
+import { askable, markAsked, useAskable, useAsksPlans } from "../try-asked";
 import type { Notify } from "../util";
 import type { noteParts } from "../../../../packages/core/src/note-parts";
 
@@ -96,7 +97,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   };
   const nowTry = tries.ts?.find((t) => t.active);
   /** Its try is asked about only if not asked today (Review's check-in) and not just written up (F2301). */
-  const askTry = useAskable(nowTry);
+  const asksPlans = useAsksPlans(), askTry = useAskable(nowTry) && asksPlans;
   // Asked here, so Review's check-in leaves it for today.
   useEffect(() => void (ten?.at === "try" && nowTry && markAsked(nowTry.id)), [ten?.at, nowTry?.id]);
   /** Once run on this visit, the button stays where Stop puts focus back, even when its try was just asked (F2255). */
@@ -106,7 +107,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   /** Starts Ten minutes on the part he has gone longest without recalling. */
   const startTen = async () => {
     const recalls = await ore<Recalled[]>("recall-part", skill.id, "--list").catch(() => []);
-    const plan = planTen(pickPart(parts, recalls), !!nowTry && askable(nowTry)); // read now: asked since the last draw
+    const plan = planTen(pickPart(parts, recalls), !!nowTry && asksPlans && askable(nowTry)); // read now: asked since the last draw
     if (!plan) return notify("Nothing for Ten minutes yet: your try was asked about lately, and the note has no part to recall.", "info");
     setTenRan(true);
     // A recall or recap he started it from ends: Stop comes back to the note, not to that.
@@ -172,11 +173,12 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
           <h2 id="part-recall-title"><TryLine t={nowTry} /></h2>
           {nowTry.when && <p className="quiet">{nowTry.when}</p>}
           {!nowTry.point && planOf(nowTry) && <p className="quiet">“<Formulas text={passageText(nowTry.exact, true)} />”</p>}
-          <p className="part-ask">Did you try it since last time?</p>
+          <p className="part-ask">Did it come up?</p>
           <Did
             key={nowTry.id}
             t={nowTry}
-            skip="Not yet, go on"
+            skip="Not yet"
+            onSkip={() => { markHabit(nowTry.id, { notYet: new Date().toISOString() }); tenTo("recap"); }}
             onward="Next: the recap"
             onSave={async (text, mine, next) => {
               const ok = await tries.did(nowTry, text, mine, next);
