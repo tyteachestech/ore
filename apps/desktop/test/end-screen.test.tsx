@@ -63,6 +63,7 @@ test("the end looks ahead: the minutes run up to today's, each exercise lands on
   const e = end(["ai", "ai"], today(false, 120_000)) as unknown as { session: Record<string, unknown> };
   Object.assign(e.session, { kept: 2, missed_count: 1, ahead: [{ due: days(1), skill: "ai" }, { due: days(9), skill: "ai" }, { due: days(30), skill: "gone" }] });
   const s = await mount(e as never);
+  expect(s.q(".end-day[data-closed]")).toBe(1);
   expect(text(s.body, ".end-day h2 > [aria-hidden]")).toBe("2 of 10 min");
   expect(text(s.body, ".end-day h2 .sr-only")).toBe("10 of 10 min");
   expect(text(s.body, ".end-recall")).toBe("You recalled 2 of 3. This is when each one comes back.");
@@ -78,6 +79,7 @@ test("under Reduce Motion the whole ending stands at once, Done holding the keys
   const e = end(["ai"]) as unknown as { session: Record<string, unknown> };
   e.session.ahead = [{ due: days(1), skill: "ai" }];
   const s = await mount(e as never);
+  expect(s.q(".end-day[data-closed]")).toBe(0);
   expect(text(s.body, ".end-day h2 > [aria-hidden]")).toBe("10 of 10 min");
   expect([s.q(".ahead[data-go]"), s.q(".end-mole[data-waits]"), s.q(".gem-cutting[data-cutting]")]).toEqual([1, 0, 0]);
   expect(text(s.body, ".end-says .says-line")).toBe("Goal met. You rock.");
@@ -191,6 +193,7 @@ test("the mole's room is held, unseen, until he speaks, with the exercise his li
   Object.assign(e.session, { longest_days: 53, longest_question: "Why space it?" });
   const s = await mount(e as never);
   expect([s.q(".end-mole[data-waits]"), text(s.body, ".says-about")]).toEqual([1, "Why space it?"]);
+  expect(s.q(".end-day[data-closed]")).toBe(0); // already met before this session
   const whole = text(s.body, ".end-says .says-line");
   expect(whole).toBe("53 days gone and you still had it.");
   for (let i = 0; i < 100 && s.q(".end-mole[data-waits]"); i++) await act(async () => void jest.advanceTimersByTime(20));

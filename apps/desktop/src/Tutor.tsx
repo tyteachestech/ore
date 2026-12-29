@@ -27,7 +27,7 @@ import { escTaken, Hint, onlyMoved, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
 import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type SkillColor } from "./ore";
 import { is, type KeyId } from "./keys";
-import { errorText, kept, load, type Notify } from "./util";
+import { errorText, focusQuietly, kept, load, type Notify } from "./util";
 import { readingAt, readingNear } from "./Outline";
 import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
@@ -918,7 +918,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
           </button>
         </Hint>
         <Hint text={docked ? "Float over the page" : "Dock to the side"}>
-          <button className="icon-btn" aria-label={docked ? "Float over the page" : "Dock to the side"} onClick={() => { onFit(); field.current?.focus(); }}>
+          <button className="icon-btn" aria-label={docked ? "Float over the page" : "Dock to the side"} onClick={() => { morph(onFit); field.current?.focus(); }}>
             {docked ? <Square size={14} aria-hidden="true" /> : <SidebarRight size={14} aria-hidden="true" />}
           </button>
         </Hint>
@@ -1358,7 +1358,11 @@ function Answer({ text, citations, general, onOpen, onLink, worked }: { text: st
       )}
       {general && <p className="tutor-general">{citations.some((c) => !("url" in c)) ? "Not all from your sources" : "Not from your sources"}</p>}
       {!!citations.length && (
-        <button className="tutor-sources" aria-expanded={listed} onClick={() => setListed(!listed)}>
+        <button className="tutor-sources" aria-expanded={listed} onClick={(e) => {
+          // WebKit leaves a clicked button unfocused. Keep Esc in the tutor, off the source behind it.
+          focusQuietly(e.currentTarget);
+          setListed(!listed);
+        }}>
           Sources
         </button>
       )}

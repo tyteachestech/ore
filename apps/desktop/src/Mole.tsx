@@ -117,6 +117,9 @@ export function Mole({ size = 40, mood = "idle", cue, look = false, bare = false
         clearTimeout(idle);
         s.to.look = point?.look ?? REST.look;
         s.to.up = point?.up ?? REST.up;
+        // His eyes lead, the heavier cap follows a fraction of the way.
+        s.to.lean = point ? point.look * 0.24 : REST.lean;
+        s.to.nod = point ? -point.up * 0.22 : REST.nod;
         wake();
       }, play);
     };

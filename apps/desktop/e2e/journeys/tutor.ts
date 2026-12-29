@@ -46,7 +46,11 @@ journey("tutor mole: the mouse landing on him gets a friendly move that ends, th
   await button.focus();
   await page.waitForTimeout(200);
   if ((await mood()) !== "idle") throw new Error(`focus played ${await mood()}`);
+  await page.keyboard.down("Space");
+  if (await button.evaluate(el => getComputedStyle(el).scale !== "none" || getComputedStyle(el).transform !== "none"))
+    throw new Error("a keyboard press moved the tutor button (F-new-mole-key)");
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.up("Space");
   const seen: string[] = [];
   for (let i = 0; i < 3; i++) {
     await button.hover();
@@ -251,8 +255,11 @@ journey("tutor: ⌘J opens it over the source it sees, a reply shows its sources
   await tutor.locator(".cite").first().waitFor();
   await tutor.getByRole("button", { name: "Sources" }).click();
   await tutor.locator(".library-sources li").nth(1).waitFor();
+  if (!await tutor.locator(".tutor-sources").evaluate(el => el === document.activeElement))
+    throw new Error("Sources left the keys (F-new-tutor-sources-escape) on " + await page.evaluate(() => document.activeElement?.tagName + "." + document.activeElement?.className));
   await page.keyboard.press("Escape");
   await until("Esc closes it", async () => (await tutor.count()) === 0);
+  if (!await page.locator(".doc-head").isVisible()) throw new Error("Esc closed the source too");
   await page.getByRole("button", { name: "Open the tutor" }).click();
   await tutor.locator(".ask-me").getByText("Why does this work?").waitFor();
   // It floats by default; docked, it takes the side panel's place, and the panel comes back when it closes.
@@ -569,6 +576,18 @@ journey("tutor draft: a half-written message and its @ mention survive closing a
   const field = page.getByRole("textbox", { name: "Message the tutor" });
   await field.pressSequentially("What does @agen");
   await page.getByRole("listbox", { name: "Point the tutor at" }).getByRole("option", { name: new RegExp(AGENTS) }).waitFor();
+  // Hold the slide open: an @ result above the moving field stays clickable in either direction.
+  const slow = await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
+  for (const name of ["Dock to the side", "Float over the page"]) {
+    await tutor.getByRole("button", { name }).click();
+    const visible = await page.getByRole("listbox", { name: "Point the tutor at" }).evaluate(list => {
+      const r = list.getBoundingClientRect();
+      return !!list.closest("[data-fitting]") && list.contains(document.elementFromPoint(r.left + 24, r.top + 16));
+    });
+    if (!visible) throw new Error("the moving pane cut off the mention list (F-new-moving-mention)");
+    await page.keyboard.press("Shift"); // settle without changing the draft
+  }
+  await slow.evaluate(el => el.remove());
   await page.keyboard.press("Enter");
   await field.pressSequentially("say about tools?");
   await page.keyboard.press("Escape");

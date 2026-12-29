@@ -300,7 +300,6 @@
   border: 0; background: var(--key); color: var(--text); font-family: var(--label); box-shadow: none;
 }
 @media (hover: hover) { :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle, .diagram-failed button):hover:not(:disabled) { background: var(--key-hover); } }
-:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle, .diagram-failed button):active:not(:disabled) { transform: scale(0.97); }
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle, .diagram-failed button):focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .found button, .answered-toggle, .diagram-failed button):disabled { color: var(--faint); }
 :is(.select-button, .ask-starters button, .tutor-acts button) { border: 0; background: var(--bg-active); }
@@ -454,10 +453,6 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) .main > .reader > .mynotes > .divider { left: -8px; width: 8px; }
 /* The docked tutor sits on the window itself, as the sidebar does: the card beside it is the edge between them. */
 :root:not(.phone) .tutor:not(.float) { background: none; border-left: 0; }
-
-/* Everything he presses gives a little, and lets go smoothly. */
-:is(.pill-btn, .icon-btn, .icon-button, .settings-btn, .home-short, .quiz-sure button) { transition: transform var(--t-2) var(--ease-out), background-color var(--t-2) ease, color var(--t-2) ease, opacity var(--t-2) ease; }
-:is(.pill-btn, .home-short, .quiz-sure button):active:not(:disabled) { transform: scale(0.97); }
 
 /* A wait (Working.tsx): a short arc going round. */
 .waiting { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; animation: waiting var(--t-spin) linear infinite; }

@@ -219,3 +219,31 @@ test("a deliberate tickle of the moustache earns a chuckle, separate from the ha
     body.remove();
   }
 });
+
+test("Whiskers greets a resting pointer, never a passing pointer or a click", async () => {
+  const body = document.createElement("div"); document.body.append(body);
+  const root = createRoot(body);
+  reduced.matches = false;
+  jest.useFakeTimers();
+  try {
+    await act(async () => root.render(<button><Mole playful /></button>));
+    const btn = w.document.querySelector("button")!;
+    const point = (type: string) => btn.dispatchEvent(new w.PointerEvent(type, { pointerType: "mouse", bubbles: true }));
+    const mood = () => btn.querySelector("svg")!.getAttribute("data-mood");
+    for (const cancel of ["pointerleave", "pointerdown", "scroll"]) {
+      point("pointerenter");
+      jest.advanceTimersByTime(80);
+      point(cancel);
+      jest.advanceTimersByTime(500);
+      expect(mood()).toBe("idle");
+    }
+    point("pointerenter");
+    jest.advanceTimersByTime(500);
+    expect(mood()).not.toBe("idle");
+  } finally {
+    await act(async () => root.unmount());
+    jest.useRealTimers();
+    reduced.matches = true;
+    body.remove();
+  }
+});
