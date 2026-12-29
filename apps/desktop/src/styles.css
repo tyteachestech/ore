@@ -119,7 +119,7 @@ kbd {
    never showing through the traffic lights, the sidebar toggle and Back. */
 .sidebar:not(.peek, [data-leaving="float"])::before {
   content: ""; position: sticky; top: calc(-1 * (var(--titlebar) + 6px)); z-index: 2; display: block;
-  height: var(--titlebar); margin: calc(-1 * (var(--titlebar) + 6px)) -8px 6px; background: var(--bg-side);
+  height: var(--titlebar); margin: calc(-1 * (var(--titlebar) + 6px)) -7px 6px -8px; /* a pixel short: it covered the panel's edge */ background: var(--bg-side);
 }
 /* Its right edge drags to resize, as the source note's divider does (D44): a 7px strip whose 1px line, on the
    sidebar's border, lights on hover and while dragging. It starts under the title bar (the window drags there)
@@ -297,6 +297,8 @@ img.thumb { filter: brightness(0.86); }
 /* A list with no picture in it at all gives the icon only its own width, so the title sits beside it; one picture and every row keeps the picture's place (D77.3). */
 :root:not(.phone) .list:not(:has(img.thumb)) .row:not(.lesson):not(.post) .thumb.none { width: 28px; }
 .row:has(.row-main):not(.lesson):not(.post) { min-height: 70px; gap: 12px; }
+:root:not(.phone) .list:not(:has(img.thumb)) .row:has(.row-main):not(.lesson):not(.post) { min-height: 56px; }
+:root:not(.phone) .list:not(:has(img.thumb)) .row:not(.lesson):not(.post) .thumb.none { height: 28px; }
 .list .row:not(.post) .row-main { gap: 2px; }
 /* Source names sit one step above the section heading, including while renaming. */
 :root:not(.phone) :is(.list .row:not(.post), .home-read) :is(.title, .row-rename) { font-size: 14px; font-weight: 500; }
@@ -2319,9 +2321,9 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
 .home-goal-text > .home-progress { margin-right: auto; }
 /* His week stands between today and Start review, so the row reads: today, the week, go. */
 :root:not(.phone) .home-goal-text > .home-week { order: 1; }
-:root:not(.phone) .home-goal-text > :not(.home-progress, .home-week) { order: 2; }
+:root:not(.phone) .home-goal-text > :not(.home-progress, .home-week) { order: 3; }
+:root:not(.phone) .home-goal-text > .home-short { order: 2; margin-right: -14px; }
 /* Back after days away, the ring takes a line of its own, so the two ways in stand side by side under it (D365). */
-:root:not(.phone) .home-goal-text:has(> .home-short)::before { content: ""; order: 2; flex-basis: 100%; margin-top: -22px; }
 /* Today's minutes beside their ring, one line in the page's biggest words. */
 .home-progress { display: flex; align-items: center; gap: 16px; font: 600 24px/1.2 var(--font); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .home-progress .ring { flex: none; }
@@ -2424,7 +2426,6 @@ button.home-plan:hover { color: var(--text); }
 :root:not(.phone) .home-read .title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 /* A format icon keeps the picture's place, so every title starts in one column (D341, D447). */
 :root:not(.phone) .home-read .thumb.none { background: none; outline: none; color: var(--muted); }
-.home-read .thumb-at:has(.none) .thumb-line { height: 2px; background: none; overflow: hidden; border-radius: 2px; }
 :root:not(.phone) .home-read .thumb { width: 96px; height: 54px; }
 .home-read img.thumb[data-fit="top"] { object-position: top; }
 .home-read img.thumb[data-fit="whole"] { position: relative; object-fit: contain; background: none; outline: 0; }
@@ -2436,6 +2437,10 @@ button.home-plan:hover { color: var(--text); }
 :root:not(.phone) .home-meta { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; height: 20px; overflow: hidden; color: var(--faint); font-size: 12px; white-space: nowrap; }
 :root:not(.phone) .home-read:is(:hover, .sel) .home-meta { color: var(--muted); }
 :root:not(.phone) .home-meta > span { display: block; flex: none; width: auto; max-width: min(100%, 40ch); line-height: 20px; overflow: hidden; text-overflow: ellipsis; text-align: left; visibility: visible; }
+/* With no picture in the whole list, the icon takes only its own width, as in a source list. */
+:root:not(.phone) .home-reading:not(:has(img.thumb)) .thumb.none { width: 28px; height: 28px; }
+/* No skill has shown anything yet: with no ring to line up with, the icons stand at the edge their headings do. */
+:root:not(.phone) .home:not(:has(.home-shown)) .home-mark { width: 18px; }
 /* The dot is placed, not typed before the words: in a name that runs right to left it went to the name's far side. */
 .home-meta > span + span { position: relative; padding-left: 15px; }
 .home-meta > span + span::before { content: "·"; position: absolute; left: 6px; }
@@ -3289,9 +3294,9 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone .home-read { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; align-items: center; height: auto; padding: 8px 0; }
 .phone .home-read .thumb { width: 112px; height: 63px; }
 /* A missing picture makes room for the title, even when the image failed after first paint. */
-.phone .home-read:has(.thumb.none) { grid-template-columns: 44px minmax(0, 1fr); padding-block: 8px; }
+.phone .home-read:has(.thumb.none) { grid-template-columns: 24px minmax(0, 1fr); padding-block: 8px; }
 .phone .home-read .thumb-at:has(.thumb.none) { align-self: center; border-radius: 2px; }
-.phone .home-read .thumb.none { width: 44px; height: 44px; border-radius: 10px; color: var(--muted); }
+.phone .home-read .thumb.none { width: 24px; height: 44px; border-radius: 0; color: var(--muted); }
 .phone .home-read .thumb.none svg { width: 22px; height: 22px; }
 /* Beside the picture, the Mac's two parts (D341): the title, and under it one quiet line of how long is left, where
    it is from and who made it. What doesn't fit the line drops whole, from the end. Its skills stay off the phone's
@@ -3350,7 +3355,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 .phone :is(.home, .empty-start, .review-pick) .pill-btn.home-go { height: 52px; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
 /* Finish comes straight after the text; the room that lets the end scroll clear of the bars goes under Finish
    (the text's own room is taken off below, after the rules that set it). */
-.phone .phone-finish { padding: 32px 16px calc(56px + var(--tools-lift) + var(--audio-bar)); }
+.phone .phone-finish { padding: 32px 0 calc(56px + var(--tools-lift) + var(--audio-bar)); }
 .phone .phone-finish button { width: 100%; height: 52px; border-radius: 999px; font: 600 17px var(--font); }
 /* A skill page's small controls keep their look and reach 44 pt with an unseen margin, as its question circles do. */
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-importance, .skill-goal, .skill-name button, .head-tab-btn) { position: relative; }
@@ -3778,6 +3783,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-page { display: block; overflow: visible; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 12px; padding: 4px 0 20px; }
 .phone .skill-hero > :is(.skill-goal-row, .skill-goal-edit, .skill-shown) { grid-column: 1 / -1; }
+.phone .skill-hero > .skill-goal-row { margin-top: 8px; }
 .phone .skill-hero .skill-name-row { min-height: 48px; }
 .phone .skill-hero .skill-shown { margin-top: 8px; }
 .phone .skill-hero .shown-line { width: 180px; }
@@ -3840,6 +3846,9 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .forge-add .field { min-height: 44px; }
 .phone :is(.checkin, .part-recall, .review-end) :is(.try-did, .end-plan) .field { min-height: 44px; padding: 9px 12px; font-size: 17px; }
 .phone .checkin { margin-top: 2vh; }
+.phone .checkin > .try-did-actions { display: grid; gap: 10px; }
+.phone .checkin > .try-did-actions > button { width: 100%; height: 52px; justify-content: center; border-radius: 999px; font: 600 17px var(--font); }
+.phone .checkin > .try-did-actions > .quiz-ghost { margin: 0; }
 .phone .checkin-wait { font-size: calc(17px * var(--type, 1)); }
 .phone .checkin-wait .settings-btn { min-height: 44px; height: auto; padding: 0 16px; font-size: inherit; }
 .phone .phone-settings .phone-time { height: 44px; padding: 0 10px; color: var(--text); }
@@ -4252,7 +4261,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .preview[data-state="checked"] > span:first-child { box-shadow: 0 0 0 2px var(--focus); border-color: transparent; }
 .preview:focus-visible { outline: none; }
 .preview:focus-visible > span:first-child { box-shadow: 0 0 0 2px var(--focus), 0 0 0 4px var(--bg); }
-.preview-page { gap: 4px; align-content: center; padding: 0 12px; }
+.preview-page { gap: 4px; align-content: center; padding: 0 12px; box-shadow: inset 0 0 0 1px var(--hair); /* edge: picture */ }
 .preview > .preview-page[data-page="dark"] { background: #131315; }
 .preview > .preview-page[data-page="light"] { background: #ffffff; }
 .preview > .preview-page[data-page="auto"] { background: linear-gradient(90deg, #ffffff 50%, #131315 50%); }
