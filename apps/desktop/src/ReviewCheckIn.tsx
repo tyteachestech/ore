@@ -1,4 +1,5 @@
 import { TryMark } from "./skill/Marks";
+import { clearTryMoment } from "./TryMoment";
 import { canBecomeHabit, habitAsked, markHabit } from "./try-progress";
 import type { ReviewSettings } from "../../../packages/cli/src/answers";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -59,7 +60,8 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
   /** He said yes: leaving the questions after it is no "Not yet". */
   const used = useRef(false);
   if (plan === null) return children;
-  const pass = () => setPlan(null);
+  // The first exercise starts on a clear screen. A plan just made his keeps its moment: that press is what starts it.
+  const pass = () => { if (plan) clearTryMoment(plan.id, "first"); setPlan(null); };
   const notYet = () => { if (plan && !used.current) markHabit(plan.id, { notYet: new Date().toISOString() }); pass(); };
   return (
     <Trap off={under}>

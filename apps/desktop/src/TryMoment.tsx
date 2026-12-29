@@ -5,16 +5,17 @@ import { Mole } from "./Mole";
 import { type Try } from "./ore";
 import { sfx } from "./sfx";
 
-type Moment = { id: string; kind: "first" | "habit"; idea: string; color?: string };
+type Moment = { id: string; kind: "first" | "habit"; idea: string };
 let moment: Moment | null = null;
 const listeners = new Set<() => void>();
 const publish = (next: Moment | null) => { moment = next; listeners.forEach(f => f()); };
-export function clearTryMoment(id: string) {
-  if (moment?.id === id) publish(null);
+/** `kind`: only that moment, where the other is to stay up. */
+export function clearTryMoment(id: string, kind?: Moment["kind"]) {
+  if (moment?.id === id && (!kind || moment.kind === kind)) publish(null);
 }
 /** One shared host survives leaving the form. It never takes focus or catches a press. */
 export function showTryMoment(t: Try, kind: Moment["kind"]) {
-  publish({ id: t.id, idea: tryLabel(t), kind, color: t.color });
+  publish({ id: t.id, idea: tryLabel(t), kind });
   sfx("goal");
 }
 export function TryMoment() {
@@ -32,7 +33,7 @@ export function TryMoment() {
     return () => clearTimeout(timer);
   }, [m]);
   if (!m) return null;
-  return <div className="try-moment" role="status" data-color={m.color} key={`${m.id}-${m.kind}-${still}`}>
+  return <div className="try-moment" role="status" data-color="green" key={`${m.id}-${m.kind}-${still}`}>
     {m.kind === "first" ? <Cutting still={still} size={40} /> : <Pick fresh={!still} />}
     <Mole size={48} mood={m.kind === "first" ? "ecstatic" : "proud"} bare />
     <span>{m.kind === "first" ? "Your first real use of this" : "Part of how you work now"}<strong>{m.idea}</strong></span>

@@ -1945,7 +1945,7 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .checkin-wait { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .checkin-ask { margin: 0 0 10px; font: 12px var(--label); color: var(--muted); }
 .checkin-plan { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
-.checkin-plan .stone { flex: none; margin-top: 7px; }
+.checkin-plan > .try-mark { flex: none; margin-top: 6px; }
 .checkin-when { margin: 6px 0 0; font: 12px var(--label); color: var(--faint); }
 /* The mole's line under a use (D324): him, small, and one or two sentences. */
 .try-mole { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 0 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }

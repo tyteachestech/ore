@@ -158,7 +158,7 @@ export const writeUse = (t: Try, text: string, mine: boolean, next?: string) => 
   msg: `${mine ? "Part of how you work now" : "Used"}${text ? " · reflection saved" : ""}`,
   run: async () => {
     const saved = await ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"])).catch(stale);
-    if (firstUse(saved) || mine) showTryMoment({ ...t, color: saved.color }, firstUse(saved) ? "first" : "habit");
+    if (firstUse(saved) || mine) showTryMoment(t, firstUse(saved) ? "first" : "habit");
     for (const heard of useStands) heard(keyOf(t.id, text, next), true);
   },
   undo: async () => {
