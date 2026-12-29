@@ -760,9 +760,11 @@ export async function withReviewExercise(page: Page, edit: (exercise: CardFull) 
 /** Starts a review of the skills whose row in "What to review" matches `only` (null: every skill). */
 export async function startReview(page: Page, only: RegExp | null, keys = false, first: "question" | "check-in" = "question") {
   const pick = page.getByRole("dialog", { name: "What to review" });
-  // Home has the button; `keys` starts it with ⌘R from any other screen.
-  if (keys) await page.keyboard.press("Meta+KeyR");
-  else await page.getByRole("button", { name: "Start review" }).click();
+  // Home's Choose skills opens it; `keys` does with ⌘R from any other screen, as after days away, when Home offers two minutes there.
+  const choose = page.getByRole("button", { name: "Choose skills" });
+  if (!keys) await page.getByRole("button", { name: "Start review" }).waitFor();
+  if (keys || !(await choose.isVisible())) await page.keyboard.press("Meta+KeyR");
+  else await choose.click();
   await pick.waitFor();
   await pick.getByRole("checkbox").first().waitFor(); // the rows can land after the sheet
   for (const row of await pick.getByRole("checkbox").all()) {
@@ -1045,7 +1047,11 @@ export async function phoneTries(page: Page) {
 /** Opens a source from the Sources tab, by its title. */
 export async function phoneSource(page: Page, title: string) {
   await phoneTab(page, "Sources");
-  await tap(page, page.locator(".phone-sources button").filter({ hasText: title }));
+  const row = page.locator(".phone-sources li button").filter({ hasText: title }).first();
+  await page.locator(".phone-sources li button").first().waitFor();
+  // To read and Done are two lists.
+  if (!(await row.count())) await tap(page, page.locator(".phone-which button[aria-pressed=false]"));
+  await tap(page, row);
   await phoneReaderReady(page);
 }
 

@@ -7,7 +7,7 @@ import { X } from "./icons";
 import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
 import { amendUse, askMole, Did, planOf, TryLine, writeUse } from "./Forge";
-import { ore, type Try } from "./ore";
+import { ore, type Skill, type Try } from "./ore";
 import { askable, checkedIn, checkIn, markAsked, plansFor } from "./try-asked";
 import { Trap } from "./Trap";
 import { Formulas } from "./ExerciseText";
@@ -20,8 +20,9 @@ const dayOf = (ts: string | number) => new Date(ts).toLocaleDateString("sv");
 /** Before a full Review (D324), ask about the active plan he has left alone
  *  longest, once a day, leaving out one asked today or just written up (try-asked.ts). A slow or failed check must not trap him here. Start
  *  the actual session only after he passes this point, with a fresh queue. */
-export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children }: {
+export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under, children }: {
   pick: string[] | null;
+  skills: Skill[];
   onClose: () => void;
   notify: Notify;
   giveBack?: () => HTMLElement | null | undefined;
@@ -88,7 +89,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
               {later && <button className="settings-btn" onClick={pass}>Skip check-in</button>}
             </div>
           ) : (
-            <Question t={plan} notify={notify} pass={pass} notYet={notYet} onUsed={(yes) => void (used.current = yes)} />
+            <Question t={plan} color={skills.find((s) => s.id === (plan.activeSkill ?? pick?.[0]))?.color} notify={notify} pass={pass} notYet={notYet} onUsed={(yes) => void (used.current = yes)} />
           )}
         </div>
       </div>
@@ -96,7 +97,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
   );
 }
 
-function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: Notify; pass: () => void; notYet: () => void; onUsed: (yes: boolean) => void }) {
+function Question({ t: asked, color, notify, pass, notYet, onUsed }: { t: Try; color?: string; notify: Notify; pass: () => void; notYet: () => void; onUsed: (yes: boolean) => void }) {
   const [t, setT] = useState(asked);
   /** As it stands in the library: the use just saved, and a plan changed elsewhere meanwhile. */
   const reads = useRef(0);
@@ -153,16 +154,16 @@ function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: 
     if (ok) pass();
   };
   return (
-    <div className="checkin" data-try={t.id}>
-      <p className="checkin-ask">{used ? "How did it go?" : habit ? "Is this just how you work now?" : "Did it come up?"}</p>
-      <h1 className="checkin-plan"><TryMark t={t} size={18} /><span><TryLine t={t} /></span></h1>
+    <div className="checkin" data-try={t.id} data-color={color}>
+      <p className="checkin-ask"><TryMark t={t} size={20} />{used ? "How did it go?" : habit ? "Is this just how you work now?" : "Did it come up?"}</p>
+      <h1 className="checkin-plan"><TryLine t={t} /></h1>
       {t.when && <p className="checkin-when">{t.when}</p>}
-      {!t.point && planOf(t) && <p className="checkin-when">“<Formulas text={passageText(t.exact, true)} />”</p>}
+      {!t.point && planOf(t) && <p className="checkin-when said">“<Formulas text={passageText(t.exact, true)} />”</p>}
       {busy && <Working label="Saving…" />}
       {used ? <Did t={t} skip="Start review" onward="Start review" onSave={addWords} onClose={pass} /> : <div className="try-did-actions">
-        <button className="settings-btn" disabled={busy} onClick={() => void save()}>{habit ? "Yes" : "Yes, I used it"}</button>
+        <button className="pill-btn" disabled={busy} onClick={() => void save()}>{habit ? "Yes" : "Yes, I used it"}</button>
         <Hint text={<>{habit ? "Still practising" : "Not yet"} <kbd>Esc</kbd></>}><button className="settings-btn" onClick={habit ? pass : notYet}>{habit ? "Still practising" : "Not yet"}</button></Hint>
-        <button className="settings-btn" disabled={busy} onClick={() => void disable()}>Don’t ask me these</button>
+        <button className="quiz-ghost" disabled={busy} onClick={() => void disable()}>Don’t ask me these</button>
       </div>}
     </div>
   );

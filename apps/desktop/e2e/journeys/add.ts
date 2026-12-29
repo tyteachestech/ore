@@ -228,7 +228,7 @@ journey("add: a draft left with Esc comes back with the skills he picked for it 
   const file = box.getByRole("button", { name: "File", exact: true });
   await file.focus();
   await file.hover();
-  await page.locator(".hint", { hasText: "Choose a file" }).first().waitFor();
+  await page.locator(".hint", { hasText: "A PDF, book" }).first().waitFor();
   await page.keyboard.press("Escape");
   await box.waitFor({ state: "detached" });
 });
@@ -312,7 +312,7 @@ journey("add: the footer's ↵ Add is a button, so a pointer adds typed text; �
   await page.getByRole("button", { name: "+ Add" }).click();
   const box = page.getByRole("dialog", { name: "Add a source", exact: true });
   await box.getByLabel("Link, file path or text").fill("# Added by pointer\n\nA pointer user adds what he typed with one click on the footer's Add.");
-  await box.getByRole("button", { name: /^↵\s*Add$/ }).click();
+  await box.getByRole("button", { name: /^Add$/ }).click();
   await page.locator(".doc").getByText("A pointer user adds what he typed").waitFor();
   const stamp = Date.now();
   const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Pointer ${stamp}</title><link>http://localhost/</link><item><title>Pointer post ${stamp}</title><link>http://localhost/p</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
@@ -321,7 +321,7 @@ journey("add: the footer's ↵ Add is a button, so a pointer adds typed text; �
     await page.getByRole("button", { name: "Home", exact: true }).click();
     await page.getByRole("button", { name: "+ Add" }).click();
     await box.getByLabel("Link, file path or text").fill(url);
-    await box.getByRole("button", { name: /^↵\s*Follow$/ }).click();
+    await box.getByRole("button", { name: /^Follow$/ }).click();
     await box.waitFor({ state: "detached" });
     await until("the feed is followed", async () => ((await ore("feed")) as { feeds: { url: string }[] }).feeds.some((f) => f.url === url));
   } finally {
@@ -336,7 +336,7 @@ journey("add: after a click on ↵ Add that fails, the caret is back in the box 
   const box = page.getByRole("dialog", { name: "Add a source", exact: true });
   const field = box.getByLabel("Link, file path or text");
   await field.fill("# Will fail\n\nThis text fails to add.");
-  await box.getByRole("button", { name: /^↵\s*Add$/ }).click();
+  await box.getByRole("button", { name: /^Add$/ }).click();
   await box.getByRole("alert").waitFor();
   await until("focus is back in the box", () => field.evaluate((f) => document.activeElement === f));
   await page.evaluate(() => delete (window as unknown as { __ORE_FAIL?: unknown }).__ORE_FAIL);
@@ -352,7 +352,7 @@ journey("add: a refused link says why on a line of its own, as wide as the box (
     await page.keyboard.press("Enter");
     const why = box.getByRole("alert");
     await why.waitFor();
-    const [err, foot, add] = await Promise.all([why.boundingBox(), box.locator(".panel-foot").boundingBox(), box.getByRole("button", { name: /^↵\s*Add$/ }).boundingBox()]);
+    const [err, foot, add] = await Promise.all([why.boundingBox(), box.locator(".panel-foot").boundingBox(), box.getByRole("button", { name: /^Add$/ }).boundingBox()]);
     if (err!.width < foot!.width * 0.85) throw new Error(`the reason is ${Math.round(err!.width)}px wide in a ${Math.round(foot!.width)}px box`);
     if (add!.y < err!.y + err!.height) throw new Error("the buttons sit beside the reason, not under it");
     await page.keyboard.press("Escape");

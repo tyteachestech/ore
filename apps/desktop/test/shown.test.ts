@@ -1,12 +1,6 @@
 import { expect, test } from "bun:test";
-import { shownShare } from "../src/Shown";
 import { sessionLine } from "../src/end-says";
 import type { SessionEnd } from "../src/ore";
-test("the skill ring depends only on proofs and never needs a logged use", () => {
-  expect(shownShare({ explained: 0, applied: 0 })).toBe(0);
-  expect(shownShare({ explained: 5, applied: 5 })).toBe(0.5);
-  expect(shownShare({ explained: 10, applied: 5 })).toBeGreaterThan(0.5);
-});
 test("a session names proofs and otherwise remembers the whole first-attempt count", () => {
   const s = { kept: 4, missed_count: 1 } as SessionEnd;
   expect(sessionLine(s)).toBe("Remembered 4 of 5.");
@@ -25,4 +19,13 @@ test("history needs two dates and shares MemoryLine drawing styles", () => {
   expect(line).toContain("memory-path");
   expect(line).toContain("memory-fill");
   expect(line.match(/class="memory-dot"/g)).toHaveLength(2);
+});
+test("a month of proof keeps its line and its ends, with room between the dots", () => {
+  const history = Array.from({ length: 30 }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, "0")}`, total: i + 1 }));
+  const line = renderToStaticMarkup(createElement(ShownLine, { history }));
+  expect(line.match(/class="memory-path" d="([^"]+)"/)![1]!.match(/L/g)).toHaveLength(29);
+  const xs = [...line.matchAll(/cx="([\d.]+)"/g)].map((m) => Number(m[1]));
+  expect([xs[0], xs.at(-1)]).toEqual([3, 177]);
+  expect(xs.length).toBeGreaterThan(8);
+  for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(12);
 });

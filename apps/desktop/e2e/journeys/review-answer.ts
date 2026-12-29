@@ -80,9 +80,8 @@ journey("review: an Explain rated before its check lands moves on, and the grade
 
 // On a blank line Return reveals the answer, so it only belongs on Check after he types (D359).
 async function factCheckKey(page: Page, key: string) {
-  const check = page.getByRole("button", { name: "Check", exact: true }).locator("kbd");
-  const shown = await check.innerText();
-  if (shown !== key) throw new Error(`Check shows ${shown} instead of ${key}`);
+  await page.getByRole("button", { name: "Check", exact: true }).hover();
+  await until(`Check's hint shows ${key}`, async () => (await page.getByRole("tooltip").locator("kbd").allInnerTexts()).join() === key);
 }
 
 const skipFact = (attempt: string) => async (page: Page) => {

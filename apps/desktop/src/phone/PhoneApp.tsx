@@ -383,7 +383,7 @@ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen:
 }
 
 /** Sources by To read and Done, as one list; `flat`: as given, no sections or courses (Archive, a course's lessons). */
-function SourceList({ title, items, onOpen, row, place, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +.", onAdd }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; /** Where its scroll is kept (LibraryPage). */ place?: string; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode; /** An empty library's list opens on the mole and its button, as the Mac's All sources does (D449). */ onAdd?: () => void }) {
+function SourceList({ title, items, onOpen, row, place, head, tools, flat, only, filters = [], empty = "Nothing here yet. Add one with +.", onAdd }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; /** Where its scroll is kept (LibraryPage). */ place?: string; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; /** The one part shown, picked above the list. */ only?: "toread" | "done"; filters?: Filter[]; empty?: ReactNode; /** An empty library's list opens on the mole and its button, as the Mac's All sources does (D449). */ onAdd?: () => void }) {
   return (
     <div className="phone-sources">
       <div className="phone-list-head">
@@ -399,15 +399,15 @@ function SourceList({ title, items, onOpen, row, place, head, tools, flat, filte
          <Rows lines={items.map((item) => ({ kind: "item", item }))} row={row} onOpen={onOpen} place={place} />
       ) : (
         ([
-          ["To read", linesOf(items, "toread", filters)],
-          ["Done", linesOf(items, "done", filters)],
-        ] as const).map(([label, lines]) =>
+          ["toread", "To read", linesOf(items, "toread", filters)],
+          ["done", "Done", linesOf(items, "done", filters)],
+        ] as const).filter(([id]) => !only || id === only).map(([id, label, lines]) =>
           lines.length ? (
-            <section key={label}>
-              <h2>{label}</h2>
-              <Rows lines={lines} row={row} onOpen={onOpen} place={place} />
+            <section key={id}>
+              <h2 className={only && "sr-only"}>{label}</h2>
+              <Rows lines={lines} row={row} onOpen={onOpen} place={place && `${place}:${id}`} />
             </section>
-          ) : null,
+          ) : only ? <p key={id} className="phone-empty">{filters.length ? empty : id === "done" ? "Nothing finished yet." : "Nothing left to read. Add one with +."}</p> : null,
         )
       )}
     </div>
@@ -593,7 +593,7 @@ function LibraryApp() {
   const [recorded, setRecorded] = useState(false);
   useEffect(() => void (finishing || setRecorded(false)), [finishing]);
   /** `source`: Review this source, only its exercises. */
-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
+  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: boolean; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
   const [reviewOver, setReviewOver] = useState(false);
   const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
   /** The skill whose editor (name, icon, colour, collection) is open. */
@@ -1206,6 +1206,8 @@ function LibraryApp() {
             pick={reviewing.pick}
             source={reviewing.source}
             short={reviewing.short}
+            first={reviewing.first}
+            straight={reviewing.straight}
             skills={skills}
             onOpenSource={(item, at) => {
               endReview();
@@ -1275,6 +1277,7 @@ function LibraryApp() {
     ) : null;
 
   /** Sources as its filters leave it. */
+  const [part, setPart] = useState<"toread" | "done">("toread");
   const shownItems = useMemo(() => (items && filters.length ? items.filter((i) => passes(i, filters)) : items), [items, filters]);
   const skillOf = skills.find((s) => s.id === skill);
   const courseOf = course ? lessonsOf(items ?? [], course) : [];
@@ -1381,7 +1384,7 @@ function LibraryApp() {
                 skills={skills}
                 skillsLoading={!skillsKnown}
                 reload={tick}
-                onReview={(pick, short) => setReviewing({ pick, short, run: 0 })}
+                onReview={(pick, short, first, straight) => setReviewing({ pick, short, first, straight, run: 0 })}
                 onOpenSource={(id) => open(id)}
                 blocked={!!(skill || openId || reviewing)}
                 onOpenSkill={(id, sub = null) => {
@@ -1392,8 +1395,6 @@ function LibraryApp() {
                 }}
                 sourceMenu={row.menu}
                 onRename={row.retitle}
-                skillMenu={menuOf}
-                notify={notify}
               />
             ) : rootTab === "skills" ? (
               <div className="phone-skills">
@@ -1482,10 +1483,19 @@ function LibraryApp() {
                 row={row}
                 place="phone:sources"
                 filters={filters}
+                only={part}
                 tools={
                   <>
-                    <button className="phone-head-tool phone-list-link" onClick={() => go("archive")}>
-                      <Archive size={16} aria-hidden="true" />Archive
+                    {!!items?.length && (
+                      <div className="seg phone-which" role="group" aria-label="Sources shown">
+                        {([["toread", "To read"], ["done", "Done"]] as const).map(([id, label]) => (
+                          <button key={id} className="seg-item" data-state={part === id ? "on" : "off"} aria-pressed={part === id} onClick={() => (setPart(id), setPicking((p) => p && []))}>{label}</button>
+                        ))}
+                      </div>
+                    )}
+                    <span className="fold-fill" />
+                    <button className="phone-head-tool phone-list-link" aria-label="Archive" onClick={() => go("archive")}>
+                      <Archive size={20} aria-hidden="true" />
                     </button>
                     {!picking && !!items?.length && <MoreButton label="Filter by kind, skill or author" className="phone-head-tool" icon="Filter" actions={filterActions} />}
                     {select(shownItems)}
@@ -1508,7 +1518,7 @@ function LibraryApp() {
                 }
                 onAdd={items?.length === 0 && !waiting.length ? () => (setNaming(false), setAdding({})) : undefined}
                 empty={
-                  filters.length && items?.length ? <>No sources match these filters. <button className="link clear-filters" onClick={() => setFilters([])}>Clear them</button></>
+                  filters.length && items?.length ? <>No sources here match these filters. <button className="link clear-filters" onClick={() => setFilters([])}>Clear them</button></>
                   : waiting.length ? "" : undefined
                 }
               />

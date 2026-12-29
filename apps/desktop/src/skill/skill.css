@@ -1,21 +1,25 @@
 /* The Mac's skill page (SkillDesk.tsx). Words in a column, drawings at the page's width, and beside each line what
    belongs to it. One level of surfaces: the strip and the open record are raised, all else is on the page. */
 .skill-page.desk { display: flex; flex-direction: column; overflow: hidden; --edge: clamp(28px, 4vw, 52px); --note: 720px; }
-/* The skill in one place: its icon, as tall as both lines, and beside it its name and tabs over its goal and how far it is. */
-.desk-bar { flex: none; display: flex; align-items: center; gap: 20px; padding: 4px 20px 14px var(--edge); container: desk-bar / inline-size; }
-.desk-head { flex: 1; min-width: 0; }
-.desk-head-row { display: flex; align-items: center; gap: 6px; height: 36px; }
-.desk-bar .skill-name { margin: 0; font-size: 20px; font-weight: 600; line-height: 28px; min-width: 0; }
-.desk-bar .skill-name button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(280px, 100% + 6px); }
-.desk-tabs { flex: none; margin-left: 12px; }
+/* The skill in one place: its icon beside two lines that start at one edge, its name and what it is for, then the tabs
+   with what he has shown at their right. */
+.desk-bar { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; padding: 2px var(--edge) 14px; container: desk-bar / inline-size; }
+.desk-head-row { display: flex; align-items: center; gap: 6px; height: 34px; }
+.desk-bar .skill-badge { grid-row: 1 / 3; width: 44px; height: 44px; margin: 9px 0 0 -2px; }
+.desk-bar .skill-name { margin: 0; font-size: 28px; font-weight: 700; line-height: 34px; letter-spacing: -0.015em; min-width: 0; }
+.desk-bar .skill-name button { max-width: calc(100% + 6px); /* its own -6px outset */ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.desk-bar .pill-btn.desk-recall { height: 32px; margin-left: 8px; padding-inline: 14px; border-radius: 8px; font-size: 13px; }
+.desk-bar .skill-importance { margin-left: -4px; }
+.desk-nav { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 36px; margin-top: 18px; }
+.desk-tabs { flex: none; }
 .desk-tabs .side-tabs button { padding: 0 12px; font-size: 13px; }
-.desk-bar .desk-recall { margin-left: 8px; }
-/* The smallest window: the sidebar already names the skill, and the list gives its width to the one that is open. */
-@container desk-bar (max-width: 860px) { .desk-bar .skill-name button { max-width: min(120px, 100% + 6px); } }
-@container desk-bar (max-width: 720px) { .desk-head-row > :is(.skill-name, .skill-importance) { display: none; } .desk-tabs { margin-left: 0; }
-  .desk-goal { flex-wrap: wrap; gap: 0 6px; } .desk-goal > :is(.skill-goal-row, .skill-goal-edit) { flex: 1 0 100%; } }
-@container desk-bar (max-width: 520px) { .desk-bar .desk-tabs .side-tabs button { padding: 0 5px; } .desk-bar .desk-recall { margin-left: 2px; } }
-@container desk-bar (max-width: 620px) { .desk-bar .side-tabs button { padding: 0 9px; } .desk-tabs .side-tabs svg, .desk-recall > span { display: none; } }
+.desk-nav .skill-shown { flex-wrap: nowrap; }
+.desk-nav .shown-counts { flex-wrap: nowrap; white-space: nowrap; }
+/* Less room: the line goes, then the counts take their own row. */
+@container desk-bar (max-width: 960px) { .desk-nav .shown-line { display: none; } }
+@container desk-bar (max-width: 760px) { .desk-nav { flex-wrap: wrap; } .desk-nav .shown-counts { flex-wrap: wrap; } }
+@container desk-bar (max-width: 620px) { .desk-tabs .side-tabs svg, .desk-recall > span { display: none; } }
+@container desk-bar (max-width: 460px) { .desk-tabs .side-tabs button { padding: 0 8px; } .desk-bar .skill-name { font-size: 24px; } }
 .desk-recall:has(> span) { gap: 0.28em; }
 .desk-body { position: relative; flex: 1; min-height: 0; }
 .desk-note, .desk-pane { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -25,11 +29,9 @@
 .desk-pane { background: var(--bg); }
 .desk-sheet { max-width: 1520px; padding: 14px var(--edge) var(--mole-room); }
 
-/* The goal, and what he has made of it. */
-.desk-goal { display: flex; align-items: center; gap: 6px; min-height: 28px; }
-.desk-goal .skill-goal-row { flex: 0 1 auto; margin: 0 0 0 -6px; }
-.desk-goal .skill-goal > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
-.desk-goal .skill-goal-edit { flex: 1; margin: 0 0 0 -6px; }
+.desk-bar .skill-goal-row, .desk-bar .skill-goal-edit { margin: 4px 0 0 -6px; }
+.desk-bar .skill-goal { font-size: 16px; line-height: 24px; }
+.desk-bar .skill-goal > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 
 /* A try's stone and a question's disc: they fill with what he has done (Marks.tsx). */
 .desk-mark { flex: none; position: relative; display: inline-grid; place-items: center; width: var(--mark); height: var(--mark); }
@@ -44,9 +46,9 @@
 @keyframes mark-landed { from { transform: scale(0.7); } }
 
 /* What he came for: read on, his try, the question nearest an answer. */
-.desk-strip { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 6px 0 38px; }
+.desk-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 38px; }
 .desk-cell { display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 48px; padding: 14px 16px; border-radius: 12px; background: var(--bg-raised); text-align: left; transition: background var(--t-1) var(--ease-out); }
-.desk-cell.read { padding: 10px; gap: 14px; }
+.desk-cell.read { gap: 14px; }
 .desk-cell:hover { background: var(--bg-hover); }
 .desk-cell > svg { flex: none; margin-top: 2px; }
 /* None yet: the icon stands where the mark will. */
@@ -54,15 +56,14 @@
 .skill-page [data-kind="try"] > svg { color: var(--apply-solid); }
 :is(.desk, .pocket, .phone-skill-sheet) [data-kind="question"] > svg { color: var(--question-solid); }
 .desk-cell .words { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.desk-cell.read .words { padding: 4px 6px 0 0; }
 .desk-cell .t { font-size: 14px; font-weight: 500; line-height: 19px; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .desk-cell .s { font-size: 12px; line-height: 17px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.desk :is(.desk-cell, .desk-source, .desk-hang, .desk-row, .desk-may button, .desk-earned button, .desk-asked, .desk-pieces .pic, .desk-goes):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.desk :is(.desk-cell, .desk-source, .desk-hang, .desk-row, .desk-new, .desk-may button, .desk-earned button, .desk-asked, .desk-pieces .pic, .desk-goes):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* A source's picture, 16:9, his place along its foot. */
 .desk-pic { position: relative; flex: none; display: block; overflow: hidden; border-radius: 6px; aspect-ratio: 16 / 9; background: var(--bg-hover); }
 .desk-pic .thumb { width: 100%; height: 100%; border-radius: inherit; }
-.desk-cell .desk-pic { width: 128px; }
+.desk-cell .desk-pic { width: 96px; }
 button:hover > .desk-pic .thumb { filter: none; }
 
 /* The spread. */
@@ -70,9 +71,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 @container desk (max-width: 1080px) { .desk .skill-note { --words: 540px; --side: calc(100% - 540px - 36px); } }
 @container desk (max-width: 860px) { .desk .skill-note { --words: 640px; } .desk-margin { display: none; } }
 @container desk (max-width: 720px) {
-  .desk-cell.read { padding: 14px 16px; }
   .desk-cell.read .desk-pic { display: none; }
-  .desk-cell.read .words { padding: 0; }
 }
 @container desk-pane (max-width: 720px) { .desk .row .row-q.said > span { display: none; } .desk .row .row-q.said { width: auto; } }
 .desk .skill-note .note-editor { --note-size: 16px; min-height: 40vh; }
@@ -119,8 +118,9 @@ button:hover > .desk-pic .thumb { filter: none; }
 /* Reading. */
 .desk-reading { max-width: 1240px; padding: 14px var(--edge) var(--mole-room); }
 .desk-reading-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
-.desk .desk-reading .list .row:not(.lesson):not(.post) { gap: 16px; padding: 10px; border-radius: 10px; }
-.desk .desk-reading .list .row:not(.lesson):not(.post) .thumb { width: 128px; height: 72px; }
+.desk .desk-reading .list .row:not(.lesson):not(.post) { gap: 14px; padding: 8px 40px 8px 8px; border-radius: 10px; }
+.desk .desk-reading .list { margin-inline: -8px; }
+.desk .desk-reading .list .row:not(.lesson):not(.post) img.thumb { width: 96px; height: 54px; }
 .desk .desk-reading .list .row .title { font-size: 15px; }
 .desk .row-q.said { width: 280px; align-items: flex-start; gap: 8px; }
 .desk .row-q.said svg { flex: none; margin-top: 1px; }
@@ -129,10 +129,19 @@ button:hover > .desk-pic .thumb { filter: none; }
 /* A list and the one that is open: questions, tries. */
 .desk-split { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; min-height: 100%; padding: 6px var(--edge) 0; max-width: 1240px; }
 .desk-pane { container: desk-pane / inline-size; }
-@container desk-pane (max-width: 640px) { .desk-split { grid-template-columns: 172px minmax(0, 1fr); padding-inline: 20px 12px; } .desk-split .desk-one { padding: 20px 18px 24px; } }
+@container desk-pane (max-width: 640px) {
+  .desk-split { grid-template-columns: 200px minmax(0, 1fr); gap: 14px; }
+  .desk-split .desk-one { padding: 20px 18px 24px; }
+  .desk-one > header > .desk-mark { display: none; }
+  .desk-one h1 { font-size: 17px; line-height: 23px; }
+  .desk-acts { flex-wrap: wrap; }
+}
 .desk-list { position: sticky; top: 0; align-self: start; max-height: calc(100vh - 80px); overflow-y: auto; padding: 8px 0 var(--mole-room); margin-left: -10px; }
-.desk-list-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 0 0 10px; }
+.desk-list-head { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 0 0 10px; }
 .desk-list-head h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
+/* The Mac's first row: the tab above names the list, so this only adds to it. */
+.desk-new { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px 0 14px; margin-left: -10px; border-radius: 8px; font-size: 13px; text-align: left; color: var(--muted); }
+.desk-new:hover { background: var(--bg-hover); color: var(--text); }
 .desk-list h3 { margin: 18px 10px 4px; font-size: 12px; font-weight: 500; color: var(--faint); }
 .desk-row { display: flex; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; }
 .desk-row:hover { background: var(--bg-hover); }
@@ -185,6 +194,10 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk-write label > span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
 .desk-write label + label .field { min-height: 46px; }
 .desk-acts { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+/* One size and corner for every button beside another, and a fill that shows on the raised panel. */
+:root:not(.phone) .desk-acts > :is(.pill-btn, .settings-btn) { height: 30px; padding-inline: 12px; border-radius: 8px; font: 500 13px var(--font); }
+.desk-one .settings-btn { background: var(--bg-active); }
+.desk-acts > button kbd { padding: 0; background: none; box-shadow: none; color: inherit; opacity: 0.6; }
 .desk-plan + .desk-acts { margin-top: 22px; }
 .desk-goes { height: 28px; margin-left: -8px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desk-goes b { font-weight: 500; color: var(--text); }
@@ -208,7 +221,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 .desk-put { display: flex; align-items: center; gap: 8px; padding-left: 8px; min-height: 36px; }
 
 /* How far a try has come, in words along one line. */
-.desk-steps { list-style: none; display: flex; gap: 6px; margin: 18px 0 24px; padding: 0; max-width: 520px; }
+.desk-steps { list-style: none; display: flex; gap: 6px; margin: 18px 0 24px; padding: 0; }
 .desk-steps li { flex: 1; padding-top: 9px; font-size: 12px; line-height: 16px; color: var(--faint); position: relative; }
 .desk-steps li::before, .desk-steps li::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 2px; background: var(--track); }
 .desk-steps li::after { background: var(--apply-solid); clip-path: inset(0 100% 0 0 round 2px); transition: clip-path var(--t-moment) var(--ease-out); }
@@ -291,10 +304,10 @@ button:hover > .desk-pic .thumb { filter: none; }
 .phone .phone-skill .pocket .skill-goal:not(.editing) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; align-content: center; }
 .phone .phone-skill .pocket .skill-goal:not(.editing) svg { margin-top: 4px; }
 .phone .pocket-lines { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: 0 0 -8px -8px; }
-.pocket .desk-strip { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 -6px 30px; border-radius: 16px; background: var(--bg-raised); overflow: hidden; }
-.pocket .desk-cell { align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border-radius: 0; background: none; }
+.pocket .desk-strip { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 0 30px; border-radius: 16px; background: var(--bg-raised); overflow: hidden; }
+/* Every title at one edge, and what it is about at the right, as a list row has it. */
+.pocket .desk-cell { flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border-radius: 0; background: none; }
 .pocket .desk-cell:active { background: var(--bg-hover); }
-.pocket .desk-cell.read { padding: 12px 14px; gap: 12px; }
 .pocket .desk-cell .desk-pic { width: 88px; }
 .pocket .desk-cell .t { font-size: 16px; line-height: 21px; }
 .pocket .desk-cell .s { font-size: 14px; line-height: 19px; -webkit-line-clamp: 1; }

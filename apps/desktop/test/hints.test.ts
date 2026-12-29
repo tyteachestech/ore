@@ -57,6 +57,7 @@ const ICON_ONLY_OK: Record<string, string> = {
   "Palette.tsx Clear": "phone only (PHONE): a touch screen has no hover",
   "IconPicker.tsx label(icon)": "one of hundreds of cells in the icon grid; the filter field names them, and a tooltip each would cost the grid its speed",
   "phone/AddLink.tsx Close add": "the phone app: a touch screen has no hover",
+  "phone/PhoneApp.tsx Archive": "the phone app: a touch screen has no hover",
   "phone/PhoneApp.tsx Settings": "the phone app: a touch screen has no hover",
   "phone/PhoneApp.tsx Search": "the phone app: a touch screen has no hover",
   "phone/Settings.tsx Clear search": "the phone app: a touch screen has no hover",

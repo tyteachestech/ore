@@ -32,7 +32,7 @@ journey("review Ask: the reply shows as it is written, Stop keeps the words so f
     await new Promise<void>((done) => (release = done)); // the reply is still being written
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Because recalling it is the practice.", proposal: null, session: "s1" }) }).catch(() => {});
   });
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();
@@ -94,7 +94,7 @@ journey("review Ask: closing and reopening it keeps the reply so far and a half-
     if (route.request().method() !== "POST" || !body.includes('"ask",')) return route.fallback();
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Because recalling it is the practice.", proposal: null, session: "s1" }) });
   });
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();

@@ -44,7 +44,7 @@ function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["the
 
 /** The plan he is on, said from memory, then beside the real one (D476). He compares them himself:
  *  nothing is graded or kept. An empty ↵ is Done, so skipping it is the press that ends any session. */
-function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: string; onDone: () => void; onShown: () => void }) {
+function SayPlan({ t, skill, color, onDone, onShown }: { t: Try; skill?: string; color?: string; onDone: () => void; onShown: () => void }) {
   const [v, setV] = useState("");
   const [shown, setShown] = useState(false);
   const real = useRef<HTMLDListElement>(null);
@@ -60,7 +60,7 @@ function SayPlan({ t, skill, onDone, onShown }: { t: Try; skill?: string; onDone
   const show = () => (setShown(true), onShown());
   return (
     <section className="end-plan" aria-label="Your plan, from memory">
-      <p ref={ask} className="end-plan-ask"><Stone uses={usesOf(t)} size={16} /> <span>What’s your plan{skill ? ` for ${skill}` : ""}? Say it from memory.</span></p>
+      <p ref={ask} className="end-plan-ask" data-color={color}><Stone uses={usesOf(t)} size={16} /> <span>What’s your plan{skill ? ` for ${skill}` : ""}? Say it from memory.</span></p>
       {!shown ? (
         <>
           <Grow className="field" aria-label="Your plan, from memory" placeholder={t.when ? "When…, I’ll…" : "I’ll…"} value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => PHONE || e.currentTarget.scrollIntoView({ block: "nearest" })}
@@ -244,7 +244,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           ))}
         </div>
       )}
-      {plan && <SayPlan t={plan} skill={skill(plan.activeSkill ?? "")?.name} onDone={onDone} onShown={() => done.current?.focus({ preventScroll: true })} />}
+      {plan && <SayPlan t={plan} skill={skill(plan.activeSkill ?? "")?.name} color={skill(plan.activeSkill ?? "")?.color} onDone={onDone} onShown={() => done.current?.focus({ preventScroll: true })} />}
       {/* D325: a skill ready to be explained whole, from memory. One line, never owed: a click opens its Dig. One thing
           asked at a time: a plan to say comes first, and the dig is offered after another session, unless a short window hides the plan. */}
       {end.dig && onDig && (!plan || below) && (
@@ -272,7 +272,18 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           </ul>
         </section>
       )}
-      <div className="review-foot center">
+      {/* Done first, under the line everything here starts at; the rest beside it. */}
+      <div className="review-foot">
+        <Hint text={<>Done <kbd>↵</kbd></>}>
+          <button ref={done} className="pill-btn quiz-go" onClick={onDone}>
+            Done
+          </button>
+        </Hint>
+        {!missedOpen && t.due > 0 && (
+          <button className="quiz-ghost" onClick={onAgain}>
+            Keep going
+          </button>
+        )}
         {missedOpen ? (
           <Hint text={<>Back <kbd>Esc</kbd></>}>
             <button className="quiz-ghost" onClick={() => setMissedOpen(false)}>
@@ -286,16 +297,6 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
             </button>
           </Hint>
         )}
-        {!missedOpen && t.due > 0 && (
-          <button className="quiz-ghost" onClick={onAgain}>
-            Keep going
-          </button>
-        )}
-        <Hint text={<>Done <kbd>↵</kbd></>}>
-          <button ref={done} className="pill-btn quiz-go" onClick={onDone}>
-            Done
-          </button>
-        </Hint>
       </div>
     </div>
   );

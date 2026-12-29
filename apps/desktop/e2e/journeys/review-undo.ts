@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { AGENTS, showAnswer, typeFact, hold, isHeld, journey, LIB, ore, oreCalls, release, reveal, startReview, until, openQuiz, emit, withReviewExercise } from "../harness";
 
 journey("review: ⌘Z on the end screen takes the last rating back and returns to that card; ⇧⌘Z gives it again", async (page) => {
-  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Choose skills" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
   await pick.or(q).first().waitFor();
@@ -91,7 +91,7 @@ journey("review: a session's end places what came back on the days ahead, then t
   const doneButton = page.locator(".review-foot").getByRole("button", { name: "Done" });
   const q = page.locator(".review-q");
   const finish = async () => {
-    await page.getByRole("button", { name: "Start review" }).click();
+    await page.getByRole("button", { name: "Choose skills" }).click();
     const pick = page.getByRole("dialog", { name: "What to review" });
     await pick.or(q).first().waitFor();
     if (await pick.isVisible()) await page.keyboard.press("Enter");
@@ -343,7 +343,7 @@ journey("review: What to review has a No skill row for exercises filed under no 
     await page.locator(".side-item").first().waitFor();
     const { due } = (await ore("today")) as { due: number };
     const pick = page.getByRole("dialog", { name: "What to review" });
-    await page.getByRole("button", { name: "Start review" }).click();
+    await page.getByRole("button", { name: "Choose skills" }).click();
     await pick.waitFor();
     const rows = await pick.getByRole("checkbox").allInnerTexts();
     if (!rows.some((r) => /No skill/.test(r) && /1 exercise ready/.test(r))) throw new Error(`no "No skill · 1 exercise ready" row: ${JSON.stringify(rows)}`);

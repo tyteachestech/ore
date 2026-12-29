@@ -48,7 +48,7 @@ journey("phone: text typed in Add and never sent is there after the app reopens"
 
 journey("phone: a half-typed Explain answer and a Finish recall survive a relaunch", async (page) => {
   // iOS kills a web view in the background; what he typed lived only in the page's memory.
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   const field = page.locator(".phone-full textarea:visible");
   /** Rates Fact exercises Good until an Explain one comes up. */
@@ -109,7 +109,7 @@ journey("phone: a kept draft goes when the Mac changes what it answered, and not
   // Review: an Explain answer typed for a question the Mac has since changed.
   await page.evaluate(() => localStorage.clear());
   await page.goto(page.url().split("#")[0]!);
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   const field = page.locator(".phone-full textarea:visible");
   const toExplain = async () => {

@@ -255,7 +255,7 @@ export function App() {
   /** Review mode (D59) over the window, for these skills (null: all). */
   /** `run` counts sessions, so "Keep going" mounts a fresh Review. */
   /** `paused`: the source he opened from a card (Open in source); Review waits, hidden, on the same card. */
-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; run: number; paused?: string } | null>(null);
+  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: boolean; run: number; paused?: string } | null>(null);
   /** What to review (D80), asked by ⌘R and the palette; Home asks from its own button. */
   const [asking, setAsking] = useState<Today | null>(null);
   const [homeTick, setHomeTick] = useState(0);
@@ -892,13 +892,13 @@ export function App() {
   /** The source open when review started: leaving review puts him back in it, where he was. */
   const beforeReview = useRef<string | null>(null);
   /** `source`: Review this source, only its exercises. */
-  const startReview = useCallback((pick: string[] | null, source?: string, short?: boolean) => {
+  const startReview = useCallback((pick: string[] | null, source?: string, short?: boolean, first?: string, straight?: boolean) => {
     setOpenId((id) => {
       beforeReview.current = id;
       return null;
     });
     setFinishing(false);
-    setReviewing((r) => ({ pick, source, short, run: (r?.run ?? 0) + 1 }));
+    setReviewing((r) => ({ pick, source, short, first, straight, run: (r?.run ?? 0) + 1 }));
   }, []);
 
   /** ⌘R: ask what to review when more than one skill has cards due, else start. Home's last numbers
@@ -944,7 +944,7 @@ export function App() {
   // Leaving the source he opened from a card (Esc, the Back pill, a link) goes back to Review, on that card.
   useEffect(() => {
     if (reviewing?.paused && openId !== reviewing.paused) {
-      setReviewing((r) => r && { pick: r.pick, source: r.source, run: r.run });
+      setReviewing((r) => r && { ...r, paused: undefined });
       setOpenId(null);
     }
   }, [openId, reviewing?.paused]);
@@ -1278,9 +1278,11 @@ export function App() {
         e.preventDefault();
         if (openId && !finishing) toggleSide();
       } else if (is(e, "filter")) {
-        // On Home it opens All sources; in a source or on a skill page it finds on the page (Reader, SkillPage).
+        // On a page of words it finds on the page (Reader, SkillPage), in the list it filters the list, and anywhere
+        // else it searches everything.
         if (openId || onSkillPage) return;
         close();
+        if (!filterRef.current) return void setPalette(!palette);
         setPlace("sources");
         requestAnimationFrame(() => filterRef.current?.focus());
       } else if (isNotes(e)) {
@@ -1539,7 +1541,7 @@ export function App() {
   // field (Rename from ⌘K opens it as the palette closes), or Search when Esc hands the keys back,
   // or any field he is typing in: the list's own search lost its words when the list re-read (F2226).
   useEffect(() => {
-    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, .side-search, input, textarea, [contenteditable='true']")) listRef.current?.focus({ preventScroll: true });
+    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, input, textarea, [contenteditable='true']")) listRef.current?.focus({ preventScroll: true });
   }, [openId, overlay, onSkillPage, items]);
   const skillPageShown = useRef<string | null>(null);
   useEffect(() => {
@@ -2044,9 +2046,9 @@ export function App() {
             </span>
           );
         })()}
-        {/* Two lines (D114): the title at full width, then the other skills it is under as icons (the
-            page's own is left out), or, matched in its text, highlights or note, the line that says why.
-            A lesson's skills are its course's, so it shows none. Renaming swaps the title alone, so the row keeps
+        {/* Two lines (D114): the title, then who made it and what kind it is, or, matched in its text,
+            highlights or note, the line that says why. Its skills (the page's own left out) have a column of
+            their own, so they line up down the list; a lesson's are its course's, so it shows none. Renaming swaps the title alone, so the row keeps
             its height and the list stays still. */}
         <span className="row-main">
           <span className="row-line">
@@ -2060,24 +2062,7 @@ export function App() {
             <span className="snip">Unavailable</span>
           ) : snip ? (
             <span className="snip">{snippet(snip, q)}</span>
-          ) : !lesson && (() => {
-            const by = authorOf(r);
-            const picker = (
-              <SkillPicker inRow skills={skills} value={r.skills} title={r.title} onChange={(next, before, k) => void live.current.refile(r, next, before, k)} onCreate={(name) => live.current.createSkill(name)}>
-                {others.length > 0 && skillsOf(others)}
-              </SkillPicker>
-            );
-            // No author and no skill to show: the hover + joins the kind line, so no empty line sits
-            // between the title and it (F384).
-            const bare = !by && !others.length;
-            return (
-              <>
-                {!bare && <span className="row-line">{by}{picker}</span>}
-                {/* A skill page's rows are Reader's (D130): a third line says what kind it is (its length joins once import records one). */}
-                <span className={`kind-line${bare ? " row-line" : ""}`}>{kindLabel(kindOf(r))}{bare && picker}</span>
-              </>
-            );
-          })()}
+          ) : !lesson && <span className="row-line row-meta">{authorOf(r)}<span className="kind-line">{kindLabel(kindOf(r))}</span></span>}
         </span>
         {!PHONE && onSkillPage && mayAnswer.has(r.id) && (
           <span className="row-q said" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
@@ -2091,7 +2076,13 @@ export function App() {
             </span>
           </Hint>
         )}
-        {details.includes("type") && <span className="col kind">{kindLabel(kindOf(r))}</span>}
+        {!lesson && !snip && !r.unavailable && (
+          <span className="row-skills">
+            <SkillPicker inRow skills={skills} value={r.skills} title={r.title} onChange={(next, before, k) => void live.current.refile(r, next, before, k)} onCreate={(name) => live.current.createSkill(name)}>
+              {others.length > 0 && skillsOf(others)}
+            </SkillPicker>
+          </span>
+        )}
         {detailCols(r, [r.captured_at])}
         <MoreButton label={pickN > 1 ? `Actions for ${count(pickN, "source")}` : `Actions for ${r.title}`} actions={acts} hoverOnly inRow />
       </DragRow>
@@ -2145,14 +2136,16 @@ export function App() {
           </span>
           <span className="row-line">
             {authorOf({ author: courseAuthor(c.lessons), url: c.url ?? c.lessons[0]?.url })}
-            <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
-              {others.length > 0 && skillsOf(others)}
-            </SkillPicker>
+            <span className="kind-line">Course</span>
             {/* Closed, it says which lesson a click opens; open, the lessons below say it. */}
             {!c.open && c.next && started && <span className="course-next">{c.next.course!.part} · {c.next.title}</span>}
           </span>
         </span>
-        {details.includes("type") && <span className="col kind">course</span>}
+        <span className="row-skills">
+          <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
+            {others.length > 0 && skillsOf(others)}
+          </SkillPicker>
+        </span>
         {detailCols({ url: c.url ?? c.lessons[0]?.url }, c.lessons.map((l) => l.captured_at))}
         <MoreButton label={`Actions for ${c.title}`} actions={courseActions(c)} hoverOnly inRow />
       </DragRow>
@@ -2355,7 +2348,6 @@ export function App() {
         skills={skills}
         skill={sideSkill}
         within={!!openItem}
-        onSearch={() => setPalette(true)}
         home={onHome}
         onHome={goHome}
         // A post read from the Feed sits under Feed, as a source sits under its skill.
@@ -2531,12 +2523,11 @@ export function App() {
             skillsLoading={skillsLoading}
             reload={homeTick}
             blocked={overlay}
-            onReview={(pick, short) => startReview(pick, undefined, short)}
+            onReview={(pick, short, first, straight) => startReview(pick, undefined, short, first, straight)}
             onOpenSource={openSource}
             onOpenSkill={openSkill}
             onRefile={(i, next, before, k) => void refile(i, next, before, k)}
             onCreateSkill={createSkill}
-            onSettings={() => setSettings({ section: "review" })}
             // Home renames its own rows (onRename) and takes the lists' row keys on its focused row or pick
             // (D232, D234), so its menus show them as the lists' do.
             sourceMenu={rowActions}
@@ -2550,9 +2541,7 @@ export function App() {
               else void fileSource(sel[0]!, k);
             }}
             onRename={(i, t) => retitle(i.id, i.title, t.trim())}
-            skillMenu={skillMenu}
             onRetry={reload}
-            notify={notify}
           />
         ) : onFeed ? null : (
           sources
@@ -2595,6 +2584,8 @@ export function App() {
           pick={reviewing.pick}
           source={reviewing.source}
           short={reviewing.short}
+          first={reviewing.first}
+          straight={reviewing.straight}
           skills={skills}
           paused={!!reviewing.paused}
           under={palette || help}

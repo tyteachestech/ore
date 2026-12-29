@@ -149,7 +149,7 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   await page.locator(".phone-full").waitFor({ state: "detached" });
   await phoneTab(page, "Today");
   // Review: Edit exercise, then an Explain answer.
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: "Choose skills" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   await page.locator(".review-q").waitFor();
   await tapFact(page);
@@ -181,7 +181,8 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   await tap(page, page.locator(".review-end button").filter({ hasText: /^Done/ }));
   await page.locator(".phone-full").waitFor({ state: "detached" });
   // A skill: its page is its note (D438).
-  await tap(page, page.locator(".home-skill").first());
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").first());
   await Bun.sleep(600);
   note(...(await coveredFields(page, "skill and its note")));
   if (bad.length) throw new Error(`fields out of sight with the keyboard up:\n${bad.join("\n")}`);
@@ -374,8 +375,8 @@ journey("phone search: words pasted in and found in a source's text select the f
 }, "phone");
 
 journey("phone: a skill note's line comes up above the keyboard when the note's bar opens after it (F3233)", async (page) => {
-  await phoneTab(page, "Today");
-  await tap(page, page.locator(".home-skill").filter({ hasText: "AI" }).first());
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "AI" }).first());
   const note = page.locator(".phone-skill .ProseMirror");
   await note.waitFor();
   // A busy phone: the bar, and the room it gives the page, come after the keyboard's own resize.

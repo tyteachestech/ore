@@ -16,6 +16,9 @@ journey("All sources and a skill: a slow first read shows which lists are still 
     await page.getByRole("button", { name: /^All sources/ }).click();
     await sources.waitFor();
 
+    // Home left its own reads of them waiting.
+    const asked = () => page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter((k) => k === "questions").length);
+    const before = await asked();
     await learning();
     await skillTab(page, "Tries");
     // F1926: an unread skill cannot say the learner has no plans.
@@ -29,7 +32,7 @@ journey("All sources and a skill: a slow first read shows which lists are still 
     await pane.locator(".list").getByRole("status").waitFor();
     await skillTab(page, "Questions");
     await questions.waitFor();
-    const waiting = await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter((k) => k === "questions").length);
+    const waiting = (await asked()) - before;
     if (waiting !== 1) throw new Error(`One skill opened ${waiting} question reads for the list and its source hints`);
     if (await pane.getByText(/^What do you want to be able to answer/).isVisible()) throw new Error("Questions claimed to be empty before the read finished");
     await unhold(page, "ls");
@@ -1073,6 +1076,8 @@ journey("delete skill: with its note open and just edited, ⌘Z still puts the s
 });
 
 journey("a skill's menu in the sidebar has Review this skill, which starts a review of that skill alone, and ⌘K offers it on the skill's page (real-use round 7)", async (page) => {
+  // Home reads its own question first, for every skill.
+  await page.locator("button.home-ask").waitFor();
   const app = oreCalls(page);
   const row = page.locator(".sidebar .side-item", { hasText: /^Learning$/ }).first();
   await row.click({ button: "right" });
