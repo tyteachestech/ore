@@ -30,14 +30,12 @@ journey("return: Home and What to review hide the backlog until the session ends
   }
 });
 
-journey("phone: a fortnight return hides the picker count and ends with remembered answers", async (page) => {
+journey("phone: a fortnight return ends with remembered answers", async (page) => {
   await page.clock.setFixedTime(new Date(Date.now() + 20 * 864e5));
   await page.reload();
-  await tap(page, page.getByRole("button", { name: "Choose skills", exact: true }).first());
-  const picker = page.getByRole("dialog", { name: "What to review" });
-  await picker.waitFor();
-  if (/\d+ exercises? ready/.test(await picker.textContent() ?? "")) throw new Error("VoiceOver exposed the backlog");
-  await tap(page, picker.getByRole("button", { name: "Start review" }));
+  // After days away Today offers 2 minutes in Choose skills' place, and Start review starts.
+  await page.getByRole("button", { name: "2 minutes" }).waitFor();
+  await tap(page, page.getByRole("button", { name: "Start review", exact: true }).first());
   await tap(page, page.getByRole("button", { name: "No idea", exact: true }));
   await tap(page, page.getByRole("button", { name: "Again", exact: true }));
   await page.getByRole("button", { name: "No idea", exact: true }).waitFor();
