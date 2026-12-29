@@ -788,10 +788,10 @@ journey("phone: with the keyboard up, one tap on Save keeps how a try went", asy
   await tap(page, page.locator(".phone-full button").filter({ hasText: "Outline Thursday" }).first());
   await page.getByLabel("What happened").fill("It held together");
   // The keyboard may be in a plan line instead: that line is saved first, and the use is kept under it.
-  await page.getByLabel("When", { exact: true }).fill("Thursday at nine");
+  await page.locator(".plan-line textarea").first().fill("Thursday at nine");
   await press(page.locator(".desk-write").getByRole("button", { name: "Save" }));
   await page.getByRole("button", { name: "I did it again" }).waitFor();
-  const used = await page.locator(".desk-log small").first().innerText();
+  const used = await page.locator(".desk-log > div").filter({ hasText: "It held together" }).locator("small").innerText();
   if (!used.includes("Thursday at nine")) throw new Error(`the use was kept as "${used}", without the When he had just written`);
   await tap(page, page.getByRole("button", { name: "I did it again" }));
   await page.getByRole("textbox", { name: "What happened" }).fill("It held again");

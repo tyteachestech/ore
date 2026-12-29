@@ -158,7 +158,8 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
     }
   };
 
-  useEffect(() => {
+  // As it comes onto the page, not once it is drawn: Esc pressed in between was lost.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (blocked || escTaken(e)) return;
       if (is(e, "finish") && (state.at === "write" || state.at === "failed")) {
@@ -397,7 +398,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
     onReview && due > 0 && { label: `Review only ${skill.name}’s exercises`, why: `${run.missed.length ? "What you left out comes back best tested, not reread. · " : ""}${due} due now`, go: onReview },
     { label: "Back to the note", why: "", go: onClose },
   ].filter((c): c is { label: string; why: string; go: () => void } => !!c);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !escTaken(e) && !e.metaKey && !e.ctrlKey && !e.altKey) (e.preventDefault(), onClose());
     };
