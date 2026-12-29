@@ -291,7 +291,7 @@ export function Piece({ text, from, kept, onSave, onEditing }: {
   const piece = useRef<HTMLButtonElement>(null);
   const answer = useRef<HTMLElement | null>(null);
   useFocusBack(draft !== null, piece, answer);
-  const box = (li: HTMLLIElement | null) => void (li && (answer.current = li.closest(".qa-box, .desk-one")?.querySelector<HTMLElement>(".field:not(.qa-piece-edit)") ?? null));
+  const box = (li: HTMLLIElement | null) => void (li && (answer.current = li.closest(".qa-box, .desk-one, .quest")?.querySelector<HTMLElement>(".field:not(.qa-piece-edit)") ?? null));
   if (draft === null)
     return (
       <li ref={box}>

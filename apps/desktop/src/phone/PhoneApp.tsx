@@ -18,6 +18,8 @@ import { LongList, OnScreen } from "../Lite";
 import { lastToday } from "../ReviewPick";
 import { usePullToSearch } from "./pull-search";
 import { EmptyStart, Home, rowLine } from "../Home";
+import { QUESTS } from "../quests/quest";
+import { QuestHome } from "../quests/QuestHome";
 import type { Sub } from "../Forge";
 import { ranked } from "../match";
 import { SkillPage } from "../SkillPage";
@@ -1377,7 +1379,11 @@ function LibraryApp() {
             {rootTab === "feed" ? (
               <PhoneFeed tick={feedTick} notify={notify} onOpen={openPost} onFollow={() => setFollowing(true)} refresh={feedRefresh} />
             ) : rootTab === "today" ? (
-              <Home
+              QUESTS ? <QuestHome
+                items={items ?? []} empty={items?.length === 0 && !waiting.length} skills={skills} skillsLoading={!skillsKnown} itemsReady={!!items} reload={tick} blocked={!!(skill || openId || reviewing)} notify={notify}
+                onAdd={() => (setNaming(false), setAdding({}))} onAdded={() => void refresh()} onReview={(pick, short) => setReviewing({ pick, short, run: 0 })} onOpenSource={(id, at) => open(id, at)}
+                onOpenSkill={(id, sub = null) => { setDirectPlan(sub); subOf.current = id; setSkill(id); setSkillSub(sub); }} sourceMenu={row.menu}
+              /> : <Home
                 onAdd={() => (setNaming(false), setAdding({}))}
                 items={items ?? []}
                 empty={items?.length === 0 && !waiting.length}

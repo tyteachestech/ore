@@ -1,12 +1,12 @@
 // The app as one web page to try a change in (a private Artifact, a file server): the real screens and the real core on a
 // snapshot of a scratch library, in the Mac's layout on a wide window and the iPhone's on a narrow one. Nothing he does
 // in it is kept after a reload, and no AI runs.
-//   bun apps/desktop/scripts/preview.ts <library folder> <new folder> [--skill <id>] [--title <name>]
+//   bun apps/desktop/scripts/preview.ts <library folder> <new folder> [--skill <id>] [--title <name>] [--quests]
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const { values, positionals } = parseArgs({ args: process.argv.slice(2), options: { skill: { type: "string" }, title: { type: "string" } }, allowPositionals: true });
+const { values, positionals } = parseArgs({ args: process.argv.slice(2), options: { skill: { type: "string" }, title: { type: "string" }, quests: { type: "boolean" } }, allowPositionals: true });
 const [library, out] = positionals.map((p) => resolve(p));
 if (!library || !out) throw new Error("preview.ts <library folder> <new folder>");
 if (existsSync(out)) throw new Error(`${out} is there already`);
@@ -14,7 +14,7 @@ const app = resolve(import.meta.dir, "..");
 
 const heads: Record<string, string> = {};
 for (const kind of ["mac", "phone"]) {
-  const env = { ...process.env, ORE_PREVIEW: kind, ORE_PHONE_LIBRARY: library, ORE_SOUNDS: "/nowhere", ...(kind === "phone" ? { ORE_PHONE: "1" } : {}) };
+  const env = { ...process.env, ORE_PREVIEW: kind, ORE_PHONE_LIBRARY: library, ORE_SOUNDS: "/nowhere", ...(values.quests ? { VITE_QUESTS: "1" } : {}), ...(kind === "phone" ? { ORE_PHONE: "1" } : {}) };
   const r = Bun.spawnSync(["bunx", "vite", "build", "--logLevel", "warn"], { cwd: app, env, stdout: "inherit", stderr: "inherit" });
   if (r.exitCode) process.exit(r.exitCode);
   const dist = join(app, "dist-preview", kind);

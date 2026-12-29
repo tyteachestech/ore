@@ -1,5 +1,5 @@
 import { SkillThenNow } from "./SkillThenNow";
-import { ArrowLeft, TryIcon, Archive, BookOpen, ListBullets, Pickaxe, Plus, Question as QuestionIcon, X } from "./icons";
+import { ArrowLeft, TryIcon, Archive, BookOpen, ListBullets, NoteIcon, Pickaxe, Plus, Question as QuestionIcon, X } from "./icons";
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
 import { HeadSearch } from "./HeadSearch";
@@ -33,6 +33,9 @@ import { QuestionsView } from "./skill/QuestionsView";
 import { useSkillRecall } from "./skill/recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu";
 import { toFirstRow } from "./skill/rows";
+import { useHeld } from "./PartRecall";
+import { QUESTS } from "./quests/quest";
+import { QuestSkill } from "./quests/QuestSkill";
 import { Strip } from "./skill/Strip";
 import { TriesView } from "./skill/TriesView";
 
@@ -117,7 +120,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   }, [loaded, noteScroll]);
   const editor = useRef<NoteEditorHandle>(null);
   // The iPhone's sheets: one open at a time, at its medium height first.
-  const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(() => (wantedQuestion(skill.id) ? "questions" : null));
+  const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(() => (!QUESTS && wantedQuestion(skill.id) ? "questions" : null));
   const [large, setLarge] = useState(false);
   const setSheet = (s: typeof sheet) => (setLarge(false), setSheetState(s));
   /** The sheet on screen: none while a screen it led to is over the page; back with Back, as he left it. */
@@ -167,6 +170,10 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const [asked, setAsked] = useState({ query: "", open: false });
   const askSheet = (id: string | null, ask = false) => (setQuestion(id), setAsking(ask), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
   const recalls = useRecalls(skill.id);
+  /** Quests: the page is his quests until he turns to the note. */
+  const [noteOn, setNoteOn] = useHeld(`note ${skill.id}`, !QUESTS);
+  const onQuests = QUESTS && !noteOn;
+  useEffect(() => { if (findInNote) setNoteOn(true); }, [findInNote]);
   useLayoutEffect(() => {
     if (!onMatches) return;
     const m = new Map<string, string[]>();
@@ -271,13 +278,18 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
         {stats && <StrengthLine s={stats} />}
       </header>
       <>
-          <Strip
-            toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}
-            onRead={onOpenSource} onReading={() => setSheet("sources")} onAdd={onAddSource} onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")}
-            onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
-          />
+          {onQuests ? (
+            <QuestSkill
+              skill={skill} qs={qs} edits={edits} tries={tries} open={question} onOpen={(id) => (setQuestion(id), pageRef.current?.closest(".phone-page")?.scrollTo({ top: 0 }))} asking={asking} onAsking={setAsking} notify={notify} onAdded={onAdded}
+              onSource={(id, at) => (at?.startsWith("q:") ? (onOpenAt ?? onOpenSource)(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id))} onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")}
+            />
+          ) : !QUESTS && <Strip
+              toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}
+              onRead={onOpenSource} onReading={() => setSheet("sources")} onAdd={onAddSource} onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")}
+              onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
+            />}
           {/* The note is the page (D438): read and written in place, as in Apple Notes. */}
-          <section className="skill-note phone-skill-note" data-tone="note" ref={noteCol}>
+          <section className="skill-note phone-skill-note" data-tone="note" ref={noteCol} hidden={onQuests}>
             <SkillThenNow pair={stats?.then_now} />
             {recall.warmUp && (
               <div className="warm-up">
@@ -290,7 +302,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={recall.start} last={(i) => cameWords(recalls.get(noteParts_[i]?.heading ?? ""))} />}
           </section>
           {drawing}
-          {phone.bar && parts.length > 1 && createPortal(
+          {phone.bar && !onQuests && parts.length > 1 && createPortal(
             <button className="phone-icon" aria-label="Contents" onClick={() => setSheet("contents")}>
               <ListBullets size={18} aria-hidden="true" />
             </button>,
@@ -298,9 +310,10 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
           )}
           {/* Liquid Glass's floating toolbar: what sits beside the note, one tap away. */}
           <nav className="phone-skill-tools" aria-label={`${skill.name} tools`}>
+            {QUESTS && <button onClick={() => (setNoteOn(!noteOn), pageRef.current?.closest(".phone-page")?.scrollTo({ top: 0 }))}>{noteOn ? <><QuestionIcon size={20} aria-hidden="true" />Quests</> : <><NoteIcon size={20} aria-hidden="true" />Note</>}</button>}
             <button onClick={() => setSheet("sources")}><BookOpen size={20} aria-hidden="true" />Reading</button>
-            <button onClick={() => askSheet(null)}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
-            <button onClick={() => onSub("forge")}><TryIcon size={20} aria-hidden="true" />Tries</button>
+            {!QUESTS && <button onClick={() => askSheet(null)}><QuestionIcon size={20} aria-hidden="true" />Questions</button>}
+            {!QUESTS && <button onClick={() => onSub("forge")}><TryIcon size={20} aria-hidden="true" />Tries</button>}
             {!skill.archived && canRecall(skill, noteParts_, [], recall.onTen) && (
               <RecallMenu
                 skill={skill} parts={noteParts_} drawings={[]} recalls={recalls} onPart={recall.start}

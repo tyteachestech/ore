@@ -9,7 +9,7 @@ import type {
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 export type { AddedCourse, AddedSource, AppliedFiling, InboxImports, QuestionList, SavedTry, SourceList, TryList } from "./cmd-items.ts";
 export type { FeedData, KeptPost, ReleasedPost } from "./cmd-feed.ts";
-import type { DueRow, ReviewOpening, ReviewRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
+import type { DueRow, ReviewOpening, ReviewRow, ShownCard, SkillStatsRow, withHistory } from "./cmd-study.ts";
 
 /** Whether an archive or restore changed the source or skill. */
 export type ArchiveChange = Awaited<ReturnType<typeof archiveSkill | typeof setItemArchived>>;
@@ -74,6 +74,8 @@ export type ReviewProgress = NonNullable<ReviewOpening["today"]>;
 /** `ore card show` and `ore card set`. */
 export type CardFull = Any<ShownCard>;
 export type CardHistory = ReturnType<typeof cardHistory>;
+/** `ore cards --history`: one exercise with its reviews. */
+export type HeldCard = ReturnType<typeof withHistory>[number];
 /** `ore edit --skills`: each of the source's exercises and its skills before (`cards_before`), passed back as --cards for Undo. */
 export type CardSkills = ReturnType<typeof itemCardSkills>;
 /** `ore ask`, including the author of any proposed wording. */

@@ -112,10 +112,17 @@ const oneLine = (s: string, n = 90) => {
   return t.length > n ? t.slice(0, n - 1) + "…" : t;
 };
 
+/** Exercises with their reviews, for a skill's memory lines. */
+export const withHistory = (lib: Library, cards: Card[], stateOf: (c: Card) => CardState) => {
+  const reviews = new Map<string, { ts: string; rating: 1 | 2 | 3 | 4 }[]>();
+  for (const r of readReviews(lib)) reviews.set(r.card, [...(reviews.get(r.card) ?? []), { ts: r.ts, rating: r.rating as 1 | 2 | 3 | 4 }]);
+  return cards.map((c) => ({ ...cardJson(lib, c, stateOf(c)), reviews: reviews.get(c.meta.id) ?? [] }));
+};
+
 export const studyCommands: Record<string, Command> = {
   cards: {
-    usage: "[--state s] [--item i] [--skill s]",
-    options: { state: { type: "string" }, item: { type: "string" }, skill: { type: "string" } },
+    usage: "[--state s] [--item i] [--skill s] [--history]   --history adds each exercise's reviews",
+    options: { state: { type: "string" }, item: { type: "string" }, skill: { type: "string" }, history: { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       const state = oneOf(f.state, CardState.options, "state");
@@ -130,7 +137,7 @@ export const studyCommands: Record<string, Command> = {
         (c) => (!state || stateOf(c) === state) && (!item || c.meta.item === item) && (!f.skill || c.meta.skills.includes(f.skill as string)),
       );
       return {
-        data: cards.map((c) => cardJson(lib, c, stateOf(c))),
+        data: f.history ? withHistory(lib, cards, stateOf) : cards.map((c) => cardJson(lib, c, stateOf(c))),
         text: cards.length ? table(cards.map((c) => [c.meta.id, stateOf(c), c.meta.kind, c.meta.content_type, oneLine(c.question, 70)])) : "No cards.",
       };
     },

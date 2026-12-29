@@ -267,8 +267,9 @@ export function findAnnotation(lib: Library, ref: string): { item: Item; annotat
   return { item, annotation: own.annotation };
 }
 
+/** A question and nothing to read, also once he has planned to use its answer (the plan is a mark on the question). */
 export function onlyQuestion(a: Annotation): boolean {
-  return marksOf(a).length === 1 && hasMark(a, "question") && !markText(a, "keep");
+  return hasMark(a, "question") && !hasMark(a, "card") && !markText(a, "keep");
 }
 
 /** A snippet that only carries a question (typed on a skill page, or captured with Question intent) or

@@ -44,6 +44,8 @@ import { LongList, OnScreen, useLite } from "./Lite";
 import { citeSources, copyCited } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
+import { QUESTS } from "./quests/quest";
+import { QuestHome } from "./quests/QuestHome";
 import { comingBackHome, EmptyStart, Home } from "./Home";
 import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
 import { closeFeedPost, dropFeedPost, openFeedPost } from "./feed-actions";
@@ -2514,6 +2516,11 @@ export function App() {
           >
             {list}
           </SkillPage>
+        ) : onHome && QUESTS ? (
+          <QuestHome
+            items={items ?? []} empty={sourcesReady && !listError && items?.length === 0} skills={skills} skillsLoading={skillsLoading} itemsReady={sourcesReady} reload={homeTick} blocked={overlay} notify={notify}
+            onAdd={() => setAdding(true)} onAdded={reload} onReview={(pick, short) => startReview(pick, undefined, short)} onOpenSource={openSource} onOpenSkill={openSkill} sourceMenu={rowActions} onRetry={reload}
+          />
         ) : onHome ? (
           <Home
             onAdd={() => setAdding(true)}

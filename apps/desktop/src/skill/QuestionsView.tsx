@@ -94,7 +94,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
 }
 
 /** What he can do to a question, from its row and on its page. */
-function questionActions(q: Question, { edits, onSource }: Pick<Common, "edits" | "onSource">, more: MenuAction[] = []): MenuAction[] {
+export function questionActions(q: Question, { edits, onSource }: Pick<Common, "edits" | "onSource">, more: MenuAction[] = []): MenuAction[] {
   const done = q.status === "done";
   return [
     ...(typedQuestion(q) ? [] : [{ id: "open", label: "Open passage", run: () => onSource(q.item, q.id) }]),
@@ -102,6 +102,55 @@ function questionActions(q: Question, { edits, onSource }: Pick<Common, "edits" 
     { id: "status", label: done ? "Reopen" : "Mark answered", run: () => void edits.setStatus(q, done ? "open" : "done") },
     askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void edits.remove(q) }, "Delete this question"),
   ];
+}
+
+/** Sources that could answer a question, looked for on the web and added one click at a time. */
+export function useResearch(q: Question, { skill, notify, reload, onAdded }: { skill?: Skill; notify: Notify; reload: () => void; onAdded: () => void }) {
+  const [found, setFound] = useState<Research["sources"] | null>(null);
+  const [seeking, setSeeking] = useState(false);
+  const [adding, setAdding] = useState<Record<string, "busy" | "added">>({});
+  const seek = async () => {
+    if (seeking) return;
+    setSeeking(true);
+    try { setFound((await ore<Research>("research", q.id)).sources); } catch (e) { notify(errorText(e, "find sources"), "error"); }
+    setSeeking(false);
+  };
+  // D17: one click adds one source, filed under this skill and linked to the question; never added by itself.
+  const add = async (url: string) => {
+    if (adding[url]) return;
+    const show = (to?: "busy" | "added") => setAdding(({ [url]: _, ...rest }) => (to ? { ...rest, [url]: to } : rest));
+    show("busy");
+    try {
+      const r = await ore<AddedSource>("add", url, ...(skill ? [opt("skill", skill.id)] : []), opt("for", q.id));
+      const refresh = async () => { onAdded(); reload(); };
+      const { undo, redo } = importHistory([r], ore, refresh);
+      show("added");
+      // The question stays linked. The Add button changes back only once Undo or Redo has succeeded.
+      const message = r.kept ? addedAgain(r.title, r.filed ?? [], !!r.restored, skill ? [skill] : [], skill ? [skill.id] : []) : `Added “${r.title}”`;
+      notify(message, "info", undo && (() => undo().then(() => show())), redo && (() => redo().then(() => show("added"))));
+      await refresh();
+    } catch (e) {
+      show();
+      notify(errorText(e), "error");
+    }
+  };
+  return { found, seeking, adding, seek, add };
+}
+export function Found({ found, seeking, adding, seek, add }: ReturnType<typeof useResearch>) {
+  return (
+    <>
+          {seeking ? <Working label="Finding sources…" /> : !found ? <button className="settings-btn" onClick={() => void seek()}>Find something to read</button> : !found.length ? <p className="quiet">No sources found for this question. <button className="settings-btn" onClick={() => void seek()}>Look again</button></p> : (
+            <ul className="desk-found">
+              {found.map((s) => (
+                <li key={s.url}>
+                  <div><b>{s.title}</b><small>{s.site} · {s.type}</small><p>{s.why}</p></div>
+                  {adding[s.url] === "busy" ? <Working label="Adding…" slow="A long page or video takes a minute." /> : <button className="settings-btn" disabled={adding[s.url] === "added"} onClick={() => void add(s.url)}>{adding[s.url] === "added" ? "Added" : "Add"}</button>}
+                </li>
+              ))}
+            </ul>
+          )}
+    </>
+  );
 }
 
 function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, strike, onSource, onPart, onReview, onAdded, notify }: Common & { q: Question; /** It stays open as it moves to Answered. */ onStay: () => void }) {
@@ -155,34 +204,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
     void a.send(!finish ? "contribution" : card ? "done" : "card");
   };
 
-  const [found, setFound] = useState<Research["sources"] | null>(null);
-  const [seeking, setSeeking] = useState(false);
-  const [adding, setAdding] = useState<Record<string, "busy" | "added">>({});
-  const seek = async () => {
-    if (seeking) return;
-    setSeeking(true);
-    try { setFound((await ore<Research>("research", q.id)).sources); } catch (e) { notify(errorText(e, "find sources"), "error"); }
-    setSeeking(false);
-  };
-  // D17: one click adds one source, filed under this skill and linked to the question; never added by itself.
-  const add = async (url: string) => {
-    if (adding[url]) return;
-    const show = (to?: "busy" | "added") => setAdding(({ [url]: _, ...rest }) => (to ? { ...rest, [url]: to } : rest));
-    show("busy");
-    try {
-      const r = await ore<AddedSource>("add", url, opt("skill", skill.id), opt("for", q.id));
-      const refresh = async () => { onAdded(); qs.reload(); };
-      const { undo, redo } = importHistory([r], ore, refresh);
-      show("added");
-      // The question stays linked. The Add button changes back only once Undo or Redo has succeeded.
-      const message = r.kept ? addedAgain(r.title, r.filed ?? [], !!r.restored, [skill], [skill.id]) : `Added “${r.title}”`;
-      notify(message, "info", undo && (() => undo().then(() => show())), redo && (() => redo().then(() => show("added"))));
-      await refresh();
-    } catch (e) {
-      show();
-      notify(errorText(e), "error");
-    }
-  };
+  const { found, seeking, adding, seek, add } = useResearch(q, { skill, notify, reload: qs.reload, onAdded });
   const openQuestion = () => onSource(q.item, q.id);
   const actions = questionActions(q, { edits, onSource }, done ? [] : [{ id: "research", label: "Find more to read", run: () => void seek() }]);
   const inNote = done && last ? partHolding(noteText, parts, last.text) : -1;
@@ -282,16 +304,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
       )}
       {!done && (seeking || found || (!may.length && !pieces.length)) && (
         <section>
-          {seeking ? <Working label="Finding sources…" /> : !found ? <button className="settings-btn" onClick={() => void seek()}>Find something to read</button> : !found.length ? <p className="quiet">No sources found for this question. <button className="settings-btn" onClick={() => void seek()}>Look again</button></p> : (
-            <ul className="desk-found">
-              {found.map((s) => (
-                <li key={s.url}>
-                  <div><b>{s.title}</b><small>{s.site} · {s.type}</small><p>{s.why}</p></div>
-                  {adding[s.url] === "busy" ? <Working label="Adding…" slow="A long page or video takes a minute." /> : <button className="settings-btn" disabled={adding[s.url] === "added"} onClick={() => void add(s.url)}>{adding[s.url] === "added" ? "Added" : "Add"}</button>}
-                </li>
-              ))}
-            </ul>
-          )}
+          <Found {...{ found, seeking, adding, seek, add }} />
         </section>
       )}
 

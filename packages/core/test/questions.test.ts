@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { addHighlight, findAnnotation } from "../src/annotations.ts";
+import { addHighlight, findAnnotation, isQuestionOnly } from "../src/annotations.ts";
+import { listTries, planTry } from "../src/tries.ts";
 import { pendingHighlights } from "../src/ai/enrich.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
 import { findItem, setItemArchived } from "../src/items.ts";
@@ -148,4 +149,15 @@ describe("questions → answers and sources (D75)", () => {
     expect(listQuestions(lib, { item: src.meta.id }).map((q) => q.id)).toEqual([mine.id]);
     expect(findItem(lib, src.meta.id).meta.question_matches).toBeUndefined();
   });
+});
+
+test("a question he plans to use stays a question: no source to read, still his own words", async () => {
+  const lib = await tempLibrary();
+  const { item, annotation } = await addSnippet(lib, { text: "How long should I wait before I step in?", intent: "question" });
+  await reviseAnnotation(findItem(lib, item.meta.id), annotation, { marks: ["question", "apply"] });
+  expect(isQuestionOnly(findItem(lib, item.meta.id))).toBe(true);
+  expect(listQuestions(lib)[0]).toMatchObject({ id: annotation.id, typed: true });
+  await planTry(lib, annotation.id, { plan: "Count to three", when: "When someone goes quiet" });
+  expect(listTries(lib)[0]).toMatchObject({ id: annotation.id, note: "Count to three", status: "open" });
+  expect(listQuestions(lib)[0]).toMatchObject({ typed: true });
 });

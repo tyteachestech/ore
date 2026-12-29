@@ -24,6 +24,8 @@ import { focusQuietly, load, save, usable } from "../util";
 import { noteParts } from "../../../../packages/core/src/note-parts";
 import { citesOf, headingsOf, Margin, plain, wordsOf } from "./Margin";
 import { QuestionsView } from "./QuestionsView";
+import { QUESTS } from "../quests/quest";
+import { QuestSkill } from "../quests/QuestSkill";
 import { dropHeld, useHeld } from "../PartRecall";
 import { keepListScroll } from "../list-scroll";
 import { useSkillRecall } from "./recall-run";
@@ -37,7 +39,7 @@ import "./skill.css";
 const DiagramFocus = lazy(() => import("./DiagramFocus"));
 
 type View = "note" | "read" | "questions" | "tries";
-const VIEWS: [View, string, Icon][] = [["note", "Note", NoteIcon], ["read", "Reading", BookOpen], ["questions", "Questions", QuestionIcon], ["tries", "Tries", TryIcon]];
+const VIEWS: [View, string, Icon][] = QUESTS ? [["questions", "Quests", QuestionIcon], ["note", "Note", NoteIcon], ["read", "Reading", BookOpen]] : [["note", "Note", NoteIcon], ["read", "Reading", BookOpen], ["questions", "Questions", QuestionIcon], ["tries", "Tries", TryIcon]];
 /** The room a drawing needs beside its text: under this the page is one column of text with drawings across it. */
 const WIDE = 1320, TEXT = 480, GAP = 48;
 
@@ -58,7 +60,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const qs = useQuestions("skill", skill.id);
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
 
-  const [tab, setTab] = useHeld<Exclude<View, "tries">>(`tab ${skill.id}`, "note");
+  const [tab, setTab] = useHeld<Exclude<View, "tries">>(`tab ${skill.id}`, QUESTS ? "questions" : "note");
   const view: View = sub ? "tries" : tab;
   const [question, setQuestion] = useHeld<string | null>(`question ${skill.id}`, null);
   const [asking, setAsking] = useState(false);
@@ -247,14 +249,16 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   });
-  // Esc on any other tab is back on the note, once what is open in it has had the key.
+  // Esc on any other tab is back on the note (or the quests), once what is open in it has had the key.
   useEffect(() => {
-    if (view === "note") return;
+    if (view === (QUESTS ? "questions" : "note") && !(QUESTS && question)) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || blocked || escTaken(e)) return;
       if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true'], [role='menu'], [role='dialog']") || document.querySelector("[data-radix-popper-content-wrapper]")) return;
       e.preventDefault();
-      toNote();
+      if (!QUESTS) return toNote();
+      if (view === "questions") setQuestion(null);
+      show("questions");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -274,7 +278,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const openPart = opened ? partOf(opened.dom) : -1;
 
   return (
-    <div className="skill-page desk" data-color={skill.color} data-view={view} ref={page}>
+    <div className="skill-page desk" data-color={skill.color} data-view={view} data-quests={QUESTS || undefined} ref={page}>
       {find.open && (
         <FindBar
           roots={() => [find.note || onNote ? sheet.current : pane.current]} scope={find.note ? "note" : "page"} within={onNote ? scroller.current : pane.current}
@@ -314,7 +318,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         {/* What the skill is for, straight under its name; the icon stands beside the two. */}
         <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         <div className="desk-nav" data-tauri-drag-region>
-          <Tabs.Root value={view} onValueChange={(v) => show(v as View)} className="desk-tabs">
+          <Tabs.Root value={QUESTS && view === "tries" ? "questions" : view} onValueChange={(v) => (QUESTS && v === "questions" && setQuestion(null), show(v as View))} className="desk-tabs">
             <Tabs.List className="side-tabs" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
               {VIEWS.map(([id, name, Mark]) => <Tabs.Trigger key={id} value={id}><Mark size={15} aria-hidden="true" />{name}</Tabs.Trigger>)}
             </Tabs.List>
@@ -334,13 +338,13 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           onMouseDown={clickBelow(editor)}
         >
           <div className="desk-sheet">
-            <div onMouseDown={(e) => e.stopPropagation()}>
+            {!QUESTS && <div onMouseDown={(e) => e.stopPropagation()}>
               <Strip
                 toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}
                 onRead={onOpenSource} onReading={() => show("read")} onAdd={onAddSource} onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion}
                 onQuestions={() => show("questions")} onAsk={() => (setAsking(true), show("questions"))}
               />
-            </div>
+            </div>}
             <section className="skill-note" data-tone="note" ref={sheet} data-wide={beside > 0 || undefined}>
               <SkillThenNow pair={stats?.then_now} />
               <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={empty ? "Start writing. Type / for blocks and drawings." : "Type / for blocks, [[ to link."} />
@@ -366,6 +370,11 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 </div>
                 {children}
               </div>
+            ) : view === "questions" && QUESTS ? (
+              <QuestSkill
+                skill={skill} qs={qs} edits={edits} tries={tries} open={question} onOpen={setQuestion} asking={asking} onAsking={setAsking} notify={notify} onAdded={onAdded}
+                onSource={(id, at) => (at?.startsWith("q:") ? openAt(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id))} onTry={openTry} onTries={() => show("tries")}
+              />
             ) : view === "questions" ? (
               <QuestionsView
                 skill={skill} qs={qs} edits={edits} parts={parts} cites={cites} noteText={text} append={notes.append} strike={notes.strike} notify={notify}
