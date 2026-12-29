@@ -587,7 +587,7 @@ journey("tutor draft: a half-written message and its @ mention survive closing a
     if (!visible) throw new Error("the moving pane cut off the mention list (F-new-moving-mention)");
     await page.keyboard.press("Shift"); // settle without changing the draft
   }
-  await slow.evaluate(el => el.remove());
+  await slow.evaluate(el => el.parentNode?.removeChild(el));
   await page.keyboard.press("Enter");
   await field.pressSequentially("say about tools?");
   await page.keyboard.press("Escape");
