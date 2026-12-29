@@ -575,6 +575,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   const loaded = notes.text !== null;
   /** True until the saved place is put back: scrolls before then (the panel changing what it holds) aren't his. */
   const restoring = useRef(true);
+  const under = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -583,7 +584,12 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     return () => el.removeEventListener("scroll", keep);
   }, [key, scroller]);
   // Text from outside the editor (a saved recall, ⌘Z) draws it anew, empty for a few frames: his place is put back.
-  useLayoutEffect(() => void (restoring.current = true), [notes.version]);
+  // Feedback standing under the note waits out of sight till then: the note came in above it and pushed its × from
+  // under his press (F-new-recall-dismiss-press-moved).
+  useLayoutEffect(() => {
+    restoring.current = true;
+    under.current!.dataset.settling = "";
+  }, [notes.version, key]);
   useEffect(() => {
     const el = scroller.current;
     if (!loaded || !el) return;
@@ -591,7 +597,11 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     // The editor lays out over a few frames: set it until the panel is tall enough to hold it.
     let n = 0;
     let raf = 0;
-    const stop = () => void (restoring.current = false);
+    const stop = () => {
+      restoring.current = false;
+      delete under.current?.dataset.settling;
+    };
+    const drawn = () => !notes.text?.trim() || !!el.querySelector(".ProseMirror")?.textContent;
     const put = () => {
       // A chapter's prompts opened with the note: their place wins (NoteEditor's `scaffold`).
       if (el.querySelector(".ghost")) return stop();
@@ -602,7 +612,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
         return void (raf = requestAnimationFrame(++n < 60 ? put : stop));
       }
       el.scrollTop = want;
-      if (Math.abs(el.scrollTop - want) > 1 && ++n < 60) raf = requestAnimationFrame(put);
+      if ((!drawn() || Math.abs(el.scrollTop - want) > 1) && ++n < 60) raf = requestAnimationFrame(put);
       else raf = requestAnimationFrame(stop);
     };
     // He scrolls first: his place wins.
@@ -614,7 +624,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   return (
     <>
       <NoteBody notes={notes} editorRef={editorRef} targets={targets} onOpen={onOpen} place={`item:${id}`} label="Source note" placeholder="The big idea, and what it connects to… / for blocks, [[ to link." />
-      {tail}
+      <div ref={under} className="under-note">{tail}</div>
       <LinkedFrom target={target} onOpen={onOpen} />
     </>
   );

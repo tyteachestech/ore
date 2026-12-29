@@ -30,6 +30,8 @@
 .home-thing > .desk-mark { margin-inline: 1px 2px; }
 .home-thing .title { font-size: 15px; font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; }
 .home-thing .title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* The whole row is the touch, not only its words. */
+.home-thing .home-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 
 .phone .home-goal { padding: 20px; }
 .phone .home-ask-q { font-size: calc(22px * var(--type, 1)); line-height: 1.3; }
