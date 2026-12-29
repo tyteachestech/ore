@@ -317,6 +317,15 @@ journey("review: a day after he last touched what he is trying, a session starts
     await page.locator(".try-moment").filter({ hasText: "Your first real use of this" }).waitFor();
     const uses = async () => ((await ore("tries", "--skill", "habits")) as TryRec[]).find(t => t.id === mine.id)?.uses ?? [];
     await until("the use is kept on the try", async () => (await uses()).length === 1);
+    // ⌘Z takes the use back, and its two questions with it: their words would have gone on an older use.
+    await ask.getByLabel("What happened").waitFor();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Meta+z");
+    await ask.getByRole("button", { name: "Yes, I used it" }).waitFor();
+    if (await ask.getByLabel("What happened").count()) throw new Error("How did it go? outlived the use it was about");
+    await until("the use is taken back", async () => (await uses()).length === 0);
+    await ask.getByRole("button", { name: "Yes, I used it" }).click();
+    await until("he used it after all", async () => (await uses()).length === 1);
     await ask.getByLabel("What happened").fill("The shoes got me out");
     await ask.getByRole("button", { name: "Save" }).click();
     await until("his words go on that same use", async () => { const u = await uses(); return u.length === 1 && (u[0] as { reflection?: string }).reflection === "The shoes got me out"; });

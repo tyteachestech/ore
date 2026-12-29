@@ -19,6 +19,8 @@ test("a pass minutes after a miss proves nothing; the next day's first answer do
   const reviews = [r("p", "2026-12-01T10:00:00"), r("p", "2026-12-08T10:00:00", 1), r("p", "2026-12-08T10:05:00"), r("f", "2026-12-08T10:06:00", 1, "v"), r("f", "2026-12-08T10:11:00", 3, "v")];
   expect(shown(cards, reviews, "s")).toMatchObject({ explained: 0, applied: 0, history: [] });
   expect(shown(cards, [...reviews, r("p", "2026-12-09T10:00:00")], "s").explained).toBe(1);
+  // Nor when midnight falls between the miss and its retry.
+  expect(shown(cards, [r("p", "2026-12-01T10:00:00"), r("p", "2026-12-08T23:57:00", 1), r("p", "2026-12-09T00:04:00")], "s").explained).toBe(0);
 });
 
 import { tempLibrary } from "./helpers";

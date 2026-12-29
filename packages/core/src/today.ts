@@ -10,6 +10,7 @@ import { readReviews, type reviewHistory, type Review } from "./reviews.ts";
 import { readSessions } from "./sessions.ts";
 import { loadSkills, unfiled, type Skill } from "./skills.ts";
 import { localDay } from "./ids.ts";
+import { firstAnswers } from "./then-now.ts";
 import { loadParams, merged, nextState, zoneOf } from "./scheduler.ts";
 import { activeMs as active, medians, orderedDue, selectDue, selectDueFrom, type QueueOptions } from "./study.ts";
 
@@ -56,12 +57,9 @@ export interface SkillShown {
 export function shown(cards: Pick<CardRow, "id" | "kind" | "skills">[], reviews: Pick<Review, "card" | "ts" | "rating" | "variant">[], skill: string, tries: Annotation[] = [], onProof?: (review: Pick<Review, "card" | "ts" | "rating" | "variant">, kind: "explained" | "applied") => void): SkillShown {
   const mine = new Map(cards.filter((c) => c.skills.includes(skill)).map((c) => [c.id, c.kind]));
   const first = new Map<string, string>(), explained = new Set<string>(), applied = new Set<string>();
-  const days = new Map<string, number>(), seen = new Map<string, string>();
-  for (const r of reviews) {
-    if (!mine.has(r.card)) continue;
+  const days = new Map<string, number>();
+  for (const r of firstAnswers(reviews.filter((r) => mine.has(r.card)))) {
     const day = localDay(r.ts);
-    if (seen.get(r.card) === day) continue;
-    seen.set(r.card, day);
     let gain = 0;
     if (mine.get(r.card) === "prompt" && r.rating >= 3 && first.has(r.card) && first.get(r.card)! < day && !explained.has(r.card)) {
       explained.add(r.card);

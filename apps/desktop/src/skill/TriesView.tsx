@@ -93,7 +93,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
   const field = useRef<HTMLTextAreaElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const source = useSources(t.point ? [] : [t.item]).get(t.item);
-  const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: planOf(t) || undefined, reflection: t.reflection, when: t.when, line: t.line }] : [])];
+  const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: t.used_under ? t.used_under.plan : planOf(t) || undefined, reflection: t.reflection, when: (t.used_under ?? t).when, line: t.line }] : [])];
   const mole = useMoleLine(t, rounds);
   // It became his while this page was open: the tool lands with a pop.
   const was = useRef(mine);

@@ -10,14 +10,17 @@ export const THEN_NOW_BACK_DAYS = 180;
 /** What he recalled: the first answer to an exercise each day, when it was not a miss. A retry comes minutes after he
  *  saw the answer, so it shows nothing. `reviews` in time order. */
 export function recalledFirst(reviews: readonly Review[]): Set<Review> {
-  const seen = new Map<string, string>(), out = new Set<Review>();
-  for (const r of reviews) {
-    const day = localDay(r.ts);
-    if (seen.get(r.card) === day) continue;
-    seen.set(r.card, day);
-    if (r.rating > 1) out.add(r);
-  }
-  return out;
+  return new Set(firstAnswers(reviews).filter((r) => r.rating > 1));
+}
+
+/** Each exercise's first answer of the day, in time order. One soon after a miss is its retry, even past midnight. */
+export function firstAnswers<R extends Pick<Review, "card" | "ts" | "rating">>(reviews: readonly R[]): R[] {
+  const last = new Map<string, R>();
+  return reviews.filter((r) => {
+    const before = last.get(r.card);
+    last.set(r.card, r);
+    return !before || (localDay(before.ts) !== localDay(r.ts) && (before.rating > 1 || Date.parse(r.ts) - Date.parse(before.ts) >= 6 * 3_600_000));
+  });
 }
 
 /** First written answer and the last one in `latest` to the same idea; the longest interval wins. */

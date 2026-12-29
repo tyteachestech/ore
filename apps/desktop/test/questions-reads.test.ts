@@ -153,3 +153,8 @@ test("every question write counts, whichever screen made it: an answer's Undo, A
     expect(h.asked()).toBe(1);
   }
 });
+
+test("a try removed, and put back either way, has the skill's counts read again", () => {
+  for (const args of [["annotate", "t1", "--field=apply", "--status", "deleted"], ["annotate", "t1", "--mark=apply", "--enabled", "true"], ["annotate", "t1", "--status", "open"]])
+    expect(touches(args)).toContain("tries");
+});

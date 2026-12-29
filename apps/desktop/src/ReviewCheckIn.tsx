@@ -106,19 +106,20 @@ function Question({ t: asked, notify, pass, notYet, onUsed }: { t: Try; notify: 
   useEffect(() => { if (habit) markHabit(t.id, { offered: true }); }, [habit, t.id]);
   /** He used it and it is saved: what happened and what next are his to add, or to leave (D477). */
   const [used, setUsed] = useState(false);
-  const write = (use: ReturnType<typeof writeUse>) => change(notify, { message: use.msg, kind: "quiet", write: on => on ? use.run() : use.undo() });
+  const write = (use: ReturnType<typeof writeUse>, stands?: (on: boolean) => void) => change(notify, { message: use.msg, kind: "quiet",
+    write: async on => { await (on ? use.run() : use.undo()); stands?.(on); } });
   const save = async () => {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
     onUsed(true); // from the press: leaving while it saves is no "Not yet"
-    const ok = await write(habit ? amendUse(t, "", true) : writeUse(t, "", false));
-    if (!ok || !habit) await again();
+    // ⌘Z takes the use back: the questions about it go too, and he is asked again.
+    const ok = await (habit ? write(amendUse(t, "", true)) : write(writeUse(t, "", false), on => { onUsed(on); if (!on) setUsed(false); void again().then(() => on && setUsed(true)); }));
+    if (!ok) await again();
     saving.current = false;
     setBusy(false);
     if (!ok) onUsed(false);
     else if (habit) pass();
-    else setUsed(true);
   };
   // His words go on the use just saved.
   const addWords = async (text: string, mine: boolean, next?: string) => {

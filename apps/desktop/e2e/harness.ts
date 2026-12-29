@@ -139,6 +139,11 @@ async function safariBrowser(): Promise<Browser> {
   }
 }
 
+/** WebKit reports this at the window where Chromium only logs it: a ResizeObserver that changed a size it watches is
+ *  called again a frame later, by the standard. Nothing is lost and nothing shows. Reopen if a screen is seen
+ *  settling over several frames. */
+const HARMLESS = /^ResizeObserver loop completed with undelivered notifications/;
+
 /** The iPhone build (ORE_PHONE=1, src/phone), started the first time a phone journey needs it (on ORE_E2E_PHONE_PORT,
  *  vite's port + 2; E2E_PHONE_URL uses one already running). It runs the core inside the page, so it takes no bridge.
  *  Its library is a seed of its own (PHONE_LIB), never the one the desktop journeys change: the phone only reads the
@@ -205,7 +210,7 @@ async function openPhone(shellPort?: number, afterShell = ""): Promise<Page> {
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey, as `open` does: a page error on a phone page once came with no name (F86).
   const of = running;
-  page.on("pageerror", (e) => errors.push(`${of}: ${e.message}`));
+  page.on("pageerror", (e) => void (HARMLESS.test(e.message) || errors.push(`${of}: ${e.message}`)));
   // What the app's Tauri shell gives the page and a browser lacks: an image saved with a source loads through it.
   // A source's own files come from the phone build's dev server (vite.config.ts `/library-file`), as the shell's
   // asset protocol serves them from the folder.
@@ -245,10 +250,7 @@ async function open(url: string, engine: Engine): Promise<Page> {
   // A fetch WebKit refused "due to access control checks" also names the ore calls in flight then (F749).
   const of = running;
   page.on("pageerror", async (e) => {
-    // WebKit reports this at the window where Chromium only logs it: a ResizeObserver that changed a size it
-    // watches is called again a frame later, by the standard. Nothing is lost and nothing shows. Reopen if a
-    // screen is seen settling over several frames.
-    if (/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) return;
+    if (HARMLESS.test(e.message)) return;
     const calls = /access control/.test(e.message) ? await page.evaluate(() => JSON.stringify((window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT)).catch(() => "page closed") : "";
     errors.push(`${of}: ${e.message}${calls ? ` (in flight: ${calls})` : ""}`);
   });
