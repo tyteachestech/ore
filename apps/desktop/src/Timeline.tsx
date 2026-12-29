@@ -30,7 +30,7 @@ function place(steps: readonly Step[], high: number) {
   return { at, parts, wide: x + 4, up: (held: number) => up(heightOf(held, steps)) };
 }
 
-/** One exercise's memory as a line that builds up (D-new-memory-line): each recall lifts it, the slope after it is gentler each
+/** One exercise's memory as a line that builds up (D479): each recall lifts it, the slope after it is gentler each
  *  time, and what he has built stays filled in under it. The dots are his reviews; the slopes are estimates. `fresh`: the
  *  last rise is drawn in. `past`: the longest he held before he missed it, a mark the new rise passes. */
 export function MemoryLine({ steps, high = HIGH, fresh, past }: { steps: readonly Step[]; high?: number; fresh?: boolean; past?: number }) {

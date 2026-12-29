@@ -60,7 +60,7 @@ test("a gap is said in the unit a person would use, never more than he held", ()
   expect([1, 13, 14, 27, 60, 61, 95, 729, 730].map(span)).toEqual(["1 day", "13 days", "2 weeks", "3 weeks", "8 weeks", "2 months", "3 months", "23 months", "2 years"]);
 });
 
-test("each rating says what it showed: a recall its gap, a miss only a gap of a week or more held before (D-new-memory-line)", () => {
+test("each rating says what it showed: a recall its gap, a miss only a gap of a week or more held before (D479)", () => {
   expect(line([[70, 3], [56, 3]], 3)).toBe("held: Held 8 weeks");
   expect(line([[70, 3], [56, 3]], 2)).toBe("held: Held 8 weeks"); // Hard is still a recall
   expect(line([[70, 3], [42, 3]], 1)).toBe("miss: Held 4 weeks before");

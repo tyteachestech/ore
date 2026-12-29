@@ -4251,7 +4251,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 :is(.home-gear, .review-passage figcaption button, .review-quotes button, .review-tools button, .ask-starters button, .cite, .tutor-sources,
   .library-sources button, .settings-back, .tutor-chip button, .tutor-acts button, .tutor-title):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
-/* Timeline.tsx (D149, D-new-memory-line): an exercise's memory as a line that builds up, filled in under it. */
+/* Timeline.tsx (D149, D479): an exercise's memory as a line that builds up, filled in under it. */
 .memory-line { flex: none; display: block; overflow: visible; }
 .memory-path { fill: none; stroke: var(--skill, var(--muted)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .memory-fill { fill: var(--skill, var(--muted)); opacity: 0.16; }
@@ -4265,7 +4265,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .timeline-held { flex: none; color: var(--muted); font-size: 13px; }
 /* A rating waiting for its second press. */
 .review-guard { margin: 10px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
-/* What a rating showed (D271, D-new-memory-line): a chip in the head bar, its line climbing to the gap he just held, then
+/* What a rating showed (D271, D479): a chip in the head bar, its line climbing to the gap he just held, then
    the words. It never sits over the question or a button, and never holds the next exercise back. */
 .review-moment { position: absolute; z-index: 5; left: 50%; top: 6px; display: flex; align-items: center; gap: 12px; height: 40px; width: max-content; max-width: calc(100% - 32px); padding: 0 16px 0 12px; box-shadow: var(--float); border-radius: 999px; background: var(--bg-raised, var(--bg)); translate: -50% 0; overflow: hidden; animation: moment-drop var(--t-4) var(--ease-out) both, moment-leave var(--t-3) var(--ease-out) 3.2s forwards; pointer-events: none; }
 .review-moment[data-kind="miss"] { animation-delay: 0s, 4.7s; }

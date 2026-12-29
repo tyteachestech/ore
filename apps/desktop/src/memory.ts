@@ -1,6 +1,6 @@
 import type { CardHistory } from "./ore";
 
-// What he has shown he can remember, from his reviews alone (D-new-memory-line): the gaps he recalled an exercise
+// What he has shown he can remember, from his reviews alone (D479): the gaps he recalled an exercise
 // across. No estimate counts here, so a line drawn from it never claims more than he did.
 
 type Rated = CardHistory["reviews"][number];

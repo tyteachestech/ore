@@ -1,7 +1,7 @@
 import { span, stepsOf } from "./memory";
 import type { CardHistory } from "./ore";
 
-/** What a rating showed about his memory (D-new-memory-line), said once he has rated and never before: `held` recalled it across
+/** What a rating showed about his memory (D479), said once he has rated and never before: `held` recalled it across
  *  a gap of days, `back` passed the longest gap he had before he missed it, `longest` the longest gap he has recalled
  *  anything across, `applied` solved it as a new case for the first time, `miss` a miss on one he once held a week or
  *  more, which says what he proved and never that it is lost. A first look, or a second one the same day, says nothing. */

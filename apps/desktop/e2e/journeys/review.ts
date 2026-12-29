@@ -627,7 +627,7 @@ async function heldMemory(page: Page) {
   });
 }
 
-journey("review: Good over a miss takes a second press, and a miss names the gap he once held; ⌘Z takes both back (D237, D-new-memory-line)", async (page) => {
+journey("review: Good over a miss takes a second press, and a miss names the gap he once held; ⌘Z takes both back (D237, D479)", async (page) => {
   await heldMemory(page);
   await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 1, gaps: [], feedback: "", covered: [false, false] } }));
   await startReview(page, /Teaching/);
