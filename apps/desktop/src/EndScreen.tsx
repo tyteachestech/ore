@@ -223,7 +223,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   let g = 0;
   return (
     <div className="review-end" role="status" ref={setHost} data-missed={missedOpen || undefined}>
-      <header className="end-day">
+      <header className="end-day" data-closed={closed && !calm ? "" : undefined}>
         {goal && <Ring value={part(t)} from={end.turned ? 0 : part(b)} met={t.met} size={56} label={`${minutes(t.active_ms, goalMs)} of ${t.goal_minutes} minutes today`} />}
         <h2>
           <span aria-hidden="true"><Letters text={shown} />{unit}</span>
@@ -246,7 +246,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
               <li key={w.skill} data-color={sk?.color}>
                 {sk && <SkillIcon icon={sk.icon} color={sk.color} dot />}
                 <span className="end-won-name">{sk?.name ?? "No skill"}</span>
-                {w.level && <span className="end-won-level">Level {w.level}</span>}
+                {w.level && <span className="end-won-level" data-landed={speaks && !calm ? "" : undefined}>Level {w.level}</span>}
                 {w.gems.length > 0 && (
                   <span className="end-won-gems" role="img" aria-label={[solid && `${solid} cut`, polished && `${polished} polished`].filter(Boolean).join(", ")}>
                     {w.gems.slice(0, GEMS).map((x, i) => {
