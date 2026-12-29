@@ -26,7 +26,7 @@ journey("phone: Today's buttons come with its question, so none moves under a fi
     const tops = ((window as unknown as { __TOPS: number[] }).__TOPS = []) as number[];
     const look = () => {
       const go = document.querySelector<HTMLElement>(".home-go");
-      if (go?.checkVisibility({ visibilityProperty: true })) tops.push(go.getBoundingClientRect().top);
+      if (go?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) tops.push(go.getBoundingClientRect().top);
       requestAnimationFrame(look);
     };
     look();

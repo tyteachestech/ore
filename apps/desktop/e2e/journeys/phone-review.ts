@@ -401,10 +401,16 @@ journey("phone: a review goes on, and ends on its end screen, while today can't 
   await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   await sure.waitFor();
   await fail(false);
+  // Home's next question is held: its unseen button takes the focus from Done all the same (VoiceOver's place).
+  await page.evaluate("window.__ORE_SLOW = { due: new Promise((ok) => (window.__DUE = ok)) }");
   await tap(page, page.getByRole("button", { name: "Leave review" }));
   await page.locator(".review-end").waitFor();
   await tap(page, page.locator(".review-foot").getByRole("button", { name: "Done" }));
   await until("Review is closed", async () => !(await page.locator(".phone-full .review").count()));
+  await page.locator(".home-title.waits").waitFor({ state: "attached" });
+  await until("Start review has the focus", () => page.locator(".home-go").evaluate((e) => e === document.activeElement));
+  await page.evaluate("window.__DUE()");
+  await page.locator(".home-ask").waitFor();
 }, "phone");
 
 journey("phone: the last rating of a review shows the end screen, not Wrapping up", async (page) => {
