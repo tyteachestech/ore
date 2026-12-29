@@ -190,15 +190,16 @@ const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p
 // if the one that started the save closed before its reply. A later edit
 // and its Undo need this value before the list refresh can finish.
 const planSaved = new Set<(saved: SavedTry) => void>();
-/** Plan lines on their way to the library, by try: the try as saved, or null when that failed (and said so). */
-const planWrites = new Map<string, Promise<Try | null>>();
+/** Plan lines on their way to the library, by try and then by line (its latest write): the try as saved, or null when
+ *  that failed (and said so). */
+const planWrites = new Map<string, Map<string, Promise<Try | null>>>();
 /** The plan lines on the page, by draft key: each saves what it shows, or does nothing when that is saved. */
 const planFields = new Map<string, () => void>();
 /** The try once every plan line on its page is saved, so a use is kept under the plan he sees. Null when one failed. */
 export const planSettled = async (t: Try): Promise<Try | null> => {
   for (const [key, save] of planFields) if (key.startsWith(`${t.id} `)) save();
-  const write = planWrites.get(t.id);
-  return write ? write : t;
+  const saved = await Promise.all(planWrites.get(t.id)?.values() ?? []);
+  return saved.reduce<Try | null>((last, s) => (last && s ? (s.rev >= last.rev ? s : last) : null), t);
 };
 
 /** A skill's tries, read again when the library changes, and every change to one: written, read back, and on
@@ -299,9 +300,10 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
         message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`,
         before, after: p, write,
       }), false);
-      const settled = Promise.all([planWrites.get(t.id), saving]).then(([before, ok]) => (ok && before !== null ? landed : null));
-      planWrites.set(t.id, settled);
-      void settled.finally(() => planWrites.get(t.id) === settled && planWrites.delete(t.id));
+      const settled = saving.then((ok) => (ok ? landed : null));
+      const lines = planWrites.get(t.id) ?? new Map<string, typeof settled>(), line = Object.keys(p).join(" ");
+      planWrites.set(t.id, lines.set(line, settled));
+      void settled.finally(() => lines.get(line) === settled && lines.delete(line));
       const ok = await saving;
       if (!ok && rehearsal) await reload(); // so it can show the line that changed beside his
       return ok;

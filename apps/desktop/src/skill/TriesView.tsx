@@ -176,7 +176,7 @@ function One({ skill, t, tries, onSub, onPassage, onNotYet, onReview }: { onNotY
           <div className="desk-acts" onMouseDown={keepField}>
             {!PHONE && <button className="btn ghost try-rehearse" onClick={rehearse}>{hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse"}</button>}
             <span className="fold-fill" />
-            {!said.trim() && <button className="settings-btn" onClick={() => void planSettled(t).then((now) => now && onNotYet())}>Not yet</button>}
+            {!said.trim() && <button className="settings-btn" onClick={() => (void planSettled(t), onNotYet())}>Not yet</button>}
             {usesOf(t) >= 2 && <Hint text="You do this now without planning it" side="top"><button className="settings-btn" disabled={busy} onClick={() => void save(true)}>Part of how I work</button></Hint>}
             <button className="pill-btn small" disabled={busy || !said.trim()} onClick={() => void save(false)}>Save <kbd>↵</kbd></button>
           </div>
