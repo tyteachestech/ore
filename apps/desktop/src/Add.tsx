@@ -274,7 +274,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
           value={value}
           readOnly={busy}
           rows={following ? 1 : 3}
-          placeholder={following ? "Paste the link of a blog, newsletter or YouTube channel…" : "Paste a link or any text…"}
+          placeholder={following ? "Paste the link of a blog, newsletter or YouTube channel…" : "Paste a link, a file or any text…"}
           spellCheck={false}
           autoComplete="off"
           autoCorrect="off"

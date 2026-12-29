@@ -3937,7 +3937,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* Eight rows of dots, as the radio's old screen had: unlit, they are the set switched off. */
 .radio-bars { flex: 1 0 100%; display: flex; justify-content: space-between; height: 38px; margin-top: 10px; color: var(--faint); -webkit-mask: repeating-linear-gradient(#000 0 3px, transparent 3px 5px); mask: repeating-linear-gradient(#000 0 3px, transparent 3px 5px); }
 .radio-now[data-on] .radio-bars { color: var(--lamp); }
-.radio-bars i { position: relative; width: 3px; border-radius: 1px; background: color-mix(in srgb, currentColor 22%, transparent); }
+.radio-bars i { position: relative; width: 3px; border-radius: 2px; background: color-mix(in srgb, currentColor 22%, transparent); }
 .radio-bars i::after { content: ""; position: absolute; inset: 0; background: currentColor; transform: scaleY(var(--h, 0)); transform-origin: 50% 100%; }
 .radio-now .radio-clock { font-weight: 400; }
 .radio-pads { display: flex; gap: 6px; margin-top: 10px; }

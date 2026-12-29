@@ -1,5 +1,5 @@
 /* Home: one thing to do now, what he is reading, and what is still open. */
-.home-goal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 24px 28px; border-radius: 16px; background: var(--bg-raised); }
+.home-goal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 24px 28px; border-radius: 14px; background: var(--bg-raised); }
 .home-goal > p { margin: 0; font-size: 16px; line-height: 24px; color: var(--text); }
 .home-ask { display: grid; gap: 10px; justify-items: start; min-width: 0; border-radius: 8px; text-align: left; animation: home-ask-in var(--t-3) var(--ease-out); }
 /* Its place is held while the question is read, so nothing under it moves. */
