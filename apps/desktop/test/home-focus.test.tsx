@@ -92,7 +92,10 @@ test("Today asks the question the session opens with, and starting hands Review 
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
   expect(slot.querySelector(".home-ask")!.textContent).toBe("WritingWhy start with the mistake?");
   await act(async () => slot.querySelector<HTMLButtonElement>(".home-go")!.click());
-  expect(started.slice(1)).toEqual([false, "x1"]);
+  expect(started.slice(1)).toEqual([false, "x1", false]);
+  // A press on the question itself goes straight to it: no check-in before it.
+  await act(async () => slot.querySelector<HTMLButtonElement>(".home-ask")!.click());
+  expect(started.slice(1)).toEqual([false, "x1", true]);
   dropAhead();
 }));
 
