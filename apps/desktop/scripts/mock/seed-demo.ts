@@ -9,14 +9,14 @@ import { demoThumb } from "./demo-thumbs.ts";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  addHighlight, appendJsonl, createItem, initLibrary, paths, recordReview, removeSkill, setReviewSettings, setSkillLook,
+  TYLER_SKILLS, addHighlight, appendJsonl, createItem, initLibrary, paths, recordReview, removeSkill, setReviewSettings, setSkillLook,
   skillNotesPath, startSession, endSession, updateItemMeta, writeCardMeta, writeNewCard, type ItemType,
 } from "../../../../packages/core/src/index.ts";
 
 const root = process.argv[2];
 if (!root) throw new Error("usage: bun seed-demo.ts <root>");
 if (existsSync(root) && readdirSync(root).length) throw new Error(`${root} is not empty: the demo library is seeded into a new folder`);
-await initLibrary(root);
+await initLibrary(root, TYLER_SKILLS); // a new library has none; the mock library is filed under Tyler's nine
 const lib = { root };
 
 // Deterministic, so two takes film the same library.

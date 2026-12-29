@@ -1,0 +1,13 @@
+<!-- Written for Ore, in the markup of a WordPress post whose formulas MathJax draws from TeX in the text (betterexplained.com). -->
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Zoom in on the slope</title>
+<script async src="https://cdn.example.com/mathjax/3/tex-mml-chtml.js"></script></head>
+<body><article><h1>Zoom in on the slope</h1>
+<p>Start with two points on the curve and slide one toward the other. The rise is $[<span class="">f(x + dx) - f(x)</span>]$ and the run is $dx$, so the slope is $[f(x + dx) - f(x)] / dx$, which is what the word “derivative” names.</p>
+<p>On its own line:</p>
+<p>\[ f'(x) = \lim_{dx \to 0} \frac{f(x + dx) - f(x)}{dx} \]</p>
+<p>A ticket that costs $5 on Monday and $7 on Friday rose by two dollars, and no formula is meant. Call the size of the step \(|dx|\), and stop when it is as small as you need it to be. A slope of \(m_{+}\)\(\leq 1\) is a gentle one.</p>
+<table><thead><tr><th>Function</th><th>Slope</th></tr></thead><tbody><tr><td>$|x|$</td><td>$x_1 / |x_1|$</td></tr><tr><td>Doubling</td><td>$2$</td></tr><tr><td>Both ways</td><td>$\begin{aligned} u &= 2x \\ % going up
+v &= x / 2 \end{aligned}$</td></tr></tbody></table>
+<pre><code>echo "$[a + b]$"</code></pre>
+</article></body></html>

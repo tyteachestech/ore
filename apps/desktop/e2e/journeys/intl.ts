@@ -33,7 +33,7 @@ for (const [key, title] of Object.entries(TITLES)) {
 for (const [key, name] of Object.entries(SKILLS)) {
   journey(`other languages: the ${key} skill's page holds its name and its note`, async (page) => {
     await page.locator(".sidebar .side-main").filter({ hasText: name.slice(0, 20) }).first().click();
-    await page.locator(".skill-hero").filter({ hasText: name.slice(0, 20) }).waitFor();
+    await page.locator(".desk-bar").filter({ hasText: name.slice(0, 20) }).waitFor();
     await layout(page, `mac-skill-${key}`);
   });
 }

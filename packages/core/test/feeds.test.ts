@@ -110,6 +110,14 @@ describe("reading feeds", () => {
     serve();
     await expect(findFeed("https://en.wikipedia.org/wiki/Spaced_repetition")).rejects.toThrow("a wiki's feeds list its edits");
   });
+
+  test("a book's page has nothing to follow: the catalog entry it names lists the book's files, not posts (month rehearsal, course M39)", async () => {
+    serve(new Set(), {
+      "https://books.example.com/ebooks/7": [`<html><head><link rel="alternate nofollow" type="application/atom+xml;profile=opds-catalog" title="OPDS feed" href="/ebooks/7.opds"></head><body>How We Think</body></html>`, "text/html"],
+      "https://books.example.com/ebooks/7.opds": [ATOM, "application/atom+xml"],
+    });
+    await expect(findFeed("https://books.example.com/ebooks/7")).rejects.toThrow("Found no feed");
+  });
 });
 
 test("a YouTube channel's feed is tried again when YouTube's feed server stumbles, and says how many posts it has", async () => {
@@ -122,7 +130,7 @@ test("a YouTube channel's feed is tried again when YouTube's feed server stumble
   }) as typeof fetch;
   const f = await findFeed("https://www.youtube.com/@howiai");
   expect(f).toMatchObject({ title: "How I AI", posts: 1 });
-  expect(f.newest!.slice(0, 13)).toBe(iso(3).slice(0, 13));
+  expect(f.newest).toBe(YOUTUBE.match(/<published>(.*?)</)![1]!);
   expect(n).toBe(2);
 });
 

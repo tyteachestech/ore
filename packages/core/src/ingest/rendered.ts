@@ -1,4 +1,6 @@
 import { parseHTML } from "linkedom";
+import { localDay } from "../ids.ts";
+import { outsideCode } from "./check.ts";
 import { td } from "./markdown.ts";
 
 // A Notion page as the browser rendered it (D96, D122): Notion builds its pages from div blocks
@@ -116,12 +118,21 @@ function asHeading(message: El): string {
   if (first.length <= 120) return first;
   return `${first.slice(0, 120).replace(/\s+\S*$/, "")}…`;
 }
-/** `f` on the Markdown outside its fenced code, which is kept as written. */
-const outsideCode = (md: string, f: (text: string) => string) => md.split(/(^(?:```|~~~)[\s\S]*?^(?:```|~~~).*$)/m).map((part, i) => (i % 2 ? part : f(part))).join("");
 /** A reply's prose as the library writes it: a list's marker one space from its text (Turndown pads it to four
  *  columns), and its own headings two levels down, under the question it answers. */
-const replyMarkdown = (prose: El) =>
-  outsideCode(td.turndown(prose as unknown as HTMLElement).trim(), (text) => text.replace(/^(\s*(?:-|\d+\.)) {2,}/gm, "$1 ").replace(/^(#{1,6})(?= )/gm, (h) => "#".repeat(Math.min(6, h.length + 2))));
+export const replyMarkdown = (prose: El) => {
+  // A formula is drawn twice, for the screen and for a screen reader: only the second carries its TeX. A code block's
+  // Copy button and the name of its language over it are the page's, not the code's.
+  for (const n of [...prose.querySelectorAll(".katex-html, button")]) n.remove();
+  for (const code of prose.querySelectorAll("pre code[class*=language-]") as unknown as El[]) {
+    const lang = code.className.match(/language-(\S+)/)?.[1];
+    if (!lang) continue;
+    // Only in the block's own box: the reply's words may be the language's name too ("**Python**" over it in a list, a heading).
+    for (let box = code.parentElement; box?.parentElement && box.parentElement !== prose && !/^(?:LI|UL|OL|BLOCKQUOTE|TD|TH)$/.test(box.parentElement.tagName); box = box.parentElement)
+      for (const n of [...box.parentElement.children]) if (n !== box && !/^(?:H[1-6]|P)$/.test(n.tagName) && oneLine(n.textContent ?? "").toLowerCase() === lang) n.remove();
+  }
+  return outsideCode(td.turndown(prose as unknown as HTMLElement).trim(), (text) => text.replace(/^(\s*(?:-|\d+\.)) {2,}/gm, "$1 ").replace(/^(#{1,6})(?= )/gm, (h) => "#".repeat(Math.min(6, h.length + 2))));
+};
 
 /** What a reply showed that the shared copy leaves out, said in its place so the text around it still reads
  *  ("Here's how a typical negotiation spreads out" with nothing after it would not). */
@@ -136,13 +147,6 @@ function leftOut(widget: El): string | null {
   }
   return null;
 }
-/** The day of a moment where he is: a chat begun in the evening is that day's, not the next one's in UTC. */
-function localDay(iso: string | null | undefined): string | undefined {
-  const d = iso ? new Date(iso) : null;
-  if (!d || Number.isNaN(d.getTime())) return undefined;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 /** A shared Claude chat as Markdown with its title and first day, or null when the HTML isn't one. */
 export function chatMarkdown(html: string): { title?: string; published?: string; markdown: string } | null {
   if (!html.includes('data-testid="transcript-list"')) return null;
@@ -175,5 +179,7 @@ export function chatMarkdown(html: string): { title?: string; published?: string
   }
   if (out.length < 2) return null;
   const title = oneLine(list.previousElementSibling?.textContent ?? "") || undefined;
-  return { title, published: localDay(document.querySelector("time[datetime]")?.getAttribute("datetime")), markdown: `${out.join("\n\n")}\n` };
+  // The day where he is: a chat begun in the evening is that day's, not the next one's in UTC.
+  const at = document.querySelector("time[datetime]")?.getAttribute("datetime") ?? "";
+  return { title, published: Number.isNaN(Date.parse(at)) ? undefined : localDay(at), markdown: `${out.join("\n\n")}\n` };
 }

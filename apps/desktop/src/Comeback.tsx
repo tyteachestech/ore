@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Hint } from "./Hint";
 import { X } from "./icons";
+import { more } from "./more";
 import { ore, opt, type Recap } from "./ore";
 import { errorText } from "./util";
 import { Working } from "./Working";
@@ -68,14 +69,14 @@ export function Comeback({ item, to, onClose }: { item: string; /** The body off
           <>
             {said && <p className="comeback-said">{said}</p>}
             {recap === undefined ? (
-              <p className="loading lookup-body"><Working stage="read" label="Reading your last pages…" slow="This can take about 20 seconds." /></p>
+              <p className="loading lookup-body"><Working label="Reading your last pages…" slow="This can take about 20 seconds." /></p>
             ) : typeof recap === "object" ? (
               <p className="lookup-body none">
                 {recap.error}{" "}
                 <button className="qp-link" onClick={() => setTries((t) => t + 1)}>Retry</button>
               </p>
             ) : (
-              <p className="lookup-body">{recap}</p>
+              <p ref={more} className="lookup-body">{recap}</p>
             )}
           </>
         )}

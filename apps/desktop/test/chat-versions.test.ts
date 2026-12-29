@@ -64,3 +64,10 @@ test("flipping back to an earlier reply keeps the section he asked from, so Try 
   expect(back.at).toBe("The second chapter");
   expect(again1(back).at).toBe("The second chapter");
 });
+
+test("a message asked again goes with the words he had selected and his place in the source", () => {
+  const asked = { id: "t1", message: "Why does this matter?", item: "s1", title: "Spacing", at: "p-3", near: 0.4, readTo: 1200, selected: "a passage" };
+  expect(again1({ ...asked, error: "No reply" })).toMatchObject(asked);
+  const second = { ...again1({ ...asked, reply: "First." }), reply: "Second." };
+  expect(flip(second, 0)).toMatchObject(asked);
+});

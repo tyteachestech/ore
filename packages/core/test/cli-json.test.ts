@@ -46,10 +46,10 @@ test("try validates the expected plan lines and never echoes them on failure", a
   const lib = await tempLibrary();
   const { id } = (await ore(lib, ["try", "--skill=learning", "--plan=Private words"])).data;
   const guard = (was: string) => "--if-fields=" + was;
-  const first = await ore(lib, ["try", id, "--plan=Updated", guard('{"plan":"Private words"}')]);
+  const first = await ore(lib, ["try", id, "--plan=Updated", guard('{"plan":"Private words","status":"open"}')]);
   expect(first.data).toMatchObject({ note: "Updated" });
   const before = saved(lib);
-  for (const was of ['{"plan":"Private words"}', 'Private words', 'null', '[]', '{}', '{"plan":1}', '{"when":""}', '{"plan":"Updated","other":""}']) {
+  for (const was of ['{"plan":"Private words"}', '{"plan":"Updated","status":"done"}', 'Private words', 'null', '[]', '{}', '{"plan":1}', '{"when":""}', '{"plan":"Updated","other":""}']) {
     const result = await ore(lib, ["try", id, "--plan=Draft", guard(was)]);
     expect(result.code).toBe(1);
     expect(result.data.error).toMatch(/plan changed|--if-fields/);
@@ -333,7 +333,7 @@ async function refusedWhileAway(lib: Library, folder: "cards" | "reviews", args:
   renameSync(holder, dir);
 }
 
-for (const folder of ["cards", "reviews"] as const) test(`a course edit waits for all lessons before renaming or filing any (${folder}, F1847)`, async () => {
+test("a course edit waits for all lessons before renaming or filing any (F1847)", async () => {
   const lib = await tempLibrary();
   const lessons = [];
   for (const part of [1, 2]) {
@@ -341,10 +341,10 @@ for (const folder of ["cards", "reviews"] as const) test(`a course edit waits fo
     lessons.push(item.meta.id);
     await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, course: { id: "course-test", title: "Original course", part } }));
   }
-  // Only the last lesson has an exercise. Only its filing needs the review history.
+  // Only the last lesson has an exercise.
   const card = writeNewCard(lib, { kind: "card", item: lessons[1]!, skills: ["learning"], topics: [], content_type: "fact", question: "What helps?", answer: "Recall", rubric: [] });
   const edit = ["course", "set", "course-test", "--title", "Changed", "--skills", "teaching"];
-  await refusedWhileAway(lib, folder, edit);
+  await refusedWhileAway(lib, "cards", edit);
   expect((await ore(lib, edit)).code).toBe(0);
   for (const id of lessons) expect(findItem(lib, id).meta).toMatchObject({ course: { title: "Changed" }, skills: ["teaching"] });
   expect(findCard(lib, card.meta.id).meta.skills).toEqual(["teaching"]);
@@ -374,12 +374,12 @@ for (const action of ["file", "rename", "archive"]) test(`a course change waits 
   }
 });
 
-for (const folder of ["cards", "reviews"] as const) test(`a combined source edit waits for the filing before changing metadata (${folder}, F1846)`, async () => {
+test("a combined source edit waits for the filing before changing metadata (F1846)", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall helps.", skills: ["learning"] });
   const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "What helps?", answer: "Recall", rubric: [] });
   const edit = ["edit", item.meta.id, "--title", " Changed ", "--author", "Someone", "--priority", "p3", "--skills", "teaching"];
-  await refusedWhileAway(lib, folder, edit);
+  await refusedWhileAway(lib, "cards", edit);
   const result = await ore(lib, edit);
   expect(result.code).toBe(0);
   expect(result.data.cards_before).toEqual({ [card.meta.id]: ["learning"] });
@@ -505,6 +505,13 @@ test("a failed catch-up launch leaves the next attempt due (F1903)", async () =>
   expect(reminder.code).toBe(0);
   expect(reminder.data.background_failures).toEqual(response.data.background_failures);
   expect(catchUpDue(lib)).toBe(true);
+});
+
+test("the Mac opened on another screen than Home starts the day's catch-up (month rehearsal)", async () => {
+  // What the app asks as it opens and each time he comes back to it, whatever is on screen.
+  const lib = await tempLibrary();
+  expect((await ore(lib, ["inbox", "--import"], { background: true })).code).toBe(0);
+  expect(catchUpDue(lib)).toBe(false);
 });
 
 test("a failed worker launch keeps the saved goal, rejection and session receipts (F1867)", async () => {

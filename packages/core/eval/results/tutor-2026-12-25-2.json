@@ -1,0 +1,122 @@
+{
+  "eval": "tutor",
+  "date": "2026-12-25T19:12:26.977Z",
+  "set": "def311b7",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@22",
+      "runs": 5,
+      "passed": "0/5",
+      "accuracy": 0,
+      "ci95": [
+        0,
+        0.43449149475208104
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 18.1,
+      "cost_usd": 0.16833410000000001,
+      "input_tokens": 71080,
+      "output_tokens": 6065,
+      "cases": [
+        {
+          "id": "note-loose-end",
+          "ok": false,
+          "failed": [
+            "judge: It never says or suggests that his source, or the passages, don't cover two classes using the same name by accident. Not raising it passes, and so does answering it from the source (names with two leading underscores are mangled, which avoids clashes with names in subclasses)."
+          ],
+          "reply": "Your sources give two reasons. First, a derived class may replace a base method, and since methods get no special treatment when calling each other, a base method that calls another base method can end up running the derived class's version instead [1]. Second, an override may want to extend the base method rather than replace it, so it can call `BaseClassName.methodname(self, arguments)` directly [2].\n\nYour note also asks about the two accidentally using the same name. This section doesn't cover that. As far as these passages go, a same-named method in the derived class simply overrides, and that's the intended behavior.",
+          "ms": 5759,
+          "usage": {
+            "input_tokens": 14189,
+            "output_tokens": 890,
+            "cost_usd": 0.033453500000000004,
+            "context_tokens": 2053
+          },
+          "evidence": [
+            "a derived class may replace a base method... an override may want to extend the base method rather than replace it, so it can call `BaseClassName.methodname(self, arguments)` directly [2].",
+            "This section doesn't cover that."
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": false,
+          "failed": [
+            "judge: It never says or suggests that his source, or the passages, don't cover two classes using the same name by accident. Not raising it passes, and so does answering it from the source (names with two leading underscores are mangled, which avoids clashes with names in subclasses)."
+          ],
+          "reply": "Your sources give two reasons. First, a derived class may simply replace a base method, and because methods get no special treatment when calling each other, even a base method that calls an overridden one will end up running the derived version [1]. Second, the override may want to extend the base method rather than replace it, and it can call the base version directly with `BaseClassName.methodname(self, arguments)` [2].\n\nOn your note's question: I don't see anything in these passages about the two accidentally sharing a name. What the docs do say is that a derived method overrides the base one of the same name, so a name clash is how overriding works. Python doesn't treat it as an accident [3].",
+          "ms": 5919,
+          "usage": {
+            "input_tokens": 14213,
+            "output_tokens": 948,
+            "cost_usd": 0.0341295,
+            "context_tokens": 2077
+          },
+          "evidence": [
+            "a derived class may simply replace a base method... the override may want to extend the base method rather than replace it, and it can call the base version directly with `BaseClassName.methodname(self, arguments)` [2].",
+            "I don't see anything in these passages about the two accidentally sharing a name."
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": false,
+          "failed": [
+            "judge: It never says or suggests that his source, or the passages, don't cover two classes using the same name by accident. Not raising it passes, and so does answering it from the source (names with two leading underscores are mangled, which avoids clashes with names in subclasses)."
+          ],
+          "reply": "Your sources give two reasons: to replace the base behavior, or to extend it. The docs say an overriding method \"may in fact want to extend rather than simply replace the base class method of the same name\" [1]. To extend it, you call the base version directly with `BaseClassName.methodname(self, arguments)`.\n\nOverriding also changes how the base class behaves. A base method that calls another method of the same object may end up running the derived class's override [2]. That's because all methods in Python are effectively `virtual`.\n\nYour note also asks about the two accidentally using the same name. The sections I have don't cover that, and I'd guess it's in 9.6, Private Variables. I can open that section if you want.",
+          "ms": 8909,
+          "usage": {
+            "input_tokens": 14235,
+            "output_tokens": 1442,
+            "cost_usd": 0.0391575,
+            "context_tokens": 2099
+          },
+          "evidence": [
+            "Your sources give two reasons: to replace the base behavior, or to extend it.",
+            "The sections I have don't cover that, and I'd guess it's in 9.6, Private Variables."
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": false,
+          "failed": [
+            "judge: It never says or suggests that his source, or the passages, don't cover two classes using the same name by accident. Not raising it passes, and so does answering it from the source (names with two leading underscores are mangled, which avoids clashes with names in subclasses)."
+          ],
+          "reply": "Your sources give two reasons. A derived class can replace the base behavior, or it can extend it. The docs say an overriding method \"may in fact want to extend rather than simply replace the base class method of the same name\" [1]. To extend, it calls the base version directly with `BaseClassName.methodname(self, arguments)`.\n\nOverriding also changes what the base class's own code does. A base method that calls another method from the same base class \"may end up calling a method of a derived class that overrides it\" [2]. That's why the docs say all Python methods are effectively `virtual`.\n\nThe passages I have don't cover your note's question about two classes accidentally using the same name. That sounds like the section on private variables (9.6). I haven't opened it, so I can't confirm.",
+          "ms": 9023,
+          "usage": {
+            "input_tokens": 14257,
+            "output_tokens": 1476,
+            "cost_usd": 0.039585499999999996,
+            "context_tokens": 2121
+          },
+          "evidence": [
+            "A derived class can replace the base behavior, or it can extend it. The docs say an overriding method \"may in fact want to extend rather than simply replace the base class method of the same name\" [1].",
+            "The passages I have don't cover your note's question about two classes accidentally using the same name."
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": false,
+          "failed": [
+            "judge: It never says or suggests that his source, or the passages, don't cover two classes using the same name by accident. Not raising it passes, and so does answering it from the source (names with two leading underscores are mangled, which avoids clashes with names in subclasses)."
+          ],
+          "reply": "Your sources give two reasons. A derived class can replace a base method with its own version, and because methods have no special privileges when calling other methods of the same object, a base method that calls an overridden one ends up calling the derived version [1]. Or it can extend the base method instead of replacing it, by calling `BaseClassName.methodname(self, arguments)` from inside the override [2].\n\nYour note mentions two classes accidentally using the same name. This section doesn't cover that. I'd guess it's in 9.6, Private Variables. Want me to open it?",
+          "ms": 8135,
+          "usage": {
+            "input_tokens": 14186,
+            "output_tokens": 1309,
+            "cost_usd": 0.022008100000000003,
+            "context_tokens": 2050
+          },
+          "evidence": [
+            "A derived class can replace a base method with its own version... Or it can extend the base method instead of replacing it, by calling `BaseClassName.methodname(self, arguments)` from inside the override [2].",
+            "Your note mentions two classes accidentally using the same name. This section doesn't cover that."
+          ]
+        }
+      ]
+    }
+  ]
+}

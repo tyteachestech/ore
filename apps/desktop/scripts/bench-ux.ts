@@ -16,11 +16,21 @@ const limits = { launch: 1500, skill: 300, feed: 500, feedback: 100, article: 25
 type Goal = keyof typeof limits;
 export type Round = Record<Goal, number>;
 
-export function uxReport(rounds: Round[], firstLaunch?: number) {
+// The Mac's first launch of a new build waits on macOS checking the new app (F1334), so with
+// `firstGates: false` round 1's launch is reported against the limit but refuses nothing (F2164,
+// D444); every later launch and every click still must pass. The phone keeps it as a sample (F1761).
+export function uxReport(rounds: Round[], firstLaunch?: number, { firstGates = true } = {}) {
   const rows = {} as Record<Goal, { limit: number; median: number; worst: number; samples: number[] }>;
   const missed: Goal[] = [];
+  let first: { ms: number; limit: number; over: boolean } | undefined;
+  if (!firstGates) {
+    const ms = rounds[0]?.launch;
+    if (rounds.length < 2 || !Number.isFinite(ms) || ms! <= 0) throw new Error("Missing or invalid timing for launch: the first launch is reported apart, so at least two rounds are needed");
+    first = { ms: ms!, limit: limits.launch, over: ms! >= limits.launch };
+  }
   for (const goal of Object.keys(limits) as Goal[]) {
     const samples = rounds.map((r) => r[goal]);
+    if (goal === "launch" && !firstGates) samples.shift();
     if (goal === "launch" && firstLaunch !== undefined) samples.unshift(firstLaunch);
     if (!samples.length || samples.some((ms) => !Number.isFinite(ms) || ms <= 0)) throw new Error(`Missing or invalid timing for ${goal}`);
     const sorted = [...samples].sort((a, b) => a - b);
@@ -30,7 +40,7 @@ export function uxReport(rounds: Round[], firstLaunch?: number) {
     rows[goal] = { limit, median, worst, samples };
     if (worst >= limit) missed.push(goal);
   }
-  return { rows, missed };
+  return { rows, missed, ...(first && { firstLaunch: first }) };
 }
 
 // As in seed-stress, the extra exercises were last seen weeks ago. Reuse seed-big's distribution
@@ -86,7 +96,7 @@ async function seed(lib: Library) {
 
 // A modal can leave the page underneath laid out. Check the centre of the visible box,
 // accepting a hit on a child (the question's paragraph or a row's title).
-const visibility = `
+export const visibility = `
 const shown = (selector, text) => {
   const el = seen(selector, text);
   if (!el || el.matches(":disabled, [disabled]") || el.closest('[inert], [aria-disabled="true"]')) return;
@@ -99,6 +109,10 @@ const shown = (selector, text) => {
   return hit && el.contains(hit) ? el : undefined;
 };
 `;
+/** A Mac skill page he can use, as the speed check waits for it (in the page, with `visibility`): it opens on its note
+ *  (D437), under the source, try and question he is on. `e2e/journeys/app.ts` runs it on the real page, so
+ *  a redesign that leaves it waiting for what is gone fails its PR, not the next promote (F2180). */
+export const skillReady = `shown(".skill-note .ProseMirror") && seen(".desk-cell .t")`;
 export const homeProbe = stepBody(`${visibility}
   return shown(".home .home-go") ? String(performance.timeOrigin) : "";
 `);
@@ -142,7 +156,7 @@ const time = async (button, what, ready) => {
   }).finally(() => document.removeEventListener("visibilitychange", onHide));
 };
 const skill = await time(await until("Learning", () => shown(".sidebar .side-main", /^Learning/)),
-  "the skill's sources and questions", () => shown(".skill-col.side .row") && seen(".question-quote"));
+  "the skill's note and questions", () => ${skillReady});
 const feed = await time(await until("Feed", () => shown(".sidebar .side-main", /^Feed/)),
   "the cached post", () => shown(".row.post", /${post}/));
 await click(".sidebar .side-main", /^All sources/);
@@ -270,7 +284,8 @@ if (import.meta.main) {
       }
     }
     if (!values.cli) {
-      const report = uxReport(results, firstLaunch);
+      const report = uxReport(results, firstLaunch, { firstGates: !!values.phone });
+      if (report.firstLaunch?.over) console.log(`First launch of this build ${Math.round(report.firstLaunch.ms)} ms, over the ${report.firstLaunch.limit} ms limit: reported, not a failure (macOS checks a new app on its first open, F1334).`);
       console.log(JSON.stringify(report, null, 2));
       if (report.missed.length) process.exitCode = 1;
     }

@@ -40,6 +40,7 @@ let outside: string | null = null;
       return { text: disk[id!], dir: `/lib/${id}`, merged: true };
     }
     if (set?.startsWith("--set=")) disk[id!] = set.slice(6);
+    if (set?.startsWith("--append=")) disk[id!] += `\n\n## ${args[3]!.slice("--heading=".length)}\n\n${set.slice("--append=".length)}`;
     return { text: disk[id!], dir: `/lib/${id}`, merged: false };
   },
 };
@@ -168,6 +169,33 @@ test("an append after a failed save keeps his unsaved text", async () => {
   expect(notes.text).toBe("start, then my words");
   await act(async () => notes.flush());
   expect(disk.f).toBe("start, then my words");
+  await act(async () => root.unmount());
+});
+
+test("words typed while an append is on its way stay, and their save merges it in", async () => {
+  // A Dig closed over the note puts his answers in it without waiting: its reply replaced what he had typed since.
+  let notes!: Notes;
+  const quiet = () => forget();
+  const Probe = () => {
+    notes = useSourceNote("dig", quiet);
+    return null;
+  };
+  disk.dig = "Start.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  slow = 10;
+  let adding!: Promise<boolean>;
+  await act(async () => void (adding = notes.append("My answer.", "Dig")));
+  await act(async () => notes.edit("Start. Typed since."));
+  await act(async () => void (await adding));
+  slow = 0;
+  expect(notes.text).toBe("Start. Typed since.");
+  await act(async () => void (await notes.flush()));
+  const last = calls.findLast((c) => c[1] === "dig" && c[2]?.startsWith("--set="))!;
+  expect(last.slice(2)).toEqual(["--set=Start. Typed since.", "--base=Start."]);
+  // With nothing typed since, it shows.
+  await act(async () => void (await notes.append("Another.", "Dig")));
+  expect(notes.text).toBe("Start. Typed since.\n\n## Dig\n\nAnother.");
   await act(async () => root.unmount());
 });
 
@@ -305,12 +333,39 @@ test("back from time away, the note shows what the file gained outside, unless h
   await act(async () => void window.dispatchEvent(new w.Event(LIBRARY_BACK) as unknown as Event));
   await act(async () => new Promise((r) => setTimeout(r, 0)));
   expect(notes.text).toBe("Mine.\n\nWritten by the phone.");
+  // Typed in the last moment, which the editor hasn't reported yet: those words stay too.
+  disk.o = "Changed outside.";
+  notes.pull.current = () => "Mine.\n\nWritten by the phone. And";
+  await act(async () => void window.dispatchEvent(new w.Event(LIBRARY_BACK) as unknown as Event));
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  expect(notes.text).toBe("Mine.\n\nWritten by the phone.");
+  notes.pull.current = null;
   // Typed and not yet saved: his draft stays (the save merges the file in).
   await act(async () => notes.edit("Mine.\n\nWritten by the phone. And me."));
   disk.o = "Changed again outside.";
   await act(async () => void window.dispatchEvent(new w.Event(LIBRARY_BACK) as unknown as Event));
   await act(async () => new Promise((r) => setTimeout(r, 0)));
   expect(notes.text).toBe("Mine.\n\nWritten by the phone. And me.");
+  await act(async () => root.unmount());
+});
+
+// Second review of #964: the save counted the words as read, and what the file had just been given went with it.
+test("a save that begins while the note is read again keeps what the file gained: the reading from before it is let go", async () => {
+  let notes!: Notes;
+  const quiet = () => forget();
+  const Probe = () => ((notes = useSourceNote("p", quiet)), null);
+  disk.p = "Mine.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  disk.p = "Mine.\n\nRecall.";
+  // The read is out for longer than his edit and its save take, on a busy machine too; then it lands.
+  slow = 400;
+  await act(async () => (window.dispatchEvent(new w.CustomEvent("ore:note-written", { detail: "p" as never }) as unknown as Event), await new Promise((r) => setTimeout(r, 5))));
+  slow = 0;
+  await act(async () => (notes.edit("Mine. And more."), await notes.flush()));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 450))));
+  expect(notes.text).toBe("Mine. And more.");
+  expect(calls.findLast((c) => c[1] === "p" && c[2]?.startsWith("--set="))).toContain("--base=Mine.");
   await act(async () => root.unmount());
 });
 
@@ -370,4 +425,29 @@ test("words whose save failed are kept in the page's storage, for when the app i
   expect(notes.text).toBe("Written while the disk was full.");
   expect(disk.full).toBe("Written while the disk was full.");
   await act(async () => again.unmount());
+});
+
+test("taking an answer's line back out keeps what he types while it is on its way", async () => {
+  Object.assign(globalThis, { CustomEvent: w.CustomEvent }); // the write says which note it changed
+  let notes!: Notes;
+  const Probe = () => {
+    notes = useSourceNote("s", () => forget());
+    return null;
+  };
+  disk.s = "First.\n- The answer.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  await act(async () => new Promise((r) => setTimeout(r, 10)));
+  slow = 30;
+  await act(async () => {
+    const out = notes.strike("- The answer.");
+    await new Promise((r) => setTimeout(r, 10)); // his Undo is out
+    notes.edit("First. Typed meanwhile.\n- The answer.");
+    void notes.flush(); // and saved, before the note it takes the line from is read
+    await out;
+  });
+  await act(async () => new Promise((r) => setTimeout(r, 80)));
+  slow = 0;
+  expect(notes.text).toBe("First. Typed meanwhile.\n- The answer.");
+  await act(async () => root.unmount());
 });

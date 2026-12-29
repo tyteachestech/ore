@@ -1,11 +1,11 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import * as db from "../src/db.ts";
 import * as reviews from "../src/reviews.ts";
-import { copyFileSync, cpSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { findCard, writeCardContent, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
-import { findItem, setItemStatus } from "../src/items.ts";
+import { findItem, listItems, setItemStatus } from "../src/items.ts";
 import { appendJsonl } from "../src/fsutil.ts";
 import { localDay } from "../src/ids.ts";
 import { paths } from "../src/library.ts";
@@ -14,7 +14,8 @@ import { readReviews, reviewLogFiles, type Review } from "../src/reviews.ts";
 import { calibration, raterStats } from "../src/stats.ts";
 import { addSkill, archiveSkill, loadSkills, reviewSettings, setAiVendor, setReviewSettings, setSkillLook } from "../src/skills.ts";
 import { NO_SKILL } from "../src/no-skill.ts";
-import { cardHistory, dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
+import { cardHistory, dueQueue, libraryStats, orderedDue, recordReview, undoReview } from "../src/study.ts";
+import { emptyState } from "../src/scheduler.ts";
 import { level, nextLevelAt, reminderNote, reviewOpening, skillGrowth, skillStrength, SOLID_DAYS, today } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
 import { readProbe } from "./helpers/read-probe.ts";
@@ -46,6 +47,22 @@ test("Today carries the current picker labels only for skills with exercises due
   expect(choices()).toEqual([]);
 });
 
+// Month rehearsal: what he rated at 9:09 last Monday came due at 9:09 today. His 9:00 review never offered it, and
+// at 9:09 Home took back "today counts".
+test("an exercise is due from the start of its day, so a day that counted stays counted", async () => {
+  const { lib, cards } = await library(2);
+  const at = (days: number, h: number, m = 0) => new Date(new Date(T().getTime() + days * 864e5).setHours(h, m, 0, 0));
+  const [late, other] = cards.map((c) => c.meta.id) as [string, string];
+  const { due_next } = await recordReview(lib, late, { rating: 3, confidence: 2, now: at(0, 21, 30) });
+  await recordReview(lib, other, { rating: 3, confidence: 2, now: at(0, 21, 31) });
+  const due = new Date(due_next);
+  const morning = new Date(new Date(due).setHours(0, 1, 0, 0));
+  expect(dueQueue(lib, new Date(new Date(due).setHours(0, 0, -60, 0))).map((e) => e.id)).toEqual([]);
+  expect(dueQueue(lib, morning).map((e) => e.id).sort()).toEqual([late, other].sort());
+  for (const id of [late, other]) await recordReview(lib, id, { rating: 3, confidence: 2, now: morning });
+  for (const now of [morning, new Date(due.getTime() + 60_000)]) expect(today(lib, now)).toMatchObject({ met: true, caught_up: true, due: 0 });
+});
+
 /** A second device: a copy of the library that hasn't seen the first's reviews since. Its logs come back with `merge`. */
 function offline(lib: { root: string }) {
   const phone = { root: `${lib.root}-phone` };
@@ -71,9 +88,13 @@ async function on(device: string, rate: () => Promise<unknown>) {
 describe("daily review settings (D60)", () => {
   test("defaults, then set in skills.yaml keeping comments", async () => {
     const { lib } = await library(0);
-    expect(reviewSettings(lib)).toEqual({ goal_minutes: 10, weekdays_only: false, new_per_day: 10, remix: true, plan: "", reminder: "" });
-    expect(await setReviewSettings(lib, { goal_minutes: 15, weekdays_only: true })).toEqual({ goal_minutes: 15, weekdays_only: true, new_per_day: 10, remix: true, plan: "", reminder: "" });
+    expect(reviewSettings(lib)).toEqual({ goal_minutes: 10, weekdays_only: false, new_per_day: 10, remix: true, ask_plans: true, plan: "", reminder: "" });
+    expect(await setReviewSettings(lib, { goal_minutes: 15, weekdays_only: true })).toEqual({ goal_minutes: 15, weekdays_only: true, new_per_day: 10, remix: true, ask_plans: true, plan: "", reminder: "" });
     expect(readFileSync(paths.skills(lib), "utf8")).toContain("# Skills (D25)");
+    await setReviewSettings(lib, { ask_plans: false });
+    expect(reviewSettings(lib).ask_plans).toBe(false);
+    await setReviewSettings(lib, { ask_plans: true });
+    expect(reviewSettings(lib).ask_plans).toBe(true);
     await expect(setReviewSettings(lib, { goal_minutes: 0 })).rejects.toThrow();
   });
 });
@@ -324,6 +345,12 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     expect(dueQueue(lib, later, { skills: ["habits"] }).map((e) => e.id)).toEqual([habit.meta.id]);
   });
 
+  test("a finished source marked done again keeps the day it was finished, so its exercises don't jump the line", async () => {
+    const { lib, item } = await library(1);
+    await setItemStatus(lib, item.meta.id, "done", "2026-01-01T00:00:00Z");
+    expect((await setItemStatus(lib, item.meta.id, "done")).finished_at).toBe("2026-01-01T00:00:00.000Z");
+  });
+
   test("Review this source: only that source's cards, its drafts past the day's limit, even under an archived skill", async () => {
     const { lib, item: a, cards } = await library(2);
     const { item: b } = await addSnippet(lib, { text: "Interleaving beats blocking." });
@@ -401,13 +428,24 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     const fresh = Array.from({ length: 8 }, (_, i) => draft(just.meta.id, `Just read ${i}?`, { from: "prequestion", prequestion: i + 1 }));
     const tomorrow = new Date(now.getTime() + 864e5);
     const q = dueQueue(lib, tomorrow).map((e) => e.question);
-    // Ten new a day: five from what he just finished, then his own older work.
-    expect(q).toHaveLength(10);
-    expect(q.slice(0, 5)).toEqual(fresh.slice(0, 5).map((c) => c.question));
-    expect(q.slice(5)).toEqual(backlog.slice(0, 5).map((c) => c.question));
+    // Ten new a day: five from what he just finished, his own older work for the rest. All one topic, so after three
+    // from a source the other has a turn (D469).
+    const [f, b] = [fresh, backlog].map((cs) => cs.slice(0, 5).map((c) => c.question)) as [string[], string[]];
+    expect(q).toEqual([...f.slice(0, 3), b[0]!, f[3]!, f[4]!, ...b.slice(1, 4), b[4]!]);
     // A week on, the source is no longer fresh: his own work comes first again (D176).
     const later = new Date(now.getTime() + 9 * 864e5);
     expect(dueQueue(lib, later).map((e) => e.question).slice(0, 10)).toEqual(backlog.slice(0, 10).map((c) => c.question));
+  });
+
+  test("new exercises come three of one topic in a row at most while another has some (F2895)", async () => {
+    const { lib, item, cards } = await library(6);
+    for (let i = 0; i < 2; i++) writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: ["fibre"], content_type: "fact", question: `F${i}?`, answer: "A", rubric: [] });
+    expect(dueQueue(lib, T()).map((e) => e.question)).toEqual(["Q0?", "Q1?", "Q2?", "F0?", "Q3?", "Q4?", "Q5?", "F1?"]);
+    // The same at the fifth place, between exercises due: a day of one topic is broken by the other's.
+    const day = T();
+    for (const c of cards) await recordReview(lib, c.meta.id, { rating: 3, confidence: 2, now: day });
+    writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: ["spacing"], content_type: "fact", question: "N?", answer: "A", rubric: [], from: "notes" });
+    expect(dueQueue(lib, new Date(day.getTime() + 60 * 864e5)).map((e) => e.question)[4]).toBe("F0?");
   });
 
   test("over a backlog the session opens on the likeliest recall of its first ten (D176)", async () => {
@@ -565,6 +603,16 @@ describe("today (D60)", () => {
     await recordReview(lib, cards[0]!.meta.id, { rating: 3, confidence: 2, now: new Date(Date.parse(first.due_next)) }); // on time
     await recordReview(lib, cards[1]!.meta.id, { rating: 3, confidence: 2, now: new Date(Date.parse(first.due_next) + 60 * 864e5) }); // two months late
     expect(await endSession(lib, new Date(Date.parse(first.due_next) + 61 * 864e5))).toMatchObject({ kept: 2, rescued: 1 });
+  });
+
+  test("an exercise missed yesterday and answered today is on time, no rescue (F2894)", async () => {
+    const { lib, cards } = await library(1);
+    const at = T();
+    for (const rating of [1, 1, 2] as const) await recordReview(lib, cards[0]!.meta.id, { rating, confidence: 2, now: at });
+    const next = new Date(at.getTime() + 15 * 3600_000);
+    await startSession(lib, next);
+    await recordReview(lib, cards[0]!.meta.id, { rating: 3, confidence: 2, now: next });
+    expect(await endSession(lib, next)).toMatchObject({ kept: 1, rescued: 0 });
   });
 
   test("a source whose doc.md can't be read is named, every time, until it reads again (files-10)", async () => {
@@ -737,7 +785,7 @@ describe("strength breakdown and peak level (D63)", () => {
     await startSession(lib, at);
     await recordReview(lib, id, { rating: 3, confidence: 2, now: at });
     expect(skillStrength(lib, "learning")).toMatchObject({ solid: 1, growing: 0, ready: 0 });
-    expect((await endSession(lib, at)).cut).toEqual(["learning"]);
+    expect((await endSession(lib, at)).cut).toBeUndefined();
   });
 
   test("gem grades and depth (D197): a won-back gem is mended, one passed on a new case is polished, and a session says how much longer its memories now last", async () => {
@@ -763,8 +811,8 @@ describe("strength breakdown and peak level (D63)", () => {
     const before = skillStrengthOf(id);
     at = await solidify(id, new Date(at.getTime() + 864e5));
     const end = await endSession(lib, at);
-    expect(end.cut).toEqual(["learning"]);
-    expect(end.grades).toEqual(["mended"]);
+    expect(end.cut).toBeUndefined();
+    expect(end.grades).toBeUndefined();
     expect(end.depth_days).toBe(Math.round(Math.min(DEPTH_CAP_DAYS, skillStrengthOf(id) - before)));
     expect(skillStrength(lib, "learning", at)).toMatchObject({ solid: 2, win_back: 0, mended: 1, polished: 0 });
 
@@ -773,7 +821,7 @@ describe("strength breakdown and peak level (D63)", () => {
     appendJsonl(paths.variants(lib, other), v);
     await startSession(lib, at);
     await recordReview(lib, other, { rating: 3, confidence: 2, now: at, variant: v.id });
-    expect((await endSession(lib, at)).polished).toEqual(["learning"]);
+    expect((await endSession(lib, at)).applied).toBe(1);
     expect(skillStrength(lib, "learning", at)).toMatchObject({ solid: 2, mended: 1, polished: 1 });
     await startSession(lib, at);
     await recordReview(lib, other, { rating: 3, confidence: 2, now: new Date(at.getTime() + 60e3), variant: v.id });
@@ -790,7 +838,7 @@ describe("strength breakdown and peak level (D63)", () => {
     at = await solidify(other, new Date(at.getTime() + 864e5));
     await recordReview(lib, id, { rating: 1, confidence: 2, now: at });
     const back = await endSession(lib, at);
-    expect(back).toMatchObject({ cut: ["learning"], grades: ["polished"] });
+    expect(back).toMatchObject({ explained: 0, applied: 0 });
     expect(back.polished).toBeUndefined();
     expect(back.depth_days).toBe(Math.round(Math.min(DEPTH_CAP_DAYS, skillStrengthOf(other) - low)));
   });
@@ -867,33 +915,34 @@ describe("strength breakdown and peak level (D63)", () => {
     expect((await endSession(lib, new Date(t.getTime() + 864e5 + 60e3))).kept_skills).toBeUndefined();
   });
 
-  test("then and now: an exercise he missed weeks ago and passed today comes with both answers, once in four weeks (D248)", async () => {
+  test("then and now: an explanation from six months ago and today comes with both answers, once in four weeks (D248)", async () => {
     const { lib, cards } = await library(3);
+    for (const c of cards) writeCardMeta(c, { ...c.meta, kind: "prompt" });
     const [a, b, c] = cards.map((x) => x.meta.id) as [string, string, string];
     const day = (n: number) => new Date(Date.parse("2026-01-01T09:00:00Z") + n * 864e5);
-    // Day 0: a missed with a typed answer, b guessed, c missed in his head (nothing typed).
-    await recordReview(lib, a, { rating: 1, confidence: 2, answer: "no idea, something about sleep", now: day(0) });
+    // Day 0: a explained it, b guessed, c missed in his head (nothing typed).
+    await recordReview(lib, a, { rating: 3, confidence: 2, answer: "Retrieval helps memory", now: day(0) });
     await recordReview(lib, b, { rating: 3, confidence: 1, answer: "a guess", now: day(1) });
     await recordReview(lib, c, { rating: 1, confidence: 2, now: day(0) });
     // Ten days on is too soon to call it then.
     await startSession(lib, day(10));
     await recordReview(lib, a, { rating: 3, confidence: 2, answer: "soon", now: day(10) });
     expect((await endSession(lib, day(10))).then_now).toBeUndefined();
-    // Four weeks on he passes all three, typing two: the oldest earlier answer is the one shown.
-    await startSession(lib, day(28));
-    await recordReview(lib, c, { rating: 3, confidence: 2, answer: "typed now", now: day(28) });
-    await recordReview(lib, b, { rating: 3, confidence: 2, answer: "b now", now: day(28) });
-    await recordReview(lib, a, { rating: 3, confidence: 3, answer: " Testing strengthens the memory itself ", now: day(28) });
-    const end = await endSession(lib, day(28));
-    expect(end.then_now).toEqual({ card: a, question: cards[0]!.question, then_ts: expect.any(String), then: "no idea, something about sleep", now: "Testing strengthens the memory itself" });
+    // Six months on he passes all three, typing two: the longest interval is shown.
+    await startSession(lib, day(180));
+    await recordReview(lib, c, { rating: 3, confidence: 2, answer: "typed now", now: day(180) });
+    await recordReview(lib, b, { rating: 3, confidence: 2, answer: "b now", now: day(180) });
+    await recordReview(lib, a, { rating: 3, confidence: 3, answer: " Testing strengthens the memory itself ", now: day(180) });
+    const end = await endSession(lib, day(180));
+    expect(end.then_now).toEqual({ card: a, question: cards[0]!.question, then_ts: expect.any(String), then: "Retrieval helps memory", now: "Testing strengthens the memory itself" });
     // The next day's session has b to show, but one was shown this month.
-    await startSession(lib, day(29));
-    await recordReview(lib, b, { rating: 3, confidence: 2, answer: "b again", now: day(29) });
-    expect((await endSession(lib, day(29))).then_now).toBeUndefined();
+    await startSession(lib, day(181));
+    await recordReview(lib, b, { rating: 3, confidence: 2, answer: "b again", now: day(181) });
+    expect((await endSession(lib, day(181))).then_now).toBeUndefined();
     // Four weeks after that it may show again.
-    await startSession(lib, day(57));
-    await recordReview(lib, b, { rating: 3, confidence: 2, answer: "b for good", now: day(57) });
-    expect((await endSession(lib, day(57))).then_now?.then).toBe("a guess");
+    await startSession(lib, day(209));
+    await recordReview(lib, b, { rating: 3, confidence: 2, answer: "b for good", now: day(209) });
+    expect((await endSession(lib, day(209))).then_now?.then).toBe("a guess");
   });
 
   test("the hook is his why, one line, set in skills.yaml", async () => {
@@ -929,14 +978,6 @@ describe("what the review log can say about the grader and in-head answers (scie
     const rs = [r({ ai_rating: 3 }), r({ ai_rating: 3 }), r({ ai_rating: 2 }), r({ ai_rating: 4, rating: 2 }), r({}), r({ ai_rating: 1, in_head: true })];
     expect(raterStats(rs).ai_agreement).toEqual({ n: 4, same: 2, share: 0.5, his_higher: 1, his_lower: 1 });
     expect(raterStats([]).ai_agreement.share).toBeNull();
-  });
-  test("ratings one Good from a cut gem against the other growing ones (D246)", () => {
-    const at = (stability: number, rating: number) => r({ rating, ts: "2026-03-01T09:00:00.000Z", state_before: { reps: 3, lapses: 0, stability, difficulty: 5, due: "2026-03-01T09:00:00.000Z", last_review: "2026-02-20T09:00:00.000Z", state: 2 } as unknown as Review["state_before"] });
-    const s = raterStats([at(15, 3), at(15, 4), at(15, 2), at(1, 3), at(1, 1), at(60, 3)]).near_cut;
-    expect(s.near).toMatchObject({ reviews: 3, pass_rate: 2 / 3 });
-    expect(s.other).toMatchObject({ reviews: 2, pass_rate: 0.5 });
-    expect(s.near.recall).toBeGreaterThan(0);
-    expect(raterStats([]).near_cut.near).toEqual({ reviews: 0, pass_rate: null, recall: null });
   });
   test("pass rates of typed and in-head answers, on cards old enough for either", () => {
     const rs = [
@@ -1004,7 +1045,8 @@ test("Then and now only pairs answers to the same question, including remixes", 
     const { lib, cards } = await library(1);
     const card = cards[0]!.meta.id;
     const now = new Date();
-    const old = new Date(+now - 35 * 864e5);
+    writeCardMeta(cards[0]!, { ...cards[0]!.meta, kind: "prompt" });
+    const old = new Date(+now - 190 * 864e5);
     const v = { id: "V1", rev: 1, card, type: "new-case", setting: "a team", question: "When will the team practice?", answer: "Monday", rubric: ["days"], maps: [0], status: "ready", created: old.toISOString(), ai: { vendor: "claude", model: "fixture", prompt_version: "variant@1" } };
     appendJsonl(paths.variants(lib, card), v);
     await recordReview(lib, card, { rating: 1, confidence: 1, answer: "I forget", now: old, variant: same ? v.id : undefined });
@@ -1020,7 +1062,7 @@ test("Then and now never puts earlier words under a rewritten question", async (
   const { lib, cards } = await library(1);
   const card = cards[0]!.meta.id;
   const now = new Date();
-  await recordReview(lib, card, { rating: 1, confidence: 1, answer: "A guess", now: new Date(+now - 35 * 864e5) });
+  await recordReview(lib, card, { rating: 1, confidence: 1, answer: "A guess", now: new Date(+now - 190 * 864e5) });
   writeCardContent(findCard(lib, card), { question: "What changed in the second example?" });
   await startSession(lib, now);
   await recordReview(lib, card, { rating: 3, confidence: 2, answer: "The scope", now });
@@ -1065,8 +1107,49 @@ test("one skill command reads its exercises once for stats, strength and growth,
   await recordReview(lib, c!.meta.id, { rating: 3, confidence: 2, now: new Date("2026-05-31T12:00:00Z") });
   const after = read();
   expect(after.skill.reviews).toBe(1);
-  expect(after.skill.growth).toEqual(after.growth);
+  expect(after.skill.shown.history).toEqual([]);
   expect(after.skill.strength).toEqual(after.strength);
   expect(after.skill.strength.new).toBe(1);
   expect(after.lookups).toBe(1);
+});
+
+
+test("a fortnight return stays quiet through ratings until the receipt ends it", async () => {
+  const { lib, cards } = await library(7);
+  const old = new Date("2026-01-01T12:00:00Z");
+  const now = new Date(+old + 14 * 864e5);
+  for (const c of cards.slice(0, 6)) await recordReview(lib, c.meta.id, { rating: 3, confidence: 2, now: old });
+  expect(today(lib, new Date(+now - 1)).returning).toBe(false);
+  expect(today(lib, now).returning).toBe(true);
+  const start = await startSession(lib, now);
+  for (const [i, c] of cards.entries()) await recordReview(lib, c.meta.id, { rating: i < 3 ? 3 : 1, confidence: 2, now: new Date(+now + i * 1000) });
+  // A retry must not turn the first miss into a recall.
+  await recordReview(lib, cards[3]!.meta.id, { rating: 3, confidence: 2, now: new Date(+now + 8000) });
+  expect(today(lib, new Date(+now + 9000)).returning).toBe(true);
+  const end = await endSession(lib, new Date(+now + 10000));
+  expect(end.return_recall).toEqual({ recalled: 3, answered: 6 });
+  expect(today(lib, new Date(+now + 11000)).returning).toBe(false);
+  await reopenSession(lib, start.id);
+  expect(today(lib, new Date(+now + 12000)).returning).toBe(true);
+});
+
+test("a highlight log that can't be read leaves Home up", async () => {
+  const { lib } = await library(1);
+  const item = listItems(lib)[0]!;
+  const log = join(item.dir, "annotations.jsonl");
+  writeFileSync(log, '{"marks":["apply"]}\n');
+  chmodSync(log, 0o000);
+  try { expect(today(lib).skills.length).toBeGreaterThan(0); } finally { chmodSync(log, 0o644); }
+});
+
+test("what follows the easy opening after a break is still paced: at most two likely misses in a row while recalls last", () => {
+  const now = new Date("2026-02-01T12:00:00Z");
+  const card = (id: string, stability: number, item = "I") => ({ id, kind: "card", state: "live", content_type: "fact", item, skills: ["ai"], topics: [id], question: id, retention: 0.9,
+    fsrs: { ...emptyState(now), due: "2026-01-10T00:00:00.000Z", stability, difficulty: 5, reps: 3, state: 2, last_review: "2026-01-01T12:00:00.000Z" } });
+  const due = [...Array.from({ length: 14 }, (_, i) => card(`good${i}`, 60 + i, i % 2 ? "high" : "I")), ...Array.from({ length: 24 }, (_, i) => card(`hard${i}`, 0.3))];
+  const selected = { skills: [], items: new Map([["high", { priority: "P1" }], ["I", { priority: "P3" }]]), due, retries: [], drafts: [], ownToday: new Map(), now, returning: true } as unknown as Parameters<typeof orderedDue>[0];
+  const ids = orderedDue(selected, [], { start: true }, undefined).map((e) => e.id);
+  expect(new Set(ids).size).toBe(38);
+  expect(ids.slice(0, 8).every((id) => id.startsWith("good"))).toBe(true);
+  expect(ids.slice(8, 26).map((id) => id[0]).join("")).toBe("hhg".repeat(6));
 });

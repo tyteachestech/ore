@@ -1,6 +1,7 @@
 // Stand-in for the Tauri `ore` command when the UI runs in a plain browser (screenshots, Playwright).
 // POST /ore {args, stdin, job} -> runs the real ore CLI against $ORE_LIBRARY, returns its JSON (or 500 with the error line).
 // POST /cancel {job} stops that run with SIGTERM, as the app's ore_cancel does.
+import { rmSync } from "node:fs";
 import { callsAi } from "../../src/ai-commands";
 import { testSyncEnv } from "./sync-env";
 const CLI = `${import.meta.dir}/../../../../packages/cli/src/ore.ts`;
@@ -32,7 +33,18 @@ async function answer(req: Request): Promise<Response> {
     if (url.pathname === "/file") {
       const path = url.searchParams.get("p") ?? "";
       const lib = process.env.ORE_LIBRARY ?? "";
-      return lib && path.startsWith(lib + "/") && !path.includes("..") ? new Response(Bun.file(path), { headers: h }) : new Response(null, { status: 404 });
+      if (!lib || !path.startsWith(lib + "/") || path.includes("..")) return new Response(null, { status: 404 });
+      // A byte range when asked, as the asset protocol answers it: WebKit's player asks for one to seek, and took a
+      // whole file back as a failed load ("This recording won't play here").
+      const file = Bun.file(path);
+      const range = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
+      if (!range) return new Response(file, { headers: { ...h, "accept-ranges": "bytes" } });
+      const size = file.size;
+      const start = range[1] ? +range[1] : Math.max(0, size - +range[2]!);
+      const end = range[1] && range[2] ? Math.min(+range[2], size - 1) : size - 1;
+      // A seek to the very end asks from the last byte on: an empty part, which WebKit's player takes; a 416 failed the file.
+      if (start >= size) return new Response(new Uint8Array(0), { status: 206, headers: { ...h, "accept-ranges": "bytes", "content-range": `bytes ${size}-${size - 1}/${size}`, "content-length": "0" } });
+      return new Response(file.slice(start, end + 1), { status: 206, headers: { ...h, "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) } });
     }
     if (url.pathname === "/cancel") {
       const { job } = await req.json();
@@ -53,6 +65,8 @@ async function answer(req: Request): Promise<Response> {
       const stepped = process.env.ORE_MOCK_AI && Bun.file(`${process.env.ORE_MOCK_AI}/${args[0]}.${flag}.json`);
       const canned = stepped && (await stepped.exists()) ? stepped : process.env.ORE_MOCK_AI && Bun.file(`${process.env.ORE_MOCK_AI}/${args[0]}.json`);
       if (canned && (await canned.exists())) return new Promise((ok) => setTimeout(async () => ok(new Response(await canned.text(), { headers: h })), Number(process.env.ORE_MOCK_DELAY ?? 600)));
+      // A draft that worked clears its source's last failure, as the real one does.
+      if (args[0] === "enrich") rmSync(`${process.env.ORE_LIBRARY}/.ore/logs/enrich-${args[1]}.error`, { force: true });
       return new Response(JSON.stringify(null), { headers: h });
     }
     // No background enrichment unless ORE_MOCK_ENRICH=1: `ore add` would start the real claude or codex CLI and spend real usage.

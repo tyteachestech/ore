@@ -74,18 +74,27 @@ export function Margin({ chapters, recalled, handle, onChapter }: Props) {
     const scroll = scroller();
     const article = box?.parentElement?.querySelector<HTMLElement>("article.doc");
     if (!box || !scroll || !article) return;
+    // Room for each sign under its chapter's last block (`data-closes`, styles.css), kept while the sign stands. Room made
+    // or taken above the view moves the scroll with it, so the text he is reading stays put.
+    const closing = new Set(chapters.filter((c) => !recalled.has(c.n)).map((c) => c.end));
+    const top = scroll.getBoundingClientRect().top;
+    const change = [...new Set([...article.querySelectorAll("[data-closes]"), ...closing])].filter((el) => el.hasAttribute("data-closes") !== closing.has(el));
+    const above = change.filter((el) => rectOf(el).bottom < top);
+    const tall = scroll.scrollHeight;
+    for (const el of above) el.toggleAttribute("data-closes");
+    if (above.length) scroll.scrollTop += scroll.scrollHeight - tall;
+    for (const el of change) if (!above.includes(el)) el.toggleAttribute("data-closes");
     let frame = 0;
     const measure = () => {
       frame = 0;
       const b = box.getBoundingClientRect();
       const a = article.getBoundingClientRect();
       const tops = new Map<Element, number>();
-      // Centred in the gap between the chapter's last block and the next one (the sign is ~28px).
+      // Centred in the gap between the chapter's last block and the next one (D115).
       for (const x of chapters) {
         const end = rectOf(x.end).bottom;
-        const after = blockAfter(x.end);
-        const next = after ? rectOf(after).top : undefined;
-        tops.set(x.end, (next !== undefined && next > end + 28 ? (end + next) / 2 - 14 : end + 6) - b.top);
+        const next = rectOf(blockAfter(x.end)!).top; // the next chapter's title: the last chapter has no sign
+        tops.set(x.end, (end + next) / 2 - b.top);
       }
       setGeo({ left: a.left - b.left, width: a.width, tops });
     };
@@ -101,7 +110,7 @@ export function Margin({ chapters, recalled, handle, onChapter }: Props) {
       ro.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [chapters]);
+  }, [chapters, recalled]);
 
   useEffect(() => {
     handle.current = {

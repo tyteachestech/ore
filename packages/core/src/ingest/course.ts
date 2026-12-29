@@ -9,20 +9,22 @@ import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
 import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts";
 import { withImages } from "./assets.ts";
-import { unreachable } from "./check.ts";
+import { refusal, unreachable } from "./check.ts";
 import { dropTitle, hasText, pageDraft, withTranscript } from "./page.ts";
 import { courseCoverFile, makeCourseCover, makeThumbnail } from "./thumbnail.ts";
-import { youtubeId, ytDlp } from "./youtube.ts";
+import { pageNodes } from "./json-ld.ts";
+import { fetchYoutube, youtubeId, ytDlp } from "./youtube.ts";
 
 // A course is a list of lessons, each added as its own source (option B, docs/design/courses-and-live-links.md).
-// Two kinds are read: a Claude Academy course (its page lists the lessons in order; a lesson's video ID
-// lives in the script the page loads, not in its HTML) and a YouTube playlist (through yt-dlp).
+// Three kinds are read: a Claude Academy course (its page lists the lessons in order; a lesson's video ID
+// lives in the script the page loads, not in its HTML), a YouTube playlist (through yt-dlp) and a TED playlist
+// (its page's structured data lists the talks).
 
 export interface CourseLesson {
   title: string;
   /** The lesson's page. */
   url: string;
-  /** The lesson's YouTube video, when it has one; it is then added as a video source with its transcript. */
+  /** The lesson's video (YouTube's, or a TED talk's page), when it has one; it is then added as a video source with its transcript. */
   video?: string;
 }
 
@@ -36,9 +38,12 @@ const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15
 
 const ACADEMY = /^https?:\/\/(?:www\.)?academy\.claude\.com\/courses\/([\w-]+)(?:\/[\w-]*)?\/?(?:[?#].*)?$/;
 const PLAYLIST = /^https?:\/\/(?:www\.|m\.)?youtube\.com\/playlist\?(?:.*&)?list=([\w-]+)/;
+const TED_PLAYLIST = /^https?:\/\/(?:www\.)?ted\.com\/playlists\/\d+/;
+const TED_TALK = /^https?:\/\/(?:www\.)?ted\.com\/talks\//;
 
-/** Whether a link is a course Ore can add lesson by lesson (a Claude Academy course or lesson, a YouTube playlist). */
-export const isCourseUrl = (url: string): boolean => ACADEMY.test(url) || PLAYLIST.test(url);
+/** Whether a link is a course Ore can add lesson by lesson (a Claude Academy course or lesson, a YouTube or TED playlist). */
+export const isCourseUrl = (url: string): boolean => ACADEMY.test(url) || isPlaylistUrl(url);
+export const isPlaylistUrl = (url: string): boolean => PLAYLIST.test(url) || TED_PLAYLIST.test(url);
 
 const decode = (s: string) =>
   s.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
@@ -54,18 +59,18 @@ async function get(url: string): Promise<string> {
  *  link leads to its course). The course quiz and badge pages are left out: they are not lessons. */
 export function academyLessons(html: string, course: string, origin: string): { title: string; lessons: CourseLesson[] } {
   const title = decode(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? "") || decode(html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "").replace(/ · Claude Academy$/, "");
-  const seen = new Set<string>();
-  const lessons: CourseLesson[] = [];
+  const lessons = new Map<string, CourseLesson>();
   const link = new RegExp(`<a[^>]*href="(/courses/${course}/([\\w-]+))"[^>]*>([\\s\\S]*?)</a>`, "g");
   for (const m of html.matchAll(link)) {
     const [, path, slug, inner] = m;
-    const text = decode(inner!);
-    // "Start course" and "Continue" buttons link to a lesson too; its title comes from the lesson list.
-    if (!text || seen.has(slug!) || slug === "badge" || /\bquiz$/i.test(text) || /^(start|continue|resume)\b/i.test(text)) continue;
-    seen.add(slug!);
-    lessons.push({ title: text, url: origin + path });
+    // A card says the lesson's name first, after its number and icons, then its kind and length.
+    const text = inner!.split(/<[^>]+>/).map(decode).find((t) => /\p{L}/u.test(t));
+    if (!text || slug === "badge" || /\bquiz$/i.test(text) || /^(start|continue|resume)\b/i.test(text)) continue;
+    // The lesson list is the last to link to a lesson: a "Start course" button and a card for each section come above it.
+    lessons.delete(slug!);
+    lessons.set(slug!, { title: text, url: origin + path });
   }
-  return { title, lessons };
+  return { title, lessons: [...lessons.values()] };
 }
 
 /** A Claude Academy lesson's YouTube video, as a watch link, or undefined for a lesson without one.
@@ -99,11 +104,23 @@ async function playlist(url: string): Promise<CoursePlan> {
   return { title: info.title || "Playlist", url: info.webpage_url ?? url, lessons };
 }
 
+/** A TED playlist's talks, in the page's order. */
+async function tedPlaylist(url: string): Promise<CoursePlan> {
+  const list = [...pageNodes(await get(url))].find((n) => n["@type"] === "ItemList");
+  const talks = ([list?.itemListElement ?? []].flat() as { position?: number; item?: { name?: string; url?: string } }[])
+    .filter((e) => e.item?.name && TED_TALK.test(e.item.url ?? ""))
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  if (!talks.length) throw new Error(`Found no talks on ${url}. Open it in the browser to check it’s a playlist, or add each talk by its own link.`);
+  const name = typeof list!.name === "string" ? list!.name.replace(/\s*\|\s*TED(?: Playlist)?$/, "") : "";
+  return { title: name || "TED playlist", url: typeof list!.url === "string" ? list!.url : url, lessons: talks.map(({ item }) => ({ title: item!.name!, url: item!.url!, video: item!.url! })) };
+}
+
 /** Reads a course's title and lessons without adding anything. */
 export async function planCourse(url: string): Promise<CoursePlan> {
   if (PLAYLIST.test(url)) return playlist(url);
+  if (TED_PLAYLIST.test(url)) return tedPlaylist(url);
   const m = url.match(ACADEMY);
-  if (!m) throw new Error("That link isn’t a course Ore can read (a Claude Academy course or a YouTube playlist).");
+  if (!m) throw new Error("That link isn’t a course Ore can read (a Claude Academy course, or a YouTube or TED playlist).");
   const course = m[1]!;
   const origin = new URL(url).origin;
   const page = `${origin}/courses/${course}`;
@@ -118,11 +135,19 @@ export async function planCourse(url: string): Promise<CoursePlan> {
 /** A lesson as a source: its page's text and its video's transcript in one source (D92), the video
  *  alone when the page has nothing to read, the page alone when there is no video. A playlist's
  *  lesson is only its video. */
-export async function lessonDraft(l: Omit<CourseLesson, "title"> & { title?: string }): Promise<Omit<NewItem, "course" | "skills">> {
+export async function lessonDraft(l: Omit<CourseLesson, "title"> & { title?: string }, savedCaptions?: string): Promise<Omit<NewItem, "course" | "skills">> {
+  // A TED talk is the source its own link makes: its transcript to read, played on ted.com.
+  if (TED_TALK.test(l.url)) {
+    const y = await fetchYoutube(l.url, { listen: true, savedCaptions });
+    return { type: "article", title: l.title ?? y.title, url: l.url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };
+  }
   const html = l.url === l.video ? "" : await get(l.url).catch((e) => (l.video ? "" : Promise.reject(e)));
   // The course's name for the lesson, not the video's ("Lesson 2B: … | AI Fluency course"); a lesson
   // added by its own link is named by its page.
-  const d = await pageDraft(html, l.url, { title: l.title, video: l.video ?? (await academyVideo(html, l.url)) });
+  const d = await pageDraft(html, l.url, { title: l.title, savedCaptions, video: l.video ?? (await academyVideo(html, l.url)) });
+  // A lesson that is all exercise on its page (a quiz, something to try) holds only the site's footer (D96).
+  const why = d.type === "article" && !d.video && refusal(d.title, d.body, new URL(l.url).host);
+  if (why) throw new Error(why);
   // The author a course page yields is page furniture, not a person.
   return d.type === "article" ? { ...d, author: undefined } : d;
 }

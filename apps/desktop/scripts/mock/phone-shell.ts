@@ -18,7 +18,7 @@ const stamp = (p: string): [number, string] => {
   const s = statSync(p);
   return [Math.floor(s.mtimeMs), fileStamp(s)];
 };
-function walk(root: string, rel: string, out: { files: [string, number, string][]; waiting: string[]; other: string[]; blocked: string[]; agentLink?: boolean }) {
+function walk(root: string, rel: string, out: { files: [string, number, string][]; other: string[]; blocked: string[]; agentLink?: boolean }) {
   for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
     const r = rel ? `${rel}/${e.name}` : e.name;
     if (!synced(r) || /^\..*\.tmp$/.test(e.name)) continue;
@@ -43,9 +43,10 @@ function land(p: string, bytes: Uint8Array | string) {
 export function command(root: string, cmd: string, args: any, body?: Uint8Array, path?: string): unknown {
   switch (cmd) {
     case "library_dir":
+      // The browser stand-in shares its folder with the Mac, as Ore Sync would bring changes across (e2e/journeys/two-devices.ts).
       return { root, local: false, syncing: false };
     case "library_scan": {
-      const out = { files: [] as [string, number, string][], waiting: [] as string[], other: [] as string[], blocked: [] as string[] };
+      const out = { files: [] as [string, number, string][], other: [] as string[], blocked: [] as string[] };
       walk(root, "", out);
       return out;
     }
@@ -65,6 +66,7 @@ export function command(root: string, cmd: string, args: any, body?: Uint8Array,
     }
     case "library_publish": {
       const source = inside(root, args.stage), dest = inside(root, args.target);
+      if (!existsSync(source) && existsSync(join(dest, "doc.md"))) return null;
       if (!/^\.ore\/share-[a-z0-9]+$/i.test(args.stage) || !/^items\/\d{4}\/[\w-]+$/.test(args.target) ||
         existsSync(dest) || !existsSync(join(source, "doc.md"))) throw new Error("Cannot publish this share.");
       mkdirSync(dirname(dest), { recursive: true });

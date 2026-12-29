@@ -21,8 +21,9 @@ beforeAll(async () => {
 });
 
 type View = import("@milkdown/kit/prose/view").EditorView;
-/** A string types it, one key at a time; `{Key}` presses a key (`{Mod-z}`, `{Shift-Tab}`); `paste` pastes. */
-type Step = string | { key: string } | { paste: string; html?: boolean } | { tab: "Tab" | "Shift-Tab" };
+/** A string types it, one key at a time; `{Key}` presses a key (`{Mod-z}`, `{Shift-Tab}`); `paste` pastes; `atOnce` is one
+ *  input event with all its words (dictation, a text replacement), in place of the `over` letters before the caret. */
+type Step = string | { key: string } | { paste: string; html?: boolean } | { clip: Record<string, string> } | { tab: "Tab" | "Shift-Tab" } | { atOnce: string; over?: number };
 const MAC = /Mac|iP(hone|[oa]d)/.test(globalThis.navigator?.platform ?? "");
 
 function press(v: View, combo: string): boolean {
@@ -40,20 +41,21 @@ function press(v: View, combo: string): boolean {
   return !!v.someProp("handleKeyDown", (f) => f(v, e as never));
 }
 
-function type(v: View, text: string) {
-  for (const ch of text) {
-    const { from, to } = v.state.selection;
+function type(v: View, text: string, over = 0, atOnce = false) {
+  for (const ch of atOnce ? [text] : text) {
+    const { from: caret, to } = v.state.selection;
+    const from = caret - over;
     const insert = () => v.state.tr.insertText(ch, from, to);
     if (!v.someProp("handleTextInput", (f) => f(v, from, to, ch, insert))) v.dispatch(insert());
   }
 }
 
 /** Runs the steps on `md`; the saved Markdown, and each key's handled flag (false: the browser's own). */
-async function run(md: string, steps: Step[], probe?: (state: import("@milkdown/kit/prose/state").EditorState, view: View) => string | null) {
+async function run(md: string, steps: Step[], probe?: (state: import("@milkdown/kit/prose/state").EditorState, view: View) => string | null, plugins: import("@milkdown/kit/ctx").MilkdownPlugin[] = []) {
   const root = document.createElement("div");
   document.body.appendChild(root);
   const marks = [...md.matchAll(/[‸‹›]/g)];
-  const editor = await ed.createEditor(root as unknown as HTMLElement, md.replace(/[‸‹›]/g, "⁂"), () => {});
+  const editor = await ed.createEditor(root as unknown as HTMLElement, md.replace(/[‸‹›]/g, "⁂"), () => {}, plugins);
   const handled: boolean[] = [];
   let hint = null as string | null;
   editor.action((ctx) => {
@@ -73,6 +75,13 @@ async function run(md: string, steps: Step[], probe?: (state: import("@milkdown/
         if (k) handled.push(press(v, k[1]!));
         else type(v, s);
       } else if ("key" in s) handled.push(press(v, s.key));
+      else if ("atOnce" in s) type(v, s.atOnce, s.over, true);
+      else if ("clip" in s) {
+        // A paste with all the types an app puts on the clipboard (VS Code: text, HTML and its own data).
+        const e = Object.assign(new Event("paste"), { clipboardData: { getData: (t: string) => s.clip[t] ?? "" } });
+        if (s.clip["text/html"]) v.pasteHTML(s.clip["text/html"], e as never);
+        else v.pasteText(s.clip["text/plain"] ?? "", e as never);
+      }
       else if ("tab" in s) {
         // A real key event on the editor, so the handlers around it run too: handled means the browser won't move focus.
         const e = new KeyboardEvent("keydown", { key: "Tab", shiftKey: s.tab === "Shift-Tab", bubbles: true, cancelable: true });
@@ -122,6 +131,13 @@ describe("markdown shortcuts at the start of a block", () => {
     for (const m of ["-", "*", "+"]) expect(await md("‸", `${m} a`)).toBe("- a");
     expect(await md("‸", "1. a")).toBe("1. a");
     expect(await md("‸", "[] a")).toBe("- [ ] a");
+  });
+
+  test("a. and i. make a numbered list too, as in Notion; Markdown numbers it", async () => {
+    expect(await md("‸", "a. x")).toBe("1. x");
+    expect(await md("‸", "i. x")).toBe("1. x");
+    expect(await md("- ‸y", "a. ")).toBe("1. y");
+    expect(await md("Say ‸", "a. x")).toBe("Say a. x");
   });
 
   test('" makes a quote, also in a list item', async () => {
@@ -174,6 +190,38 @@ describe("inline shortcuts", () => {
 
   test("a typed web address becomes a link when the space after it is typed", async () => {
     expect(await md("‸", "see https://ore.app/x now")).toMatch(/^see (<https:\/\/ore\.app\/x>|\[https:\/\/ore\.app\/x\]\(https:\/\/ore\.app\/x\)) now$/);
+  });
+
+  const LINKED = /(?:<https:\/\/ore\.app\/x>|\[https:\/\/ore\.app\/x\]\(https:\/\/ore\.app\/x\))/;
+  const plain = (s: string) => s.replace(LINKED, "LINK");
+  test("Enter right after a web address links it and still starts the next line (F2806)", async () => {
+    expect(plain(await md("‸", "Read https://ore.app/x", "{Enter}", "Line two"))).toBe("Read LINK\n\nLine two");
+    expect(plain(await md("‸", "Read https://ore.app/x.", "{Enter}", "Line two"))).toBe("Read LINK.\n\nLine two");
+    expect(plain(await md("- ‸", "https://ore.app/x", "{Enter}", "Two"))).toBe("- LINK\n- Two");
+    expect(plain(await md("- [ ] ‸", "https://ore.app/x", "{Enter}", "Two"))).toBe("- [ ] LINK\n- [ ] Two");
+  });
+
+  test("a web address that comes in one go with its space keeps its words and the line above (F2807)", async () => {
+    expect(plain(await md("The line above\n\n‸", { atOnce: "https://ore.app/x " }, "now"))).toBe("The line above\n\nLINK now");
+    expect(plain(await md("The line above\n\n‸", { atOnce: "Then read https://ore.app/x. " }, "now"))).toBe("The line above\n\nThen read LINK. now");
+    expect(plain(await md("Above\n\nSee ‸", { atOnce: "https://ore.app/x " }, "now"))).toBe("Above\n\nSee LINK now");
+    expect(plain(await md("Above\n\nSee https:‸", { atOnce: "//ore.app/x, " }, "now"))).toBe("Above\n\nSee LINK, now");
+    // A text replacement puts it in place of its shortcut.
+    expect(plain(await md("Above\n\nSee xx‸", { atOnce: "https://ore.app/x ", over: 2 }, "now"))).toBe("Above\n\nSee LINK now");
+  });
+
+  test("the space after a web address is outside its link, and ⌘Z right after takes back only the link", async () => {
+    const linked = (steps: Step[]) => run("‸", steps, (s) => {
+      let at = "";
+      s.doc.descendants((n) => void (n.isText && n.marks.some((m) => m.type.name === "link") && (at += n.text)));
+      return at;
+    });
+    expect((await linked(["https://ore.app/x now"])).hint).toBe("https://ore.app/x");
+    const back = await linked(["https://ore.app/x ", { key: "Mod-z" }]);
+    expect(back.hint).toBe("");
+    expect(back.md).toContain("https://ore.app/x");
+    // Enter after it starts the next line and leaves them plain.
+    expect((await linked(["https://ore.app/x ", { key: "Mod-z" }, "{Enter}"])).hint).toBe("");
   });
 });
 
@@ -254,6 +302,16 @@ describe("Tab", () => {
   test("indents and outdents a list item", async () => {
     expect(await md("- a\n- ‸b", "{Tab}")).toBe("- a\n  - b");
     expect(await md("- a\n  - ‸b", "{Shift-Tab}")).toMatch(/^- a\n- b$/);
+  });
+
+  test("Shift-Tab on an item that is not nested does nothing, as in Notion, and stays in the note", async () => {
+    const r = await run("- a‸\n- b", [{ tab: "Shift-Tab" }]);
+    expect(r.md).toBe("- a\n- b");
+    expect(r.handled).toEqual([true]);
+    expect(await md("1. a\n2. b‸", "{Shift-Tab}")).toBe("1. a\n2. b");
+    // Nor in a list inside a quote or a toggle.
+    expect(await md("> - a‸", "{Shift-Tab}")).toBe("> - a");
+    expect(await md("<details><summary>T</summary>\n\n- a‸\n\n</details>", "{Shift-Tab}")).toBe("<details><summary>T</summary>\n\n- a\n\n</details>");
   });
 
   test("in text it stays in the note instead of moving focus out", async () => {
@@ -339,6 +397,13 @@ describe("paste", () => {
     expect(await md("‸", { paste: "one\ntwo" })).toMatch(/^one\n\n?two$/);
   });
 
+  test("words typed after a link are outside it, in a heading as in a paragraph (month rehearsal)", async () => {
+    for (const line of ["", "## "]) {
+      expect(await md(`${line}See ‸`, { paste: "[Fallacies](ore:item/x)" }, " again later")).toBe(`${line}See [Fallacies](ore:item/x) again later`);
+      expect(await md(`${line}See [Fallacies](ore:item/x)‸`, " again later")).toBe(`${line}See [Fallacies](ore:item/x) again later`);
+    }
+  });
+
   test("an Ore link keeps its destination through a Markdown paste and the editor's own copy", async () => {
     const link = "[Learning](ore:skill/learning)";
     expect(await md("‸", { paste: link })).toBe(link);
@@ -377,8 +442,64 @@ describe("paste", () => {
     expect(out.split("\n")[2]).toMatch(/^\| one\ttwo three +\| x +\|$/);
   });
 
+  test("a table pasted from a page has no column alignment it never had", async () => {
+    expect(await md("‸", { paste: "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>", html: true })).toBe("| A | B |\n| - | - |\n| 1 | 2 |");
+    expect(await md("‸", { paste: '<table><tr><th style="text-align: right">A</th></tr><tr><td style="text-align: right">1</td></tr></table>', html: true })).toBe("|  A |\n| -: |\n|  1 |");
+  });
+
+  test("code copied from an editor (VS Code) pastes as a code block, its indentation and language kept", async () => {
+    const html = '<meta charset="utf-8"><div style="color: #d4d4d4;font-family: Menlo, monospace;white-space: pre;"><div><span style="color: #569cd6;">def</span><span> f():</span></div><div><span>    </span><span>return</span><span> 1</span></div></div>';
+    const text = "def f():\n    return 1";
+    expect(await md("‸", { clip: { "text/plain": text, "text/html": html, "vscode-editor-data": '{"version":1,"mode":"python"}' } })).toBe("```python\ndef f():\n    return 1\n```");
+    // Without VS Code's own data (another editor's HTML of the same shape), it is code all the same.
+    expect(await md("‸", { clip: { "text/plain": text, "text/html": html } })).toBe("```\ndef f():\n    return 1\n```");
+    // In a line of words the block goes under the line, never splitting it.
+    expect(await md("# Ti‸tle", { clip: { "text/plain": "a\nb", "text/html": html, "vscode-editor-data": '{"mode":"js"}' } })).toBe("# Title\n\n```js\na\nb\n```");
+    // A note open in VS Code is prose: Markdown pastes as blocks.
+    expect(await md("‸", { clip: { "text/plain": "# T\n\n- a", "vscode-editor-data": '{"mode":"markdown"}' } })).toBe("# T\n\n- a");
+    // One line of it is words in the line.
+    expect(await md("See ‸", { clip: { "text/plain": "return 1", "text/html": html.replace(/<div><span style="color: #569cd6;">def.*?<\/div>/, ""), "vscode-editor-data": '{"mode":"python"}' } })).toBe("See return 1");
+  });
+
+  test("⌘⇧V pastes plain text, its lines as lines, nothing read as Markdown (Notion)", async () => {
+    const n = await import("../src/editor/notion");
+    const plain = async (start: string, text: string) => (await run(start, [], (_, v) => (n.insertPlain(v, text), null))).md;
+    expect(await plain("‸", "# not a heading\n- nor a list\n**nor bold**")).toBe("\\# not a heading\n\n\\- nor a list\n\n\\*\\*nor bold\\*\\*");
+    expect(await plain("# Ti‸tle", "one")).toBe("# Tionetle");
+    expect(await plain("```\n‸\n```", "a\n  b")).toBe("```\na\n  b\n```");
+  });
+
   test("in a code block a paste stays code", async () => {
     expect(await md("```\n‸\n```", { paste: "# not a heading\n- x" })).toBe("```\n# not a heading\n- x\n```");
+  });
+});
+
+describe("tables", () => {
+  const T = "| A | B |\n| - | - |\n| a‸ | b |\n| c | d |";
+  test("Enter goes to the end of the cell below; in the last row it leaves the table", async () => {
+    expect(await md(T, "{Enter}", "X")).toBe("| A  | B |\n| -- | - |\n| a  | b |\n| cX | d |");
+    expect(await md(T, "{Enter}", "{Enter}", "X")).toBe("| A | B |\n| - | - |\n| a | b |\n| c | d |\n\nX");
+  });
+
+  test("Shift-Enter breaks the line in a cell, saved as <br> as GitHub and Obsidian read it", async () => {
+    expect(await md(T, "{Shift-Enter}", "X")).toBe("| A      | B |\n| ------ | - |\n| a<br>X | b |\n| c      | d |");
+    const saved = "| A      | B |\n| ------ | - |\n| a<br>b | c |";
+    expect(await md(saved)).toBe(saved);
+    const br = await run("| A | B |\n| - | - |\n| a<br>b‸ | c |", [], (st) => [st.selection.$from.parent.textContent, st.selection.$from.parent.childCount].join("|"));
+    expect(br.hint).toBe("a\nb|3");
+    // A <br> on a line of its own is HTML, kept as it was (it never opened as a break among blocks).
+    expect(await md("a\n\n<br>\n\nb")).toBe("a\n\n<br>\n\nb");
+  });
+
+  test("with the / menu open, Enter is the menu's, in a cell and a to-do (the menu picks its row)", async () => {
+    const tables = await import("../src/editor/tables");
+    const { $prose } = await import("@milkdown/kit/utils");
+    const { Plugin } = await import("@milkdown/kit/prose/state");
+    // Where NoteEditor puts its menu: among the plugins it passes. Open, it takes Enter (here: types "!").
+    const menu = $prose(() => new Plugin({ props: { handleKeyDown: (v, e) => (e.key === "Enter" && tables.menuOpen(v) ? (v.dispatch(v.state.tr.insertText("!")), true) : false) } }));
+    const withMenu = async (start: string) => (await run(start, [], (_, v) => (tables.setMenuOpen(v, true), press(v, "Enter"), null), [menu])).md;
+    expect(await withMenu(T.replace("a‸", "a /h‸"))).toBe("| A     | B |\n| ----- | - |\n| a /h! | b |\n| c     | d |");
+    expect(await withMenu("- [ ] buy /to‸")).toBe("- [ ] buy /to!");
   });
 });
 

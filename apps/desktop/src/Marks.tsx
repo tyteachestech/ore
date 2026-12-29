@@ -10,6 +10,20 @@ import type { Intent } from "./ore";
 
 export type Mark = { key: string; kinds?: Intent[]; kind: Intent | "evidence"; range: Range; open: () => void };
 
+/** The box of its own a passage scrolls in: a lesson's transcript, or a table (D305). None in any other text, or for one that runs on past its table. */
+export const ownBox = (at: Range) => {
+  const el = at.startContainer.parentElement?.closest(".vc-transcript, .doc table");
+  return el?.contains(at.endContainer) ? el : null;
+};
+/** Whether a line, by its middle, is in sight in its own box, clear of a table's header row; in any other text, always. */
+export const inBox = (line: { top: number; height: number }, at: Range) => {
+  const el = ownBox(at);
+  if (!el) return true;
+  const box = el.getBoundingClientRect(), mid = line.top + line.height / 2;
+  const head = at.startContainer.parentElement!.closest("thead") ? 0 : (el.querySelector("thead")?.offsetHeight ?? 0);
+  return mid >= box.top + head && mid <= box.bottom;
+};
+
 const STEP = 20; // icons that start on the same line sit side by side, leftwards, one 20px button apart (F21)
 
 // Memo: the reader re-renders on every cursor step, and a source can carry hundreds of marks.
@@ -31,6 +45,8 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
       for (const m of marks) {
         const r = m.range.getClientRects()[0];
         if (!r || !r.height) continue;
+        // In a box that scrolls by itself a mark shows only while its line does.
+        if (!inBox(r, m.range)) continue;
         const top = r.top - b.top + r.height / 2;
         const row = rows.filter((t) => Math.abs(t - top) < 4).length;
         // Show the other marks where the margin has room. A single button still
@@ -48,8 +64,11 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
     // A slice of a long text laid out or parked (slabs.ts) moves no box, but its marks now have a place, or none.
     const again = () => (frame ||= requestAnimationFrame(measure));
     article.addEventListener("slabs", again);
+    // The scroll of a box inside the text (a transcript, a table), which doesn't bubble.
+    article.addEventListener("scroll", again, { passive: true, capture: true });
     return () => {
       article.removeEventListener("slabs", again);
+      article.removeEventListener("scroll", again, true);
       ro.disconnect();
       cancelAnimationFrame(frame);
     };

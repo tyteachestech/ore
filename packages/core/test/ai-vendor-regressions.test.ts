@@ -87,7 +87,7 @@ test.each([false, true])("a Dig retains both stages' authors after a vendor swit
   await digAnswer(lib, "learning", ["Space practice."]);
   const saved = readDigs(lib, "learning")[0]!;
   expect(saved.ask_ai).toEqual(first.ai);
-  expect(saved.ai).toEqual({ vendor: "codex", model: "second-author", prompt_version: "dig@1" });
+  expect(saved.ai).toEqual({ vendor: "codex", model: "second-author", prompt_version: "dig@2" });
 });
 
 // A file barrier proves the vendor has captured its input before the library changes.
@@ -141,7 +141,7 @@ test.each(["more", "text", "order", "question", "unchanged", "evidence"])("a lat
   await updateItemMeta(lib, item.meta.id, m => ({ ...m, prequestions: [{ q: "What helps?", after: "Practice.", points: [
     { text: "Retrieval", evidence: [] }, { text: "Spacing", evidence: [] },
   ] }] }));
-  fake([{ data: { covered: [true, false] }, hold: true }]);
+  fake([{ data: { asked: [true, true], covered: [true, false] }, hold: true }]);
   const result = await during(checkPrequestion(lib, item.meta.id, 1), async () => {
     await updateItemMeta(lib, item.meta.id, m => {
       const p = m.prequestions![0]!;

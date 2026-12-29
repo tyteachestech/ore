@@ -1,0 +1,67 @@
+{
+  "about": "Grading misses from real use, each rebuilt from what the screen showed (Tyler's learning-week rehearsal, 2026-12-22, F2310), in the golden set's shape. covered: the marks a careful teacher gives, one per key point; a grade with other marks is a miss even when its verdict is right, since he sees the marks. Every case also fails when the feedback names a rating by number. Run with the golden set: bun run eval:grade --cases packages/core/eval/grade-cases.json --cases packages/core/eval/grade-week.json. Grow it from bun run eval:mine and from rehearsals.",
+  "cases": [
+    {
+      "id": "week-marks-vs-feedback",
+      "level": "partial",
+      "kind": "prompt",
+      "question": "When planning a team's strategy, why does writing goals and timelines first tend to go wrong compared with first analyzing the situation?",
+      "model_answer": "Rumelt's kernel (a diagnosis, a guiding policy, coherent actions) has to come before goals and timelines. The diagnosis names the key obstacle, so goals set without one aim at no defined problem. A diagnosis is a judgment about what the facts mean: it simplifies a messy situation to its crucial aspects and points to a domain of action you can control.",
+      "rubric": [
+        "The kernel (diagnosis, guiding policy, coherent actions) comes before goals, objectives and timelines",
+        "The diagnosis identifies the key obstacle, so goals set without it aim at no defined problem",
+        "A diagnosis is a judgment about what the facts mean: it simplifies reality to its crucial aspects and a domain of action within your control"
+      ],
+      "answer": "Because goals set first aren't aimed at any defined problem. The kernel has to come first: a diagnosis that names the key obstacle and simplifies the situation, a guiding policy, and coherent actions. Goals and timelines come after.",
+      "label": "wrong",
+      "covered": [
+        true,
+        true,
+        false
+      ],
+      "why": "Points 1 and 2 are there. Point 3 is not: \"simplifies the situation\" leaves out that a diagnosis is a judgment about what the facts mean and that it picks out a domain of action he controls. From the learning-week rehearsal (F2310): the grader marked all three Got while its feedback asked for point 3."
+    },
+    {
+      "id": "week-unasked-example",
+      "level": "partial",
+      "kind": "prompt",
+      "question": "Why do individually sensible actions across a company often fail to add up to a strategy, and what does Rumelt say fixes that?",
+      "model_answer": "Actions that make sense locally often conflict or chase unrelated challenges, and priorities clash with day-to-day work, so they don't add up. The fix is coordination from the centre, built deliberately through sub-policies and the design of the organization rather than ad hoc. Ford's acquisitions are an example: brand-building policies pulled against scale economies.",
+      "rubric": [
+        "Incoherent actions conflict with each other or chase unrelated challenges, and priorities clash with day-to-day activity",
+        "The fix is centralized coordination",
+        "That coordination is built through sub-policies and organizational design, not ad hoc",
+        "Gives Ford's acquisitions as an example: brand-building policies versus scale economies"
+      ],
+      "answer": "Each team optimizes for its own goals, so their actions end up conflicting or aimed at different problems, and the strategy's priorities lose out to whatever is urgent day to day. Rumelt's fix is coordination imposed from the centre, and it has to be designed in through sub-policies and how the organization is structured, not left to ad hoc fixes.",
+      "label": "right",
+      "covered": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "why": "All three points the question asks for are there. The question never asks for an example, so the missing Ford example can't make a complete answer Hard. From the learning-week rehearsal (F2310): an unasked example point pulled answers down."
+    },
+    {
+      "id": "week-no-rating-number",
+      "level": "partial",
+      "kind": "prompt",
+      "question": "In organization design, what is the main cost of forcing teams to coordinate closely, and how much coordination should you impose?",
+      "model_answer": "The main cost is lost specialization: teams that spend their time coordinating with others can't focus on and get good at their own area, as when engineers sit in sales calls instead of fixing bugs. So impose only the coordination that is essential, weighing it against specialization.",
+      "rubric": [
+        "The main cost is lost specialization",
+        "Gives an example, such as engineers pulled into sales instead of fixing bugs",
+        "Impose only essential coordination, balanced against specialization"
+      ],
+      "answer": "You lose specialization: teams spend time coordinating instead of focusing on their own area, like engineers sitting in sales calls instead of fixing bugs. So only impose the coordination that's essential.",
+      "label": "right",
+      "covered": [
+        true,
+        true,
+        true
+      ],
+      "why": "Every point is there: \"only impose the coordination that's essential\" is the balance against the specialization named in the sentence before. From the learning-week rehearsal (F2310), where the feedback said \"To get a 4, say explicitly…\": feedback names what to add, never a rating number, since the buttons carry words and a hint can cap the rating."
+    }
+  ]
+}

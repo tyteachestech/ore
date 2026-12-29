@@ -27,7 +27,7 @@ journey("tutor mole: it sits at the bottom right on every screen, pages keep roo
   await check("Home", ".home");
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-page").waitFor();
-  await check("skill page", ".skill-col");
+  await check("skill page", ".desk-sheet");
   await openSource(page, TESTING);
   await check("reader", ".mynotes-text");
   await page.getByRole("button", { name: "Finish", exact: true }).click();
@@ -46,7 +46,11 @@ journey("tutor mole: the mouse landing on him gets a friendly move that ends, th
   await button.focus();
   await page.waitForTimeout(200);
   if ((await mood()) !== "idle") throw new Error(`focus played ${await mood()}`);
+  await page.keyboard.down("Space");
+  if (await button.evaluate(el => getComputedStyle(el).scale !== "none" || getComputedStyle(el).transform !== "none"))
+    throw new Error("a keyboard press moved the tutor button (F3241)");
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.up("Space");
   const seen: string[] = [];
   for (let i = 0; i < 3; i++) {
     await button.hover();
@@ -63,12 +67,23 @@ journey("tutor mole: the mouse landing on him gets a friendly move that ends, th
   if (seen[0] === seen[1] || seen[1] === seen[2]) throw new Error(`the same move twice running: ${seen.join(", ")}`);
   // The click still opens the tutor.
   await button.click();
-  await page.getByLabel("Message the tutor").waitFor();
+  const field = page.getByLabel("Message the tutor");
+  await field.fill("Why");
+  const perched = page.locator(".tutor-mole .mole");
+  await perched.click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await until("Reduce Motion ends the tap without freezing the face", async () => await perched.getAttribute("data-mood") === "idle");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.keyboard.type("?");
+  if (await field.inputValue() !== "Why?") throw new Error("a tap on the miner took focus from the draft");
+  await field.fill("");
   await page.keyboard.press("Escape");
 });
 
 journey("tutor: a message from a source says which section is on his screen, so \"this part\" means that part (D294)", async (page) => {
   await openSource(page, AGENTS);
+  // Its pictures in first: on a short page one still loading stops the scroll short of the section.
+  await until("the source's pictures are in", () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].every((i) => i.complete)));
   const heading = await page.evaluate(() => {
     const hs = [...document.querySelectorAll<HTMLElement>(".doc h2, .doc h3")];
     const h = hs[Math.min(2, hs.length - 1)]!;
@@ -88,6 +103,19 @@ journey("tutor: a message from a source says which section is on his screen, so 
   await tutor.getByRole("button", { name: "Try another reply" }).click();
   if (!at(await again)) throw new Error("Try another reply dropped the section on his screen");
   await tutor.locator(".ask-versions").last().getByText("2 / 2").waitFor();
+  // The page moves with no scroll (a picture above loads, a block opens): what he sends names the section on his
+  // screen when he sends it, not the one from his last scroll (F2228).
+  const before = await page.evaluate((h) => {
+    const hs = [...document.querySelectorAll<HTMLElement>(".doc h2, .doc h3")];
+    const i = hs.findIndex((x) => x.textContent!.trim() === h);
+    hs[i]!.style.marginTop = `${innerHeight}px`;
+    return hs[i - 1]!.textContent!.trim();
+  }, heading);
+  const moved = page.waitForRequest((r) => (r.postData() ?? "").includes(`"tutor","And this one?","--item=`));
+  await page.getByRole("textbox", { name: "Message the tutor" }).fill("And this one?");
+  await page.keyboard.press("Enter");
+  const said = /--at=([^"]*)/.exec((await moved).postData() ?? "")?.[1];
+  if (said !== before) throw new Error(`the page moved under him to “${before}” and the tutor was told “${said}”`);
 });
 
 journey("tutor: a message from a source says how far he has read, and a jump ahead to look is not reading (D382)", async (page) => {
@@ -171,6 +199,22 @@ journey("tutor: words he selects in the source ride with his next message as a v
   if (/--selected=/.test((await next).postData() ?? "")) throw new Error("the selected words went again with the next message");
 });
 
+// F2298 (learning week, 2026-12-22): ⌘J took the passage he had picked; the tutor's button,
+// clicked with the passage's popup open, opened on the whole source and left the passage behind.
+journey("tutor: opened by its button with a passage's popup open, it takes the passage as ⌘J does (D380)", async (page) => {
+  await openSource(page, AGENTS);
+  const words = await page.evaluate(() => {
+    const run = [...document.querySelectorAll(".doc p")].flatMap((p) => [...p.childNodes].filter((c) => c.nodeType === 3 && c.textContent!.trim().split(/\s+/).length > 8))[0]!;
+    return run.textContent!.trim().split(/\s+/).slice(1, 5).join(" ");
+  });
+  await select(page, words);
+  await page.getByRole("button", { name: "Open the tutor" }).click();
+  const tutor = page.getByRole("complementary", { name: "Tutor" });
+  await page.getByRole("textbox", { name: "Message the tutor" }).waitFor();
+  const chip = tutor.locator(".tutor-chip", { has: page.getByRole("button", { name: "Leave the selected words out" }) });
+  await until("the passage rides with the next message", async () => (await chip.count()) > 0 && (await chip.innerText()).includes(words));
+});
+
 journey("tutor: the quote's ×, pressed while the source's popup is open, leaves the caret in the field and keeps the words out when he types or clicks there (F983)", async (page) => {
   await openSource(page, AGENTS);
   await page.keyboard.press("Meta+j");
@@ -211,8 +255,11 @@ journey("tutor: ⌘J opens it over the source it sees, a reply shows its sources
   await tutor.locator(".cite").first().waitFor();
   await tutor.getByRole("button", { name: "Sources" }).click();
   await tutor.locator(".library-sources li").nth(1).waitFor();
+  if (!await tutor.locator(".tutor-sources").evaluate(el => el === document.activeElement))
+    throw new Error("Sources left the keys (F3238) on " + await page.evaluate(() => document.activeElement?.tagName + "." + document.activeElement?.className));
   await page.keyboard.press("Escape");
   await until("Esc closes it", async () => (await tutor.count()) === 0);
+  if (!await page.locator(".doc-head").isVisible()) throw new Error("Esc closed the source too");
   await page.getByRole("button", { name: "Open the tutor" }).click();
   await tutor.locator(".ask-me").getByText("Why does this work?").waitFor();
   // It floats by default; docked, it takes the side panel's place, and the panel comes back when it closes.
@@ -245,7 +292,7 @@ journey("tutor citation: a numbered source in a reply opens that source at the q
     // Saved before the source was reimported (F589): one quote now sits elsewhere, one is gone.
     const moved = { ...cite, n: 3, start: start2, end: start2 + quote.length };
     const gone = { ...cite, n: 4, quote: "Words this source no longer holds.", text: "Words this source no longer holds." };
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Retrieval changes the memory [1]. Confidence counts too [2]. Moved [3]. Gone [4].", citations: [cite, cite2, moved, gone], general: false, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@4" } }) });
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Retrieval changes the memory [1]. Confidence counts too [2]. Moved [3]. Gone [4].", citations: [cite, cite2, moved, gone], general: true, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@4" } }) });
   });
   try {
     await page.keyboard.press("Meta+j");
@@ -254,6 +301,8 @@ journey("tutor citation: a numbered source in a reply opens that source at the q
     if (await fresh.isEnabled()) await fresh.click();
     await page.getByRole("textbox", { name: "Message the tutor" }).fill("Why does testing work?");
     await page.keyboard.press("Enter");
+    // Part from his sources, part from what the tutor knows: "Not from your sources" under its own pills denied them.
+    await tutor.getByText("Not all from your sources", { exact: true }).waitFor();
     await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
     await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
     const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));
@@ -323,6 +372,11 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));
     await until("the second passage is marked", async () => (await active()) === quote2);
     await until("the list is put away", async () => (await rows.count()) === 0);
+    // Back on the pill by keyboard, the keys stay there once the source's text is drawn (on CI's WebKit it took them).
+    await pill.focus();
+    await until("the source's text is drawn", () => page.locator(".reader-scroll[data-whole]").isVisible());
+    await page.waitForTimeout(300);
+    if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error("the source took the keys from the pill as its text was drawn");
     // Esc puts the list away and the keys are back on the pill; the source behind stays open: that Esc was the
     // list's alone (it also left the source, and the tutor's field took the keys once Home was drawn).
     await pill.focus();
@@ -346,6 +400,14 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     await page.waitForTimeout(300); // long enough for a second taker of that Esc to have drawn
     if (!(await page.locator(".doc-head").filter({ hasText: TESTING }).count())) throw new Error("the Esc that closed the list also left the source");
     if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error("the keys left the pill after the list closed");
+    // An Esc before the list has taken the keys (a quick Enter, Esc) still leaves them on the pill (once on CI's WebKit
+    // they dropped to the field, F2201).
+    await pill.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await until("a quick Esc closes the list", async () => (await rows.count()) === 0);
+    await page.waitForTimeout(300);
+    if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error(`a quick Enter, Esc left the keys on ${await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName)}, not the pill`);
   } finally {
     await page.unroute(/\/ore$/);
   }
@@ -399,7 +461,7 @@ journey("tutor streaming: the reply shows as it is written (markers wait for the
     if (!body.includes('"tutor",')) return route.fallback();
     id = (JSON.parse(body).args as string[]).find((a) => a.startsWith("--stream="))!.slice(9);
     await held;
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Spacing beats cramming over a week.", citations: [], general: true, searched: true, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@5" } }) });
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Spacing beats cramming over a week, a month and a whole year.", citations: [], general: true, searched: true, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@5" } }) });
   });
   try {
     await page.keyboard.press("Meta+j");
@@ -427,8 +489,8 @@ journey("tutor streaming: the reply shows as it is written (markers wait for the
       new MutationObserver(() => seen.push(box.textContent!.length)).observe(box, { subtree: true, childList: true, characterData: true });
     });
     release();
-    await tutor.getByText("Spacing beats cramming over a week.").waitFor();
-    const typed = new Set((await page.evaluate(() => (window as any).__typed as number[])).filter((n) => n > "Spacing beats".length && n < "Spacing beats cramming over a week.".length));
+    await tutor.getByText("Spacing beats cramming over a week, a month and a whole year.").waitFor();
+    const typed = new Set((await page.evaluate(() => (window as any).__typed as number[])).filter((n) => n > "Spacing beats".length && n < "Spacing beats cramming over a week, a month and a whole year.".length));
     if (typed.size < 5) throw new Error(`the rest of the reply landed in ${typed.size + 1} steps, not typed in`);
   } finally {
     release();
@@ -512,8 +574,24 @@ journey("tutor draft: a half-written message and its @ mention survive closing a
   await page.keyboard.press("Meta+j");
   const tutor = page.getByRole("complementary", { name: "Tutor" });
   const field = page.getByRole("textbox", { name: "Message the tutor" });
-  await field.pressSequentially("What does @agen");
-  await page.getByRole("listbox", { name: "Point the tutor at" }).getByRole("option", { name: new RegExp(AGENTS) }).waitFor();
+  await field.pressSequentially("What does @ag");
+  const list = page.getByRole("listbox", { name: "Point the tutor at" });
+  await list.getByRole("option", { name: new RegExp(AGENTS) }).waitFor();
+  // Hold the slide open: an @ result above the moving field stays clickable in either direction.
+  const slow = await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
+  for (const [name, letter] of [["Dock to the side", "e"], ["Float over the page", "n"]] as const) {
+    await tutor.getByRole("button", { name }).click();
+    const visible = await list.evaluate(list => {
+      const r = list.getBoundingClientRect();
+      return !!list.closest("[data-fitting]") && list.contains(document.elementFromPoint(r.left + 24, r.top + 16));
+    });
+    if (!visible) throw new Error("the moving pane cut off the mention list (F3239)");
+    await page.keyboard.press("Escape");
+    await until("one Escape dismisses @ after moving the tutor (F3240)", async () => (await list.count()) === 0);
+    await page.keyboard.type(letter);
+    await list.getByRole("option", { name: new RegExp(AGENTS) }).waitFor();
+  }
+  await slow.evaluate(el => el.parentNode?.removeChild(el));
   await page.keyboard.press("Enter");
   await field.pressSequentially("say about tools?");
   await page.keyboard.press("Escape");
@@ -720,6 +798,8 @@ journey("tutor stop and copy: the send button stops a reply (⌘. too), words wr
     await page.keyboard.press("Meta+.");
     await tutor.getByText("Stopped", { exact: true }).waitFor();
     await tutor.getByText("Half a thought", { exact: true }).waitFor();
+    const mood = await tutor.locator(".tutor-mole .mole").getAttribute("data-mood");
+    if (mood !== "idle") throw new Error(`the miner replayed a previous reply after Stop: ${mood}`);
     // Saved with who wrote it, as a whole reply is (F186).
     await until("the stopped reply is saved with its AI stamp", async () => {
       const chats = (await ore("chat")) as { id: string }[];
@@ -1144,6 +1224,9 @@ journey("tutor hints and cards: Show me answers the hint, + Exercise keeps the c
   const kept = page.waitForResponse((r) => (r.request().postData() ?? "").includes('"tutor-card"'));
   await tutor.getByRole("button", { name: /^Add exercise:/ }).click();
   await tutor.getByRole("button", { name: "Exercise added" }).waitFor();
+  // Month rehearsal, 2026-12-25: "Exercise added" never said which question it had put in his reviews.
+  await tutor.getByText("In Roediger and Karpicke (2006), which group remembered more after a week?").waitFor().catch(() => { throw new Error("the reply doesn't show the question + Exercise added"); });
+  if (process.env.ORE_E2E_SHOT) await tutor.screenshot({ path: process.env.ORE_E2E_SHOT });
   const { id } = await (await kept).json() as { id: string };
   const saved = await ore("card", "show", id, "--review") as { evidence?: { exact: string; start: number; end: number }[] };
   if (!saved.evidence?.some((e) => e.exact === quote && e.start === start && e.end === cite.end)) throw new Error("+ Exercise saved no anchor for the cited passage");
@@ -1152,6 +1235,49 @@ journey("tutor hints and cards: Show me answers the hint, + Exercise keeps the c
   await tutor.getByRole("button", { name: /^Add exercise:/ }).waitFor();
   await page.unroute(/\/ore$/);
   await page.keyboard.press("Meta+j");
+});
+
+// Month rehearsal, 2026-12-25: Next step's reply put a source chip under the resting pointer, and its card covered the step.
+journey("tutor: a source chip that comes under a still pointer stays shut, and opens once the pointer moves on it", async (page) => {
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const quote = "Testing is a powerful means of improving learning";
+  const reply = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of the reply${i === 25 ? " [1]" : ""}.`).join("\n\n");
+  await page.route(/\/ore$/, async (route) => {
+    if (!(route.request().postData() ?? "").includes('"tutor",')) return route.fallback();
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply, citations: [{ n: 1, item: item.id, title: TESTING, heading: "", quote, text: quote, start: 0, end: 10 }], general: false, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@1" } }) });
+  });
+  try {
+    await page.keyboard.press("Meta+j");
+    const tutor = page.getByRole("complementary", { name: "Tutor" });
+    const fresh = tutor.getByRole("button", { name: "New chat" });
+    if (await fresh.isEnabled()) await fresh.click();
+    await page.getByRole("textbox", { name: "Message the tutor" }).fill("Which group did better?");
+    await page.keyboard.press("Enter");
+    const chip = tutor.locator(".cite");
+    await chip.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const box = (await chip.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    // The pointer rests where the chip is about to be, and the reply moves under it.
+    const scroll = (by: number) => chip.evaluate((el, by) => {
+      let log = el.parentElement!;
+      while (log.scrollHeight <= log.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(log).overflowY)) log = log.parentElement!;
+      log.scrollTop += by;
+    }, by);
+    await scroll(-60);
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(300);
+    if (await page.locator(".cite-card").count()) throw new Error("the chip was open before it came under the pointer");
+    await scroll(60);
+    await until("the chip is under the pointer", async () => chip.evaluate((el) => el.matches(":hover")));
+    await page.waitForTimeout(500);
+    if (await page.locator(".cite-card").count()) throw new Error("the chip opened under a pointer that had not moved");
+    await page.mouse.move(x + 3, y);
+    await page.locator(".cite-card").waitFor();
+  } finally {
+    await page.unroute(/\/ore$/);
+  }
+  await page.mouse.move(5, 5);
+  await page.keyboard.press("Escape");
 });
 
 // F894
@@ -1428,12 +1554,15 @@ journey("tutor versions: Try another reply keeps the first under ‹ 1 / 2 ›, 
   const pager = tutor.locator(".ask-versions");
   if (await pager.count()) throw new Error("one reply shows a pager");
   // Another reply: the first is kept, the new one shows.
+  await page.emulateMedia({ reducedMotion: "reduce" }); // Hold his reaction until the version changes.
   let sent = asked();
   await tutor.getByRole("button", { name: "Try another reply" }).click();
   if (!(await sent).postData()!.includes('"Why does this work?"')) throw new Error("Try another reply sent another message");
   await pager.getByText("2 / 2").waitFor();
   await pager.getByRole("button", { name: "Previous version" }).click();
   await pager.getByText("1 / 2").waitFor();
+  if (await tutor.locator(".tutor-mole .mole").getAttribute("data-mood") !== "idle") throw new Error("a previous version got the new reply's reaction");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   if (!(await pager.getByRole("button", { name: "Previous version" }).isDisabled())) throw new Error("Previous is live on the first version");
   // Edit: his message in a field, Esc leaves it, Enter sends the new words as a third version.
   await tutor.locator(".ask-me").hover();
@@ -1463,13 +1592,32 @@ journey("tutor versions: Try another reply keeps the first under ‹ 1 / 2 ›, 
   await ore("chat", id, "--delete");
 });
 
+// The end of a note: ⌘↓ on a Mac; WebKit and Chromium on Linux (CI) move nowhere on it, and take Ctrl+End.
+const END = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
+
 journey("tutor: put away with ⌘J while he types in the note, the words stay in the note; Esc gives focus back to the mole that opened it, or opened from nothing", async (page) => {
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
   await page.getByLabel("Message the tutor").waitFor();
   const note = page.locator(".note-editor [contenteditable=true]").first();
-  await until("the note takes the caret", async () => (await note.click(), await note.evaluate((e) => e.contains(document.activeElement))));
-  await page.keyboard.press("Meta+ArrowDown");
+  // To the note's end, seen there before he types. 20 ms after a click gives the note focus, its editor puts the caret
+  // back where it last heard it was (ProseMirror's focus handler), so a key pressed in the same moment is taken back
+  // (F2205): looked at once those have passed.
+  const toEnd = () => until("the caret is at the note's end", async () => {
+    await page.keyboard.press(END);
+    return note.evaluate(async (e) => {
+      await new Promise((ok) => setTimeout(ok, 40));
+      const sel = getSelection();
+      if (!sel?.focusNode || !e.contains(sel.focusNode)) return false;
+      const rest = document.createRange();
+      rest.selectNodeContents(e);
+      rest.setStart(sel.focusNode, sel.focusOffset);
+      return !rest.toString().trim();
+    });
+  });
+  // On its first line: the floating tutor covers the note's lower half, its middle with it.
+  await until("the note takes the caret", async () => (await note.click({ position: { x: 24, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
+  await toEnd();
   await page.keyboard.type("Typed before ");
   await page.keyboard.press("Meta+j");
   await page.locator("aside.tutor").waitFor({ state: "detached" });
@@ -1488,7 +1636,7 @@ journey("tutor: put away with ⌘J while he types in the note, the words stay in
   await until("opened from nothing, Esc gives focus to the mole", () => mole.evaluate((el) => el === document.activeElement));
   // Leave the note as it was.
   await note.click();
-  await page.keyboard.press("Meta+ArrowDown");
+  await toEnd();
   await page.keyboard.press("Backspace", { delay: 0 });
   for (let n = 1; n < "Typed before and after.".length; n++) await page.keyboard.press("Backspace");
   await until("the note is as it was", async () => !(await note.innerText()).includes("Typed before"));
@@ -1899,6 +2047,7 @@ journey("tutor: a message waiting on a reply stays with its chat when he leaves 
     await page.locator(".tutor-chats [cmdk-item]", { hasText: "Beta question" }).first().click();
     await tutor.getByText("Reply to Beta question").waitFor();
     if (await waiting.count()) throw new Error("the waiting message followed him into another chat");
+    if (await tutor.locator(".tutor-mole .mole").getAttribute("data-mood") !== "idle") throw new Error("switching chats celebrated the old reply again");
     release!();
     await until("the waiting message is asked once its reply lands", async () => asked.includes("Alpha follow-up"), 6000);
     await until("it is saved in its own chat, with its reply", async () => {
@@ -2027,7 +2176,10 @@ journey("tutor citation: a quote from his own source note opens that note with t
     if (await fresh.isEnabled()) await fresh.click();
     await page.getByRole("textbox", { name: "Message the tutor" }).fill("Where is my copper compass?");
     await page.keyboard.press("Enter");
-    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    // His own words are named as his: the pill read as the source's title (month rehearsal).
+    const named = await tutor.locator(".cite").first().innerText();
+    if (named !== "Your note") throw new Error(`his note's pill reads "${named}"`);
+    await tutor.getByRole("button", { name: `Source 1: Your note, ${TESTING}` }).click();
     await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
     await until("the source note is open on the words", async () => ((await page.locator(".mynotes-text").innerText().catch(() => "")) ?? "").includes("copper compass"));
     if (await page.evaluate(() => (CSS.highlights.get("hl-active")?.size ?? 0) > 0)) throw new Error("a note's quote marked words in the source's own text");
@@ -2039,11 +2191,11 @@ journey("tutor citation: a quote from his own source note opens that note with t
     await page.keyboard.press("Escape");
     await page.locator(".find-bar").waitFor({ state: "detached" });
     await page.keyboard.press("Meta+j");
-    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    await tutor.getByRole("button", { name: `Source 1: Your note, ${TESTING}` }).click();
     await page.locator(".find-bar").waitFor();
     await tutor.waitFor({ state: "detached" });
     await page.keyboard.press("Meta+j");
-    await tutor.getByRole("button", { name: "Source 2: Habits" }).click();
+    await tutor.getByRole("button", { name: "Source 2: Your note, Habits" }).click();
     await until("the skill's note is open on the words", async () => ((await page.locator(".skill-note").first().innerText().catch(() => "")) ?? "").includes("bowline"));
     if (await page.locator(".doc-head").count()) throw new Error("a skill note's quote left the source open");
   } finally {
@@ -2068,12 +2220,12 @@ journey("tutor citation: one to a highlight he has since removed says the highli
     if (await fresh.isEnabled()) await fresh.click();
     await page.getByRole("textbox", { name: "Message the tutor" }).fill("What prop does my silver acorn demo use?");
     await page.keyboard.press("Enter");
-    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    await tutor.getByRole("button", { name: `Source 1: Your highlight, ${TESTING}` }).click();
     await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
     await page.locator(".toast", { hasText: "highlight was removed" }).waitFor({ timeout: 5000 });
     // Asked again once the message has gone, it says so again.
     await page.locator(".toast", { hasText: "highlight was removed" }).waitFor({ state: "detached", timeout: 15000 });
-    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    await tutor.getByRole("button", { name: `Source 1: Your highlight, ${TESTING}` }).click();
     await page.locator(".toast", { hasText: "highlight was removed" }).waitFor({ timeout: 5000 });
   } finally {
     await page.unroute(path);

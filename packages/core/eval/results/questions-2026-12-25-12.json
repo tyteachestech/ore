@@ -1,0 +1,764 @@
+{
+  "eval": "questions",
+  "date": "2026-12-25T19:54:26.741Z",
+  "set": "62908c3e",
+  "prompt": "enrich@17",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "enrich@17",
+      "judge": "opus",
+      "all": {
+        "passed": "36/47",
+        "rate": 0.7659574468085106,
+        "ci95": [
+          0.6277546774315923,
+          0.8639686357607541
+        ]
+      },
+      "prequestions": {
+        "passed": "18/19",
+        "rate": 0.9473684210526315,
+        "ci95": [
+          0.7536078466345479,
+          0.99064824750947
+        ]
+      },
+      "cards": {
+        "passed": "18/28",
+        "rate": 0.6428571428571429,
+        "ci95": [
+          0.4582997758222723,
+          0.7929438802754113
+        ]
+      },
+      "by_check": {
+        "rubric_fits": 6,
+        "clear_target": 3,
+        "one_target": 2,
+        "attribution": 1,
+        "central": 1,
+        "faithful": 1,
+        "no_giveaway": 1,
+        "code:lifted": 1
+      },
+      "plan_failed": [],
+      "errors": 0,
+      "wall_s": 123.4,
+      "cost_usd": 1.0180551000000002,
+      "judge_cost_usd": 0.6488078,
+      "input_tokens": 496091,
+      "output_tokens": 32697,
+      "cases": [
+        {
+          "id": "notes-graveyard",
+          "questions": [
+            {
+              "n": 1,
+              "kind": "prequestion",
+              "question": "Why might saving and highlighting material feel like learning even when little is retained?",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prequestion",
+              "question": "How could you check whether an idea you read has actually stuck?",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prequestion",
+              "question": "What kind of note-taking habit would build understanding rather than just store words?",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 1,
+              "kind": "prompt",
+              "question": "In studying from articles and books, why can clipping and highlighting material feel like learning even when very little is retained?",
+              "answer": "Moving words from one place to another takes almost no thought, yet it gives a sense of completion, as if the idea is safe. Text in front of you feels familiar, and familiarity is easy to mistake for knowing (the fluency illusion). Rereading highlights strengthens the feeling without strengthening the memory.",
+              "rubric": [
+                "Says that copying or highlighting takes almost no thought, so the idea isn't processed",
+                "Says it gives a false sense of completion",
+                "Names familiarity being mistaken for knowing (fluency illusion)",
+                "Notes rereading strengthens the feeling, not the memory"
+              ],
+              "from": "prequestion",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prompt",
+              "question": "You read an article last month and want to know whether its main idea actually stuck. How could you check?",
+              "answer": "Close the notes and try to explain the idea to someone without looking. If very little comes back, the idea didn't stick.",
+              "rubric": [
+                "Closes the notes or source and recalls from memory",
+                "Tries to explain the idea, e.g. to someone",
+                "Treats little recalled as a sign it didn't stick"
+              ],
+              "from": "prequestion",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prompt",
+              "question": "You've just finished a long video on a topic you want to use in your own work. What note-taking habit would build understanding of it rather than just storing words, and why does it work?",
+              "answer": "Close the source and write three sentences from memory: the main claim, why it might be true, and where you would use it. Then check against the source to find mistakes. This is retrieval practice, which makes the idea easier to find next time. Tying it to a real problem in your own work gives the idea somewhere to live.",
+              "rubric": [
+                "Writes from memory with the source closed, not copying",
+                "Covers the claim, why it might be true, and where it would be used",
+                "Checks afterward to find and revisit mistakes",
+                "Explains retrieval makes the idea easier to find later, and tying it to real work gives it a home"
+              ],
+              "from": "prequestion",
+              "case": "notes-graveyard",
+              "failed": [
+                "clear_target",
+                "attribution"
+              ],
+              "why": "attribution: the three-sentence rule is Natarajan's own recommendation ('in my view') but is presented unattributed; clear_target: many valid habits fit the question, yet the rubric demands her specific three sentences."
+            },
+            {
+              "n": 4,
+              "kind": "prompt",
+              "question": "According to Natarajan, she deletes most old notes, but which kind of notes does she say still belong in a searchable system? Give examples.",
+              "answer": "Reference material, such as a recipe, a command you keep forgetting, or a client's phone number.",
+              "rubric": [
+                "Says reference material (things you look up) still belongs in a searchable system",
+                "Gives an example such as a recipe, a command or a phone number"
+              ],
+              "from": "highlights",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            }
+          ],
+          "plan_failed": [],
+          "ms": 48490,
+          "usage": {
+            "input_tokens": 63657,
+            "output_tokens": 3925,
+            "cost_usd": 0.09544539999999999
+          },
+          "judge_usage": {
+            "input_tokens": 12660,
+            "output_tokens": 1514,
+            "cost_usd": 0.0652128
+          },
+          "prompt_version": "enrich@17",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "id": "sourdough",
+          "questions": [
+            {
+              "n": 1,
+              "kind": "prequestion",
+              "question": "Why might a bread dough that rises well in a warm summer kitchen turn out differently in a cold winter kitchen?",
+              "case": "sourdough",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prequestion",
+              "question": "What has to be true of a dough, besides gas being produced, for a loaf to rise rather than spread flat?",
+              "case": "sourdough",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prequestion",
+              "question": "How could you tell by looking at and touching a dough whether it is ready to bake, without relying on a timer?",
+              "case": "sourdough",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 1,
+              "kind": "prompt",
+              "question": "In sourdough baking, why can the same dough need very different rising times in a hot summer kitchen and a cold winter one?",
+              "answer": "Fermentation is run by living cells, so temperature controls its speed. Wild yeasts are most active around 24 to 27 °C, and at about 18 °C the same dough can take twice as long to rise. So recipe times are only guides.",
+              "rubric": [
+                "Fermentation is run by living microbes, so temperature controls its speed",
+                "Cool dough ferments much more slowly (e.g. about twice as long at 18 °C)",
+                "So recipe times are only guides"
+              ],
+              "from": "prequestion",
+              "case": "sourdough",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prompt",
+              "question": "A dough has plenty of active yeast making gas. Besides the gas, what must be true of the dough for the loaf to rise rather than spread flat?",
+              "answer": "The dough must trap the gas, since gas alone just bubbles out of a wet paste. Glutenin and gliadin in wheat bond with water into gluten, a stretchy network, and each gas bubble inflates a pocket in it like a balloon. Strong, well developed gluten holds the gas and the loaf rises; weak gluten lets it escape and the loaf spreads flat.",
+              "rubric": [
+                "The dough must trap the gas, because gas alone escapes",
+                "Gluten, formed when wheat proteins (glutenin and gliadin) bond with water, is the stretchy network that holds the gas",
+                "Strong, well developed gluten makes the loaf rise; weak gluten lets gas escape and gives a flat loaf"
+              ],
+              "from": "prequestion",
+              "case": "sourdough",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prompt",
+              "question": "Without a timer, how can you judge by sight and touch that a bulk-fermented dough is ready to bake?",
+              "answer": "Check volume: the dough should have grown by about half to three quarters, not necessarily doubled. Then do the poke test: press a floured finger in. If the dent springs back at once, it needs more time; if it springs back slowly and leaves a small dent, it is ready; if it does not spring back at all, it has probably overproofed.",
+              "rubric": [
+                "Volume has grown by about half to three quarters, not necessarily doubled",
+                "Poke test: slow spring back leaving a small dent means ready",
+                "Instant spring back means it needs more time; no spring back means probably overproofed"
+              ],
+              "from": "prequestion",
+              "case": "sourdough",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 4,
+              "kind": "prompt",
+              "question": "In a sourdough starter, what job does each of the two kinds of microbe do, and how does that show up in the bread?",
+              "answer": "Wild yeasts eat sugars from the flour and give off carbon dioxide (which raises the dough) and a little alcohol. Lactic acid bacteria also eat sugars but mostly make lactic and acetic acids, which give the tang.",
+              "rubric": [
+                "Yeasts produce carbon dioxide (and a little alcohol), which makes the dough rise",
+                "Bacteria produce lactic and acetic acids, giving sourdough its tang"
+              ],
+              "from": "highlights",
+              "case": "sourdough",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 5,
+              "kind": "prompt",
+              "question": "You forgot a bowl of dough on the counter all afternoon and it is now very bubbly. Why is it likely to bake into a flat, dense, very sour loaf even though the yeast kept producing gas?",
+              "answer": "The dough overproofed. The yeast keeps making gas while the acids slowly weaken the gluten, until the network can no longer hold the bubbles. The dough collapses in the oven, giving a flat, dense, very sour loaf.",
+              "rubric": [
+                "Acids from the long fermentation gradually weaken the gluten network",
+                "The weakened network can no longer hold the bubbles, so the dough collapses in the oven"
+              ],
+              "from": "highlights",
+              "case": "sourdough",
+              "failed": [],
+              "why": ""
+            }
+          ],
+          "plan_failed": [],
+          "ms": 55506,
+          "usage": {
+            "input_tokens": 65655,
+            "output_tokens": 5644,
+            "cost_usd": 0.11376730000000002
+          },
+          "judge_usage": {
+            "input_tokens": 13867,
+            "output_tokens": 1339,
+            "cost_usd": 0.0672582
+          },
+          "prompt_version": "enrich@17",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "id": "feedback-talk",
+          "questions": [
+            {
+              "n": 1,
+              "kind": "prequestion",
+              "question": "Why does feedback so often fail to change anything, even when the person cares and the feedback is true?",
+              "case": "feedback-talk",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prequestion",
+              "question": "How should you word a piece of feedback about someone's work so they can act on it?",
+              "case": "feedback-talk",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prequestion",
+              "question": "When you give feedback to a report, what order and timing make it most likely to be taken in?",
+              "case": "feedback-talk",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 1,
+              "kind": "prompt",
+              "question": "In a manager's one-on-ones, why does feedback often change nothing even when the report cares and the feedback is accurate?",
+              "answer": "Two main reasons. The feedback is often too vague to act on (\"be more proactive\"), so the person knows something is wrong but not what to do differently. And it often arrives as a threat: when people feel judged, their attention goes to defending themselves rather than the content, so true and useful feedback bounces off.",
+              "rubric": [
+                "Names vagueness: the person has no idea what to do differently",
+                "Names feedback arriving as a threat or judgment",
+                "Explains that feeling judged shifts attention to self-defence instead of the content"
+              ],
+              "from": "prequestion",
+              "case": "feedback-talk",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prompt",
+              "question": "You want to give a report feedback on a piece of their work. How should you word it so they can act on it and don't get defensive?",
+              "answer": "Describe a specific behaviour in a specific situation and the impact it had (situation, behaviour, impact). Keep it about what happened, not about their character: \"you interrupted in that call\" can be changed, while \"you're a bad listener\" is an identity people will fight.",
+              "rubric": [
+                "Includes a specific situation, a specific behaviour and the impact",
+                "Frames it as something that happened, not a trait or identity"
+              ],
+              "from": "prequestion",
+              "case": "feedback-talk",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prompt",
+              "question": "According to Ore Examples, when you give a report feedback in a one-on-one, what order and timing make it most likely to be taken in?",
+              "answer": "Give it soon, same or next day, while details are fresh, rather than saving it for a quarterly review where it feels like an ambush. Ask for their view first, so they may own the issue themselves and you learn where they start. Keep praise separate from criticism instead of a sandwich, since people learn to wait for the \"but\". End with one concrete next step you agree on together, then follow up.",
+              "rubric": [
+                "Gives feedback close to the event (same or next day)",
+                "Asks for their view before giving yours",
+                "Skips the praise-criticism-praise sandwich, because people discount praise while waiting for the \"but\"",
+                "Ends with one agreed concrete next step, not a long list"
+              ],
+              "from": "prequestion",
+              "case": "feedback-talk",
+              "failed": [
+                "one_target"
+              ],
+              "why": "one_target: it bundles four separate tips (timing, asking first, skipping the sandwich, one next step), which amounts to listing the talk's whole recap."
+            },
+            {
+              "n": 4,
+              "kind": "prompt",
+              "question": "A freelance designer on your team sent a logo draft that missed the brief, and you're about to give feedback in your weekly one-on-one. How would you structure what you say so it lands better?",
+              "answer": "Start by asking how they think the draft went, so they can name issues themselves and you see where they're starting from. Then describe the situation, the specific behaviour and its impact (e.g. \"in the draft for Friday's pitch, the logo used colours outside the brief, so the client couldn't see the brand idea\"), not a judgement of them. Keep any praise separate and specific. End with one concrete next step you agree on together, and follow up.",
+              "rubric": [
+                "Asks for their view before giving yours (skipping this risks defensiveness)",
+                "States situation, behaviour and impact of this specific draft, not a trait",
+                "Keeps praise separate and specific rather than a sandwich",
+                "Ends with one agreed next step"
+              ],
+              "from": "try",
+              "case": "feedback-talk",
+              "failed": [],
+              "why": ""
+            }
+          ],
+          "plan_failed": [],
+          "ms": 50627,
+          "usage": {
+            "input_tokens": 62035,
+            "output_tokens": 4077,
+            "cost_usd": 0.0885508
+          },
+          "judge_usage": {
+            "input_tokens": 12890,
+            "output_tokens": 1654,
+            "cost_usd": 0.0678014
+          },
+          "prompt_version": "enrich@17",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "id": "spaced-repetition-wiki",
+          "questions": [
+            {
+              "n": 1,
+              "kind": "prequestion",
+              "question": "Why might reviewing material at gradually growing gaps help you remember it longer than cramming it all at once?",
+              "case": "spaced-repetition-wiki",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prequestion",
+              "question": "How should a flashcard system decide which cards to show you more often and which less often?",
+              "case": "spaced-repetition-wiki",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prequestion",
+              "question": "What would you expect to happen to retention if a review schedule always started with a successful early recall?",
+              "case": "spaced-repetition-wiki",
+              "failed": [
+                "central"
+              ],
+              "why": "central: the early first test is one minor proposed mechanism, not a central idea of the article"
+            },
+            {
+              "n": 1,
+              "kind": "prompt",
+              "question": "How well does the evidence support the idea that expanding review intervals give an additional benefit over uniformly spaced ones?",
+              "answer": "The evidence is mixed. Expanding intervals perform as well as or better than uniformly spaced repetitions. The popular explanation is that spacing increases the effort of retrieval and expanding gaps raise that difficulty gradually, but little evidence backs this. The benefit seen in some studies has been argued to come from other factors, such as the timing of the first retrieval, the number of repetitions or the overall spacing between tests.",
+              "rubric": [
+                "Expanding intervals perform as well as or better than uniformly spaced repetitions",
+                "The usual explanation is that expanding gaps gradually raise the effort of retrieval, but little evidence has been found to back it",
+                "The observed benefit has been argued to come from other factors, such as the timing of the first retrieval, the number of repetitions or the overall spacing"
+              ],
+              "from": "prequestion",
+              "case": "spaced-repetition-wiki",
+              "failed": [
+                "faithful",
+                "rubric_fits"
+              ],
+              "why": "faithful: drops the hedge ('there is evidence') and leaves out the meta-analyses finding both schedules give similar results; rubric_fits: the rubric misses that key point about similar results"
+            },
+            {
+              "n": 2,
+              "kind": "prompt",
+              "question": "In spaced repetition software, how does the scheduler decide how often each card comes back, so that the user reaches a target level of achievement?",
+              "answer": "The software adjusts the repetition spacing interval to reach a target level, such as 90% of all material correctly recalled at any given time. Hard material appears more often and easy material less often. Difficulty is defined by how easily the user produces a correct response.",
+              "rubric": [
+                "Hard material appears more often and easy material less often",
+                "Difficulty is defined by the ease with which the user produces a correct response",
+                "The software adjusts the spacing interval to reach a target level of achievement (e.g. 90% of material recalled at any time)"
+              ],
+              "from": "prequestion",
+              "case": "spaced-repetition-wiki",
+              "failed": [
+                "no_giveaway"
+              ],
+              "why": "no_giveaway: the question already says 'target level of achievement', which is the key phrase of rubric point 3"
+            },
+            {
+              "n": 3,
+              "kind": "prompt",
+              "question": "Why is having the first test early in the rehearsal process believed to help expanding-interval schedules work so well?",
+              "answer": "The purpose of an early first test is to increase repetition success. The first test follows the initial learning with a successful repetition, and people are more likely to remember that successful repetition on the following tests.",
+              "rubric": [
+                "The first test happens early, following the initial learning",
+                "Its purpose is to produce a successful repetition and so increase repetition success",
+                "People are more likely to remember that successful repetition on the following tests"
+              ],
+              "from": "prequestion",
+              "case": "spaced-repetition-wiki",
+              "failed": [
+                "rubric_fits"
+              ],
+              "why": "rubric_fits: the first point only repeats the question's premise (the first test is early) and is not something the question asks him to explain"
+            },
+            {
+              "n": 4,
+              "kind": "prompt",
+              "question": "You're building a review feature for a course platform that quizzes learners on formulas. What should it do when a learner answers a question wrong, and why?",
+              "answer": "It should give feedback: after a wrong response, show the correct answer after a delay. In the math study by Pashler and colleagues, participants who gave a wrong response were likely to get it right on the following tests when the researcher gave them the correct answer after a delayed period. So the feature should show the correct formula answer after a delay following a miss.",
+              "rubric": [
+                "Show the correct answer after a delay following a wrong response, rather than just marking it wrong",
+                "Reason: in the study, participants who got the correct answer after a delay were likely to answer correctly on the following tests",
+                "Tied to the setting: after a missed formula question, the feature shows the learner the correct formula answer after a delay"
+              ],
+              "from": "highlights",
+              "case": "spaced-repetition-wiki",
+              "failed": [
+                "clear_target",
+                "rubric_fits"
+              ],
+              "why": "clear_target: 'what should it do on a wrong answer' has other correct answers the source supports, such as showing the card again sooner or sending it back to the first Leitner box; rubric_fits: point 3 repeats point 1"
+            }
+          ],
+          "plan_failed": [],
+          "ms": 74871,
+          "usage": {
+            "input_tokens": 113643,
+            "output_tokens": 6909,
+            "cost_usd": 0.3208731
+          },
+          "judge_usage": {
+            "input_tokens": 29641,
+            "output_tokens": 2152,
+            "cost_usd": 0.212136
+          },
+          "prompt_version": "enrich@17",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "id": "python-classes",
+          "questions": [
+            {
+              "n": 1,
+              "kind": "prequestion",
+              "question": "Why might a mutable list defined once at the class level behave differently from one created per object, when you make several instances?",
+              "case": "python-classes",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prequestion",
+              "question": "When Python sees a bare name inside a function or method, how does it decide which variable you mean?",
+              "case": "python-classes",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prequestion",
+              "question": "How can a call like obj.method() reach a function that was defined with an extra parameter you never passed?",
+              "case": "python-classes",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 4,
+              "kind": "prequestion",
+              "question": "What problems would you expect when a class has several parent classes that share a common ancestor, and how might a language resolve them?",
+              "case": "python-classes",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 1,
+              "kind": "prompt",
+              "question": "In Python, you give a class an empty list as a class-level attribute, then a method appends to it through `self`. Why do separate instances end up seeing each other's items?",
+              "answer": "A variable assigned in the class body lives in the class namespace, so a single list object is shared by all instances. Appending through `self` mutates that one list, so every instance sees the change.",
+              "rubric": [
+                "Class-level attribute is one object shared by all instances",
+                "Mutating it (append) through any instance changes what all instances see"
+              ],
+              "from": "prequestion",
+              "case": "python-classes",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prompt",
+              "question": "In Python, inside a function nested in another function, you reference the bare name `total`. In what order does Python search for it?",
+              "answer": "It searches the innermost scope first (local names), then the scopes of enclosing functions starting with the nearest, then the module's global names, and finally the built-in names.",
+              "rubric": [
+                "Local names (innermost scope) are searched first",
+                "Then enclosing functions' scopes, nearest first",
+                "Then module globals, with built-in names searched last"
+              ],
+              "from": "prequestion",
+              "case": "python-classes",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prompt",
+              "question": "In Python, a method is defined as `def f(self)`, yet you call `x.f()` with no arguments. Why does this work?",
+              "answer": "Looking up `x.f` finds a function in the class and packs the instance and function into a method object. Calling it builds a new argument list with the instance inserted first, so `x.f()` is equivalent to `MyClass.f(x)`.",
+              "rubric": [
+                "The instance is passed automatically as the first argument",
+                "`x.f()` is equivalent to `MyClass.f(x)`",
+                "Attribute lookup yields a method object bundling instance and function"
+              ],
+              "from": "prequestion",
+              "case": "python-classes",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 4,
+              "kind": "prompt",
+              "question": "In Python multiple inheritance, a parent class can be reachable through several paths. How does Python order the attribute search to handle this?",
+              "answer": "It linearizes the search order (the method resolution order) so that it preserves the left-to-right ordering given in each class, calls each parent only once, and is monotonic, meaning a class can be subclassed without affecting the precedence order of its parents.",
+              "rubric": [
+                "Preserves the left-to-right ordering specified in each class",
+                "Visits each parent class only once",
+                "Is monotonic: subclassing a class doesn't change the precedence order of its parents"
+              ],
+              "from": "prequestion",
+              "case": "python-classes",
+              "failed": [
+                "clear_target",
+                "rubric_fits"
+              ],
+              "why": "clear_target: 'how does Python order the search' could fairly be answered with the source's depth-first, left-to-right, no-repeats rule, but the answer and rubric expect the three properties of the linearization instead."
+            },
+            {
+              "n": 5,
+              "kind": "prompt",
+              "question": "You write a Python base class whose `__init__` calls its own `update` helper, and users may subclass it with a different `update` signature. How can you stop the subclass override from breaking the base class's internal call?",
+              "answer": "Keep a private copy of the method under a double-underscore name (`__update = update`) and call `self.__update(...)` internally. Name mangling rewrites it to `_Mapping__update` inside the base class, so a subclass override of `update`, or even its own `__update`, doesn't clash with the base's internal calls.",
+              "rubric": [
+                "Use a double-leading-underscore name for the internal copy or call",
+                "Name mangling rewrites it to `_ClassName__name`, so it is unique per class",
+                "The subclass can override `update` without breaking `__init__`'s call"
+              ],
+              "from": "highlights",
+              "case": "python-classes",
+              "failed": [],
+              "why": ""
+            }
+          ],
+          "plan_failed": [],
+          "ms": 54521,
+          "usage": {
+            "input_tokens": 101487,
+            "output_tokens": 5214,
+            "cost_usd": 0.2574012
+          },
+          "judge_usage": {
+            "input_tokens": 26083,
+            "output_tokens": 1322,
+            "cost_usd": 0.1663934
+          },
+          "prompt_version": "enrich@17",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "id": "git-undo",
+          "questions": [
+            {
+              "n": 1,
+              "kind": "prequestion",
+              "question": "Why might undoing a mistake in Git be safe on a private branch but cause trouble on a branch teammates have already pulled?",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prequestion",
+              "question": "When you realize a recent commit was a mistake, what should decide which undo approach you pick?",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prequestion",
+              "question": "How could Git recover a commit that no branch points to any more?",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 1,
+              "kind": "prompt",
+              "question": "In Git, why is stepping a branch back with a reset fine on a private branch but troublesome once teammates have pulled it?",
+              "answer": "A reset moves the branch itself, so anyone who already has the old commits holds a history that disagrees with yours, and their next push or pull has to reconcile the two. On a private branch nobody else has the old commits, so nothing conflicts.",
+              "rubric": [
+                "A reset moves the branch pointer, rewriting what the branch says",
+                "Teammates who already have the old commits now have a history that disagrees with the branch",
+                "Their next push or pull must reconcile the two histories"
+              ],
+              "from": "prequestion",
+              "case": "git-undo",
+              "failed": [
+                "rubric_fits"
+              ],
+              "why": "rubric_fits: the question asks why a reset is fine on a private branch, but no rubric point covers that half (nobody else has the old commits)."
+            },
+            {
+              "n": 2,
+              "kind": "prompt",
+              "question": "A recent commit on a repo you work on turns out to be a mistake. What should decide whether you undo it with reset or with revert, and what does each do?",
+              "answer": "Whether the commit has been shared. If it is only local, reset is fine. If others have pulled it, use revert, which adds a new commit with the opposite changes so history only grows and nobody's copy is contradicted.",
+              "rubric": [
+                "Whether the commit has been shared with others is the deciding factor",
+                "Unshared: reset is fine",
+                "Shared: revert, adding an opposite commit rather than moving the branch"
+              ],
+              "from": "prequestion",
+              "case": "git-undo",
+              "failed": [
+                "one_target",
+                "rubric_fits"
+              ],
+              "why": "one_target: joins 'what decides' with 'what does each do'; rubric_fits: no rubric point covers what reset does."
+            },
+            {
+              "n": 3,
+              "kind": "prompt",
+              "question": "In Git, for how long can you recover a commit that no branch points to any more through the reflog, and what happens after that?",
+              "answer": "Reflog entries are kept for 90 days by default, and entries for commits no branch can reach for 30 days. After that, garbage collection may delete the commits.",
+              "rubric": [
+                "Entries are kept 90 days by default",
+                "Entries for commits no branch can reach are kept 30 days",
+                "After that, garbage collection may delete the commits"
+              ],
+              "from": "prequestion",
+              "case": "git-undo",
+              "failed": [
+                "code:lifted"
+              ],
+              "why": ""
+            },
+            {
+              "n": 4,
+              "kind": "card",
+              "question": "In Git, which command unstages a file while keeping your edits on disk?",
+              "answer": "git restore --staged <file>",
+              "rubric": [],
+              "from": "highlights",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 5,
+              "kind": "prompt",
+              "question": "You want to take back your last two local commits. How do git reset's three modes differ in what they do to the changes from those commits?",
+              "answer": "--soft leaves the changes in the index, ready to commit again. --mixed (the default) leaves them in the working tree, unstaged. --hard removes them from both, so files look as they did at the target commit.",
+              "rubric": [
+                "--soft keeps changes staged in the index",
+                "--mixed keeps them in the working tree, unstaged",
+                "--hard removes them from both index and working tree"
+              ],
+              "from": "highlights",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 6,
+              "kind": "prompt",
+              "question": "You checked out an old commit by its hash and made two commits there. What state are you in, and why are those commits at risk?",
+              "answer": "You are in a detached HEAD: HEAD points straight at a commit instead of a branch. Commits made there belong to no branch, so once you switch away they are reachable only through the reflog.",
+              "rubric": [
+                "Detached HEAD means HEAD points at a commit rather than a branch",
+                "New commits belong to no branch, so after switching away they are reachable only through the reflog"
+              ],
+              "from": "highlights",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            }
+          ],
+          "plan_failed": [],
+          "ms": 65046,
+          "usage": {
+            "input_tokens": 89614,
+            "output_tokens": 6928,
+            "cost_usd": 0.1420173
+          },
+          "judge_usage": {
+            "input_tokens": 13152,
+            "output_tokens": 1684,
+            "cost_usd": 0.070006
+          },
+          "prompt_version": "enrich@17",
+          "model": "claude-sonnet-5-5"
+        }
+      ]
+    }
+  ]
+}

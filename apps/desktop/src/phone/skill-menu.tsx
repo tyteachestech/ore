@@ -2,6 +2,7 @@ import { Folder, X } from "../icons";
 import { importanceActions } from "../importance";
 import { askFirst, type MenuAction } from "../Menu";
 import { layoutOf, skillGroups } from "../Skills";
+import { inQuotes } from "../util";
 import type { Skill } from "../ore";
 import type { skillActions } from "../list-actions";
 
@@ -41,7 +42,7 @@ export function skillMenu({ skills, actions, open, review, exercises, edit }: {
     const now = layout();
     const g = now.find((x) => x.skills.includes(s.id))!;
     const i = g.skills.indexOf(s.id);
-    relayout(`Moved “${s.name}” ${by < 0 ? "up" : "down"}`, now.map((x) => (x === g ? { ...x, skills: swap(x.skills, i, i + by) } : x)));
+    relayout(`Moved ${inQuotes(s.name)} ${by < 0 ? "up" : "down"}`, now.map((x) => (x === g ? { ...x, skills: swap(x.skills, i, i + by) } : x)));
   };
   const placeIn = (s: Skill) => {
     const g = layout().find((x) => x.skills.includes(s.id));
@@ -78,7 +79,7 @@ export function skillMenu({ skills, actions, open, review, exercises, edit }: {
     const nudge = (by: number) => {
       const now = layout();
       const a = now.findIndex((g) => g.collection === name), b = now.findIndex((g) => g.collection === named[i + by]!.collection);
-      relayout(`Moved “${name}” ${by < 0 ? "up" : "down"}`, swap(now, a, b));
+      relayout(`Moved ${inQuotes(name)} ${by < 0 ? "up" : "down"}`, swap(now, a, b));
     };
     return [
       { id: "rename", label: "Rename…", run: rename },

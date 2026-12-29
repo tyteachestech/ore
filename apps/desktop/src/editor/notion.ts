@@ -3,10 +3,11 @@ import { keydownHandler, keymap } from "@milkdown/kit/prose/keymap";
 import { lift, setBlockType } from "@milkdown/kit/prose/commands";
 import { Fragment, Slice, type Node as PMNode, type ResolvedPos } from "@milkdown/kit/prose/model";
 import { splitListItem } from "@milkdown/kit/prose/schema-list";
-import { type Command, type EditorState, NodeSelection, Plugin, TextSelection } from "@milkdown/kit/prose/state";
-import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
+import { type Command, type EditorState, NodeSelection, Plugin, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
+import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $inputRule, $prose } from "@milkdown/kit/utils";
 import { blockAt, kindOf, turnAtCaret, type Kind } from "./blockops";
+import { menuOpen } from "./tables";
 
 // Notion's editing behaviours that Milkdown's presets lack or do otherwise, each one checked in
 // test/notion-parity.test.ts (the checklist: docs/reviews/2026-11-06-notion-parity.md).
@@ -48,14 +49,17 @@ const headingRule = $inputRule(
     }),
 );
 
-/** `"` then a space makes a quote (Notion), on a line of its own or a list item's. */
-const quoteRule = $inputRule(
+/** What `typed` turns a line of its own, or a list item's, into. */
+const lineRule = (typed: RegExp, kind: Kind) => $inputRule(
   () =>
-    new InputRule(/^"\s$/, (state, m, start, end) => {
+    new InputRule(typed, (state, m, start, end) => {
       const $s = state.doc.resolve(start);
-      return $s.parent.type.name === "paragraph" && ($s.depth === 1 || inItem($s)) ? turnTyped(state, start, end, m[0].slice(-1), "quote") : null;
+      return $s.parent.type.name === "paragraph" && ($s.depth === 1 || inItem($s)) ? turnTyped(state, start, end, m[0].slice(-1), kind) : null;
     }),
 );
+
+/** `"` then a space makes a quote (Notion), on a line of its own or a list item's. */
+const quoteRule = lineRule(/^"\s$/, "quote");
 
 /** `>` then a space makes a toggle, as in Notion (`"` makes a quote): the line becomes its title. Where
  *  Turn into can't reach (a line in a toggle, quote or callout), the toggle is made in place. */
@@ -76,29 +80,69 @@ const toggleRule = $inputRule(
     }),
 );
 
-/** A web address typed then a space (or a stop) becomes a link, as Notion and every Mac text field do. */
-const autolinkRule = $inputRule(
-  () =>
-    new InputRule(/(?:^|\s)(https?:\/\/[^\s<>]*[^\s<>.,;:!?)\]'"])([.,;:!?)]*\s)$/, (state, m, start, end) => {
-      const $s = state.doc.resolve(start);
-      const link = state.schema.marks.link;
-      if (!link || $s.parent.type.spec.code) return null;
-      // A stop or bracket after the address stays out of the link.
-      const to = end - (m[2]!.length - 1);
-      const from = to - m[1]!.length;
-      if (state.doc.rangeHasMark(from, to, link)) return null;
-      return state.tr.addMark(from, to, link.create({ href: m[1] })).insertText(m[2]!.slice(-1), end).removeStoredMark(link);
-    }),
-);
+/** A web address at the end of a line, after a space or on its own; a stop or bracket after it stays out of the link. */
+const ADDRESS = /(?:^|\s)(https?:\/\/[^\s<>\ufffc]*[^\s<>\ufffc.,;:!?)\]'"])([.,;:!?)]*\s?)$/;
+
+/** Links the web address that ends just before `pos`: false when there is none, or it already is a link. The words
+ *  are read from the document `tr` has made, never counted from what was typed, which may be a letter or a whole line. */
+function linkAddress(tr: Transaction, pos: number): boolean {
+  const $p = tr.doc.resolve(pos);
+  const link = $p.doc.type.schema.marks.link;
+  const m = !$p.parent.isTextblock || $p.parent.type.spec.code ? null : ADDRESS.exec($p.parent.textBetween(0, $p.parentOffset, undefined, "\ufffc"));
+  if (!m || !link) return false;
+  const to = pos - m[2]!.length;
+  const from = to - m[1]!.length;
+  if (tr.doc.rangeHasMark(from, to, link)) return false;
+  tr.addMark(from, to, link.create({ href: m[1] }));
+  return true;
+}
+
+/** A web address typed then a space or Enter becomes a link, as Notion and every Mac text field do. A plugin and not
+ *  an input rule: a rule is told only where its match would start, so an address that came in one go with its space
+ *  (dictation, a text replacement) linked the words before it, and one Enter ended lost that Enter. */
+export const autolink = $prose(() => {
+  const plugin: Plugin = new Plugin({
+    // As the input rules do, so ⌘Z right after takes back the link and leaves the words (`undoInputRule`).
+    isInputRules: true,
+    state: { init: () => null, apply: (tr, was) => tr.getMeta(plugin) ?? (tr.selectionSet || tr.docChanged ? null : was) },
+    props: {
+      handleTextInput(view, from, to, text) {
+        if (view.composing || !/\s$/.test(text)) return false;
+        const tr = view.state.tr.insertText(text, from, to);
+        if (!linkAddress(tr, from + text.length)) return false;
+        view.dispatch(tr.setMeta(plugin, { transform: tr, from, to, text }));
+        return true;
+      },
+      // The link first, then Enter does what it does there. After a space the link was made then, or taken back with ⌘Z.
+      handleKeyDown(view, e) {
+        const { tr, selection: s } = view.state;
+        if (e.key === "Enter" && !view.composing && s.empty && !/\s$/.test(s.$from.parent.textBetween(0, s.$from.parentOffset)) && linkAddress(tr, s.from)) view.dispatch(tr);
+        return false;
+      },
+      // Text a composition wrote (dictation, an accent) never comes through `handleTextInput`.
+      handleDOMEvents: {
+        compositionend: (view) => void setTimeout(() => {
+          const { selection: s, tr } = view.state;
+          if (!view.isDestroyed && s.empty && /\s$/.test(s.$from.parent.textBetween(0, s.$from.parentOffset)) && linkAddress(tr, s.from)) view.dispatch(tr);
+        }),
+      },
+    },
+  });
+  return plugin;
+});
+
+/** `a.` and `i.` then a space make a numbered list, as Notion's `1.` does, on a line of its own or a list item's.
+ *  Markdown has only numbers, so the list reads 1, 2, 3. */
+const letterRule = lineRule(/^[ai]\.\s$/, "number");
 
 export const notionRules = [
   headingRule,
   listRule(/^\s*([-+*])\s$/, () => "bullet"),
   listRule(/^(\d+)\.\s$/, () => "number"),
+  letterRule,
   listRule(/^```([a-z]*)\s$/, () => "code", (m) => ({ language: m[1] ?? "" })),
   quoteRule,
   toggleRule,
-  autolinkRule,
 ].flat();
 
 /** The caret at the start of its line, nothing selected. */
@@ -168,7 +212,7 @@ const enterInQuote: Command = (state, dispatch) => {
 };
 
 /** The list item the caret is in, and where it starts. */
-function itemAt($p: ResolvedPos) {
+export function itemAt($p: ResolvedPos) {
   for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === "list_item") return { node: $p.node(d), pos: $p.before(d) };
   return null;
 }
@@ -304,9 +348,11 @@ const nest: Command = (state, dispatch) => {
   return true;
 };
 
-/** Shift-Tab takes a nested line back out: from an item's later lines, or from a toggle's body. */
+/** Shift-Tab takes a nested line back out: from an item's later lines, or from a toggle's body. On an item
+ *  that is not nested it does nothing, as in Notion: it never turns the item into text. */
 const unnest: Command = (state, dispatch) => {
   const { $from } = state.selection;
+  if (inItem($from) && ($from.depth < 4 || $from.node(-3).type.name !== "list_item")) return true;
   if (!["paragraph", "heading"].includes($from.parent.type.name) || $from.depth < 2) return false;
   const parent = $from.node(-1);
   const i = $from.index(-1);
@@ -326,10 +372,10 @@ const turnKeys = Object.fromEntries(
 export const notionKeys = $prose(() =>
   keymap({
     Backspace: backspace,
-    Enter: (state, dispatch) => enterOutOfCode(state, dispatch) || enterInQuote(state, dispatch) || enterInTodo(state, dispatch),
+    Enter: (state, dispatch, view) => !!view && !menuOpen(view) && (enterOutOfCode(state, dispatch) || enterInQuote(state, dispatch) || enterInTodo(state, dispatch)),
     ArrowDown: downOutOfCode,
     "Mod-Enter": tick,
-    Tab: (state, dispatch) => tabInCode(state, dispatch) || nest(state, dispatch),
+    Tab: (state, dispatch, view) => !!view && !menuOpen(view) && (tabInCode(state, dispatch) || nest(state, dispatch)),
     "Shift-Tab": unnest,
     "Mod-z": undoInputRule,
     ...turnKeys,
@@ -360,7 +406,7 @@ export const pasteLink = $prose(
           if (!link || !/^https?:\/\/\S+$/.test(text) || s.$from.parent.type.spec.code) return false;
           const mark = link.create({ href: text });
           if (!s.empty && s.$from.sameParent(s.$to)) view.dispatch(view.state.tr.addMark(s.from, s.to, mark));
-          else view.dispatch(view.state.tr.replaceSelectionWith(view.state.schema.text(text, [mark]), false).removeStoredMark(link));
+          else view.dispatch(view.state.tr.replaceSelectionWith(view.state.schema.text(text, [mark]), false));
           return true;
         },
       },
@@ -407,6 +453,23 @@ export const pastePlain = $prose(
             return true;
           }
           const { schema, selection } = view.state;
+          if (PROSE.has(vscodeMode(e.clipboardData)) && text && !selection.$from.parent.type.spec.code) {
+            // A note open in VS Code: its text pasted as any text is (Markdown as blocks), never as VS Code's code block.
+            const only = { getData: (t: string) => (t === "text/plain" ? text : "") };
+            view.pasteText(text, Object.assign(new Event("paste"), { clipboardData: only }) as unknown as ClipboardEvent);
+            return true;
+          }
+          const code = selection.$from.parent.type.spec.code || inTable(selection.$from) ? null : editorCode(e.clipboardData);
+          if (code && schema.nodes.code_block) {
+            if (!code.text.includes("\n")) return view.dispatch(view.state.tr.insertText(code.text).scrollIntoView()), true;
+            // On an empty line it takes the line; in a line of words it goes below it, never splitting the line.
+            const block = schema.nodes.code_block.create({ language: code.language }, schema.text(code.text));
+            const { $from } = selection;
+            const tr = !$from.parent.content.size ? view.state.tr.replaceSelectionWith(block) : view.state.tr.insert($from.after(), block);
+            const at = $from.after(); // where the block went in, when it went under the line
+            view.dispatch((!$from.parent.content.size ? tr : tr.setSelection(TextSelection.near(tr.doc.resolve(at + block.nodeSize - 1), -1))).scrollIntoView());
+            return true;
+          }
           if (!/[\t\r\n]/.test(text) || e.clipboardData?.getData("text/html") || e.clipboardData?.getData("vscode-editor-data") || selection.$from.parent.type.spec.code) return false;
           const lines = linesOf(text);
           if (inTable(selection.$from)) {
@@ -425,6 +488,71 @@ export const pastePlain = $prose(
           }
           if (!lines.some((l) => l.startsWith("\t")) || lines.some((l) => BLOCK.test(l)) || !n.code_block) return false;
           view.dispatch(view.state.tr.replaceSelectionWith(n.code_block.create(null, schema.text(lines.join("\n")))).scrollIntoView());
+          return true;
+        },
+      },
+    }),
+);
+
+/** Lines of code copied from a code editor: VS Code says so in its own data (and names the language); it and
+ *  editors like it give HTML of one block drawn `white-space: pre` in a monospace font, whose spans would paste
+ *  as paragraphs with their indentation lost. One line of it is words in the line. */
+const PROSE = new Set(["markdown", "mdx", "plaintext"]);
+/** The language VS Code names for what it copied, if it copied it. */
+const vscodeMode = (data: DataTransfer | null | undefined) => {
+  try {
+    return String(JSON.parse(data?.getData("vscode-editor-data") || "{}").mode ?? "");
+  } catch {
+    return "";
+  }
+};
+export function editorCode(data: DataTransfer | null | undefined): { text: string; language: string } | null {
+  const text = data?.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\n+$/, "") ?? "";
+  if (!text) return null;
+  const mode = vscodeMode(data);
+  const html = data?.getData("text/html") ?? "";
+  const pre = /^(?:<meta[^>]*>)?\s*<div style="[^"]*white-space:\s*pre[;"]/i.test(html) && /monospace|Menlo|Consolas|Courier/i.test(html.slice(0, 600));
+  // A note or text file open in VS Code is prose: Markdown pastes as blocks, plain text as lines.
+  if (PROSE.has(mode)) return null;
+  if (!mode && !pre) return null;
+  return { text, language: mode };
+}
+
+/** ⌘⇧V: the clipboard's text with nothing read into it (Notion's paste without formatting): each line a line of
+ *  text, in a code block its own text, in a table cell the cell's one line. */
+export function insertPlain(view: EditorView, text: string) {
+  const { state } = view;
+  const { schema, selection } = state;
+  const lines = linesOf(text);
+  const $f = selection.$from;
+  let tr;
+  if ($f.parent.type.spec.code) tr = state.tr.insertText(lines.join("\n"));
+  else if (inTable($f)) tr = state.tr.insertText(lines.map((l) => l.trim()).filter(Boolean).join(" "));
+  else if (lines.length === 1) tr = state.tr.insertText(lines[0]!);
+  else tr = state.tr.replaceSelection(new Slice(Fragment.from(lines.map((l) => schema.nodes.paragraph!.create(null, l ? schema.text(l) : null))), 1, 1));
+  view.dispatch(tr.scrollIntoView());
+}
+
+/** Reads the clipboard's text for ⌘⇧V: the Mac app asks AppKit, which raises no paste prompt; elsewhere the browser. */
+const readText = async (): Promise<string> => {
+  const tauri = (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+  if (tauri) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const t = await invoke<string | null>("clipboard_text").catch(() => null);
+    if (t != null) return t;
+  }
+  return (await navigator.clipboard?.readText().catch(() => "")) ?? "";
+};
+
+/** ⌘⇧V pastes the clipboard as plain text, as in Notion. */
+export const plainPasteKey = $prose(
+  () =>
+    new Plugin({
+      props: {
+        handleKeyDown: (view, e) => {
+          if (e.code !== "KeyV" || !e.shiftKey || e.altKey || !(e.metaKey || e.ctrlKey)) return false;
+          e.preventDefault();
+          void readText().then((t) => t && insertPlain(view, t));
           return true;
         },
       },
@@ -522,3 +650,13 @@ export const tickAsTyped = $prose(
       },
     }),
 );
+
+/** Notion's click below the note: the caret on a new empty line at its end, or on the empty line it already ends in
+ *  (so clicks never stack blank lines). A line left empty saves as nothing. */
+export function lineAtEnd(state: EditorState) {
+  const { doc, schema } = state;
+  const last = doc.lastChild;
+  const tr = state.tr;
+  if (!(last && last.type === schema.nodes.paragraph && !last.content.size)) tr.insert(doc.content.size, schema.nodes.paragraph!.create());
+  return tr.setSelection(TextSelection.atEnd(tr.doc));
+}

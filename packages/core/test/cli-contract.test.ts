@@ -226,6 +226,32 @@ echo "Edited" >> "$1"
     for (const args of [["--review"], []]) expect(JSON.parse((await ore(lib.root, ["card", "show", card.meta.id, ...args, "--json"])).out).evidence).toEqual(evidence);
   });
 
+  // F2571: it opened on the first of its question's passages, whatever the exercise asks.
+  test("an exercise from a source's question opens on the passage it asks about, kept in its file or not", async () => {
+    const lib = await tempLibrary();
+    const quotes = ["Greedy methods are fast to run.", "A greedy search can stop at a local maximum.", "Knapsack problems have a weight limit."];
+    const item = await addText(lib, `# Greedy\n\n${quotes.join(" ")}`);
+    const evidence = anchorEvidence(findItem(lib, item.meta.id).body, quotes);
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, prequestions: [{ q: "When is greedy a poor choice?", points: [{ text: "It can stop early", evidence }] }] }));
+    for (const own of [{ evidence }, {}]) {
+      const card = writeNewCard(lib, { kind: "prompt", item: item.meta.id, from: "prequestion", prequestion: 1, ...own, skills: [], topics: [], content_type: "concept", question: "Why can a greedy search end far from the best setting?", answer: "It stops at a local maximum.", rubric: ["Stops at a local maximum", "Never looks past it"] });
+      const shown = JSON.parse((await ore(lib.root, ["card", "show", card.meta.id, "--review", "--json"])).out);
+      expect(shown.evidence.map((e: { exact: string }) => e.exact)).toEqual([quotes[1], quotes[0], quotes[2]]);
+    }
+  });
+
+  test("a review with no confidence records none, as a valid line", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
+    expect((await ore(lib.root, ["review", card.meta.id, "--rating", "3", "--json"])).code).toBe(0);
+    const [r] = readReviews(lib);
+    expect(r!.rating).toBe(3);
+    expect("confidence" in r!).toBe(false);
+    expect((await doctor(lib)).issues.filter((i) => i.message.includes("valid review"))).toEqual([]);
+    expect((await ore(lib.root, ["review", card.meta.id, "--rating", "3", "--confidence", "4", "--json"])).code).not.toBe(0);
+  });
+
   // F332: Review shows what `card set` answers, so it carries what `card show --review`
   // does, or an edit drops the history dots and "next in …" until the exercise is reopened.
   test("an exercise edited in review keeps its history: card set and card show answer as card show --review does", async () => {
@@ -328,6 +354,24 @@ describe("what the app sends", () => {
     const bare = await ore(lib.root, ["due", "--early", "--json"]);
     expect(bare.code).not.toBe(0);
     expect(bare.err).toContain("--early needs --source or --skill");
+  });
+
+  // An exercise drafted from a prequestion found in ⌘K opened its source where he last read, with nothing marked.
+  test("search says where an exercise no highlight made comes from: its passage, or the source's note", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Odds\n\nWe judge odds by what comes to mind.");
+    const base = { kind: "card" as const, item: item.meta.id, skills: [], topics: [], content_type: "fact" as const, answer: "Vividness", rubric: [] };
+    const quote = "what comes to mind";
+    const passage = anchorEvidence(item.body, [quote])[0]!;
+    writeNewCard(lib, { ...base, question: "Why might a fire feel zebra likely?", from: "prequestion", prequestion: 1, evidence: [passage] });
+    writeNewCard(lib, { ...base, question: "What did you call giraffe odds?", from: "notes" });
+    // Its file under another exercise's id: found as before, only without a place.
+    const copy = writeNewCard(lib, { ...base, question: "What is an okapi?", from: "notes" });
+    renameSync(copy.path, copy.path.replace(copy.meta.id, "01MBZZZZZZZZZZZZZZZZZZZZZZ"));
+    const origin = async (word: string) => (JSON.parse((await ore(lib.root, ["search", word, "--json"])).out) as { origin?: unknown }[])[0]!.origin;
+    expect(await origin("zebra")).toEqual({ exact: quote, start: passage.start, end: passage.end });
+    expect(await origin("giraffe")).toBe("note");
+    expect(await origin("okapi")).toBeUndefined();
   });
 
   // ⌘K sent what he typed as a bare argument: words that start with a dash ("-ing", "- /", "--force") were read

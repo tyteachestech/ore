@@ -180,7 +180,7 @@ export const FIXED: { label: string; group: string; keys: string }[] = [
   { label: "Highlight a sentence · its paragraph · one word", group: "Reader", keys: "double-click · triple-click · ⌥ double-click" },
   { label: "Save note", group: "Highlight", keys: "↵" },
   { label: "Close", group: "Highlight", keys: "Esc" },
-  { label: "How sure: Guess, Think so, Sure", group: "Review", keys: "1 2 3" },
+  { label: "How sure: Guess, Think so, Sure", group: "Review", keys: "⇥, then 1 2 3" },
   { label: "Rate: Again, Hard, Good, Easy", group: "Review", keys: "1 2 3 4" },
   { label: "Accept the suggested rating", group: "Review", keys: "↵" },
   { label: "Leave review (ratings are saved)", group: "Review", keys: "Esc" },
@@ -261,9 +261,11 @@ export const is = (e: KeyboardEvent, id: KeyId) => {
 };
 
 /** Keeps a key press inside a popover or menu (its arrows and letters aren't for the row under it),
- *  but lets ⌘Z and ⇧⌘Z through to the app history, so undo works wherever focus is. */
+ *  but lets ⌘Z and ⇧⌘Z through to the app history, so undo works wherever focus is, and from a field ⌘K and ⌘N:
+ *  the box he asked for never opened, and the title he typed next went into the field. */
 export const keepKeysIn = (e: { stopPropagation(): void; nativeEvent: KeyboardEvent }) => {
-  if (!is(e.nativeEvent, "undo") && !is(e.nativeEvent, "redo")) e.stopPropagation();
+  const key = e.nativeEvent;
+  if (!is(key, "undo") && !is(key, "redo") && !(inTextField(key) && (is(key, "palette") || is(key, "add")))) e.stopPropagation();
 };
 
 /** Whether a keydown lands in a text field, where a plain letter is typing. */
@@ -416,3 +418,6 @@ if (typeof window !== "undefined") {
   // A hidden webview can miss a storage notification; it catches up before he uses its keys.
   window.addEventListener("focus", refreshKeys);
 }
+
+/** Sent as the note's keyboard bar opens on the iPhone: the page has its room at the foot only from then on (F3233). */
+export const BAR_OPEN = "ore:kb-bar-open";

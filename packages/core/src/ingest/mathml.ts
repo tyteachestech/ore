@@ -2,13 +2,15 @@
 // The book's own TeX annotation is taken where it gives one; else the presentation markup is converted.
 // Anything this can't read returns null, and the formula comes in as its text, as before.
 
+import katex from "katex";
+
 const SYMBOL: Record<string, string> = {
   "∑": "\\sum", "∏": "\\prod", "∫": "\\int", "∮": "\\oint", "≤": "\\le", "≥": "\\ge", "≠": "\\ne", "≈": "\\approx", "≡": "\\equiv",
   "±": "\\pm", "∓": "\\mp", "×": "\\times", "÷": "\\div", "·": "\\cdot", "⋅": "\\cdot", "∞": "\\infty", "→": "\\to", "←": "\\leftarrow",
   "⇒": "\\Rightarrow", "⇔": "\\Leftrightarrow", "↔": "\\leftrightarrow", "∈": "\\in", "∉": "\\notin", "⊂": "\\subset", "⊆": "\\subseteq",
   "∪": "\\cup", "∩": "\\cap", "∅": "\\emptyset", "∀": "\\forall", "∃": "\\exists", "¬": "\\neg", "∧": "\\land", "∨": "\\lor", "∂": "\\partial",
   "∇": "\\nabla", "√": "\\surd", "∝": "\\propto", "∼": "\\sim", "≅": "\\cong", "⊥": "\\perp", "∥": "\\parallel", "∠": "\\angle", "°": "^\\circ",
-  "…": "\\ldots", "⋯": "\\cdots", "′": "'", "″": "''", "−": "-", "⁡": "", "⁢": "", "⁣": ",", "⁤": "+",
+  "…": "\\ldots", "⋯": "\\cdots", "′": "'", "″": "''", "−": "-", "⁡": "", "⁢": "", "⁣": ",", "⁤": "+", "\u200b": "",
   α: "\\alpha", β: "\\beta", γ: "\\gamma", δ: "\\delta", ε: "\\epsilon", ϵ: "\\epsilon", ζ: "\\zeta", η: "\\eta", θ: "\\theta", ι: "\\iota", κ: "\\kappa",
   λ: "\\lambda", μ: "\\mu", ν: "\\nu", ξ: "\\xi", π: "\\pi", ρ: "\\rho", σ: "\\sigma", τ: "\\tau", υ: "\\upsilon", φ: "\\phi", ϕ: "\\phi", χ: "\\chi",
   ψ: "\\psi", ω: "\\omega", Γ: "\\Gamma", Δ: "\\Delta", Θ: "\\Theta", Λ: "\\Lambda", Ξ: "\\Xi", Π: "\\Pi", Σ: "\\Sigma", Φ: "\\Phi", Ψ: "\\Psi", Ω: "\\Omega",
@@ -61,7 +63,10 @@ function token(text: string): string {
     .trimEnd();
 }
 
-const group = (s: string) => (/^[^\s{}]$|^\\[a-zA-Z]+$/.test(s) ? s : `{${s}}`);
+/** Functions set upright by their own command. As an index KaTeX wants one in braces ("x_{\max}"). */
+const NAMED = /^(sin|cos|tan|log|ln|exp|lim|max|min|sup|inf|det|sec|csc|cot|arg|deg|dim|gcd|ker)$/;
+// A prime raised is `^{\prime}`: `^'` is no TeX.
+const group = (s: string) => (/^[^\s{}']$|^\\[a-zA-Z]+$/.test(s) && !NAMED.test(s.slice(1)) ? s : `{${s.replace(/^'+$/, (p) => "\\prime".repeat(p.length))}}`);
 
 function tex(e: Element): string | null {
   const parts = (list: Element[]) => {
@@ -86,14 +91,16 @@ function tex(e: Element): string | null {
       const first = kids(e)[0];
       return first ? tex(first) : "";
     }
-    case "annotation": case "annotation-xml": case "mspace": case "none": case "mprescripts":
+    case "mspace":
+      return isGap(e) ? "\\," : "";
+    case "annotation": case "annotation-xml": case "none": case "mprescripts":
       return "";
-    case "mi": {
+    case "mi": case "mo": {
       const t = (e.textContent ?? "").trim();
-      if (t.length > 1 && /^[A-Za-z]+$/.test(t)) return /^(sin|cos|tan|log|ln|exp|lim|max|min|sup|inf|det|sec|csc|cot|arg|deg|dim|gcd|ker)$/.test(t) ? `\\${t}` : `\\mathrm{${t}}`;
+      if (t.length > 1 && /^[A-Za-z]+$/.test(t)) return NAMED.test(t) ? `\\${t}` : `\\mathrm{${t}}`;
       return token(t);
     }
-    case "mn": case "mo":
+    case "mn":
       return token(e.textContent ?? "");
     case "mtext": case "ms": {
       const t = (e.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -189,3 +196,88 @@ export function mathmlToTex(math: Element): string | null {
   const t = tex(math);
   return t === null ? null : t.replace(/\s+/g, " ").trim();
 }
+
+/** A formula as the converters read one. With its TeX as text in it, one that is the only thing in its line stays. */
+export function mathSpan(doc: Document, tex: string, display: boolean): HTMLElement {
+  const math = doc.createElement("span");
+  math.className = display ? "math math-display" : "math math-inline";
+  math.setAttribute("data-latex", tex);
+  math.textContent = tex;
+  return math;
+}
+
+/** Pictures of formulas that carry their TeX (`<img alt="d x" data-tex="\({d x}\)" src="….svg">`, MathJax's SVGs in
+ *  Project Gutenberg's books and pages) as the formula, in the shape the converters read as math: the pictures came
+ *  in as black glyphs as big as a figure in an EPUB and not at all from a page. */
+export function picturedMath(doc: Document): void {
+  for (const img of Array.from(doc.querySelectorAll("img[data-tex]"))) {
+    const raw = img.getAttribute("data-tex")!.trim();
+    const own = raw.match(/^(?:\\\[|\$\$)([\s\S]*?)(?:\\\]|\$\$)$/)?.[1];
+    // One line, unless a TeX comment needs its line's end.
+    const said = (own ?? raw.match(/^(?:\\\(|\$)([\s\S]*?)(?:\\\)|\$)$/)?.[1] ?? raw).trim();
+    const tex = /(?<!\\)%/.test(said) ? said.replace(/\n\s*\n/g, "\n") : said.replace(/\s+/g, " ");
+    if (!tex) continue;
+    // In a heading, a table or a link it stays in its line.
+    const block = own !== undefined && !img.closest("h1, h2, h3, h4, h5, h6, table, a");
+    img.replaceWith(mathSpan(doc, tex, block));
+  }
+}
+
+/** A gap the page sets between two parts of a formula ("12,000 K", "= σT⁴ and L ="). A sign has its own. */
+const isGap = (space: Element) => parseFloat(space.getAttribute("width") ?? "") > 0.1 && [space.previousElementSibling, space.nextElementSibling].every((e) => e && name(e) !== "mo");
+/** The space between words in a formula, held where the extractor drops a plain one. */
+const WORD_GAP = "\u2005";
+/** Words in a page's MathML keep the spaces between them, set letter by letter with an empty text between (OpenStax's
+ *  "Mean of Frequency Table") or as one sign ("# of STDEVs"): the extractor ran them together. */
+export function spacedMath(math: Element): void {
+  for (const gap of Array.from(math.querySelectorAll("mspace")).filter(isGap)) gap.replaceWith(Object.assign(math.ownerDocument.createElement("mtext"), { textContent: WORD_GAP }));
+  for (const t of math.querySelectorAll("mtext")) if (!t.textContent?.trim() && t.previousElementSibling?.matches("mi") && t.nextElementSibling?.matches("mi")) t.textContent = WORD_GAP;
+  for (const mo of Array.from(math.querySelectorAll("mo"))) {
+    if (!/\p{L}\s+\p{L}/u.test(mo.textContent ?? "")) continue;
+    const words = math.ownerDocument.createElement("mtext");
+    words.textContent = mo.textContent!.trim().replace(/\s+/g, WORD_GAP);
+    mo.replaceWith(words);
+  }
+}
+
+/** What LaTeX and MathJax know and the reader's KaTeX doesn't, which it shows as red code: said another way, or left
+ *  out where it only spaces, colours or names. */
+const DRAWN: [RegExp, string][] = [
+  [new RegExp(WORD_GAP, "g"), "\\ "],
+  [/\\textrm\{\s*\}/g, "\\,"],
+  [/\\(?:mbox|textsc)(?![a-zA-Z])/g, "\\text"],
+  [/\\(?:mathbbm|mathds)(?![a-zA-Z])/g, "\\mathbb"],
+  [/\\(sgn|sech|csch|Tr)(?![a-zA-Z])/g, "\\operatorname{$1}"],
+  [/\\Tiny(?![a-zA-Z])/gi, "\\tiny"],
+  [/\\begin\{array\}\[\w?\]/g, "\\begin{array}"],
+  [/\\mathchar 59\\relax/g, "{;}"],
+  [/\\PageIndex\{([^{}]*)\}/g, "$1"],
+  [/\\color\[\w+\]\{[^{}]*\}|\\label\{[^{}]*\}|\\penalty-?\d*|\\(?:ignorespaces|boldmath)(?![a-zA-Z])|\\vskip ?-?[\d.]+[a-z]{2}/g, ""],
+  // A macro's argument in TeX (`#1`), a number sign in a page's formula.
+  [/(?<!\\|color\{)#(?!\d)/g, "\\#"],
+];
+const unknown = new Map<string, boolean>();
+/** Whether a formula has a command the reader's KaTeX doesn't know, and `DRAWN` doesn't say another way. */
+export const unknownTex = (tex: string): boolean =>
+  (DRAWN.reduce((t, [from, to]) => t.replace(from, to), tex).replace(/\\\\/g, " ").match(/\\[a-zA-Z]+/g) ?? []).some((command) => {
+    if (!unknown.has(command)) {
+      try {
+        katex.renderToString(command);
+        unknown.set(command, false);
+      } catch (e) {
+        unknown.set(command, /Undefined control sequence/.test(String(e)));
+      }
+    }
+    return unknown.get(command);
+  });
+/** A text's formulas as the reader's KaTeX can draw them. */
+export const drawnMath = (md: string): string =>
+  md.replace(/^[\s>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[\s>]*\1|`[^`\n]+`|\$\$((?:(?!\$\$|\n\s*\n)[\s\S])+)\$\$/gm, (all, _, tex: string | undefined) => {
+    if (tex === undefined) return all;
+    const said = DRAWN.reduce((t, [from, to]) => t.replace(from, to), tex).replace(/\\unicode(?:\[[^\]]*\])?\{(x[\da-f]+|\d+)\}/gi, (code, n: string) => {
+      const point = Number(/^x/i.test(n) ? `0${n}` : n);
+      return point > 0 && point <= 0x10ffff ? `\\text{${String.fromCodePoint(point)}}` : code;
+    });
+    // In a line of text KaTeX refuses align and gather.
+    return `$$${tex.startsWith("\n") ? said : said.replace(/\\(begin|end)\{(align|gather)\*?\}/g, "\\$1{$2ed}")}$$`;
+  });

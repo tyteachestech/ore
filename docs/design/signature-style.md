@@ -5,6 +5,18 @@ The current brief for Ore's look (thread "Find Ore's signature terminal style", 
 ## Tyler's brief
 Learning is anxiety-inducing, so the app feels calm, delightful and satisfying, and also cool and advanced, a feeling of progressing (hence the terminal vibe). Source the look from the best real products, never guesses.
 
+## The quiet look (2026-12-26, D467): what the app wears now
+
+Tyler: Ore "feels very dated". The goals he set: Dia, Ardia, Raycast, T3 Code, Duolingo and Grok; "smooth simple and cute", "bright", "smooth motions galor". Brilliant is "a bit dated looking", and he is "not sure i like the gradients". A first round of loud posters with a cartoon mole came back as "way more subtle and mature"; the quiet second round was "so much better", and he picked "Build all of it" from Ore's real screens.
+
+What that means for new work:
+- **Quiet pages, lively moments.** Open pages, space instead of boxes, three greys of text, one filled button. Motion is kept for five moments that say something true about his learning: On the line, Look ahead, Cut, Ink, Title carries (`brand.md`).
+- **Bright is a real light theme**, not louder colour. Dark stays; Appearance is Auto, Light or Dark.
+- **Flat and smooth.** No dots, pixels, lips, terminal labels or gradients. Tyler picked the smooth, moustached miner from `Ore-Mole.gif` (D470). His eyes and whiskers are holes in one shape.
+- **Don't pitch the loud round again.** Pictures: `/mnt/project-files/bright-look-2026-12-27/` (`round2-quiet`, `round3-real-screens`).
+
+Everything below is how the look got here. Where it says dots, mono labels, jewel colours or dark only, the quiet look has replaced it.
+
 ## Starting a session (2026-12-12, D417)
 
 Tyler picked the same arrangement on Mac Home and iPhone Today. Minutes sit inside the ring and Start review sits beside it, so a glance at progress leads straight to the button. The week sits under the plan on Mac and spans the next row on iPhone. Give the button its own row when text grows.
@@ -13,13 +25,14 @@ On iPhone Today, put unfinished sources first. A single New to read heading iden
 
 ## Picked (2026-11-07)
 - North stars: **opencode** (clean, calm: "what this app should be"), **Railway** (pixel art imbued in the screen, never distracting), **Charm** (playful only; no 3D).
-- Ground: true neutral greys, softer than opencode: ground `#1b1b1b`, raised `#232323`, text `#e4e4e2`. No blue or purple cast.
+- Ground: true neutral greys, softer than opencode: window `#070708`, the panel the work stands on `#0f0f10`, raised `#17171a`, text `#f4f4f5` (D448). No blue or purple cast.
 - Saturation only on intents, skills and gems, in pastels: key point `#dcc070`, card `#82bde6`, question `#b59aec`, apply `#79d6b2`. No coral or red-orange. (The pastels became jewel tones on 2026-12-07, below.)
 - Picked highlight type: a neutral grey key (option B), integrated, never a big pill or an underline.
 - Type: Geist stays; OpenTUI Mono (OFL) for mono; Charter for a source's text.
+- **Icons are smooth since 2026-12-27 (D466): MingCute line for controls, MingCute solid in flat colour for what a thing is. The next three lines are history.**
 - Icons: MingCute's weight drawn on a 16 pixel grid (hand-cleaned); replaces Pixelarticons (D105 as amended by D129). Generators: `/mnt/project-files/signature-style/build/` (emit.py writes `icons.tsx` and `PixelIcon.tsx`).
 - One icon set (Tyler, 2026-11-07, pixel only 2026-11-09, D157): every icon in the app is a 16-grid pixel MingCute sprite, never a smooth one or an emoji beside it. Skill icons too: `scripts/pixel-skill-icons.ts` redraws the curated set in `src/skill-icon-set.ts` into `src/skill-icons.json` (eroded before sampling so holes stay open; thin shapes drawn plain), hand fixes in `src/skill-icon-fixes.ts` win; every icon checked at 4× before joining.
-- Icons (Tyler's pick E of six sets, 2026-11-08, after the panel tabs A and the popup E): every sprite's pixels are round dots, Nothing's glyphs, a quarter bigger than asked (20px for 16, 40px at 24 and up; 16 in a chip), centred by their ink, with a 0.38 dot (D170, D171). Never in a box that cuts them; round ones share `Circle`'s outline, because a circle with long flat sides reads as cut off. `style-check.ts` (pixel icon) and `test/round-icons.test.ts` fail otherwise.
+- Icons (Tyler's pick E of six sets, 2026-11-08, after the panel tabs A and the popup E): every sprite's pixels are round dots, Nothing's glyphs, a quarter bigger than asked (20px for 16, 40px at 24 and up; 16 in a chip), centred by their ink, with a 0.38 dot (D170, D171). Never in a box that cuts them; round ones share `Circle`'s outline, because a circle with long flat sides reads as cut off. `style-check.ts` (icon) fails when a box cuts one.
 - Big numbers in the mono; Geist Pixel retired. Labels in sentence case.
 - Wordmark: A "ore_" in Poppins ExtraBold Italic with a green cursor underscore. Retired 2026-11-14 (D265): the name is plain Geist beside the icon.
 - App icon (D221, Tyler 2026-11-12): a plain pickaxe in halftone dots, white fading to gray, on the dark tile; Mac and iPhone. `apps/desktop/scripts/app-icon.ts`.

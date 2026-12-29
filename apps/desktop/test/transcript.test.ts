@@ -27,6 +27,7 @@ describe("transcript alignment", () => {
     expect(wordAtTime(m, 100)).toBe(7);
     expect(wordAtOffset(m, m.pos[5]! + 2)).toBe(5);
     expect(wordAtOffset(m, m.end[3]! + 1)).toBe(4); // between words → the next one
+    expect(wordAtOffset(m, m.end[7]! + 1)).toBe(-1); // a lesson's own text under the talk is not said in it
   });
 
   test("a word missing from the text is skipped without losing the rest", () => {
@@ -55,6 +56,16 @@ describe("transcript alignment", () => {
     expect(m.pos.length).toBe(4);
     expect(idx.nodes[idx.node[m.pos[0]!]!]!.parentElement?.className).toBe("tp");
   });
+});
+
+test("a page's own text under its video has no time and no heading of the transcript's", async () => {
+  const { stampBefore } = await import("../src/transcript");
+  const { headingAt, sourceHeadings } = await import("../src/source-headings");
+  const body = "## Video transcript\n\n[02:03] Always go right.\n\n## From the description\n\nA lesson.\n\n<!-- end of video transcript -->\n\nTrees show constituency.\n\n## Check\n\nDraw one.\n";
+  const at = (words: string) => headingAt(sourceHeadings(body), body.indexOf(words), body)?.title;
+  expect(stampBefore(body, body.indexOf("Always"))).toBe("2:03");
+  expect(stampBefore(body, body.indexOf("Trees"))).toBeUndefined();
+  expect([at("A lesson"), at("Trees"), at("Draw")]).toEqual(["From the description", undefined, "Check"]);
 });
 
 describe("stampBefore: when a quote a card points to is spoken (D99)", () => {

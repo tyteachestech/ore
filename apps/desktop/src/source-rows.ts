@@ -1,5 +1,6 @@
 import { change, type Change } from "./change";
-import { readGuard } from "./reads";
+import { sendPlaces, takePlaces } from "./places";
+import { sourceKeys, sourcesOf, store as windowStore, type Store } from "./store";
 import type { Item, SourceList, ore } from "./ore";
 import { errorText, type Notify } from "./util";
 
@@ -22,6 +23,9 @@ export class SavedPin {
   constructor(readonly id: string, readonly at: Item["pinned_at"]) {}
 }
 
+/** How long after an add the AI may still be filing it: past this the run has died (as the Reader's own wait has it). */
+const FILING = 20 * 60_000;
+
 type SetRows = (rows: Item[] | ((before: Item[] | null) => Item[])) => void;
 type Lists = {
   ore: typeof ore;
@@ -34,19 +38,54 @@ type Lists = {
   confirmed?: () => void;
   /** A phone refreshes its skills and capture queue independently of the titles. */
   alongside?: () => { read: Promise<() => void>; error: (message: string | null) => void }[];
+  /** The window's store (store.ts) unless a test brings its own. */
+  store?: Store;
 };
 
 /** One reader on both devices. A change settling across a full read owes a full
  *  read, even if that change only wrote one row. A launch preview never pays it. */
 export function sourceLists(io: Lists) {
-  const guard = readGuard();
+  const store = io.store ?? windowStore;
+  // Which reads land, against every write to a source, from this list or any other screen (store.ts).
+  const reads = store.reader();
+  const guard = { begin: () => reads.begin(["sources"]) };
+  // Read again what a write settled, from the first read on: a copy React made and dropped (StrictMode) never reads.
+  let following = false;
+  const follow = () => void (following ||= !!store.follow("sources", (keys) => void refresh(sourcesOf(keys))));
   let missed = false;
   let opening: "first" | "waiting" | "current" = "first";
   let requested = io.cached;
   let previewRead: ReturnType<typeof guard.begin> | undefined;
   let unavailable: string | null = null;
   const unconfirmed = new Map<string, Item>();
+  // Just added, and the AI is still filing it: that runs on its own and writes to the library with no word to the app,
+  // so its row is read again until it lands. Without this "No skill" kept a source long filed, until a relaunch.
+  const filing = new Map<string, number>(); // when each was added
+  const opened = Date.now(); // one added before this is not just added
+  let filingTimer: ReturnType<typeof setTimeout> | undefined;
+  /** `rows` answer a read of `asked`: one asked for with no row has left the library. */
+  const watchFiling = (rows: Item[], asked: Iterable<string>) => {
+    for (const id of [...asked]) filing.delete(id);
+    for (const i of rows) if (Date.parse(i.captured_at) >= opened && !i.enriched_at && !i.enrich_error && !i.enrich_skipped && !i.archived_at && !i.preview) filing.set(i.id, Date.parse(i.captured_at));
+    for (const [id, added] of filing) if (!(Date.now() - added < FILING)) filing.delete(id);
+    if (filing.size) filingTimer ??= setTimeout(() => void readFiling(), 5000);
+  };
+  const polls = store.reader();
+  /** A read of its own, beside the lists' reads: no one asked for it, so it never holds one up or shows its failure. */
+  const readFiling = async () => {
+    filingTimer = undefined;
+    const ids = [...filing.keys()];
+    if (!ids.length) return;
+    const read = polls.begin(["sources"]);
+    const at = shown;
+    const rows = await io.ore<Item[]>("ls", "--ids", ids.join(",")).catch(() => null);
+    const lands = !!rows && read.unchanged() && at === shown; // rows a list read showed meanwhile are newer
+    if (lands) show(rows, ids);
+    watchFiling(lands ? rows : [], lands ? ids : []);
+  };
+  let shown = 0;
   const show = (rows: Item[], ids?: readonly string[], preview = false) => {
+    shown++;
     if (ids) for (const id of ids) unconfirmed.delete(id);
     else unconfirmed.clear();
     for (const row of rows) if (preview || row.unavailable) unconfirmed.set(row.id, { ...row });
@@ -89,6 +128,7 @@ export function sourceLists(io: Lists) {
   };
 
   const load = async (sources?: readonly string[]) => {
+    follow();
     const ids = sources?.length && !missed ? sources : undefined;
     const read = guard.begin();
     missed = true;
@@ -114,7 +154,9 @@ export function sourceLists(io: Lists) {
       if ((missed = !read.lands())) return;
       opening = "current";
       previewRead = undefined;
+      if ("places" in rows) takePlaces(rows.places), void sendPlaces();
       show(rows.items, ids);
+      watchFiling(rows.items, ids ?? filing.keys());
       // A targeted read knows nothing about the other files that failed.
       if (!ids) {
         unavailable = rows.unavailable[0] ?? null;
@@ -134,6 +176,7 @@ export function sourceLists(io: Lists) {
   };
 
   const listChange = (notify: Notify, c: Change) => {
+    follow();
     const pending = c.sources?.flatMap((id) => unconfirmed.get(id) ?? []) ?? [];
     // A preview may predate a rename or filing on the other device. Verify only the
     // affected rows, in write order, without waiting for the rest of the library.
@@ -160,7 +203,15 @@ export function sourceLists(io: Lists) {
       for (const row of pending) if (unconfirmed.get(row.id) === row) unconfirmed.delete(row.id);
       return result;
     };
-    return change(notify, { out: guard.writing, settled: () => void refresh(c.sources), ...c, write }).then((ok) => {
+    // Counted from when it is asked, so a read begun while it waits its turn never lands; the store reads its rows
+    // again once it settles (store.ts). An Undo or Redo that fails after a write of this change saved reads them
+    // too: what `show` put back is checked against the library. A first write that fails changed nothing.
+    let saved = false;
+    const out = (p: Promise<unknown>) => {
+      store.writing(sourceKeys(c.sources), p, () => saved);
+      void p.then(() => (saved = true), () => {});
+    };
+    return change(notify, { out, ...c, write }).then((ok) => {
       if (!ok && (missed || !verified)) void refresh();
       return ok;
     });

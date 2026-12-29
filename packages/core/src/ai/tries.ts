@@ -1,4 +1,4 @@
-import { hasMark, markStatus, markText } from "../marks.ts";
+import { hasMark, markStatus, markText, triedText, withMarkText } from "../marks.ts";
 import { z } from "zod";
 import { findAnnotation, reviseAnnotation, type TryLine } from "../annotations.ts";
 import type { Library } from "../library.ts";
@@ -17,6 +17,8 @@ export async function tryLine(lib: Library, ref: string): Promise<{ id: string; 
   // The use he wrote last: a round still open on the try itself (it is his), else the last round he closed.
   const open = markStatus(a, "apply") === "done" && !!a.reflection;
   const last = a.uses?.at(-1);
+  // His now: the plan its last use was made under, where he has changed the plan since.
+  const under = open ? a.used_under : last;
   const went = open ? a.reflection : last?.reflection;
   if (!went) throw new Error("nothing to say yet: write how it went first");
   const skills = loadSkills(lib).skills.filter((s) => item.meta.skills.includes(s.id));
@@ -27,11 +29,12 @@ export async function tryLine(lib: Library, ref: string): Promise<{ id: string; 
     input: {
       skill: skills[0] ? { name: skills[0].name, goal: skills[0].goal ?? null } : null,
       passage: a.point ? null : a.exact,
-      plan: (open ? markText(a, "apply") || undefined : last?.plan) ?? null,
-      when: (open ? a.when : last?.when) ?? null,
+      plan: triedText(under || !open ? { ...withMarkText(a, "apply", under?.plan ?? ""), when: under?.when } : a) || null,
+      when: (under || !open ? under?.when : a.when) ?? null,
       obstacle: a.obstacle ?? null,
       rounds: (open ? (a.uses ?? []) : (a.uses ?? []).slice(0, -1)).map((u) => ({ plan: u.plan ?? null, when: u.when ?? null, went: u.reflection ?? null })),
       went,
+      next: (!open && markText(a, "apply") !== (last?.plan ?? "") && markText(a, "apply")) || null,
     },
   });
   const line: TryLine = { text: data.line.trim(), ai };

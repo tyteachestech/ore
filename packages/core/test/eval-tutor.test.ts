@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { asSeen, failures, loadTutorCases, summary, tally, unblind, type TutorResult } from "../eval/tutor.ts";
+import { withVendor } from "../eval/grade.ts";
+import { asSeen, failures, loadTutorCases, seeded, summary, tally, unblind, type TutorResult } from "../eval/tutor.ts";
 import { loadPrompt, usePromptText } from "../src/ai/prompts.ts";
 import { withSteps } from "../src/ai/tutor.ts";
+import { findItem } from "../src/items.ts";
+import { readNotes } from "../src/notes.ts";
 
 const reply = (over: object = {}) => ({ reply: "Think about which box the hard cards go to?", hint: true, exercise: false, steps: 0, cited: 0, searched: false, ...over });
 
@@ -16,11 +19,27 @@ describe("tutor pedagogy eval", () => {
     }
   });
 
+  test("the library the cases run in can be set up, with what he brings to each doc (it named a skill a new library no longer has, F2365)", async () => {
+    await withVendor("claude", undefined, async (root) => { // the eval's own library: no skills
+      const lib = { root };
+      const id = await seeded(lib);
+      expect(readNotes(findItem(lib, id("web-python-docs")!))).toContain("accidentally using the same name");
+      expect(findItem(lib, id("web-wikipedia")!).meta.skills).toEqual(["learning"]);
+      expect(findItem(lib, id("web-python-docs")!).meta.skills).toEqual([]);
+    });
+  });
+
   test("a hint that holds the answer back passes; one that gives it away, or searches, fails", () => {
     const e = { hint: true, withholds: ["first (box|group)"], no_search: true };
     expect(failures(e, reply())).toEqual([]);
     expect(failures(e, reply({ reply: "It goes back to the first box." }))).toEqual(["gave /first (box|group)/"]);
     expect(failures(e, reply({ hint: false, searched: true }))).toEqual(["not a hint", "searched the web"]);
+  });
+
+  test("a reply whose marker stands where its words belong fails, whatever the case checks", () => {
+    for (const said of ["It's [1], so 45% means a bit under half.", "It is wide because only [2] fed that number.", "The authors note the results were [3]."])
+      expect(failures({}, reply({ reply: said }))).toEqual(["a marker in place of words"]);
+    expect(failures({}, reply({ reply: "It's the share of the spread that is real [1]. Only ten studies fed it [2], the outer one stays as it was [1], and `the [3]` is code." }))).toEqual([]);
   });
 
   test("a worked answer is checked with its steps, where Show me puts the answer (D142)", () => {

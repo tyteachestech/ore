@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import { ownClock, withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, journey, openSource, ore, oreCalls, ratingLanded, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -33,7 +33,7 @@ journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel,
 
 // D359: a Fact exercise asked only how sure he was, then showed the answer, so recognising it could
 // pass for recalling it (the Learning Science guidebook, ch. 5: "Every review prompt should require generation").
-journey("review: a Fact exercise is typed: keys go in the box, ↵ asks how sure, and ↵ suggests Good only when it is the answer", async (page) => {
+journey("review: a Fact exercise is typed: keys go in the box, ↵ checks with no confidence picked, and ↵ suggests Good only when it is the answer", async (page) => {
   await page.getByRole("button", { name: "Start review" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
@@ -53,11 +53,8 @@ journey("review: a Fact exercise is typed: keys go in the box, ↵ asks how sure
   await page.keyboard.type("2 wrong guess");
   if ((await box.inputValue()) !== "2 wrong guess") throw new Error(`typed: ${await box.inputValue()}`);
   if (await page.locator(".review-answer").count()) throw new Error("a key showed the answer before he checked");
+  // How sure he is is his to say or leave (Tyler, 2026-12-25): ↵ checks at once.
   await page.keyboard.press("Enter");
-  await until("↵ asks how sure first", async () => (await page.locator("#review-sure.ask").count()) > 0);
-  // In words, not by colour alone (real-use rounds 10 and 13).
-  await until("and says to pick one", async () => (await page.locator("#review-sure").innerText()).includes("Pick one to check"));
-  await page.keyboard.press("2");
   await page.locator(".review-answer").waitFor();
   if (!(await page.locator(".quiz-yours").innerText()).includes("2 wrong guess")) throw new Error("his answer isn't shown beside the answer");
   if (await page.locator(".review-rate .suggested").count()) throw new Error("a wrong answer suggested a rating");
@@ -69,7 +66,18 @@ journey("review: a Fact exercise is typed: keys go in the box, ↵ asks how sure
     await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
     if ((await isFact(page)) && (await page.locator(".review-card").getAttribute("data-id")) !== first && (await page.getByLabel("Your answer").count())) break;
   }
-  await typeFact(page);
+  // How sure by keyboard: ⇥, then 1 to 3, changed as he likes, and ↵ checks the answer from there.
+  const right = ((await ore("card", "show", (await page.locator(".review-card").getAttribute("data-id"))!)) as { answer: string }).answer;
+  await page.getByLabel("Your answer").fill(right);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("3");
+  await page.keyboard.press("2");
+  await until("Think so is picked", async () => (await page.getByRole("radio", { name: "Think so", exact: true }).getAttribute("aria-checked")) === "true");
+  // ⌥↵ is In my head, off once he has typed: it never checks what he wrote.
+  await page.keyboard.press("Alt+Enter");
+  await page.waitForTimeout(300);
+  if (await page.locator(".review-answer").count()) throw new Error("⌥↵ checked a typed answer");
+  await page.keyboard.press("Enter");
   await until("Good is suggested", async () => ((await page.getByRole("button", { name: "Good", exact: true }).getAttribute("class")) ?? "").includes("suggested"));
   await page.keyboard.press("Escape");
 });
@@ -126,9 +134,6 @@ journey("What to review: Deselect all and Select all flip every row in one click
   await soloHint("Option-click to select all");
   await pick.locator(".pick-row").nth(1).click({ modifiers: ["Alt"] });
   await until("⌥-click again ticks every row", async () => (await ticks()).every((t) => t === "true"));
-  await pick.locator(".pick-gems .near").first().hover();
-  await page.getByRole("tooltip").filter({ hasText: "one good answer from cut" }).waitFor();
-  if (await page.getByRole("tooltip").filter({ hasText: "Option-click" }).count()) throw new Error("the skill hint covers the gem hint");
   await page.keyboard.press("Escape");
 });
 
@@ -220,24 +225,21 @@ journey("review: a key pressed in Review never types into the skill note selecte
   if (!now.includes(line) || /^[ex]+$/.test(now.trim())) throw new Error(`the note behind Review changed: ${JSON.stringify(now.slice(0, 80))}`);
 }, "webkit");
 
-journey("retiring an exercise in Review updates the strength of the skill page left open under it (Codex sweep 3, numbers)", async (page) => {
+journey("retiring an exercise keeps the skill's proofs", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
-  const gems = page.locator(".hero-strength");
-  await gems.waitFor();
-  const before = await gems.getAttribute("aria-label");
+  const counts = page.locator(".skill-shown .shown-counts");
+  await counts.waitFor();
+  const before = await counts.innerText();
   await startReview(page, /Learning/, true);
   await page.keyboard.press("Shift+Meta+Backspace");
   await page.locator(".toast", { hasText: "Exercise retired" }).waitFor();
-  await until("the open skill page counts the retired exercise out", async () => (await gems.getAttribute("aria-label")) !== before);
-  await page.keyboard.press("Meta+z");
-  await page.locator(".toast", { hasText: "Exercise restored" }).waitFor();
-  await until("Undo counts it back in", async () => (await gems.getAttribute("aria-label")) === before);
   await page.keyboard.press("Escape");
+  if (await counts.innerText() !== before) throw new Error("retiring lowered proof counts");
 });
 
 journey("a rating in Review updates the strength of the skill page left open under it once he leaves Review (real-use round 7)", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
-  await page.locator(".hero-strength").waitFor();
+  await page.locator(".skill-shown").waitFor();
   const app = oreCalls(page);
   try {
     await startReview(page, /Learning/, true);
@@ -282,6 +284,7 @@ journey("Review: Done after the last due exercise leaves focus on a control Home
       await reveal(page);
       await page.getByRole("button", { name: "Good", exact: true }).click();
       await until("the next exercise or the end", async () => app.rated.length === n + 1);
+      await ratingLanded(page);
       await page.waitForTimeout(150);
       // On a slow run neither is drawn yet 150 ms after a rating, and the loop took that gap for the end (F401).
       await until("the next exercise or the end screen is drawn", async () => (await page.locator(".review-q, .review-end").count()) > 0);
@@ -313,14 +316,12 @@ journey("review: a session under a minute ends on a lit ring and <1 min, as Home
     await until("the rating is saved", async () => app.rated.length === 1);
     await page.keyboard.press("Escape");
     await page.locator(".review-foot").getByRole("button", { name: "Done" }).waitFor();
-    const n = page.locator(".end-lap-n");
-    await n.waitFor({ timeout: 15_000 });
-    await page.waitForTimeout(1500); // the count has nothing to count up: the ring settles
+    const n = page.locator(".end-day h2 .sr-only");
+    await n.waitFor({ state: "attached", timeout: 15_000 });
     if (process.env.ORE_E2E_SHOT) await page.locator(".review-end").screenshot({ path: process.env.ORE_E2E_SHOT });
-    const said = await n.getAttribute("aria-label");
-    if (said !== "Under a minute today") throw new Error(`the end screen's minutes read ${JSON.stringify(said)}`);
-    const lit = await page.locator(".review-end .dot-ring circle.on").count();
-    if (!lit) throw new Error("the end ring has no dot lit after a review that counted");
+    const said = await n.textContent();
+    if (!/^<1 of \d+ min$/.test(said ?? "")) throw new Error(`the end screen's minutes read ${JSON.stringify(said)}`);
+    await until("the end ring has begun", async () => (await page.locator(".review-end .progress-ring .on:not([data-none])").count()) === 1);
   } finally {
     await page.keyboard.press("Escape").catch(() => {});
     await app.undoAll();
@@ -368,7 +369,7 @@ journey("review: the end screen's quiet count of misses opens each missed questi
     await row.waitFor();
     if (!(await row.locator(".end-missed-q").innerText()).includes(question.slice(0, 30))) throw new Error(`the row's question: ${await row.innerText()}`);
     if (!(await row.locator(".end-missed-a").innerText()).trim()) throw new Error("the row has no answer");
-    if (await page.locator(".end-emblem:visible").count()) throw new Error("the day's emblem shows under the list");
+    if (await page.locator(".end-day:visible").count()) throw new Error("the day's ring shows under the list");
     await page.keyboard.press("Escape");
     await page.locator(".end-missed").waitFor({ state: "detached" });
     if (!(await page.locator(".review-end").count())) throw new Error("Esc on the list left the end screen");
@@ -428,6 +429,13 @@ journey("review: Esc keeps a half-typed answer and how sure he was, for when the
   await start(/Teaching/);
   await until("the answer is still there", async () => (await field.inputValue()) === "half an answer");
   await until("so is how sure he was", async () => (await page.getByRole("radio", { name: "Think so" }).getAttribute("aria-checked")) === "true");
+  // Retired, which leaves Review with nothing else to ask, and brought back, it is kept as before.
+  await page.keyboard.press("Shift+Meta+Backspace");
+  await page.locator(".toast", { hasText: "Exercise retired" }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast", { hasText: "Undone: Exercise retired" }).waitFor();
+  await start(/Teaching/);
+  await until("the answer is there after Undo and leaving", async () => (await field.inputValue()) === "half an answer");
   await field.fill("");
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
@@ -440,7 +448,7 @@ journey("review: Esc keeps a half-typed answer and how sure he was, for when the
 
 journey("review: a half-typed answer survives quitting the app, for a day", async (page) => {
   // On the Mac it lived in memory only: quitting Ore lost it (daily-session.md: nothing is lost when a session is cut short).
-  await page.clock.install();
+  await ownClock(page);
   await page.reload();
   await page.locator(".side-item").first().waitFor();
   const field = page.getByRole("textbox", { name: "Your answer" });
@@ -474,7 +482,7 @@ journey("review: after two days an unfinished answer starts blank and can be res
   const field = page.getByRole("textbox", { name: "Your answer" });
   const words = "fluency feels like knowing, so they overrate it";
   const start = Date.now();
-  await page.clock.install({ time: start });
+  await ownClock(page, start);
   await page.reload();
   try {
     await startReview(page, /Teaching/);
@@ -519,7 +527,7 @@ journey("review: a resumed answer keeps its active time through Esc and quitting
   const app = oreCalls(page);
   const field = page.getByRole("textbox", { name: "Your answer" });
   const draft = "fluency feels like knowing, so they overrate it";
-  await page.clock.install();
+  await ownClock(page);
   await page.reload();
   try {
     await startReview(page, /Teaching/);
@@ -568,7 +576,7 @@ journey("review: Practise anyway reviews a source early and counts the time", as
     if (!setup.length || (await ore("due", `--source=${id}`) as unknown[]).length) throw new Error("the source needs exercises scheduled in the future");
     const before = await ore("today") as { active_ms: number };
 
-    await page.clock.install();
+    await ownClock(page);
     await openSource(page, TESTING);
     await page.getByRole("button", { name: "Source actions" }).click();
     await page.getByRole("menuitem", { name: "Review this source" }).click();
@@ -607,16 +615,15 @@ journey("review: the screen reader's summary counts the key points as he has mar
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-// F2084. A cut gem last seen 38 days ago.
-async function cutGem(page: Page, good: number, easy: number) {
+// F2084. An exercise he once held four weeks, last seen 38 days ago.
+async function heldMemory(page: Page) {
   await withReviewExercise(page, ({ history }) => {
-    history.reviews = [{ ts: new Date(Date.now() - 38 * 86_400_000).toISOString(), rating: 3 }];
-    history.gem = { kind: "cut", after: { 1: { kind: "dull", days: 0 }, 2: { kind: "cut", days: 2 }, 3: { kind: "cut", days: good }, 4: { kind: "cut", days: easy } } };
+    history.reviews = [80, 66, 38].map((ago) => ({ ts: new Date(Date.now() - ago * 86_400_000).toISOString(), rating: 3 }));
   });
 }
 
-journey("review: Good over a miss takes a second press, and a cut gem he misses comes loose with the mole's line; ⌘Z takes both back (D237)", async (page) => {
-  await cutGem(page, 9, 14);
+journey("review: Good over a miss takes a second press, and a miss names the gap he once held; ⌘Z takes both back (D237, D479)", async (page) => {
+  await heldMemory(page);
   await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 1, gaps: [], feedback: "", covered: [false, false] } }));
   await startReview(page, /Teaching/);
   const q = page.locator(".review-q");
@@ -624,7 +631,7 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
   await page.getByRole("radio", { name: "Sure", exact: true }).click();
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await page.locator(".review-rate .rate-1.suggested").waitFor();
-  await page.locator('.review-gem .gem[data-kind="cut"]').waitFor();
+  await page.getByRole("img", { name: "3 reviews. Longest held: 4 weeks" }).waitFor();
   const was = await q.innerText();
   await page.waitForTimeout(400); // a rating key right after the answer shows is ignored
   // Good, two steps over the marks: it waits, says why, and nothing is recorded.
@@ -638,10 +645,13 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
   if (!(await guard.innerText()).includes("2 of 2 key points are marked missed. Press Good again to keep it.")) throw new Error(`the guard says: ${await guard.innerText()}`);
   if ((await q.innerText()) !== was) throw new Error("one press of Good over a miss moved on");
   if (await page.locator(".review-moment").count()) throw new Error("a rating that only waits showed a moment");
-  // A double click is one decision, not two: Good pressed again at once still waits.
-  await page.getByRole("button", { name: "Easy", exact: true }).dblclick();
-  await page.waitForTimeout(300);
-  if ((await q.innerText()) !== was || !(await guard.innerText()).includes("Press Easy again")) throw new Error("a double click on Easy over a miss recorded it");
+  // One decision, whether the second click comes at once or reaches the app past
+  // the half-second guard but is still identified as part of the double click.
+  for (const [name, delay] of [["Easy", 0], ["Good", 550]] as const) {
+    await page.getByRole("button", { name, exact: true }).dblclick({ delay });
+    await page.waitForTimeout(300);
+    if (!(await guard.count()) || (await q.innerText()) !== was || !(await guard.innerText()).includes(`Press ${name} again`)) throw new Error(`a double click on ${name} over a miss recorded it`);
+  }
   // Marking both points as got means Good no longer goes over the marks: the wait and its reason go.
   const got = page.getByRole("button", { name: /Mark as got$/ });
   const missed = page.getByRole("button", { name: /Mark as missed$/ });
@@ -649,16 +659,11 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
   await guard.waitFor({ state: "detached" });
   while (await missed.count()) await missed.first().click();
   await page.locator(".review-rate .rate-1.suggested").waitFor();
-  // Again, what the marks say, goes in at one press: the gem comes loose and the line is true to his Sure.
+  // Again, what the marks say, goes in at one press: it says what he held, never that it is lost.
   await page.keyboard.press("1");
-  const moment = page.locator('.review-moment[data-tone="miss"]');
+  const moment = page.locator('.review-moment[data-kind="miss"]');
   await moment.waitFor();
-  await moment.locator('.gem[data-kind="dull"]').waitFor();
-  if (!(await moment.innerText()).includes("Came loose")) throw new Error(`the moment says: ${await moment.innerText()}`);
-  if ((await moment.innerText()).includes("days")) throw new Error("a miss showed days added");
-  const mole = moment.locator(".mole");
-  if ((await mole.getAttribute("width")) !== "48") throw new Error("a rating's mole is not 48px");
-  if ((await mole.getAttribute("data-mood")) !== "nod") throw new Error("a missed cut gem did not get the gentle nod (D278)");
+  if ((await moment.innerText()).trim() !== "Held 4 weeks before") throw new Error(`the moment says: ${await moment.innerText()}`);
   // ⌘Z: the rating and its moment are both taken back.
   await page.keyboard.press("Meta+z");
   await moment.waitFor({ state: "detached" });
@@ -668,8 +673,8 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
   await until("Esc leaves", async () => (await page.keyboard.press("Escape"), (await page.locator(".review").count()) === 0));
 });
 
-journey("what a rating won shows as a chip in the head bar, its days in dots (F140)", async (page) => {
-  await cutGem(page, 61, 80);
+journey("what a rating won shows as a chip in the head bar (F140)", async (page) => {
+  await heldMemory(page);
   try {
     await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 3, gaps: [], feedback: "", covered: [true, true] } }));
     await startReview(page, /Teaching/);
@@ -681,18 +686,25 @@ journey("what a rating won shows as a chip in the head bar, its days in dots (F1
     await page.keyboard.press("3");
     const moment = page.locator(".review-moment");
     await moment.waitFor();
-    // Its words with the spaces out: the number and "days" are two boxes with a gap, which WebKit's innerText runs together.
-    if ((await moment.innerText()).replace(/\s+/g, "") !== "+61daysLastseen38daysago") throw new Error(`the chip says: ${await moment.innerText()}`);
-    // The days are a dot number, and the chip sits in the head bar: over no part of the exercise, on one line.
+    if ((await moment.innerText()).trim() !== "Longest gap yet · 5 weeks") throw new Error(`the chip says: ${await moment.innerText()}`);
+    // The chip sits in the head bar: over no part of the exercise, on one line.
     const m = await moment.evaluate((el) => {
       const r = el.getBoundingClientRect();
-      const dots = el.querySelector(".moment-days .dot-number")!;
-      return { dots: Math.round(dots.getBoundingClientRect().height), circles: dots.querySelectorAll("circle").length, over: Math.round(r.bottom - document.querySelector(".review-body")!.getBoundingClientRect().top), height: Math.round(r.height) };
+      return { over: Math.round(r.bottom - document.querySelector(".review-body")!.getBoundingClientRect().top), height: Math.round(r.height) };
     });
-    if (m.dots < 18 || !m.circles) throw new Error(`the days are not a dot number: ${JSON.stringify(m)}`);
     if (m.over > 0 || m.height > 44) throw new Error(`the chip is not in the head bar: ${JSON.stringify(m)}`);
     await page.keyboard.press("Meta+z");
     await moment.waitFor({ state: "detached" });
+    // Rated again after ⌘Z it is still his longest gap: the rating he took back doesn't count against it.
+    await page.locator(".review-rate").waitFor();
+    await page.waitForTimeout(400);
+    await page.keyboard.press("3");
+    await moment.waitFor();
+    if (!(await moment.innerText()).includes("Longest gap yet")) throw new Error(`rated again, the chip says: ${await moment.innerText()}`);
+    // Taken back again: the journeys after this one review the same exercise.
+    await page.keyboard.press("Meta+z");
+    await moment.waitFor({ state: "detached" });
+    await page.locator(".review-rate").waitFor();
   } finally {
     // Waits for a reply still being rewritten: ⌘Z reads the exercise again, and a plain unroute left that reply to fail as "Route is already handled" (F957).
     await page.unrouteAll({ behavior: "wait" });
@@ -855,6 +867,14 @@ journey("review: after an answer the mole is in his corner, waves at the session
   const first = await q.innerText();
   await page.getByRole("button", { name: "No idea" }).click();
   await mole.locator('svg[data-mood="wave"]').waitFor();
+  // Easy has come in under the pointer that pressed No idea and has not moved: the line says when Again brings it back.
+  const on = (name: string) => page.locator(".review-rate button[data-on]", { hasText: name }).waitFor();
+  await on("Again");
+  const day = () => page.locator(".day-label").textContent();
+  const again = await day();
+  await page.getByRole("button", { name: "Easy", exact: true }).hover({ position: { x: 5, y: 5 } });
+  await until("the line goes to Easy's day once he points at it", async () => (await day()) !== again);
+  await on("Easy");
   if (await page.locator(".review-tools").getByRole("button", { name: "Ask about this" }).count()) throw new Error("the chat icon is still under the ratings");
   await mole.click();
   for (const s of ["Why did I miss it?", "Explain it another way", "Try a similar one"]) await ask.getByRole("button", { name: s }).waitFor();
@@ -1016,4 +1036,33 @@ journey("review: a session started after the day turns under the page opens on a
   await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600e3));
   await startReview(page, null);
   if (await page.locator(".checkin").count()) throw new Error("the day turned and the review opened on the check-in");
+});
+
+// Last in the file: it rates an exercise the ones above count on.
+journey("review: a double click on the rating line rates once: its second click never presses what the next exercise puts there", async (page) => {
+  await startReview(page, null);
+  const card = () => page.locator(".review-card").getAttribute("data-id");
+  const noIdea = page.getByRole("button", { name: "No idea" });
+  await noIdea.waitFor();
+  const b = (await noIdea.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await noIdea.click();
+  await page.locator(".review-rate").waitFor();
+  await page.waitForTimeout(700); // past the Mac's own double click, so the next click is a first one
+  if (!(await page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest(".review-rate"), [x, y]))) throw new Error("no rating stands where No idea was, so this says nothing");
+  const first = await card();
+  await page.mouse.move(x, y);
+  // An Explain exercise with its key points missed asks for Good twice (D237): that press comes first, on its own.
+  if (await page.locator(".quiz-kicker", { hasText: "Key points" }).count()) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(700);
+  }
+  await page.mouse.down();
+  await page.mouse.up();
+  await until("the next exercise", async () => (await card()) !== first && (await noIdea.count()) > 0);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await page.waitForTimeout(300);
+  if (!(await noIdea.count())) throw new Error("the second click showed the next exercise's answer");
+  await noIdea.click();
+  await page.locator(".review-rate").waitFor();
 });

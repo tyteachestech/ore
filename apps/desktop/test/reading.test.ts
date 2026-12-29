@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 
 const w = new Window();
-for (const k of ["document", "HTMLElement", "Element", "Range", "Node", "localStorage"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
-const { DEFAULT_SIZE, placeOf, placeAt, toPlace, readingNow, setSpacing, SIZES, stepSize } = await import("../src/reading");
+for (const k of ["document", "HTMLElement", "Element", "Range", "Node", "NodeFilter", "localStorage"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
+const { DEFAULT_SIZE, placeOf, placeAt, placeIn, toPlace, readingNow, setSpacing, SIZES, stepSize } = await import("../src/reading");
 
 describe("reading page", () => {
   test("text size steps and holds at the ends", () => {
@@ -74,6 +74,124 @@ describe("reading page", () => {
     expect(toPlace(scroll, doc, "9:0.5")).toBe(false);
     expect(toPlace(scroll, doc, "")).toBe(false);
   });
+
+  // Reimported while he read Chapter VI, a book whose formulas had been pictures got shorter slices, and the place, a
+  // count of blocks in the third slab, was three chapters further on.
+  test("a saved place is found by its words once the text was read again with other slabs and formulas", () => {
+    const scroll = document.createElement("div");
+    scroll.getBoundingClientRect = () => ({ top: 0, bottom: 100, height: 100 }) as DOMRect;
+    let top = 0;
+    Object.defineProperty(scroll, "scrollTop", { get: () => top, set: (v: number) => (top = v) });
+    /** Each inner list a slab, each text a 100 px block: "$" a formula. */
+    const draw = (slabs: string[][]) => {
+      const doc = document.createElement("article");
+      let y = 0;
+      for (const [n, texts] of slabs.entries()) {
+        const slab = document.createElement("div");
+        slab.className = "slab";
+        slab.dataset.slab = String(n);
+        for (const text of texts) {
+          const p = document.createElement("p");
+          const at = 100 * y++;
+          p.innerHTML = text.replace("$", '<span class="katex">x</span>');
+          p.getBoundingClientRect = () => ({ top: at - top, bottom: at + 100 - top, height: 100 }) as DOMRect;
+          slab.append(p);
+        }
+        doc.append(slab);
+      }
+      scroll.replaceChildren(doc);
+      return doc;
+    };
+    const lines = ["One is a power.", "Two is a sum.", "The rule for <img> quotients is $ tedious.", "Four is a product.", "Five is a chain.", "Six is a curve."];
+    const was = draw([lines.slice(0, 1), lines.slice(1, 2), lines.slice(2, 4), lines.slice(4)]);
+    top = 225;
+    const place = placeAt(scroll, was)!;
+    expect(place).toStartWith("s2.0:0.25 Theruleforquotientsistedious.");
+    const now = draw([["A new line stands first.", ...lines.slice(0, 4)], lines.slice(4), ["Seven is a sphere."]]);
+    const slices = ["A new line stands first.\n\nOne is a power.\n\nTwo is a sum.\n\nThe rule for ![a](b.svg) quotients is $$x$$ tedious.\n\nFour is a product.", "Five is a chain.\n\nSix is a curve.", "Seven is a sphere."];
+    const there = placeIn(place, slices)!;
+    expect(there).toStartWith("s0.0:0.25 ");
+    top = 0;
+    expect(toPlace(scroll, now, there)).toBe(true);
+    expect(top).toBe(325);
+    // A line that stands in each slab: the copy in the slab he was reading, not the first.
+    const drill = "Differentiate the following:";
+    const copies = draw([["One is a power.", drill], ["Two is a sum.", drill], ["Three is a product.", drill]]);
+    top = 520;
+    const third = placeAt(scroll, copies)!;
+    const again = draw([["A new line.", "One is a power.", drill], ["A new line.", "Two is a sum.", drill], ["A new line.", "Three is a product.", drill]]);
+    top = 0;
+    expect(toPlace(scroll, again, third)).toBe(true);
+    expect(top).toBe(820);
+    // The passage's own end was mended (a footnote's mark, a joined word): its first letters still find it.
+    top = 125;
+    const mended = placeAt(scroll, draw([["One is a power.", "Two is a sum of all that stands before it, less what was taken away."]]))!;
+    const after = draw([["A new line.", "Another one.", "One is a power.", "Two is a sum of all that stands before it, less whatever was taken away."]]);
+    top = 0;
+    expect(toPlace(scroll, after, mended)).toBe(true);
+    expect(top).toBe(325);
+    // The same text again goes by its count; one whose words are gone is left to the caller.
+    expect(placeIn(place, ["One is a power.", "Two is a sum.", lines.slice(2, 4).join("\n\n").replace("$", "$$x$$")])).toBe(place);
+    expect(toPlace(scroll, draw([["All of it was written anew."]]), place)).toBe(false);
+  });
+
+  test("a place on a picture or a formula stays on it when text comes in above, never on the words after it", () => {
+    const scroll = document.createElement("div");
+    scroll.getBoundingClientRect = () => ({ top: 0, bottom: 100, height: 100 }) as DOMRect;
+    let top = 0;
+    Object.defineProperty(scroll, "scrollTop", { get: () => top, set: (v: number) => (top = v) });
+    /** Each text a 100 px paragraph; "<>" a picture, "$" a formula. */
+    const draw = (lines: string[]) => {
+      const doc = document.createElement("article");
+      lines.forEach((line, i) => {
+        const p = document.createElement("p");
+        p.innerHTML = line.replace("<>", "<img>").replace("$", '<span class="katex">x</span>');
+        if (line.startsWith("Quoted")) p.innerHTML = `<blockquote><p>${line}</p></blockquote>`;
+        for (const el of [p, ...p.querySelectorAll("img, blockquote, p")]) el.getBoundingClientRect = () => ({ top: i * 100 - top, bottom: i * 100 + 100 - top, height: 100 }) as DOMRect;
+        doc.append(p);
+      });
+      return doc;
+    };
+    const was = ["Before the picture.", "<>", "<>", "After the picture.", "$", "After the formula."];
+    const now = draw(["A new line.", "Another one.", ...was]);
+    for (const from of [25, 125, 225, 325, 425, 525]) {
+      top = from;
+      const place = placeAt(scroll, draw(was))!;
+      expect(toPlace(scroll, now, place)).toBe(true);
+      expect(top).toBe(from + 200);
+    }
+    // A paragraph less above: the block of that count is the picture, which the words also follow.
+    top = 325;
+    const words = placeAt(scroll, draw(was))!;
+    expect(toPlace(scroll, draw(was.slice(1)), words)).toBe(true);
+    expect(top).toBe(225);
+    const goes = (from: number, texts: string[]) => {
+      top = from;
+      const place = placeAt(scroll, draw(was))!;
+      top = 0;
+      expect(toPlace(scroll, draw(texts), place)).toBe(true);
+      return top;
+    };
+    // A formula written in after the pictures, with and without a line more above; and one between them.
+    const more = (k: number, line: string) => [...was.slice(0, k), line, ...was.slice(k)];
+    expect([goes(125, more(3, "$")), goes(225, more(3, "$")), goes(125, ["A new line.", ...more(3, "$")]), goes(225, ["A new line.", ...more(3, "$")])]).toEqual([125, 225, 225, 325]);
+    expect([goes(125, ["A new line.", ...more(2, "$")]), goes(225, ["A new line.", ...more(2, "$")])]).toEqual([225, 425]);
+    // One picture fewer: the one left. None: the words after them, never a picture further up.
+    expect(goes(125, ["A new line.", "<>", ...was.slice(0, 1), ...was.slice(2)])).toBe(325);
+    expect(goes(125, ["A new line.", "<>", "Before a <> picture.", ...was.slice(3)])).toBe(300);
+    // Empty blocks (a table's spacer row) are no part of how far down one he was.
+    const rows = ["A 10", "", "", "B 20", "After."];
+    for (const at of [125, 150, 225]) {
+      top = at;
+      const place = placeAt(scroll, draw(rows))!;
+      top = 0;
+      expect(toPlace(scroll, draw(rows), place)).toBe(true);
+      expect(top).toBe(at);
+    }
+    was[3] = "Quoted after the picture.";
+    expect([goes(125, ["A new line.", ...was]), goes(225, ["A new line.", ...was])]).toEqual([225, 325]);
+  });
+
   // Folded text (a chapter's notes, a book's back matter) is on the page with no place: every block of it measures
   // as zero. Halfway down a book that read as "above the view", and the place under the search was never found.
   test("a place past folded notes is kept: the blocks under a shut row count as at the row", () => {

@@ -9,9 +9,10 @@ import { attachToChat } from "../src/chats.ts";
 import { sceneOutline, setDiagram } from "../src/diagrams.ts";
 import { findCard, listCards, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { addHighlight } from "../src/annotations.ts";
+import { BACK_START, FRONT_END } from "../src/ingest/front-matter.ts";
 import { recordReview } from "../src/study.ts";
 import { createItem, findItem, renameItem, setItemArchived, updateItemMeta } from "../src/items.ts";
-import { addSkill, setItemSkills, setSkillLook } from "../src/skills.ts";
+import { loadSkills, addSkill, fileItemSkills, setSkillLook } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // A fake `claude` that replays canned outputs in order and keeps what it was sent.
@@ -186,6 +187,20 @@ describe("tutor: replies", () => {
     expect(readFileSync(join(binDir, "msgs.jsonl"), "utf8")).toContain("citations are missing");
   });
 
+  test("passages from across a long book never include its front or back matter, praise and also by (F2472)", async () => {
+    const lib = await tempLibrary();
+    const chapters = Array.from({ length: 60 }, (_, i) => `## Chapter ${i + 1}\n\n${`Chapter ${i + 1} sentence about topic${i + 1}. `.repeat(60)}`).join("\n\n");
+    const body = `# Praise for the book\n\n"A triumph," says a reviewer.\n\n${FRONT_END}\n\n${chapters}\n\n${BACK_START}\n\n## Also by the author\n\nThe workbook.\n`;
+    const a = await createItem(lib, { type: "epub", title: "A long book", body });
+    const ps = tutorPassages(lib, "summarize this", { item: a.meta.id });
+    expect(ps[0]!.heading).toBe("Chapter 1");
+    const saved = findItem(lib, a.meta.id).body;
+    for (const p of ps) {
+      expect(p.heading).toStartWith("Chapter ");
+      expect(saved.slice(p.start, p.end)).toBe(p.text);
+    }
+  });
+
   test("a source too long to send whole says so: its headings as an outline, and passages from across it when his words match none", async () => {
     const lib = await tempLibrary();
     const part = (i: number) => `## Chapter ${i + 1}\n\n${`Chapter ${i + 1} sentence about topic${i + 1}. `.repeat(60)}`;
@@ -249,7 +264,7 @@ describe("tutor: replies", () => {
     const { lib, a } = await library();
     fakeClaude([{ reply: "It drops back to box one [1].", citations: [{ passage: "P2", quote: "A card you miss goes back to the first box." }], general: false, hint: false, steps: [], exercise: null, card: null }]);
     const r = await tutor(lib, "what happens to a card I miss?", { item: a.meta.id });
-    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "tutor@22" });
+    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "tutor@26" });
     expect(r.general).toBe(false);
     const c = r.citations[0] as Citation;
     expect(c).toMatchObject({ n: 1, item: a.meta.id, heading: "The Leitner system" });
@@ -295,6 +310,19 @@ describe("tutor: replies", () => {
     expect(readFileSync(join(binDir, "count"), "utf8")).toBe("1");
   });
 
+  // The AI wrote its claims as Markdown links to their citations, so he read the brackets (month rehearsal, food M23).
+  test("a claim written as a link to its citation reads as plain words with the marker after them; an index keeps its brackets", async () => {
+    const { lib, a } = await library();
+    fakeClaude([{
+      reply: "It [goes to box one][1] every time. Take grid[row][1], or `[a][1]`.",
+      citations: [{ passage: "P2", quote: "goes back to the first box" }],
+      general: false, hint: false, steps: ["Miss it, and it [starts again][1].", "Look again."], exercise: null, card: null,
+    }]);
+    const r = await tutor(lib, "missed card", { item: a.meta.id });
+    expect(r.reply).toBe("It goes to box one [1] every time. Take grid[row][1], or `[a][1]`.");
+    expect(r.steps).toEqual(["Miss it, and it starts again [1].", "Look again."]);
+  });
+
   test("a made-up quote or passage loses its marker and the rest keep their order; the reply stays, marked as not from his sources", async () => {
     const { lib, a } = await library();
     fakeClaude([{
@@ -337,6 +365,14 @@ describe("tutor: replies", () => {
     const { readingOf } = await import("../src/ai/tutor.ts");
     const long = await createItem(lib, { type: "article", title: "Shell", body: `# Shell\n\n\`\`\`sh\n# install deps\nmake\n\`\`\`\n\n## Pipes\n\n${"word ".repeat(15_100)}` });
     expect(readingOf(lib, long.meta.id).outline).toEqual(["Shell", "Pipes"]);
+  });
+
+  test("a long book's outline goes to its last chapter; one longer still says how many headings it leaves out", async () => {
+    const lib = await tempLibrary();
+    const { readingOf } = await import("../src/ai/tutor.ts");
+    const book = async (n: number) => (await createItem(lib, { type: "epub", title: `Book ${n}`, body: Array.from({ length: n }, (_, i) => `## Part ${i + 1}\n\n${"word ".repeat(100)}`).join("\n\n") })).meta.id;
+    expect(readingOf(lib, await book(158)).outline!.at(-1)).toBe("Part 158");
+    expect(readingOf(lib, await book(230)).outline!.slice(-2)).toEqual(["Part 200", "(30 more headings, not listed)"]);
   });
 
   test("a marker with no citation still goes back once to fix", async () => {
@@ -468,7 +504,7 @@ describe("tutor: replies", () => {
 
   test("it is told why he is learning this, what he set out to find and what he already holds (D379)", async () => {
     const { lib, a, c } = await library();
-    await setItemSkills(lib, a.meta.id, ["learning"]);
+    await fileItemSkills(lib, a.meta.id, ["learning"]);
     await setSkillLook(lib, "learning", { goal: "Design a review schedule for a course I teach" });
     await updateItemMeta(lib, a.meta.id, (m) => ({ ...m, prequestions: [{ q: "Why do missed cards go back to the start?" }, { q: "How many boxes are there?", skipped: "left_out" as const }] }));
     const card = (item: string, question: string) => writeNewCard(lib, { kind: "card", item, skills: [], topics: [], content_type: "fact", question, answer: "x", rubric: [] });
@@ -495,6 +531,39 @@ describe("tutor: replies", () => {
     // A source with no skill, no questions and nothing held sends nothing.
     await tutor(lib, "What is this?", { item: c.meta.id });
     expect((sent()[2] as unknown as { learner?: { known?: string[] } }).learner).toEqual({ known: ["How long do you knead?"] });
+  });
+
+  test("asked from Home, it is told his skills and what he read and reviewed lately, not only what his words turn up", async () => {
+    const { lib, a, b, c } = await library();
+    const at = (n: number) => new Date(2026, 2, n, 12).toISOString();
+    await fileItemSkills(lib, a.meta.id, ["learning"]);
+    await updateItemMeta(lib, a.meta.id, (m) => ({ ...m, status: "done" as const, opened_at: at(1), finished_at: at(2) }));
+    await updateItemMeta(lib, c.meta.id, (m) => ({ ...m, status: "reading" as const, opened_at: at(5) }));
+    await updateItemMeta(lib, b.meta.id, (m) => ({ ...m, status: "inbox" as const, opened_at: undefined })); // added, never opened
+    const card = (question: string) => writeNewCard(lib, { kind: "card", item: a.meta.id, skills: ["learning"], topics: [], content_type: "fact", question, answer: "x", rubric: [] });
+    const [first, second] = [card("Where does a missed card go?"), card("What moves a card up a box?")];
+    card("Never asked yet?");
+    for (const [x, n] of [[first, 3], [second, 4], [first, 6]] as const) await recordReview(lib, x.meta.id, { rating: 3, confidence: 2, now: new Date(at(n)) });
+    fakeClaude([{ ...OK, reply: "Boxes." }, { ...OK, reply: "Here." }]);
+    await tutor(lib, "What have I been learning?");
+    expect((sent()[0] as unknown as { learner: unknown }).learner).toEqual({
+      lately: {
+        skills: loadSkills(lib).skills.map((s) => s.name),
+        read: [
+          { title: c.meta.title, day: "2026-03-05", finished: false },
+          { title: "Flashcard boxes", day: "2026-03-02", finished: true, skills: ["Learning"] },
+        ],
+        reviewed: ["Where does a missed card go?", "What moves a card up a box?"],
+      },
+    });
+    // From a skill's page too, beside what he holds of that skill (month 5, historian M13).
+    fakeClaude([{ ...OK, reply: "Mostly testing." }]);
+    await tutor(lib, "What have I been doing this week?", { skills: ["learning"] });
+    expect((sent().at(-1) as unknown as { learner: { lately?: { read: unknown[] } } }).learner.lately?.read).toHaveLength(2);
+    // From a source, what he brings to that source goes instead (D379).
+    fakeClaude([{ ...OK, reply: "Here." }]);
+    await tutor(lib, "What is this?", { item: c.meta.id });
+    expect("learner" in sent().at(-1)!).toBe(false);
   });
 
   test("it is told how far he has read: the furthest of where the app saw him, his last highlight and a finish partway; all of it once he has finished (D382)", async () => {
@@ -547,7 +616,7 @@ describe("tutor: replies", () => {
     await expect(tutor(lib, "and then?", { item: a.meta.id })).rejects.toThrow("invalid tutor output twice");
     const lines = readFileSync(join(lib.root, ".ore/logs/tutor.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatchObject({ runs: 2, searched: false, moved: 1, dropped: 0, model: "claude-fake-1", prompt: "tutor@22" });
+    expect(lines[0]).toMatchObject({ runs: 2, searched: false, moved: 1, dropped: 0, model: "claude-fake-1", prompt: "tutor@26" });
     expect(lines[0].ms).toBeGreaterThanOrEqual(0);
     expect(Date.parse(lines[0].ts)).not.toBeNaN();
     expect(lines[1].error).toContain("invalid tutor output twice");

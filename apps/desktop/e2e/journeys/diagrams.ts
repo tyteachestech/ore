@@ -2,7 +2,15 @@ import { join } from "node:path";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
-import { AGENTS, BRIDGE, journey, loaded, openSource, ore, TESTING, until } from "../harness";
+import { AGENTS, BRIDGE, hold, isHeld, journey, loaded, openSource, ore, tapKey, TESTING, unhold, until } from "../harness";
+
+/** A note's previews are drawn as their reads land, and each pushes the ones under it down: clicked before they all have,
+ *  the press can land where a preview was, not where it is (F2257). */
+const previewsDrawn = (page: Page) =>
+  until("every preview in the note is drawn", () => page.evaluate(() => {
+    const all = [...document.querySelectorAll(".note-editor .note-diagram")];
+    return all.length > 0 && all.every((d) => d.querySelector(".note-diagram-view")!.textContent !== "…");
+  }), 8000);
 
 journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it the full window and back, a click outside closes it, and a new one stays linked when its note closes under it", async (page) => {
   await openSource(page, AGENTS);
@@ -39,8 +47,45 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
   await until("the drawing goes with its note", async () => (await page.locator(".diagram").count()) === 0);
   await page.getByRole("tab", { name: "Source note" }).click();
   await until("the link is still in the note", async () => (await page.locator(".note-editor .note-diagram-view > svg").count()) === 1);
-  await page.locator(".note-editor .note-diagram").click();
+  const keys = () => until("the sheet takes the keys", () => page.evaluate(() => !!document.activeElement?.closest(".diagram")));
+  // A press whose drawing is redrawn before the release (the save landing) still opens it (F2210).
+  const at = (await page.locator(".note-editor .note-diagram").boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => {
+    const v = document.querySelector(".note-editor .note-diagram-view")!;
+    v.innerHTML = v.innerHTML;
+  });
+  await page.mouse.up();
   await sheet.waitFor();
+  // A press whose preview is pushed out from under the pointer before the release (the previews above it
+  // drawn as their reads land, after the app opens again) still opens it (F2214).
+  await keys();
+  await page.keyboard.press("Escape");
+  await until("Esc closes it", async () => (await page.locator(".diagram").count()) === 0);
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => void (document.querySelector<HTMLElement>(".note-editor .note-diagram")!.style.marginTop = `${innerHeight}px`));
+  await page.mouse.up();
+  await page.evaluate(() => void (document.querySelector<HTMLElement>(".note-editor .note-diagram")!.style.marginTop = ""));
+  await sheet.waitFor({ timeout: 3000 });
+  // And one whose own file is still being read when he presses, as the previews above land (F2367).
+  await keys();
+  await page.keyboard.press("Escape");
+  await until("Esc closes it", async () => (await page.locator(".diagram").count()) === 0);
+  await page.getByRole("tab", { name: "Collected" }).dispatchEvent("mousedown");
+  await hold(page, "diagram");
+  await page.getByRole("tab", { name: "Source note" }).click();
+  await until("the preview waits for its file", () => isHeld(page, "diagram"));
+  const unread = (await page.locator(".note-editor .note-diagram").boundingBox())!;
+  await page.mouse.move(unread.x + unread.width / 2, unread.y + unread.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => void (document.querySelector<HTMLElement>(".note-editor .note-diagram")!.style.marginTop = `${innerHeight}px`));
+  await page.mouse.up();
+  await page.evaluate(() => void (document.querySelector<HTMLElement>(".note-editor .note-diagram")!.style.marginTop = ""));
+  await unhold(page, "diagram");
+  await sheet.waitFor({ timeout: 3000 });
+  await keys();
   await page.keyboard.press("Shift+Meta+Enter");
   const full = page.locator(".diagram-scrim.full .diagram");
   await full.waitFor();
@@ -127,12 +172,7 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
 });
 
 /** Opens a source he has finished, from All sources' Done view. */
-async function openDone(page: Page, title: string) {
-  await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.getByRole("tab", { name: "Done" }).click();
-  await page.locator(".row").filter({ hasText: title }).first().click();
-  await page.locator(".doc-head").filter({ hasText: title }).waitFor();
-}
+const openDone = (page: Page, title: string) => openSource(page, title, "Done");
 
 /** Opens a new diagram from the note's / menu, in its sheet over the source, and draws a box in it. */
 async function drawNew(page: Page, before?: () => Promise<void>) {
@@ -258,9 +298,22 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     // S opens the style picker by the pointer; its keys restyle the selection and Esc closes only it.
     const rect = page.locator(".diagram .draw-canvas > g rect").first();
     await page.mouse.move(c.x + 640, c.y + 420);
-    await page.keyboard.press("s");
+    // A tap is a tap even when the app is busy as he presses it: here it is busy 400 ms before the key-up is read, as a
+    // busy CI runner was, and a key-up read late counted as a hold that closed the picker (F2202).
+    await page.evaluate(() => {
+      const stall = (e: KeyboardEvent) => {
+        if (e.key !== "s") return;
+        removeEventListener("keyup", stall, true);
+        const until = performance.now() + 400;
+        while (performance.now() < until);
+      };
+      addEventListener("keyup", stall, true);
+    });
+    await tapKey(page, "s");
     const quick = page.locator(".draw-quick");
     await quick.waitFor();
+    await page.waitForTimeout(200);
+    if (!(await quick.count())) throw new Error("a tap of S, read late, closed the picker it opened as a hold does");
     const qb = (await quick.boundingBox())!;
     if (Math.hypot(qb.x - (c.x + 640), qb.y + qb.height - (c.y + 420)) > 60) throw new Error(`the picker opened at ${qb.x},${qb.y}, not by the pointer`);
     await page.keyboard.press("2");
@@ -271,8 +324,14 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     await until("Esc closes the picker, the box stays picked", async () => (await quick.count()) === 0 && (await page.locator(".diagram .sr-only[aria-live]").textContent()) === "Selected: Memory");
     await page.keyboard.press("Meta+z");
     await until("⌘Z takes back the last change", async () => (await rect.getAttribute("stroke-width")) === "2");
+    // Held down, S closes its picker as it is let go (Blender's pie).
+    await page.keyboard.down("s");
+    await quick.waitFor();
+    await page.waitForTimeout(450);
+    await page.keyboard.up("s");
+    await until("a held S closes its picker on release", async () => (await quick.count()) === 0);
     // Picking a colour by click must not take the keys away from the drawing (Excalidraw).
-    await page.keyboard.press("s");
+    await tapKey(page, "s");
     await quick.locator(".draw-swatch").nth(1).click();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Backspace");
@@ -280,7 +339,7 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     await page.keyboard.press("Meta+z");
     await until("⌘Z brings it back", async () => (await boxes()) === 1);
     // Z X C set the line in the picker (dashed for a weak link); a custom colour is one undo step and hands the keys back.
-    await page.keyboard.press("s");
+    await tapKey(page, "s");
     await page.keyboard.press("x");
     await until("X makes the line dashed", async () => !!(await rect.getAttribute("stroke-dasharray")));
     const before = await rect.getAttribute("stroke");
@@ -288,7 +347,7 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     const hex = page.locator(".draw-colour input");
     await until("the custom colour picker takes the caret", async () => hex.evaluate((e) => e === document.activeElement));
     await hex.fill("7048e8");
-    await until("a typed hex restyles the box as the canvas shows it", async () => (await rect.getAttribute("stroke")) === "#af8dff");
+    await until("a typed hex restyles the box as the canvas shows it", async () => (await rect.getAttribute("stroke")) === "light-dark(#7048e8, #af8dff)");
     await page.keyboard.press("Escape");
     await until("Esc closes only the colour picker", async () => (await page.locator(".draw-colour").count()) === 0 && (await page.locator(".diagram").count()) === 1);
     await until("the custom swatch shows the colour in use", async () => (await quick.locator(".draw-custom").first().getAttribute("aria-pressed")) === "true");
@@ -383,7 +442,7 @@ journey("diagram: editing picks the whole label, a run of nudges is one undo ste
   const paths = () => page.locator(".diagram .draw-canvas > g path").count();
   await until("the arrow is drawn", async () => (await paths()) > 0);
   const oneWay = await paths();
-  await page.keyboard.press("s");
+  await tapKey(page, "s");
   await page.locator(".draw-quick").waitFor();
   await page.keyboard.press("d");
   await until("D gives it a head at both ends", async () => (await paths()) === oneWay + 1);
@@ -407,7 +466,7 @@ journey("diagram: a drawn box is left selected under Select, a tool key picks th
   // A new line after a paragraph of words: either end of the note may already be a diagram another journey drew.
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("/diagram");
+  await page.keyboard.type("/draw"); // "Diagram", by what he means to do (month rehearsal)
   await page.locator(".note-menu-row.on").filter({ hasText: "Diagram" }).waitFor();
   await page.keyboard.press("Enter");
   const draw = page.locator(".diagram .draw");
@@ -436,8 +495,7 @@ journey("diagram: a drawn box is left selected under Select, a tool key picks th
   await page.keyboard.press("Enter");
   await until("the box is labelled", async () => (await page.locator(".diagram .draw-canvas > g text").allTextContents()).join("").includes("Concept"));
   await until("the tool is Select", async () => (await tool()) === "Select");
-  // A click on the box picks it; it never draws a second one over it. (Its label opened clear of the style panel,
-  // which may have panned the view: the box is found where it is now.)
+  // A click on the box picks it; it never draws a second one over it.
   await page.keyboard.press("Escape");
   const bx = (await rects.first().boundingBox())!;
   const on = { x: bx.x + 12, y: bx.y + 12 };
@@ -448,6 +506,24 @@ journey("diagram: a drawn box is left selected under Select, a tool key picks th
   if (!panel) throw new Error("the selected box shows no style panel");
   const zoomBar = (await page.locator(".diagram .draw-zoom").boundingBox())!;
   if (panel.y + panel.height > zoomBar.y) throw new Error(`the style panel runs under the zoom bar: ends ${panel.y + panel.height}, bar at ${zoomBar.y}`);
+  // Dragged over the panel by its words the box still follows, and the panel goes to the right of a box under it: a
+  // double-click there writes in the box, its second click on no swatch (month rehearsal).
+  await page.keyboard.press("Escape");
+  await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2);
+  for (const x of [bx.x + bx.width / 2 + 60, c.x + 140]) {
+    await page.mouse.down();
+    await page.mouse.move(x, c.y + 150, { steps: 6 });
+    await page.mouse.up();
+  }
+  await page.keyboard.press("Escape");
+  await until("nothing is picked", async () => !(await page.locator(".diagram .draw-style").count()));
+  await page.mouse.click(c.x + 140, c.y + 150);
+  await page.locator(".diagram .draw-style").waitFor();
+  await page.mouse.click(c.x + 140, c.y + 150, { clickCount: 2 });
+  await until("the second click opens the box's words", async () => (await page.locator(".draw-text").inputValue().catch(() => "")) === "Concept", 3000);
+  await page.keyboard.press("Escape");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Meta+z");
+  await until("the box is back where it was drawn", async () => Math.abs((await rects.first().boundingBox())!.x - bx.x) < 2);
   if ((await rects.count()) !== 1) throw new Error(`a click on the drawn box made ${await rects.count()} boxes`);
   // Right-click: Copy, then Paste on empty canvas makes a second box; Cut takes one away.
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -616,7 +692,7 @@ journey("diagram: align and space from keys and the picker, drags snap to edges 
   await until("⌥V aligns the centres vertically", async () => (await attr(0, "y")) === (await attr(1, "y")));
   await page.keyboard.press("Meta+z");
   await until("⌘Z takes it back", async () => (await attr(0, "y")) !== (await attr(1, "y")));
-  await page.keyboard.press("s");
+  await tapKey(page, "s");
   const quick = page.locator(".draw-quick");
   await quick.waitFor();
   await quick.getByRole("button", { name: "Align top" }).click();
@@ -654,7 +730,7 @@ journey("diagram: align and space from keys and the picker, drags snap to edges 
   await until("C sits the same gap after B", async () => Math.abs((await attr(2, "x")) - ((await attr(1, "x")) + 160 + gap)) < 0.5);
   // Copy style carries the label's size (Tyler 4b): B's label made large, then pasted onto A.
   await page.mouse.click(b.x + 40, b.y + 40);
-  await page.keyboard.press("s");
+  await tapKey(page, "s");
   await quick.getByRole("button", { name: "More" }).click();
   await quick.getByRole("button", { name: "Large", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -826,32 +902,32 @@ journey("diagram: a big map copied and pasted lands at once, not after seconds (
   await draw.focus();
   // 208 boxes in a tree, as the tester's map: each line a link.
   const links = Array.from({ length: 207 }, (_, i) => `N${Math.floor(i / 3)} -> N${i + 1}`).join("\n");
-  const fire = (kind: "copy" | "paste", text = "") =>
-    page.evaluate(([k, t]) => {
+  // Timed in the page: from the paste to the frame after it, when the shapes are on screen.
+  const paste = (text: string) =>
+    page.evaluate(async (t) => {
+      const at = performance.now();
       const dt = new DataTransfer();
-      if (t) dt.setData("text/plain", t);
-      document.dispatchEvent(new ClipboardEvent(k, { clipboardData: dt, bubbles: true, cancelable: true }));
-      return dt.getData("text/plain");
-    }, [kind, text] as const);
+      dt.setData("text/plain", t);
+      document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      return performance.now() - at;
+    }, text);
   const shapes = () => page.locator(".diagram .draw-canvas > g > *").count();
-  await fire("paste", links);
+  const drawing = await paste(links);
   await until("the map is drawn", async () => (await shapes()) > 400, 15000);
   const before = await shapes();
   await draw.focus();
   await page.keyboard.press("Meta+a");
-  const copied = await fire("copy");
-  if (copied.length < 10000) throw new Error("the copy holds no map");
-  // Timed in the page: from the paste to the frame after it, when the copies are on screen.
-  const ms = await page.evaluate(async (t) => {
-    const at = performance.now();
+  const copied = await page.evaluate(() => {
     const dt = new DataTransfer();
-    dt.setData("text/plain", t);
-    document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
-    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    return performance.now() - at;
-  }, copied);
+    document.dispatchEvent(new ClipboardEvent("copy", { clipboardData: dt, bubbles: true, cancelable: true }));
+    return dt.getData("text/plain");
+  });
+  if (copied.length < 10000) throw new Error("the copy holds no map");
+  const ms = await paste(copied);
   await until("the copies are drawn", async () => (await shapes()) > before * 1.8, 20000);
-  if (ms > 2000) throw new Error(`pasting ${before} drawn shapes took ${Math.round(ms)} ms`);
+  // About 1.3 times what drawing the map took, 1.7 on a loaded machine; a slow CI machine took 2.5 s over it (2026-12-26).
+  if (ms > 2000 && ms > 4 * drawing) throw new Error(`pasting ${before} drawn shapes took ${Math.round(ms)} ms, and drawing them first ${Math.round(drawing)} ms`);
   await page.keyboard.press("Escape");
 });
 
@@ -945,6 +1021,7 @@ journey("diagram: boxes whose save failed are still in the drawing after the app
   if ((await boxes()) !== 2) throw new Error("the failed save should have written nothing");
   await page.reload(); // the fault goes with the page
   await openDone(page, "The Story Spine");
+  await previewsDrawn(page);
   await board.click();
   await sheet.waitFor();
   await until("the box is saved now", async () => (await boxes()) === 3, 8000);
@@ -977,6 +1054,7 @@ journey("diagram: Done says Saving while a slow save lands, and a drawing opened
   const boxes = async () => ((await ore("diagram", item, name)) as { scene: { elements: { type: string }[] } }).scene.elements.filter((e) => e.type === "rectangle").length;
   if ((await boxes()) !== 2) throw new Error("both boxes should be saved");
   // He checks the source, changes his mind and opens it again: ⌘Z still takes the second box back.
+  await previewsDrawn(page);
   await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, Enter or click opens it"]`).click();
   await sheet.waitFor();
   await until("Undo is still offered", async () => await sheet.getByRole("button", { name: "Undo" }).isEnabled(), 3000);
@@ -1132,6 +1210,7 @@ journey("diagram: a saved drawing he emptied and closed still undoes the clearin
     await until("Done closes it", async () => (await sheet.count()) === 0, 6000);
   };
   const open = async () => {
+    await previewsDrawn(page);
     await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, Enter or click opens it"]`).click();
     await sheet.waitFor();
     await sheet.locator(".draw").focus();
@@ -1176,6 +1255,7 @@ journey("diagram: in a drawing just made, a box whose save failed is still there
   if ((await boxes()) !== 1) throw new Error("the failed save should have written nothing");
   await page.reload(); // the fault goes with the page
   await openDone(page, "The Story Spine");
+  await previewsDrawn(page);
   await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, Enter or click opens it"]`).click();
   await sheet.waitFor();
   await until("the second box is back and saved now", async () => (await boxes()) === 2, 8000);

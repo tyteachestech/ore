@@ -1,23 +1,26 @@
-/** Where the mouse let go, in the window, and whether he dragged upward (the selection runs backward). */
-export type Aim = { x?: number; y?: number; up?: boolean };
+/** Where the mouse let go, in the window, whether he dragged upward (the selection runs backward), and for a popup
+ *  already open, the side it stands on. */
+export type Aim = { x?: number; y?: number; up?: boolean; was?: Side };
 type Box = { top: number; bottom: number; left: number; width: number };
 
 /** Where the highlight popup opens, in window coordinates (D112), as Hypothesis's adder does: where the
  *  selection ended. Under the last line, centred on where the mouse let go, so the types are a short move
  *  away; above the first line after an upward drag. It never covers the passage: with no room on that
- *  side it goes to the other side, and a passage taller than the view gets it just under the pointer. */
+ *  side it goes to the other side, and with none on either it goes over it, just under the pointer, or at
+ *  the foot of the view when there is none. A passage shorter than the popup would be hidden by it: then it goes under.
+ *  Open on a tall passage it keeps its side as its fields come and go, so a button stays under his thumb. */
 // Clear of the passage by more than the knobs of its dragged edges (Grab.tsx), which stand 9px off it.
-const GAP = 14;
+export const GAP = 14;
 
 export function popupPlace(first: Box, last: Box, view: { top: number; bottom: number }, height: number, aim: Aim = {}) {
   const room = height + 2 * GAP;
   const fitsBelow = last.bottom + room <= view.bottom;
   const fitsAbove = first.top - room >= view.top;
-  const below = aim.up ? !fitsAbove && fitsBelow : fitsBelow || !fitsAbove;
-  const pinned = !fitsBelow && !fitsAbove && aim.y !== undefined;
-  const y = pinned ? aim.y! + 14 : below ? last.bottom + GAP : first.top - GAP;
+  const tall = last.bottom - first.top > height;
+  const below = tall && aim.was ? aim.was === "below" : !fitsAbove || (!aim.up && fitsBelow);
+  const y = tall && !below ? Math.max(first.top - GAP, view.top + height) : tall && !fitsBelow ? Math.max(view.top, Math.min((aim.y ?? last.bottom) + GAP, view.bottom - height - GAP)) : below ? last.bottom + GAP : first.top - GAP;
   const near = below ? last : first;
-  return { y, x: aim.x ?? near.left + near.width / 2, below: pinned || below };
+  return { y, x: aim.x ?? near.left + near.width / 2, below };
 }
 
 /** A clear margin to the right of the page. Keep the pointer level with the selected line,

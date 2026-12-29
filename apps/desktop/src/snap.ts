@@ -1,3 +1,5 @@
+import { ABBREV } from "../../../packages/core/src/note-parts";
+
 // A highlight's edges snap to whole words, as Kindle and Apple Books do: nobody means half a word, and a
 // key point or card quoted from it should read cleanly. A start inside a word goes back to where the word
 // begins; an end inside a word goes on to where it ends, taking the sentence's closing punctuation (and a
@@ -92,10 +94,6 @@ export function snapRange(r: Range): Range {
 
 
 const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
-/** A break the system puts after an abbreviation goes on (it already does before a lowercase word or a
- *  number): an initial or a run of them (J. R., U.S.), or a title, a reference or a month before a name
- *  or a number. "etc." is left out, as it often ends a sentence. */
-const ABBREV = /(?:^|[\s(\[“"'])(?:\p{Lu}|(?:\p{L}\.)+\p{L}|Mr|Mrs|Ms|Mx|Dr|Prof|Sr|Jr|St|Mt|Gen|Gov|Col|Capt|Lt|Sgt|Rev|Hon|Pres|Sen|Rep|No|Nos|Vol|Fig|Figs|Eq|Ch|Sec|pp?|vs|al|Inc|Ltd|Co|Corp|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.\s*$/u;
 
 /** The span of `text` from `a` to `z` with the spaces at either end left out, as a range; null if nothing is left. */
 function trimmed(at: Map<Text, number>, text: string, a: number, z: number): Range | null {
@@ -157,4 +155,48 @@ export function paragraphRange(node: Node): Range | null {
       break;
     }
   return trimmed(at, text, 0, z);
+}
+
+/** A transcript paragraph's time, as an article's text holds it (a talk's page, no player). The paragraph beside it
+ *  opens with one too: alone, "[1:10]" is what the text says, as it is in code. */
+const STAMP = /^\s*\[(?:\d+:)?\d+:\d{2}\]\s*/;
+const timed = (p: Element | null | undefined) => !!p?.matches("p") && !(p.firstChild as Element | null)?.matches?.(RAW) && STAMP.test(p.textContent ?? "");
+
+/** A range with neither edge in a footnote's mark (`a.fn`): its number is no word of the passage, and an edge in one
+ *  saved half of it, "newborns.[^5". Marks that stand together count as one. */
+function pastMarks(r: Range): Range {
+  const out = r.cloneRange();
+  const mark = (n: Node | null | undefined) => (n?.nodeType === Node.TEXT_NODE ? n.parentElement : (n as Element | null | undefined))?.closest?.("a.fn");
+  const { startContainer: a, endContainer: z } = r;
+  for (let m = mark(z.nodeType === Node.TEXT_NODE ? z : z.childNodes[r.endOffset - 1]); m; m = mark(m.previousSibling)) out.setEndBefore(m);
+  if (out.collapsed) return out;
+  for (let m = mark(a.nodeType === Node.TEXT_NODE ? a : a.childNodes[r.startOffset]); m; m = mark(m.nextSibling)) out.setStartAfter(m);
+  return out;
+}
+
+/** A highlight's range without a transcript's time or a footnote's mark at its edge: a start in the time a paragraph
+ *  opens with goes on to its first word, an end in one goes back before the paragraph. Neither is part of what was said. */
+export function pastStamp(range: Range): Range {
+  const r = pastMarks(range);
+  // Where a text point stands in its block's opening time, if it does: the block, and its first words after it.
+  const inStamp = (node: Node | null | undefined, offset: number) => {
+    const block = node?.nodeType === Node.TEXT_NODE && node.parentElement?.closest(BLOCK);
+    if (!block) return null;
+    const { text, at } = blockText(node as Text);
+    // The player's own time (.ts) reads as spaces here, and holds no point of the text.
+    const stamp = timed(block) && (timed(block.previousElementSibling) || timed(block.nextElementSibling)) && STAMP.exec(text);
+    const end = stamp ? stamp[0].length : block.querySelector(":scope > .ts") ? text.search(/\S|$/) : 0;
+    const from = at.get(node as Text) ?? (node!.parentElement!.closest(".ts") ? 0 : end);
+    return from + offset < end ? { block, words: pointAt(at, end, "start") } : null;
+  };
+  let first: Node | null = r.startContainer;
+  if (first.nodeType !== Node.TEXT_NODE) {
+    const child = first.childNodes[r.startOffset];
+    first = child?.nodeType === Node.TEXT_NODE ? child : child ? document.createTreeWalker(child, NodeFilter.SHOW_TEXT).nextNode() : null;
+  }
+  const start = inStamp(first, first === r.startContainer ? r.startOffset : 0);
+  const end = inStamp(r.endContainer, r.endOffset);
+  if (start?.words) r.setStart(...start.words);
+  if (end) r.setEnd(end.block, 0);
+  return r;
 }

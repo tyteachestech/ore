@@ -40,6 +40,10 @@ export const Prequestion = z.object({
   check: PrequestionCheck.optional(),
   // Not part of this finish (D100): its answer lies past where he stopped, or he asked to leave it out.
   skipped: z.enum(["past", "left_out"]).optional(),
+  /** The exercise that already asked its idea when he finished: it gets none of its own. */
+  asked_by: z.string().optional(),
+  asked_hash: z.string().optional(), // its question at the time, without copying another source's words
+  asked_ai: AiStamp.optional(),
 });
 export type Prequestion = z.infer<typeof Prequestion>;
 export const RecallFeedback = z.object({
@@ -175,8 +179,7 @@ export interface NewItem {
 
 export type Asset = { name: string; data: Uint8Array };
 
-/** How many words a text holds: what a list says is left to read of a source. */
-/** Runs of non-space, as `s.split(/\s+/).filter(Boolean).length` counts them, without building the words: every
+/** How many words a text holds (what a list says is left to read of a source): runs of non-space, as `s.split(/\s+/).filter(Boolean).length` counts them, without building the words: every
  *  list read counts every source, and the split was half of `ore ls` at 1,900 sources (F932). */
 export function wordCount(s: string): number {
   let n = 0, inWord = false;

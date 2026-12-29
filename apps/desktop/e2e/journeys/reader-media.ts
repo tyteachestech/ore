@@ -1,7 +1,7 @@
 import { join } from "node:path";
-import { copyFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Page } from "playwright";
-import { AGENTS, FIXTURES, highlightMenu, hold, journey, LIB, openSource, ore, pointAt, release, reveal, select, settled, TESTING, until } from "../harness";
+import { AGENTS, fadedEdges, FIXTURES, highlightMenu, hold, itemFile, journey, LIB, loaded, openSource, ore, pointAt, release, reveal, select, settled, TESTING, textFile, until, skillTab } from "../harness";
 
 // F129
 journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
@@ -178,6 +178,167 @@ journey("a recording whose file is slow says it is loading, and one that never c
   if (await player.locator(".video-error").count()) throw new Error("a message stayed once the recording loaded");
   const ready = await at();
   if (loading !== ready || failed !== ready) throw new Error(`the transcript moved from ${loading} to ${failed} to ${ready}`);
+});
+
+// Month rehearsal, 2026-12-26, course M4, M5, M6, M7 and M9: a course lesson, whose transcript scrolls in a box of its own.
+journey("a lesson's transcript in its own box: it opens where he left it, its foot fades while there is more, marks move with it, a drag let go under it stops at its last line, and the page's own text has no time", async (page) => {
+  const said = Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of the talk is spoken slowly here, so that the transcript runs on for some lines.`);
+  const stamp = (i: number, dot = "") => `${String(Math.floor(i / 6)).padStart(2, "0")}:${String((i % 6) * 10).padStart(2, "0")}${dot}`;
+  const file = await textFile("lesson.md", `# A lesson with a talk\n\n${said.map((t, i) => `[${stamp(i)}] ${t}`).join("\n\n")}\n\n<!-- end of video transcript -->\n\n${Array.from({ length: 20 }, (_, i) => `Written part ${i + 1} is the page's own text, which nobody says in the talk. `.repeat(5)).join("\n\n")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  await ore("highlight", made.id, "--exact", "Sentence 3 of the talk is spoken", "--intent", "card");
+  const doc = itemFile(LIB, "a-lesson-with-a-talk", "doc.md");
+  writeFileSync(doc, readFileSync(doc, "utf8").replace(/^id: .*$/m, (l) => `${l}\nvideo: https://www.youtube.com/watch?v=4szRHy_CT7s`));
+  writeFileSync(join(doc, "../transcript.vtt"), `WEBVTT\n\n${said.map((t, i) => `00:${stamp(i, ".000")} --> 00:${stamp(i, ".900")}\n${t}`).join("\n\n")}\n`);
+  const box = page.locator(".vc-transcript");
+  /** The sentence at the top of the box, and how far the page is scrolled. */
+  const at = () => page.evaluate(() => {
+    const box = document.querySelector(".vc-transcript")!, top = box.getBoundingClientRect().top;
+    const line = [...box.querySelectorAll("p")].find((p) => p.getBoundingClientRect().bottom > top + 12);
+    return `${line?.textContent?.match(/Sentence \d+/)?.[0]}, page at ${Math.round(document.querySelector(".reader-scroll")!.scrollTop / 100)}`;
+  });
+  const frame = Bun.serve({ port: 0, fetch: () => new Response() });
+  try {
+    await page.reload();
+    await openSource(page, "A lesson with a talk");
+    await box.waitFor();
+    // Past its middle too, up to its last line (month rehearsal, course M29).
+    for (const [part, fades] of [[0.7, true], [1, false], [0, true]] as const) {
+      await box.evaluate((el, part) => { el.scrollTop = (el.scrollHeight - el.clientHeight) * part; }, part);
+      await until(`${part * 100}% down the transcript, its foot ${fades ? "fades" : "is whole"}`, async () => (await fadedEdges(page, box)).includes("bottom") === fades);
+      // The talk read in its box is read: "min left" on Home stood still until the page itself moved (month rehearsal, course M33).
+      const read = () => page.evaluate((id) => Number(localStorage.getItem(`ore.pos.${id}`)), made.id);
+      if (part === 1) await until("the talk read to its end counts as read", async () => (await read()) > 0.3).catch(async () => { throw new Error(`the talk is read to its end, and he is ${await read()} of the way`); });
+    }
+    // The Key point on the third sentence: its mark goes as the box scrolls it away.
+    const text = page.locator(".reader-scroll");
+    await text.evaluate((el) => { el.scrollTop = 200; });
+    const mid = (await box.boundingBox())!;
+    await page.mouse.move(mid.x + 300, mid.y + 60);
+    await page.mouse.wheel(0, 60);
+    const off = () => page.evaluate(() => {
+      const m = document.querySelector(".mark-icon.card")?.getBoundingClientRect();
+      const p = [...document.querySelectorAll(".vc-transcript p")].find((x) => x.textContent?.includes("Sentence 3 of"))!.getBoundingClientRect();
+      return m ? Math.round(m.top + m.height / 2 - p.top) : null;
+    });
+    await until("the mark moved with its sentence", async () => { const d = await off(); return d !== null && d > 0 && d < 30; });
+    // Its open popup and the edges to drag go with it too, and the edges not past the box: they stood where it had been,
+    // over other words (month rehearsal, course M34).
+    await page.locator(".mark-icon.card").first().click();
+    await page.locator(".grab-edge").first().waitFor();
+    const from = () => page.evaluate(() => {
+      const top = (el: Element) => el.getBoundingClientRect().top;
+      const line = top([...document.querySelectorAll(".vc-transcript p")].find((x) => x.textContent?.includes("Sentence 3 of"))!);
+      return [".popup", ".grab-edge.start", ".grab-edge.end"].map((q) => Math.round(top(document.querySelector(q)!) - line)).join(" ");
+    });
+    const stood = await from();
+    await page.waitForTimeout(500); // the page has come to rest on it
+    const edge = (await box.boundingBox())!;
+    const was = await box.evaluate((el) => el.scrollTop);
+    await page.mouse.move(edge.x + 40, edge.y + 60); // in the margin, clear of the popup
+    await page.mouse.wheel(0, 30);
+    await until("the box scrolled under the open popup", async () => (await box.evaluate((el) => el.scrollTop)) > was);
+    await page.waitForTimeout(200);
+    if ((await from()) !== stood) throw new Error(`the popup and the edges stood ${stood} px from their sentence, and ${await from()} px once the transcript scrolled`);
+    await page.mouse.wheel(0, 300);
+    await until("the edges are gone with their sentence", async () => !(await page.locator(".grab-edge").first().isVisible()));
+    await page.keyboard.press("Escape");
+    await page.mouse.wheel(0, -300);
+    // He reads on in the box, and comes back to the same sentence, the page where it was.
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(60); }
+    await until("the mark went with its sentence", async () => (await off()) === null);
+    await page.waitForTimeout(500);
+    if (await page.locator(".back-current").count()) throw new Error("Back to current shows over a talk never played");
+    const left = await at();
+    // A highlight he looks up from Collected is not where he was in the talk.
+    await page.getByRole("tab", { name: /Collected/ }).click();
+    await page.locator(".cp-line").filter({ hasText: "Sentence 3 of" }).click();
+    await until("the box went to the highlight", async () => /Sentence [1-3],/.test(await at()));
+    await page.waitForTimeout(500);
+    await page.evaluate((port) => { (window as unknown as { __ORE_PLAYER_PORT: number }).__ORE_PLAYER_PORT = port; }, frame.port!); // to play from, below
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await openSource(page, "A lesson with a talk");
+    await box.waitFor();
+    await until("it opens where he left it", async () => (await at()) === left).catch(async () => { throw new Error(`left at ${left}, opened at ${await at()}`); });
+    // Play: the box follows the speaker again, from wherever he had scrolled it to.
+    const player = (event: string, info: unknown) => page.evaluate((data) => window.dispatchEvent(new MessageEvent("message", { data, source: document.querySelector<HTMLIFrameElement>(".reader-scroll iframe")!.contentWindow })), JSON.stringify({ event, info }));
+    await page.locator(".reader-scroll iframe").waitFor();
+    await player("infoDelivery", { currentTime: 300, playerState: 1 });
+    await until("Play follows the speaker", async () => /Sentence (2[7-9]|3[01]),/.test(await at())).catch(async () => { throw new Error(`playing Sentence 31, the box shows ${await at()}`); });
+    await player("infoDelivery", { currentTime: 301, playerState: 2 });
+    // Come to rest there first: the box still gliding to the line takes back the scroll below (F2963).
+    let seen = -1;
+    await until("the box rests on the spoken line", async () => { const was = seen; await page.waitForTimeout(100); seen = await box.evaluate((el) => el.scrollTop); return seen === was; });
+    // The box moved on by the speaker, not by him: the page still opens where he left it.
+    await box.evaluate((el) => { el.scrollTop += 900; });
+    // He scrolls past the words said: the way back up to them stands whole, on one line at the box's foot, on the iPhone's
+    // width too (month rehearsal, course M35).
+    const spot = (await box.boundingBox())!;
+    await page.mouse.move(spot.x + 300, spot.y + 60);
+    await page.mouse.wheel(0, -100);
+    await page.locator(".vc-foot .back-current.up").waitFor();
+    const pill = await page.locator(".vc-foot").evaluate((foot) => {
+      foot.style.width = "330px";
+      const at = foot.firstElementChild!.getBoundingClientRect(), [f, words] = [foot.getBoundingClientRect(), document.createRange()];
+      words.selectNodeContents(foot.firstElementChild!.lastChild!);
+      return { lines: words.getClientRects().length, off: Math.round(at.left + at.width / 2 - f.left - f.width / 2), under: Math.round(at.bottom - f.bottom) };
+    });
+    if (pill.lines !== 1 || pill.off || pill.under > 0) throw new Error(`Back to current stands wrong: ${JSON.stringify(pill)}`);
+    await text.evaluate((el) => { el.scrollTop = 240; });
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await openSource(page, "A lesson with a talk");
+    await box.waitFor();
+    const down = () => text.evaluate((el) => Math.round(el.scrollTop));
+    await until("the page opens where he left it too", async () => Math.abs((await down()) - 240) < 5).catch(async () => { throw new Error(`the page was left at 240 and opened at ${await down()}`); });
+    // Read on in the talk on his iPhone: it opens there here too, and the iPhone was told where he left it here (month 5, astronomer M7).
+    const { places } = (await ore("ls", "--all")) as unknown as { places: { id: string; pos: number; talk?: string }[] };
+    const mine = places.find((p) => p.id === made.id);
+    if (!mine?.talk) throw new Error(`the other device isn't told where the talk was left: ${JSON.stringify(mine)}`);
+    writeFileSync(join(LIB, "reading/places.phone.jsonl"), JSON.stringify({ ...mine, at: new Date(Date.now() + 1000).toISOString(), talk: "99:0 Sentence20ofthetalkisspoken" }) + "\n");
+    await page.reload();
+    await openSource(page, "A lesson with a talk");
+    await box.waitFor();
+    await until("the talk opens where he left it on his iPhone", async () => /Sentence 20,/.test(await at())).catch(async () => { throw new Error(`left at Sentence 20 on the iPhone, opened at ${await at()}`); });
+    // And while it stands open here: he read on in the talk alone, so the page itself goes to its top (Codex's review).
+    await page.waitForTimeout(500); // come to rest there first: a page still settling takes no place
+    const { place: _, ...top } = mine as typeof mine & { place?: string };
+    writeFileSync(join(LIB, "reading/places.phone.jsonl"), JSON.stringify({ ...top, pos: 0.4, at: new Date(Date.now() + 2000).toISOString(), talk: "99:0 Sentence12ofthetalkisspoken" }) + "\n");
+    await page.evaluate(async () => {
+      const real = Date.now;
+      dispatchEvent(new Event("blur"));
+      await new Promise((go) => setTimeout(go, 50));
+      Date.now = () => real() + 60_000; // back after a minute away: the list is read again
+      dispatchEvent(new Event("focus"));
+      Date.now = real;
+    });
+    await until("the open talk goes where he read on to", async () => (await at()) === "Sentence 12, page at 0").catch(async () => { throw new Error(`he read on to Sentence 12 on the iPhone, and the open page is at ${await at()}`); });
+    await box.evaluate((el) => { el.scrollTop = 0; });
+    // A drag from a line in the box, let go in the gap under it.
+    await text.evaluate((el) => { el.scrollTop = 200; });
+    await page.waitForTimeout(300);
+    const b = (await box.boundingBox())!;
+    await page.mouse.move(b.x + 200, b.y + b.height - 60);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 260, b.y + b.height - 20, { steps: 4 });
+    await page.mouse.move(b.x + 260, b.y + b.height + 14, { steps: 4 });
+    await page.mouse.up();
+    const longest = async () => Math.max(...((await ore("show", made.id)) as { annotations: { exact: string }[] }).annotations.map((a) => a.exact.length));
+    await until("the drag made a highlight", async () => ((await ore("show", made.id)) as { annotations: unknown[] }).annotations.length === 2);
+    if ((await longest()) > 500) throw new Error(`a drag let go just under the box highlighted ${await longest()} characters`);
+    await page.keyboard.press("Escape");
+    // The page's own text has no time of the talk.
+    await select(page, "Written part 2 is the page's own");
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: /Collected/ }).click();
+    const row = page.locator(".cp-line").filter({ hasText: "Written part 2" });
+    await row.waitFor();
+    if (await row.locator(".cp-time").count()) throw new Error(`a highlight in the page's own text says it is spoken at ${await row.locator(".cp-time").innerText()}`);
+    await page.locator(".cp-line").filter({ hasText: "Sentence 3 of" }).locator(".cp-time").waitFor();
+  } finally {
+    frame.stop();
+    await ore("archive", made.id).catch(() => {});
+  }
 });
 
 journey("a recording: a finger's scroll away from the spoken line stops following it, as the wheel does, and Back to current shows (D49)", async (page) => {
@@ -391,6 +552,75 @@ journey("original: a Korean PDF's page is drawn with its words, not blank (F379)
   }
 });
 
+journey("original: a page with a 600 dpi picture is drawn, and one that took the window down leaves the source open the next time", async (page) => {
+  // Month rehearsal, clinician M5: the window died on the page, and again each time he opened the source.
+  const made = (await ore("add", join(FIXTURES, "big-picture.pdf"), "--no-enrich")) as { id: string; title: string };
+  const before = await page.evaluate(() => [localStorage.getItem("ore.sidetab"), localStorage.getItem("ore.mynotes")]);
+  // Even on a fast machine, let the background layout reader finish only after Next.
+  // It finds nothing in this PDF, so the text and the page he chose should stay put.
+  let turned = false;
+  const path = /\/ore$/;
+  await page.route(path, async (route) => {
+    const [command, id] = route.request().postDataJSON().args as string[];
+    if (turned || id !== made.id) return route.fallback();
+    if (command === "tables") return route.fulfill({ json: { tables: "reading" } });
+    if (command !== "show") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), tables: "reading" } });
+  });
+  try {
+    await page.reload();
+    await openSource(page, made.title);
+    const show = page.getByRole("button", { name: "Show side panel" });
+    if (await show.count()) await show.click();
+    await page.getByRole("tab", { name: "Original" }).click();
+    await page.locator('.original canvas[data-page="1"]').waitFor();
+    await until("the text's picture is in", () => page.locator(".doc img").first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
+    await loaded(page, 20_000);
+    const next = page.getByRole("button", { name: "Next page" });
+    const reading = page.locator(".pdf-tables");
+    await reading.waitFor();
+    await next.click();
+    const picture = page.locator('.original canvas[data-page="2"]');
+    await picture.waitFor({ timeout: 30_000 });
+    turned = true;
+    await reading.waitFor({ state: "detached", timeout: 20_000 });
+    await loaded(page, 20_000);
+    if (!(await picture.isVisible())) throw new Error("an unchanged table scan took back Next page");
+    // Reading on to the picture and turning back by hand leaves the text on 2 and the PDF on 1.
+    const pane = page.locator(".reader-scroll");
+    await pane.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await loaded(page, 20_000);
+    await page.getByRole("button", { name: "Previous page" }).click();
+    await page.locator('.original canvas[data-page="1"]').waitFor();
+    // Scroll and turn in the same frame. The text's queued follow must not undo the later click.
+    await next.evaluate((button) => {
+      document.querySelector(".reader-scroll")!.scrollTop = 0;
+      (button as HTMLButtonElement).click();
+    });
+    await loaded(page, 20_000);
+    const pager = await page.locator(".original-pager span").innerText();
+    if (pager !== "2 / 2") throw new Error(`the earlier scroll undid Next page: ${pager}`);
+    await picture.waitFor({ timeout: 30_000 });
+    // The window dies while page 1 is drawn: nothing cleared what was being drawn.
+    await page.evaluate((f) => localStorage.setItem("ore.original-drawing", `${f}#1`), ((await ore("show", made.id)) as { source_file: string }).source_file);
+    await page.reload();
+    await openSource(page, made.title);
+    await page.getByText("This page can’t be shown here").waitFor();
+    // A file of one page has no other to turn to: it is tried again where it stands.
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.locator('.original canvas[data-page="1"]').waitFor();
+  } finally {
+    await page.unroute(path);
+    await page.evaluate(([tab, notes]) => {
+      for (const [k, v] of [["ore.sidetab", tab], ["ore.mynotes", notes]] as const) v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
+    }, before);
+    await settled(page);
+    await ore("archive", made.id);
+    await settled(page);
+  }
+}, "webkit");
+
 journey("original: a JPEG 2000 scan's page shows ink, in WebKit, which runs pdf.js's JavaScript decoder", async (page) => {
   const made = (await ore("add", join(FIXTURES, "laplace-scan-pages19-20.pdf"), "--no-enrich")) as { id: string; title: string };
   const before = await page.evaluate(() => [localStorage.getItem("ore.sidetab"), localStorage.getItem("ore.mynotes")]);
@@ -516,9 +746,14 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
     const retryBox = (await retry.boundingBox())!;
     if (!(await player.locator(".scrub").isVisible())) throw new Error("he can't seek back to a working part");
     // F2158: a second failure must not take away his way back to a working part.
-    const missing = page.waitForEvent("requestfailed", (r) => part.test(r.url()));
+    // It fails only once the first message has gone: the old Try again was read as the new one (F2419).
+    let fail!: () => void;
+    const gone = new Promise<void>((r) => (fail = r));
+    await page.unroute(part);
+    await page.route(part, (route) => gone.then(() => route.abort()));
     await retry.click();
-    await missing;
+    await retry.waitFor({ state: "detached" });
+    fail();
     await retry.waitFor();
     if (!(await player.locator(".scrub:not([data-disabled])").isVisible())) throw new Error("a failed retry took away the book's timeline");
     await page.unroute(part);
@@ -610,7 +845,7 @@ journey("an audiobook in two files that played to its end starts again from its 
     await restore();
     await ore("audiobook", book.id, "--remove");
   }
-});
+}, "chromium"); // Chromium: Linux WebKit's own player (GStreamer, not the Mac's) sat "waiting" at his saved place about 1 Play in 6, with the whole file loaded (F2206)
 
 journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never the change before it, and ⇧⌘Z brings it back (F994)", async (page) => {
   const items = (await ore("ls")) as { id: string; title: string }[];
@@ -701,7 +936,27 @@ journey("Open in source on an exercise from a recording puts the player at the p
     if (await player.getByRole("button", { name: "Pause" }).count()) throw new Error("it started playing by itself");
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor();
+    // Esc as the page jumps to the passage, before the next frame: the Reader is gone when that frame comes, and it
+    // must not look for its page then (a page error fails the run, F2490).
+    await page.evaluate(() => {
+      const { scrollTo } = Element.prototype;
+      Element.prototype.scrollTo = function (this: Element, ...to: unknown[]) {
+        scrollTo.apply(this, to as [number, number]);
+        if (!this.matches(".reader-scroll")) return;
+        Element.prototype.scrollTo = scrollTo;
+        queueMicrotask(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      };
+    });
+    await page.getByRole("button", { name: /Open in source/ }).click();
+    await page.locator(".review-q").waitFor();
     await page.keyboard.press("Escape");
+    // From a skill's Questions too: its passage opens with the question on it, and the player goes there.
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await skillTab(page, "Questions");
+    await page.locator(".desk-row[data-kind=question]", { hasText: "The gap only shows" }).click();
+    await page.locator(".desk-one .desk-asked").click();
+    await page.getByRole("dialog", { name: "Highlight" }).waitFor();
+    await until("the player is at the question's moment", async () => /^0:3\d/.test((await player.locator(".time").innerText()).trim()), 6000);
   } finally {
     rmSync(card, { force: true });
   }

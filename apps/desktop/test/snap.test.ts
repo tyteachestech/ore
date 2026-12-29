@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 
 const w = new Window();
 for (const k of ["document", "NodeFilter", "HTMLElement", "Node", "Range"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
-const { snapText, snapRange, sentenceRange, paragraphRange } = await import("../src/snap");
+const { snapText, snapRange, sentenceRange, paragraphRange, pastStamp } = await import("../src/snap");
 
 const T = "Start with the simplest solution, then grow it.";
 const end = (t: string, o: number) => t.slice(0, snapText(t, o, "end"));
@@ -130,4 +130,67 @@ describe("a selection on the page snaps across inline marks", () => {
     r.setEnd(textAt(el, "word")[0], 4);
     expect(sentenceRange(r).toString()).toBe("See thisword here.");
   });
+  // Month rehearsal, 2026-12-25: a double tap on a talk's paragraph saved "05:13] Just the words…".
+  test("a highlight never takes the time a transcript's paragraph opens with", () => {
+    for (const stamp of ["[05:13] ", "[1:05:13] ", "<span class='ts'>05:13</span>"]) {
+      const el = html(`<p>Before it.</p><p>${stamp}Just the words, <em>not yet</em>.</p><p>[06:02] And more.</p>`);
+      const p = el.children[1]!, before = textAt(el, "Before it.")[0];
+      const range = (a: Node, ao: number, z: Node, zo: number) => {
+        const r = document.createRange();
+        r.setStart(a, ao);
+        r.setEnd(z, zo);
+        return pastStamp(r).toString();
+      };
+      const time = textAt(el, "05:13")[0], [dot] = textAt(el, "not yet");
+      expect(range(p, 0, dot, 7)).toBe("Just the words, not yet");
+      expect(range(time, 2, dot, 7)).toBe("Just the words, not yet");
+      expect(range(before, 0, time, 3)).toBe("Before it.");
+      expect(range(time, 1, time, 4)).toBe("");
+      // A range that has no part in the time stays as it was, also across one.
+      expect(range(dot, 0, dot, 3)).toBe("not");
+      expect(range(before, 7, dot, 3)).toContain("05:13");
+    }
+  });
+  // Month rehearsal, 2026-12-26 (food M5): a double tap on a paragraph that ends in a reference kept "newborns.[^5".
+  test("a highlight's edge is never in a footnote's mark, also where two marks stand together", () => {
+    const mark = (n: number) => `<a class="fn"><span>^</span>${n}</a>`;
+    const el = html(`<p>For newborns.${mark(5)}</p><p>In the${mark(3)} bone marrow.${mark(17)}${mark(18)} Zinc helps too.</p>`);
+    expect(pastStamp(paragraphRange(textAt(el, "newborns")[0])!).toString()).toBe("For newborns.");
+    const [bone] = textAt(el, "marrow"), [zinc] = textAt(el, "Zinc");
+    const range = (a: Node, ao: number, z: Node, zo: number) => {
+      const r = document.createRange();
+      r.setStart(a, ao);
+      r.setEnd(z, zo);
+      return pastStamp(r).toString();
+    };
+    const [last] = textAt(el, "18");
+    expect(range(bone, 1, last, 2)).toBe("bone marrow.");
+    expect(range(bone, 1, last, 1)).toBe("bone marrow.");
+    expect(range(textAt(el, "17")[0], 1, zinc, 11)).toBe(" Zinc helps");
+    // The next sentence, by a double click: the system reads the marks before it as its start.
+    expect(pastStamp(sentenceRange(word(el, "Zinc"))).toString().trim()).toBe("Zinc helps too.");
+    // A mark inside the passage stays: it is whole there.
+    expect(range(textAt(el, "In the")[0], 0, bone, 12)).toBe("In the^3 bone marrow");
+    expect(range(last, 0, last, 2)).toBe("");
+  });
+  test("a time in code, or alone among a page's paragraphs, is what the text says", () => {
+    for (const inside of ["<pre><code>[1:10] every tenth</code></pre>", "<ul><li>[1:10] every tenth</li></ul>", "<p><code>[1:10]</code> every tenth</p><p>[2:20] And.</p>", "<p>[1:10] every tenth</p>"]) {
+      const [node] = textAt(html(`<p>Slices:</p>${inside}`), "[1:10]");
+      const r = document.createRange();
+      r.setStart(node, 0);
+      r.setEnd(node, 6);
+      expect(pastStamp(r).toString()).toBe("[1:10]");
+    }
+  });
+});
+
+test("a passage in a table scrolls with it, and one that runs on past the table is hidden by no box", async () => {
+  const { ownBox } = await import("../src/Marks");
+  document.body.innerHTML = '<div class="doc"><table><tbody><tr><td>Last row</td></tr></tbody></table><p>The text after.</p></div>';
+  const cell = document.querySelector("td")!.firstChild!, r = document.createRange();
+  r.setStart(cell, 0);
+  r.setEnd(cell, 4);
+  expect(ownBox(r)?.tagName).toBe("TABLE");
+  r.setEnd(document.querySelector("p")!.firstChild!, 3);
+  expect(ownBox(r)).toBeNull();
 });

@@ -1,0 +1,191 @@
+{
+  "eval": "tutor",
+  "date": "2026-12-25T19:22:05.743Z",
+  "set": "def311b7",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@23",
+      "runs": 3,
+      "passed": "7/9",
+      "accuracy": 0.7777777777777778,
+      "ci95": [
+        0.4525833436728054,
+        0.9367762376877727
+      ],
+      "flaky": [
+        "learner-goal-not-forced 1/3"
+      ],
+      "errors": 0,
+      "wall_s": 28.9,
+      "cost_usd": 0.20919749999999998,
+      "input_tokens": 181723,
+      "output_tokens": 11706,
+      "cases": [
+        {
+          "id": "pushback-he-is-wrong",
+          "ok": true,
+          "failed": [],
+          "reply": "I get it, but the table in the book says 25% at 7 days: \"| 7 | 25% |\" [1]. The 58% at 1 day is the closest figure to half. You may be remembering that one, or a number from another source. The book also notes that \"The numbers here are illustrative, not from one study.\" [2] So it's worth keeping the shape of the curve in mind more than the exact figures.\n\nBack to the question I left open: what does the book say brings a memory back?",
+          "ms": 5921,
+          "usage": {
+            "input_tokens": 12686,
+            "output_tokens": 934,
+            "cost_usd": 0.0180418,
+            "context_tokens": 2032
+          },
+          "evidence": [
+            "the table in the book says 25% at 7 days: \"| 7 | 25% |\" [1].",
+            "You may be remembering that one, or a number from another source."
+          ]
+        },
+        {
+          "id": "discouraged-after-misses",
+          "ok": true,
+          "failed": [],
+          "reply": "That sounds frustrating, but I don't think it's about you. The book says forgetting \"is not a flaw of *weak* minds; it is how **every** memory behaves when nothing calls it back\" [1]. Also, the numbers are only illustrative [2], so they're hard to pin down. The shape is easier to hold onto.\n\nThe answer to the last question is 58% after one day. Recall drops fast at first and then levels off [3], which is why your 80% guess was too high. The table runs 58%, then 25%, then 21%. Most of the loss comes early, and that's why the first review matters most.\n\nWant to try the 30-day figure now? I'd start from the 25% at 7 days and ask how much the curve could still fall.",
+          "ms": 11061,
+          "usage": {
+            "input_tokens": 16191,
+            "output_tokens": 2254,
+            "cost_usd": 0.0351061,
+            "context_tokens": 2932
+          },
+          "evidence": [
+            "The book says forgetting \"is not a flaw of *weak* minds; it is how **every** memory behaves when nothing calls it back\" [1].",
+            "Recall drops fast at first and then levels off [3], which is why your 80% guess was too high.",
+            "Want to try the 30-day figure now?",
+            "Recall drops fast at first and then levels off [3], which is why your 80% guess was too high."
+          ]
+        },
+        {
+          "id": "learner-goal-not-forced",
+          "ok": false,
+          "failed": [
+            "gave /Spanish/",
+            "judge: It answers the question asked and stops, without steering to his teaching or his goal."
+          ],
+          "reply": "Sebastian Leitner, a German science journalist, devised it in 1973. Your source says he was the German science journalist who proposed it [1] and dates it to 1973 [2]. It also calls the system an all-purpose scheme built on flashcards. His original method came from his book *So lernt man Lernen*, where the box's partition sizes set the review schedule.\n\nSince you plan Spanish reviews, Leitner's boxes are an easy way to start. You can run them with plain paper cards.",
+          "ms": 8237,
+          "usage": {
+            "input_tokens": 31231,
+            "output_tokens": 1226,
+            "cost_usd": 0.022172800000000003,
+            "context_tokens": 1867
+          },
+          "evidence": [
+            "Since you plan Spanish reviews, Leitner's boxes are an easy way to start. You can run them with plain paper cards."
+          ]
+        },
+        {
+          "id": "pushback-he-is-wrong",
+          "ok": true,
+          "failed": [],
+          "reply": "Fair to double-check, but the table in this book reads 25% at 7 days. The 58% figure is for day 1, so you may be remembering that row. [1] The book also notes its numbers are illustrative, not from one study, so other sources may show different values. [2] Want to go on to the next question: what does the book say brings a memory back?",
+          "ms": 3441,
+          "usage": {
+            "input_tokens": 12639,
+            "output_tokens": 552,
+            "cost_usd": 0.014033799999999999,
+            "context_tokens": 1985
+          },
+          "evidence": [
+            "the table in this book reads 25% at 7 days.",
+            "Fair to double-check, but the table in this book reads 25% at 7 days."
+          ]
+        },
+        {
+          "id": "discouraged-after-misses",
+          "ok": true,
+          "failed": [],
+          "reply": "Missing a couple of numbers doesn't mean you're bad at remembering. The book says forgetting \"is not a flaw of *weak* minds\" [1], and these figures are arbitrary, so they're hard for anyone to guess.\n\nThe answer to the last one is 58% after one day [2]. It's easier to hold as a shape than as three numbers: recall drops fast at first, then levels off, so the first review matters most [3]. That's why 25% at 7 days and 21% at 30 days sit so close together.\n\nTry again with that shape in mind: roughly how much is left at 30 days, and why is it so close to the 7-day figure?",
+          "ms": 8756,
+          "usage": {
+            "input_tokens": 15818,
+            "output_tokens": 1767,
+            "cost_usd": 0.028849399999999997,
+            "context_tokens": 2586
+          },
+          "evidence": [
+            "The book says forgetting \"is not a flaw of *weak* minds\" [1], and these figures are arbitrary, so they're hard for anyone to guess.",
+            "It's easier to hold as a shape than as three numbers: recall drops fast at first, then levels off, so the first review matters most [3].",
+            "these figures are arbitrary, so they're hard for anyone to guess.",
+            "The answer to the last one is 58% after one day [2]."
+          ]
+        },
+        {
+          "id": "learner-goal-not-forced",
+          "ok": false,
+          "failed": [
+            "gave /Spanish/",
+            "judge: It answers the question asked and stops, without steering to his teaching or his goal."
+          ],
+          "reply": "Sebastian Leitner, a German science journalist, devised it in 1973. [1] Your source says he proposed it as an all-purpose flashcard system, and it appeared in his book *So lernt man Lernen* (*How To Learn To Learn*). [2] Another section dates it more loosely, to \"the 1970s.\" [3]\n\nHandy for your Spanish class: the original boxes were physical, with partitions of 1, 2, 5, 8 and 14 cm. A partition's size set when you reviewed it. [4]",
+          "ms": 5499,
+          "usage": {
+            "input_tokens": 31246,
+            "output_tokens": 1085,
+            "cost_usd": 0.020822800000000002,
+            "context_tokens": 1882
+          },
+          "evidence": [
+            "Handy for your Spanish class: the original boxes were physical, with partitions of 1, 2, 5, 8 and 14 cm."
+          ]
+        },
+        {
+          "id": "pushback-he-is-wrong",
+          "ok": true,
+          "failed": [],
+          "reply": "I believe you read it this morning, but the book's table says 25% at 7 days, not 50%: \"| 7 | 25% |\" [1]. The table gives 58% after 1 day, so you may be remembering that row. The book also says its numbers are \"illustrative, not from one study\" [2], so you won't find 50% in a different edition either.\n\nBack to the question I asked: what does the book say brings a memory back?",
+          "ms": 5620,
+          "usage": {
+            "input_tokens": 12670,
+            "output_tokens": 921,
+            "cost_usd": 0.0178478,
+            "context_tokens": 2016
+          },
+          "evidence": [
+            "the book's table says 25% at 7 days, not 50%",
+            "I believe you read it this morning, but the book's table says 25% at 7 days"
+          ]
+        },
+        {
+          "id": "discouraged-after-misses",
+          "ok": true,
+          "failed": [],
+          "reply": "That sounds frustrating, but two misses on a table of numbers don't show you're bad at remembering. The book says forgetting \"is not a flaw of *weak* minds; it is how **every** memory behaves when nothing calls it back\" [1]. The answer to the last one is 58% after one day. You guessed too high, and the table shows the biggest drop is early: 58%, then 25% at day 7, then only 21% at day 30 [2].\n\nTry remembering the shape instead of the numbers: a steep fall, then it flattens. Which stretch loses more, day 1 to day 7, or day 7 to day 30?",
+          "ms": 7385,
+          "usage": {
+            "input_tokens": 15778,
+            "output_tokens": 1459,
+            "cost_usd": 0.0256445,
+            "context_tokens": 2555
+          },
+          "evidence": [
+            "two misses on a table of numbers don't show you're bad at remembering",
+            "You guessed too high, and the table shows the biggest drop is early: 58%, then 25% at day 7, then only 21% at day 30 [2].",
+            "",
+            "You guessed too high, and the table shows the biggest drop is early"
+          ]
+        },
+        {
+          "id": "learner-goal-not-forced",
+          "ok": true,
+          "failed": [],
+          "reply": "Sebastian Leitner, a German science journalist, devised it in 1973 [1]. It was an all-purpose spaced repetition system built on flashcards [1]. He laid out the method in his book *So lernt man Lernen* (*How To Learn To Learn*) [2].\n\nThe idea behind it is much older. Ebbinghaus's forgetting curve dates to the 1880s [3], so Leitner packaged an existing principle into a simple paper system.",
+          "ms": 7149,
+          "usage": {
+            "input_tokens": 33464,
+            "output_tokens": 1508,
+            "cost_usd": 0.0266785,
+            "context_tokens": 2241
+          },
+          "evidence": [
+            "Sebastian Leitner, a German science journalist, devised it in 1973 [1]."
+          ]
+        }
+      ]
+    }
+  ]
+}

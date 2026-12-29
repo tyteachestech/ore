@@ -2,7 +2,7 @@
 //   nested frames   a box (visible edge or its own fill) inside another box on the page; only floating layers may nest
 //   off-ramp text   a computed UI font size outside the DESIGN.md ramp (reading text has its own scale)
 //   stray scroll    a horizontal scrollbar nobody asked for: content a few px wider than its scrolling column
-//   pixel icon      a 16-grid dot sprite (icons.tsx, PixelIcon.tsx, skill icons) drawn at a size other than 20 or 40px (16 in a chip), so
+//   icon            an icon (icons.tsx, skill icons) drawn at a size other than 20 or 40px (16 in a chip), so
 //                   it is off the sizes the set is tuned at, or cut by a parent that hides overflow, so it reads as clipped,
 //                   or bigger than the button it sits in, so it sits off the button's centre (F20)
 //   icon bleed      a masked skill icon in the rounded corner of a parent that hides overflow: WebKit (the Mac app) lets
@@ -15,6 +15,9 @@ const RAMP = [11, 12, 13, 14, 15, 16, 17, 20, 24, 28, 30, 40];
 const url = process.argv[2] ?? "http://localhost:1420/";
 
 async function audit(page: Page, screen: string) {
+  // At rest: a skill's icon leans in under the pointer, which the last click left on its row (D473).
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
   const found = await page.evaluate((ramp) => {
     const out: string[] = [];
     const name = (el: Element) => el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : "");
@@ -48,15 +51,15 @@ async function audit(page: Page, screen: string) {
       const x = getComputedStyle(el).overflowX;
       if ((x === "auto" || x === "scroll") && el.scrollWidth > el.clientWidth) out.push(`stray scroll: ${name(el)} is ${el.scrollWidth - el.clientWidth}px too wide`);
     }
-    const sprites = [...document.querySelectorAll('svg[data-sprite][viewBox="0 0 16 16"], .skill-icon.glyph')];
-    for (const el of sprites) {
+    const icons = [...document.querySelectorAll("svg[data-icon], .skill-icon.glyph")];
+    for (const el of icons) {
       const r = el.getBoundingClientRect();
       if (!r.width || getComputedStyle(el).visibility === "hidden") continue;
-      if (![16, 20, 40].includes(r.width) || r.height !== r.width) out.push(`pixel icon: ${name(el)} in ${name(el.parentElement!)} drawn at ${r.width}x${r.height}`);
+      if (![16, 20, 40].includes(r.width) || r.height !== r.width) out.push(`icon: ${name(el)} in ${name(el.parentElement!)} drawn at ${r.width}x${r.height}`);
       const btn = el.parentElement?.closest("button");
       if (btn) {
         const u = btn.getBoundingClientRect();
-        if (r.left < u.left - 0.5 || r.right > u.right + 0.5 || r.top < u.top - 0.5 || r.bottom > u.bottom + 0.5) out.push(`pixel icon: ${name(el)} overhangs ${name(btn)} (${r.width}px in ${u.width}x${u.height})`);
+        if (r.left < u.left - 0.5 || r.right > u.right + 0.5 || r.top < u.top - 0.5 || r.bottom > u.bottom + 0.5) out.push(`icon: ${name(el)} overhangs ${name(btn)} (${r.width}px in ${u.width}x${u.height})`);
       }
       for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
         const s = getComputedStyle(up);
@@ -69,9 +72,16 @@ async function audit(page: Page, screen: string) {
             if (rad && r.left < x + rad && r.right > x - rad && r.top < y + rad && r.bottom > y - rad) { out.push(`icon bleed: ${name(el)} in the rounded corner of ${name(up)}, which hides overflow`); break; }
           }
         }
-        if (u.width && (r.left < u.left - 0.5 || r.right > u.right + 0.5 || r.top < u.top - 0.5 || r.bottom > u.bottom + 0.5)) {
+        // The fold of a list that scrolls is not a cut: an icon half past the top or bottom of a scroller is on its
+        // way in or out (Home's skills at the window's foot, once its rows grew, D453). Only its sides count there.
+        const scrollsY = (s.overflowY === "auto" || s.overflowY === "scroll") && up.scrollHeight > up.clientHeight;
+        const scrollsX = (s.overflowX === "auto" || s.overflowX === "scroll") && up.scrollWidth > up.clientWidth;
+        const outX = !scrollsX && (r.left < u.left - 0.5 || r.right > u.right + 0.5), outY = !scrollsY && (r.top < u.top - 0.5 || r.bottom > u.bottom + 0.5);
+        const past = r.left < u.left - 0.5 || r.right > u.right + 0.5 || r.top < u.top - 0.5 || r.bottom > u.bottom + 0.5;
+        if (u.width && past && !outX && !outY) break; // past the fold only: whatever is above this scroller can't cut it further
+        if (u.width && (outX || outY)) {
           // A scrolled-away icon is hidden, not clipped.
-          if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) out.push(`pixel icon: ${name(el)} cut by ${name(up)}`);
+          if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) out.push(`icon: ${name(el)} cut by ${name(up)}`);
           break;
         }
       }
@@ -93,8 +103,9 @@ let n = await audit(page, "home");
 await page.locator(".sidebar .side-item:not(.side-main)", { hasText: "Learning" }).first().click();
 await page.waitForTimeout(1200);
 n += await audit(page, "skill");
-// Its sources are the To read tab beside the note (D437).
-await page.locator(".skill-tabs [role=tab]", { hasText: "To read" }).click();
+// Its sources are the list in the note's place's Reading tab: ⌘1.
+await page.keyboard.press("Meta+1");
+await page.locator(".desk-tabs [role=tab][aria-selected=true]", { hasText: "Reading" }).waitFor();
 await page.waitForTimeout(800);
 n += await audit(page, "skill sources");
 await page.locator(".skill-page .list .row").first().click();

@@ -72,4 +72,15 @@ describe("prequestion attempts and free recall (D18)", () => {
     expect(appendNoteText("## Ideas\n\nFIRST.\n", "FIRST. More.", "Recall", "FIRST.")).toBe("## Ideas\n\nFIRST.\n\n## Recall\n\nFIRST. More.");
     expect(appendNoteText("FIRST.\n\n## Recall\n\nOther.", "FIRST. More.", "Recall", "FIRST.")).toBe("FIRST.\n\n## Recall\n\nOther.\n\nFIRST. More.");
   });
+
+  test("his wording of a recalled part goes at the end of that part, found by its place, whatever its level (D441)", () => {
+    const note = "# Learning\n\nIntro.\n\n## Spacing\n\n### Examples\n\nGaps.\n\n## Mixing\n\n### Examples ##\n\nMix.\n";
+    // The second "Examples" (part 4), its closing #s and all: never the first, never a new section.
+    expect(appendNoteText(note, "Mine.", "Examples", undefined, 4)).toBe("# Learning\n\nIntro.\n\n## Spacing\n\n### Examples\n\nGaps.\n\n## Mixing\n\n### Examples ##\n\nMix.\n\nMine.");
+    expect(appendNoteText(note, "Mine.", "Examples", undefined, 2)).toBe("# Learning\n\nIntro.\n\n## Spacing\n\n### Examples\n\nGaps.\n\nMine.\n\n## Mixing\n\n### Examples ##\n\nMix.\n");
+    // A note changed since: refused, not written under another part.
+    expect(() => appendNoteText(note, "Mine.", "Spacing", undefined, 2)).toThrow(/no longer "Spacing"/);
+    // Every other append keeps its own `## ` section: a ### of that name is not it.
+    expect(appendNoteText("## Ideas\n\nA.\n\n### Recall\n\nold", "New.", "Recall")).toBe("## Ideas\n\nA.\n\n### Recall\n\nold\n\n## Recall\n\nNew.");
+  });
 });

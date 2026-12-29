@@ -637,6 +637,7 @@ fn set_app_menu(app: AppHandle, window: tauri::WebviewWindow, menus: Vec<Value>)
     }
     let e = |e: tauri::Error| e.to_string();
     let bar = Menu::new(&app).map_err(e)?;
+    let name = app.config().product_name.clone().unwrap_or_else(|| "Ore".into());
     for m in &menus {
         let sub = Submenu::new(&app, m["title"].as_str().unwrap_or(""), true).map_err(e)?;
         for it in m["items"].as_array().into_iter().flatten() {
@@ -650,9 +651,13 @@ fn set_app_menu(app: AppHandle, window: tauri::WebviewWindow, menus: Vec<Value>)
             // and the words he typed just before ⌘Q were lost (F15). This one exits through
             // `app.exit`, which does. The Dock's Quit and a logout still send `terminate:`.
             if it["predef"].as_str() == Some("quit") {
-                let name = app.config().product_name.clone().unwrap_or_else(|| "Ore".into());
                 let item = MenuItem::with_id(&app, "ore:quit", format!("Quit {name}"), true, Some("Cmd+Q")).map_err(e)?;
                 sub.append(&item).map_err(e)?;
+                continue;
+            }
+            // Brings the window back after ⌘W, as Mail's Message Viewer does (F1397).
+            if it["predef"].as_str() == Some("main") {
+                sub.append(&MenuItem::with_id(&app, "ore:main", format!("Open {name}"), true, None::<&str>).map_err(e)?).map_err(e)?;
                 continue;
             }
             let p = match it["predef"].as_str().unwrap_or("") {
@@ -760,6 +765,8 @@ fn main() {
             }
             if id == "ore:quit" {
                 app.exit(0);
+            } else if id == "ore:main" {
+                show_main(app);
             } else if id == "ore:quick-quiz" {
                 toggle_quiz(app);
             } else if let Some(w) = app.webview_windows().values().find(|w| w.is_focused().unwrap_or(false)) {
@@ -769,7 +776,15 @@ fn main() {
             }
         })
         // Images in notes (D38) load from the library through the asset protocol; nothing else on disk does.
-        .setup(|app| Ok(app.asset_protocol_scope().allow_directory(library(), true)?))
+        .setup(|app| {
+            // The ground under the page until its first frame: the config's dark one, or the light look's grey.
+            if let Some(w) = app.get_webview_window("main") {
+                if matches!(w.theme(), Ok(tauri::Theme::Light)) {
+                    let _ = w.set_background_color(Some(tauri::webview::Color(241, 241, 243, 255)));
+                }
+            }
+            Ok(app.asset_protocol_scope().allow_directory(library(), true)?)
+        })
         // Closing the main window hides it, as in Mail or Safari: the app keeps running so the quiz
         // shortcut works, and the Dock icon brings the window back. ⌘Q quits.
         // The quick quiz is never closed either (File ▸ Close Window, ⌘W, reaches it while it is the key

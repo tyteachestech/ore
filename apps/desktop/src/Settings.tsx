@@ -18,18 +18,20 @@ import { change, valueChange } from "./change";
 import { ore, opt, PHONE, type SyncHistory, type SyncStatus } from "./ore";
 import { cloud } from "./cloud";
 import { MoreButton } from "./Menu";
+import { more } from "./more";
 import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
 import { TablesSetting } from "./Tables";
 import { setTray, trayOn } from "./quick";
 import { ShortcutEditor } from "./Shortcuts";
 import { searchSettings, SECTION_LABELS, settingId, type SettingItem } from "./settings-search";
 import { CHIP_LOOKS, chipLook, setChipLook, type ChipLook } from "./Skills";
-import { errorText, inOrder, kept, load, save, useFocusWhileMounted, useLibraryChanges, useNarrow, type Notify } from "./util";
+import { errorText, inOrder, kept, load, pickWithArrows, save, useFocusWhileMounted, useLibraryChanges, useNarrow, type Notify } from "./util";
+import { setTheme, THEMES, useTheme, type Theme } from "./theme";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, SIZES, smaller, SPACINGS, useReading, WIDTHS, type Font, type Page, type Spacing, type Width } from "./reading";
 import * as RadioGroup from "@radix-ui/react-radio-group";
 
 type Vendor = "claude" | "codex";
-type Review = { goal_minutes: number; weekdays_only: boolean; new_per_day: number; remix: boolean; plan: string; reminder: string };
+type Review = import("../../../packages/cli/src/answers").ReviewSettings;
 /** `problems`: values in skills.yaml Ore left out for their defaults (a hand edit it can't use). */
 type Job = "tutor" | "grade" | "write" | "ask";
 type JobAi = { ai: Vendor; model: string } | null;
@@ -100,7 +102,7 @@ export function useReminderAgent() {
  *  what it does and its control. Every change saves at once; Esc goes back to where he was. */
 export type { Section as SettingsSection };
 /** The iPhone's Settings says the same (phone/Settings.tsx). */
-export const VOICE_TEXT = "A word from the mole when a session ends on a new level, a met goal or a rare recall.";
+export const VOICE_TEXT = "A word from the mole when a session ends on a met goal or a rare recall.";
 
 export function Settings({ section: initial, onClose, notify, giveBack }: { giveBack: () => HTMLElement | null; section?: Section; onClose: () => void; notify: Notify }) {
   const [section, setSection] = useState<Section>(() => initial ?? (SECTIONS.some((s) => s.id === load(LAST)) ? (load(LAST) as Section) : SECTIONS[0].id));
@@ -241,7 +243,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
     return ok;
   };
   /** What each goal setting is called in an Undone toast. */
-  const NAMES: Record<string, string> = { minutes: "Minutes a day", "weekdays-only": "Weekdays only", "new-per-day": "New exercises a day", plan: "When you review", remix: "Remix exercises" };
+  const NAMES: Record<string, string> = { "ask-plans": "Ask if a plan came up", minutes: "Minutes a day", "weekdays-only": "Weekdays only", "new-per-day": "New exercises a day", plan: "When you review", remix: "Remix exercises" };
   const setGoal = async <K extends keyof Review>(key: K, flag: string, value: Review[K]): Promise<boolean> => {
     const d = dataRef.current;
     if (!d) return false;
@@ -393,6 +395,9 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
           <div className="settings-page">
             <div className="settings-title">
               <h1>{title}</h1>
+              {/* Beside the title, where it takes no height: on a line of its own it pushed the page down as it came
+                  and up as it went, under a click (F2199). */}
+              {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}
             </div>
             {error && (
               <p className="err">
@@ -400,7 +405,6 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                 {!data && <button className="settings-btn" style={{ marginLeft: 8 }} onClick={() => (ref.current?.focus(), setTries((n) => n + 1))}>Try again</button>}
               </p>
             )}
-            {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}
             {data?.problems?.map((p) => <p key={p} className="err">skills.yaml in your library: {p}. Fix it in a text editor.</p>)}
 
             <Tabs.Content value="reading" tabIndex={-1}>
@@ -435,7 +439,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                 <Row title="Line spacing">
                   <Seg label="Line spacing" value={spacing} options={SPACINGS} onChange={(v) => setSpacing(v as Spacing)} />
                 </Row>
-                <Row title="Reading page" text="The rest of the app stays dark.">
+                <Row title="Reading page" text="A source’s page can be light in a dark app, or dark in a light one.">
                   <Previews label="Reading page" value={page} options={PAGES} onChange={(v) => setPage(v as Page)} render={(o) => <span className="preview-page" data-page={o.id}><i /><i /><i /></span>} />
                 </Row>
                 <Row title="Reading font">
@@ -493,19 +497,22 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
 
             <Tabs.Content value="general" tabIndex={-1}>
               <Group>
+                <AppearanceRow />
                 <Row title="Skill tags" text="How a source's skills show in lists. Icon only leaves more room for titles.">
                   <Seg label="Skill tags" value={chips} options={CHIP_LOOKS} onChange={(v) => { setChipLook(v as ChipLook); setChips(v as ChipLook); }} />
                 </Row>
-                {data && (
-                    <Row title="Library folder" text="Your sources, notes and exercises, kept as plain files.">
-                      <Hint text={data.library}>
-                        <span className="settings-path">{home(data.library)}</span>
-                      </Hint>
-                      <button className="settings-btn" onClick={() => openPath(data.library).catch((e) => notify(errorText(e), "error"))}>
-                        Show in Finder
-                      </button>
-                    </Row>
-                )}
+                {/* Drawn before the library's settings are in, so the rows under it don't move as they land and a
+                    click on a switch as Settings opens isn't lost (F2199). */}
+                <Row title="Library folder" text="Your sources, notes and exercises, kept as plain files.">
+                  {data && (
+                    <Hint text={data.library}>
+                      <span className="settings-path">{home(data.library)}</span>
+                    </Hint>
+                  )}
+                  <button className="settings-btn" disabled={!data} onClick={() => data && openPath(data.library).catch((e) => notify(errorText(e), "error"))}>
+                    Reveal in Finder
+                  </button>
+                </Row>
               </Group>
               <Group title="Sound">
                 <Row title="Sound effects" text="A short sound when you show an answer, rate it, reach your goal and finish." htmlFor="sounds">
@@ -533,6 +540,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                       onChange={(v) => void setGoal("goal_minutes", "minutes", Number(v))}
                     />
                   </Row>
+                  <Row title="Ask if a plan came up" htmlFor="ask-plans"><Switch.Root id="ask-plans" className="switch" checked={data.review.ask_plans} onCheckedChange={(v) => void setGoal("ask_plans", "ask-plans", v)}><Switch.Thumb className="switch-thumb" /></Switch.Root></Row>
                   <Row title="Weekdays only" text="Weekends never count against your week." htmlFor="weekdays">
                     <Switch.Root
                       id="weekdays"
@@ -718,6 +726,8 @@ function setSyncJob(job: SyncJob | null) {
 }
 const COPY_SLOT = "sync-copy";
 
+const takeKeys = (b: HTMLElement | null) => b?.focus({ preventScroll: true });
+
 /** His Ore Cloud account, the same on the Mac and the iPhone (cloud.ts): Apple's own Sign in with Apple button
  *  (white, for a dark page: HIG), or that he is signed in, with Sign out and Delete account. Deleting can't be
  *  taken back, so it asks first on both: a step with the one red row that does it (D398; a sheet on the iPhone). */
@@ -729,14 +739,14 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   /** He pressed something here: focus follows to the button that took its place. */
-  const moved = useRef(false);
+  const moved = useRef<string | null>(null);
   useEffect(() => {
     let live = true;
     cloud.signedIn().then((on) => live && setSignedIn(on), () => live && setSignedIn(false));
     return () => { live = false; };
   }, []);
   useEffect(() => {
-    if (moved.current && !busy) (moved.current = false, box.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true }));
+    if (moved.current && !busy) (box.current?.querySelector<HTMLElement>(moved.current)?.focus({ preventScroll: true }), (moved.current = null));
   }, [signedIn, busy]);
 
   const run = async (what: "in" | "out" | "delete", action: string, call: () => Promise<unknown>) => {
@@ -752,7 +762,9 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
     // What the shell holds now, whatever the answer was. A closed Apple sheet changes nothing and says nothing.
     const now = await cloud.signedIn().catch(() => !!was);
     if (!was && now) signedInToSync();
-    moved.current = now !== was;
+    // A failed delete gives the keys back only if they are still where it left them.
+    const waiting = document.activeElement === document.body || !!document.activeElement?.matches(".cloud-account [aria-disabled]");
+    moved.current = now !== was ? "button" : what === "delete" && waiting ? ".danger" : null;
     setSignedIn(now);
     setBusy(null);
   };
@@ -774,7 +786,8 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
             <SyncRows notify={notify} busy={!!busy} job={job} />
             <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this ${here} stays.`}>
               {busy === "delete" ? (
-                <button className="settings-btn" disabled>Deleting…</button>
+                // Takes the keys the menu held; a disabled button can't (F3234).
+                <button ref={takeKeys} className="settings-btn" aria-disabled="true">Deleting…</button>
               ) : PHONE && busy ? (
                 <button className="settings-btn danger" aria-label="Delete account" disabled>Delete…</button>
               ) : PHONE ? (
@@ -878,7 +891,7 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
     }
   };
   const waiting = useLate(PHONE && !!job && !job.retry, 250);
-  const progress = waiting && job && <Working stage="write" label={job.step === "on" ? "Turning on Ore Sync…" : "Turning off Ore Sync…"} />;
+  const progress = waiting && job && <Working label={job.step === "on" ? "Turning on Ore Sync…" : "Turning off Ore Sync…"} />;
   const mac = async (step: SyncJob["step"]) => {
     if (busy || syncing || on === null) return;
     requestedCopy.current = step === "move";
@@ -1138,8 +1151,16 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
       setText(latest.current);
     });
   };
+  const commit = () => {
+    const v = text.trim().replace(/[.,;]+$/, "");
+    setText(v);
+    if (v !== plan) save(v);
+    else kept.current = null;
+  };
   /** Enter or Esc already settled it: the blur their focus move causes saves nothing more. */
   const settled = useRef(false);
+  /** A plan longer than its field ends in …, and the pointer resting on it reads the rest. */
+  const [cut, setCut] = useState(false);
   // Leaving the field hands focus to the sheet, not the page under it, so the next Esc closes Settings.
   // On the iPhone there is no sheet: the keyboard goes, as Return does in iOS Settings.
   const done = (field: HTMLElement) => {
@@ -1150,42 +1171,39 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
   return (
     <span className="settings-plan">
       After
-      <input
-        className="field"
-        aria-label="After what do you review?"
-        placeholder="my morning coffee"
-        maxLength={80}
-        value={text}
-        onChange={(e) => ((kept.current = e.target.value), setText(e.target.value))}
-        // Clicking away saves it, as Enter does (D211).
-        onFocus={() => (settled.current = false)}
-        onBlur={() => {
-          if (settled.current) return;
-          if (!document.hasFocus()) return;
-          const v = text.trim().replace(/[.,;]+$/, "");
-          setText(v);
-          if (v !== plan) save(v);
-          else kept.current = null;
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            const v = text.trim().replace(/[.,;]+$/, "");
-            setText(v);
-            if (v !== plan) save(v);
-            else kept.current = null;
-            settled.current = true;
-            done(e.currentTarget);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            kept.current = null;
-            setText(plan);
-            settled.current = true;
-            done(e.currentTarget);
-          }
-        }}
-      />
+      <Hint text={text} off={!cut}>
+        <input
+          className="field"
+          onPointerEnter={(e) => setCut(e.currentTarget.scrollWidth > e.currentTarget.clientWidth)}
+          aria-label="After what do you review?"
+          placeholder="my morning coffee"
+          maxLength={80}
+          value={text}
+          onChange={(e) => ((kept.current = e.target.value), setText(e.target.value))}
+          // Clicking away saves it, as Enter does (D211).
+          onFocus={() => (settled.current = false)}
+          onBlur={() => {
+            if (settled.current) return;
+            if (!document.hasFocus()) return;
+            commit();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit();
+              settled.current = true;
+              done(e.currentTarget);
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              kept.current = null;
+              setText(plan);
+              settled.current = true;
+              done(e.currentTarget);
+            }
+          }}
+        />
+      </Hint>
       , I review.
     </span>
   );
@@ -1227,8 +1245,10 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   const list = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   /** When it opened: the pointer-up of the click that opened it lands on the row moved under the pointer,
-   *  and Radix picks a row on a pointer-up it never saw go down, so a quick click would pick the current choice. */
+   *  and Radix picks a row on a pointer-up it never saw go down, so a quick click would pick the current choice.
+   *  So does a slower one let go where it was pressed, as every click is on a busy machine (F2378). */
   const opened = useRef(0);
+  const pressed = useRef({ x: 0, y: 0 });
   const open = (o: boolean) => {
     if (!o) return;
     opened.current = performance.now();
@@ -1250,9 +1270,14 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   // until then they sat on the page: an Esc pressed in that gap closed Settings with nothing focused for the whole
   // of its closing (F1295). Not when he pressed elsewhere: that has the keys already.
   const content = useCallback((el: HTMLDivElement | null) => {
-    // Only once it is shut: in development React also calls this with null as an open menu first draws.
-    if (!el && list.current?.dataset.state === "closed" && list.current.contains(document.activeElement)) button.current?.focus({ preventScroll: true });
     list.current = el;
+    const stop = more(el);
+    return () => {
+      // Only once it is shut: in development React also takes the ref away as an open menu first draws.
+      if (el?.dataset.state === "closed" && el.contains(document.activeElement)) button.current?.focus({ preventScroll: true });
+      list.current = null;
+      stop?.();
+    };
   }, []);
   // Rows that arrive under an open menu (the models, asked when Settings opens) redraw the row he was on: the
   // keys go back to the current choice, where they fell to the page and ↑ ↓ did nothing (F1112).
@@ -1263,7 +1288,7 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   const current = options.find((o) => o.id === value)?.label ?? value;
   return (
     <DropdownMenu.Root onOpenChange={open}>
-      <DropdownMenu.Trigger ref={button} className="settings-btn settings-select" aria-label={label} disabled={disabled}>
+      <DropdownMenu.Trigger ref={button} className="settings-btn settings-select" aria-label={label} disabled={disabled} onPointerDown={(e) => void (pressed.current = { x: e.clientX, y: e.clientY })}>
         <span className="settings-select-label">{current}</span>
         <CaretUpDown size={12} aria-hidden="true" />
       </DropdownMenu.Trigger>
@@ -1280,7 +1305,7 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
             {options.map((o, i) => {
               const head = o.group && o.group !== options[i - 1]?.group ? <DropdownMenu.Label key={`in ${o.group}`} className="note-menu-head">{o.group}</DropdownMenu.Label> : null;
               const item = (
-                <DropdownMenu.RadioItem key={o.id || "default"} value={o.id} className="menu-item check" onPointerUp={(e) => performance.now() - opened.current < 300 && e.preventDefault()}>
+                <DropdownMenu.RadioItem key={o.id || "default"} value={o.id} className="menu-item check" onPointerUp={(e) => (performance.now() - opened.current < 300 || Math.hypot(e.clientX - pressed.current.x, e.clientY - pressed.current.y) < 4) && e.preventDefault()}>
                   <span className="menu-tick">
                     <DropdownMenu.ItemIndicator>
                       <Tick />
@@ -1301,11 +1326,21 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   );
 }
 
+/** Light or dark for the whole app (theme.ts), on the Mac and the iPhone alike. */
+export function AppearanceRow() {
+  const theme = useTheme();
+  return (
+    <Row title="Appearance" text={`Auto follows ${PHONE ? "the iPhone" : "your Mac"}.`}>
+      <Previews label="Appearance" value={theme} options={THEMES} onChange={(v) => setTheme(v as Theme)} render={(o) => <span className="preview-page" data-page={o.id}><i /><i /><i /></span>} />
+    </Row>
+  );
+}
+
 /** A choice picked from small previews of itself (D151; Rare UI's theme selector): a radio group of cards, the
  *  picked one ringed, arrows move and pick. */
 function Previews<T extends { id: string; label: string }>({ label, value, options, onChange, render }: { label: string; value: string; options: readonly T[]; onChange: (v: string) => void; render: (o: T) => ReactNode }) {
   return (
-    <RadioGroup.Root className="previews" orientation="horizontal" loop aria-label={label} value={value} onValueChange={(v) => v && v !== value && onChange(v)}>
+    <RadioGroup.Root className="previews" orientation="horizontal" onKeyDownCapture={pickWithArrows} aria-label={label} value={value} onValueChange={(v) => v && v !== value && onChange(v)}>
       {options.map((o) => (
         <RadioGroup.Item key={o.id} value={o.id} className="preview">
           {render(o)}

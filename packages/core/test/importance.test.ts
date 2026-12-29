@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { writeNewCard } from "../src/cards.ts";
 import { addSnippet, addSource, addText } from "../src/ingest/index.ts";
 import { paths } from "../src/library.ts";
-import { acceptSuggestedSkill, addSkill, archiveSkill, cardPriority, desiredRetention, loadSkills, setItemSkills, setSkillLook, undoSuggestedSkill } from "../src/skills.ts";
+import { acceptSuggestedSkill, addSkill, archiveSkill, cardPriority, desiredRetention, loadSkills, fileItemSkills, setSkillLook, undoSuggestedSkill } from "../src/skills.ts";
 import { findItem, setItemPriority, updateItemMeta } from "../src/items.ts";
 import { openIndex } from "../src/db.ts";
 import { dueQueue } from "../src/study.ts";
@@ -66,7 +66,7 @@ describe("skill importance (D173)", () => {
     const { lib, item } = await setup();
     const gtm = await addSkill(lib, "Go-to-market");
     await archiveSkill(lib, gtm.id, true);
-    await setItemSkills(lib, item.meta.id, [gtm.id]);
+    await fileItemSkills(lib, item.meta.id, [gtm.id]);
     expect(loadSkills(lib).skills.find((s) => s.id === gtm.id)!.archived).toBeUndefined();
     await archiveSkill(lib, gtm.id, true);
     await addText(lib, "A podcast on sales-led growth.", { skills: [gtm.id] });
@@ -144,8 +144,8 @@ describe("a source's own importance", () => {
   test("a skill's importance changing moves the sources that follow it, and leaves one he set", async () => {
     const { lib, item, mk } = await setup();
     const { item: other } = await addSnippet(lib, { text: "A second source, set by hand." });
-    await setItemSkills(lib, item.meta.id, ["habits"]);
-    await setItemSkills(lib, other.meta.id, ["habits"]);
+    await fileItemSkills(lib, item.meta.id, ["habits"]);
+    await fileItemSkills(lib, other.meta.id, ["habits"]);
     const follows = mk("Follows its skill?", ["habits"]);
     const set = writeNewCard(lib, { kind: "card", item: other.meta.id, skills: ["habits"], topics: [], content_type: "fact", question: "Set by hand?", answer: "A", rubric: [] });
     await setItemPriority(lib, other.meta.id, "P2");

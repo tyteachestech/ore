@@ -30,6 +30,11 @@ function marked(a: Annotation, mark: Mark, enabled: boolean) {
   return withMarks(a, enabled ? [...before, mark] : before.filter((m) => m !== mark));
 }
 
+/** The one colour a highlight's passage takes: its mark's, or the plain one's when it has none or several. */
+export const tintOf = (marks: readonly Mark[]): Intent => (marks.length === 1 ? marks[0]! : "keep");
+/** Its marks once `intent` is turned on or off, as `setIntent` leaves them. */
+export const marksAfter = (a: Annotation, intent: Intent, on: boolean): Mark[] => (intent !== "keep" ? marksOf(marked(a, intent, on)) : on ? [] : marksOf(a));
+
 /** Apply only what changed during the first save. A selection that extends an older passage
  *  inherits its other marks, writing and history even if he typed before its id came back. */
 function pendingEdits(saved: Annotation, draft: Annotation, row: Annotation) {

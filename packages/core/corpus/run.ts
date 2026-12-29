@@ -90,7 +90,7 @@ if (process.argv[2] === "--one") {
 async function media(tapePath: string, docOut: string, link: string, kind: string): Promise<never> {
   const { initLibrary } = await import("../src/init.ts");
   const { addSource } = await import("../src/ingest/index.ts");
-  const { record, replay, keptInfo, standInYtDlp } = await import("./tape.ts");
+  const { record, replay, keptInfo, standInYtDlp, withoutAsker } = await import("./tape.ts");
   const root = mkdtempSync(join(tmpdir(), "ore-corpus-"));
   const t0 = Date.now();
   const live = !existsSync(tapePath);
@@ -141,7 +141,7 @@ async function media(tapePath: string, docOut: string, link: string, kind: strin
     if (taping) {
       taping.restore();
       mkdirSync(dirname(tapePath), { recursive: true });
-      writeFileSync(tapePath, gzipSync(JSON.stringify({ ...taping.tape(), ...(ytdlp ? { ytdlp } : {}) })));
+      writeFileSync(tapePath, gzipSync(JSON.stringify(withoutAsker({ ...taping.tape(), ...(ytdlp ? { ytdlp } : {}) }))));
     }
     rmSync(root, { recursive: true, force: true });
   }

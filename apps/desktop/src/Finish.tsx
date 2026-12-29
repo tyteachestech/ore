@@ -1,22 +1,22 @@
 import { hasMark } from "../../../packages/core/src/marks";
-import { CaretDown, CaretUp, Check, Circle, CircleHalf, MagnifyingGlass, X } from "./icons";
+import { passageText, readTo, stopsPartway } from "../../../packages/core/src/text-map";
+import { KeyPointIcon, KeyPointOff, CaretDown, CaretUp, Check, Circle, CircleHalf, MagnifyingGlass, X } from "./icons";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Grow } from "./Grow";
-import { PixelGem } from "./PixelIcon";
-import { drafting } from "./drafting";
+import { draftExercises, drafting } from "./drafting";
 import { ExerciseText } from "./ExerciseText";
+import { spoken } from "./math-md";
 import { Hint } from "./Hint";
 import { is } from "./keys";
-import { ore, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Notes, type Prequestion, type Skill } from "./ore";
-import { stampBefore } from "./transcript";
+import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Prequestion, type Skill } from "./ore";
+import { stampBefore, VIDEO_END } from "./transcript";
 import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
-import { Matrix, OVER_MS, useLate, Working } from "./Working";
-import { PixelBurst } from "./Burst";
+import { Spinner, OVER_MS, useLate, Working } from "./Working";
 
-/** What Finish and ChapterRecall need from the source note: wait for a pending edit before the CLI
- *  appends to notes.md, then take the text it returns. */
-type NotesSync = { flushNotes: () => Promise<boolean>; onNotes: (text: string) => void };
+/** What Finish needs from the source note: wait for a pending edit before the CLI appends to notes.md, then show the
+ *  file, with what he has typed since (Finish closes while it saves). */
+type NotesSync = { flushNotes: () => Promise<boolean>; onNotes: () => void };
 
 /** The source behind the quiz panel: null keeps it blurred (D52); otherwise it shows, stepping
  *  through `quotes` with `at` the current one (D55). */
@@ -26,11 +26,14 @@ type Props = NotesSync & {
   doc: Doc;
   /** How far he got (D100): the body offset of the furthest point read or played, if he has been in it. */
   reached?: number;
+  /** His source note, null while it loads: it holds what he wrote on where he'd use this at an earlier finish. */
+  notes?: string | null;
   blocked: boolean;
   setReveal: (r: Reveal) => void;
   /** The passage the stepper is on: whether it is a key point already, and the one click that marks it. */
   keyPoint?: { on: boolean; toggle: () => void };
-  onCancel: () => void;
+  /** `saved`: what this finish wrote before he chose to keep reading. */
+  onCancel: (saved?: Partial<Doc>) => void;
   onDone: () => void;
   /** Finish has saved all it has (true), or a save after Done failed and it stays open with his work (false): the
    *  phone keeps Finish open for a relaunch only while something is left to save. */
@@ -65,33 +68,18 @@ function keptDraft(doc: Doc): Draft | undefined {
 }
 const dropDraft = (id: string) => (drafts.delete(id), keptDrafts.delete(id));
 
-/** Sources whose cards failed to draft, each with its retry: one toast says them all (the latest reason),
- *  and its Try again drafts them all, so a second failure never hides the first one's way back. */
-/** How a drafting run ended: with exercises (or rightly skipped), with nothing to draft from, or failed. */
-type Drafted = "drafted" | "none" | false;
-const undrafted = new Map<string, { title: string; run: () => Promise<Drafted> }>();
-function sayUndrafted(notify: Notify, why: string) {
-  const left = [...undrafted.values()];
-  if (!left.length) return;
-  const what = left.length === 1 ? `Exercises for “${left[0]!.title}”` : `Exercises for ${left.length} sources`;
-  // He asked for this one, so it shows while it runs and says when it's done (rehearsal 2026-11-15); a
-  // failure takes the same slot with its own Try again.
-  const again = () => {
-    const runs = [...undrafted.values()];
-    undrafted.clear();
-    notify(`Drafting ${what.replace(/^E/, "e")}…`, "progress", undefined, undefined, undefined, false, "drafting");
-    void Promise.all(runs.map((r) => r.run())).then((ok) => {
-      // Only what was drafted is called drafted: a run that had nothing to draft from says so itself, in this slot.
-      if (ok.every(Boolean) && ok.includes("drafted")) notify(`${what} drafted.`, "info", undefined, undefined, undefined, false, "drafting");
-    });
-  };
-  notify(`${what} weren’t drafted: ${why}`, "error", undefined, undefined, again, true, "drafting");
+/** How far a finish covers (D100), or undefined for all of it: the furthest he read on this device (`here`), marked, or
+ *  had read when he finished on the other one, which leaves its questions for the Mac (F738). That finish saves where he
+ *  stopped, so his recall with no such place covers the whole source. */
+export function finishedTo(doc: Doc, here: number, marks: { exact: string; start: number; end: number }[]): number | undefined {
+  if (doc.recall && doc.reached === undefined && doc.prequestions?.length) return undefined;
+  return readTo(doc.body, Math.max(here, doc.reached ?? 0) || Infinity, marks);
 }
 
 /** The finish step as a quiz panel beside the blurred source (D52 to D56): free recall first, then
  *  each prequestion is answered, rated for confidence and checked against its key points, with the
  *  source shown only after the attempt. */
-export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, onDone, onMarked, nextLesson, notify, flushNotes, onNotes, skills, highlightsSaved }: Props) {
+export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCancel, onDone, onMarked, nextLesson, notify, flushNotes, onNotes, skills, highlightsSaved }: Props) {
   // The finished badge bursts in the colour of the source's first coloured skill (D153).
   const burstColor = doc.skills.map((id) => skills?.find((s) => s.id === id)?.color).find(Boolean);
   const draft = drafts.get(doc.id) ?? keptDraft(doc);
@@ -99,8 +87,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   /** "Skip a part of this source?" (D100): his words, sent to the AI with the recall. */
   const [leave, setLeave] = useState(draft?.leave ?? doc.leave_out?.text ?? "");
   // Stopped before the last few lines: the finish covers what he reached, shown as where he stopped.
-  const partway = reached !== undefined && doc.body.length - reached > 400;
-  const upTo = partway ? (stampBefore(doc.body, reached) ?? headingBefore(doc.body, reached, doc.title)) : undefined;
+  const partway = reached !== undefined && stopsPartway(doc.body, reached);
+  const upTo = useMemo(() => partway ? (stampBefore(doc.body, reached) ?? headingBefore(doc.body, reached, doc.title)) : undefined, [partway, doc.body, reached, doc.title]);
   const [step, setStep] = useState(draft?.step ?? 0); // 0 recall, 1..n questions, n + 1 done
   const [recall, setRecall] = useState(draft?.recall ?? doc.recall?.text ?? "");
   const [answers, setAnswers] = useState(() => draft?.answers ?? qs.map((q) => q.after ?? ""));
@@ -109,10 +97,14 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   /** Marked done by "Just mark done"; otherwise the closing card asks, Done or Keep reading (2026-10-31). */
   const [marked, setMarked] = useState(false);
   const [checked, setChecked] = useState<boolean[]>(() => qs.map(() => false));
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  /** "Just mark done" is saving: its own button says so. */
+  const [skipping, setSkipping] = useState(false);
+  const busy = saving || skipping;
   const [pointsError, setPointsError] = useState<string | null>(null);
   const [checking, setChecking] = useState<Set<number>>(new Set());
-  const [checkError, setCheckError] = useState<string | null>(null);
+  /** Why a question's check failed, by question: one that fails after he has moved on is not the next one's. */
+  const [checkErrors, setCheckErrors] = useState<Record<number, string>>({});
   const [feedback, setFeedback] = useState<Feedback | string | null>(null); // a string is an error
   const feedbackRun = useRef<Promise<unknown> | null>(null);
   /** His recall is saved and wants feedback, which starts on the closing card: it reads the quiz's answers too, and
@@ -162,15 +154,16 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
 
   // Once a question is checked and its key points exist, the AI marks what the answer covered.
   const runCheck = (i: number) => {
-    setCheckError(null);
+    setCheckErrors(({ [i]: _, ...others }) => others);
     setChecking((s) => new Set(s).add(i));
     ore<Prequestion>("check", doc.id, String(i + 1)).then(
-      (p) => setQs((cur) => cur.map((x, j) => (j === i ? { ...x, check: p.check } : x))),
-      (e) => setCheckError(errorText(e)),
+      // The check can leave out a key point the question never asked for, so its points come with its marks.
+      (p) => setQs((cur) => cur.map((x, j) => (j === i ? { ...x, points: p.points, check: p.check } : x))),
+      (e) => setCheckErrors((all) => ({ ...all, [i]: errorText(e) })),
     ).finally(() => setChecking((s) => (s.delete(i), new Set(s))));
   };
   useEffect(() => {
-    if (qi < 0 || !isChecked || !q?.points?.length || q.check || checking.has(qi)) return;
+    if (qi < 0 || !isChecked || !q || !order.length || q.check || q.after === "no idea" || checking.has(qi)) return;
     runCheck(qi);
   }, [qi, isChecked, q?.points, q?.check]);
 
@@ -180,24 +173,32 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     runCheck(qi);
   };
 
-  // Passages for the checked question: missed points first once the marks are in (D54, D55).
+  // No idea covers nothing, so there is nothing to ask the AI (F2315).
+  const noIdea = q?.after === "no idea";
+  const cov = q?.check?.covered ?? (noIdea ? q?.points?.map(() => false) : undefined);
+  // Passages for the checked question: missed points first once the marks are in (D54, D55). A point found only past
+  // where he stopped is no miss of his: it stays in the saved key, for a later finish.
   const order = useMemo(() => {
     if (!q?.points) return [];
-    const idx = q.points.map((_, i) => i);
-    const cov = q.check?.covered;
-    return cov ? [...idx.filter((i) => !cov[i]), ...idx.filter((i) => cov[i])] : idx;
+    const idx = q.points.map((_, i) => i).filter((i) => !partway || !q.points![i]!.evidence.length || q.points![i]!.evidence.some((e) => e.start < reached!));
+    const covered = q.check?.covered;
+    return covered ? [...idx.filter((i) => !covered[i]), ...idx.filter((i) => covered[i])] : idx;
   }, [q?.points, q?.check?.covered]);
   const passages = useMemo(() => {
     const byStart = new Map<number, { e: Evidence; points: Set<number> }>();
     for (const i of order) for (const e of q!.points![i]!.evidence) {
       const passage = byStart.get(e.start);
-      if (passage) passage.points.add(i);
+      if (passage) {
+        passage.points.add(i);
+        // Two points can quote from one start: the longer quote holds the words of both.
+        if (e.end > passage.e.end) passage.e = e;
+      }
       else byStart.set(e.start, { e, points: new Set([i]) });
     }
     return [...byStart.values()];
   }, [order]);
   useEffect(() => {
-    if (!moved.current) setAt(0);
+    setAt((a) => (moved.current ? Math.min(a, Math.max(0, passages.length - 1)) : 0));
   }, [passages]);
   useEffect(() => {
     setReveal(isChecked || step > n ? { quotes: passages.map((p) => p.e), at: Math.min(at, Math.max(0, passages.length - 1)) } : null);
@@ -219,27 +220,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     // Drafts review items from Card highlights and the prequestions (D19), after the recall
     // feedback so the prompts' rubrics include what he missed.
     // Run in the app, not detached, so a failure says why at once, wherever he has gone, with a retry.
-    // Its Try again is the only way back to the cards, so the failure stays until he acts on it.
-    const run = (): Promise<Drafted> =>
-      drafting(doc.id, ore<{ item?: unknown; cards?: unknown[]; skipped?: string } | null>("enrich", doc.id).then((r) => {
-        // An answer that is no drafting result (real-use round 8) is a failure, with its Try again, never "drafted".
-        // (No answer at all is the mock with its AI off; the CLI always prints one.)
-        if (r && !r.skipped && (typeof r.item !== "string" || !Array.isArray(r.cards))) throw new TypeError("ore enrich gave no drafting result");
-        return r;
-      })).then(
-        (r) => {
-          undrafted.delete(doc.id);
-          // A run with something to draft from that drafted nothing: say so, and what gives it something.
-          const none = !!r && !r.skipped && !r.cards?.length;
-          if (none) void back.then(() => notify(`No exercises came from “${doc.title}”: mark a Key point to draft some.`, "info", undefined, undefined, undefined, false, "drafting"));
-          return none ? "none" : "drafted";
-        },
-        (e) => {
-          undrafted.set(doc.id, { title: doc.title, run });
-          void back.then(() => sayUndrafted(notify, errorText(e)));
-          return false;
-        },
-      );
+    const run = () => draftExercises(doc.id, doc.title, ore, notify, back);
     if (PHONE) return; // Cards are drafted on the Mac (D78.3); said once in the panel, not as a failure.
     // Being drafted from here on, the wait for the recall's feedback included: Review this source says so (F734).
     if (feedbackRun.current) void drafting(doc.id, feedbackRun.current.then(run, run));
@@ -259,21 +240,35 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
 
   /** Some questions are to be left out before the quiz (D100). */
   const scoped = !!qs.length && (partway || !!leave.trim() || !!doc.leave_out || qs.some((p) => p.skipped));
+  /** Continue has waited well past the usual for the AI that says which: he is told, and offered the questions as they are. */
+  const goOn = useRef(() => {});
+  const stuck = useLate(busy && step === 0 && scoped, OVER_MS);
   /** D100: before the questions, leave out the ones past where he stopped or that his note rules out
-   *  (that needs the key points, being found meanwhile). Returns how many questions are left. */
-  async function applyScope(): Promise<number | null> {
-    if (!scoped) return n;
-    await pointsRun.current?.catch(() => {});
+   *  (that needs the key points, being found meanwhile). Returns how many questions are left. `quiz` false: none will be
+   *  asked, so where he stopped and his words are only saved, for the drafting, and nothing waits for the AI. */
+  async function applyScope(quiz = true): Promise<number | null> {
+    // With no questions yet, where he stopped is saved for the ones still to come; read to the end since, that place goes.
+    if (!scoped && !partway && doc.reached === undefined) return n;
+    quiz &&= scoped;
+    const args = [doc.id, ...(partway ? [opt("reached", String(reached))] : []), ...(leave.trim() ? [opt("leave-out", leave.trim())] : [])];
+    const job = `scope-${doc.id}`;
+    // He need not wait for an AI that doesn't answer: past the usual time he may go on, with every question. That stops
+    // the run (landing later, it would leave out questions he has answered by then), and saves where he stopped and his
+    // words without it: the drafting keeps to them (D100).
+    let on = false;
+    const goingOn = new Promise<null>((go) => (goOn.current = () => ((on = true), go(null))));
     let r: { prequestions: Prequestion[] };
     try {
-      r = await ore<{ prequestions: Prequestion[] }>("scope", doc.id, ...(partway ? [opt("reached", String(reached))] : []), ...(leave.trim() ? [opt("leave-out", leave.trim())] : []));
+      r = (quiz ? await Promise.race([goingOn, (pointsRun.current ?? Promise.resolve()).then(() => (on ? null : oreJob<typeof r>(job, null, "scope", ...args)))]) : null)
+        ?? (await cancelOre(job), await ore<typeof r>("scope", ...args, "--no-ai"));
     } catch (e) {
       // His recall and note stay; Continue tries again.
       notify(`Couldn’t leave that out: ${errorText(e)} Try again, or clear “Skip a part of this source?”.`, "error");
       return null;
     }
-    setQs((cur) => cur.map((p, i) => ({ ...p, points: p.points ?? r.prequestions[i]?.points, skipped: r.prequestions[i]?.skipped })));
-    return r.prequestions.filter((p) => !p.skipped).length;
+    const { prequestions } = r;
+    setQs((cur) => cur.map((p, i) => ({ ...p, points: p.points ?? prequestions[i]?.points, skipped: prequestions[i]?.skipped })));
+    return prequestions.filter((p) => !p.skipped).length;
   }
 
   async function submitRecall() {
@@ -284,7 +279,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
       const left = await applyScope();
       if (left === null) return;
       if (recall.trim()) {
-        onNotes((await ore<{ notes: string }>("recall", doc.id, opt("text", recall.trim()))).notes);
+        await ore("recall", doc.id, opt("text", recall.trim()));
+        onNotes();
         // Feedback on the recall is AI, which the phone can't run (D78.3): nothing to wait for or fail.
         if (!PHONE) setWantFeedback(true);
       }
@@ -309,8 +305,11 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
       const args = ["prequestion", doc.id, String(qi + 1), opt("after", text)];
       if (conf[qi] && !noIdea) args.push(opt("confidence", String(conf[qi])));
       const p = await ore<Prequestion>(...args);
-      setQs((cur) => cur.map((x, j) => (j === qi ? { ...x, after: p.after, confidence: p.confidence, check: p.check } : x)));
-      if (noIdea) setAnswers((v) => v.map((x, j) => (j === qi ? "no idea" : x)));
+      setQs((cur) => cur.map((x, j) => (j === qi ? { ...x, after: p.after, confidence: p.confidence, points: p.points ?? x.points, check: p.check } : x)));
+      if (noIdea) {
+        setAnswers((v) => v.map((x, j) => (j === qi ? "no idea" : x)));
+        setConf((v) => v.map((x, j) => (j === qi ? undefined : x))); // saved with none: he wasn't sure of an answer he didn't give
+      }
       setChecked((v) => v.map((x, j) => (j === qi ? true : x)));
     } catch (e) {
       notify(errorText(e), "error");
@@ -320,10 +319,10 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     }
   }
 
-  function next() {
-    setCheckError(null);
-    setStep(step + 1);
-  }
+  const next = () => setStep(step + 1);
+
+  const saveUse = () => ore("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections")).then(onNotes);
+  const used = notes?.match(/(?:^|\n)## Use and connections\n([\s\S]*?)(?=\n## |$)/)?.[1]!.trim();
 
   // Its step goes on the history only after the write and the moment (App's onDone): ⌘Z meanwhile waits for it
   // (F481), so it takes back the finish, not the step before it.
@@ -332,7 +331,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     setBusy(true);
     try {
       if (!marked) await markDone();
-      if (use.trim()) onNotes((await ore<Notes>("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections"))).text);
+      if (use.trim()) await saveUse();
     } catch (e) {
       notify(errorText(e), "error");
       onMarked?.(false);
@@ -358,21 +357,26 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   async function keepReading() {
     setBusy(true);
     try {
-      if (use.trim()) onNotes((await ore<Notes>("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections"))).text);
+      if (use.trim()) await saveUse();
     } catch (e) {
       notify(errorText(e), "error");
       setBusy(false);
       return;
     }
     dropDraft(doc.id);
-    onCancel();
+    onCancel({
+      prequestions: qs,
+      reached: partway ? reached : undefined,
+      leave_out: leave.trim() ? { text: leave.trim() } : undefined,
+      ...(recall.trim() && { recall: { at: new Date().toISOString(), text: recall.trim() } }),
+    });
   }
 
   /** "Just mark done": straight to the closing card; its Done drafts the cards. */
   async function skipQuiz() {
-    setBusy(true);
+    setSkipping(true);
     try {
-      const left = await applyScope();
+      const left = await applyScope(false);
       if (left === null) return;
       await markDone();
       onMarked?.(true);
@@ -380,7 +384,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     } catch (e) {
       notify(errorText(e), "error");
     } finally {
-      setBusy(false);
+      setSkipping(false);
     }
   }
 
@@ -485,14 +489,15 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   });
 
   const segments = [0, ...shown.map((_, k) => k + 1)].map((s) => (s < step || (s === step && isChecked) ? "done" : s === step ? "now" : ""));
-  const cov = q?.check?.covered;
-  const got = cov?.filter(Boolean).length ?? 0;
-  const verdict = !cov ? null : got === cov.length ? "yes" : got > 0 ? "part" : "no";
+  const got = order.filter((i) => cov?.[i]).length;
+  /** Its key points came after the scope was set (Go on), and all lie past where he stopped: nothing to mark. */
+  const ahead = !!q?.points?.length && !order.length;
+  const verdict = !cov || ahead ? null : got === order.length ? "yes" : got > 0 ? "part" : "no";
   // The AI step failed (its error shows below): stop saying it is still working.
-  const why = q?.points ? checkError : pointsError;
+  const why = q?.points ? checkErrors[qi] : pointsError;
   const failed = !verdict && !!why;
   // Still waiting on the AI: the badge spins, and past 5 s it says how long this takes.
-  const waiting = isChecked && !verdict && !failed;
+  const waiting = isChecked && !verdict && !failed && !ahead;
   const late = useLate(waiting);
   const over = useLate(waiting, OVER_MS);
 
@@ -501,7 +506,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
       {step === 0 && (
         <>
           <div className="quiz-kicker">Recall</div>
-          <h2 className="quiz-q">What do you remember from “{doc.title}”?</h2>
+          <h2 className="quiz-q recall">What do you remember from “{doc.title}”?</h2>
           <p className="quiz-sub">{upTo ? `Everything up to ${upTo}, in your own words.` : "Everything, in your own words."}</p>
           <Grow ref={field} className="field quiz-answer tall" aria-label="Free recall" value={recall} onChange={(e) => setRecall(e.target.value)} readOnly={busy} placeholder="In your own words…" />
           {qs.length > 0 && (
@@ -516,15 +521,18 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
             />
           )}
           <div className="quiz-grow" />
+          {stuck && <p className="quiz-sub" role="status">This is taking longer than usual. You can go on with every question.</p>}
           <div className="quiz-foot">
-            {(!recall.trim() || recallFailed) && (
+            {stuck ? (
+              <button className="quiz-ghost" onClick={() => goOn.current()}>Go on</button>
+            ) : (!recall.trim() || recallFailed) && (
               <button className="quiz-ghost" onClick={() => void skipQuiz()} disabled={busy}>
-                {recall.trim() ? "Mark done without saving" : "Just mark done"}
+                {skipping ? <Working label="Saving…" /> : recall.trim() ? "Mark done without saving" : "Just mark done"}
               </button>
             )}
             <Hint text={recall.trim() ? "Save to your source note and continue" : "Skip the recall"} keys="finish" side="top">
-              <button className="pill-btn quiz-go" onClick={primary} disabled={busy}>
-                {busy ? <Working label={leave.trim() ? "Leaving that out…" : scoped && finding ? "Finding the key points…" : "Saving…"} /> : recall.trim() ? "Continue" : n ? "Skip to questions" : "Skip"}
+              <button className={`pill-btn quiz-go${recall.trim() ? "" : " quiet"}`} onClick={primary} disabled={busy}>
+                {saving ? <Working label={leave.trim() ? "Leaving that out…" : scoped && finding ? "Finding the key points…" : "Saving…"} /> : recall.trim() ? "Continue" : n ? "Skip to questions" : "Skip"}
               </button>
             </Hint>
           </div>
@@ -585,15 +593,17 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
         <>
           <div className={`quiz-verdict ${verdict ?? "wait"}`} role="status">
             <span className="quiz-badge" aria-hidden="true">
-              {verdict === "yes" ? <Check size={16} weight="bold" /> : verdict === "part" ? <CircleHalf size={16} weight="fill" /> : waiting ? <Matrix /> /* never the check pattern here: in this badge a check means he got it */ : <MagnifyingGlass size={15} weight="bold" />}
+              {verdict === "yes" ? <Check size={16} weight="bold" /> : verdict === "part" ? <CircleHalf size={16} weight="fill" /> : waiting ? <Spinner /> /* never the check pattern here: in this badge a check means he got it */ : <MagnifyingGlass size={15} weight="bold" />}
             </span>
             <div>
-              <b>{verdict === "yes" ? "You got it" : verdict === "part" ? "Partly there" : verdict === "no" ? "Not yet. Here’s where it is" : failed ? (PHONE ? "Not checked here" : "Couldn’t check this one") : q.points ? "Checking your answer…" : "Finding the key points…"}</b>
+              <b>{ahead ? "Not in what you read yet" : verdict === "yes" ? "You got it" : verdict === "part" ? "Partly there" : verdict === "no" ? "Not yet. Here’s where it is" : failed ? (PHONE ? "Not checked here" : "Couldn’t check this one") : q.points ? "Checking your answer…" : "Finding the key points…"}</b>
               <span>
-                {verdict === "yes"
+                {ahead
+                  ? "Its answer is past where you stopped."
+                  : verdict === "yes"
                   ? "Every key point is in your answer."
                   : verdict === "part"
-                    ? `${cov!.length - got === 1 ? "One point is" : "A few points are"} worth a second look.`
+                    ? `${order.length - got === 1 ? "One point is" : "A few points are"} worth a second look.`
                     : verdict === "no"
                       ? "Step through the passages below."
                       : failed && PHONE
@@ -601,7 +611,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                           "Checking answers runs on your Mac for now. Compare your answer with the source when you’re back in it."
                         : failed
                         ? // Why (Codex missing, Claude signed out), so he knows whether a retry can work, as Review says it.
-                          `${why}${/[.!?]$/.test(why!) ? "" : "."} The source is open; compare your answer with it, or `
+                          `${why}${/[.!?]$/.test(why) ? "" : "."} ${passages.length ? "The source is open; compare your answer with it" : "The source is open where you stopped; find the answer there and compare"}, or `
                         : over
                           ? "This is taking longer than usual. The source is open; have a look meanwhile."
                         : late
@@ -621,7 +631,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           {verdict && verdict !== "yes" && conf[qi] === 3 && <p className="quiz-sure-miss">You were sure about this one. Worth a careful look.</p>}
           <div className="quiz-mini"><ExerciseText text={q.q} inline /></div>
           <p className="quiz-yours">{q.after}</p>
-          {q.points && (
+          {order.length > 0 && (
             <>
               <div className="quiz-kicker">Key points</div>
               <ul className="quiz-points">
@@ -632,12 +642,14 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                   const current = passages[at]?.points.has(i);
                   return (
                     <li key={i} className={`${mark === false ? "missed" : mark ? "got" : ""}${current ? " on" : ""}`}>
-                      {cov ? (
+                      {q.check ? (
                         <Hint text={mark ? "Mark as missed" : "Mark as got"}>
-                          <button className="quiz-mark" aria-pressed={mark} aria-label={mark ? `Got: ${p.text}. Mark as missed` : `Missed: ${p.text}. Mark as got`} disabled={marking} onClick={() => void flip(i)}>
+                          <button className="quiz-mark" aria-pressed={mark} aria-label={mark ? `Got: ${spoken(p.text)}. Mark as missed` : `Missed: ${spoken(p.text)}. Mark as got`} disabled={marking} onClick={() => void flip(i)}>
                             {mark ? <Check size={14} weight="bold" /> : <Circle size={14} weight="bold" />}
                           </button>
                         </Hint>
+                      ) : cov ? (
+                        <span className="quiz-mark" role="img" aria-label="Missed"><Circle size={14} weight="bold" /></span>
                       ) : (
                         <span className="quiz-mark wait" aria-hidden="true" />
                       )}
@@ -652,6 +664,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
             </>
           )}
           {passages.length > 0 && <Stepper at={at} total={passages.length} go={go} keyPoint={keyPoint} />}
+          {/* The iPhone's panel covers the source, so the passage is read here. */}
+          {PHONE && passages[at] && <p className="quiz-passage"><ExerciseText text={passageText(passages[at].e.exact.replace(/\[[\d:.]+\]\s*/g, ""))} inline /></p>}
           <div className="quiz-grow" />
           <div className="quiz-foot">
             <Hint text={step < n ? "Next question · the source hides again" : "Last step"} keys="finish" side="top">
@@ -667,7 +681,6 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
         <div className="quiz-done moment" role="status">
           <span className="quiz-done-badge" data-color={burstColor} aria-hidden="true">
             <Check size={24} weight="bold" />
-            <PixelBurst />
           </span>
           <h2>Source finished</h2>
           <p>{PHONE ? "AI runs on your Mac for now: it drafts the exercises." : "New exercises start in tomorrow’s review."}</p>
@@ -680,7 +693,6 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
             {marked && (
               <span className="quiz-done-badge" data-color={burstColor} aria-hidden="true">
                 <Check size={24} weight="bold" />
-                <PixelBurst />
               </span>
             )}
             <h2>{marked ? "Source finished" : held ? `${held === 1 ? "One quiz question waits" : `${held} quiz questions wait`} on your Mac` : "Done with this source?"}</h2>
@@ -710,7 +722,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           )}
           {feedbackRun.current && !feedback && (
             <p className="loading">
-              <Working stage="read" label="Reading your recall against the source…" />
+              <Working label="Reading your recall against the source…" />
             </p>
           )}
           {feedback && typeof feedback !== "string" && (
@@ -724,6 +736,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           <label className="quiz-label" htmlFor="quiz-use">
             Where would you use this, and what does it connect to? <span className="quiz-faint">Optional</span>
           </label>
+          {used && <p className="quiz-sub">You wrote: <span className="quiz-before">{used}</span></p>}
           <Grow ref={field} id="quiz-use" className="field quiz-answer short" value={use} onChange={(e) => setUse(e.target.value)} readOnly={busy} />
           <div className="quiz-grow" />
           <div className="quiz-foot">
@@ -765,7 +778,7 @@ function Stepper({ at, total, go, keyPoint }: { at: number; total: number; go: (
       {keyPoint && (
         <Hint text={keyPoint.on ? "Key point · click to unmark" : "Add as a key point"} side="top">
           <button className={`quiz-key${keyPoint.on ? " on" : ""}`} aria-pressed={keyPoint.on} aria-label="Key point" onClick={keyPoint.toggle}>
-            <PixelGem size={12} weight={keyPoint.on ? undefined : "regular"} />
+            {keyPoint.on ? <KeyPointIcon size={12} /> : <KeyPointOff size={12} />}
           </button>
         </Hint>
       )}
@@ -784,19 +797,16 @@ function Stepper({ at, total, go, keyPoint }: { at: number; total: number; go: (
 }
 
 /** The floating panel at the right of the reader (D52), with the step bar and a close button. */
-function QuizPanel({ segments, onClose, panelRef, children }: { segments?: string[]; onClose: () => void; panelRef?: React.RefObject<HTMLElement | null>; children: ReactNode }) {
+function QuizPanel({ segments, onClose, panelRef, children }: { segments: string[]; onClose: () => void; panelRef: React.RefObject<HTMLElement | null>; children: ReactNode }) {
   return (
     <section className="quiz" aria-label="Quiz" ref={panelRef} tabIndex={-1}>
       <div className="quiz-head">
-        {segments ? (
-          <div className="quiz-steps" role="img" aria-label={stepLabel(segments)}>
-            {segments.map((s, i) => (
-              <span key={i} className={s} />
-            ))}
-          </div>
-        ) : (
-          <div className="quiz-grow" />
-        )}
+        {/* One step has no way to go: only the close button stands there. */}
+        <div className="quiz-steps" role="img" aria-label={stepLabel(segments)} hidden={segments.length < 2}>
+          {segments.map((s, i) => (
+            <span key={i} className={s} />
+          ))}
+        </div>
         <Hint text="Close; your answers are kept">
           <button className="quiz-close" aria-label="Close quiz" onClick={onClose}>
             <X size={14} weight="bold" />
@@ -822,9 +832,11 @@ function Missed({ items }: { items?: string[] }) {
   );
 }
 
-/** Where a text he stopped partway through got to: the last heading before that point (not the title). */
+/** Where a text he stopped partway through got to: the last heading before that point (not the title, one over its first
+ *  words, or a chapter of the video above the text). */
 function headingBefore(body: string, at: number, title: string): string | undefined {
-  const all = [...body.slice(0, at).matchAll(/^#{1,4}[ \t]+(.+)$/gm)].map((m) => m[1]!.trim()).filter((h) => h !== title.trim());
+  const words = Math.max(/^(?!\s*$|#|<!--).+$/m.exec(body)?.index ?? 0, body.lastIndexOf(VIDEO_END, at));
+  const all = [...body.slice(words, at).matchAll(/^#{1,4}[ \t]+.+$/gm)].map((m) => passageText(m[0])).filter((h) => h !== title.trim());
   const h = all[all.length - 1];
-  return h ? `“${h}”` : undefined;
+  return h ? `where you stopped in “${h}”` : undefined;
 }

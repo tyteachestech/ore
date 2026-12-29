@@ -1,18 +1,19 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { PICK_CHANGED, PLAN_CHANGED } from "../../../packages/core/src/marks";
-import { CaretRight, Plus, Target } from "./icons";
-import { Rehearsal, hasRehearsal } from "./Rehearsal";
+import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { PICK_CHANGED, PLAN_CHANGED, triedText } from "../../../packages/core/src/marks";
 import { Grow } from "./Grow";
 import { Stale } from "./history";
 import { Hint } from "./Hint";
-import { SkillIcon } from "./IconPicker";
 import { keepKeysIn } from "./keys";
-import { MoreButton, WithMenu, type MenuAction } from "./Menu";
-import { Mole } from "./Mole";
+import { facets } from "./Gem";
+import { firstUse } from "./try-progress";
+import { showTryMoment, clearTryMoment } from "./TryMoment";
 import { change, valueChange, type Change } from "./change";
-import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type SavedTry, type Skill, type Try, type TryList } from "./ore";
+import { ore, opt, removeEntry, rereadLocal, PHONE, type SavedTry, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
+import { spokenPassage } from "./math-md";
+import { Mole } from "./Mole";
 import { passageText } from "./text";
+import { Formulas } from "./ExerciseText";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
 
 // The apply half of a skill (D322). An idea he marked to try is a stone: it waits, then it is the one
@@ -22,67 +23,76 @@ import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding
 /** Where the skill page is: itself, its Forge, or one try's page. */
 export type Sub = null | "forge" | `try:${string}`;
 
-/** A try in a line: what he'll do, else the passage he marked. */
-export const tryLabel = (t: Try): string => t.note || passageText(t.exact);
+/** What he'll do, in his words (core's `triedText`; a listed try's `note` is its plan). */
+export const planOf = (t: Try): string => triedText({ intent: "apply", marks: t.marks ?? ["apply"], note: t.passage_note, plan: t.note, when: t.when });
+/** A try in a line: what he'll do, else the passage he marked, its formulas drawn. */
+export const TryLine = ({ t }: { t: Try }) => <>{planOf(t) || <Formulas text={passageText(t.exact, true)} />}</>;
+/** The same where it is said and not drawn (a button's name). */
+export const tryLabel = (t: Try): string => planOf(t) || spokenPassage(t.exact);
 /** Times he has used it: the rounds he closed, and the last one once it is his. */
 export const usesOf = (t: Try): number => (t.uses?.length ?? 0) + (t.status === "done" ? 1 : 0);
-/** Uses before "It's mine" is offered: this one would be the third. */
+/** Uses before "Part of how I work" is offered on its own pages: this one would be the third. */
 const MINE_FROM = 2;
 
-/** The rock an idea is until it is his, drawn in the gem's loose dots (Gem.tsx, 10×8). */
-const ROCK = ["..........", "...HHH....", "..HWHHM...", ".HHHHMMMD.", "HHHMMMMDD.", ".MMMMMDDD.", "..MMDDDD..", "....DD...."];
-const DOT: Record<string, number> = { W: 0.5, H: 0.44, M: 0.36, D: 0.25 };
+/** Where a struck stone's sparks land, from its centre. */
+const SPARKS = [[-10, -8], [0, -11], [10, -8], [13, 1]] as const;
 
-/** Where a struck stone's sparks land, in its own cells from its centre. */
-const SPARKS = [[-5, -4], [0, -5.5], [5, -4], [6.5, 0.5]] as const;
+/** A stone's facets from left to right, the way it fills. */
+const ACROSS = [0, 5, 1, 2, 6, 3, 7, 4];
+/** How many of its facets that many uses have filled. */
+export const filled = (uses: number) => Math.round(8 * Math.min(1, uses / MINE_FROM));
 
-/** A try's stone. Waiting it is grey; the one in use is green and its dots swell with each use until they touch.
- *  A use that lands while it is on screen strikes it (the moment of the apply half): it jolts and throws sparks. */
+/** A try's stone, a rough one (Gem.tsx) until it is his. Waiting it is grey; picked, a pale green that fills from the
+ *  left with each use. A use that lands while it is on screen strikes it (the moment of the apply half): it jolts,
+ *  throws sparks, and the facets it earned light one after another. */
 export function Stone({ uses = 0, waiting = false, size = 14 }: { uses?: number; waiting?: boolean; size?: number }) {
-  const swell = Math.min(uses, MINE_FROM) / MINE_FROM;
-  const [hits, setHits] = useState(0);
+  const [{ hits, from }, setHit] = useState({ hits: 0, from: 0 });
   const before = useRef(uses);
-  useEffect(() => {
-    if (uses > before.current) setHits((h) => h + 1);
+  useLayoutEffect(() => {
+    const was = before.current;
+    if (uses > was) setHit((h) => ({ hits: h.hits + 1, from: filled(was) }));
     before.current = uses;
   }, [uses]);
+  const on = filled(uses), faces = facets(0, undefined, 100);
   return (
-    <svg className="stone" data-waiting={waiting || undefined} width={size * 1.25} height={size} viewBox="0 0 10 8" fill="currentColor" aria-hidden="true">
-      <g key={hits} className={hits ? "struck" : undefined}>
-        {ROCK.flatMap((row, y) => [...row].map((t, x) => (t === "." ? null : <circle key={`${x},${y}`} cx={x + 0.5} cy={y + 0.5} r={DOT[t]! + (0.5 - DOT[t]!) * swell} />)))}
+    <svg className="stone" data-waiting={waiting || undefined} width={size * 1.2} height={size} viewBox="2.4 4 19 15.8" aria-hidden="true">
+      <g key={hits} className={hits ? "struck" : undefined} strokeLinejoin="round" strokeWidth={0.5}>
+        {waiting ? facets(0, undefined, 0) : (
+          <>
+            {/* One layer, so the seams between them don't show through. */}
+            <g className="unlit">{faces.filter((_, i) => ACROSS.indexOf(i) >= on)}</g>
+            {faces.map((f, i) => ACROSS.indexOf(i) < on && cloneElement(f, hits && ACROSS.indexOf(i) >= from ? { className: "lit", style: { "--at": ACROSS.indexOf(i) - from } } : {}))}
+          </>
+        )}
       </g>
-      {hits > 0 && SPARKS.map(([dx, dy], i) => <circle key={`${hits}-${i}`} className="spark" cx={5} cy={4} r={0.4} style={{ "--dx": `${dx}px`, "--dy": `${dy}px` } as CSSProperties} />)}
+      {hits > 0 && SPARKS.map(([dx, dy], i) => <circle key={`${hits}-${i}`} className="spark" fill="currentColor" cx={12} cy={11.8} r={0.8} style={{ "--dx": `${dx}px`, "--dy": `${dy}px` } as CSSProperties} />)}
     </svg>
   );
 }
 
-/** A try that is his: a tool. */
-export const Pick = ({ fresh = false }: { fresh?: boolean }) => <SkillIcon icon="mc:pickax" className={`tool${fresh ? " forged" : ""}`} />;
-
-/** The ids that joined a list while it was on screen (not the ones it opened with): what just became his. */
-function useFresh(ids: string[] | null): Set<string> {
-  const seen = useRef<Set<string> | null>(null);
-  const fresh = useRef(new Set<string>());
-  if (ids && !seen.current) seen.current = new Set(ids);
-  else if (ids && seen.current) for (const id of ids) if (!seen.current.has(id)) (seen.current.add(id), fresh.current.add(id));
-  return fresh.current;
-}
-
-/** How far an idea is from being his: a stone for each of the three uses, struck ones green, then the tool. */
-function Path({ t, fresh }: { t: Try; fresh: boolean }) {
-  const mine = t.status === "done";
-  const n = Math.min(usesOf(t), MINE_FROM + 1);
-  const says = mine ? "Yours" : usedHint(t);
+const ARMS = [
+  { all: "M11.9 6.4 6 8.6 1 16 7 12.9 11.9 12.2Z", lit: "M11.9 6.4 6 8.6 1 16 6.6 11 11.9 9.4Z" },
+  { all: "M12.1 6.4 18 8.6 23 16 17 12.9 12.1 12.2Z", lit: "M12.1 6.4 18 8.6 23 16 17.4 11 12.1 9.4Z" },
+] as const;
+const HAFT = "M10.6 8.6H13.4L13.7 27H10.3Z";
+function PickArt({ n, mine, fresh }: { n: number; mine?: boolean; fresh?: boolean }) {
   return (
-    <Hint text={says}>
-      <div className="try-path" role="img" aria-label={says}>
-        {[0, 1, 2].map((i) => <Stone key={i} size={16} uses={i < n ? MINE_FROM : 0} waiting={i >= n} />)}
-        <span className="try-path-rule" />
-        <span className="try-path-end" data-reached={mine || undefined}><Pick fresh={fresh} /></span>
-      </div>
-    </Hint>
+    <g transform="rotate(45 12 12) translate(0 -4)" strokeLinejoin="round">
+      <path className="pick-rest" d={HAFT} />
+      {ARMS.map((a, i) => <path key={i} className="pick-rest" d={a.all} />)}
+      {mine && <g className={fresh ? "laid haft-laid" : undefined}><path className="paper-under" d={HAFT} /><path className="haft" d={HAFT} /><path className="haft-lit" d="M10.6 8.6H12L11.9 27H10.3Z" /></g>}
+      {ARMS.map((a, i) => (mine || n > i) && (
+        <g key={i} className={fresh && !mine && n === i + 1 ? "laid" : undefined} data-arm={i}>
+          <path className="paper-under" d={a.all} /><path className="iron-front" d={a.all} /><path className="iron-top" d={a.lit} />
+        </g>
+      ))}
+    </g>
   );
 }
+
+export const Pick = ({ fresh = false }: { fresh?: boolean }) => (
+  <svg className="tool paper-pick" viewBox="0.5 0.5 23 23" aria-hidden="true"><PickArt n={2} mine fresh={fresh} /></svg>
+);
 
 /** Tries the mole is writing a line for, so their page shows him thinking. */
 const thinking = new Set<string>();
@@ -113,16 +123,66 @@ export function askMole(id: string, then?: () => void) {
 }
 /** What he just said back, by try, until the library's own copy is read (the last use's line). */
 const moleSaid = new Map<string, string>();
+/** Uses (their try, and when) whose missing line was asked for as the try's page opened. */
+const owed = new Set<string>();
 
-/** Writes a use of a try: how it went, and whether it is his now or stays in the works. With its way back. */
-export const writeUse = (t: Pick<Try, "id">, text: string, mine: boolean) => ({
-  msg: `${mine ? "Yours now" : "Used"}${text ? " · reflection saved" : ""}`,
-  run: () => ore("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : ["--again"])),
+const stale = (e: unknown): never => {
+  const message = errorText(e);
+  throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
+};
+
+/** Changes the use he saved last: its words, the plan from here on, or that it makes the try his. `t`: the try as it
+ *  stands, that use included. With its way back. */
+export const amendUse = (t: Try, text: string, mine: boolean, next?: string) => {
+  const was = t.uses?.at(-1)?.reflection ?? "", which = opt("last", t.uses?.at(-1)?.ts ?? "");
+  let undone = false;
+  return {
+    msg: mine ? "Part of how you work now" : text ? "Reflection saved" : "Plan changed",
+    run: async () => {
+      await ore<Try>("tried", t.id, which, ...(text ? [opt("text", text)] : []), ...(next ? [opt("next", next), opt("if-plan", t.note ?? "")] : []), ...(mine ? ["--mine"] : [])).catch(stale);
+      if (mine) showTryMoment(t, "habit");
+      // Redone: the words Undo put back in their fields are saved again, so they wait there no longer.
+      if (undone && drafts.get(t.id)?.trim() === text) drafts.delete(t.id);
+      if (undone && nexts.get(t.id)?.trim() === next) nexts.delete(t.id);
+      if (undone && text) askMole(t.id); // Undo took his line with the words
+      for (const heard of useStands) heard(keyOf(t.id, text, next), true);
+    },
+    undo: async () => {
+      undone = true;
+      clearTryMoment(t.id);
+      // His again to practise: the round closes with the words it had, under the plan it had.
+      if (mine) await ore("tried", t.id, ...(was ? [opt("text", was)] : []), ...(next && t.note ? [opt("next", t.note)] : ["--again"]));
+      else await ore("tried", t.id, which, opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : []));
+      for (const heard of useStands) heard(keyOf(t.id, text, next), false);
+    },
+  };
+};
+
+/** Writes a use of a try: how it went, and whether it is his now or stays in the works, with `next` as its plan from
+ *  here on (left out: the same plan). With its way back. */
+export const writeUse = (t: Try, text: string, mine: boolean, next?: string) => {
+  /** When it was saved: redone, it is the same use, and what he said about it finds it. */
+  let at = "";
+  return {
+  msg: `${mine ? "Part of how you work now" : "Used"}${text ? " · reflection saved" : ""}`,
+  run: async () => {
+    const saved = await ore<Try>("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : next ? [opt("next", next), opt("if-plan", t.note ?? "")] : ["--again"]), ...(at ? [opt("at", at)] : [])).catch(stale);
+    if (at && text) askMole(t.id); // redone: Undo took the mole's line with the use
+    at = (mine ? saved.done_at : saved.uses?.at(-1)?.ts) ?? "";
+    if (firstUse(saved) || mine) showTryMoment(t, firstUse(saved) ? "first" : "habit");
+    for (const heard of useStands) heard(keyOf(t.id, text, next), true);
+  },
   undo: async () => {
+    clearTryMoment(t.id);
     await ore("tried", t.id, "--undo");
     if (!mine) await ore("tried", t.id, "--undo");
+    for (const heard of useStands) heard(keyOf(t.id, text, next), false);
   },
-});
+  };
+};
+/** Told when a use is written, and when ⌘Z takes it back: the debrief on screen says which. */
+const useStands = new Set<(use: string, stands: boolean) => void>();
+const keyOf = (id: string, text: string, next = "") => JSON.stringify([id, text, next]);
 
 const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p.plan !== undefined ? [opt("plan", p.plan)] : []), ...(p.when !== undefined ? [opt("when", p.when)] : []), ...(p.obstacle !== undefined ? [opt("if", p.obstacle)] : [])];
 
@@ -130,6 +190,17 @@ const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p
 // if the one that started the save closed before its reply. A later edit
 // and its Undo need this value before the list refresh can finish.
 const planSaved = new Set<(saved: SavedTry) => void>();
+/** Plan lines on their way to the library, by try and then by line (its latest write): the try as saved, or null when
+ *  that failed (and said so). */
+const planWrites = new Map<string, Map<string, Promise<Try | null>>>();
+/** The plan lines on the page, by draft key: each saves what it shows, or does nothing when that is saved. */
+const planFields = new Map<string, () => void>();
+/** The try once every plan line on its page is saved, so a use is kept under the plan he sees. Null when one failed. */
+export const planSettled = async (t: Try): Promise<Try | null> => {
+  for (const [key, save] of planFields) if (key.startsWith(`${t.id} `)) save();
+  const saved = await Promise.all(planWrites.get(t.id)?.values() ?? []);
+  return saved.reduce<Try | null>((last, s) => (last && s ? (s.rev >= last.rev ? s : last) : null), t);
+};
 
 /** A skill's tries, read again when the library changes, and every change to one: written, read back, and on
  *  the history with its way back (⌘Z). */
@@ -196,7 +267,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
     ts, open, error, retrying, retry: () => reload(true),
     pick: (t: Try) => {
       let undo = "";
-      return step("Trying this now", async () => {
+      return step(ts?.some((x) => x.active) ? "Trying this now. The one before waits" : "Trying this now", async () => {
         undo = (await ore<SavedTry>("try", t.id, "--pick")).undoPick ?? "";
       }, () => ore("try", t.id, opt("undo-pick", undo)).catch(e => {
         // A later pick cannot be undone by this step. A failed read or save can be retried.
@@ -204,37 +275,46 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
         throw message.includes(PICK_CHANGED) ? new Stale(message) : e;
       }));
     },
-    /** He used it: how it went, and whether it is his now or stays in the works. */
-    did: async (t: Try, text: string, mine: boolean) => {
-      const use = writeUse(t, text, mine);
+    /** He used it: how it went, and whether it is his now or stays in the works, with the plan he takes from it. */
+    did: async (t: Try, text: string, mine: boolean, next?: string) => {
+      const use = writeUse(t, text, mine, next);
       const ok = await step(use.msg, use.run, use.undo, mine ? "info" : "quiet");
       if (ok && text) askMole(t.id, () => void reload());
       return ok;
     },
     plan: async (t: Try, p: { plan?: string; when?: string; obstacle?: string }, rehearsal = false) => {
       // Every write checks the lines it replaces, including the actual
-      // predecessor of a queued edit. Only rehearsal needs the whole revision.
-      let guard = rehearsal;
+      // predecessor of a queued edit.
+      let landed = t;
       const write = async (patch: typeof p, inverse: typeof p) => {
-        const version = guard ? [opt("if-version", `${t.rev}/${t.ts}`)] : [];
-        guard = false;
-        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), ...version, opt("if-fields", JSON.stringify(inverse))).catch(e => {
+        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), opt("if-fields", JSON.stringify({ ...inverse, status: t.status }))).catch(e => {
           const message = errorText(e);
           throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
         });
+        landed = { ...saved, active: t.active, activeSkill: t.activeSkill };
         for (const update of planSaved) update(saved);
       };
       const before = { ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) };
       const key = `plan ${t.id}`;
-      const ok = await save(valueChange({
+      const saving = save(valueChange({
         message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`,
         before, after: p, write,
       }), false);
-      if (!ok && rehearsal) await reload();
+      const settled = saving.then((ok) => (ok ? landed : null));
+      const lines = planWrites.get(t.id) ?? new Map<string, typeof settled>(), line = Object.keys(p).join(" ");
+      planWrites.set(t.id, lines.set(line, settled));
+      void settled.finally(() => lines.get(line) === settled && lines.delete(line));
+      const ok = await saving;
+      if (!ok && rehearsal) await reload(); // so it can show the line that changed beside his
       return ok;
     },
-    /** A tool goes back to being tried. */
-    reopen: (t: Try) => step("Back in the Forge", () => ore("tried", t.id, "--undo"), () => ore("tried", t.id, ...(t.reflection ? [opt("text", t.reflection)] : []))),
+    /** A tool goes back to being tried. The use that made it his stays: it happened, and its gem with it. */
+    reopen: (t: Try) => {
+      let ts = "";
+      return step("Back to trying it", async () => {
+        ts = (await ore<Try>("tried", t.id, "--again", ...(t.reflection ? [opt("text", t.reflection)] : []))).uses?.at(-1)?.ts ?? "";
+      }, () => ore("tried", t.id, opt("last", ts), "--mine"));
+    },
     remove: (t: Try) => {
       const write = removeEntry(t.id, "apply");
       return step("Removed", () => write(true), () => write(false), "info");
@@ -242,7 +322,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
     add: async (plan: string, when: string) => {
       let id = "";
       return step(
-        "Added to the Forge",
+        "Added to your tries",
         async () => {
           if (id) return ore("annotate", id, "--status", "open");
           id = (await ore<Try>("try", opt("skill", skill), opt("plan", plan), ...(when ? [opt("when", when)] : []))).id;
@@ -255,7 +335,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
 export type Tries = ReturnType<typeof useTries>;
 
 /** Let the learner check missing plans in place, keeping the last successful list. */
-function TechniqueStatus({ tries }: { tries: Tries }) {
+export function TechniqueStatus({ tries }: { tries: Tries }) {
   const waiting = !tries.ts && !tries.error;
   const late = useLate(waiting, 300);
   if (tries.error) return (
@@ -264,240 +344,174 @@ function TechniqueStatus({ tries }: { tries: Tries }) {
       <button className="pill-btn" disabled={tries.retrying} onClick={tries.retry}
         onPointerDown={e => {
           // Retry is part of recovering this edit. Don't blur and submit it.
-          if (document.activeElement?.closest(".try-page .plan-line")) e.preventDefault();
+          if (document.activeElement?.closest(".desk-one .plan-line")) e.preventDefault();
         }}>
-        {tries.retrying ? <Working stage="read" label="Checking…" /> : "Try again"}
+        {tries.retrying ? <Working label="Checking…" /> : "Try again"}
       </button>
     </div>
   );
-  return waiting && late ? <p className="quiet"><Working stage="read" label="Loading techniques…" /></p> : null;
+  return waiting && late ? <p className="quiet"><Working label="Loading techniques…" /></p> : null;
 }
 
-/** Unsent "How did it go?" boxes, per try, kept when the box closes. */
-/** A write-up he was typing, by try: kept through a closed panel and an app opened again (real-use round 7). */
-const drafts = kept<string>("ore.try-use-drafts", 30 * 24 * 3600_000);
+/** The mole's line under each use (D324). One written up on the iPhone, whose AI asks for no line, or whose ask failed,
+ *  is asked for as he opens the try on the Mac, once a run. */
+export function useMoleLine(t: Try, rounds: { ts: string; reflection?: string; line?: { text: string } }[]) {
+  const thinks = useThinking(t.id);
+  const last = rounds.at(-1);
+  const use = `${t.id} ${last?.ts}`;
+  useEffect(() => {
+    if (!last?.reflection || last.line || thinks || owed.has(use)) return;
+    owed.add(use);
+    askMole(t.id);
+  }, [use]);
+  // He nods as a line lands while this page is open; the ones already there stand still.
+  const thought = useRef(false);
+  thought.current ||= thinks;
+  return {
+    thinks,
+    spoke: thought.current && !thinks,
+    of: (u: { reflection?: string; line?: { text: string } }, i: number) => u.line?.text ?? (i === rounds.length - 1 && u.reflection && !thinks ? moleSaid.get(t.id) : undefined),
+  };
+}
 
-/** "How did it go?" after a use (Linear's inline edit): Enter keeps it in the works, and from the third use
- *  "It's mine" makes it a tool. Esc closes and keeps the draft. */
-export function Did({ t, onSave, onClose, onAgain, skip }: { t: Try; onSave: (text: string, mine: boolean) => Promise<boolean>; onClose: () => void; onAgain?: () => void; /** The check-in: a way on without answering, with its words ("Not yet"); the use is saved with Save. */ skip?: string }) {
+/** A write-up he was typing, by try: kept through a closed panel and an app opened again (real-use round 7). */
+export const drafts = kept<string>("ore.try-use-drafts", 30 * 24 * 3600_000);
+/** "Next time I'll" where he has typed it and not saved it yet, by try. The try's page, Ten minutes and Review share both. */
+export const nexts = kept<string>("ore.try-next-drafts", 30 * 24 * 3600_000);
+/** A plan's line without the word its label already says ("When I…", "If they…"). */
+export const bare = (s: string | undefined, word: string) => (s ?? "").replace(new RegExp(`^${word}\\s+`, "i"), "");
+
+/** What the mole says back on a use: him thinking, then his line; nothing when he has none. */
+export const MoleLine = ({ text, thinks, spoke }: { text?: string; thinks: boolean; spoke: boolean }) =>
+  text ? (
+    <p className="try-mole"><Mole bare size={24} mood={spoke ? "nod" : "idle"} /><span>{text}</span></p>
+  ) : thinks ? (
+    <p className="try-mole" role="status" aria-label="The mole is thinking"><Mole bare size={24} mood="thinking" /></p>
+  ) : null;
+
+/** A press on a form's button leaves the field he is in the focus: on the iPhone the keyboard went with it, the page
+ *  moved, and the button was no longer under the finger, so the tap saved nothing. */
+export const keepField = (e: { preventDefault: () => void }) => e.preventDefault();
+
+/** The debrief after a use, where Ore asked "Did you try it?" (Review's check-in, Ten minutes): what happened, then what
+ *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "Part of how I work"
+ *  makes it a tool. On the Mac the mole's line on it comes back here, and he can go on without waiting for it. Esc
+ *  closes and keeps both drafts. */
+export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip }: { t: Try; onSkip?: () => void; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
   const [v, setV] = useState(() => drafts.get(t.id) ?? "");
+  const [next, setNext] = useState(() => nexts.get(t.id) ?? "");
+  /** Saved: the plan from here on, over what the mole says back. */
+  const [saved, setSaved] = useState<string | null>(null);
+  // ⌘Z puts his two answers back in their fields, and ⇧⌘Z saves them again. Words he changed in between stay.
+  const told = useRef<{ use: string; v: string; next: string; plan: string } | null>(null);
+  const planned = next.trim() && next.trim() !== (t.note ?? "") ? next.trim() : undefined;
+  useEffect(() => {
+    const heard = (which: string, stands: boolean) => {
+      const was = told.current;
+      if (!was || which !== was.use || v !== was.v || next !== was.next) return;
+      if (stands) (drafts.delete(t.id), nexts.delete(t.id));
+      else (v && drafts.set(t.id, v), next && nexts.set(t.id, next));
+      setSaved(stands ? was.plan : null);
+    };
+    useStands.add(heard);
+    return () => void useStands.delete(heard);
+  }, [t.id, v, next]);
+  useEffect(() => { if (saved === null && told.current !== null) field.current?.focus(); }, [saved]);
   const field = useRef<HTMLTextAreaElement>(null);
+  const nextField = useRef<HTMLTextAreaElement>(null);
   const home = useRef<HTMLElement | null>(null);
   useEffect(() => void (home.current = field.current?.closest<HTMLElement>("[data-try]") ?? null), []);
   useFocusWhileMounted(field, () => (home.current?.isConnected ? home.current.querySelector<HTMLElement>("button") : null));
   // A save that fails leaves the box open with every word.
-  // One save at a time: a second press while the first is out would write the same use twice. Its toast shows at
-  // once; the buttons stay enabled so focus stays on the one he pressed if the save fails.
+  // Announce and dim both actions while the write is out. Keep focus on the one he pressed if it fails.
+  const [pending, setPending] = useState(false);
   const saving = useRef(false);
   const save = (mine: boolean) => {
     if (saving.current) return;
     saving.current = true;
-    void onSave(v.trim(), mine).then((ok) => {
+    told.current = null;
+    setPending(true);
+    const text = v.trim();
+    void onSave(text, mine, mine ? undefined : planned).then((ok) => {
       saving.current = false;
-      if (!ok || (drafts.get(t.id) ?? "") !== v) return;
+      setPending(false);
+      if (!ok || (drafts.get(t.id) ?? "") !== v || (nexts.get(t.id) ?? "") !== next) return;
       drafts.delete(t.id);
+      if (!mine) nexts.delete(t.id); // a tool has no next plan: the words wait for "Try it again"
       if (!field.current) return;
-      onClose();
-      if (!mine) onAgain?.();
+      // The mole answers words, and only the Mac's AI writes his line.
+      if (text && !mine && !PHONE) {
+        told.current = { use: keyOf(t.id, text, planned), v, next, plan: next.trim() || planOf(t) };
+        setSaved(told.current.plan);
+      }
+      else onClose();
     });
   };
-  const canMine = usesOf(t) >= MINE_FROM;
+  if (saved !== null) return <Told t={t} plan={saved} onward={onward} onClose={onClose} onEscape={onEscape} />;
+  // A thing done once can end here too, and what he wrote last time is in front of him (D465).
+  const last = t.uses?.findLast((u) => u.reflection)?.reflection;
+  const keys = (enter: () => void) => (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    keepKeysIn(e); // ⌘Z still reaches the app history
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) enter();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      (onEscape ?? onClose)();
+    }
+  };
   return (
     <div className="try-did">
-      <Grow
-        ref={field}
-        className="field"
-        aria-label="How did it go?"
-        placeholder={skip ? "How did it go?" : "What happened? What would you change?"}
-        value={v}
-        onChange={(e) => {
-          setV(e.target.value);
-          drafts.set(t.id, e.target.value);
-        }}
-        onKeyDown={(e) => {
-          keepKeysIn(e); // ⌘Z still reaches the app history
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            save(false);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            onClose();
-          }
-        }}
-      />
-      <div className="try-did-actions">
-        <Hint text="Keep using it: it stays the one you’re trying">
-          <button className="settings-btn" onClick={() => save(false)}>{skip ? "Save" : "Again"}</button>
+      {last && <p className="try-last"><small>Last time</small> {last}</p>}
+      <label>
+        <span>What happened</span>
+        <Grow ref={field} className="field" value={v} placeholder="What you did, and why it went that way"
+          onChange={(e) => (setV(e.target.value), e.target.value ? drafts.set(t.id, e.target.value) : drafts.delete(t.id))}
+          onKeyDown={keys(() => (v.trim() && !next.trim() ? nextField.current?.focus() : save(false)))} />
+      </label>
+      <label>
+        <span>Next time I’ll</span>
+        <Grow ref={nextField} className="field" value={next} placeholder="Leave it empty to keep the same plan"
+          onChange={(e) => (setNext(e.target.value), e.target.value ? nexts.set(t.id, e.target.value) : nexts.delete(t.id))}
+          onKeyDown={keys(() => save(false))} />
+      </label>
+      <div className="try-did-actions" onMouseDown={keepField}>
+        {/* Save, not "Again": he looked for Save, and Again is Review's lowest rating (F2312). */}
+        <Hint text={<>Save how it went <kbd>↵</kbd></>}>
+          <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(false)}>Save</button>
         </Hint>
-        {canMine && (
-          <Hint text="You can do this now: it becomes a tool beside your goal">
-            <button className="settings-btn" onClick={() => save(true)}>It’s mine</button>
-          </Hint>
-        )}
-        {skip && (
-          <Hint text={<>{skip} <kbd>Esc</kbd></>}>
-            <button className="settings-btn" onClick={onClose}>{skip}</button>
-          </Hint>
-        )}
+        <Hint text="You can do this now: it becomes a tool beside your goal">
+          <button className="settings-btn" aria-disabled={pending || undefined} onClick={() => save(true)}>Part of how I work</button>
+        </Hint>
+        <Hint text={onEscape ? skip : <>{skip} <kbd>Esc</kbd></>}>
+          <button className="settings-btn" onClick={onSkip ?? onClose}>{skip}</button>
+        </Hint>
       </div>
     </div>
   );
 }
 
-const usedHint = (t: Try) => (usesOf(t) ? `Used ${usesOf(t)} of ${MINE_FROM + 1}` : "Not used yet");
-
-/** The skill page's own piece of it: the one try he is on, in one line, the waiting ones as stones, and the door to the Forge. */
-export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub) => void; head: (action: ReactNode, actions: MenuAction[], body: ReactNode) => ReactNode }) {
-  // A download can change which plan is active while he writes about this one.
-  const [writing, setWriting] = useState<string | null>(null);
-  const ts = tries.ts ?? [];
-  const now = ts.find((t) => t.active);
-  const waiting = ts.filter((t) => t.status === "open" && !t.active);
-  const door = (
-    <Hint text="Everything you marked to try, and your tools">
-      <button className="forge-door" onClick={() => onSub("forge")}>
-        Forge <CaretRight size={10} weight="bold" aria-hidden="true" />
-      </button>
-    </Hint>
-  );
-  return head(
-    door,
-    [{ id: "forge", label: "Open the Forge", run: () => onSub("forge") }],
-    <>
-      <TechniqueStatus tries={tries} />
-      {now ? (
-        <div className="try-now" data-try={now.id}>
-          <Hint text="I did it">
-            <button className="try-check" role="checkbox" aria-checked={false} aria-label="I did it" onClick={() => setWriting(now.id)} />
-          </Hint>
-          <Hint text="Open its plan">
-            <button className="try-line" data-find="" onClick={() => onSub(`try:${now.id}`)}>
-              <span className="try-do">{tryLabel(now)}</span>
-              {now.when && <span className="try-when">{now.when}</span>}
-            </button>
-          </Hint>
-          <Hint text={usedHint(now)}>
-            <span className="try-stone" role="img" aria-label={usedHint(now)}><Stone uses={usesOf(now)} /></span>
-          </Hint>
-          {writing === now.id && <Did key={now.id} t={now} onClose={() => setWriting(id => id === now.id ? null : id)} onSave={(text, mine) => tries.did(now, text, mine)} />}
-        </div>
-      ) : tries.ts && !tries.error && (
-        <p className="quiet">{ts.length ? "Nothing in the works. Pick the next one in the Forge." : "Mark a technique with Try it while you read, or add one in the Forge."}</p>
-      )}
-      {waiting.length > 0 && (
-        <div className="try-stones">
-          {waiting.slice(0, 8).map((t) => (
-            <Hint key={t.id} text={`Waiting: ${tryLabel(t)}`}>
-              <button className="try-stone" aria-label={`Waiting: ${tryLabel(t)}`} onClick={() => onSub(`try:${t.id}`)}><Stone waiting /></button>
-            </Hint>
-          ))}
-        </div>
-      )}
-    </>,
-  );
-}
-
-/** His tools, beside the skill's goal: the ideas he made his. */
-export function Tools({ tries, onSub }: { tries: Tries; onSub: (s: Sub) => void }) {
-  const mine = (tries.ts ?? []).filter((t) => t.status === "done");
-  const fresh = useFresh(tries.ts && mine.map((t) => t.id));
-  if (!mine.length) return null;
+/** After the debrief is saved: the plan he goes on with, and the mole's line on it when it comes. */
+function Told({ t, plan, onward, onClose, onEscape }: { t: Try; plan: string; onward: string; onClose: () => void; onEscape?: () => void }) {
+  const thinks = useThinking(t.id);
+  const go = useRef<HTMLButtonElement>(null);
+  useEffect(() => go.current?.focus({ preventScroll: true }), []);
   return (
-    <span className="tools">
-      {mine.slice(0, 8).map((t) => (
-        <Hint key={t.id} text={`Yours: ${tryLabel(t)}`}>
-          <button className="tool-btn" aria-label={`Yours: ${tryLabel(t)}`} onClick={() => onSub(`try:${t.id}`)}><Pick fresh={fresh.has(t.id)} /></button>
-        </Hint>
-      ))}
-    </span>
-  );
-}
-
-/** The way back up: the skill, then the Forge on a try's page. */
-function Crumbs({ skill, here, onSub }: { skill: Skill; here: string; onSub: (s: Sub) => void }) {
-  return (
-    <nav className="crumbs" aria-label="Where you are">
-      <button onClick={() => onSub(null)}>{skill.name}</button>
-      <CaretRight size={10} weight="bold" aria-hidden="true" />
-      {here === "Forge" ? <span aria-current="page">Forge</span> : (
-        <>
-          <button onClick={() => onSub("forge")}>Forge</button>
-          <CaretRight size={10} weight="bold" aria-hidden="true" />
-          <span aria-current="page">{here}</span>
-        </>
-      )}
-    </nav>
-  );
-}
-
-/** ↑ ↓ move between the Forge's rows, as in any list here; Enter or a click opens one. */
-function moveRow(e: ReactKeyboardEvent<HTMLElement>) {
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  const rows = [...(e.currentTarget.closest(".forge")?.querySelectorAll<HTMLElement>(".forge-open") ?? [])];
-  const to = rows[rows.indexOf(e.currentTarget as HTMLElement) + (e.key === "ArrowDown" ? 1 : -1)];
-  if (!to) return;
-  e.preventDefault();
-  to.focus();
-}
-
-/** The Forge: every idea of a skill he marked to try. The one he is trying now, the ones waiting (he picks
- *  which is next), and the ones that are his. */
-export function Forge({ skill, tries, onSub }: { skill: Skill; tries: Tries; onSub: (s: Sub) => void }) {
-  const [adding, setAdding] = useState(false);
-  const ts = tries.ts ?? [];
-  const now = ts.filter((t) => t.active);
-  const waiting = ts.filter((t) => t.status === "open" && !t.active);
-  const mine = ts.filter((t) => t.status === "done");
-  const row = (t: Try) => {
-    const open = () => onSub(`try:${t.id}`);
-    const actions: MenuAction[] = [
-      { id: "open", label: "Open", run: open },
-      ...(t.status === "done" ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
-      { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t) },
-    ];
-    return (
-      <WithMenu key={t.id} actions={actions} hold>
-        <div className="forge-row" data-state={t.status === "done" ? "mine" : t.active ? "now" : "waiting"}>
-          <button className="forge-open" data-find="" onClick={open} onKeyDown={moveRow}>
-            {t.status === "done" ? <Pick /> : <Stone uses={usesOf(t)} waiting={!t.active} />}
-            <span className="try-do">{tryLabel(t)}</span>
-            {t.when && <span className="try-when">{t.when}</span>}
-          </button>
-          {t.status === "open" && !t.active && <button className="settings-btn forge-pick" onClick={() => void tries.pick(t)}>Try this now</button>}
-          <MoreButton label="Try actions" actions={actions} />
-        </div>
-      </WithMenu>
-    );
-  };
-  const band = (title: string, list: Try[], extra?: ReactNode) =>
-    (list.length > 0 || extra) && (
-      <section className="forge-band" aria-label={title}>
-        <h2>{title}</h2>
-        {extra}
-        {list.map(row)}
-      </section>
-    );
-  return (
-    <div className="forge" data-color={skill.color}>
-      <div className="forge-head">
-        <Crumbs skill={skill} here="Forge" onSub={onSub} />
-        <Hint text="Add something to try">
-          <button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}>
-            <Plus size={14} weight="bold" aria-hidden="true" />
-          </button>
+    <div className="try-did" onKeyDown={(e) => {
+      if (e.key === "Enter" && e.repeat) e.preventDefault(); // the ↵ that saved, held
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      (onEscape ?? onClose)();
+    }}>
+      {plan && <p className="try-last"><small>Next time</small> {plan}</p>}
+      <MoleLine text={thinks ? undefined : moleSaid.get(t.id)} thinks={thinks} spoke />
+      <div className="try-did-actions">
+        <Hint text={<>{onward} <kbd>↵</kbd></>}>
+          <button ref={go} className="settings-btn" onClick={onClose}>{onward}</button>
         </Hint>
       </div>
-      {skill.goal && (
-        <p className="forge-goal">
-          <Target size={15} weight="bold" aria-hidden="true" />
-          <span>{skill.goal}</span>
-        </p>
-      )}
-      <TechniqueStatus tries={tries} />
-      {tries.ts && !tries.error && !ts.length && !adding && <p className="quiet">Nothing here yet. Mark a technique with Try it while you read, or add one with +.</p>}
-      {band("Trying now", now)}
-      {band("Waiting", waiting, adding ? <AddTry skill={skill.id} onAdd={(plan, when) => tries.add(plan, when)} onClose={() => setAdding(false)} /> : undefined)}
-      {band("Yours", mine)}
     </div>
   );
 }
@@ -507,7 +521,7 @@ export function Forge({ skill, tries, onSub }: { skill: Skill; tries: Tries; onS
  *  keeps his words (D342; Codex UX sweep 5). */
 const addDrafts = kept<{ plan: string; when: string }>("ore.try-add-drafts", 30 * 24 * 3600_000);
 
-function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string, when: string) => Promise<boolean>; onClose: () => void }) {
+export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string, when: string) => Promise<boolean>; onClose: () => void }) {
   const [plan, setPlanState] = useState(() => addDrafts.get(skill)?.plan ?? "");
   const [when, setWhenState] = useState(() => addDrafts.get(skill)?.when ?? "");
   const keep = (p: string, w: string) => (p.trim() || w.trim() ? addDrafts.set(skill, { plan: p, when: w }) : addDrafts.delete(skill));
@@ -541,7 +555,7 @@ function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string
       <Grow className="field" aria-label="When…" placeholder="when…" value={when} onChange={(e) => setWhen(e.target.value)} onKeyDown={keys} />
       {/* The pointer's way to add it, as the Add box's ↵ Add is (F306). */}
       <Hint text={<>Add <kbd>↵</kbd></>}>
-        <button className="settings-btn" disabled={!plan.trim()} onClick={add}>Add</button>
+        <button className="settings-btn" disabled={!plan.trim()} onMouseDown={keepField} onClick={add}>Add</button>
       </Hint>
     </div>
   );
@@ -555,7 +569,7 @@ const planDrafts = kept<{ from: string; to: string; pending?: string[] }>("ore.t
 // window's in-flight writes count when deciding whether Enter has work to do.
 const savingPlans = new Map<string, string[]>();
 
-function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
+export function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
   const [v, setV] = useState(() => planDrafts.get(draftKey)?.to ?? value);
   // A change from elsewhere (the phone, ⌘Z) wins. Our own save can arrive
   // while he is already typing the next draft of this line.
@@ -590,6 +604,13 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
       else planDrafts.set(draftKey, { from: to, to: draft.to });
     });
   };
+  const saveNow = useRef(save);
+  useLayoutEffect(() => void (saveNow.current = save));
+  useEffect(() => {
+    const go = () => saveNow.current();
+    planFields.set(draftKey, go);
+    return () => { if (planFields.get(draftKey) === go) planFields.delete(draftKey); };
+  }, [draftKey]);
   return (
     <label className="plan-line">
       <span>{label}</span>
@@ -618,140 +639,5 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
         }}
       />
     </label>
-  );
-}
-
-const day = (ts: string) => new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
-/** One try's page: its plan (when, what, and what might get in the way), where it came from, and each time he used it. */
-export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
-  const mine = t.status === "done";
-  const [rehearsing, setRehearsing] = useState(false);
-  const rehearse = hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse";
-  // A write-up he left half-written opens with the page: behind "I did it" it looked lost (real-use round 16).
-  const [did, setDid] = useState(() => !mine && !!t.active && !!drafts.get(t.id)?.trim());
-  // It became his while this page was open: the tool lands with a pop.
-  const was = useRef(mine);
-  const forged = mine && !was.current;
-  useEffect(() => void (mine || (was.current = false)), [mine]);
-  const actions: MenuAction[] = [
-    ...(mine ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
-    ...(!mine && !did ? [{ id: "rehearse", label: rehearse, run: () => setRehearsing(true) }] : []),
-    ...(t.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(t) }]),
-    { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) },
-  ];
-  const rounds = [...(t.uses ?? []), ...(mine ? [{ ts: t.done_at ?? t.ts, plan: t.note, reflection: t.reflection, when: t.when, line: t.line }] : [])];
-  const moleThinks = useThinking(t.id);
-  const lineOf = (u: (typeof rounds)[number], i: number) => u.line?.text ?? (i === rounds.length - 1 && u.reflection && !moleThinks ? moleSaid.get(t.id) : undefined);
-  // He nods as a line lands while this page is open; the ones already there stand still.
-  const thought = useRef(false);
-  thought.current ||= moleThinks;
-  const moleSpoke = thought.current && !moleThinks;
-  // After a use he keeps going with, the keys land in When with its words selected: the next use somewhere new
-  // makes it stick wider (varied practice), and typing nothing keeps the cue as it was.
-  const main = useRef<HTMLDivElement>(null);
-  const focusWhen = () => {
-    if (PHONE) return;
-    const when = main.current?.querySelector<HTMLTextAreaElement>(".plan-line textarea");
-    when?.focus();
-    when?.select();
-  };
-  // The exercise may already exist from a Key point or an answer before his first use.
-  const [card, setCard] = useState<CardFull | null>(null);
-  useEffect(() => {
-    let live = true;
-    setCard(null);
-    ore<CardFull[]>("cards", opt("item", t.item)).then(
-      (cs) => live && setCard(cs.find((c) => c.state !== "retired" && (c.annotation === t.id || c.also?.includes(t.id))) ?? null),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, [t.item, t.id, t.rev]);
-  return (
-    <div className="forge try-page" data-color={skill.color} data-try={t.id}>
-      <div className="forge-head">
-        <Crumbs skill={skill} here={mine ? "Yours" : t.active ? "Trying now" : "Waiting"} onSub={onSub} />
-        {(!rehearsing || mine) && <MoreButton label="Try actions" actions={actions} />}
-      </div>
-      <TechniqueStatus tries={tries} />
-      {rehearsing && !mine ? (
-        <Rehearsal key={t.id} skill={skill} t={t} onPlan={(patch) => tries.plan(t, patch, true)} onClose={() => setRehearsing(false)} />
-      ) : (
-      <div className="try-cols">
-        <div className="try-main" ref={main}>
-          <h1 className="try-title">{tryLabel(t)}</h1>
-          <Path t={t} fresh={forged} />
-          {!mine && !did && (
-            <Hint text="Practice from memory before you try this for real">
-              <button className="settings-btn try-rehearse" onClick={() => setRehearsing(true)}>{rehearse}</button>
-            </Hint>
-          )}
-          <div className="plan">
-            <PlanField label="When" hint="the moment that cues it" value={t.when ?? ""} draftKey={`${t.id} when`} onSave={(when) => tries.plan(t, { when })} />
-            <PlanField label="I’ll" hint="what you’ll do then" value={t.note ?? ""} draftKey={`${t.id} plan`} onSave={(plan) => tries.plan(t, { plan })} />
-            <PlanField label="If" hint="what might get in the way, then what you’ll do" value={t.obstacle ?? ""} draftKey={`${t.id} if`} onSave={(obstacle) => tries.plan(t, { obstacle })} />
-          </div>
-          {rounds.length > 0 && (
-            <section className="forge-band" aria-label="Uses">
-              <h2>Uses</h2>
-              {rounds.map((u, i) => (
-                <div key={i} className="try-use">
-                  <p className="try-round">
-                    <span>{u.reflection || "Used it"}</span>
-                    <small>{u.when ? `${u.when} · ` : ""}{day(u.ts)}</small>
-                  </p>
-                  {lineOf(u, i) ? (
-                    <p className="try-mole">
-                      <Mole bare size={24} mood={moleSpoke && i === rounds.length - 1 ? "nod" : "idle"} />
-                      <span>{lineOf(u, i)}</span>
-                    </p>
-                  ) : (
-                    moleThinks && i === rounds.length - 1 && (
-                      <p className="try-mole" role="status" aria-label="The mole is thinking">
-                        <Mole bare size={24} mood="thinking" />
-                      </p>
-                    )
-                  )}
-                </div>
-              ))}
-            </section>
-          )}
-          {card && (
-            <section className="forge-band" aria-label="Exercise">
-              <h2>Exercise</h2>
-              {/* Its question opens a review of its source, where it is answered: shown as words only, he clicked
-                  it and nothing opened (real-use round 14). */}
-              <Hint text="Review this source to answer it">
-                <button className="try-round try-card" onClick={() => onReview(t.item)}>
-                  <span>{card.question}</span>
-                </button>
-              </Hint>
-            </section>
-          )}
-          {!mine &&
-            (did ? (
-              <Did t={t} onClose={() => setDid(false)} onAgain={focusWhen} onSave={(text, isMine) => tries.did(t, text, isMine)} />
-            ) : t.active ? (
-              <button className="pill-btn small try-go" onClick={() => setDid(true)}>I did it</button>
-            ) : (
-              <button className="pill-btn small try-go" onClick={() => void tries.pick(t)}>Try this now</button>
-            ))}
-        </div>
-        {!t.point && (
-          <section className="forge-band try-from" aria-label="From">
-            <h2>From</h2>
-            <Hint text="Open this passage">
-              <button className="try-passage" data-find="" onClick={() => onPassage(t)}>
-                <span className="exact">“{passageText(t.exact)}”</span>
-                <small>{t.item_title}{t.section && t.section !== t.item_title ? ` › ${t.section}` : ""}</small>
-              </button>
-            </Hint>
-          </section>
-        )}
-      </div>
-      )}
-    </div>
   );
 }

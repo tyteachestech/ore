@@ -8,8 +8,9 @@
 // F1695, F1929
 //   bun run --cwd apps/desktop build && bun run release:check
 //   ORE_RELEASE_PORT=1632 ORE_RELEASE_MOCK_PORT=1633   the page's and the bridge's ports (free ones by default)
+import { serveBuilt } from "./built";
 import { newMutedPage } from "./test-page";
-import { chromium, webkit, type Browser } from "playwright";
+import { chromium, webkit, type Browser, type Request } from "playwright";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,19 +45,15 @@ let bridge: ReturnType<typeof Bun.spawn> | undefined;
 let server: ReturnType<typeof Bun.serve> | undefined;
 let browser: Browser | undefined;
 let at = "the start";
+/** What the page asked for as it was being sent away, which is cut with it; nothing while it stays. */
+const cut = new Set<Request>();
+let leaving = false;
 let shown: (() => Promise<string>) | undefined; // the screen the walk is on, so a timeout says where
 try {
   lib = mkdtempSync(join(tmpdir(), "ore-release-"));
   await $`bun ${join(MOCK, "seed.ts")} ${lib}`.quiet();
   bridge = Bun.spawn(["bun", join(MOCK, "bridge.ts")], { env: { ...process.env, ORE_LIBRARY: lib, PORT: String(BRIDGE), ORE_MOCK_AI: join(import.meta.dir, "ai"), ORE_MOCK_DELAY: "50" }, stdout: "ignore", stderr: "inherit" });
-  server = Bun.serve({
-    port: Number(process.env.ORE_RELEASE_PORT ?? 0),
-    async fetch(req) {
-      const path = new URL(req.url).pathname;
-      const file = Bun.file(join(DIST, path === "/" || path.includes("..") ? "index.html" : path));
-      return (await file.exists()) ? new Response(file, { headers: { "content-security-policy": csp } }) : new Response("not found", { status: 404 });
-    },
-  });
+  server = serveBuilt(DIST, Number(process.env.ORE_RELEASE_PORT ?? 0), { "content-security-policy": csp });
   const origin = `http://localhost:${server.port}`;
 
   try {
@@ -88,8 +85,16 @@ try {
     if (m.type() === "error" && /Content Security Policy|Refused to/i.test(m.text())) problems.push(m.text().slice(0, 240));
   });
   page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
+  page.on("request", (r) => leaving && cut.add(r));
+  page.on("framenavigated", () => void (leaving = false));
   page.on("requestfailed", (r) => {
-    if (ours(r.url())) problems.push(`failed to load ${r.url()}: ${r.failure()?.errorText ?? "?"}`);
+    // With the step and, for an `ore` call, its words (F2270): a cut-off call names what cut it.
+    if (!ours(r.url()) || (cut.has(r) && /cancel/.test(r.failure()?.errorText ?? ""))) return;
+    let call = "";
+    try {
+      if (r.url().endsWith("/ore")) call = ` (ore ${(JSON.parse(r.postData() ?? "{}").args ?? []).slice(0, 2).join(" ")})`;
+    } catch {}
+    problems.push(`failed to load ${r.url()}${call} at ${at}: ${r.failure()?.errorText ?? "?"}`);
   });
   page.on("response", (r) => {
     if (r.status() >= 400 && r.url().startsWith(origin)) problems.push(`${r.status()} for ${r.url()}`);
@@ -133,8 +138,9 @@ try {
   at = "a scan's Original";
   const scan = join(import.meta.dir, "../../../packages/core/test/fixtures/intake/files/laplace-scan-pages19-20.pdf");
   const added = (await (await fetch(`${bridgeOrigin}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", scan, "--no-enrich"] }) })).json()) as { title: string };
-  // Nothing in flight as the page reloads, or the cut-off call reads as a failed load.
+  // A read the page begins as it is sent away is cut, and is no failed load (F2270).
   await page.waitForFunction(() => !(window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING);
+  leaving = true;
   await page.goto(`${origin}/`);
   await page.locator(".side-item").first().waitFor();
   await page.getByRole("button", { name: /^All sources/ }).click();

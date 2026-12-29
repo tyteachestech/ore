@@ -13,7 +13,6 @@ import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { readTopic, writeTopic } from "./topics.ts";
 
-import { skillStrength } from "./today.ts";
 import { SkillId, skillDir } from "./skill-path.ts";
 
 export const Priority = z.enum(["P1", "P2", "P3"]);
@@ -27,7 +26,7 @@ export const SkillSchema = z.object({
   id: SkillId,
   name: z.string(),
   priority: Priority,
-  earned_peak: z.number().int().nonnegative().optional(), // D63: retained before exercises leave this skill
+  earned_peak: z.number().int().nonnegative().optional(), // Legacy memory peak, readable in existing files; no longer written.
   hook: z.string().optional(),
   goal: z.string().optional(), // D101: what he could show he can do, tried from memory on the skill page
   icon: z.string().optional(), // "mc:<name>", a pixel skill icon (D36, D157); emoji and "ph:" from before D157 draw nothing
@@ -43,12 +42,13 @@ export const ReviewSettingsSchema = z.object({
   goal_minutes: z.number().int().min(1).max(240).optional(),
   weekdays_only: z.boolean().optional(),
   new_per_day: z.number().int().min(0).max(200).optional(),
+  ask_plans: z.boolean().optional(),
   remix: z.boolean().optional(), // D66: cards he knows come back as variants
   plan: z.string().trim().max(80).optional(), // D67: the cue in "After <plan>, I review."; "" for none
   reminder: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, "reminder must be HH:MM, or empty for off").optional(), // D67: local time; "" off
 });
 export type ReviewSettings = Required<z.infer<typeof ReviewSettingsSchema>>;
-export const REVIEW_DEFAULTS: ReviewSettings = { goal_minutes: 10, weekdays_only: false, new_per_day: 10, remix: true, plan: "", reminder: "" };
+export const REVIEW_DEFAULTS: ReviewSettings = { goal_minutes: 10, weekdays_only: false, new_per_day: 10, remix: true, ask_plans: true, plan: "", reminder: "" };
 
 /** The AI's jobs, each of which can have its own AI (D356): the tutor chat and explaining a term; marking and
  *  feedback on his answers; writing exercises and quiz questions; answers from his library and finding sources. */
@@ -64,8 +64,9 @@ export const SkillsFileSchema = z.object({
 });
 export type SkillsFile = z.infer<typeof SkillsFileSchema>;
 
-// D25. Tyler owns these; hooks are one-line reminders of why the skill matters.
-export const DEFAULT_SKILLS: Skill[] = [
+// D25's nine, Tyler's own. A new library starts with none (D455): each learner names his own, and the
+// AI read these names as his goals (it set strategy exercises in "your creator business"). Kept for tests and seeds.
+export const TYLER_SKILLS: Skill[] = [
   { id: "ai", name: "AI", priority: "P1", hook: "Build and explain AI systems in my work" },
   { id: "learning", name: "Learning", priority: "P1", hook: "How people learn and remember" },
   { id: "teaching", name: "Teaching", priority: "P1", hook: "Explaining ideas so they land" },
@@ -85,12 +86,12 @@ const DEFAULT_PRIORITY: Priority = "P2";
 /** D173: a skill he makes starts Light; he raises it once it matters. */
 export const NEW_SKILL_PRIORITY: Priority = "P3";
 
-export function defaultSkillsYaml(): string {
+export function defaultSkillsYaml(skills: Skill[] = []): string {
   return (
     "# Skills (D25). Priority maps to desired retention (P1 0.92, P2 0.88, P3 0.80)\n" +
     "# and breaks ties in the review queue. It never changes FSRS math.\n" +
     "# ai: claude | codex   (the AI for every job; ORE_AI overrides. One job can have its own under `jobs:`, e.g. jobs: {grade: {ai: codex}})\n" +
-    loadYaml().stringify({ ai: "claude", skills: DEFAULT_SKILLS }, { lineWidth: 0 })
+    loadYaml().stringify({ ai: "claude", skills }, { lineWidth: 0 })
   );
 }
 
@@ -138,13 +139,13 @@ function parseFile(data: unknown): { file: SkillsFile; dropped: string[] } {
   const dropped: string[] = [];
   for (const issue of first.error.issues) {
     const [top, n, field] = issue.path;
-    const skill = top === "skills" && typeof n === "number" ? ((copy.skills as Record<string, unknown>[])[n] as Record<string, unknown> | undefined) : undefined;
+    const skill = top === "skills" && typeof n === "number" ? (copy.skills as Record<string, unknown>[])[n] : undefined;
     if (skill && typeof field === "string" && LENIENT.has(field)) {
       if (field === "priority" ? skill.priority === DEFAULT_PRIORITY : !(field in skill)) continue; // one field, several issues
       dropped.push(`skill "${String(skill.name ?? skill.id ?? Number(n) + 1)}" has ${field} ${JSON.stringify(skill[field])}, which Ore can't use, so ${field === "priority" ? `${DEFAULT_PRIORITY} is used` : "it is left out"}`);
       if (field === "priority") skill.priority = DEFAULT_PRIORITY;
       else delete skill[field];
-    } else if ((top === "review" || top === "models" || top === "jobs") && typeof n === "string" && copy[top] && typeof copy[top] === "object" && n in (copy[top] as object)) {
+    } else if ((top === "review" || top === "models" || top === "jobs") && typeof n === "string" && copy[top] && typeof copy[top] === "object" && n in copy[top]) {
       dropped.push(`${top}.${n} is ${JSON.stringify((copy[top] as Record<string, unknown>)[n])}, which Ore can't use, so ${top === "jobs" ? "that job runs on the default AI" : "the default is used"}`);
       delete (copy[top] as Record<string, unknown>)[n];
     } else if ((top === "review" || top === "models" || top === "jobs") && issue.path.length === 1 && top in copy) {
@@ -160,7 +161,7 @@ function parseFile(data: unknown): { file: SkillsFile; dropped: string[] } {
   if (second.success) return { file: second.data, dropped };
   const issue = second.error.issues[0]!;
   const [top, n, field] = issue.path;
-  const skill = top === "skills" && typeof n === "number" ? ((copy.skills as Record<string, unknown>[] | undefined)?.[n] as Record<string, unknown> | undefined) : undefined;
+  const skill = top === "skills" && typeof n === "number" ? (copy.skills as Record<string, unknown>[] | undefined)?.[n] : undefined;
   const where = skill && typeof skill === "object"
     ? `skill ${Number(n) + 1}${typeof skill.name === "string" ? ` ("${skill.name}")` : typeof skill.id === "string" ? ` (id ${skill.id})` : ""} ${field ? `has no usable ${String(field)}` : "isn't a skill"}`
     : top === "skills" ? "its skills: list is missing or not a list" : `${issue.path.join(".") || "the file"}: ${issue.message}`;
@@ -559,8 +560,6 @@ export async function undoSuggestedSkill(lib: Library, ref: string, input: Sugge
   });
 }
 
-// File a source under exactly `ids`. Its cards follow (a skill taken off the source comes off its
-// cards, a new one goes on) and its topics gain the new ones; topics are shared, so none are dropped.
 /** Throws on the first id that isn't a skill (archived ones count), before anything is written. */
 export function checkSkills(lib: Library, ids: string[]): void {
   const known = new Set(loadSkills(lib).skills.map((s) => s.id));
@@ -577,35 +576,9 @@ export function checkItemSkills(lib: Library, ids: string[], cards?: Record<stri
   checkSkills(lib, [...ids, ...Object.values(cards ?? {}).flat()]);
 }
 
-/** Each of a source's cards and its skills: what `setItemSkills` takes back to put them as they were (Undo). */
+/** Each of a source's cards and its skills: what `fileItemSkills` takes back to put them as they were (Undo). */
 export function itemCardSkills(lib: Library, itemId: string): Record<string, string[]> {
   return Object.fromEntries(listCards(lib, itemId).map((c) => [c.meta.id, c.meta.skills]));
-}
-
-/** Caller holds the library lock. Save the peak before a change discards the
- * membership needed to replay it. YAML is canonical and syncs; the index is not. */
-function keepSkillPeaks(lib: Library, ids: string[]): void {
-  if (!ids.length) return;
-  const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
-  const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
-  let changed = false;
-  for (const id of new Set(ids)) {
-    const node = list.items.find((m) => m.get("id") === id);
-    if (!node) continue;
-    const peak = skillStrength(lib, id).peak;
-    if (peak > Number(node.get("earned_peak") ?? 0)) {
-      node.set("earned_peak", peak);
-      changed = true;
-    }
-  }
-  if (changed) writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
-}
-
-/** Files a source under exactly `ids`; its cards and topics follow (a card gains each added skill and
- *  loses each removed one). `cards` (an Undo, from `itemCardSkills` taken before) puts each card listed
- *  back to exactly its skills instead, so a card that never had an added skill doesn't gain it. */
-export async function setItemSkills(lib: Library, ref: string, ids: string[], cards?: Record<string, string[]>): Promise<ItemMeta> {
-  return (await fileItemSkills(lib, ref, ids, cards)).meta;
 }
 
 /** The filing and position changes on one existing source or lesson. */
@@ -623,10 +596,8 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
   return withLock(paths.lock(lib), () => fileItemsUnderLock(lib, [findItem(lib, ref)], to, cards)[0]!);
 }
 
-/** The caller holds the lock. Read every lesson's exercises and preserve the affected
- * skills' peaks before saving the first lesson. A later lesson may need history. */
+/** The caller holds the lock. Prepare every lesson before saving the first one. */
 export function fileItemsUnderLock(lib: Library, items: Item[], to: string[] | Filing, cards?: Record<string, string[]>) {
-  const peaks = new Set<string>();
   const changes = items.map((item) => {
     // A re-add and its inverses own only the skills they added. Compute the change against
     // the source under this lock, so another filing during the import cannot be lost.
@@ -680,10 +651,6 @@ export function fileItemsUnderLock(lib: Library, items: Item[], to: string[] | F
     const receipt = delta?.topicSkills;
     const topics = receipt && topicsForChange(lib, meta.topics,
       Object.keys(receipt).filter((topic) => filed.some((id) => receipt[topic]!.includes(id))));
-    // Not on an Undo (`cards`): a filing taken back gave its skill nothing to keep (code review of #538).
-    if (!cards && !delta?.undo) {
-      for (const id of removed) if (exercises.some((c) => c.meta.skills.includes(id))) peaks.add(id);
-    }
     return () => {
       // If the last save fails, a retry must not mistake an exercise we just
       // filed for one he had filed himself. Restore the bytes under the same lock.
@@ -731,7 +698,6 @@ export function fileItemsUnderLock(lib: Library, items: Item[], to: string[] | F
       }
     };
   });
-  keepSkillPeaks(lib, [...peaks]);
   return changes.map((save) => save());
 }
 
@@ -761,7 +727,6 @@ export async function removeSkill(lib: Library, id: string, opts: { archive?: bo
     const sources = itemsForChange(lib);
     const exercises = cardsForChange(lib);
     const topics = topicsForChange(lib);
-    keepSkillPeaks(lib, [id]);
     const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
     const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
     const i = list.items.findIndex((m) => m.get("id") === id);

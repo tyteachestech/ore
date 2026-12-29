@@ -6,12 +6,12 @@ import { addMess } from "./mess.ts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  addHighlight, addSkill, createItem, initLibrary, recordReview, setSkillLook, updateItemMeta, writeNewCard,
+  TYLER_SKILLS, addHighlight, addSkill, createItem, initLibrary, recordReview, setSkillLook, updateItemMeta, writeNewCard,
   type Intent, type ItemType,
 } from "../../../../packages/core/src/index.ts";
 
 const root = process.argv[2]!;
-await initLibrary(root);
+await initLibrary(root, TYLER_SKILLS); // a new library has none; the mock library is filed under Tyler's nine
 const lib = { root };
 
 // Deterministic, so screenshots compare across runs.

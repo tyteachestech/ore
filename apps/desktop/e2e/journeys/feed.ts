@@ -1,7 +1,20 @@
-import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, startReview, until, oreCalls } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, startReview, toRead, until, oreCalls, settled } from "../harness";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+
+/** One feed followed while `run` goes. */
+async function withFeed(run: () => Promise<void>) {
+  const site = Bun.serve({ port: 0, fetch: () => new Response(`<rss version="2.0"><channel><title>One Feed</title><link>http://localhost/</link><item><title>One post</title><link>http://localhost/one</link></item></channel></rss>`) });
+  const url = `http://localhost:${site.port}/feed.xml`;
+  try {
+    await ore("feed", "follow", url);
+    await run();
+  } finally {
+    await ore("feed", "unfollow", url).catch(() => {});
+    await site.stop(true);
+  }
+}
 
 journey("Feed: ⌘-click and ⇧-click pick posts, ⋯ marks them all read at once, ⇧⌘U marks the selected one, Esc clears (F9)", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
@@ -163,9 +176,14 @@ journey("feed: a post that opens slowly never takes him away from where he went 
     await page.getByRole("button", { name: /^Feed/ }).click();
     const post = page.locator(".row.post", { hasText: "A slow post" });
     await post.waitFor();
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { feed: 1500 }));
+    const slow = (on: boolean) => page.evaluate((on) => void ((window as unknown as Rigged).__ORE_SLOW = on ? { feed: 1500 } : {}), on);
+    await slow(true);
     await post.click();
     await page.getByRole("button", { name: /^Home/ }).click();
+    // Only the post's own open is slowed: left on, the slow held back the `feed close` and the Feed's read after it
+    // as well, 1.5 s each, one after the other, and on a slow runner the three outran the wait below (5.3 s of its 5 s).
+    await until("the post's open is on its slow way back", () => isHeld(page, "feed"));
+    await slow(false);
     await loaded(page); // the slowed post has answered
     if (await page.locator(".doc-head h1").count()) throw new Error("the post opened over Home after he went there");
     // Asked for again after leaving and coming back while it still loads, it opens.
@@ -173,6 +191,7 @@ journey("feed: a post that opens slowly never takes him away from where he went 
     // (Read posts stay listed for this, as with the view's All.)
     await page.evaluate(() => localStorage.setItem("ore.feed.show", "all"));
     const other = page.locator(".row.post", { hasText: "Another post" });
+    await slow(true);
     await other.click();
     await page.getByRole("button", { name: /^Home/ }).click();
     await page.getByRole("button", { name: /^Feed/ }).click();
@@ -377,7 +396,7 @@ journey("feed: a note keeps the reader and skill list current (F144)", async (pa
     await until("the reader shows that the post is saved", async () => !(await page.getByText("Not saved", { exact: true }).count()) && !!(await page.getByRole("button", { name: "Finish", exact: true }).count()));
     await page.getByRole("button", { name: "Show sidebar" }).click(); // a post beside the Feed folds it away (D289)
     await page.getByRole("navigation", { name: "Skills" }).getByRole("button", { name: "Teaching", exact: true }).click();
-    await page.getByRole("tab", { name: "To read", exact: true }).click();
+    await toRead(page);
     await page.getByRole("row").filter({ hasText: feed.title }).waitFor();
   } finally {
     await ore("feed", "unfollow", feed.url);
@@ -452,6 +471,18 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
     await page.keyboard.press("k");
     await until("K in the post opens the one before", async () => (await open.innerText().catch(() => "")).includes(titles[0]!));
     await until("a post read meanwhile stays in the list", async () => (await page.locator(".feed-col .row.post").filter({ hasText: titles[1] }).count()) === 1);
+    // In a small window with the note open the list gives way: the post had 0 px at 720 (F2430).
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 720, height: size.height });
+    const text = () => page.locator(".feed-read .doc").evaluate((e) => e.getBoundingClientRect().width).catch(() => 0);
+    await until("the post keeps a readable width beside its note", async () => (await page.locator(".mynotes").count()) === 1 && (await text()) > 240);
+    const reading = (t: string) => until(`${t} has the keys`, () => page.evaluate((t) => document.activeElement?.getAttribute("aria-label") === t, t));
+    await reading(titles[0]!);
+    await page.keyboard.press("j");
+    await reading(titles[1]!);
+    await page.keyboard.press("k");
+    await reading(titles[0]!);
+    await page.setViewportSize(size);
     await page.keyboard.press("Escape");
     await until("Esc gives the whole list back", async () => (await page.locator(".feed-split").count()) === 0 && (await page.locator(".feed-list").count()) === 1);
   } finally {
@@ -608,7 +639,8 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     // The Feed unmounts on Home. Return before the publication answers and try Enter again.
     await page.getByRole("button", { name: /^Home/ }).click();
     await page.locator(".home-goal").waitFor();
-    if (!(await page.locator(".toast[data-kind=progress]", { hasText: "Following" }).isVisible())) throw new Error("going Home hid the pending follow");
+    // Said once Home is up, 150 ms after it is drawn (F2453).
+    await page.locator(".toast[data-kind=progress]", { hasText: "Following" }).waitFor();
     await page.keyboard.press("Meta+3");
     await box.getByText("Following…", { exact: true }).waitFor();
     if ((await field.inputValue()) !== url || await field.isEditable()) throw new Error("the pending link can be replaced on return");
@@ -628,6 +660,7 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
   } finally {
     // An early failure can leave nothing to unfollow. Keep the failure that explains why.
     await release(page, "feed follow");
+    await settled(page); // let go here after a failure, it still lands: left followed, it failed a journey after this one
     if (((await ore("feed")) as { feeds: { url: string }[] }).feeds.some((f) => f.url === url)) await ore("feed", "unfollow", url);
     server.stop();
   }
@@ -928,43 +961,49 @@ journey("feed: a slow first read says it is opening, and Try again says it is tr
 });
 
 journey("feed: Check for new posts is in the Feed's view menu, and a check that fails stays said with Try again (real-use rounds 8 to 13)", async (page) => {
-  type W = { __ORE_FAIL?: Record<string, string> };
-  await page.keyboard.press("Meta+1");
-  await page.keyboard.press("Meta+3");
-  const menu = page.locator(".list-bar .view-menu");
-  await menu.waitFor();
-  const calls = oreCalls(page);
-  try {
-    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { "feed --refresh": "The network is down." }));
-    await menu.click();
-    await page.getByRole("menuitem", { name: "Check for new posts" }).click();
-    const said = page.getByRole("alert").filter({ hasText: "Couldn’t check for new posts: The network is down." });
-    await said.waitFor();
-    // Said in the Feed until a check works, not in a toast that goes: the posts he has stay under it.
-    await page.waitForTimeout(600);
-    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
-    const before = calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length;
-    await said.getByRole("button", { name: "Try again" }).click();
-    await said.waitFor({ state: "detached" });
-    if (calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length !== before + 1) throw new Error("Try again did not check the feeds");
-  } finally {
-    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
-  }
+  // With no feed there is nothing to check, and no menu.
+  await withFeed(async () => {
+    type W = { __ORE_FAIL?: Record<string, string> };
+    await page.keyboard.press("Meta+1");
+    await page.keyboard.press("Meta+3");
+    const menu = page.locator(".list-bar .view-menu");
+    await menu.waitFor();
+    const calls = oreCalls(page);
+    try {
+      await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { "feed --refresh": "The network is down." }));
+      await menu.click();
+      await page.getByRole("menuitem", { name: "Check for new posts" }).click();
+      const said = page.getByRole("alert").filter({ hasText: "Couldn’t check for new posts: The network is down." });
+      await said.waitFor();
+      // Said in the Feed until a check works, not in a toast that goes: the posts he has stay under it.
+      await page.waitForTimeout(600);
+      await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+      const before = calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length;
+      await said.getByRole("button", { name: "Try again" }).click();
+      await said.waitFor({ state: "detached" });
+      if (calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length !== before + 1) throw new Error("Try again did not check the feeds");
+    } finally {
+      await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+    }
+  });
 });
 
 journey("feed: ⌘K finds the view menu's Check for new posts, and it checks the feeds (F1207)", async (page) => {
-  await page.keyboard.press("Meta+1");
-  await page.keyboard.press("Meta+3");
-  await page.locator(".list-bar .view-menu").waitFor();
-  const calls = oreCalls(page);
-  const checks = () => calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length;
-  await page.waitForTimeout(500);
-  const before = checks();
-  await page.keyboard.press("Meta+k");
-  await page.keyboard.type("Check for new posts");
-  await page.locator("[cmdk-item]", { hasText: "Check for new posts" }).first().waitFor();
-  await page.keyboard.press("Enter");
-  await until("Check for new posts from ⌘K checks the feeds", async () => checks() === before + 1);
+  // With no feed there is nothing to check, and no menu.
+  await withFeed(async () => {
+    await page.keyboard.press("Meta+1");
+    await page.keyboard.press("Meta+3");
+    await page.locator(".list-bar .view-menu").waitFor();
+    const calls = oreCalls(page);
+    const checks = () => calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length;
+    await page.waitForTimeout(500);
+    const before = checks();
+    await page.keyboard.press("Meta+k");
+    await page.keyboard.type("Check for new posts");
+    await page.locator("[cmdk-item]", { hasText: "Check for new posts" }).first().waitFor();
+    await page.keyboard.press("Enter");
+    await until("Check for new posts from ⌘K checks the feeds", async () => checks() === before + 1);
+  });
 });
 
 // F1622

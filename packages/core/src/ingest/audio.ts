@@ -1,7 +1,8 @@
 import { pageNodes } from "./json-ld.ts";
 import { parseHTML } from "linkedom";
-import { cleanDate } from "./check.ts";
+import { cleanDate, unreachable } from "./check.ts";
 import { AUDIO_TYPES } from "./hear.ts";
+import { languageTag } from "./language.ts";
 import { episodeHeading } from "./web.ts";
 
 // Audio and podcast episodes (D96 phase 3): their pages and feeds. Hearing the speech itself is hear.ts.
@@ -21,14 +22,6 @@ export interface Episode {
   description?: string;
 }
 
-/** A feed's or page's language tag in its usual spelling ("en-us" → "en-US"); none when it isn't one. */
-function languageTag(tag: string | undefined): string | undefined {
-  try {
-    return tag?.trim() ? Intl.getCanonicalLocales(tag.trim())[0] : undefined;
-  } catch {
-    return undefined;
-  }
-}
 const feedLanguage = (xml: string) => {
   const tag = xml.match(/<(language|itunes:language)>([\s\S]*?)<\/\1>/i)?.[2];
   return languageTag(tag && decodeXml(tag.trim()));
@@ -70,11 +63,37 @@ export async function episode(url: string, fetcher: typeof fetch = fetch): Promi
     return { audio: hit.episodeUrl!, title: hit.trackName, show: hit.collectionName, published: hit.releaseDate, artwork: hit.artworkUrl600 ?? hit.artworkUrl160, language: feed ? await showLanguage(feed, fetcher) : undefined, description: hit.description ?? hit.shortDescription };
   }
   const res = await fetcher(url, { headers: { "user-agent": "Mozilla/5.0 (Macintosh)" } }).catch(() => null);
-  const html = res?.ok ? await res.text() : "";
+  const pocket = POCKET.test(url) ? await pocketCasts(res?.url || url, fetcher) : undefined;
+  if (pocket) {
+    await res?.body?.cancel().catch(() => {});
+    return pocket;
+  }
+  if (!res) return unreachable(new URL(url).host)(undefined);
+  const html = res.ok ? await res.text() : "";
   const meta = metaOf(html);
   const audio = pageAudio(html, url, true);
+  // A page that wouldn't open was never read, so it doesn't say the audio is missing from it.
+  if (!audio && !res.ok) throw new Error(`${new URL(url).host} wouldn’t open that page for Ore (it answered ${res.status}). Add the episode’s Apple Podcasts link, or its audio file, instead.`);
   if (!audio) throw new Error("Couldn’t find the episode’s audio on that page. Add the Apple Podcasts link to the episode, or its audio file, instead.");
   return { audio, title: meta("og:title"), show: meta("og:site_name"), published: cleanDate(meta("article:published_time")), artwork: meta("og:image"), language: pageAudioLanguage(html) };
+}
+
+const POCKET = /^https?:\/\/(?:pca\.st|(?:play\.)?pocketcasts\.com)\//;
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+/** A Pocket Casts episode (F2193). Its page answers anything but a browser with 403, but the address it lands on
+ *  names the show and the episode, and Pocket Casts' public list of the show's episodes has the audio. */
+async function pocketCasts(landed: string, fetcher: typeof fetch): Promise<Episode | undefined> {
+  const m = landed.match(new RegExp(`/(${UUID})/(?:[^/]+/)?(${UUID})(?:[/?#]|$)`));
+  if (!m) return undefined;
+  const res = await fetcher(`https://podcast-api.pocketcasts.com/podcast/full/${m[1]}`).catch(() => null);
+  type Show = { podcast?: { title?: string; author?: string; episodes?: { uuid?: string; title?: string; url?: string; published?: string }[] } };
+  const show = res?.ok ? ((await res.json().catch(() => ({}))) as Show).podcast : undefined;
+  const ep = show?.episodes?.find((e) => e.uuid === m[2]);
+  if (!ep?.url) return undefined;
+  // Its list names no language; the show's public feed does.
+  const feed = show?.title ? await publicFeed(show.title, fetcher) : undefined;
+  return { audio: ep.url, title: ep.title, show: show?.title, published: cleanDate(ep.published), language: feed ? await showLanguage(feed, fetcher) : undefined };
 }
 
 /** An Apple Podcasts episode the lookup no longer lists (it gives a show's newest 200; a daily show
@@ -160,7 +179,8 @@ const MEGAPHONE_ID = /^[A-Z]{2,}\d{6,}$/;
 /** The audio a web page is the episode of, or undefined when the page is only an article (D92,
  *  D122, D167). The page is an episode when its JSON-LD's page-level node (or one in its @graph) is a
  *  PodcastEpisode or RadioEpisode whose media is audio, or its `og:type` says episode and `og:audio`
- *  names the file; otherwise only when an episode path or a page on a podcast host offers one audio.
+ *  names the file, or its share card is a player whose stream is audio (`twitter:player:stream`);
+ *  otherwise only when an episode path or a page on a podcast host offers one audio.
  *  Compound paths also need a named episode and a single native audio player as the page's only media.
  *  Look for `og:audio`, an `<audio>` file or a Megaphone player first, then for audio download links.
  *  So a news story that plays a clip, or offers a read-aloud of itself (a bare `og:audio`, an
@@ -178,11 +198,20 @@ export function pageAudio(html: string, url: string, player = false): string | u
   const meta = metaOf(html);
   const og = abs(meta("og:audio") ?? meta("og:audio:url") ?? meta("og:audio:secure_url"));
   const episode = ldEpisode(html);
-  const declared = episode?.audio ?? (og && /episode/i.test(meta("og:type") ?? "") && AUDIO_FILE.test(og) ? og : undefined);
+  // A share card that is a player for one sound file (Buzzsprout's and Transistor's episode pages) says the same.
+  const stream = /^audio\//i.test(meta("twitter:player:stream:content_type") ?? "") ? abs(meta("twitter:player:stream")) : undefined;
+  // So does the one download button on an episode's page of a show's site on Transistor (its transcript has a page of its own).
+  const button = /\/transcript\/?$/.test(new URL(url).pathname) ? null : html.match(/<a\b[^>]*\bclass="site-episode-download"[^>]*>/gi);
+  const download = button?.length === 1 ? abs(button[0].match(/\bhref="([^"]+)"/)?.[1]) : undefined;
+  const declared = episode?.audio ?? (og && /episode/i.test(meta("og:type") ?? "") && AUDIO_FILE.test(og) ? og : undefined) ?? stream ?? download;
   if (declared) return abs(declared);
   // A player's own og:audio is its episode, whatever its address looks like (as before D215).
   if (player && og) return og;
-  if (!player) {
+  // WordPress's podcast plugin draws its player on an episode's own page, at any address (Lex Fridman's). One beside
+  // an article, on the show's About page or in a list is the show's latest: WordPress names those on its body.
+  const drawn = () => /\bpowerpress_player\b/.test(html) && [...parseHTML(html).document.querySelectorAll(".powerpress_player")].some((p) => !p.closest("aside, nav, footer, .sidebar, #sidebar, .widget-area, .widget"));
+  const other = /<body\b[^>]*\bclass="(?:[^"]*\s)?(?:page|archive|blog|home|search)[\s"]/i.test(html);
+  if (!player && !(new URL(url).pathname !== "/" && !other && drawn())) {
     const { hostname, pathname } = new URL(url);
     if (!EPISODE_PATH.test(pathname) && !(PODCAST_HOST.test(hostname) && pathname !== "/")) {
       if (!COMPOUND_EPISODE_PATH.test(pathname)) return undefined;
@@ -208,6 +237,8 @@ export function pageAudio(html: string, url: string, player = false): string | u
   add(og);
   const src = (tag: string) => tag.match(/\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
   for (const m of html.matchAll(/<audio\b([^>]*)>([\s\S]*?)<\/audio>/gi)) {
+    // A clip that asks for money (99% Invisible's thank-you) is not the episode.
+    if (/\b(?:id|class)\s*=\s*["'][^"']*donat/i.test(m[1]!)) continue;
     // One player: its own file, else the first of its sources the Mac hears.
     const own = abs(src(m[1]!));
     add(own && isAudio(own) ? own : (m[2]!.match(/<source\b[^>]*>/gi) ?? []).map((t) => abs(src(t))).find((u) => u && isAudio(u)));
@@ -233,6 +264,9 @@ export function pageAudio(html: string, url: string, player = false): string | u
     const stem = (u: string) => new URL(u).pathname.replace(/\.\w+$/, "").toLowerCase();
     const videos = new Set(links.filter((u) => /\.(?:mp4|m4v|mov|webm)$/i.test(new URL(u).pathname)).map(stem));
     for (const u of links) if (videos.has(stem(u))) add(u);
+    // Or as the page's own address with "/download" after it, which leads to the file.
+    const own = links.find((u) => stem(u).replace(/\/$/, "") === `${new URL(url).pathname.replace(/\/$/, "").toLowerCase()}/download`);
+    if (!found.size && own) return own;
   }
   return found.size === 1 ? [...found.values()][0] : undefined;
 }
@@ -264,6 +298,13 @@ function ldEpisode(html: string): Partial<Pick<Episode, "audio" | "language" | "
   return title ? { title } : undefined;
 }
 
+/** A show's public feed, found by its name in Apple's directory. */
+async function publicFeed(show: string, fetcher: typeof fetch): Promise<string | undefined> {
+  const search = await fetcher(`https://itunes.apple.com/search?media=podcast&entity=podcast&limit=10&term=${encodeURIComponent(show)}`).catch(() => null);
+  const shows = search?.ok ? (((await search.json().catch(() => ({}))) as { results?: { collectionName?: string; feedUrl?: string }[] }).results ?? []) : [];
+  return shows.find((r) => r.feedUrl && words(r.collectionName ?? "") === words(show))?.feedUrl;
+}
+
 /** Titles compared as words: case, punctuation and "&" vs "and" aside. */
 const words = (s: string) => decodeXml(s).toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const decodeXml = (s: string) =>
@@ -282,9 +323,7 @@ async function spotify(url: string, fetcher: typeof fetch): Promise<Episode> {
   const published = meta("music:release_date");
   if (!title || !show) throw new Error("Couldn’t read that Spotify episode’s page. Check the link, or find the episode on Apple Podcasts and add that link instead.");
   const onlySpotify = `“${show}” has no public feed Ore can find, so it may be only on Spotify, which keeps its audio locked. If it has a transcript, copy it and paste it here instead.`;
-  const search = await fetcher(`https://itunes.apple.com/search?media=podcast&entity=podcast&limit=10&term=${encodeURIComponent(show)}`).catch(() => null);
-  const shows = search?.ok ? (((await search.json()) as { results?: { collectionName?: string; feedUrl?: string }[] }).results ?? []) : [];
-  const feed = shows.find((r) => r.feedUrl && words(r.collectionName ?? "") === words(show))?.feedUrl;
+  const feed = await publicFeed(show, fetcher);
   if (!feed) throw new Error(onlySpotify);
   const found = await inFeed(feed, title, published, fetcher);
   if (!found.audio) throw new Error(`Couldn’t find “${title}” in ${show}’s public feed: it may be only on Spotify. Find the episode on Apple Podcasts or the show’s site and add that link instead.`);

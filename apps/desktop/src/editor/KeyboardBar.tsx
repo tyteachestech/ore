@@ -1,10 +1,12 @@
+import { BAR_OPEN } from "../keys";
 import { NodeSelection, Selection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, DotsSix, Image, Keyboard, LinkSimple, Plus, Square, Table, TextT } from "../icons";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, DotsSix, Image, Keyboard, LinkSimple, ListBullets, Plus, Square, Table, TextT } from "../icons";
 import { MoreButton, type MenuAction } from "../Menu";
-import { BlockSelection, duplicate, moveBy, remove, selectBlocks, selectedBlock, type Block } from "./blockops";
+import { blockMenu } from "./block-menu";
+import { BlockSelection, moveBy, selectBlocks, selectedBlock } from "./blockops";
 import { canEdit, caretCell, editTable, sizeOf, type TableEdit } from "./tables";
 import { barAction, barState, type BarAction } from "./kbbar";
 import type { LinkTarget } from "./NoteEditor";
@@ -13,7 +15,7 @@ import { SelectionBar } from "./SelectionBar";
 const BUTTONS: { a: BarAction; label: string; icon: ReactNode }[] = [
   { a: "block", label: "Add a block", icon: <Plus size={16} weight="bold" /> },
   { a: "todo", label: "To-do", icon: <Square size={16} /> },
-  { a: "bullet", label: "Bulleted list", icon: <Circle size={12} /> },
+  { a: "bullet", label: "Bulleted list", icon: <ListBullets size={16} /> },
   { a: "heading", label: "Heading", icon: <TextT size={16} /> },
   { a: "link", label: "Link to a source or skill", icon: <LinkSimple size={16} /> },
   { a: "indent", label: "Indent", icon: <ArrowRight size={16} /> },
@@ -66,10 +68,12 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
     };
   }, [view]);
   const v = view();
+  const open = (on || menu) && !!v;
+  useEffect(() => void (open && document.dispatchEvent(new Event(BAR_OPEN))), [open]);
   // A tap into the text, or leaving the note, puts the block down: ↑ ↓ never carry another one.
   const carrying = moving && !!v && v.hasFocus() && v.state.selection instanceof BlockSelection;
   if (moving && !carrying) queueMicrotask(() => setMoving(false));
-  if ((!on && !menu) || !v) return null;
+  if (!open) return null;
   if (carrying) {
     const step = (dir: -1 | 1) => {
       const b = selectedBlock(v.state);
@@ -112,30 +116,23 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
     );
   const s = barState(v.state);
   // The ⋮⋮ menu of the Mac, for the caret's block: a finger can't drag inside text iOS selects on a long-press.
-  const blockActions = (): MenuAction[] => {
-    const run = (make: (b: Block) => import("@milkdown/kit/prose/state").Transaction | null) => () => {
-      const b = selectedBlock(v.state);
-      const tr = b && make(b);
-      if (tr) v.dispatch(tr.scrollIntoView());
-      v.focus();
-    };
-    return [
-      {
-        id: "move",
-        label: "Move",
-        run: () => {
-          // Picked up whole (the Mac's ⋮⋮ selection): typing can't change it, and ↑ ↓ carry it.
-          const b = selectedBlock(v.state);
-          const sel = b && selectBlocks(v.state.doc, b.from, b.from);
-          if (sel) v.dispatch(v.state.tr.setSelection(sel).scrollIntoView());
-          setMoving(true);
-          v.focus();
+  const blockActions = (): MenuAction[] =>
+    blockMenu(v, {
+      move: [
+        {
+          id: "move",
+          label: "Move",
+          run: () => {
+            // Picked up whole (the Mac's ⋮⋮ selection): typing can't change it, and ↑ ↓ carry it.
+            const b = selectedBlock(v.state);
+            const sel = b && selectBlocks(v.state.doc, b.from, b.from);
+            if (sel) v.dispatch(v.state.tr.setSelection(sel).scrollIntoView());
+            setMoving(true);
+            v.focus();
+          },
         },
-      },
-      { id: "duplicate", label: "Duplicate", run: run((b) => duplicate(v.state, b)) },
-      { id: "delete", label: "Delete", danger: true, divider: true, run: run((b) => remove(v.state, b)) },
-    ];
-  };
+      ],
+    });
   const cell = caretCell(v.state);
   const tableActions = (): MenuAction[] => {
     const c = caretCell(v.state);
@@ -207,7 +204,7 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
         }}
       />}
       </div>
-      <button className="kb-btn kb-hide" aria-label="Hide the keyboard" onMouseDown={(e) => e.preventDefault()} onClick={() => (v.dom as HTMLElement).blur()}>
+      <button className="kb-btn kb-hide" aria-label="Hide the keyboard" onMouseDown={(e) => e.preventDefault()} onClick={() => v.dom.blur()}>
         <Keyboard size={16} />
       </button>
     </div>,

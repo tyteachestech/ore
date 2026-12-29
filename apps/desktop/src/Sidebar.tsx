@@ -1,4 +1,5 @@
 import { CaretRight, FileText, House, MagnifyingGlass, Plus, Rss, Stack } from "./icons";
+import { glideFold } from "./glide";
 import { watchMore } from "./more";
 import { keepKeysIn, label, useKeymap } from "./keys";
 import {
@@ -8,16 +9,15 @@ import {
 import { RowSensor, dropWithin } from "./drag";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Hint } from "./Hint";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
 import { SkillIcon } from "./IconPicker";
-import { useSideCursor } from "./SideCursor";
 import { ore, opt, type Skill } from "./ore";
 import { layoutOf, sidebarGroups, skillGroups, UNGROUPED, type SkillLayout } from "./Skills";
-import { errorText, load, save } from "./util";
+import { errorText, inQuotes, load, save } from "./util";
 import { focusQuietly } from "./focus-near";
 
 const CLOSED = "ore.side-closed";
@@ -138,6 +138,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
     setClosed(next);
     save(CLOSED, JSON.stringify(next));
   };
+  const glide = (change: () => void) => glideFold(nav.current, ".side-head, .side-section .side-item", change);
   const toggle = (name: string) => setClosedSaved(closed.includes(name) ? closed.filter((n) => n !== name) : [...closed, name]);
   // Beside collections, the skills in none have no header (Tyler, 2026-11-20): they sit at the top like
   // Notion's loose pages, so there is nothing to fold them with and they are always open.
@@ -164,27 +165,31 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
   };
   // A skill crossing into another group joins it at the row it is over (or the end), so the slot
   // opens there while the drag is still going.
+  const cross = (list: Group[], id: UniqueIdentifier, over: UniqueIdentifier) => {
+    const from = groupOf(list, id);
+    const to = groupOf(list, over);
+    if (isGroup(id) || from < 0 || to < 0 || from === to) return list;
+    const moving = list[from]!.skills.find((s) => s.id === id)!;
+    const target = list[to]!.skills;
+    const at = isGroup(over) || !isOpen(list[to]!) ? target.length : Math.max(0, target.findIndex((s) => s.id === over));
+    return list.map((g, i) =>
+      i === from ? { ...g, skills: g.skills.filter((s) => s.id !== id) } : i === to ? { ...g, skills: [...target.slice(0, at), moving, ...target.slice(at)] } : g);
+  };
   const onDragOver = ({ active: a, over }: DragOverEvent) => {
-    if (!over || isGroup(a.id) || !draft) return;
-    const from = groupOf(draft, a.id);
-    const to = groupOf(draft, over.id);
-    if (from < 0 || to < 0 || from === to) return;
-    const moving = draft[from]!.skills.find((s) => s.id === a.id)!;
-    const target = draft[to]!.skills;
-    const at = isGroup(over.id) || !isOpen(draft[to]!) ? target.length : Math.max(0, target.findIndex((s) => s.id === over.id));
-    setDraft(draft.map((g, i) =>
-      i === from ? { ...g, skills: g.skills.filter((s) => s.id !== a.id) } : i === to ? { ...g, skills: [...target.slice(0, at), moving, ...target.slice(at)] } : g));
+    if (over && draft) setDraft(cross(draft, a.id, over.id));
   };
   const onDragEnd = ({ active: a, over }: DragEndEvent) => {
     // Let go over nothing (off the sidebar): nothing moves, not even a group it crossed on the way.
     if (!over) return onDragCancel();
-    let next = draft ?? groups;
+    // A quick drop can end before the slot has opened in the group it is over.
+    const was = draft ?? groups;
+    let next = cross(was, a.id, over.id);
     if (isGroup(a.id)) {
       const from = groupOf(next, a.id);
       const to = groupOf(next, over.id);
       // The ungrouped skills always come first.
       if (from >= 0 && to >= 0 && next[to]!.collection) next = arrayMove(next, from, to);
-    } else if (!isGroup(over.id)) {
+    } else if (!isGroup(over.id) && next === was) {
       const g = groupOf(next, a.id);
       if (g >= 0 && g === groupOf(next, over.id)) {
         const list = next[g]!.skills;
@@ -210,7 +215,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
     if (wasClosed) setClosedSaved(closed.map((n) => (n === g.name ? v : n)));
     // The section remounts under its new name: focus goes to that name once it is there (not to <body>).
     focusName.current = v;
-    void Promise.resolve(arrange(layoutOf(groups.map((x) => (x === g ? { ...x, collection: v } : x))), `Renamed collection “${g.collection}” to “${v}”`, { from: g.collection, to: v })).then((ok) => {
+    void Promise.resolve(arrange(layoutOf(groups.map((x) => (x === g ? { ...x, collection: v } : x))), `Renamed collection ${inQuotes(g.collection)} to ${inQuotes(v)}`, { from: g.collection, to: v })).then((ok) => {
       if (ok !== false) return;
       // Refused: the old name is back, folded as it was, and the field opens again with what he typed.
       if (wasClosed) setClosedSaved(closedGroups().map((n) => (n === v ? g.name : n)));
@@ -260,7 +265,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
   ];
   const nudge = (g: Group, by: number) => {
     const i = groups.indexOf(g);
-    arrange(layoutOf(arrayMove(groups, i, i + by)), `Moved “${g.name}” ${by < 0 ? "up" : "down"}`);
+    arrange(layoutOf(arrayMove(groups, i, i + by)), `Moved ${inQuotes(g.name)} ${by < 0 ? "up" : "down"}`);
   };
   const groupMenu = (g: Group): MenuAction[] => {
     const i = named.indexOf(g);
@@ -289,7 +294,6 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
 
   const nav = useRef<HTMLElement>(null);
   const none = noSkill && !home && !feed && !skill;
-  const cursor = useSideCursor(nav, home ? "home" : feed ? "feed" : skill ?? (none ? "none" : "all"));
   const roving = useRoving(nav);
   const shortcut = label(useKeymap().palette);
   useEffect(() => (nav.current ? watchMore(nav.current) : undefined), []);
@@ -298,7 +302,6 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
     <WithMenu actions={spaceMenu}>
     <nav
       ref={nav}
-      onPointerDown={cursor.onPointerDown}
       onFocus={roving.onFocus}
       onKeyDown={roving.onKeyDown}
       className={`sidebar${peek ? " peek" : ""}${within ? " within" : ""}${active !== null ? " sorting" : ""}`}
@@ -307,7 +310,6 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
       onMouseEnter={peek ? () => onPointer(true) : undefined}
       onMouseLeave={peek ? () => onPointer(false) : undefined}
     >
-      {cursor.arrow}
       <Hint text="Search sources or run a command" keys="palette" side="right" through>
         <button className="side-main side-search" onClick={(e) => {
           // WebKit doesn't focus a clicked button. Give Esc an opener to come back to.
@@ -319,34 +321,28 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
           {shortcut && <kbd aria-hidden="true">{shortcut}</kbd>}
         </button>
       </Hint>
-      <Hint text="Home" keys="home" side="right">
-        <button className={`side-item side-main${home ? " on" : ""}`} aria-pressed={home} onClick={onHome}>
-          {marked && (
-            <span className="mark" aria-hidden="true">
-              <House size={15} weight={home ? "fill" : "regular"} />
-            </span>
-          )}
-          <span className="label">Home</span>
-        </button>
-      </Hint>
-      <Hint text="Feed" keys="go-feed" side="right">
-        <button className={`side-item side-main${feed ? " on" : ""}`} aria-pressed={feed} onClick={onFeed}>
-          {marked && (
-            <span className="mark" aria-hidden="true">
-              <Rss size={15} weight={feed ? "fill" : "regular"} />
-            </span>
-          )}
-          <span className="label">Feed</span>
-        </button>
-      </Hint>
-      <button className={`side-item side-main${skill || home || feed || none ? "" : " on"}${drop === "" ? " drop-on" : ""}`} data-drop-skill="" aria-pressed={!skill && !home && !feed && !none} onClick={() => onOpen(null)}>
-        {marked && (
-          <span className="mark" aria-hidden="true">
-            <Stack size={15} weight={!skill && !home && !feed && !none ? "fill" : "regular"} />
-          </span>
-        )}
-        <span className="label">All sources</span>
-      </button>
+      {/* The places as a row of tiles over the skills (Ardia's pinned tiles, D460): each says its name on hover. */}
+      <div className="side-places">
+        <Hint text="Home" keys="home" side="bottom">
+          <button className={`side-item side-main side-tile${home ? " on" : ""}`} aria-pressed={home} onClick={onHome}>
+            <House size={18} weight={home ? "fill" : "regular"} aria-hidden="true" />
+            <span className="label">Home</span>
+          </button>
+        </Hint>
+        <Hint text="Feed" keys="go-feed" side="bottom">
+          <button className={`side-item side-main side-tile${feed ? " on" : ""}`} aria-pressed={feed} onClick={onFeed}>
+            <Rss size={18} weight={feed ? "fill" : "regular"} aria-hidden="true" />
+            <span className="label">Feed</span>
+          </button>
+        </Hint>
+        <Hint text="All sources" side="bottom">
+          <button className={`side-item side-main side-tile${skill || home || feed || none ? "" : " on"}${drop === "" ? " drop-on" : ""}`} data-drop-skill="" aria-pressed={!skill && !home && !feed && !none} onClick={() => onOpen(null)}>
+            <Stack size={18} weight={!skill && !home && !feed && !none ? "fill" : "regular"} aria-hidden="true" />
+            <span className="label">All sources</span>
+          </button>
+        </Hint>
+      </div>
+      {/* A row, not a tile: it comes and goes with his unfiled sources, and a fourth tile moved the other three from under the pointer. */}
       {(loose || none) && (
         <button className={`side-item side-main${none ? " on" : ""}`} aria-pressed={none} onClick={onNoSkill}>
           {marked && (
@@ -360,8 +356,8 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
       <DndContext sensors={sensors} collisionDetection={collide} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
         <SortableContext items={shown.map((g) => groupId(g.collection))} strategy={verticalListSortingStrategy}>
           {shown.map((g) => (
-            <Fragment key={g.collection}>
             <Section
+              key={g.collection}
               group={g}
               bare={bare(g)}
               open={isOpen(g)}
@@ -369,7 +365,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
               renaming={renaming === g.collection && !!g.collection}
               draft={renaming === g.collection ? renameDraft : null}
               menu={g === freshGroup ? [] : groupMenu(g)}
-              onToggle={() => toggle(g.name)}
+              onToggle={() => glide(() => toggle(g.name))}
               onAdd={() => setAdding(g.collection)}
               taken={(name) => isOther(name) || groups.some((x) => x !== g && !!x.collection && x.collection.toLowerCase() === name.toLowerCase())}
               onRename={(name) => rename(g, name)}
@@ -396,14 +392,13 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
                 />
               )}
             </Section>
-            </Fragment>
           ))}
           {naming && namingField}
         </SortableContext>
         {archived.length > 0 && (
           <div role="group" aria-label="Archived" className="side-section side-archived">
             <div className="side-head">
-              <button className="side-label" aria-expanded={archivedOpen} onClick={() => setArchivedOpen((o) => (save(ARCHIVED_OPEN, o ? "" : "1"), !o))}>
+              <button className="side-label" aria-expanded={archivedOpen} onClick={() => glide(() => setArchivedOpen((o) => (save(ARCHIVED_OPEN, o ? "" : "1"), !o)))}>
                 <span className="side-label-text">Archived</span>
                 <CaretRight className="caret" size={10} weight="bold" aria-hidden="true" />
               </button>
@@ -507,9 +502,9 @@ function Section({ group, bare, open, target, renaming, draft, menu, onToggle, o
   );
 }
 
-/** A collection's name, edited in place like a Finder folder: Enter or clicking away saves, Esc keeps the old one. */
-/** A collection's name field. A name another collection has is refused in place, as Finder refuses
- *  a folder name that is taken: the field stays open and says so (Tyler, 2026-11-07). */
+/** A collection's name, edited in place like a Finder folder: Enter or clicking away saves, Esc keeps the old one.
+ *  A name another collection has is refused in place, as Finder refuses a folder name that is taken: the field
+ *  stays open and says so (Tyler, 2026-11-07). */
 function RenameField({ value, initial, label = "Collection name", placeholder, taken, blurSaves = true, onSave, onCancel }: { value: string; /** What it opens with, when not the name (a refused rename's words). */ initial?: string; label?: string; placeholder?: string; taken?: (v: string) => boolean; blurSaves?: boolean; onSave: (v: string) => void; onCancel: () => void }) {
   const [v, setV] = useState(initial ?? value);
   const [refused, setRefused] = useState<string | null>(null);
@@ -559,6 +554,7 @@ function RenameField({ value, initial, label = "Collection name", placeholder, t
 /** The sidebar's items, one per row (Search, Home, Feed, All sources, a collection's name, a skill), and the tools at a row's right (⋯, +). */
 const ITEMS = "button.side-main, button.side-label";
 const TOOLS = ".side-tool, .side-more";
+const TILE = ".side-tile";
 /** One Tab stop for the whole sidebar (VS Code's tree, Finder's sidebar): the view shown, or the item last
  *  focused, keeps tabindex 0 and the rest -1, so Tab goes on to the content. ↑↓ (and Home, End) move
  *  between items, → reaches the row's own ⋯ and + tools, ← comes back; on a collection's name → and ← open
@@ -598,7 +594,7 @@ function useRoving(nav: RefObject<HTMLElement | null>) {
     return () => (removeEventListener("pointerdown", away, true), removeEventListener("focusin", away, true));
   }, [nav]);
   const onFocus = (e: FocusEvent<HTMLElement>) => {
-    const t = e.target as HTMLElement;
+    const t = e.target;
     held.current = t.matches(ITEMS) ? { el: t, at: kind(t).indexOf(t) } : null;
     if (!t.matches(`${ITEMS}, ${TOOLS}`)) return;
     // The stop is the row's item, so ⇧Tab back from the content lands on it, not on a hover-only ⋯.
@@ -615,7 +611,12 @@ function useRoving(nav: RefObject<HTMLElement | null>) {
     const tools = row ? [...row.querySelectorAll<HTMLElement>(TOOLS)] : [];
     const step = (d: number) => items[Math.max(0, Math.min(items.length - 1, items.indexOf(item) + d))];
     let to: HTMLElement | undefined;
-    if (e.key === "ArrowDown") to = step(1);
+    // The places are one row of tiles: ← → move along it, ↑ ↓ leave it for Search above and the skills under it.
+    const tiles = item.matches(TILE) ? items.filter((s) => s.matches(TILE)) : [];
+    if (tiles.length && /^Arrow(Left|Right)$/.test(e.key)) to = tiles[tiles.indexOf(item) + (e.key === "ArrowRight" ? 1 : -1)];
+    else if (tiles.length && e.key === "ArrowDown") to = items[items.findLastIndex((s) => s.matches(TILE)) + 1];
+    else if (tiles.length && e.key === "ArrowUp") to = items[items.findIndex((s) => s.matches(TILE)) - 1];
+    else if (e.key === "ArrowDown") to = step(1);
     else if (e.key === "ArrowUp") to = step(-1);
     else if (e.key === "Home") to = items[0];
     else if (e.key === "End") to = items[items.length - 1];

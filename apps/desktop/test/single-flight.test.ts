@@ -1,7 +1,7 @@
 // The iPhone's sync runs one at a time, and a run that never ends (a call lost while iOS suspended the app) can't hold
 // every later sync behind it (F1254: the first sync stalled at file 106 of 545 for hours).
 import { expect, test } from "bun:test";
-import { singleFlight, withTimeout } from "../src/phone/single-flight";
+import { answered, singleFlight, withTimeout } from "../src/phone/single-flight";
 
 test("a second call joins the one running; once it ends the next call starts anew", async () => {
   let starts = 0;
@@ -58,4 +58,23 @@ test("a manual check never waits on a run that will not answer: it starts its ow
   await new Promise((ok) => setTimeout(ok, 60));
   expect(starts).toBe(2);
   void asked;
+});
+
+test("time the app spent suspended never counts against an answer: only seconds awake do", async () => {
+  const every = globalThis.setInterval;
+  let tick = () => {};
+  globalThis.setInterval = ((f: () => void) => ((tick = f), every(() => {}, 1e6))) as typeof setInterval;
+  try {
+    // Back after an hour away: iOS runs the timer once, and the answer comes just after it.
+    const late = Promise.withResolvers<string>();
+    const kept = answered(late.promise, 3, "no answer");
+    tick();
+    late.resolve("saved");
+    expect(await kept).toBe("saved");
+    const lost = answered(new Promise(() => {}), 3, "no answer");
+    for (let i = 0; i < 3; i++) tick();
+    await expect(lost).rejects.toThrow("no answer");
+  } finally {
+    globalThis.setInterval = every;
+  }
 });

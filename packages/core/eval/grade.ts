@@ -22,7 +22,10 @@ const Case = z.strictObject({
   answer: z.string(),
   label: z.enum(["right", "wrong"]),
   why: z.string().min(1), // the label's reason, so a disputed label can be argued with
-});
+  /** The key points a careful teacher marks as his answer states them, one per rubric point: a grade whose marks
+   *  differ is a miss even with the right verdict, since he sees the marks (F2310). */
+  covered: z.array(z.boolean()).optional(),
+}).refine((c) => !c.covered || c.covered.length === c.rubric.length, "covered needs one entry per rubric point");
 export type Case = z.infer<typeof Case>;
 
 export function loadCases(path = join(import.meta.dir, "grade-cases.json")): Case[] {
@@ -43,11 +46,28 @@ export function loadSets(paths: string[]): Case[] {
 /** A short fingerprint of the case set, saved with each result: scores from different sets don't compare. */
 export const setId = (cases: unknown[]) => createHash("sha256").update(JSON.stringify(cases)).digest("hex").slice(0, 8);
 
+/** Feedback that speaks of a rating by its number ("To get a 4…"): the buttons he presses carry words, not
+ *  numbers, and a cap after a hint can make the number untrue (F2310). */
+export const namesRating = (text: string) =>
+  /\b(?:(?:get|earn|reach|deserve|give|make)(?:s|es)?(?: this| it| that| you)?|this is|for) an? [1-4](?:\/4)?\b(?![-.]\w| (?:day|week|month|year|hour|minute|step|point|part)s?\b)|\b(?:rating|score)(?: (?:of|is|was)|:)? (?:an? )?[1-4]\b(?!\.\d)|\b(?:rated|scored|graded) (?:this |it )?(?:an? )?[1-4]\b(?!\.\d)|\ba [1-4]\/4 (?:answer|rating|score)\b/i.test(text);
+
+/** What a grade got wrong besides its verdict: marks unlike the teacher's, or feedback that names a rating. */
+export function flawOf(c: Pick<Case, "covered">, data: { covered: boolean[]; gaps: string[]; feedback: string }): string | undefined {
+  const marks = (covered: boolean[]) => covered.map((m) => (m ? "Got" : "Missed")).join("/");
+  if (c.covered && marks(data.covered) !== marks(c.covered)) return `marked ${marks(data.covered)}, expected ${marks(c.covered)}`;
+  if (namesRating([...data.gaps, data.feedback].join(" "))) return "feedback names a rating by number";
+}
+
+export const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? (s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2) : 0;
+};
+
 /** Good or Easy counts as right; Again or Hard as wrong. */
 export const verdict = (rating: number) => (rating >= 3 ? "right" : "wrong");
 
-export interface CaseResult { id: string; level: Case["level"]; label: Case["label"]; rating?: number; got?: "right" | "wrong"; correct: boolean; feedback?: string; ms: number; usage?: Usage; error?: string }
-export interface VendorRun { vendor: Vendor; model: string; prompt_version: string; accuracy: number; ci95: [number, number]; kappa: number; correct: number; total: number; false_pass: number; false_fail: number; by_level: Record<string, string>; errors: number; wall_s: number; cost_usd?: number; input_tokens: number; output_tokens: number; cases: CaseResult[] }
+export interface CaseResult { id: string; level: Case["level"]; label: Case["label"]; rating?: number; got?: "right" | "wrong"; correct: boolean; feedback?: string; ms: number; usage?: Usage; error?: string; /** Why a right verdict still missed: marks unlike the case's, or feedback that names a rating. */ flaw?: string }
+export interface VendorRun { vendor: Vendor; model: string; prompt_version: string; accuracy: number; ci95: [number, number]; kappa: number; correct: number; total: number; false_pass: number; false_fail: number; by_level: Record<string, string>; errors: number; wall_s: number; /** The middle wait for one grade: what he waits after Check (four run at once). */ median_ms: number; cost_usd?: number; input_tokens: number; output_tokens: number; cases: CaseResult[] }
 
 /** The 95% Wilson interval for k right out of n: with 20 cases one miss moves accuracy 5 points, so a
  *  score is only as sharp as this range (20/20 means at least 84%). */
@@ -90,7 +110,7 @@ export function score(vendor: Vendor, model: string, prompt_version: string, cas
     false_pass: cases.filter((c) => c.label === "wrong" && c.got === "right").length,
     false_fail: cases.filter((c) => c.label === "right" && c.got === "wrong").length,
     by_level,
-    errors: cases.filter((c) => c.error).length, wall_s,
+    errors: cases.filter((c) => c.error).length, wall_s, median_ms: median(cases.filter((c) => !c.error).map((c) => c.ms)),
     ...(costs.length ? { cost_usd: costs.reduce((a, b) => a + b, 0) } : {}),
     input_tokens: sum("input_tokens"), output_tokens: sum("output_tokens"),
     cases,
@@ -143,7 +163,8 @@ export function runVendor(vendor: Vendor, cases: Case[], model?: string, concurr
         const r = await gradeShown({ root }, { kind: c.kind, question: c.question, model_answer: c.model_answer, rubric: c.rubric }, c.answer);
         stamp = r.ai;
         const got = verdict(r.data.rating);
-        return { ...base, rating: r.data.rating, got, correct: got === c.label, feedback: [...r.data.gaps, r.data.feedback].join(" "), ms: Math.round(performance.now() - start), usage: r.usage };
+        const flaw = flawOf(c, r.data);
+        return { ...base, rating: r.data.rating, got, correct: got === c.label && !flaw, feedback: [...r.data.gaps, r.data.feedback].join(" "), ms: Math.round(performance.now() - start), usage: r.usage, ...(flaw ? { flaw } : {}) };
       } catch (e) {
         return { ...base, correct: false, ms: Math.round(performance.now() - start), error: (e as Error).message };
       }
@@ -167,10 +188,10 @@ export const costText = (r: { cost_usd?: number; input_tokens: number; output_to
   r.cost_usd === undefined ? `${r.input_tokens + r.output_tokens} tokens` : `$${r.cost_usd.toFixed(3)}`;
 
 export function table(runs: VendorRun[]): string {
-  return columns(["vendor", "model", "accuracy", "95% CI", "kappa", "false pass", "false fail", "by level", "cost", "time", "errors"], runs.map((r) => [
+  return columns(["vendor", "model", "accuracy", "95% CI", "kappa", "false pass", "false fail", "by level", "cost", "median wait", "time", "errors"], runs.map((r) => [
     r.vendor, r.model, `${pct(r.accuracy)} (${r.correct}/${r.total})`, range(r.ci95), r.kappa.toFixed(2), String(r.false_pass), String(r.false_fail),
     Object.entries(r.by_level).map(([k, v]) => `${k} ${v}`).join(", "),
-    costText(r), `${r.wall_s}s`, String(r.errors),
+    costText(r), `${(r.median_ms / 1000).toFixed(1)}s`, `${r.wall_s}s`, String(r.errors),
   ]));
 }
 
@@ -218,7 +239,7 @@ if (import.meta.main) {
       const r = await runVendor(v, cases, args.includes("--model") ? model : undefined);
       // Each miss with the label's reason and the grader's, to read side by side (error analysis).
       for (const c of r.cases.filter((c) => !c.correct)) {
-        console.error(`  miss ${c.id}: labeled ${c.label}, ${c.error ? `error: ${c.error}` : `rated ${c.rating}`}`);
+        console.error(`  miss ${c.id}: labeled ${c.label}, ${c.error ? `error: ${c.error}` : `rated ${c.rating}`}${c.flaw ? `, ${c.flaw}` : ""}`);
         console.error(`    label: ${cases.find((x) => x.id === c.id)?.why}${c.feedback ? `\n    grader: ${c.feedback}` : ""}`);
       }
       mine.push(r);

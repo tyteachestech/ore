@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
-import { AGENTS, answered, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, toRead, unhold, until } from "../harness";
+import { AGENTS, answered, atRest, awayAndBack, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, toRead, unhold, until } from "../harness";
 
 /** The text of the focused control, or null with focus on <body>. */
 const focusedOn = (page: Page) => page.evaluate(() => (document.activeElement === document.body ? null : (document.activeElement?.textContent ?? "").trim()));
@@ -50,16 +50,20 @@ journey("All sources: a row dragged onto a sidebar skill is filed there, and ⌘
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = page.locator(".row", { hasText: TESTING }).first();
   await row.waitFor();
+  await loaded(page);
   const under = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === TESTING)!;
   const targets = page.locator(".sidebar .side-item[data-drop-skill]:not([data-drop-skill=''])");
   const ids = await targets.evaluateAll((els) => els.map((el) => el.getAttribute("data-drop-skill")!));
   const k = ids.findIndex((id) => !under.skills.includes(id));
   const name = (await targets.nth(k).innerText()).trim();
-  // Sources earlier journeys left can push the row below the window, where the pointer can't press it.
-  await row.scrollIntoViewIfNeeded();
+  // Scroll even a plain off-screen row into reach. OnScreen replaces it with the row with menus,
+  // so a scroll that holds the first node while it waits for a stable box can lose it mid-scroll.
+  await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await row.and(page.locator("[data-menu-row]")).waitFor();
+  await atRest(row);
   const from = (await row.boundingBox())!;
   const to = (await targets.nth(k).boundingBox())!;
-  await page.mouse.move(from.x + 60, from.y + from.height / 2);
+  await page.mouse.move(from.x + 26, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 100, from.y + from.height / 2, { steps: 4 });
   await page.locator(".row-ghost").waitFor();
@@ -71,8 +75,8 @@ journey("All sources: a row dragged onto a sidebar skill is filed there, and ⌘
   await page.evaluate(() => delete (window as { __ORE_SLOW?: unknown }).__ORE_SLOW);
   const on = async () => ((await ore("show", under.id)) as { skills: string[] }).skills.includes(ids[k]!);
   await page.getByText(`Undone: Filed “${TESTING}” under ${name}`).first().waitFor();
-  await until("⌘Z takes the drop back", async () => !(await on()));
-  await page.waitForTimeout(800);
+  // Once both writes have answered: the undo's waits for the drop's, 824 ms on a slow runner (F2422).
+  await loaded(page);
   if (await on()) throw new Error("the drop's write landed after its undo");
 });
 journey("All sources: a change to several picked sources that fails keeps them picked, so the same press tries again (real-use round 10)", async (page) => {
@@ -176,8 +180,30 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
     await page.setViewportSize({ width: size.width, height: 460 });
     await page.getByRole("button", { name: /^All sources/ }).click();
     await page.locator(".row").first().waitFor();
+    // The list first shows the library as it was last read, then the fresh read replaces it, and a row only the old
+    // read had goes: measured before that, the last row had no box (F2247), or the press landed under the last one.
+    await loaded(page);
+    // An answer is drawn a moment after it comes, longer on a busy machine: the rows that left then went while the last
+    // one was being measured, and the list glides (F2423).
+    const live = new Set(((await ore("ls")) as { title: string }[]).map((i) => i.title));
+    const shown = () => page.locator(".row:not(.course, .lesson) .title").allInnerTexts();
+    await until("the list is the library as it is now", async () => {
+      const now = (await shown()).map((x) => x.trim());
+      return now.every((x) => live.has(x)) && now.filter((x) => x.startsWith("Long list source")).length === made.length;
+    });
+    await atRest(page.locator(".list"));
     const row = page.locator(".row:not(.lesson)").last();
-    await row.scrollIntoViewIfNeeded();
+    // Scrolled with the wheel, as he does: a scroll from script is not his, so the list's own putting back of
+    // where it was left (a place kept by a journey above, the list still loading) takes it back in WebKit.
+    await page.locator(".list").hover();
+    await until("the list is scrolled to its last row", async () => {
+      const was = await row.boundingBox();
+      await page.mouse.wheel(0, 2000);
+      await page.waitForTimeout(100);
+      const r = await row.boundingBox();
+      // And stands there: WebKit takes a wheel's turn over 200 ms.
+      return !!r && r.y === was?.y && r.y + r.height <= (page.viewportSize()?.height ?? 0);
+    });
     const title = (await row.locator(".title").first().innerText()).trim();
     const under = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === title)!;
     const id = under.id;
@@ -192,7 +218,7 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
     });
     const was = await scrolled();
     if (!was) throw new Error("the list is not scrolled: the window is too tall for this journey");
-    await page.mouse.move(from.x + 60, from.y + from.height / 2);
+    await page.mouse.move(from.x + 26, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(from.x + 100, from.y + from.height / 2, { steps: 4 });
     await page.locator(".row-ghost").waitFor();
@@ -218,6 +244,40 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
   }
 });
 
+journey("All sources, scrolled to its end: a source archived there leaves the rows under it where they are, never down and back up (F2441)", async (page) => {
+  const size = page.viewportSize()!;
+  try {
+    await page.setViewportSize({ width: size.width, height: 300 });
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await loaded(page);
+    const rows = page.locator(".list .row");
+    await page.locator(".list").hover();
+    await until("the list is scrolled to its end", async () => {
+      await page.mouse.wheel(0, 2000);
+      await page.waitForTimeout(100);
+      return page.locator(".list").evaluate((l) => l.scrollTop > 0 && l.scrollTop + l.clientHeight >= l.scrollHeight - 1);
+    });
+    await atRest(page.locator(".list"));
+    await rows.nth(-2).click({ button: "right" });
+    // The last row's lowest place in each frame from here on.
+    const low = await rows.last().evaluateHandle((el) => {
+      const seen = { id: el.id, from: el.getBoundingClientRect().top, low: 0 };
+      const look = () => ((seen.low = Math.max(seen.low, document.getElementById(seen.id)?.getBoundingClientRect().top ?? 0)), requestAnimationFrame(look));
+      look();
+      return seen;
+    });
+    await page.getByRole("menuitem", { name: "Archive" }).click();
+    await page.locator(".toast").filter({ hasText: /^Archived/ }).waitFor();
+    await page.waitForTimeout(400); // The glide's own time, and a little.
+    const { from, low: lowest } = await low.jsonValue();
+    if (lowest > from + 1) throw new Error(`the last row went from ${from} down to ${lowest}`);
+    await page.keyboard.press("Meta+KeyZ");
+    await page.getByText(/^Undone: Archived/).first().waitFor();
+  } finally {
+    await page.setViewportSize(size);
+  }
+});
+
 journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a move back", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = (t: string) => page.locator(".row").filter({ hasText: t }).first();
@@ -226,29 +286,93 @@ journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a 
     await page.getByRole("menuitem", { name: item }).click();
   };
   const pinned = () => page.locator(".row.pinned .title").allInnerTexts();
-  // A list read that answers after the move was read before it: it must not undo the move on screen.
-  await page.evaluate(() => ((window as unknown as { __ORE_SLOW: object }).__ORE_SLOW = { ls: 1200 }));
-  await menu(AGENTS, "Pin to top");
-  await menu(TESTING, "Pin to top");
-  await until("pinned in the order pinned", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
-  await menu(TESTING, "Move up");
-  await loaded(page); // every slowed read has answered: one read before the move would have landed by now
-  await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
-  await until("Move up puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|"));
-  await page.waitForTimeout(300);
-  await page.keyboard.press("Meta+z");
-  await until("⌘Z puts it back", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
-  const from = (await row(TESTING).boundingBox())!;
-  const to = (await row(AGENTS).boundingBox())!;
-  await page.mouse.move(from.x + 60, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 60, to.y + 4, { steps: 8 });
-  await page.locator(".row-drop").waitFor();
-  await page.mouse.up();
-  await until("the drag puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|"));
-  await menu(TESTING, "Unpin");
-  await menu(AGENTS, "Unpin");
-  await until("unpinned again", async () => (await pinned()).length === 0);
+  try {
+    // A list read that answers after the move was read before it: it must not undo the move on screen.
+    await page.evaluate(() => ((window as unknown as { __ORE_SLOW: object }).__ORE_SLOW = { ls: 1200 }));
+    await menu(AGENTS, "Pin to top");
+    await menu(TESTING, "Pin to top");
+    await until("pinned in the order pinned", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
+    // A pinned row says so with a mark beside its title, and only a pinned row does.
+    if ((await page.getByRole("img", { name: "Pinned" }).count()) !== 2 || (await page.locator(".row:not(.pinned) .pin-mark").count()) !== 0) throw new Error("a pinned row has no pin mark, or an unpinned one has it");
+    await menu(TESTING, "Move up");
+    await loaded(page, 15_000); // every slowed read has answered (one after the other on a slow machine): one read before the move would have landed by now
+    await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
+    await until("Move up puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|"));
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Meta+z");
+    await until("⌘Z puts it back", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
+    const from = (await row(TESTING).boundingBox())!;
+    const to = (await row(AGENTS).boundingBox())!;
+    await page.mouse.move(from.x + 26, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 26, to.y + 4, { steps: 8 });
+    await page.locator(".row-drop").waitFor();
+    await page.mouse.up();
+    await until("the drag puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|")).catch(async (e) => {
+      throw new Error(`${(e as Error).message} (drop line: ${await page.locator(".row-drop").count()}, carried title: ${await page.locator(".row-ghost").count()})`);
+    });
+    await menu(TESTING, "Unpin");
+    await menu(AGENTS, "Unpin");
+    await until("unpinned again", async () => (await pinned()).length === 0);
+  } finally {
+    // Unpinned for the journeys after this one, whatever happened above: left pinned, they failed two more (CI, F943).
+    await page.mouse.up().catch(() => {});
+    for (const i of (await ore("ls")) as { id: string; title: string; pinned_at?: string }[]) if (i.pinned_at && (i.title === AGENTS || i.title === TESTING)) await ore("pin", i.id, "--undo");
+  }
+});
+
+journey("pinned sources: one let go quickly lands where he let go, and the line that showed the place goes (F2436)", async (page) => {
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  const row = (t: string) => page.locator(".row").filter({ hasText: t }).first();
+  const pinned = async () => (await page.locator(".row.pinned .title").allInnerTexts()).join("|");
+  const ids = ((await ore("ls")) as { id: string; title: string }[]).filter((i) => i.title === AGENTS || i.title === TESTING);
+  try {
+    for (const t of [AGENTS, TESTING]) await ore("pin", ids.find((i) => i.title === t)!.id);
+    await awayAndBack(page);
+    await until("both are pinned", async () => (await pinned()) === [AGENTS, TESTING].join("|"));
+    await settled(page);
+    const from = (await row(TESTING).boundingBox())!, to = (await row(AGENTS).boundingBox())!;
+    const x = from.x + 26, y = from.y + from.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 10, { steps: 4 });
+    await page.locator(".row-drop").waitFor();
+    // The last move and the release, before the page has drawn the move: a quick hand, or a busy machine (CI).
+    await page.evaluate(({ x, y }) => {
+      const at = { clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerId: 1 };
+      document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent("pointermove", { ...at, buttons: 1 }));
+      document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent("pointerup", at));
+    }, { x, y: to.y + 4 });
+    await until("it lands where he let go", async () => (await pinned()) === [TESTING, AGENTS].join("|"));
+    await until("the line has gone", async () => (await page.locator(".row-drop").count()) === 0);
+    await settled(page);
+    await page.mouse.up(); // The real button, which the release above didn't lift.
+    // A flick, over before the page has drawn that it began, and let go lower than its only move.
+    const low = (await row(AGENTS).boundingBox())!;
+    await page.mouse.move(x, to.y + to.height / 2);
+    await page.mouse.down();
+    await page.evaluate(({ x, moved, up }) => {
+      const at = (y: number) => ({ clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerId: 1 });
+      document.elementFromPoint(x, moved)!.dispatchEvent(new PointerEvent("pointermove", { ...at(moved), buttons: 1 }));
+      document.elementFromPoint(x, up)!.dispatchEvent(new PointerEvent("pointerup", at(up)));
+    }, { x, moved: to.y + to.height / 2 + 8, up: low.y + low.height - 4 });
+    await until("a flick lands where he let go", async () => (await pinned()) === [AGENTS, TESTING].join("|"));
+    await until("nothing is carried any more", async () => (await page.locator(".row-drop, .row-ghost").count()) === 0);
+    // Given up just as fast: Esc before the drag's start is drawn.
+    await page.mouse.up();
+    await page.mouse.move(x, to.y + to.height / 2);
+    await page.mouse.down();
+    await page.evaluate(({ x, y }) => {
+      document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: y, buttons: 1, bubbles: true, isPrimary: true, pointerId: 1 }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+    }, { x, y: to.y + to.height / 2 + 8 });
+    await page.waitForTimeout(100); // Long enough to be drawn, if it were carried.
+    if (await page.locator(".row-ghost").count()) throw new Error("Esc left the title carried");
+  } finally {
+    await page.mouse.up().catch(() => {});
+    await settled(page).catch(() => {}); // A move still being written would pin it again after this.
+    for (const i of ids) await ore("pin", i.id, "--undo").catch(() => {});
+  }
 });
 
 journey("row menu by keyboard: ↓ and ↵ stay in the menu, never move or open the list under it; Rename… opens the title in place", async (page) => {
@@ -377,7 +501,12 @@ journey("sidebar: a skill dragged into another collection, ⌘Z puts it back", a
   await page.mouse.move(from.x + 40, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 40, from.y - 10, { steps: 4 });
-  await page.mouse.move(to.x + 40, to.y + to.height * 0.75, { steps: 10 });
+  // The last move and the release, before the page has drawn the move: a quick hand, or a busy machine (CI on #921).
+  await page.evaluate(({ x, y }) => {
+    const at = { clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerId: 1 };
+    document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent("pointermove", { ...at, buttons: 1 }));
+    document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent("pointerup", at));
+  }, { x: to.x + 40, y: to.y + to.height * 0.75 });
   await page.mouse.up();
   await until("it moved to Craft", async () => (await inGroup("Craft", "Habits")) === 1);
   await page.waitForTimeout(300);
@@ -578,7 +707,7 @@ journey("list drag to select: a drag from beside the rows boxes the ones it cros
   await page.keyboard.press("Escape");
   await rows.nth(3).waitFor();
   // A drag that starts on a row carries the row (to file it on a skill), and boxes nothing.
-  await boxDrag(page, (await at(0)).x + 60, await mid(0), (await at(0)).x + 60, await mid(3), false); // on its picture
+  await boxDrag(page, (await at(0)).x + 26, await mid(0), (await at(0)).x + 26, await mid(3), false); // on its picture
   await page.locator(".row-ghost").waitFor();
   if ((await page.locator(".marquee").count()) || (await pickedRows(page)).length) throw new Error("a drag from a row drew the box");
   await page.mouse.up();
@@ -632,7 +761,7 @@ journey("list drag to select on a skill page: a drag from the margin beside its 
   const list = (await page.locator(".skill-page .list").boundingBox())!;
   const r0 = (await rows.nth(0).boundingBox())!;
   const r1 = (await rows.nth(1).boundingBox())!;
-  // Left of the rows, in the page's margin: right of them is the resize strip before the side panel (D415).
+  // Left of the rows, in the page's margin.
   const x = list.x - 6;
   await boxDrag(page, x, r0.y + 8, x + 200, r1.y + r1.height / 2);
   await until("both rows are selected", async () => (await pickedRows(page)).join() === (await rowTitles(page, 0, 1)).join());
@@ -663,19 +792,18 @@ journey("list drag to select in WebKit: the box selects the rows it crosses with
   // space sits beside a note on any screen.)
 }, "webkit");
 
-journey("list drag to select on a narrow skill page (one column, the sources under the note): one box, the list's, and the list keeps the keys (D194)", async (page) => {
+journey("list drag to select on a narrow skill page: one box, the list's, and the list keeps the keys (D194)", async (page) => {
   await page.setViewportSize({ width: 900, height: 800 });
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await toRead(page);
   const rows = page.locator(".skill-page .list .row");
   await rows.nth(1).waitFor();
-  // The note and stats above load after the rows and push them down: measure once they have.
   await loaded(page);
   await rows.nth(1).scrollIntoViewIfNeeded();
   const list = (await page.locator(".skill-page .list").boundingBox())!;
   const r0 = (await rows.nth(0).boundingBox())!;
   const r1 = (await rows.nth(1).boundingBox())!;
-  const x = list.x - 4; // left of the rows, in the column's padding, under the note's gutter
+  const x = list.x - 4; // left of the rows, in the page's padding
   await boxDrag(page, x, r0.y + 8, x + 200, r1.y + r1.height / 2, false);
   await until("both rows are selected", async () => (await pickedRows(page)).join() === (await rowTitles(page, 0, 1)).join());
   const boxes = await page.locator(".marquee").count();
@@ -703,7 +831,7 @@ journey("sidebar: New skill says Saving… while it is made, and Esc meanwhile l
   await page.locator(".sidebar .side-item", { hasText: name }).waitFor();
   await Bun.sleep(500);
   try {
-    if (await page.locator(".skill-hero").count()) throw new Error("the skill's page opened over Home after he left its field");
+    if (await page.locator(".skill-page").count()) throw new Error("the skill's page opened over Home after he left its field");
   } finally {
     const made = ((await ore("skills")) as { id: string; name: string }[]).find((k) => k.name === name);
     if (made) await ore("skills", "rm", made.id);
@@ -785,9 +913,18 @@ journey("sidebar: closing a hover-only ⋯ or + gives focus to its row, and ⇧�
   // F2150. Restored focus and a returning pointer should share one slow preview read.
   const { calls } = oreCalls(page);
   await page.evaluate(() => void ((window as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = { due: 450 }));
+  // F2978. The press lands as the questions open, before they listen for one outside them.
+  await page.evaluate(() => {
+    const press = new MutationObserver(() => {
+      if (!document.querySelector(".skill-fan")) return;
+      press.disconnect();
+      document.querySelector(".home-skill[data-id=ai] .more")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
+    });
+    press.observe(document.body, { childList: true, subtree: true });
+  });
   await tile.hover();
-  await tile.locator(".more").click();
   await page.getByRole("menu").waitFor();
+  await until("the questions give way to the menu", async () => (await page.locator(".skill-fan").count()) === 0);
   // F2149. Move back across the skill while its menu is open.
   // A preview that opens after the menu takes Escape and strands focus in the menu.
   await page.mouse.move(0, 0);
@@ -1268,14 +1405,17 @@ journey("all sources: a search that matches nothing offers Clear the search, and
   await page.setViewportSize({ width: 1920, height: 900 });
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = page.locator("main .list .row").first();
+  // OnScreen replaces a lightweight row with its full controls after the list reads have
+  // finished. Measure both live elements in one layout pass, never a detached row handle.
+  await loaded(page, 20_000);
   await row.waitFor();
-  // The list's reads (ls, ls --archived) land after the first rows show and draw them anew: measured in between,
-  // the row was gone (null box, CI on #562).
-  await settled(page);
-  const box = (await row.boundingBox())!;
-  if (box.width > 1144) throw new Error(`a row is ${box.width}px wide on a 1920px window`);
-  const bar = (await page.locator("main .list-bar").boundingBox())!;
-  if (Math.abs(bar.x - (box.x + 12)) > 1) throw new Error(`the head starts at ${bar.x}, the rows' text column at ${box.x + 12}`);
+  const { x, width, barX } = await page.evaluate(() => {
+    const row = document.querySelector("main .list .row")!.getBoundingClientRect();
+    const bar = document.querySelector("main .list-bar")!.getBoundingClientRect();
+    return { x: row.x, width: row.width, barX: bar.x };
+  });
+  if (!width || width > 1144) throw new Error(`a row is ${width}px wide on a 1920px window`);
+  if (Math.abs(barX - (x + 12)) > 1) throw new Error(`the head starts at ${barX}, the rows' text column at ${x + 12}`);
   await page.keyboard.press("Meta+f");
   const search = page.getByRole("textbox", { name: "Search sources" });
   await until("⌘F puts the keys in the search", () => search.evaluate((el) => el === document.activeElement));
@@ -1373,7 +1513,18 @@ journey("list search: every row found in its text shows its line, past the first
 });
 
 journey("list search: a match in a highlight's note opens that highlight; ↵ on one in the source note opens the note on it, as ⌘K does (F336)", async (page) => {
-  await page.getByRole("button", { name: /^All sources/ }).click();
+  // Into the search before the list's next frame (a slow one, on CI) and before its start-up reads land: neither
+  // may take the keys from it, or the words he types go nowhere (F2226).
+  await page.evaluate(async () => {
+    [...document.querySelectorAll<HTMLElement>(".sidebar button, .sidebar [role=button]")].find((b) => /^All sources/.test(b.textContent ?? ""))!.click();
+    // React draws the list in a microtask after the click; the list's own focus waits for the next frame.
+    let field = null;
+    for (let n = 0; n < 20 && !(field = document.querySelector<HTMLInputElement>('input[aria-label="Search sources"]')); n++) await Promise.resolve();
+    field!.focus();
+  });
+  await loaded(page);
+  const keys = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? `${document.activeElement?.tagName}.${document.activeElement?.className}`);
+  if (keys !== "Search sources") throw new Error(`the list took the keys from the search he went to (${keys})`);
   const search = page.getByLabel("Search sources");
   await search.fill("hold for kids");
   await page.locator(".row.hit").filter({ hasText: TESTING }).click();
@@ -1611,4 +1762,94 @@ journey("Edit exercises…: a slow read says it is opening, a failed one offers 
   await box.getByRole("button", { name: "Try again" }).click();
   await box.locator(".exercise-row").first().waitFor();
   await box.getByRole("button", { name: "Close" }).click();
+});
+
+journey("All sources: a source with no picture shows its kind's icon bare, in the picture's place (D447)", async (page) => {
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await page.locator(".list .row .thumb.none").first().waitFor();
+  const look = await page.evaluate(() => {
+    const none = document.querySelector<HTMLElement>(".list .row:not(.lesson) .thumb.none")!, picture = document.querySelector<HTMLElement>(".list .row:not(.lesson) img.thumb");
+    return { fill: getComputedStyle(none).backgroundColor, edge: getComputedStyle(none).outlineStyle, width: none.getBoundingClientRect().width, picture: picture?.getBoundingClientRect().width ?? null };
+  });
+  if (look.fill !== "rgba(0, 0, 0, 0)" || look.edge !== "none") throw new Error(`a source with no picture still sits in a box: ${JSON.stringify(look)}`);
+  // Beside a picture it keeps the picture's width, so titles line up (D77.3); in a list with no picture at all it
+  // takes only its own, so the title sits beside it.
+  if (Math.abs(look.width - (look.picture ?? 28)) > 1) throw new Error(`titles no longer line up: ${JSON.stringify(look)}`);
+});
+
+journey("All sources: scrolled down, he stays where he is when the library is read again (F2402)", async (page) => {
+  const made: string[] = [];
+  try {
+    for (let n = 1; n <= 12; n++) made.push(((await ore("add", await textFile(`stay-${n}.md`, `# Stay put ${n}\n\nOne of many.`), "--no-enrich")) as { id: string }).id);
+    await page.reload();
+    await page.setViewportSize({ width: 1280, height: 460 });
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.locator(".row").first().waitFor();
+    await loaded(page);
+    const top = () => page.locator(".list").evaluate((el) => Math.round(el.scrollTop));
+    await page.locator(".list").hover();
+    await page.mouse.wheel(0, 400);
+    await atRest(page.locator(".list"));
+    await until("the list is scrolled", async () => (await top()) === 400);
+    // A source renamed elsewhere (the terminal, the iPhone) while he looks.
+    await ore("edit", made[3]!, "--title=Renamed elsewhere");
+    await awayAndBack(page);
+    await page.locator(".row", { hasText: "Renamed elsewhere" }).waitFor({ state: "attached" });
+    await settled(page);
+    if ((await top()) !== 400) throw new Error(`reading the library again took him from 400 px down to ${await top()}`);
+    // The row he chose stays in view when he sends it elsewhere himself: pinned it goes to the top, unpinned back down.
+    await page.mouse.move(5, 5); // off the list: a move over it lets go of the chosen row
+    for (let n = 0; n < 14; n++) await page.keyboard.press("ArrowDown");
+    const chosen = () => page.locator(".row.on").evaluate((r) => {
+      const at = r.getBoundingClientRect(), list = r.closest(".list")!.getBoundingClientRect();
+      return `${r.classList.contains("pinned") ? "pinned" : "not pinned"}, ${at.top >= list.top - 1 && at.bottom <= list.bottom + 1 ? "in view" : "out of view"}`;
+    });
+    await until("a row far down is chosen", async () => (await top()) > 200 && (await chosen()) === "not pinned, in view");
+    await page.keyboard.press("Alt+Meta+KeyP");
+    await until("the row he pinned is in view", async () => (await chosen()) === "pinned, in view");
+    await page.keyboard.press("Alt+Meta+KeyP");
+    await until("the row he unpinned is in view", async () => (await chosen()) === "not pinned, in view");
+  } finally {
+    for (const id of made) await ore("archive", id).catch(() => {});
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
+journey("sidebar: No skill pressed as Ore opens, before the sources are read, lists them on the tab that holds them (F2398)", async (page) => {
+  const noSkill = page.locator(".sidebar .side-item", { hasText: "No skill" });
+  const made = (await ore("add", await textFile("unfiled.md", "# An unfiled source\n\nNo skill yet."), "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await noSkill.waitFor();
+    await loaded(page);
+    // A busy index can skip the optional save on launch. Seed the old list before changing it.
+    await ore("ls", "--all");
+    const saved = await ore("ls", "--cached", "--all") as { items: { id: string; status: string }[] } | null;
+    if (!saved?.items.some((i) => i.id === made.id && i.status !== "done")) throw new Error("the saved list needs the unfinished source");
+    // Finished since that list was saved (on the iPhone, or by an agent): the next launch shows the saved one first.
+    await ore("status", made.id, "done");
+    await page.addInitScript('window.__ORE_HOLD = { "ls --cached": Array(8).fill("manual"), "ls --all": Array(8).fill("manual") }');
+    await page.reload();
+    await noSkill.click();
+    if (!(await isHeld(page, "ls --cached"))) throw new Error("the sources were already read: this step needs them on their way");
+    await unhold(page, "ls --cached");
+    await page.locator(".row", { hasText: "An unfiled source" }).waitFor();
+    await unhold(page, "ls --all");
+    await page.getByRole("tab", { name: "Done", selected: true }).waitFor();
+    await page.locator(".row", { hasText: "An unfiled source" }).waitFor();
+    // The tab moved by itself, so it is no step of his: one Back leaves the list.
+    await page.keyboard.press("Meta+[");
+    await page.locator(".home").waitFor();
+    // A tab he picks himself while the sources are still being read stays his.
+    await page.reload();
+    await noSkill.click();
+    await unhold(page, "ls --cached");
+    await page.locator(".row", { hasText: "An unfiled source" }).waitFor();
+    await page.getByRole("tab", { name: "To read" }).click();
+    await unhold(page, "ls --all");
+    await loaded(page);
+    await page.getByRole("tab", { name: "To read", selected: true }).waitFor();
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+  }
 });

@@ -55,6 +55,25 @@ journey("Settings: a first open lands on General, the first section in its list"
   if (on.trim() !== "General") throw new Error(`a first open of Settings lands on ${on.trim()}, not General`);
 });
 
+journey("Settings: General's switches hold their place while the library's settings load, so a click as it opens lands (F2199)", async (page) => {
+  const sw = page.getByRole("switch", { name: "Sound effects" });
+  await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { settings: 1500 }));
+  try {
+    await page.keyboard.press("Meta+Comma");
+    await page.getByRole("tab", { name: "General" }).click();
+    // Measured once it says it is loading: that line came and went too.
+    await page.getByText("Loading your settings").waitFor();
+    const before = (await sw.boundingBox())!.y;
+    await page.locator(".settings-path").waitFor();
+    const after = (await sw.boundingBox())!.y;
+    if (Math.abs(after - before) > 1) throw new Error(`Sound effects moved ${Math.round(after - before)} px as the settings came in: a click there as Settings opened missed it`);
+  } finally {
+    await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
+});
+
 // Tyler's ultrawide, 2026-12-11: the sheet grew with the window, 3,100px wide around a 680px page.
 journey("Settings: on an ultrawide window the sheet stays the size of its page, in the middle", async (page) => {
   await page.setViewportSize({ width: 3337, height: 1367 });
@@ -410,6 +429,38 @@ journey("Settings: enlarged to 200% the sections run across the top and no choic
   await page.keyboard.press("Escape");
 });
 
+journey("Settings: Appearance turns the app light or dark at once, a relaunch keeps it, and Auto goes with the device", async (page) => {
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const shown = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, ground: getComputedStyle(document.body).backgroundColor }));
+  const pick = async (name: string) => {
+    await page.keyboard.press("Meta+Comma");
+    await settings.waitFor();
+    await settings.getByRole("tab", { name: "General" }).click();
+    await settings.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name }).click();
+    await page.keyboard.press("Escape");
+    await settings.waitFor({ state: "detached" });
+  };
+  const device = await page.evaluate(() => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  await pick("Light");
+  await until("the window's ground is light", async () => (await shown()).ground === "rgb(241, 241, 243)");
+  const light = await shown();
+  await pick("Dark");
+  if (light.theme !== "light" || (await shown()).theme !== "dark") throw new Error("the app didn't take the look he picked");
+  await until("the window's ground crosses to dark", async () => (await shown()).ground !== light.ground);
+  await page.reload();
+  await loaded(page);
+  if ((await shown()).theme !== "dark") throw new Error("a relaunch lost the look he picked");
+  await pick("Auto");
+  try {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await until(`Auto turns ${colorScheme} with the device`, async () => (await shown()).theme === colorScheme);
+    }
+  } finally {
+    await page.emulateMedia({ colorScheme: device as "light" | "dark" });
+  }
+});
+
 journey("Settings: the reading sample follows each choice as it is made (D312)", async (page) => {
   const settings = page.getByRole("dialog", { name: "Settings" });
   await page.keyboard.press("Meta+Comma");
@@ -423,10 +474,11 @@ journey("Settings: the reading sample follows each choice as it is made (D312)",
   await settings.getByRole("radio", { name: "Geist" }).click();
   await until("the sample changes face", async () => (await look()).face !== was.face);
   await settings.getByRole("radio", { name: "Loose" }).click();
-  await settings.getByRole("radio", { name: "Light" }).click();
-  await until("the sample turns to the light page", async () => (await look()).ink !== was.ink);
-  // Back as it was: the next journey reads on the defaults.
-  await settings.getByRole("radio", { name: "Dark" }).click();
+  // The page the app is not, then back to going with the app: the next journey reads on the defaults.
+  const app = await page.evaluate(() => document.documentElement.dataset.theme);
+  await settings.getByRole("radio", { name: app === "dark" ? "Light" : "Dark" }).click();
+  await until("the sample turns to the other page", async () => (await look()).ink !== was.ink);
+  await settings.getByRole("radio", { name: "As Ore" }).click();
   await settings.getByRole("radio", { name: "Normal" }).click();
   await settings.getByRole("radio", { name: "Charter" }).click();
   await settings.getByRole("button", { name: "Default" }).click();
@@ -501,9 +553,13 @@ journey("Settings: a Model menu opened before the models have come keeps the key
     await page.keyboard.press("Meta+Comma");
     await settings.getByRole("tab", { name: "AI" }).click();
     const model = settings.getByRole("button", { name: "Model", exact: true });
-    await model.click();
+    // Pressed a moment long, as every press is on a busy machine: letting go where he pressed never picks the row that
+    // came up under the pointer, which shut the menu at once (F2378).
+    await model.click({ delay: 400 });
     const menu = page.getByRole("menu");
     await menu.waitFor();
+    await page.waitForTimeout(200);
+    if (!(await menu.count())) throw new Error("letting go of the press shut the menu");
     const before = await menu.getByRole("menuitemradio").count();
     await until("the saved pick has the keys", () => page.evaluate(() => document.activeElement?.getAttribute("role") === "menuitemradio"));
     await page.evaluate(() => void ((window as unknown as { __row?: Element | null }).__row = document.activeElement));
@@ -666,9 +722,10 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
   const apple = account.getByRole("button", { name: "Sign in with Apple" });
   const said = account.getByRole("alert");
   try {
-    // Apple's button, by its guidelines: no smaller than 140 by 30, white with black words on the dark page.
-    const look = await apple.evaluate((b) => ({ w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height, bg: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, logo: !!b.querySelector("svg") }));
-    if (look.w < 140 || look.h < 30 || look.bg !== "rgb(255, 255, 255)" || look.ink !== "rgb(0, 0, 0)" || !look.logo) throw new Error(`Apple's button is off its guidelines: ${JSON.stringify(look)}`);
+    // Apple's button, by its guidelines: no smaller than 140 by 30, white with black words on a dark page, black with white on a light one.
+    const look = await apple.evaluate((b) => ({ w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height, bg: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, logo: !!b.querySelector("svg"), dark: document.documentElement.dataset.theme === "dark" }));
+    const [white, black] = ["rgb(255, 255, 255)", "rgb(0, 0, 0)"];
+    if (look.w < 140 || look.h < 30 || look.bg !== (look.dark ? white : black) || look.ink !== (look.dark ? black : white) || !look.logo) throw new Error(`Apple's button is off its guidelines: ${JSON.stringify(look)}`);
     // Apple's page is in his browser: he is told to finish there, and Cancel stops the wait, saying nothing.
     await cloud({ signIn: "browser" });
     await apple.click();
@@ -692,16 +749,41 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     const del = account.getByRole("button", { name: "Delete account" });
     const sure = page.getByRole("menuitem", { name: "Delete my Ore Cloud account" });
     await account.getByText("Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this Mac stays.").waitFor();
+    // Its red words stay readable under the pointer, on the key's lighter hover fill (CI in WebKit, F2213).
+    // WebKit keeps the hover where the pointer landed while the page scrolled Delete into view: point at it again once it is still.
+    await del.scrollIntoViewIfNeeded();
+    await until("the pointer is over Delete", async () => (await del.hover(), await del.evaluate((b) => b.matches(":hover"))));
+    const read = () => del.evaluate((b) => {
+      // Painted and read back: WebKit writes a mixed colour as color(srgb …), not rgb().
+      const cx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+      const lum = (css: string) => {
+        cx.clearRect(0, 0, 1, 1);
+        cx.fillStyle = css;
+        cx.fillRect(0, 0, 1, 1);
+        const [r, g, bl] = [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
+      };
+      const css = getComputedStyle(b);
+      const [hi, lo] = [lum(css.color), lum(css.backgroundColor)].sort((x, y) => y - x);
+      return { ratio: (hi! + 0.05) / (lo! + 0.05), color: css.color, fill: css.backgroundColor };
+    });
+    let fill = await read();
+    for (const end = Date.now() + 2000; fill.ratio < 4.5 && Date.now() < end; fill = await read()) await page.waitForTimeout(100);
+    if (fill.ratio < 4.5) throw new Error(`Delete's words don't read on its hover fill: ${JSON.stringify(fill)}`);
     await del.click();
     await sure.waitFor();
     await page.keyboard.press("Escape");
     await sure.waitFor({ state: "detached" });
     if (!(await settings.count()) || !(await out.count())) throw new Error("Esc at Delete's question closed Settings or signed him out");
     // A delete that fails says why, and he is still signed in.
-    await cloud({ remove: "Ore Cloud couldn’t delete your account. Try again." });
+    await cloud({ remove: "Ore Cloud couldn’t delete your account. Try again.", wait: 800 });
     await del.click();
     await sure.click();
+    // The keys stay on the row, while it waits and once it has failed (F3234).
+    await until("focus is on Deleting…", () => account.getByRole("button", { name: "Deleting…" }).evaluate((b) => b === document.activeElement));
     await said.filter({ hasText: "Ore Cloud couldn’t delete your account. Try again." }).waitFor();
+    await until("focus is back on Delete…", () => del.evaluate((b) => b === document.activeElement));
+    await cloud({ wait: 0 });
     await out.waitFor();
     await out.click();
     await apple.waitFor();

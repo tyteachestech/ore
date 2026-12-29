@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { openIndex } from "../src/db.ts";
 import { doctor } from "../src/doctor.ts";
-import { addHighlight, addPoint, anchorAnnotations, sentenceAt, annotationRevs, annotationsPath, findAnnotation, isQuestionOnly, moveHighlight, readAnnotations, reanchorItem, reviseAnnotation } from "../src/annotations.ts";
+import { addHighlight, addPoint, anchorAnnotations, sentenceAt, annotationRevs, annotationsPath, findAnnotation, highlightMove, isQuestionOnly, readAnnotations, reanchorItem, reviseAnnotation } from "../src/annotations.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { listQuestions } from "../src/questions.ts";
 import { findItem } from "../src/items.ts";
@@ -165,17 +165,63 @@ describe("questions (D47)", () => {
     expect(readAnnotations(findItem(lib, item.meta.id)).filter((a) => a.exact.includes("restudy"))).toHaveLength(3);
   });
 
+  test("two highlights that only touch stay two, read in the order of the text", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: TEXT });
+    const mid = addHighlight(item, { exact: "tice stren", intent: "card", note: "core" });
+    addHighlight(findItem(lib, item.meta.id), { exact: "gthens memory", intent: "keep" });
+    addHighlight(findItem(lib, item.meta.id), { exact: "Retrieval prac", intent: "keep" });
+    const read = readAnnotations(findItem(lib, item.meta.id)).filter((a) => a.exact.length < 25);
+    expect(read.map((a) => a.exact)).toEqual(["Retrieval prac", "tice stren", "gthens memory"]);
+    expect(read[1]).toEqual(mid);
+  });
+
+  test("an answered question deleted and brought back is still answered; one taken off a passage leaves its highlight", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: TEXT });
+    let q = addHighlight(item, { exact: "practice strengthens", intent: "question" });
+    for (const status of ["done", "deleted", "open"] as const) q = reviseAnnotation(item, q, { status });
+    expect(q).toMatchObject({ intent: "question", status: "done" });
+    const taken = reviseAnnotation(item, addHighlight(item, { exact: "than restudy", intent: "question" }), { status: "deleted" }, "question");
+    expect(taken).toMatchObject({ intent: "keep", marks: [], status: "open" });
+    // Typed on its own, the question is all there is: it goes whole.
+    const { item: own, annotation } = await addSnippet(lib, { text: "Why does spacing work?", intent: "question" });
+    expect(reviseAnnotation(own, annotation, { status: "deleted" }, "question").status).toBe("deleted");
+  });
+
+  test("a highlight is never written into another source's file, nor into a copy of its source's folder", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: TEXT });
+    const { item: other } = await addSnippet(lib, { text: "Spacing beats massing." });
+    const h = addHighlight(item, { exact: "practice strengthens", intent: "keep" });
+    const was = readAnnotations(other);
+    expect(() => reviseAnnotation(other, h, { note: "Mine" })).toThrow("belongs to a different source");
+    expect(readAnnotations(other)).toEqual(was);
+    // Copied in Finder: two folders, one source. Saving to the copy would hide the note from the one Ore shows.
+    const copy = `${item.dir} copy`;
+    cpSync(item.dir, copy, { recursive: true });
+    const live = findItem(lib, item.meta.id);
+    const hidden = { ...live, dir: live.dir === copy ? item.dir : copy };
+    expect(() => addHighlight(hidden, { exact: "practice strengthens", intent: "keep", note: "Mine" }, lib)).toThrow("This highlight changed");
+    expect(addHighlight(live, { exact: "practice strengthens", intent: "keep", note: "Mine" }, lib).note).toBe("Mine");
+  });
+
   test("moving a highlight's edges keeps its id, type and note, and re-anchors", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: TEXT });
     const h = addHighlight(item, { exact: "Retrieval practice strengthens memory", intent: "card", note: "core" });
-    const moved = moveHighlight(findItem(lib, item.meta.id), h, "practice strengthens memory more than restudy", h.start);
+    const before = findItem(lib, item.meta.id);
+    const moved = reviseAnnotation(before, h, highlightMove(before, h, "practice strengthens memory more than restudy", h.start)!);
     expect(moved).toMatchObject({ id: h.id, rev: 2, intent: "card", note: "core", start: h.start + "Retrieval ".length });
     expect(moved.prefix.endsWith("Retrieval ")).toBe(true);
     const fresh = findItem(lib, item.meta.id);
     expect(anchorAnnotations(fresh).find((a) => a.id === h.id)?.anchor?.method).toBe("position");
-    expect(moveHighlight(fresh, moved, moved.exact, moved.start)).toBe(moved); // no change, no rev
-    expect(() => moveHighlight(fresh, moved, "not in the text")).toThrow(/text not found/);
+    expect(highlightMove(fresh, moved, moved.exact, moved.start)).toBeUndefined(); // no change, no rev
+    expect(() => highlightMove(fresh, moved, "not in the text")).toThrow(/text not found/);
+    // Only its end moved, then only its start.
+    const shorter = reviseAnnotation(fresh, moved, highlightMove(fresh, moved, "practice strengthens memory", moved.start)!);
+    expect(shorter).toMatchObject({ start: moved.start, exact: "practice strengthens memory" });
+    expect(highlightMove(fresh, shorter, "Retrieval practice strengthens memory", h.start)).toMatchObject({ start: h.start, end: shorter.end });
   });
 
   test("each device appends to its own highlight log; the latest rev wins across them", async () => {
@@ -206,6 +252,10 @@ describe("Card here: a card from a typed line", () => {
     expect(body.slice(...Object.values(sentenceAt(body, at)) as [number, number])).toBe("The first reason is security.");
     expect(body.slice(...Object.values(sentenceAt(body, 2)) as [number, number])).toBe("So why not talk to the database directly?");
     expect(body.slice(...Object.values(sentenceAt(body, body.length - 2)) as [number, number])).toBe("The second reason is that it's modular.");
+    // A sentence ending in a closing quote ends there from the next one too.
+    const said = `He said "Stop." Then he left. (She stayed.) It rained.`;
+    const from = (w: string) => said.slice(...(Object.values(sentenceAt(said, said.indexOf(w) + 1)) as [number, number]));
+    expect(["Stop", "Then", "stayed", "rained"].map(from)).toEqual([`He said "Stop."`, "Then he left.", "(She stayed.)", "It rained."]);
   });
 
   test("addPoint anchors his line at the sentence where he was, marked point; it re-anchors like any highlight", async () => {

@@ -5,23 +5,13 @@ import { homedir } from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
-import { dots } from "./src/dots";
-import { FIXES } from "./src/skill-icon-fixes";
+import { ink } from "./scripts/mingcute";
+import { SKILL_ICON_SET, skillIconFile } from "./src/skill-icon-set";
 import { boldFontWeights, scaleFontSizes } from "./src/phone/dynamic-type";
 
-// Skill icons (D157) on the UI icons' 16-pixel grid (D129), each pixel a round dot (2026-11-08): each MingCute icon of
-// src/skill-icon-set.ts as redrawn by scripts/pixel-skill-icons.ts, or by hand in src/skill-icon-fixes.ts, served as
-// /mingcute-px/<name>.svg in dev and written into the build.
-const pixelSvg = (rows: readonly string[]) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="${dots(rows)}"/></svg>`;
-let pixelCache: Record<string, string> | undefined;
-function pixelIcons(): Record<string, string> {
-  if (pixelCache) return pixelCache;
-  const auto: Record<string, string[]> = JSON.parse(readFileSync(new URL("./src/skill-icons.json", import.meta.url), "utf8"));
-  const out: Record<string, string> = {};
-  for (const [name, hex] of Object.entries(auto))
-    out[name] = pixelSvg(FIXES[name] ?? hex.map((h) => parseInt(h, 16).toString(2).padStart(16, "0").replace(/1/g, "#").replace(/0/g, ".")));
-  return (pixelCache = out);
-}
+// Skill icons (D157): each icon of src/skill-icon-set.ts, MingCute's solid drawing, served as /skill-icons/<name>.svg in
+// dev and written into the build.
+const skillSvg = (name: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${ink(skillIconFile(name))}"/></svg>`;
 // pdf.js's image decoders (packages/core/src/ingest/pdf-data.ts) as files with their URL, as the CMaps are: Vite would
 // otherwise load a .wasm import as a WebAssembly module, which pdf.js fetches itself.
 const pdfWasm: Plugin = {
@@ -35,18 +25,18 @@ const pdfWasm: Plugin = {
   },
 };
 
-const pixelSkillIcons: Plugin = {
-  name: "pixel-skill-icons",
+const skillIcons: Plugin = {
+  name: "skill-icons",
   configureServer(server) {
-    server.middlewares.use("/mingcute-px", (req, res, next) => {
-      const svg = pixelIcons()[decodeURIComponent(req.url ?? "").replace(/^\//, "").replace(/\.svg$/, "")];
-      if (!svg) return next();
+    server.middlewares.use("/skill-icons", (req, res, next) => {
+      const name = decodeURIComponent(req.url ?? "").replace(/^\//, "").replace(/\.svg$/, "");
+      if (!SKILL_ICON_SET.some(([n]) => n === name)) return next();
       res.setHeader("Content-Type", "image/svg+xml");
-      res.end(svg);
+      res.end(skillSvg(name));
     });
   },
   generateBundle() {
-    for (const [name, svg] of Object.entries(pixelIcons())) this.emitFile({ type: "asset", fileName: `mingcute-px/${name}.svg`, source: svg });
+    for (const [name] of SKILL_ICON_SET) this.emitFile({ type: "asset", fileName: `skill-icons/${name}.svg`, source: skillSvg(name) });
   },
 };
 
@@ -76,6 +66,10 @@ const pdfDecoderFallbacks: Plugin = {
 // The iPhone build (ORE_PHONE=1, apps/phone): the same UI with the core running inside the app
 // (src/phone/core.ts), so the Node and Bun modules the core imports get phone stand-ins.
 const PHONE = process.env.ORE_PHONE === "1";
+// A preview of the app as one web page (scripts/preview.ts): its library a snapshot, the core running in the page as on
+// the iPhone, under either layout. ORE_PREVIEW=mac|phone; the phone one is the iPhone build itself.
+const PREVIEW = process.env.ORE_PREVIEW;
+const IN_PAGE = PHONE || !!PREVIEW;
 const BUILD = process.argv.includes("build");
 // The iPhone's text size (F70, src/phone/dynamic-type.ts): the app's own CSS sizes its text times --type, and
 // weighs it one step heavier under Bold Text (--bold, F409).
@@ -188,7 +182,7 @@ const textImports: Plugin = {
 const SOUNDS = process.env.ORE_SOUNDS ?? join(homedir(), "Library/Application Support/Ore/sounds");
 // The `fx-` ones are Review's sounds and the `vo-` ones the mole's voice (src/sfx.ts): the iPhone build carries
 // those and leaves the radio's loops, which it has no player for.
-const FX_IDS = [...["tap", "right", "missed", "goal", "cart", "pop", "done"].map((id) => `fx-${id}`), ...["cheer", "happy", "proud", "surprised", "curious"].map((id) => `vo-${id}`)];
+const FX_IDS = [...["tap", "right", "missed", "goal", "done"].map((id) => `fx-${id}`), ...["cheer", "happy", "proud", "surprised", "curious"].map((id) => `vo-${id}`)];
 const SOUND_IDS = [...(PHONE ? [] : ["cave", "rain", "lamp", "deep", "focus"]), ...FX_IDS];
 const soundFile = (id: string) => join(SOUNDS, `${id}.mp3`);
 const ambienceSounds: Plugin = {
@@ -209,8 +203,9 @@ const ambienceSounds: Plugin = {
 };
 
 // Tauri expects a fixed dev port and no screen clearing (it prints its own logs).
-// The icon picker's icons ship with the app, so it works offline: the pixel skill icons (pixelSkillIcons, D157).
+// The icon picker's icons ship with the app, so it works offline: the skill icons (skillIcons, D157).
 export default defineConfig({
+  base: PREVIEW ? "./" : undefined,
   // The CMaps the core's PDF reader carries (packages/core/src/ingest/pdf-cmaps.ts): files the phone fetches.
   assetsInclude: ["**/*.bcmap"],
   resolve: {
@@ -220,32 +215,34 @@ export default defineConfig({
         const file = `pdfjs-dist/wasm/${name}.wasm`;
         return { find: file, replacement: `${file}?url` };
       }),
-      ...(PHONE ? phoneAliases : []),
+      ...(IN_PAGE ? phoneAliases : []),
     ],
   },
   plugins: [
     pdfWasm,
     react(),
-    pixelSkillIcons,
+    skillIcons,
     pdfDecoderFallbacks,
     ambienceSounds,
     ...(PHONE ? [dynamicType] : []),
-    ...(PHONE ? [phoneLibrary, textImports] : []),
+    ...(IN_PAGE ? [phoneLibrary, textImports] : []),
   ],
   clearScreen: false,
   // Imported only by the lazy diagram chunk: found late, Vite would re-bundle and reload the page the
   // first time a diagram opens in dev (it lost the reader in the e2e diagram journey on a fresh checkout).
   // Named here so the dev server bundles them at start: one found later (a lazy chunk's) reloads the page mid-use.
-  optimizeDeps: { include: ["react-dom/server", "react-colorful", "pdfjs-dist/legacy/build/pdf.mjs", "@diceui/pptx"], rolldownOptions: { external: PHONE ? [] : ["ore-commands"] } },
+  optimizeDeps: { include: ["react-dom/server", "react-colorful", "pdfjs-dist/legacy/build/pdf.mjs", "@diceui/pptx"], rolldownOptions: { external: IN_PAGE ? [] : ["ore-commands"] } },
   // Its own cache of bundled dependencies, so the phone build and the Mac one can run side by side (the e2e phone journeys).
-  cacheDir: PHONE ? "node_modules/.vite-phone" : undefined,
+  // ORE_PHONE_CACHE: another, for two of them at once (e2e/lanes.ts): starting cold on one cache, each reloads the other's pages.
+  cacheDir: PHONE ? (process.env.ORE_PHONE_CACHE ?? "node_modules/.vite-phone") : undefined,
   server: { port: 1420, strictPort: true, host: PHONE ? true : undefined, watch: { ignored: ["**/src-tauri/**"] } },
   // Fonts stay files: one inlined as data: is refused by the release CSP's font-src 'self' (KaTeX_Size3 was), and
   // the dev server, which has no CSP, never shows it (e2e/release-check.ts does).
-  build: { target: "safari17", outDir: PHONE ? "dist-phone" : "dist", assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf|eot)$/.test(file) ? false : undefined) },
-  ...(PHONE && {
+  build: { target: "safari17", outDir: PREVIEW ? `dist-preview/${PREVIEW}` : PHONE ? "dist-phone" : "dist", assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf|eot)$/.test(file) ? false : undefined), ...(PREVIEW && { rolldownOptions: { output: { codeSplitting: false } } }) },
+  ...(IN_PAGE && {
     define: {
-      "import.meta.env.VITE_PHONE": JSON.stringify("1"),
+      "import.meta.env.VITE_PHONE": JSON.stringify(PHONE ? "1" : ""),
+      "import.meta.env.VITE_IN_PAGE": JSON.stringify("1"),
       "import.meta.env.VITE_PHONE_PREVIEW": JSON.stringify(!BUILD && !!process.env.ORE_PHONE_LIBRARY),
       global: "globalThis",
       // A build inlines process.env as {}; read it at run time from src/phone/env.ts instead. (Dev leaves it alone.)

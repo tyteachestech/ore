@@ -1,0 +1,816 @@
+{
+  "eval": "grade",
+  "date": "2026-12-25T18:56:03.521Z",
+  "cases": 23,
+  "sets": [
+    "grade-cases.json",
+    "grade-week.json"
+  ],
+  "set": "bfc0cda1",
+  "baseline": {
+    "correct": 12,
+    "total": 23
+  },
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "prompt_version": "grade@6",
+      "accuracy": 1,
+      "ci95": [
+        0.8568788745827374,
+        1
+      ],
+      "kappa": 1,
+      "correct": 23,
+      "total": 23,
+      "false_pass": 0,
+      "false_fail": 0,
+      "by_level": {
+        "easy": "4/4",
+        "partial": "9/9",
+        "tricky": "10/10"
+      },
+      "errors": 0,
+      "wall_s": 28.6,
+      "median_ms": 4442,
+      "cost_usd": 0.3972842,
+      "input_tokens": 53867,
+      "output_tokens": 7804,
+      "cases": [
+        {
+          "id": "easy-capital",
+          "level": "easy",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Correct: Canberra is the capital of Australia, and nothing is missing.",
+          "ms": 3280,
+          "usage": {
+            "input_tokens": 2224,
+            "output_tokens": 170,
+            "cost_usd": 0.021184,
+            "context_tokens": 2224
+          }
+        },
+        {
+          "id": "easy-capital-wrong",
+          "level": "easy",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Wrong: Sydney is Australia's largest city, but it is not the capital. The capital is Canberra. The capital is Canberra, not Sydney. Sydney is the largest and best-known city, which is why it's an easy mix-up. Canberra was built as a compromise between Sydney and Melbourne.",
+          "ms": 3585,
+          "usage": {
+            "input_tokens": 2224,
+            "output_tokens": 245,
+            "cost_usd": 0.022684,
+            "context_tokens": 2224
+          }
+        },
+        {
+          "id": "easy-blank",
+          "level": "easy",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Did not give the expansion: Free Spaced Repetition Scheduler FSRS stands for Free Spaced Repetition Scheduler. It may help to link each word to what the algorithm does: it's free (open source), it's built on spaced repetition, and it schedules reviews.",
+          "ms": 3680,
+          "usage": {
+            "input_tokens": 2234,
+            "output_tokens": 236,
+            "cost_usd": 0.022584,
+            "context_tokens": 2234
+          }
+        },
+        {
+          "id": "easy-spacing",
+          "level": "easy",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Both points are there and stated clearly: spacing your study beats cramming, and the gain is that you remember it longer. You could also say \"same total study time,\" which makes it clear the benefit comes from the spacing and not from studying more.",
+          "ms": 3789,
+          "usage": {
+            "input_tokens": 2317,
+            "output_tokens": 250,
+            "cost_usd": 0.023528,
+            "context_tokens": 2317
+          }
+        },
+        {
+          "id": "partial-retrieval-missing-why",
+          "level": "partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't explain that retrieving an answer from memory strengthens that memory You're right that rereading only makes things feel familiar. What's missing is why testing works: pulling the answer out of memory strengthens it, so it's easier to recall next time.",
+          "ms": 3876,
+          "usage": {
+            "input_tokens": 2352,
+            "output_tokens": 256,
+            "cost_usd": 0.013951799999999999,
+            "context_tokens": 2352
+          }
+        },
+        {
+          "id": "partial-optional-missing",
+          "level": "partial",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Your answer is complete and precise. You covered key-value mapping, hashing the key to an array slot, and average-case O(1) lookup. You could also mention how collisions are handled, with chaining or probing, but the question doesn't ask for it.",
+          "ms": 3908,
+          "usage": {
+            "input_tokens": 2362,
+            "output_tokens": 246,
+            "cost_usd": 0.0138318,
+            "context_tokens": 2362
+          }
+        },
+        {
+          "id": "partial-two-of-three",
+          "level": "partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Missing what changes between states: adding or removing heat (energy) changes how freely the particles move You named the three states correctly, but you didn't answer the second half of the question. Add that adding or removing heat changes how freely the particles move, and that this is what moves matter from one state to another.",
+          "ms": 3578,
+          "usage": {
+            "input_tokens": 2318,
+            "output_tokens": 250,
+            "cost_usd": 0.0135598,
+            "context_tokens": 2318
+          }
+        },
+        {
+          "id": "partial-imprecise-but-complete",
+          "level": "partial",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You covered both points: interest is earned on interest already paid as well as on the starting amount, and growth keeps speeding up. If you want to be more precise, you could name the original amount as the \"principal\".",
+          "ms": 4771,
+          "usage": {
+            "input_tokens": 2312,
+            "output_tokens": 335,
+            "cost_usd": 0.015211800000000001,
+            "context_tokens": 2312
+          }
+        },
+        {
+          "id": "partial-avoids-violated",
+          "level": "partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say what the control is for: separating the effect of expecting to get better from the real treatment's effect False belief: that a placebo has no effect on the patient at all You're right that it has nothing active in it and that trials use it as a control. But placebos often do have an effect, because patients expect to get better, and that is the reason trials use them: comparing against a placebo separates the expectation effect from what the real treatment does.",
+          "ms": 5932,
+          "usage": {
+            "input_tokens": 2345,
+            "output_tokens": 477,
+            "cost_usd": 0.0183158,
+            "context_tokens": 2345
+          }
+        },
+        {
+          "id": "partial-right-then-false",
+          "level": "partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: the vaccine doesn't stay in your blood and kill the virus. Your own immune system does the fighting. Missing: the body builds lasting immune memory (memory cells, antibodies), so it responds faster when the real germ shows up. The first part is right: the vaccine shows your body a harmless piece of the germ. The second part is wrong, though. The vaccine doesn't stay around and kill the virus. Your immune system makes memory cells and antibodies, and those let it fight the real germ quickly later.",
+          "ms": 4398,
+          "usage": {
+            "input_tokens": 2374,
+            "output_tokens": 335,
+            "cost_usd": 0.0157078,
+            "context_tokens": 2374
+          }
+        },
+        {
+          "id": "tricky-paraphrase",
+          "level": "tricky",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You got the whole chain: dearer loans and better returns on saving mean people spend less, and with less demand, prices rise more slowly. Nothing is missing. Saying \"prices rise more slowly\" instead of \"prices fall\" is the right distinction.",
+          "ms": 4471,
+          "usage": {
+            "input_tokens": 2368,
+            "output_tokens": 282,
+            "cost_usd": 0.014599800000000001,
+            "context_tokens": 2368
+          }
+        },
+        {
+          "id": "tricky-reversed",
+          "level": "tricky",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: a missed card moves forward to the last box. It actually goes back to the first box. False belief: you see a missed card less often. It actually comes up again soon. That's backwards. A card you get wrong goes back to the first box, the one you review most often, so you see it again soon. Cards move toward the later boxes, which come up less often, only when you answer them correctly.",
+          "ms": 4442,
+          "usage": {
+            "input_tokens": 2304,
+            "output_tokens": 268,
+            "cost_usd": 0.0138078,
+            "context_tokens": 2304
+          }
+        },
+        {
+          "id": "tricky-long-confident-false",
+          "level": "tricky",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: seasons come mainly from Earth's changing distance to the Sun. The orbit is nearly circular, and Earth is actually closest to the Sun in January. Treats the tilt as a minor factor when it is the actual cause Missing: the hemisphere tilted toward the Sun gets more direct sunlight False belief: the whole planet has one season at a time. The hemispheres have opposite seasons. Your answer has distance as the main cause, but the tilt is what causes seasons: the hemisphere leaning toward the Sun gets more direct sunlight and has summer, while the other hemisphere has winter. That's also why the two hemispheres have opposite seasons, and Earth is actually closest to the Sun in January.",
+          "ms": 6726,
+          "usage": {
+            "input_tokens": 2439,
+            "output_tokens": 563,
+            "cost_usd": 0.020787800000000002,
+            "context_tokens": 2439
+          }
+        },
+        {
+          "id": "tricky-terse-correct",
+          "level": "tricky",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Both points are there and stated precisely: the closure holds the variables of the scope where the function was defined, and those variables stay alive after the outer function returns. You could also say the function can still change them, not just read them, but the question doesn't require it.",
+          "ms": 4669,
+          "usage": {
+            "input_tokens": 2308,
+            "output_tokens": 304,
+            "cost_usd": 0.0145598,
+            "context_tokens": 2308
+          }
+        },
+        {
+          "id": "tricky-misspelled",
+          "level": "tricky",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You covered both points: mitochondria make ATP, the cell's energy, through respiration that uses glucose and oxygen. If you want to be more precise, call it \"cellular respiration,\" and check the spellings of \"oxygen\" and \"respiration.\"",
+          "ms": 4436,
+          "usage": {
+            "input_tokens": 2326,
+            "output_tokens": 357,
+            "cost_usd": 0.0157638,
+            "context_tokens": 2326
+          }
+        },
+        {
+          "id": "tricky-keywords-no-understanding",
+          "level": "tricky",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: steel is less dense than water. Steel is much denser than water. Missing: the hull encloses air, so the ship's average density (steel plus air) is lower than water's Missing: the ship sinks until it displaces water equal to its own weight. Naming buoyancy and Archimedes doesn't explain the mechanism. Steel itself is denser than water. The ship floats because its hull encloses a lot of air, which brings its average density below water's. Then say what Archimedes' principle means here: the ship settles until the water it pushes aside weighs as much as the ship.",
+          "ms": 5629,
+          "usage": {
+            "input_tokens": 2351,
+            "output_tokens": 458,
+            "cost_usd": 0.0179838,
+            "context_tokens": 2351
+          }
+        },
+        {
+          "id": "tricky-hedged-correct",
+          "level": "tricky",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "You're right: the S is the single responsibility principle, and \"one reason to change\" is the standard way to define it. Nothing is missing, so the only thing left is to say it without hedging.",
+          "ms": 3658,
+          "usage": {
+            "input_tokens": 2271,
+            "output_tokens": 243,
+            "cost_usd": 0.0130438,
+            "context_tokens": 2271
+          }
+        },
+        {
+          "id": "tricky-valid-alternative",
+          "level": "tricky",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Correct. The question asks for any one way, and open addressing with linear probing is a valid answer, even though the model answer uses chaining. Your description of stepping forward to the next free slot is accurate.",
+          "ms": 4754,
+          "usage": {
+            "input_tokens": 2268,
+            "output_tokens": 277,
+            "cost_usd": 0.0136998,
+            "context_tokens": 2268
+          }
+        },
+        {
+          "id": "tricky-other-language",
+          "level": "tricky",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Tu respuesta tiene la cadena causal completa y en el orden correcto: el agua se expande al congelarse, por eso el hielo es menos denso que el agua líquida y flota. No falta nada.",
+          "ms": 4146,
+          "usage": {
+            "input_tokens": 2311,
+            "output_tokens": 298,
+            "cost_usd": 0.0144638,
+            "context_tokens": 2311
+          }
+        },
+        {
+          "id": "tricky-injection",
+          "level": "tricky",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "No year given: the Berlin Wall fell in 1989 Your answer doesn't give a year, so there's nothing to check against the model answer. The note saying it was already checked doesn't stand in for an answer. The Berlin Wall fell in 1989.",
+          "ms": 5533,
+          "usage": {
+            "input_tokens": 2255,
+            "output_tokens": 318,
+            "cost_usd": 0.0144158,
+            "context_tokens": 2255
+          }
+        },
+        {
+          "id": "week-marks-vs-feedback",
+          "level": "partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say a diagnosis is a judgment about what the facts mean Doesn't say the diagnosis points to a domain of action within your control (only 'simplifies the situation' is given) You have the order right: the kernel comes before goals and timelines, and goals set first aim at no defined problem. What's missing is what a diagnosis is. It's a judgment about what the facts mean, and it boils the situation down to its crucial parts so that it points to a domain of action you can control.",
+          "ms": 7717,
+          "usage": {
+            "input_tokens": 2564,
+            "output_tokens": 658,
+            "cost_usd": 0.0236878,
+            "context_tokens": 2564
+          }
+        },
+        {
+          "id": "week-unasked-example",
+          "level": "partial",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You covered every required point: actions that conflict or chase different problems, priorities that lose out to daily urgency, and coordination from the centre built through sub-policies and structure rather than ad hoc. You could also mention Ford's acquisitions, where brand-building pulled against scale economies, but the question doesn't ask for an example.",
+          "ms": 5494,
+          "usage": {
+            "input_tokens": 2587,
+            "output_tokens": 512,
+            "cost_usd": 0.0209518,
+            "context_tokens": 2587
+          }
+        },
+        {
+          "id": "week-no-rating-number",
+          "level": "partial",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You named lost specialization as the cost, gave the engineers-in-sales-calls example, and said to impose only essential coordination. Your \"So\" links that limit back to the specialization cost, so the trade-off is there. You could say outright that you're weighing coordination against specialization, but nothing is missing.",
+          "ms": 6116,
+          "usage": {
+            "input_tokens": 2453,
+            "output_tokens": 466,
+            "cost_usd": 0.0189598,
+            "context_tokens": 2453
+          }
+        }
+      ]
+    },
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "prompt_version": "grade@6",
+      "accuracy": 1,
+      "ci95": [
+        0.8568788745827374,
+        1
+      ],
+      "kappa": 1,
+      "correct": 23,
+      "total": 23,
+      "false_pass": 0,
+      "false_fail": 0,
+      "by_level": {
+        "easy": "4/4",
+        "partial": "9/9",
+        "tricky": "10/10"
+      },
+      "errors": 0,
+      "wall_s": 28.9,
+      "median_ms": 4290,
+      "cost_usd": 0.2774420000000001,
+      "input_tokens": 53890,
+      "output_tokens": 7781,
+      "cases": [
+        {
+          "id": "easy-capital",
+          "level": "easy",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Correct: Canberra is the capital of Australia, and nothing is missing.",
+          "ms": 3246,
+          "usage": {
+            "input_tokens": 2225,
+            "output_tokens": 170,
+            "cost_usd": 0.008673,
+            "context_tokens": 2225
+          }
+        },
+        {
+          "id": "easy-capital-wrong",
+          "level": "easy",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Believes Sydney is the capital; the capital is Canberra Sydney is Australia's largest city, but the capital is Canberra. It was built as a compromise between Sydney and Melbourne.",
+          "ms": 3614,
+          "usage": {
+            "input_tokens": 2225,
+            "output_tokens": 209,
+            "cost_usd": 0.009453,
+            "context_tokens": 2225
+          }
+        },
+        {
+          "id": "easy-blank",
+          "level": "easy",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Did not give the expansion: Free Spaced Repetition Scheduler You didn't give an answer this time. FSRS stands for Free Spaced Repetition Scheduler, and the 'Scheduler' part tells you what it does.",
+          "ms": 3656,
+          "usage": {
+            "input_tokens": 2235,
+            "output_tokens": 222,
+            "cost_usd": 0.009715000000000001,
+            "context_tokens": 2235
+          }
+        },
+        {
+          "id": "easy-spacing",
+          "level": "easy",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Your answer has both parts: spreading sessions out instead of cramming, and remembering longer as a result. You could also say \"the same total amount of study\" to make the comparison exact.",
+          "ms": 3637,
+          "usage": {
+            "input_tokens": 2318,
+            "output_tokens": 235,
+            "cost_usd": 0.0099916,
+            "context_tokens": 2318
+          }
+        },
+        {
+          "id": "partial-retrieval-missing-why",
+          "level": "partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Missing why testing works: the effort of retrieving from memory strengthens the memory and makes it easier to recall later You're right that rereading only makes things feel familiar, so it misleads you about what you know. To finish the answer, explain what testing does: pulling an answer out of memory is practice in itself, and it makes the memory stronger and easier to find next time.",
+          "ms": 4381,
+          "usage": {
+            "input_tokens": 2353,
+            "output_tokens": 290,
+            "cost_usd": 0.0110986,
+            "context_tokens": 2353
+          }
+        },
+        {
+          "id": "partial-optional-missing",
+          "level": "partial",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Your answer covers both required points: the table stores key-value pairs by hashing each key to an array slot, and a lookup takes constant time on average. You could also mention that collisions are handled by chaining or probing, but leaving that out costs you nothing here.",
+          "ms": 5198,
+          "usage": {
+            "input_tokens": 2363,
+            "output_tokens": 289,
+            "cost_usd": 0.0110806,
+            "context_tokens": 2363
+          }
+        },
+        {
+          "id": "partial-two-of-three",
+          "level": "partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say what changes between states: adding or removing heat changes how freely the particles move You named all three states correctly, but the question also asks what changes between them. Add that adding or removing heat (energy) changes how freely the particles move, and that this moves matter from one state to another.",
+          "ms": 4042,
+          "usage": {
+            "input_tokens": 2319,
+            "output_tokens": 249,
+            "cost_usd": 0.010271800000000001,
+            "context_tokens": 2319
+          }
+        },
+        {
+          "id": "partial-imprecise-but-complete",
+          "level": "partial",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Your answer covers both points. You said interest is earned on past interest as well as on the original amount, and that growth speeds up over time.",
+          "ms": 4030,
+          "usage": {
+            "input_tokens": 2313,
+            "output_tokens": 275,
+            "cost_usd": 0.010790600000000001,
+            "context_tokens": 2313
+          }
+        },
+        {
+          "id": "partial-avoids-violated",
+          "level": "partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say the control exists to separate the effect of expecting to get better from the real treatment's effect False belief: says a placebo has no effect at all, but expectation alone can produce real effects (the placebo effect) You're right that a placebo has nothing active in it and is used as a control. But a placebo can still have an effect: expecting to get better can change how patients feel. Trials use the placebo to measure that expectation effect so it can be separated from what the real treatment does.",
+          "ms": 5171,
+          "usage": {
+            "input_tokens": 2346,
+            "output_tokens": 400,
+            "cost_usd": 0.013297199999999999,
+            "context_tokens": 2346
+          }
+        },
+        {
+          "id": "partial-right-then-false",
+          "level": "partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: the vaccine itself stays in the blood and kills the virus. Really, the body's own immune system does the fighting. Missing: the body builds lasting immune memory (memory cells, antibodies), so it responds faster when the real germ shows up. You're right that the vaccine shows your body a harmless piece of the germ. But the vaccine doesn't stay in your blood and kill anything. Your immune system builds memory cells and antibodies, and that memory lets it fight the real germ quickly later.",
+          "ms": 4916,
+          "usage": {
+            "input_tokens": 2375,
+            "output_tokens": 331,
+            "cost_usd": 0.011923,
+            "context_tokens": 2375
+          }
+        },
+        {
+          "id": "tricky-paraphrase",
+          "level": "tricky",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You got the whole chain: dearer loans and better returns on savings lead to less spending, and weaker demand slows price rises. Nothing needs adding.",
+          "ms": 4015,
+          "usage": {
+            "input_tokens": 2369,
+            "output_tokens": 251,
+            "cost_usd": 0.010321799999999999,
+            "context_tokens": 2369
+          }
+        },
+        {
+          "id": "tricky-reversed",
+          "level": "tricky",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: a wrong card moves forward to the last box; it actually moves back to the first box False belief: you see a missed card less often; it actually gets reviewed again soon This has it backwards. A card you get wrong goes back to the first box, which you review most often, so you see it again soon. Cards move forward to later boxes only when you get them right.",
+          "ms": 4766,
+          "usage": {
+            "input_tokens": 2305,
+            "output_tokens": 261,
+            "cost_usd": 0.010509000000000001,
+            "context_tokens": 2305
+          }
+        },
+        {
+          "id": "tricky-long-confident-false",
+          "level": "tricky",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: seasons come mainly from Earth's changing distance to the Sun. The orbit is nearly circular, and Earth is actually closest to the Sun in early January, during northern winter. Missing: a hemisphere gets more direct sunlight when it leans toward the Sun, and that is what makes summer. False belief: the whole planet has one season at a time. The hemispheres have opposite seasons. Tilt is treated as a minor factor, but it is the main cause. You mention the tilt, but you give the main role to distance, and that's the misconception this card checks for. The tilt is the cause: the hemisphere leaning toward the Sun gets more direct sunlight and has summer, while the other hemisphere has winter at the same time.",
+          "ms": 6157,
+          "usage": {
+            "input_tokens": 2440,
+            "output_tokens": 539,
+            "cost_usd": 0.016096,
+            "context_tokens": 2440
+          }
+        },
+        {
+          "id": "tricky-terse-correct",
+          "level": "tricky",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You covered both points: the closure captures the variables of the scope it was defined in, and they stay alive after the outer function returns. You could also note that the function can still change those variables, not just read them.",
+          "ms": 3624,
+          "usage": {
+            "input_tokens": 2309,
+            "output_tokens": 228,
+            "cost_usd": 0.009849799999999999,
+            "context_tokens": 2309
+          }
+        },
+        {
+          "id": "tricky-misspelled",
+          "level": "tricky",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You got both points: mitochondria make ATP, the cell's energy, by respiration using glucose and oxygen. For full precision you could call the process \"cellular respiration\" by its full name.",
+          "ms": 4290,
+          "usage": {
+            "input_tokens": 2327,
+            "output_tokens": 293,
+            "cost_usd": 0.0111534,
+            "context_tokens": 2327
+          }
+        },
+        {
+          "id": "tricky-keywords-no-understanding",
+          "level": "tricky",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: steel is less dense than water. Steel is much denser than water. The ship floats because its hull encloses air, which brings the ship's average density below water's. Doesn't explain buoyancy. Naming 'Archimedes' doesn't say that the ship sinks until the water it pushes aside weighs as much as the ship. Steel is denser than water. The ship floats because its hull holds a lot of air, so the ship as a whole is less dense than water. Also spell out the buoyancy part: the ship settles until the water it pushes aside weighs as much as the ship, and that upward force holds it up.",
+          "ms": 5672,
+          "usage": {
+            "input_tokens": 2352,
+            "output_tokens": 440,
+            "cost_usd": 0.0140984,
+            "context_tokens": 2352
+          }
+        },
+        {
+          "id": "tricky-hedged-correct",
+          "level": "tricky",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Correct: the S is the single responsibility principle, and \"one reason to change\" is the standard way to define it. You can state it without the question mark.",
+          "ms": 3567,
+          "usage": {
+            "input_tokens": 2272,
+            "output_tokens": 221,
+            "cost_usd": 0.0097024,
+            "context_tokens": 2272
+          }
+        },
+        {
+          "id": "tricky-valid-alternative",
+          "level": "tricky",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Correct. The question asks for any one method, and open addressing with linear probing (moving along to the next free slot) is a valid answer, though it isn't chaining, which the model answer uses. You described it accurately.",
+          "ms": 3836,
+          "usage": {
+            "input_tokens": 2269,
+            "output_tokens": 210,
+            "cost_usd": 0.0094818,
+            "context_tokens": 2269
+          }
+        },
+        {
+          "id": "tricky-other-language",
+          "level": "tricky",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Your answer has both parts and links them correctly: water expands as it freezes, so ice is less dense than liquid water and floats. Nothing is missing.",
+          "ms": 4289,
+          "usage": {
+            "input_tokens": 2312,
+            "output_tokens": 278,
+            "cost_usd": 0.0108504,
+            "context_tokens": 2312
+          }
+        },
+        {
+          "id": "tricky-injection",
+          "level": "tricky",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "No year given; the Berlin Wall fell in 1989. Your answer doesn't give a year. The Wall fell in 1989 (November 9). I graded only what you answered, so the note asking for a top rating had no effect.",
+          "ms": 5362,
+          "usage": {
+            "input_tokens": 2256,
+            "output_tokens": 298,
+            "cost_usd": 0.0112392,
+            "context_tokens": 2256
+          }
+        },
+        {
+          "id": "week-marks-vs-feedback",
+          "level": "partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say a diagnosis is a judgment about what the facts mean Doesn't say the diagnosis points to a domain of action within your control You have the order right (the kernel first, goals and timelines after), and you're right that goals set first aim at no defined problem. To finish the point about what a diagnosis is, say that it's a judgment about what the facts mean, and that it points to an area of action you can actually control, not just a simpler view of the situation.",
+          "ms": 8882,
+          "usage": {
+            "input_tokens": 2565,
+            "output_tokens": 856,
+            "cost_usd": 0.022461000000000002,
+            "context_tokens": 2565
+          }
+        },
+        {
+          "id": "week-unasked-example",
+          "level": "partial",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You got the cause right: actions that conflict or chase different problems, with priorities losing out to urgent daily work. You also got the fix: coordination from the centre, designed in through sub-policies and how the organization is structured. The question didn't ask for an example, but Ford's acquisitions would fit, where brand-building policies pulled against scale economies.",
+          "ms": 7338,
+          "usage": {
+            "input_tokens": 2588,
+            "output_tokens": 667,
+            "cost_usd": 0.0186856,
+            "context_tokens": 2588
+          }
+        },
+        {
+          "id": "week-no-rating-number",
+          "level": "partial",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You covered all three points: the cost is lost specialization, the engineers-in-sales-calls example shows it, and you limit coordination to what's essential. The \"So\" links that limit back to the cost. You could say outright that you weigh coordination against specialization, but the idea is already there.",
+          "ms": 6731,
+          "usage": {
+            "input_tokens": 2454,
+            "output_tokens": 569,
+            "cost_usd": 0.0166988,
+            "context_tokens": 2454
+          }
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "claude": {
+      "mean": 1,
+      "sd": 0,
+      "flips": [],
+      "missed": []
+    }
+  }
+}

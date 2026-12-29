@@ -50,14 +50,15 @@ journey("ambience radio: the mole's twin at the bottom left; its pads play a cha
   await until("5 plays Focus", async () => (await pop.getByRole("button", { name: "Focus", exact: true }).getAttribute("aria-pressed")) === "true");
   await page.keyboard.press("Escape");
   await pop.waitFor({ state: "detached" });
-  if (!(await orb.evaluate((el) => el === document.activeElement))) throw new Error("Esc did not give focus back to the radio");
+  // Radix hands focus back a tick after the panel goes (F2452).
+  await until("Esc gives focus back to the radio", () => orb.evaluate((el) => el === document.activeElement));
   await page.keyboard.press("Meta+Alt+KeyA");
   await pop.waitFor();
   // A channel whose file is not on this Mac stays off and says so.
   await page.route("**/sounds/lamp.mp3", (r) => r.fulfill({ status: 404, body: "" }));
   const lamp = pop.getByRole("button", { name: "Lamp", exact: true });
   await lamp.click();
-  await until("Lamp says it has no file", async () => (await lamp.getAttribute("class"))!.includes("missing") && (await pop.getByRole("img", { name: "Lamp has no sound file" }).count()) === 1);
+  await until("Lamp says it has no file", async () => (await lamp.getAttribute("class"))!.includes("missing") && (await pop.getByText("Lamp has no sound file").count()) === 1);
   if ((await lamp.getAttribute("aria-pressed")) !== "false") throw new Error("a channel with no file shows as playing");
   await page.unroute("**/sounds/lamp.mp3");
   await page.keyboard.press("Escape");
@@ -125,7 +126,7 @@ async function underTheCorners(page: Page): Promise<string[]> {
         for (let y = r.top + 4; y < r.bottom - 4; y += 6) {
           if (Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) > r.width / 2) continue;
           for (const el of document.elementsFromPoint(x, y)) {
-            if (el === document.documentElement || el === document.body || c.contains(el) || el.closest(".radio-tag")) continue;
+            if (el === document.documentElement || el === document.body || c.contains(el)) continue;
             const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
             const thing = own || el.matches("button, a, input, textarea, img, svg, [role=button], [role=checkbox]");
             if (!thing || getComputedStyle(el).visibility === "hidden") continue;
@@ -160,7 +161,7 @@ journey("the mole and the ambience radio never cover the last of a screen: every
   await page.locator(".row").first().waitFor();
   await check("All sources");
   await page.locator(".sidebar .side-item").filter({ hasText: "Learning" }).first().click();
-  await page.locator(".skill-col").first().waitFor();
+  await page.locator(".desk-strip").waitFor();
   await check("a skill page");
   await openSource(page, TESTING);
   await check("a source");

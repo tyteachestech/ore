@@ -36,20 +36,27 @@ const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*
 const unescape = (s: string) => s.replace(/&amp;/g, "&").replace(/&#38;/g, "&").replace(/&quot;/g, '"').replace(/&#x2F;/gi, "/");
 
 /** The page's own picture for links: og:image, then twitter:image, then image_src, then the
- *  apple-touch-icon (a sharp site logo). Favicons are too small to stand for a page. */
+ *  apple-touch-icon (a sharp site logo). Favicons are too small to stand for a page. A paper that names no picture has its
+ *  first figure's, or none: the logo of the archive that shows it (arXiv, PubMed Central) stood for every paper there. */
 export function pageImage(html: string, base: string): string | undefined {
   const body = html.search(/<body\b/i);
   const head = body > 0 ? html.slice(0, body) : html.slice(0, 200_000);
-  const metas = head.match(/<meta\b[^>]*>/gi) ?? [];
+  // PubMed Central's card is the library's own notice on every paper: no picture of this one.
+  const metas = (head.match(/<meta\b[^>]*>/gi) ?? []).filter((m) => !m.includes("/pmc-card-share."));
   const links = head.match(/<link\b[^>]*>/gi) ?? [];
   const meta = (key: string) => metas.find((m) => (attr(m, "property") ?? attr(m, "name"))?.toLowerCase() === key);
   const link = (rel: string) => links.find((l) => attr(l, "rel")?.toLowerCase().split(/\s+/).includes(rel));
+  const paper = /\bclass="ltx_document\b/.test(html) || meta("citation_title");
+  const figure = () => (html.match(/<figure\b[^]*?<\/figure>/gi)?.join("").match(/<img\b[^>]*>/gi) ?? []).map((i) => attr(i, "src")).find((src) => src && !/\.svg\b/i.test(src));
   const raw =
     attr(meta("og:image:secure_url") ?? meta("og:image") ?? meta("twitter:image") ?? meta("twitter:image:src") ?? "", "content") ??
-    attr(link("image_src") ?? link("apple-touch-icon") ?? "", "href");
+    attr(link("image_src") ?? "", "href") ??
+    (paper ? figure() : attr(link("apple-touch-icon") ?? "", "href"));
   if (!raw?.trim()) return undefined;
   try {
-    const url = new URL(unescape(raw.trim()), base);
+    // arXiv's figures lie beside the paper's page, whichever of its links he added.
+    const page = base.replace(/(\/\/arxiv\.org)\/(?:abs|pdf)\//, "$1/html/");
+    const url = new URL(unescape(raw.trim()), new URL(attr(html.match(/<base\b[^>]*>/i)?.[0] ?? "", "href") ?? "", page));
     return /^https?:$/.test(url.protocol) ? url.href : undefined;
   } catch {
     return undefined;

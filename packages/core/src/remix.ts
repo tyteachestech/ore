@@ -1,14 +1,17 @@
 import { visibleWords } from "./marks.ts";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod";
 import { findAnnotation } from "./annotations.ts";
-import { findCard, hasBlank, rubricProblem, type Card, type CardEdit } from "./cards.ts";
+import { findCard, hasBlank, listCards, rubricProblem, type Card, type CardEdit } from "./cards.ts";
 import { appendJsonl, latestRevs, readJsonl, sha256 } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
 import { AiStamp } from "./items.ts";
 import { paths, type Library } from "./library.ts";
-import { withLock } from "./lock.ts";
+import { Locked, withLock } from "./lock.ts";
 import { readReviews, type Review } from "./reviews.ts";
 import { loadSkills, reviewSettings } from "./skills.ts";
+import { passagesIn } from "./text-map.ts";
 import { runAgent } from "./ai/adapter.ts";
 
 // Card remixing (D66): once he knows a card, it comes back as a variant that asks him to use the
@@ -134,17 +137,27 @@ export function cardsToRemix(lib: Library, cards: Card[]): string[] {
 }
 
 const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
-const runs = (s: string, n: number) => {
-  const w = words(s);
-  return new Set(w.slice(0, Math.max(0, w.length - n + 1)).map((_, i) => w.slice(i, i + n).join(" ")));
-};
+/** "By Friday", "By March": a day, no one's name. */
+const DAY = "(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|January|February|March|April|May|June|July|August|September|October|November|December)";
+const NAME = `(?!${DAY}\\b)` + "\\p{Lu}[\\p{L}'’.-]*(?: (?:(?:for|of|and) )?\\p{Lu}[\\p{L}'’.-]*)*";
+/** A source's name, where the words beside it say it is one: "According to Daniel Kahneman", "Going by Deans for
+ *  Impact", "Jason Wei et al.", "Czyż and colleagues'". */
+const NAMED = new RegExp(`(?:[Aa]ccording to|[Gg]oing by|[Ff]ollowing|\\b[Bb]y) ${NAME}(?: et al\\.?| and colleagues['’]?)?|${NAME} (?:et al\\.?|and colleagues['’]?)`, "u");
+/** Where one sentence, or what leads up to a question ("…, what would you do?"), ends. */
+const STOP = /[.;:?!…—()]+(?=\s|$)|,(?= (?:what|how|why|which|who|when|where)\b)/iu;
+const runs = (s: string, n: number) => new Set(s.split(NAMED).flatMap((part) => part.split(STOP)).flatMap((clause) => {
+  const w = words(clause);
+  return w.slice(0, Math.max(0, w.length - n + 1)).map((_, i) => w.slice(i, i + n).join(" "));
+}));
 
-/** A run of 5 or more words the variant's question shares with the original question or answer,
- *  or null. Catches the commonest failure: the original sentence with a new first line. */
+/** A run of 5 or more words the variant's question shares with the original question or answer (or the whole of a
+ *  question in shorter pieces), or null. Catches the commonest failure: the original sentence with a new first line.
+ *  The source's name doesn't count, since the version keeps it. */
 export function sharedRun(question: string, original: { question: string; answer: string }, n = 5): string | null {
   const theirs = new Set([...runs(original.question, n), ...runs(original.answer, n)]);
   for (const r of runs(question, n)) if (theirs.has(r)) return r;
-  return null;
+  const all = words(question).join(" ");
+  return all === words(original.question).join(" ") ? all : null;
 }
 
 const WriterOutput = z.strictObject({
@@ -191,8 +204,8 @@ export async function remixCard(lib: Library, ref: string): Promise<{ card: stri
   let passage: { text: string; note?: string } | undefined;
   if (card.meta.annotation) {
     try {
-      const { annotation } = findAnnotation(lib, card.meta.annotation);
-      if (annotation.status !== "deleted") passage = { text: annotation.exact, note: visibleWords(annotation).trim() || undefined };
+      const { item, annotation } = findAnnotation(lib, card.meta.annotation);
+      if (annotation.status !== "deleted") passage = { text: passagesIn(item.body)(annotation.exact, annotation.start), note: visibleWords(annotation).trim() || undefined };
     } catch {
       // the highlight is gone; the card alone bounds the variant
     }
@@ -275,6 +288,35 @@ export async function remixCard(lib: Library, ref: string): Promise<{ card: stri
   return out;
 }
 
+/** Every version due now, by one run at a time for a library: null when another run is at it. A run starts with each
+ *  session and with an exercise he has just learned, and nine of them once waited on a slow AI, five asking for the
+ *  same version (book M57). The one at work looks again before it ends, so what came due meanwhile is written too.
+ *  `only`: a rating's run leaves the older backlog to the session's, since an exercise whose versions keep being
+ *  refused stays due, and every rating would ask for it again. What it asks for is written down first, so the run
+ *  already at work writes it too. */
+export async function remixPending(lib: Library, only?: string[]): Promise<Awaited<ReturnType<typeof remixCard>>[] | null> {
+  const path = join(lib.root, ".ore", "remix.lock");
+  const due = () => cardsToRemix(lib, listCards(lib));
+  const asked = join(lib.root, ".ore", "remix-asked");
+  for (const ref of only ?? []) appendJsonl(asked, { card: findCard(lib, ref).meta.id });
+  try {
+    return await withLock(path, async () => {
+      const done = new Set(only && due());
+      const next = () => {
+        for (const { card } of readJsonl<{ card: string }>(asked)) done.delete(card);
+        rmSync(asked, { force: true });
+        return due().find((x) => !done.has(x));
+      };
+      const out: Awaited<ReturnType<typeof remixCard>>[] = [];
+      for (let id: string | undefined; (id = next()); done.add(id)) out.push(await remixCard(lib, id));
+      return out;
+    }, 0);
+  } catch (e) {
+    if (e instanceof Locked && e.path === path) return null;
+    throw e;
+  }
+}
+
 export function findVariant(lib: Library, cardRef: string, variantRef: string): Variant {
   const id = findCard(lib, cardRef).meta.id;
   const key = variantRef.toUpperCase();
@@ -305,11 +347,6 @@ export async function restoreVariant(lib: Library, cardRef: string, variantRef: 
     appendJsonl(paths.variants(lib, v.card), VariantSchema.parse(next));
     return next;
   });
-}
-
-/** E in review on a variant edits the variant, not the original (D66). */
-export async function setVariant(lib: Library, cardRef: string, variantRef: string, edit: CardEdit): Promise<Variant> {
-  return withLock(paths.lock(lib), () => writeVariantContent(lib, cardRef, variantRef, edit));
 }
 
 /** Like writeCardContent, the caller holds the lock through the read and the write. */

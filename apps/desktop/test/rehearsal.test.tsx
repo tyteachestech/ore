@@ -57,7 +57,8 @@ test("rehearsing a try is closed book first, survives leaving, and never counts 
     await show();
     expect(field().value).toBe("Price pressure goes down");
     await click("Next");
-    expect(host.textContent).toContain("Protect our margin");
+    // The first move is this try's, at its own moment, not the whole skill's goal (month rehearsal, mind M14).
+    expect(host.querySelector(".rehearsal-cue")?.textContent).toBe(t.when);
     await type("Offer basic or full support");
     await click("Next");
     expect(host.textContent).toContain(t.obstacle);
@@ -83,6 +84,58 @@ test("rehearsing a try is closed book first, survives leaving, and never counts 
     await show("other");
     await show();
     expect(field().value).toBe("");
+    // With no When, recall starts from what the skill is for: its name alone says nothing (month 5, astronomer M15).
+    await show("no-when", "");
+    expect(host.querySelector(".rehearsal-cue")?.textContent).toBe("Protect our margin");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+test("a line saved while he rehearses is the plan, not a change made elsewhere; only a line he typed in both places is (month rehearsal)", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const saves: unknown[] = [];
+  // He pressed Rehearse straight from the If line: its save lands after the rehearsal opened.
+  const show = (over = {}) => act(async () => root.render(
+    <TooltipProvider><Rehearsal skill={{ name: "Explaining" } as never} t={{ id: "late-if", exact: "One ask", when: "Tuesday", note: "End with one ask", ...over } as never}
+      onPlan={async (p) => { saves.push(p); return true; }} onClose={() => {}} /></TooltipProvider>
+  ));
+  const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === text)!;
+  const boxes = () => [...host.querySelectorAll("textarea")];
+  const type = async (text: string, nth = 0) => act(async () => {
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(boxes()[nth], text);
+    boxes()[nth]!.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  try {
+    await show();
+    for (const answer of ["The three parts", "It fits", "The number first", "Only the ask"]) {
+      await type(answer);
+      await act(async () => button("Next").click());
+    }
+    await show({ obstacle: "They run late" });
+    expect(boxes().map((b) => b.value)).toEqual(["Tuesday", "End with one ask", "They run late"]);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(button("Keep plan").disabled).toBe(false);
+    // A line changed on the iPhone comes in beside the one he is typing here; the same line in both is asked about.
+    await type("Tuesday at ten");
+    await show({ obstacle: "No slides" });
+    expect(boxes()[2]!.value).toBe("No slides");
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    await show({ obstacle: "No slides", when: "Thursday" });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Thursday");
+    await act(async () => button("Keep my edits").click());
+    // A line typed back to what it was is not his edit: keeping his When leaves the I'll written elsewhere alone.
+    await type("End with one ask, please", 1);
+    await type("End with one ask ", 1);
+    expect(boxes()[1]!.value).toBe("End with one ask ");
+    await show({ obstacle: "No slides", when: "Friday", note: "End with the number" });
+    expect(boxes()[1]!.value).toBe("End with the number");
+    await act(async () => button("Keep my edits").click());
+    await act(async () => button("Save plan").click());
+    expect(saves).toEqual([{ when: "Tuesday at ten" }]);
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -90,14 +143,14 @@ test("rehearsing a try is closed book first, survives leaving, and never counts 
 });
 
 test("the try page hides the passage during rehearsal and a paused attempt offers Resume", async () => {
-  const { TryPage } = await import("../src/Forge");
+  const { TriesView } = await import("../src/skill/TriesView");
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   const render = () => act(async () => root.render(<TooltipProvider>
-    <TryPage skill={{ name: "Speaking" } as never}
-      t={{ id: "real", status: "open", note: "Use a pause", exact: "Pause before answering", active: true } as never}
-      tries={{} as never} onSub={() => {}} onReview={() => {}} onPassage={() => {}} />
+    <TriesView one skill={{ name: "Speaking" } as never}
+      tries={{ ts: [{ id: "real", status: "open", note: "Use a pause", exact: "Pause before answering" }] } as never}
+      sub="try:real" onSub={() => {}} onNotYet={() => {}} onReview={() => {}} onPassage={() => {}} />
   </TooltipProvider>));
   const button = (s: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === s);
   try {

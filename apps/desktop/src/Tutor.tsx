@@ -1,12 +1,14 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
+import { morph } from "./morph";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { ArrowClockwise, CaretLeft, CaretRight, ArrowDown, ArrowUp, BookOpen, CaretDown, Check, Circle, Copy, FilePdf, FileText, Image, Paperclip, PencilSimple, Plus, Quotes, SidebarRight, Square, Stack, Stop, TextAlignLeft, Trash, X, type Icon } from "./icons";
 import { chatGroups } from "./chat-groups";
 import { askAgain, flip, versionCount, versionShown, type Version } from "./chat-versions";
 import { WithMenu } from "./Menu";
+import { more } from "./more";
 import { citeJump, citeRuns, siteName } from "./cite-pills";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -16,27 +18,27 @@ import ReactMarkdown from "react-markdown";
 import { mend } from "./mend";
 import { useSteady } from "./steady";
 import { CodeBlock } from "./Code";
-import { aiMath, reply as math, wholeFormulas } from "./math-md";
+import { aiMath, reply as math, spoken, wholeFormulas } from "./math-md";
+import { ExerciseText } from "./ExerciseText";
 import { Evidence } from "./Evidence";
 import { SkillIcon } from "./IconPicker";
 import { Grow } from "./Grow";
-import { escTaken, Hint, onlyTabbed } from "./Hint";
+import { escTaken, Hint, onlyMoved, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
 import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type SkillColor } from "./ore";
 import { is, type KeyId } from "./keys";
-import { errorText, kept, load, type Notify } from "./util";
+import { errorText, focusQuietly, kept, load, type Notify } from "./util";
 import { readingAt, readingNear } from "./Outline";
 import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
 import { glow, pulse } from "./Lamp";
-import { HOVER, MOVES, Mole, hoverMove, type Mood } from "./Mole";
-import { still } from "./SideCursor";
+import { Mole, type Mood } from "./Mole";
 
 /** How lately the reply being written gained words: the mole's lamp follows it (the lamp, D263). */
 const writing = () => glow("tutor", 900);
 import { firstWords, landedClosed } from "./mole-says";
 
-export type Citation = { n: number; item: string; title: string; heading: string; quote: string; text: string; start: number; end: number };
+export type Citation = { n: number; item: string; title: string; heading: string; quote: string; text: string; start: number; end: number; from?: "note" | "highlight" | "skill" };
 /** A web page the tutor's search found (D128, Tyler 2026-11-08): cited like a passage, opened in the browser. */
 type WebCitation = { n: number; url: string; title: string; site: string; quote: string; text: string };
 type AnyCitation = Citation | WebCitation;
@@ -91,7 +93,7 @@ type Reply = { reply: string; citations: AnyCitation[]; general: boolean; hint: 
 /** What he has typed and not sent yet, with the @-mentions in it. */
 /** `cases`: what he has written under a tell-apart exercise's two cases, not yet sent, and the turn that asked. */
 /** `files`: what he has attached to the message he is writing (D189). */
-export type TutorDraft = { input: string; mentions: Mention[]; files?: ChatFile[]; cases?: { turn: TutorTurn["id"]; said: string[] }; /** The message he sent while a reply was still being written (D301): it goes when that reply lands. */ queued?: { turn: Omit<TutorTurn, "id" | "pointed">; page: Mention[] } };
+export type TutorDraft = { input: string; mentions: Mention[]; files?: ChatFile[]; cases?: { turn: TutorTurn["id"]; said: string[] }; /** The message he sent while a reply was still being written (D301): it goes when that reply lands. */ queued?: { /** Its turn's id once sent or saved. */ id: string; turn: Omit<TutorTurn, "id" | "pointed">; page: Mention[] } };
 export type TutorChat = ReturnType<typeof useTutorChat>;
 
 /** A file attached to a message (D189): its name, its path from the library's root, and what it is. */
@@ -106,10 +108,13 @@ let turnSeq = 0;
 const turnId = () => `${Date.now().toString(36)}-${++turnSeq}`;
 
 type Queued = NonNullable<TutorDraft["queued"]>;
+/** A waiting message's words, with the ones it was asked about as a quote: for where they can't ride along as its
+ *  own (joined to another message, or back in the field), so "this" in it still points at them. */
+const quoted = (t: Queued["turn"]) => (t.selected ? `“${t.selected}”\n${t.message}` : t.message);
 /** Two waiting messages as one: one message waits, never a stack. */
-const joined = (a: Queued, b: Queued): Queued => ({ ...a, turn: { ...a.turn, message: `${a.turn.message}\n\n${b.turn.message}`, mentions: [...(a.turn.mentions ?? []), ...(b.turn.mentions ?? [])], files: [...(a.turn.files ?? []), ...(b.turn.files ?? [])] } });
+const joined = (a: Queued, b: Queued): Queued => ({ ...a, turn: { ...a.turn, message: `${a.turn.message}\n\n${b.turn.selected === a.turn.selected ? b.turn.message : quoted(b.turn)}`, mentions: [...(a.turn.mentions ?? []), ...(b.turn.mentions ?? [])], files: [...(a.turn.files ?? []), ...(b.turn.files ?? [])] } });
 /** A waiting message put back in the field, ahead of anything typed since. */
-const inField = (d: TutorDraft, q: Queued): TutorDraft => ({ ...d, input: d.input.trim() ? `${q.turn.message}\n${d.input}` : q.turn.message, mentions: [...(q.turn.mentions ?? []), ...d.mentions], ...(q.turn.files?.length || d.files?.length ? { files: [...(q.turn.files ?? []), ...(d.files ?? [])] } : {}) });
+const inField = (d: TutorDraft, q: Queued): TutorDraft => ({ ...d, input: d.input.trim() ? `${quoted(q.turn)}\n${d.input}` : quoted(q.turn), mentions: [...(q.turn.mentions ?? []), ...d.mentions], ...(q.turn.files?.length || d.files?.length ? { files: [...(q.turn.files ?? []), ...(d.files ?? [])] } : {}) });
 
 /** A saved chat as `ore chat` lists it (D172). */
 type ChatRow = { id: string; title: string; updated: string };
@@ -122,6 +127,8 @@ const settled = ({ partial: _p, searching: _s, looking: _l, kept, ...t }: TutorT
 /** The question he was typing, and a chat whose save failed, kept on this device: both were only on screen, so a
  *  relaunch lost the question and the whole chat with its reply (real-use round 14). */
 const typed = kept<Pick<TutorDraft, "input" | "mentions">>("ore.tutor-draft", 30 * 24 * 3600_000);
+/** Every message waiting on a reply, by its chat, kept on this device: a quit ends the reply it waits for (`parked`). */
+const waiting = kept<Record<string, Queued>>("ore.tutor-waiting", 30 * 24 * 3600_000);
 const unsavedChats = kept<Record<string, SavedChat>>("ore.tutor-unsaved", 30 * 24 * 3600_000);
 /** By chat, so one still waiting from an earlier launch is not written over by the next one that fails. */
 const unsavedChat = {
@@ -145,27 +152,42 @@ export function useTutorChat(notify: Notify) {
     const d = (draftNow.current = f(draftNow.current));
     if (d.input.trim()) typed.set("draft", { input: d.input, mentions: d.mentions });
     else typed.delete("draft");
+    keepWaiting();
     setDraftState(d);
   };
   /** Holds a message typed while a reply is being written, to send when it lands (Claude's and ChatGPT's
    *  queued message). A second one joins the first: one message waits, never a stack. */
   const hold = (turn: Omit<TutorTurn, "id" | "pointed">, page: Mention[]) =>
-    setDraft((d) => ({ ...d, queued: d.queued ? joined(d.queued, { turn, page }) : { turn, page } }));
-  /** Puts the waiting message back in the field, ahead of anything typed since: he edits it, or the reply
-   *  it waited for failed or was stopped, or he left for another chat. Nothing is sent that he did not see go. */
+    setDraft((d) => {
+      const q = { id: turnId(), turn, page };
+      return { ...d, queued: d.queued ? joined(d.queued, q) : q };
+    });
   /** Messages waiting on a reply in a chat he has left, by chat (F1208): each stays with its own chat, shows
-   *  there again when he comes back, and goes there when its reply lands, never into the chat he moved to. */
-  const parked = useRef(new Map<string, Queued>());
+   *  there again when he comes back, and goes there when its reply lands, never into the chat he moved to. At
+   *  launch, the ones the last quit left waiting. */
+  const [parked] = useState(() => new Map(Object.entries(waiting.get("chats") ?? {})));
+  /** Keeps `parked` and the message waiting on screen, which belongs to the chat there or the one being opened. */
+  const keepWaiting = () => {
+    const all = new Map(parked);
+    const q = draftNow.current.queued;
+    const id = opening.current ? wanted.current : metaNow.current?.id;
+    const p = id && all.get(id);
+    if (q && id) all.set(id, p ? joined(p, q) : q);
+    if (all.size) waiting.set("chats", Object.fromEntries(all));
+    else waiting.delete("chats");
+  };
   /** He leaves the chat on screen: a message waiting on its reply stays with it; one with nothing to wait for
    *  (the chat is still opening) is put back in the field. */
   const leave = () => {
     const q = draftNow.current.queued;
     const id = metaNow.current?.id;
     if (!q || !id || !now.current.some((t) => t.reply === undefined && !t.error)) return unqueue();
-    const p = parked.current.get(id);
-    parked.current.set(id, p ? joined(p, q) : q);
+    const p = parked.get(id);
+    parked.set(id, p ? joined(p, q) : q);
     setDraft(({ queued: _q, ...d }) => d);
   };
+  /** Puts the waiting message back in the field, ahead of anything typed since: he edits it, or the reply
+   *  it waited for failed or was stopped, or he left for another chat. Nothing is sent that he did not see go. */
   const unqueue = () =>
     setDraft(({ queued: q, ...d }) => (q ? inField(d, q) : d));
   const now = useRef(turns);
@@ -178,6 +200,8 @@ export function useTutorChat(notify: Notify) {
   const flying = useRef(new Set<string>());
   // The saved chat being opened, by its turn of asking (the last one asked wins): what is sent meanwhile waits for it.
   const opening = useRef(0);
+  /** Which chat that is. */
+  const wanted = useRef("");
   // One write at a time, in order, so a reply never lands under an older copy of its chat.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Reads of a saved chat wait their turn too, so none reads a copy older than a write already asked for.
@@ -215,6 +239,19 @@ export function useTutorChat(notify: Notify) {
   useEffect(() => {
     for (const c of unsavedChat.all()) void serial(() => oreWith(JSON.stringify(c), "chat", "--set", "--merge")).then(() => unsavedChat.delete(c.id), () => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A message the last quit left waiting goes into its own chat now, not sent: as any the quit cut off, it stands
+  // there with what it was asked about and Try again. If that chat is gone, it starts one of its own; if the library
+  // can't be read or written, it stays kept for the next time.
+  useEffect(() => {
+    for (const id of [...parked.keys()])
+      void serial(async () => {
+        const q = parked.get(id);
+        if (!q) return;
+        await addAway(id, q, { id, title: firstLine(q.turn.message), carry: [], turns: [] });
+        parked.delete(id);
+        keepWaiting();
+      }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /** Before the chat on screen gives way to another: one whose save failed is saved again first, and stays on
    *  screen (with the error) if that fails too, so leaving it never loses it (Codex UX sweep 2). */
   const savedFirst = async () => {
@@ -230,6 +267,7 @@ export function useTutorChat(notify: Notify) {
   /** A turn's change, in the chat on screen or, once he has moved on, in its own saved chat. */
   const patch = (chat: string, id: string, p: Partial<TutorTurn>, title?: string) => {
     if (metaNow.current?.id === chat) {
+      if (p.partial !== undefined) pulse("tutor"); // Only words in this chat wake its lamp (D263).
       update((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t)));
       if (title) setMeta({ id: chat, title });
       if (!("partial" in p && p.partial !== undefined) && !p.searching && !p.searched && !p.looking) save();
@@ -271,7 +309,6 @@ export function useTutorChat(notify: Notify) {
     const stop = await listen<{ stream?: string; reply?: string; searching?: boolean; looking?: { sections: string[]; library: boolean }; ai?: TutorTurn["ai"] }>("ore-progress", ({ payload: p }) => {
       // Who is answering, said first: a reply stopped part way is saved with it (F186).
       if (p.stream === t.id && mine() && p.ai) return void answering.current.set(t.id, p.ai);
-      if (p.stream === t.id && mine() && p.reply !== undefined) pulse("tutor"); // words arriving: the mole's lamp follows them (D263)
       // It stopped to open a section or search his library first: the wait names it.
       if (p.stream === t.id && mine() && p.looking) return patch(chat, t.id, { looking: p.looking.sections.length ? `Reading ${p.looking.sections[0]}${p.looking.sections.length > 1 ? ` and ${p.looking.sections.length - 1} more` : ""}…` : "Searching your library…" });
       if (p.stream === t.id && mine()) patch(chat, t.id, p.reply !== undefined ? { partial: p.reply } : p.searching ? { searching: true } : { searching: false, searched: true, looking: undefined });
@@ -289,12 +326,11 @@ export function useTutorChat(notify: Notify) {
       patch(chat, t.id, { reply: r.reply, citations: r.citations, general: r.general, hint: r.hint, exercise: r.exercise, card: r.card, steps: r.steps ?? [], marks: r.marks ?? [], ai: r.ai, error: undefined, partial: undefined, searching: undefined, looking: undefined }, first ? r.title?.trim() || undefined : undefined);
       // The message that waited for this reply goes now: on screen if he is still in this chat, else into its own chat.
       const q = draftNow.current.queued;
-      const away = parked.current.get(chat);
+      const away = parked.get(chat);
       if (q && metaNow.current?.id === chat && !opening.current) {
         setDraft(({ queued: _q, ...d }) => d);
-        ask(q.turn, q.page);
+        ask(q.turn, q.page, q.id);
       } else if (away && metaNow.current?.id !== chat) {
-        parked.current.delete(chat);
         sendAway(chat, away);
       }
     } catch (e) {
@@ -302,31 +338,46 @@ export function useTutorChat(notify: Notify) {
       jobs.current.delete(t.id);
       flying.current.delete(t.id);
       patch(chat, t.id, { error: errorText(e, "answer that"), partial: undefined, searching: undefined, looking: undefined });
-      unqueue();
+      // The message waiting on this reply is back in the field; one waiting in another chat stays there.
+      if (metaNow.current?.id === chat && !opening.current) unqueue();
     } finally {
       stop();
     }
   };
-  /** Sends a message that waited in a chat he has left into that chat's saved file, and asks there. */
+  /** Adds a message that waited in a chat he has left to that chat's saved file. `gone`: what stands in for a chat
+   *  that was deleted; without it, the message goes with its chat. */
+  const addAway = async (chat: string, q: Queued, gone?: SavedChat) => {
+    const read = await ore<SavedChat & { root?: string }>("chat", chat).catch((e) => {
+      if (/^no chat/.test(errorText(e))) return gone;
+      throw e;
+    });
+    if (!read) return null;
+    const { root: _root, ...c } = read as SavedChat & { root?: string };
+    if (c.turns.some((x) => x.id === q.id)) return { t: { ...q.turn, id: q.id }, before: c.turns }; // written just before a crash
+    const carry = q.turn.mentions?.length ? q.turn.mentions : (c.carry ?? []);
+    const pointed = pointedAt(carry, q.page);
+    const t: TutorTurn = { ...q.turn, ...(pointed.length ? { pointed } : {}), id: q.id };
+    await oreWith(JSON.stringify({ ...c, carry, turns: [...c.turns, t] }), "chat", "--set", "--merge");
+    return { t, before: c.turns };
+  };
+  /** Sends it there: its reply lands in the file too. It stays kept until it is in that file, and goes back with him
+   *  if he opens the chat first. */
   const sendAway = (chat: string, q: Queued) =>
     void write(async () => {
-      const read = await ore<SavedChat & { root?: string }>("chat", chat).catch(() => null);
-      if (!read) return; // deleted meanwhile
-      const { root: _root, ...c } = read;
-      const carry = q.turn.mentions?.length ? q.turn.mentions : (c.carry ?? []);
-      const pointed = pointedAt(carry, q.page);
-      const t: TutorTurn = { ...q.turn, ...(pointed.length ? { pointed } : {}), id: turnId() };
-      await oreWith(JSON.stringify({ ...c, carry, turns: [...c.turns, t] }), "chat", "--set", "--merge");
-      void run(t, c.turns, chat);
+      if (parked.get(chat) !== q) return;
+      const added = await addAway(chat, q);
+      parked.delete(chat);
+      keepWaiting();
+      if (added) void run(added.t, added.before, chat);
     });
   /** Adds his message to the thread and asks. `page` is the page's own context beyond the @s (the skill page
    *  he is on, D191): it goes with this message only, never carried, and once even if he @s it too. */
-  const ask = (turn: Omit<TutorTurn, "id" | "pointed">, page: Mention[] = []) => {
+  const ask = (turn: Omit<TutorTurn, "id" | "pointed">, page: Mention[] = [], id = turnId()) => {
     // A chat still opening: the message waits on screen, as one sent mid-reply does, and goes once it is open.
     if (opening.current) return hold(turn, page);
     if (turn.mentions?.length) setCarry(turn.mentions);
     const pointed = pointedAt(carryNow.current, page);
-    const t: TutorTurn = { ...turn, ...(pointed.length ? { pointed } : {}), id: turnId() };
+    const t: TutorTurn = { ...turn, ...(pointed.length ? { pointed } : {}), id };
     const before = now.current;
     if (!metaNow.current) setMeta({ id: t.id, title: firstLine(t.message) });
     update((ts) => [...ts, t]);
@@ -443,6 +494,7 @@ export function useTutorChat(notify: Notify) {
     // into the opened chat after its turns, never into a chat of its own that the opened one then covers; if the
     // chat can't be opened it goes back in the field (F984).
     const wait = (opening.current = ++turnSeq);
+    wanted.current = id;
     let ok = false;
     try {
       if (!(await savedFirst())) return void (ok = true);
@@ -465,9 +517,9 @@ export function useTutorChat(notify: Notify) {
    *  in the field, as a stopped reply's is. */
   const comeBack = () => {
     const id = metaNow.current?.id;
-    const p = id && parked.current.get(id);
+    const p = id && parked.get(id);
     if (!p) return;
-    parked.current.delete(id);
+    parked.delete(id);
     const waits = now.current.some((t) => t.reply === undefined && !t.error);
     setDraft((d) => (waits ? { ...d, queued: d.queued ? joined(p, d.queued) : p } : inField(d, p)));
   };
@@ -475,18 +527,20 @@ export function useTutorChat(notify: Notify) {
    *  it lands (as any queued message); a chat that didn't open puts it back in the field. */
   const settle = (ok: boolean) => {
     opening.current = 0;
+    keepWaiting(); // under the chat on screen, if leaving it failed
     const q = draftNow.current.queued;
     if (q && !ok) unqueue();
     else if (q && !now.current.some((t) => t.reply === undefined && !t.error)) {
       setDraft(({ queued: _q, ...d }) => d);
-      ask(q.turn, q.page);
+      ask(q.turn, q.page, q.id);
     }
   };
   /** Deletes a saved chat; Undo puts it back where it was in the list (and on screen, if it was open). */
   const remove = async (id: string) => {
     // Off the screen first, so a reply landing meanwhile can't save it back.
     const wasOpen = metaNow.current?.id === id;
-    parked.current.delete(id);
+    parked.delete(id);
+    keepWaiting();
     if (wasOpen) unqueue(), clear();
     try {
       // Out until it lands: its Undo step exists only then, and ⌘Z pressed meanwhile waits for it, where it was
@@ -507,20 +561,19 @@ export function useTutorChat(notify: Notify) {
   const [attaching, setAttaching] = useState(0);
   const attach = async (from: (string | { name: string; data: string })[]) => {
     setAttaching((n) => n + 1);
-    try { await attachEach(from); } finally { setAttaching((n) => n - 1); }
-  };
-  const attachEach = async (from: (string | { name: string; data: string })[]) => {
-    for (const f of from) {
-      if ((draftNow.current.files?.length ?? 0) >= MAX_FILES) return notify(`A message takes up to ${MAX_FILES} files`, "info");
-      try {
-        const r = typeof f === "string" ? await ore<ChatFile & { root: string }>("chat", opt("attach", f)) : await oreWith<ChatFile & { root: string }>(f.data, "chat", "--attach", "-", opt("name", f.name));
-        libraryRoot = r.root;
-        const file = { name: r.name, path: r.path, kind: r.kind };
-        setDraft((d) => (d.files?.some((x) => x.path === file.path) ? d : { ...d, files: [...(d.files ?? []), file] }));
-      } catch (e) {
-        notify(errorText(e, "attach that"), "error");
+    try {
+      for (const f of from) {
+        if ((draftNow.current.files?.length ?? 0) >= MAX_FILES) return notify(`A message takes up to ${MAX_FILES} files`, "info");
+        try {
+          const r = typeof f === "string" ? await ore<ChatFile & { root: string }>("chat", opt("attach", f)) : await oreWith<ChatFile & { root: string }>(f.data, "chat", "--attach", "-", opt("name", f.name));
+          libraryRoot = r.root;
+          const file = { name: r.name, path: r.path, kind: r.kind };
+          setDraft((d) => (d.files?.some((x) => x.path === file.path) ? d : { ...d, files: [...(d.files ?? []), file] }));
+        } catch (e) {
+          notify(errorText(e, "attach that"), "error");
+        }
       }
-    }
+    } finally { setAttaching((n) => n - 1); }
   };
   /** A web page a reply cites, in his browser. */
   const openLink = (url: string) => void openUrl(url).catch((e) => notify(`Couldn’t open the link: ${errorText(e)}`, "error"));
@@ -578,6 +631,10 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
   useEffect(() => { if (selection) setHeld(null), setLeft(null); }, [selection]);
   useEffect(() => { setHeld(null); setLeft(null); }, [reading?.id]);
   const hold = () => { const words = selection ?? lastSelection(); if (words && words !== left) setHeld(words); };
+  // Opened by its button with a passage's popup open: the click shut the popup first, so the passage is the one it just
+  // let go, as when he clicks into the field (F2298; ⌘J opens it with the popup still up).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!selection) hold(); }, []);
   const selected = context && (selection ?? held) !== left ? selection ?? held : null;
   const pageSkill = !reading && skillPage && kept ? skills.find((k) => k.id === skillPage) : undefined;
   const scope: Mention | null = pageSkill ? { kind: "skill", id: pageSkill.id, name: pageSkill.name } : null;
@@ -612,7 +669,8 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
     if (el) end.current = el.scrollTop = el.scrollHeight;
     setBelow(false);
   };
-  const busy = turns.some((t) => t.reply === undefined && !t.error);
+  const pending = turns.find((t) => t.reply === undefined && !t.error);
+  const busy = pending !== undefined;
   /** His last message while he edits it (D201): the text in its field. */
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const lastTurn = turns[turns.length - 1];
@@ -720,17 +778,12 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
     else if (el.scrollHeight > end.current + 1) setBelow(true); // grew below him, not a change higher up (+ Card)
   }, [turns, steady.shown]);
 
-  // The reply he was waiting for lands in the chat he is looking at: the mole hops for it (a jolt for an error).
-  // Followed by its turn, so opening another chat mid-reply, or a turn that is taken away, is not a landing.
-  const [landed, setLanded] = useState<{ id: string; failed: boolean } | null>(null);
-  const pending = turns.find((t) => t.reply === undefined && !t.error)?.id;
-  const waited = useRef(pending);
-  useEffect(() => {
-    const t = turns.find((x) => x.id === waited.current);
-    if (t && t.id !== pending && !t.stopped) setLanded({ id: t.id, failed: !!t.error });
-    waited.current = pending;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending]);
+  // React only to the version he watched finish here. Stop and changing chats end the wait.
+  const [waited, setWaited] = useState<{ id: string; version: number }>();
+  const landed = !busy && waited ? turns.find((t) => t.id === waited.id && versionShown(t) === waited.version && !t.stopped) : undefined;
+  const watched = pending ?? landed;
+  const turnId = watched?.id, version = watched ? versionShown(watched) : 0;
+  useEffect(() => setWaited(turnId ? { id: turnId, version } : undefined), [turnId, version]);
   // ⌘. stops the reply, from anywhere in the app while the chat is open (the Mac's own cancel key).
   useEffect(() => {
     if (!busy) return;
@@ -865,12 +918,12 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
           </button>
         </Hint>
         <Hint text={docked ? "Float over the page" : "Dock to the side"}>
-          <button className="icon-btn" aria-label={docked ? "Float over the page" : "Dock to the side"} onClick={() => { onFit(); field.current?.focus(); }}>
+          <button className="icon-btn" aria-label={docked ? "Float over the page" : "Dock to the side"} onClick={() => { morph(onFit); field.current?.focus(); }}>
             {docked ? <Square size={14} aria-hidden="true" /> : <SidebarRight size={14} aria-hidden="true" />}
           </button>
         </Hint>
         <Hint text="Close" keys="tutor">
-          <button className="icon-btn" aria-label="Close the tutor" onClick={onClose}>
+          <button className="icon-btn" aria-label="Close the tutor" onClick={() => morph(onClose)}>
             <X size={14} aria-hidden="true" />
           </button>
         </Hint>
@@ -946,7 +999,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 ) : t.reply === undefined || typing(t) ? (
                   // What it is doing, as far as the stream says (D146): his sources come first (D137), a web search
                   // is reported as it starts and ends, and after one the reply is written from what it found.
-                  <Working stage={t.searching ? "search" : t.searched ? "write" : "read"} label={t.searching ? "Searching the web…" : t.looking ?? (t.searched ? "Writing…" : "Reading your sources…")} slow={t.searching ? "A search takes about 10 seconds." : "A reply takes about 10 seconds."} long="You can keep reading, or stop it and ask again." />
+                  <Working label={t.searching ? "Searching the web…" : t.looking ?? (t.searched ? "Writing…" : "Reading your sources…")} slow={t.searching ? "A search takes about 10 seconds." : "A reply takes about 10 seconds."} long="You can keep reading, or stop it and ask again." />
                 ) : (
                   <>
                     {/* Copy (ChatGPT, Claude, Notion AI): beside the bubble, shown for the newest reply and on hover. */}
@@ -1008,8 +1061,8 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                           </Hint>
                         )}
                         {t.card && (firstSource(t.citations) ?? t.item) && (
-                          <Hint text={t.kept && t.kept !== "adding" ? "In review from tomorrow" : t.card.question}>
-                            <button className={t.kept ? "done" : undefined} aria-label={t.kept ? "Exercise added" : `Add exercise: ${t.card.question}`} disabled={!!t.kept} onClick={(e) => {
+                          <Hint text={t.kept && t.kept !== "adding" ? "In review from tomorrow" : <ExerciseText text={t.card.question} inline />}>
+                            <button className={t.kept ? "done" : undefined} aria-label={t.kept ? "Exercise added" : `Add exercise: ${spoken(t.card.question)}`} disabled={!!t.kept} onClick={(e) => {
                               if (e.currentTarget === document.activeElement) field.current?.focus({ preventScroll: true });
                               void chat.keep(t.id);
                             }}>
@@ -1019,6 +1072,8 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                         )}
                       </div>
                     )}
+                    {/* Which question will come back: until it is added, the button's hint says it. */}
+                    {t.card && t.kept && <p className="tutor-added"><ExerciseText text={t.card.question} inline /></p>}
                   </>
                 )}
               </div>
@@ -1079,7 +1134,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       </div>
       <div className="tutor-foot">
         {at && (
-          <div className="tutor-mention" role="listbox" aria-label="Point the tutor at">
+          <div ref={more} className="tutor-mention" role="listbox" aria-label="Point the tutor at">
             {matches.length ? (
               matches.map((m, i) => (
                 <button
@@ -1105,7 +1160,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
         {/* The one mole (D186): it peeks over the field's edge, wonders while a reply is written and hops when one lands;
             the newest bubble's tail points down at it. */}
         <div className="tutor-perch">
-          <span className="tutor-mole"><Mole bare size={36} mood={busy ? "thinking" : landed ? (landed.failed ? "surprised" : "happy") : "idle"} cue={landed?.id} signal={writing} /></span>
+          <span className="tutor-mole"><Mole bare playful size={36} mood={busy ? "thinking" : landed ? (landed.error ? "surprised" : "happy") : "idle"} cue={turnId} signal={writing} /></span>
         </div>
         {/* What he pointed the chat at is a row of chips inside the field, over his words (Notion, Fabric; D328).
             A press on the row's bare edge goes to the words, as a field's padding does. */}
@@ -1131,7 +1186,12 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 setInput(e.target.value);
                 track(e.target.value, e.target.selectionStart);
               }}
-              onSelect={(e) => at && track(e.currentTarget.value, e.currentTarget.selectionStart)}
+              onSelect={(e) => {
+                // After docking refocuses the field, the next key reports the old caret again.
+                // Only a move should retrace the @word, or Esc reopens the list it just closed.
+                const { value, selectionStart } = e.currentTarget;
+                if (at && selectionStart !== at.start + 1 + at.query.length) track(value, selectionStart);
+              }}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
                 if (at) {
@@ -1142,7 +1202,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                   }
                   if ((e.key === "Enter" || e.key === "Tab") && matches[pick]) {
                     e.preventDefault();
-                    choose(matches[pick]!);
+                    choose(matches[pick]);
                     return;
                   }
                   if (e.key === "Escape") {
@@ -1197,7 +1257,8 @@ function marked(text: string, mentions: Mention[]) {
   return text.split(re).map((part, i) => (names.includes(part) ? <span key={i} className="tutor-at">{part}</span> : part));
 }
 
-const citeName = (c: AnyCitation) => ("url" in c ? siteName(c.site) : c.title);
+/** One of his own notes is named as his, never as its source: these are not the author's words. */
+const citeName = (c: AnyCitation) => ("url" in c ? siteName(c.site) : c.from ? c.heading : c.title);
 
 // Focus on attachment. A queued frame could move the keys into a list already closing on Esc.
 // A stable ref also leaves the second passage alone when a reply re-renders.
@@ -1226,8 +1287,8 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
   };
   return (
     <Tooltip.Root delayDuration={150} open={hover || !!held} onOpenChange={setHover}>
-      <Tooltip.Trigger asChild onFocus={onlyTabbed}>
-        <button ref={pill} className="cite" aria-expanded={many ? !!held : undefined} aria-label={run.map((c) => `Source ${c.n}: ${"url" in c ? (c.title ? `${c.title} (${c.site})` : c.site) : c.title}`).join("; ")} onClick={(e) => press(e.detail === 0)}>
+      <Tooltip.Trigger asChild onFocus={onlyTabbed} onPointerMove={onlyMoved}>
+        <button ref={pill} className="cite" aria-expanded={many ? !!held : undefined} aria-label={run.map((c) => `Source ${c.n}: ${"url" in c ? (c.title ? `${c.title} (${c.site})` : c.site) : c.from ? `${citeName(c)}, ${c.title}` : c.title}`).join("; ")} onClick={(e) => press(e.detail === 0)}>
           <span className="cite-name">{citeName(run[0]!)}</span>
           {many && <span className="cite-more">+{run.length - 1}</span>}
         </button>
@@ -1251,7 +1312,7 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
         >
           {run.map((c, i) => (
             <button key={c.n} ref={i === 0 && held === "keys" ? focusPassage : undefined} tabIndex={held ? 0 : -1} onClick={() => (away(false), open(c))}>
-              <span className="cite-where">{"url" in c ? c.site : c.heading ? `Your source › ${c.heading}` : "Your source"}</span>
+              <span className="cite-where">{"url" in c ? c.site : c.from ? c.heading : c.heading ? `Your source › ${c.heading}` : "Your source"}</span>
               {c.title && <span className="cite-title">{c.title}</span>}
               <span className="cite-quote">{c.text}</span>
             </button>
@@ -1300,9 +1361,13 @@ function Answer({ text, citations, general, onOpen, onLink, worked }: { text: st
           )}
         </Steps>
       )}
-      {general && <p className="tutor-general">Not from your sources</p>}
+      {general && <p className="tutor-general">{citations.some((c) => !("url" in c)) ? "Not all from your sources" : "Not from your sources"}</p>}
       {!!citations.length && (
-        <button className="tutor-sources" aria-expanded={listed} onClick={() => setListed(!listed)}>
+        <button className="tutor-sources" aria-expanded={listed} onClick={(e) => {
+          // WebKit leaves a clicked button unfocused. Keep Esc in the tutor, off the source behind it.
+          focusQuietly(e.currentTarget);
+          setListed(!listed);
+        }}>
           Sources
         </button>
       )}
@@ -1438,7 +1503,7 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
                 e.preventDefault();
                 remove(sel);
               }} />
-            <Command.List>
+            <Command.List ref={more}>
               {failed && (
                 <>
                   <div className="tutor-chats-none" role="alert">Couldn’t read your chats: {failed}</div>
@@ -1556,27 +1621,15 @@ const FileIcon = ({ kind }: { kind: ChatFile["kind"] }) => (kind === "image" ? <
 /** The mole comes out of its hole once a launch, not each time the tutor closes (⌘J is a 100-times-a-day key). */
 let peeked = false;
 
-/** In Review (D363) the same button opens the chat about the exercise: `wave` is his one paw up
+/** In Review (D363) the same button opens the chat about the exercise: `wave` is his greeting
  *  after a miss, `name` and `keys` say what the click does there. */
 export function TutorBubble({ onOpen, said = null, failed = false, thinking = false, onHush, wave = false, name = "Tutor", label = "Open the tutor", keys = "tutor" }: { onOpen: () => void; said?: string | null; failed?: boolean; thinking?: boolean; onHush?: () => void; wave?: boolean; name?: string; label?: string; keys?: KeyId }) {
   const [look, setLook] = useState(false);
   // Out of its hole once a launch; thinking while a reply is written; a hop when one lands, a jolt for an error.
   const [first, setFirst] = useState<Mood>(() => (peeked ? "idle" : ((peeked = true), "peek")));
-  // The mouse landing on him while he rests: one friendly move, never the one before, and no new one until it is over (D320).
-  const [hover, setHover] = useState<{ move: (typeof HOVER)[number]; n: number } | null>(null);
-  const play = useRef({ last: null as Mood | null, n: 0, until: first === "peek" ? performance.now() + MOVES.peek.end! : 0, timer: 0 });
-  useEffect(() => () => clearTimeout(play.current.timer), []);
-  const greet = (e: ReactPointerEvent) => {
-    const p = play.current, now = performance.now();
-    if (e.pointerType !== "mouse" || thinking || said || now < p.until || still()) return;
-    const move = hoverMove(p.last, Math.random()), ms = MOVES[move].end!;
-    Object.assign(p, { last: move, n: p.n + 1, until: now + ms + 300 });
-    setFirst("idle");
-    setHover({ move, n: p.n });
-    clearTimeout(p.timer);
-    p.timer = window.setTimeout(() => setHover(null), ms);
-  };
-  const mood: Mood = thinking ? "thinking" : said ? (failed ? "surprised" : "happy") : (hover?.move ?? (wave ? "wave" : first));
+  // A reply or a Review invitation supersedes the entrance. Dismissing it should not play the entrance again.
+  useEffect(() => { if (thinking || said || wave) setFirst("idle"); }, [thinking, said, wave]);
+  const mood: Mood = thinking ? "thinking" : said ? (failed ? "surprised" : "happy") : wave ? "wave" : first;
   const mole = useRef<HTMLButtonElement>(null);
   return (
     <>
@@ -1602,12 +1655,10 @@ export function TutorBubble({ onOpen, said = null, failed = false, thinking = fa
           className="tutor-bubble"
           aria-label={label}
           onClick={onOpen}
-          onPointerEnter={(e) => (setLook(true), greet(e))}
-          onPointerLeave={() => setLook(false)}
           onFocus={() => setLook(true)}
           onBlur={() => setLook(false)}
         >
-          <Mole mood={mood} cue={said ?? hover?.n} look={look || !!said} signal={writing} />
+          <Mole mood={mood} cue={said} look={look} playful={!said && !thinking && !wave} signal={writing} />
         </button>
       </Hint>
     </>

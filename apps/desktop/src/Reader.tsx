@@ -1,28 +1,29 @@
 import { readerSource } from "./reader-source";
+import { land } from "./carry";
+import { sourceKeys, store as windowStore } from "./store";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
+import { AskIcon, Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { prose, rehypeAutoDir } from "./prose";
+import { prose, rehypeAutoDir, textOf } from "./prose";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { rehypeMath, remarkPlugins } from "./math-md";
+import { rehypeMath, remarkPlugins, spoken } from "./math-md";
 import { withImages } from "./md-images";
 import { FigureView } from "./phone/FigureView";
 import { Collected, CollectedPanel, COLLECTED_ROW, ICON, LABEL, MEANS, type Fit } from "./Collected";
 import { useQuestionDraft } from "./Questions";
-import { PixelQuestion } from "./PixelIcon";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
 import { SearchButton, SearchField } from "./HeadSearch";
 import { blocksOf, FocusBox, startBlock, textRange } from "./Focus";
-import { paragraphRange, sentenceRange, snapRange } from "./snap";
+import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
-import { still } from "./SideCursor";
-import { Marks, type Mark } from "./Marks";
-import { Finish, type Reveal } from "./Finish";
+import { still } from "./still";
+import { inBox, Marks, ownBox, type Mark } from "./Marks";
+import { Finish, finishedTo, type Reveal } from "./Finish";
 import { Grow } from "./Grow";
 import { breakList, bulletOnSpace, fromBullets, showBullets } from "./list-keys";
 import { HideVeil } from "./HideVeil";
@@ -33,47 +34,51 @@ import { Thumb, thumbSrc } from "./Thumb";
 import { useNowPlaying } from "./now-playing";
 import { SkillIcon } from "./IconPicker";
 import { inTextField, is, isLoose, label, useKeymap } from "./keys";
+import { more } from "./more";
 import { wayBack } from "./way-back";
 import { Comeback } from "./Comeback";
-import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
+import { COMEBACK_KEEP_MS, COMEBACK_READ_ON_CHARS, comebackDue } from "./comeback-due";
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
-import { bigger, keepPlace, placeAt, placeHeld, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
+import { followTalk, keepSpot, PLACE_CAME, sendPlaces, standAt, takeRefused, type Place } from "./places";
+import { bigger, keepPlace, placeAt, placeHeld, placeIn, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
-import { ask as drawNext, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
+import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
 import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
-import { askFirst, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { askFirst, closesOnly, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
 import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
 import { headingAt, sourceHeadings } from "./source-headings";
 import { CodeBlock } from "./Code";
-import { clickBelow, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
+import { clickBelow, noteWritten, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
 import { Position, ReadingSections } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change } from "./change";
 import { sourceActions } from "./list-actions";
 import { awayOf, onHisScroll, pull, third } from "./follow";
-import { draftKey, FIELDS, highlights, type Field } from "./highlights";
+import { draftKey, FIELDS, highlights, marksAfter, tintOf, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
-import { headingFor } from "./heading-link";
+import { lineFor } from "../../../packages/core/src/text-map";
+import { headingFor, lookedUp } from "./heading-link";
+import { motionMs } from "./glide";
 import { keptPostHistory } from "./import-actions";
 import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type KeptPost, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
 import { chunks, passagesIn, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
-import { alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
+import { VIDEO_END, alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
 import { byTime, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
 import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from "./listen";
 import { clock, MAX_RATE, MIN_RATE, Speed, useAudio, useYouTube, VideoPlayer, type Parts, type Player } from "./Video";
 import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
-import { errorText, focusQuietly, kept, load, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
+import { errorText, focusQuietly, inQuotes, kept, load, onLeave, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
-import { marginPlace, popupPlace, type Aim } from "./popup-place";
+import { GAP, marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
 import { addAudiobook, AUDIOBOOK_SLOT, audiobookBusy, audiobookChanged, pickAudiobook, useAudiobookChanged } from "./Audiobook";
 import type { Progress } from "./Toast";
@@ -85,8 +90,15 @@ import { tick } from "./phone/haptics";
 import { Trap } from "./Trap";
 import { edgeTurn } from "./edge-turn";
 
+/** The room iOS's selection handle takes under the last line it ends on: its dot, and a finger's reach on it. */
+const HANDLE = 24;
+/** Whether two selections start or end at the same place, as before and after one handle moves. */
+const keepsEnd = (a: Range, b: Range) => a.compareBoundaryPoints(Range.START_TO_START, b) === 0 || a.compareBoundaryPoints(Range.END_TO_END, b) === 0;
+
 /** Enrichment runs he started with Try again, by source, so leaving and opening it again never starts a second. */
 const enriching = new Map<string, Promise<unknown>>();
+/** Chapter recalls whose feedback is on its way, by source and the recall's time, kept the same way. */
+const asking = new Map<string, Promise<ChapterFeedback>>();
 /** Listening speed, kept apart from a video's (D50): a voice and a speaker don't match at 1x. */
 const LISTEN_RATE = "ore.listen.rate";
 /** The chapter block's prompts (D115): shown on empty lines, never saved. */
@@ -128,12 +140,12 @@ function noteFor(mark: Element): Element | undefined {
   return all.find((n) => mark.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) ?? all[0];
 }
 
-/** The note's text without its number, for the preview a mark shows. */
+/** The note's text without its number or the marks of its own notes, for the preview a mark shows. */
 function noteText(mark: Element): string {
-  const back = noteFor(mark);
-  const block = back?.closest("p, li");
-  if (!back || !block) return "";
-  return (block.textContent ?? "").slice((back.textContent ?? "").length).replace(/^[:\s]+/, "").trim();
+  const block = noteFor(mark)?.closest("p, li")?.cloneNode(true) as Element | undefined;
+  if (!block) return "";
+  block.querySelectorAll("a.fn, a.fn-back").forEach((a) => a.remove());
+  return (block.textContent ?? "").replace(/^[:\s]+/, "").trim();
 }
 
 /** The tallest a hover preview gets (`.tip`, six lines), to keep it in the window. */
@@ -158,6 +170,8 @@ const components: Components = {
   },
   table: ({ children }) => <DocTable>{children}</DocTable>,
   th: ({ children, style }) => <ColumnHead style={style}>{children}</ColumnHead>,
+  // A cell that holds a sentence keeps a width it can be read at (styles.css, .words).
+  td: ({ node, className, ...rest }) => <td {...rest} className={node && textOf(node).length > 30 ? "words" : className} />,
   // A run of notes (`rehypeNotes`) folds under one row. Any other section is GFM's own "Footnotes", for a note set
   // inside a quote or a list, and stays as it is.
   section: ({ node: _, className, children, ...rest }) => (className === "note-run" ? <Folded name="Notes" notes>{children}</Folded> : <section className={className} {...rest}>{children}</section>),
@@ -395,7 +409,7 @@ function FigureZoom({ fig, item, notify, onClose }: { fig: Zoomed; item: string;
           if (b && (b[2] * w < 6 || b[3] * h < 6)) setDraft(null); // a slip, not a box
         }}
       />
-      {shown && cards.map((c) => <div key={c.id} className="figure-box saved" style={place(c.box)} aria-label={`Exercise: ${c.answer}`} role="img" />)}
+      {shown && cards.map((c) => <div key={c.id} className="figure-box saved" style={place(c.box)} aria-label={`Exercise: ${spoken(c.answer)}`} role="img" />)}
       {shown && draft && <div className="figure-box draft" style={place(draft)} />}
       {shown && draft && !dragging && (
         <div className="popover figure-label" style={{ left: left + (draft[0] + draft[2] / 2) * w, top: below ? top + (draft[1] + draft[3]) * h + 8 : top + draft[1] * h - 8, translate: below ? "-50% 0" : "-50% -100%" }} onClick={stop}>
@@ -538,6 +552,12 @@ function ColumnHead({ children, style }: { children?: ReactNode; style?: CSSProp
   );
 }
 
+/** The author's hint: a list of names cut at the end of its line is read whole here. */
+function EditAuthor({ name, of }: { name: string; of: RefObject<HTMLElement | null> }) {
+  const cut = !!of.current && of.current.scrollWidth > of.current.clientWidth;
+  return cut ? <span className="hint-who"><span>{name}</span><span>Edit author</span></span> : <>Edit author</>;
+}
+
 /** A notebook cell's output (D199): folded until he has guessed it, the same step as a prequestion (D18).
  *  The text stays in the DOM, hidden, so the text index and his highlights don't move when it opens;
  *  the row that opens it is outside the index. It folds again the next time the source is opened. */
@@ -606,18 +626,37 @@ const Slab = memo(function Slab({ n, full, md, from, video, dir, cells }: { n: n
   return <div className="slab away" data-slab={n} data-from={from} data-to={from + md.length} ref={ref}>{full && <Chunk md={md} video={video} dir={dir} cells={cells} />}</div>;
 });
 
-/** Where a page-with-video's transcript ends and the page's text starts (D92, `VIDEO_END` in core). */
-const VIDEO_END = "<!-- end of video transcript -->";
+
+/** Puts the page back with `put` each time its text changes height, until he moves it. `hold` does it now. */
+function heldUntilMoved(scroll: HTMLElement, doc: HTMLElement, put: () => void) {
+  let at = scroll.scrollTop;
+  let on = true;
+  const hold = () => {
+    if (!on) return;
+    if (Math.abs(scroll.scrollTop - at) > 1) return stop();
+    put();
+    at = scroll.scrollTop;
+  };
+  const ro = new ResizeObserver(hold);
+  const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
+  // The text above him laid out as it is drawn scrolls the page by itself (slabs.ts): not his move (F2264).
+  const laidOut = (e: Event) => void (at += (e as CustomEvent<number | undefined>).detail ?? 0);
+  const stop = () => ((on = false), ro.disconnect(), scroll.removeEventListener("scroll", moved), doc.removeEventListener("slabs", laidOut));
+  ro.observe(doc);
+  doc.addEventListener("slabs", laidOut);
+  scroll.addEventListener("scroll", moved, { passive: true });
+  return { hold, stop };
+}
 
 /** A page with its video (D92): the player and its following transcript in one card where the video
  *  sits on the page. `head` is the card's bar and player, outside the text index; `box` holds the
  *  transcript, folded away when `transcript` is off; `open` off folds the whole card to its bar. */
-type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElement | null>; open: boolean; transcript: boolean };
+type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElement | null>; onScroll: () => void; open: boolean; transcript: boolean };
 
 /** The document body, rendered in slices so a 100k-word book stays responsive while it mounts. With a
  *  video card, the transcript before VIDEO_END goes in the card and the page's text follows it. */
 /** `place`: where he left this text (`placeAt`); `onPlaced` once the page is there, before the rest is drawn. */
-const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: () => void; onDrawn?: (el: HTMLElement) => void }) {
+const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place: left, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: (hold: () => void, scroll: HTMLElement, doc: HTMLElement) => void; onDrawn?: (el: HTMLElement) => void }) {
   // A book's front matter (its title page, copyright, contents) folds under one row, shut, so it opens on its text;
   // the publisher's last pages (also by, about the author) fold the same way under the text.
   // Drawing another slice must not scan the entire book again for the two fold markers.
@@ -637,6 +676,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
       return from;
     });
   }, [markdown, rest, split]);
+  const place = useMemo(() => placeIn(left, rest), [left, rest]);
   // Which slices are drawn, counted from the first of `top` through `rest` to `tail`. It opens on the slice his place
   // is in (`place`), or the first two; then the ones near the view, then the rest from the top.
   const start = useMemo(() => {
@@ -660,9 +700,16 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     if (ref.current) onDrawn?.(ref.current);
   }, [drawn]);
   // His place, as soon as its slice is drawn: he reads there while the rest of a long book is drawn behind it.
+  // Held there until he moves: a picture above it that loads before the page's own hold is set up (the reader's,
+  // once the text is ready) pushed the passage down a screen or more, and WebKit, the app's engine, has no scroll
+  // anchoring to keep it (F2198).
   useLayoutEffect(() => {
     const scroll = ref.current?.closest<HTMLElement>(".reader-scroll");
-    if (place && slabOfPlace(place) !== null && scroll && ref.current && toPlace(scroll, ref.current, place)) onPlaced?.();
+    const doc = ref.current;
+    if (!place || slabOfPlace(place) === null || !scroll || !doc || !toPlace(scroll, doc, place)) return;
+    const { hold, stop } = heldUntilMoved(scroll, doc, () => toPlace(scroll, doc, place));
+    onPlaced?.(hold, scroll, doc);
+    return stop;
   }, []);
   useEffect(() => {
     // Counted slice by slice: a text that changed under it (a transcript arriving) has other slices than the set was made for.
@@ -690,7 +737,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
       {card && split > 0 && (
         <section className={`video-card${card.open ? "" : " closed"}`}>
           {card.head}
-          <div className="vc-transcript" ref={card.box} hidden={!card.open || !card.transcript}>
+          <div className="vc-transcript" ref={card.box} onScroll={card.onScroll} hidden={!card.open || !card.transcript}>
             {top.map((md, i) => has(i) && <Chunk key={i} md={md} video={video} dir={dir} cells={cells} />)}
           </div>
           {card.foot}
@@ -886,6 +933,14 @@ export function Reader(p: Props) {
 const focusSpan = ({ anchor, head }: { anchor: HTMLElement; head: HTMLElement }) =>
   anchor.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_PRECEDING ? ([head, anchor] as const) : ([anchor, head] as const);
 
+/** Into a popup field with the caret after its words, as Notes and Linear land in a note: WebKit's focus alone puts it at
+ *  the start, so a key typed on a highlight with a note went in front of its words (F2203). */
+function toEnd(field: HTMLTextAreaElement | null | undefined) {
+  if (!field || document.activeElement === field) return;
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+}
+
 function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom: (file: string, parts?: Parts) => void }) {
   const [doc, setDoc] = useState<Doc | null>(null);
   /** In a course (D79), the first lesson after this one not done yet: the closing card offers it. */
@@ -925,6 +980,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The highlight whose bin he tapped once on the iPhone: one with a note asks first (D398). */
   const [sure, setSure] = useState<string | null>(null);
   const pickedId = popup?.id ?? null;
+  useEffect(() => setSure(null), [pickedId]);
   useEffect(() => {
     p.onPicked?.(pickedId ? annOf(pickedId)?.exact.replace(/\s+/g, " ").trim() || null : null);
     return () => p.onPicked?.(null);
@@ -944,8 +1000,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
    *  highlight is painted in a long source (F736: 51 keys took 6.8 s in a 638 KB book, 2 s with none painted), so the
    *  source, a page away, goes untinted until he leaves the field; a swipe back to it blurs first. */
   const [writing, setWriting] = useState(false);
-  /** Ranges whose highlight is drawing itself in (D240): painted by `vein`, not yet by the Highlight API. */
-  const veining = useRef(new Set<Range>());
+  /** Ranges whose highlight is drawing itself in (D240): painted by `ink`, not yet by the Highlight API. */
+  const inking = useRef(new Set<Range>());
   /** "Card here" open in the Collected tab: a line he is typing, anchored where he is. */
   const [adding, setAdding] = useState<string | null>(null);
   /** A count in the toolbar filters Collected by type. The tab itself shows the whole source. */
@@ -987,7 +1043,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const authorRef = useRef<HTMLButtonElement>(null);
   const askedRename = useRef(p.renameSource);
   useEffect(() => {
-    if (p.renameSource !== askedRename.current) setRenaming(true);
+    if (p.renameSource !== askedRename.current) editHead(setRenaming);
     askedRename.current = p.renameSource;
   }, [p.renameSource]);
   const keys = useKeymap();
@@ -1000,13 +1056,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The eye (⌥H): the source hidden while he writes, remembered. A chapter block turns it on and puts it back after. */
   const [hideSource, setHideSource] = useState(() => load("ore.hidesource") === "1");
   const hideBefore = useRef<boolean | null>(null);
-  const [chapterFb, setChapterFb] = useState<{ n: number; title: string; feedback?: ChapterFeedback; error?: string } | null>(null);
+  const [chapterFb, setChapterFb] = useState<{ n: number; title: string; /** The recall it is for, by its time, once that is saved. */ at?: string; /** Asked for by itself as the source opened: his note stays where it is. */ quiet?: boolean; feedback?: Pick<ChapterFeedback, "feedback" | "missed">; error?: string } | null>(null);
   const margin = useRef<MarginHandle | null>(null);
   const notesField = useRef<NoteEditorHandle>(null);
   const sideBody = useRef<HTMLDivElement>(null);
   /** A Feed post became a source: a highlight or a note kept it. */
   const markKept = () => {
     setDoc((cur) => cur && { ...cur, preview: undefined, captured_at: new Date().toISOString() });
+    // The write that kept it (a highlight, a note) names no Feed key, as most such writes keep nothing: say it changed
+    // what the Feed shows, so a Feed read out over it is asked again and the Feed beside him reads again.
+    void windowStore.writing(["feed"], Promise.resolve());
     p.onChanged();
   };
   const notes = useSourceNote(p.id, p.notify, markKept);
@@ -1023,7 +1082,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         p.onChanged();
       };
       const redo = async () => { await replay(true); markKept(); };
-      p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "made", undo, redo);
+      p.notify(`Kept ${inQuotes(doc?.title ?? "this post")} as a source`, "made", undo, redo);
     }, (e) => p.notify(errorText(e), "error"));
   };
   // D34.4: the finish step hides the text, highlights, notes and the source note.
@@ -1107,7 +1166,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const focusField = useRef<Field | null>(null);
   useLayoutEffect(() => {
-    if (focusField.current && !PHONE) popupRef.current?.querySelector<HTMLTextAreaElement>(`[data-field="${focusField.current}"]`)?.focus();
+    if (focusField.current && !PHONE) toEnd(popupRef.current?.querySelector<HTMLTextAreaElement>(`[data-field="${focusField.current}"]`));
     focusField.current = null;
   }, [anns, popup?.id]);
   const idx = useRef<TextIndex | null>(null);
@@ -1138,6 +1197,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [body]);
   const scrollKey = `ore.scroll.${p.id}`;
   const placeKey = `ore.place.${p.id}`;
+  const talkKey = `ore.talk.${p.id}`;
 
   // Video sources (D48 to D50): the player, transcript words located in the rendered text, and
   // following. `following` is a ref so scroll handlers see it at once; `away` drives the pill.
@@ -1169,7 +1229,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     setVc({ open: saved?.open !== false, transcript: saved?.transcript !== false });
   }, [p.id]);
   /** The transcript box while it shows: the part of the card that follows the speaker. */
-  const followBox = () => (cardMode && boxRef.current && !boxRef.current.hidden ? boxRef.current : null);
+  // Only a video card has the box, so this asks no more: a listener made before the source was read calls it too.
+  const followBox = () => (boxRef.current && !boxRef.current.hidden ? boxRef.current : null);
   const playerRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [away, setAway] = useState<"up" | "down" | null>(null);
@@ -1177,12 +1238,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const currentWord = useRef(-2);
   const fresh = useRef<string | null>(null);
   const words = useMemo(() => (ready && idx.current && video?.words.length ? alignWords(idx.current, video.words, !!audio?.book) : null), [ready, video]);
-  /** In a video, when a highlight is spoken: the right edge of its row in the Collected tab. */
+  /** In a video, when a highlight is spoken, in seconds; null in text that isn't said. */
+  const spokenAt = (id: string) => {
+    const r = words && rangeOf(id);
+    const i = r && idx.current ? wordAtOffset(words, skeletonOffset(idx.current, r.startContainer, r.startOffset)) : -1;
+    return i >= 0 ? words!.time[i]! : null;
+  };
+  /** The same, at the right edge of its row in the Collected tab. */
   const timeOf = words
     ? (a: Annotation) => {
-        const r = rangeOf(a.id);
-        const i = r && idx.current ? wordAtOffset(words, skeletonOffset(idx.current, r.startContainer, r.startOffset)) : -1;
-        return i >= 0 ? clock(words.time[i]!) : null;
+        const t = spokenAt(a.id);
+        return t === null ? null : clock(t);
       }
     : undefined;
 
@@ -1194,7 +1260,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const i = wordAtOffset(words, skeletonOffset(index, r.startContainer, r.startOffset));
       if (i < 0) return [];
       const mark = !PHONE && audio ? {
-        intent: marksOf(a).length > 1 ? "keep" as const : a.intent,
+        intent: tintOf(marksOf(a)),
         text: (a.point && markText(a, "keep")) || r.toString(),
       } : undefined;
       return [{ t: words.time[i]!, mark }];
@@ -1263,7 +1329,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const speaker = useRef<Speaker | null>(null);
   const sentence = useRef<Range | null>(null);
   const currentRect = () => (words ? wordRect(Math.max(0, currentWord.current)) : (sentence.current ? rectOf(sentence.current) : null));
-  const updateAway = () => setAway(awayOf(currentRect(), following.current, followBand));
+  const updateAway = () => {
+    if (scrollRef.current) setAway(words && !player.time() ? null : awayOf(currentRect(), following.current, followBand)); // asked a frame later, he may have left
+  };
   /** Paints the spoken text and, while following, keeps the current line a third of the way down. */
   const sync = (force = false) => {
     const index = idx.current;
@@ -1302,6 +1370,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   const follow = () => {
     following.current = true;
+    followTalk(p.id);
     setAway(null);
     requestAnimationFrame(() => (words ? sync(true) : showSentence(true)));
   };
@@ -1331,6 +1400,22 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || (!words && !listen)) return;
     return onHisScroll(el, () => void (following.current = false));
   }, [words, !!listen, cardMode, vc.open, vc.transcript]);
+
+  // Where he scrolled the card's transcript to himself is kept, as his place in the page is: it opened at the top each
+  // time. Following the speaker, the player's own time says where he is; Play follows them again.
+  const reopened = useRef(false);
+  /** The box's scrolling is his own, since the last jump to a passage (`markPlace`): one he looks up is not his place. */
+  const his = useRef(false);
+  useEffect(() => {
+    if (player.playing && reopened.current) (reopened.current = false), follow();
+  }, [player.playing]);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!ready || !cardMode || !box) return;
+    if (!p.jumpTo && toPlace(box, box, load(talkKey) ?? "")) (following.current = false), (reopened.current = true);
+    his.current = false;
+    return onHisScroll(box, () => void (his.current = true));
+  }, [ready, cardMode, talkKey]);
 
   // The finish step and the eye hide the video too (D34.4); stop the sound with it.
   useEffect(() => {
@@ -1390,7 +1475,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   const changes = useLibraryChanges();
   const filling = useFilling(p.id);
-  const [comeback, setComeback] = useState<{ to: number } | null>(null);
+  const [comeback, setComeback] = useState<{ to: number; from?: number } | null>(null);
   const [tries, setTries] = useState(0);
   const [readingSource] = useState(() => readerSource({
     // The note was requested alongside the source, so retry it after the same local scan.
@@ -1399,13 +1484,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     giveUp: () => setGaveUp(true),
     first: (d) => {
       // Read the last visit before opening stamps it. A remount after a text change keeps the question.
-      const to = Number(load(`ore.read.${d.id}`)) || d.reached;
+      // Where the page opens, a jump there or not: the furthest he has read without one may be chapters away.
+      const to = Number(load(`ore.stopped.${d.id}`)) || Number(load(`ore.read.${d.id}`)) || d.reached;
       if (comebackDue(d, to) && to) comebacks.set(d.id, { to, at: Date.now() });
       const kept = comebacks.get(d.id);
       setComeback(kept && Date.now() - kept.at < COMEBACK_KEEP_MS ? { to: kept.to } : null);
     },
   }));
-  const { filings } = readingSource;
   useEffect(() => readingSource.open(p.id, {
     reload: p.reload, changed: p.onChanged, warn: (why) => p.notify(why, "error"),
   }, tries), [readingSource, p.id, changes, tries]);
@@ -1450,8 +1535,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** The PDF's tables and formulas were read into its text: show it, with the way back. */
   const tablesRead = (r: { changed: boolean; regions: number; step?: string; removed?: unknown[]; unplaced?: unknown[] }) => {
-    // Every PDF is read once the reader is here: one it changed nothing in says nothing.
-    if (!r.changed) return (p.reload(), p.onChanged());
+    // With no change to the text, only the progress line goes. Remounting the Reader
+    // here took back a page he had turned to in Original while the scan was out.
+    if (!r.changed) {
+      setDoc((cur) => cur && { ...cur, tables: "read", tables_error: undefined, tables_step: undefined });
+      p.onChanged();
+      return;
+    }
     const lost = lostText(r);
     reimported(p.id, `Read this PDF's headings, tables and formulas into the text${lost ? `. ${lost}` : ""}`, r.step);
   };
@@ -1485,7 +1575,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Only with a distance saved too: back at the very top there is no block to save, so the place is an older one.
   const savedPlace = useMemo(() => (Number(load(scrollKey) ?? 0) > 0 ? (load(placeKey) ?? undefined) : undefined), [placeKey, scrollKey]);
   const placed = useRef("");
-  const onPlaced = useCallback(() => void (placed.current = placeKey), [placeKey]);
+  /** Puts the page back at that place, while he has not moved from it. */
+  const holdPlaced = useRef(() => {});
+  const stopHold = useRef(() => {});
+  useEffect(() => () => stopHold.current(), []);
+  const onPlaced = useCallback((hold: () => void, scroll: HTMLElement, doc: HTMLElement) => {
+    placed.current = placeKey;
+    holdPlaced.current = hold;
+    stand(scroll, doc); // `scrollRef` is not set yet
+  }, [placeKey]);
+  /** To the passage; `y` down the page (1: a place from his other device, so its share of this page) when the text has none such. */
+  const goTo = (el: HTMLElement, text: HTMLElement | null, place: string | null | undefined, y: number, pos: number) => {
+    if (!(text && place && toPlace(el, text, place))) el.scrollTop = y > 1 ? y : pos * (el.scrollHeight - el.clientHeight);
+  };
+  const stand = (el: HTMLElement, text: HTMLElement | null) => standAt(p.id, el.scrollTop, text && placeAt(el, text));
   const onReady = useCallback((el: HTMLElement) => {
     docEl.current = el;
     idx.current = indexText(el);
@@ -1529,7 +1632,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   const jumpMark = useRef<{ range: Range; tick: number; ready: boolean } | null>(null);
   /** Where he was before a jump made while the text was still being drawn, for the way back once it is whole. */
-  const earlyFrom = useRef<ReturnType<typeof placeHeld> | null>(null);
+  const earlyFrom = useRef<{ was: ReturnType<typeof placeHeld>; look: boolean } | null>(null);
 
   useEffect(() => {
     if (!ready) return;
@@ -1544,6 +1647,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     else if (p.jumpTo?.startsWith("note:")) {
       const query = p.jumpTo.slice(5);
       p.onShowSide("note", true);
+      // An exercise made from the note: no words to find in it.
+      if (!query) return;
       return onceFound(() => readerRef.current?.querySelector<HTMLElement>(".mynotes-text"), query, () => setFind((f) => ({ open: true, focus: f.focus + 1, query, note: true })));
     }
   }, [ready, p.jumpTo]);
@@ -1566,7 +1671,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const jumps = !!p.jumpTo && !(body !== undefined && citedRange(body, p.jumpTo) === null);
     // Not again when the page went there as it opened: he may have read on since.
     // Nor when he has moved while a long text was being drawn (a scroll, a jump): he is where he means to be.
-    if (y > 0 && placed.current !== placeKey && scrollRef.current.scrollTop < 1 && !(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
+    if (y > 0 && placed.current !== placeKey && scrollRef.current.scrollTop < 1) {
+      goTo(scrollRef.current, docEl.current, load(placeKey), y, Number(load(`ore.pos.${p.id}`)));
+      stand(scrollRef.current, docEl.current);
+    }
     // Opened on a passage (a search result, an exercise's quote): his own place is where the chip goes back to.
     way.current = wayBack(() => scrollRef.current?.clientHeight ?? 0);
     way.current.put(scrollRef.current.scrollTop, performance.now());
@@ -1577,20 +1685,22 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (before) {
       // He jumped while the text was being drawn: if he is still away, the way back starts from where he was
       // then. The page and ⌘[ ⌘] are left as they are.
-      const from = before.top();
+      const from = before.was.top();
       const here = scrollRef.current.scrollTop;
       if (Math.abs(here - from) >= scrollRef.current.clientHeight / 2) {
         const now = performance.now();
         way.current.put(from, now);
-        way.current.jump(from, now);
+        way.current.jump(from, now, before.look);
         way.current.scroll(here, now);
-        origin.current = before;
+        origin.current = before.was;
         setBackTo(way.current.dir(here));
       }
-    } else if (y > 0 && jumps) markPlace();
+    } else if (y > 0 && jumps) markPlace(true);
     // A long text is drawn in slices, and can be ready a second after it opened: a click into the note meanwhile keeps
     // the keys there, or what he types next lands in the source (CI, F396).
     if (clicked.current && document.activeElement && document.activeElement !== document.body) return;
+    // Nor when the keys went to the tutor beside it, as they do by keyboard from a passage it cited (F2200).
+    if (document.activeElement?.closest(".tutor")) return;
     // A box open over the source (⌘N pressed again while what he just added opens) keeps the keys; the
     // source takes them when the box goes and leaves them nowhere.
     const text = scrollRef.current;
@@ -1610,6 +1720,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // (F962). The Mac only: the iPhone opens a source on a page of its own (Collected, a note)
   // that takes focus itself, and the text under it can't.
   const openingRef = useRef<HTMLDivElement>(null);
+  const titleRef = useCallback((el: HTMLElement | null) => land(p.id, el), [p.id]);
   useLayoutEffect(() => {
     if (!PHONE && (!document.activeElement || document.activeElement === document.body) && !document.querySelector('[aria-modal="true"]')) (doc && !error ? scrollRef.current : openingRef.current)?.focus({ preventScroll: true });
   }, [!doc, !!error]);
@@ -1652,8 +1763,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const r = map.get(a.id);
       if (r) {
         // A card typed with nothing selected only marks where he was: a margin icon, no tint.
-        // A highlight still drawing itself in (the vein) has no tint yet: its dots are the tint.
-        if (!a.point && !veining.current.has(r)) by[marksOf(a).length > 1 ? "keep" : a.intent].push(r);
+        // A highlight still being inked in has no tint yet: the ink is the tint.
+        if (!a.point && !inking.current.has(r)) by[tintOf(marksOf(a))].push(r);
         painted.push({ a, r });
       }
     }
@@ -1682,28 +1793,22 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const el = scrollRef.current;
     if (jump && el) {
       jumped.current = p.jumpTo;
-      markPlace();
+      dropEarlyLink();
+      markPlace(hasPlace());
       toThird(jump);
+      // The page's own hold starts once the text is ready: until then a picture loading above pushed the words away.
+      if (!ready && drawing.current) {
+        const { hold, stop } = heldUntilMoved(el, drawing.current, () => toThird(jump));
+        holdPlaced.current = hold;
+        stopHold.current = stop;
+      }
       paint("hl-active", [jump], MARKS);
       jumpMark.current = { range: jump, tick: drawnTick, ready };
       if (target === p.jumpTo) toMoment.current = { at: p.jumpTo!, range: jump };
     }
   }, [ready, drawnTick, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
-  // In something that plays, the player goes to the passage's moment too, paused: Play then starts at the words an
-  // exercise or a citation sent him to, not where he last listened (real-use round 4). Once per jump, when the
-  // word times and the player are both there (they come after the text).
   const toMoment = useRef<{ at: string; range: Range } | null>(null);
-  useEffect(() => {
-    const m = toMoment.current;
-    if (!m || !words || !idx.current || !player.ready) return;
-    toMoment.current = null;
-    if (m.at !== p.jumpTo) return;
-    const w = wordAtOffset(words, skeletonOffset(idx.current, m.range.startContainer, m.range.startOffset));
-    // Only a recording at rest: one that plays keeps playing where it is, and YouTube's player starts by itself
-    // on a seek before its first Play.
-    if (w >= 0 && audio && !player.playing) player.seek(words.time[w]!, true);
-  }, [words, player.ready, p.jumpTo, drawnTick, ready]);
   // A ⌘K match in a highlight or its note: land on it with its popup open, once its range is painted.
   const landed = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -1717,52 +1822,91 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const range = rangeOf(id);
     if (!range && mark?.anchor !== null) return;
     landed.current = at;
+    if (range) toMoment.current = { at, range };
     if (range && jumped.current === at) openPopup(id, range);
     else jumpToHighlight(id);
   }, [painted, p.jumpTo, ready]);
+  // In something that plays, the player goes to the passage's moment too, paused: Play then starts at the words an
+  // exercise or a citation sent him to, not where he last listened (real-use round 4). Once per jump, when the
+  // word times and the player are both there (they come after the text).
+  useEffect(() => {
+    const m = toMoment.current;
+    if (!m || !words || !idx.current || !player.ready) return;
+    toMoment.current = null;
+    if (m.at !== p.jumpTo) return;
+    const w = wordAtOffset(words, skeletonOffset(idx.current, m.range.startContainer, m.range.startOffset));
+    // Only a recording at rest: one that plays keeps playing where it is, and YouTube's player starts by itself
+    // on a seek before its first Play.
+    if (w >= 0 && audio && !player.playing) player.seek(words.time[w]!, true);
+  }, [words, player.ready, p.jumpTo, drawnTick, ready, painted]);
 
   // A new text size or width reflows the page: keep the passage at the top where it was (Books).
   useEffect(() => keepPlace(() => {
     const back = scrollRef.current && docEl.current ? placeOf(scrollRef.current, docEl.current) : () => {};
     return () => (back(), wayPut());
   }), []);
+  const syncPlace = useRef<(() => void) | null>(null);
   // So does a narrower pane (window resize, side panel opened or dragged): the place is taken on
   // each scroll and put back after each resize.
   useEffect(() => {
     const scroll = scrollRef.current;
     if (!ready || !scroll) return;
-    let back = () => {};
+    let held: ReturnType<typeof placeHeld> | null = null;
+    // How far down the page the text starts: what lies above it (the head, the prequestions) moves his place.
+    const textTop = () => (docEl.current && pageRef.current ? docEl.current.getBoundingClientRect().top - pageRef.current.getBoundingClientRect().top : 0);
+    let textAt = 0;
+    let topAt = 0;
     const take = () => {
-      if (docEl.current) back = placeOf(scroll, docEl.current);
+      if (docEl.current) held = placeHeld(scroll, docEl.current);
+      textAt = textTop();
+      topAt = scroll.scrollTop;
     };
+    // A picture above him may have loaded with the observer below not yet told: his place is put back before it is
+    // taken, here and on a scroll event that finds the page where it was. Taken first, it was the passage the
+    // picture had pushed down to, and the observer then held him there (F2267). On a scroll that is now, not left to
+    // the observer: the same scroll lays the text out around him (slabs.ts), and the place is taken again on that.
+    holdPlaced.current();
     take();
+    const onScroll = () => {
+      if (Math.abs(scroll.scrollTop - topAt) < 1) {
+        if (!held || unfolded.current || Math.abs(held.top() - topAt) < 1) return;
+        held.back(), wayPut();
+      }
+      take();
+    };
+    syncPlace.current = onScroll;
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
     const onUnfold = () => {
       unfolded.current = true;
       requestAnimationFrame(() => requestAnimationFrame(() => void (unfolded.current = false)));
     };
     docEl.current?.addEventListener("unfold", onUnfold);
-    const ro = new ResizeObserver(() => {
+    const ro = new ResizeObserver((changed) => {
+      // The page alone changed and the text starts where it did: the change is below him (room made for a jump).
+      if (changed.every((c) => c.target === pageRef.current) && Math.abs(textTop() - textAt) < 1) return;
       // Not when the page grew because a folded transcript opened to show a passage: the passage is where he
       // was taken, and putting the old place back threw it off the window (Codex UX sweep 12).
       if (unfolded.current) unfolded.current = false;
-      else back(), wayPut();
+      else held?.back(), wayPut();
       take();
     });
     ro.observe(scroll);
     // The text growing or shrinking under him too: a picture above his place that loads late pushes it down,
-    // and WebKit does not hold the page still for it as Chromium does (F444).
+    // and WebKit does not hold the page still for it as Chromium does (F444). And what lies above the text: the
+    // source's head changes height too, as the library is read again (F2236).
     if (docEl.current) ro.observe(docEl.current);
-    scroll.addEventListener("scroll", take, { passive: true });
+    if (pageRef.current) ro.observe(pageRef.current);
+    scroll.addEventListener("scroll", onScroll, { passive: true });
     const doc = docEl.current;
     // And once the text he scrolled to is laid out (slabs.ts): taken on the scroll alone, a place in text still
     // parked was a guess, and the next reflow put the page there (F969).
     doc?.addEventListener("slabs", take);
     return () => {
+      syncPlace.current = null;
       doc?.removeEventListener("slabs", take);
       doc?.removeEventListener("unfold", onUnfold);
       ro.disconnect();
-      scroll.removeEventListener("scroll", take);
+      scroll.removeEventListener("scroll", onScroll);
     };
   }, [ready]);
 
@@ -1781,6 +1925,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     paint("hl-evidence", rs.filter((r, i): r is Range => !!r && i !== reveal.at), UNDER);
     if (cur) {
       paint("hl-evidence-on", [cur], UNDER);
+      leave(hasPlace()); // looked up: his reading place stays where he stopped
       toThird(cur, "smooth");
     }
   }, [reveal, ready, body]);
@@ -1849,24 +1994,29 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [writing, panelShown, ready, video]);
   /** The page of the original being read: the last page mark (`Body`) that has passed the top third of the view. */
   const [page, setPage] = useState(1);
+  const pageInView = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || !ready) return 1;
+    const marks = docEl.current?.querySelectorAll<HTMLElement>("[data-page]") ?? [];
+    const line = el.getBoundingClientRect().top + el.clientHeight / 3;
+    let lo = 0, hi = marks.length; // the marks are in reading order: find the first one still below the line
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((marks[mid]!.nextElementSibling?.getBoundingClientRect().top ?? Infinity) <= line) lo = mid + 1;
+      else hi = mid;
+    }
+    // A deck scrolled to its end is on its last slide, though that short slide's mark never reaches the line.
+    // (A PDF's page is long, so its end shows the page above too, and the line decides.)
+    if (deck && marks.length && el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2) lo = marks.length;
+    return lo ? Number(marks[lo - 1]!.dataset.page) : 1;
+  }, [ready, deck]);
   useEffect(() => {
     const el = scrollRef.current;
     if (!originalShown || !ready || !el) return;
     let frame = 0;
     const read = () => {
       frame = 0;
-      const marks = docEl.current?.querySelectorAll<HTMLElement>("[data-page]") ?? [];
-      const line = el.getBoundingClientRect().top + el.clientHeight / 3;
-      let lo = 0, hi = marks.length; // the marks are in reading order: find the first one still below the line
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if ((marks[mid]!.nextElementSibling?.getBoundingClientRect().top ?? Infinity) <= line) lo = mid + 1;
-        else hi = mid;
-      }
-      // A deck scrolled to its end is on its last slide, though that short slide's mark never reaches the line.
-      // (A PDF's page is long, so its end shows the page above too, and the line decides.)
-      if (deck && marks.length && el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2) lo = marks.length;
-      setPage(lo ? Number(marks[lo - 1]!.dataset.page) : 1);
+      setPage(pageInView());
     };
     const onScroll = () => (frame ||= requestAnimationFrame(read));
     read();
@@ -1875,7 +2025,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       el.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
     };
-  }, [originalShown, ready, shownBody, deck]);
+  }, [originalShown, ready, shownBody, pageInView]);
   /** The passage he clicked while the Original tab shows a PDF: the tab lights where it sits on its page (D315). */
   const [lit, setLit] = useState<{ page: number; text: string } | null>(null);
   /** The passage to light once the Original tab opens: Show on the page from a highlight's popup. */
@@ -1974,8 +2124,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       return !v;
     });
   };
-  /** Chapters whose recall was taken back while its feedback was on the way: that feedback is dropped. */
-  const undoneChapters = useRef(new Set<number>());
   async function endBlock(record: boolean) {
     const c = block;
     if (!c || !doc) return;
@@ -1994,49 +2142,84 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     const title = c.title ?? `Chapter ${c.n}`;
     if (!record || !text) return void scrollRef.current?.focus({ preventScroll: true });
-    setChapterFb({ n: c.n, title });
+    if (!PHONE) setChapterFb({ n: c.n, title }); // the phone has no feedback to wait for: it speaks once the recall is saved
+    let at: string;
     try {
       // The recall comes back inside the note's text: never over a draft that failed to save.
       if (!(await notes.flush())) throw new Error("your note’s last edit isn’t saved yet.");
       const id = doc.id;
       const record = async () => {
-        const r = await ore<{ recall: { text: string; at: string }; notes: string }>("recall", id, opt("chapter", String(c.n)), opt("text", text), opt("heading", title));
-        notes.apply(r.notes);
+        const r = await ore<{ recall: { text: string; at: string } }>("recall", id, opt("chapter", String(c.n)), opt("text", text), opt("heading", title));
+        noteWritten(id);
         setDoc((cur) => cur && cur.id === id ? { ...cur, chapter_recalls: [...(cur.chapter_recalls ?? []).filter((x) => x.n !== c.n), { n: c.n, ...r.recall }] } : cur);
+        return r.recall.at;
       };
       // Not a `change` (change.ts): its failure is said in its own words, and closes the feedback.
-      await whileOut(record());
+      at = await whileOut(record());
       // On the history (Codex UX sweep 7): ⌘Z offers the chapter again; what he wrote stays in his note. A feedback
       // still on its way for it is dropped; ⇧⌘Z records it again and asks for feedback again.
-      p.notify(`Recalled “${title}”`, "quiet", () => {
-        undoneChapters.current.add(c.n);
-        return ore("recall", id, opt("chapter", String(c.n)), "--undo").then(() => {
-          setChapterFb((f) => (f?.n === c.n ? null : f));
-          setDoc((cur) => cur && cur.id === id ? { ...cur, chapter_recalls: (cur.chapter_recalls ?? []).filter((x) => x.n !== c.n) } : cur);
-        });
-      }, () => record().then(() => void feedbackFor(c.n, title)));
+      p.notify(`Recalled “${title}”`, "quiet", () => ore("recall", id, opt("chapter", String(c.n)), "--undo").then(() => {
+        setChapterFb((f) => (f?.n === c.n ? null : f));
+        setDoc((cur) => cur && cur.id === id ? { ...cur, chapter_recalls: (cur.chapter_recalls ?? []).filter((x) => x.n !== c.n) } : cur);
+      }), () => record().then((at) => void feedbackFor(c.n, title, at)));
     } catch (e) {
       p.notify(`Recall not saved: ${errorText(e)}`, "error");
       setChapterFb(null);
       return;
     }
-    await feedbackFor(c.n, title);
+    await feedbackFor(c.n, title, at);
   }
-  async function feedbackFor(n: number, title: string) {
+  async function feedbackFor(n: number, title: string, at: string, quiet = false) {
     if (!doc) return;
-    undoneChapters.current.delete(n);
-    setChapterFb({ n, title });
+    setChapterFb({ n, title, at, quiet });
+    // One panel for every recall: an answer that comes after a newer one, or once he has closed it, doesn't take it.
+    const show = (got: { feedback: ChapterFeedback } | { error: string }) => setChapterFb((f) => (f?.at === at ? { ...f, ...got } : f));
+    if (PHONE) return; // no AI runs there (D78.3): the line says so
+    const key = `${doc.id} ${at}`;
     try {
-      const f = await ore<ChapterFeedback>("recall", doc.id, opt("chapter", String(n)), "--feedback");
-      if (undoneChapters.current.has(n)) return;
-      setChapterFb({ n, title, feedback: f });
+      // One ask a recall, though he leaves the source and opens it again meanwhile.
+      if (!asking.has(key)) asking.set(key, ore<ChapterFeedback>("recall", doc.id, opt("chapter", String(n)), "--feedback").finally(() => asking.delete(key)));
+      const f = await asking.get(key)!;
+      show({ feedback: f });
       // The answer comes without the AI stamp the file keeps; the next read of the source brings it, and nothing here reads it.
-      setDoc((cur) => cur && { ...cur, chapter_recalls: (cur.chapter_recalls ?? []).map((x) => (x.n === n ? { ...x, feedback: f as NonNullable<typeof x.feedback> } : x)) });
+      setDoc((cur) => cur && { ...cur, chapter_recalls: (cur.chapter_recalls ?? []).map((x) => (x.at === at ? { ...x, feedback: f as NonNullable<typeof x.feedback> } : x)) });
     } catch (e) {
-      if (undoneChapters.current.has(n)) return;
-      setChapterFb({ n, title, error: errorText(e) });
+      show({ error: errorText(e) });
     }
   }
+  // A recall written on the phone, or whose feedback had not come when Ore closed, never got any and nothing said so
+  // (month rehearsal). The Mac asks when he opens the source: the latest one without, so it is about what he read last.
+  // The latest reply he has not dismissed stands there when he comes back (mind M38), on the iPhone too.
+  const askedAgain = useRef(false);
+  const dismissedKey = `ore.recall-dismissed.${p.id}`;
+  useEffect(() => {
+    if (!spots || askedAgain.current) return;
+    askedAgain.current = true;
+    const all = [...(doc?.chapter_recalls ?? [])].sort((a, b) => b.at.localeCompare(a.at));
+    const last = (!PHONE && all.find((c) => !c.feedback)) || all[0];
+    const end = last && spots.find((c) => c.n === last.n);
+    if (!end) return;
+    const title = end.title ?? `Chapter ${end.n}`;
+    if (last.feedback) last.at > (load(dismissedKey) ?? "") && setChapterFb({ n: end.n, title, quiet: true, feedback: last.feedback });
+    else if (!PHONE) void feedbackFor(end.n, title, last.at, true);
+  }, [spots]);
+  const dismissFb = () => {
+    const fb = chapterFb;
+    setChapterFb(null);
+    // Only a reply he has seen: the wait put away, it still shows once it has come. An older chapter's reply put away
+    // later leaves the newest one put away.
+    if (!fb?.feedback) return;
+    const was = load(dismissedKey) ?? "";
+    save(dismissedKey, [was, doc?.chapter_recalls?.find((c) => c.n === fb.n)?.at ?? ""].sort()[1]!);
+    p.notify("Feedback dismissed", "info", async () => (save(dismissedKey, was), setChapterFb(fb)));
+  };
+  // It sits under the whole note: the wait comes into view as he presses Done, and the feedback with it, unless he
+  // has scrolled up from the wait since.
+  const fbBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = fbBox.current, side = sideBody.current;
+    if (box && side && !chapterFb?.quiet && (!chapterFb?.feedback || box.getBoundingClientRect().top < side.getBoundingClientRect().bottom)) box.scrollIntoView({ block: "nearest" });
+  }, [chapterFb]);
   /** The passage selected when he pressed Q: it goes with what he writes toward an answer (D75). */
   const [sideQuote, setSideQuote] = useState<string | null>(null);
   /** Collected's filter (D219), cleared for each source. */
@@ -2139,7 +2322,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   /** Settle (D129, Tyler's pick A, 2026-11-07): when the popup closes on a highlight he gave a type or a note,
-   *  the popup lifts away, its margin mark pops in three pixel steps and the passage glows once. Only transform
+   *  the popup lifts away, its margin mark swells once and the passage glows once. Only transform
    *  and opacity animate, on inert copies, so the next selection or key never waits; skipped under reduced motion. */
   function settle(id: string, note: string) {
     const ann = annOf(id);
@@ -2182,81 +2365,62 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
   }
 
-  const motionMs = (name: string, or: number) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || or;
 
-  /** The vein (D240, Tyler's pick A + C, 2026-11-13): a new highlight's colour arrives as rows of dots that sweep
-   *  along its lines, swell and join into the tint. An inert overlay over the lines; the real tint is held back
-   *  until the dots have joined, then takes their place. Not on the phone, nor under reduced motion. */
-  function vein(range: Range, intent: Intent) {
+  /** Ink (D467, for D240's dots): a highlight's colour fills along its lines as one pen would, each line
+   *  starting where the last ended; over a type it had (`from`), the new colour takes the old one's place. The real
+   *  tint waits under an inert overlay until the stroke is done. */
+  function ink(range: Range, intent: Intent, from?: Intent) {
     const page = pageRef.current;
-    if (!page || PHONE || still()) return;
-    const box = page.getBoundingClientRect();
+    if (!page || still()) return;
+    const rects = [...range.getClientRects()].filter((r) => r.width);
+    if (!rects.length || rects[0]!.top > innerHeight || rects.at(-1)!.bottom < 0) return;
+    const box = page.getBoundingClientRect(), all = rects.reduce((n, r) => n + r.width, 0);
+    // A long passage's stroke is a faster one: never much over a moment.
+    const ms = motionMs("--t-moment", 600) + Math.min(rects.length - 1, 5) * 60;
+    const words = range.startContainer.parentElement;
     const el = document.createElement("div");
-    el.className = `vein ${intent}`;
-    let lines = 0;
-    for (const r of range.getClientRects()) {
-      if (!r.width) continue;
-      const bit = document.createElement("i");
-      Object.assign(bit.style, { top: `${r.top - box.top}px`, left: `${r.left - box.left}px`, width: `${r.width}px`, height: `${r.height}px` });
-      // A long passage's lines follow one another closely; past the sixth they arrive together.
-      bit.style.setProperty("--i", String(Math.min(lines++, 6)));
-      el.appendChild(bit);
+    el.className = "ink";
+    el.dir = words ? getComputedStyle(words).direction : "";
+    let drawn = 0;
+    for (const r of rects) {
+      for (const [kind, type] of [["new", intent], ...(from ? [["old", from]] : [])]) {
+        const line = document.createElement("i");
+        line.className = `${kind} ${type}`;
+        Object.assign(line.style, { top: `${r.top - box.top}px`, left: `${r.left - box.left}px`, width: `${r.width}px`, height: `${r.height}px`, animationDelay: `${(drawn / all) * ms}ms`, animationDuration: `${(r.width / all) * ms}ms` });
+        el.appendChild(line);
+      }
+      drawn += r.width;
     }
-    if (!lines) return;
-    veining.current.add(range);
+    inking.current.add(range);
     page.appendChild(el);
     setTimeout(() => {
+      inking.current.delete(range);
+      // The tint first, then the stroke over it goes: on a busy Mac the words stood bare in between.
+      flushSync(() => setRepaint((n) => n + 1));
       el.remove();
-      veining.current.delete(range);
-      setRepaint((n) => n + 1);
-    }, motionMs("--t-moment", 600) + Math.min(lines - 1, 6) * 6 * motionMs("--stagger", 16));
+    }, ms + 20);
   }
 
-  /** A highlight made a Key point (D240): loose dots lift off its words and gather in the margin, where its
-   *  mark lands as they arrive. The stone Review will cut starts here. Inert, so no key or click waits on it. */
-  function gather(id: string) {
+  /** A highlight given a type: its mark glides out of the words to the margin (D240). Inert until then, so no key or
+   *  click waits on it. One that had a mark already keeps it where it stands. */
+  function glideMark(id: string) {
     const page = pageRef.current, range = rangeOf(id);
-    if (!page || !range || PHONE || still()) return;
-    const rects = [...range.getClientRects()].filter((r) => r.width);
-    if (!rects.length) return;
-    const fly = motionMs("--t-moment", 600), gap = motionMs("--stagger", 16), N = 18;
-    // After the change renders: the margin draws the mark as the type changes.
-    const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-in-out").trim() || "ease-in-out";
+    const find = () => page?.querySelector<HTMLElement>(`.mark-icon[data-key="${CSS.escape(id)}"]`);
+    if (!page || !range || find() || still()) return;
     let tries = 0;
     requestAnimationFrame(function land() {
-      const mark = page.querySelector<HTMLElement>(`.mark-icon[data-key="${CSS.escape(id)}"]`);
+      const mark = find(), words = range.getClientRects()[0];
       // The mark is drawn a frame or two after the type changes (the margin measures first).
       if (!mark) return void (++tries < 6 && requestAnimationFrame(land));
-      const box = page.getBoundingClientRect(), to = mark.getBoundingClientRect();
-      const tx = to.left + to.width / 2 - box.left, ty = to.top + to.height / 2 - box.top;
-      mark.style.setProperty("--land", `${fly + (N - 1) * gap}ms`);
-      mark.classList.add("gather");
-      const el = document.createElement("div");
-      el.className = "vein-ore";
-      for (let i = 0; i < N; i++) {
-        const r = rects[i % rects.length]!, dot = document.createElement("i");
-        const x = r.left - box.left + r.width * (((i * 37) % 100) / 100), y = r.top - box.top + r.height * (0.25 + ((i * 13) % 50) / 100);
-        el.appendChild(dot);
-        // Up a little, then over to the margin: an arc, as a thing thrown.
-        dot.animate(
-          [
-            { transform: `translate(${x}px, ${y}px) scale(0.4)`, opacity: 0 },
-            { transform: `translate(${x + (tx - x) * 0.35}px, ${y + (ty - y) * 0.35 - 14}px) scale(1)`, opacity: 1, offset: 0.35 },
-            { transform: `translate(${tx}px, ${ty}px) scale(0.7)`, opacity: 1 },
-          ],
-          { duration: fly, delay: i * gap, easing, fill: "both" },
-        );
-      }
-      page.appendChild(el);
-      setTimeout(() => {
-        el.remove();
-        mark.classList.remove("gather");
-      }, fly + N * gap + motionMs("--t-4", 300) + 40);
+      if (!words) return;
+      const at = mark.getBoundingClientRect(), rtl = at.left > words.right;
+      const css = getComputedStyle(document.documentElement);
+      mark.animate([{ translate: `${(rtl ? words.right - 24 : words.left + 24) - at.left}px 0`, opacity: 0 }, { translate: "0 0" }], { duration: motionMs("--t-moment", 600), easing: css.getPropertyValue("--ease-out").trim() || "ease-out" });
     });
   }
 
   /** Where the popup sits for a highlight, in the page's coordinates, kept inside the page. */
-  function placeFor(range: Range, room = 160) {
+  function placeFor(range: Range, room: number) {
     const page = pageRef.current;
     if (!page) return null;
     const rect = range.getClientRects()[0] ?? range.getBoundingClientRect();
@@ -2270,7 +2434,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** The popup's centre across the page, kept inside it. */
   function leftFor(x: number, box: DOMRect) {
-    const half = 230; // half the widest popup (a long note's, .popup.wide), plus room
+    // Half the widest popup (a long note's, .popup.wide), plus room; on a page narrower than that, its middle,
+    // where a popup is as wide as the page lets it be (styles.css, .popup).
+    const half = Math.min(230, box.width / 2);
     // The phone page starts at x=0 and carries the popup as it slides back from the note.
     // Subtracting its moving left edge here leaves the popup off screen when the slide ends.
     return PHONE ? innerWidth / 2 : Math.min(Math.max(x - box.left, half), box.width - half);
@@ -2307,6 +2473,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const first = rects[0] ?? range.getBoundingClientRect();
     const box = page.getBoundingClientRect();
     const view = scrollRef.current ? band() : { top: 0, bottom: innerHeight };
+    if (PHONE) {
+      // The bars float over the scroller. A new Question field can push the next tap
+      // under Back, even when the popup still fits inside the scroller itself.
+      const bar = page.closest(".phone-source")?.querySelector(".phone-bar");
+      const tools = readerRef.current?.querySelector(".phone-tools");
+      if (bar) view.top = Math.max(view.top, bar.getBoundingClientRect().bottom);
+      if (tools) view.bottom = Math.min(view.bottom, tools.getBoundingClientRect().top);
+    }
     const height = popupRef.current?.offsetHeight ?? 80;
     const last = rects.at(-1) ?? first;
     const place = marginForHighlight(aim.up === false ? last : first, view, height);
@@ -2315,7 +2489,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return { top: at.y - box.top, left: leftFor(at.x, box), below: at.below, pointer: undefined };
   }
 
-  /** Where the pointer was when the popup opened, kept so a reflow moves it the same way. */
+  /** Where the pointer was when the popup opened, its `y` down the page, kept so a reflow moves it the same way. */
   const aimRef = useRef<Aim>({});
 
   function openPopup(id: string, range: Range, aim: Aim = {}) {
@@ -2323,7 +2497,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // opened unseen, to take his keys.
     if (!ready) return;
     if (popup && popup.id !== id) keepNote();
-    aimRef.current = aim;
+    aimRef.current = aim.y === undefined || !pageRef.current ? aim : { ...aim, y: aim.y - pageRef.current.getBoundingClientRect().top };
     const at = popupAt(range, aim);
     if (!at) return;
     const a = annOf(id);
@@ -2344,11 +2518,23 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const page = pageRef.current;
     if (!popup?.id || !page) return;
+    // Its first size is measured here, so its side is settled only after that.
+    let settled = false;
     const reposition = () => {
       const range = rangeOf(popup.id);
-      // The text moved under the pointer: keep the side, centre on the passage again.
-      const at = range && popupAt(range, { up: aimRef.current.up });
-      if (at) setPopup((cur) => (cur && sameId(cur.id, popup.id) ? { ...cur, ...at } : cur));
+      // The text moved under the pointer: keep the side, centre on the passage again. A passage taller than the view
+      // keeps it by the pointer: this runs as it opens too, and put it at the passage's end, off the phone's screen.
+      const { up, y } = aimRef.current;
+      // Scrolled out of sight in a box of its own (a transcript, a table), it leaves the popup by the edge it went under.
+      if (!range || !inBox(range.getBoundingClientRect(), range)) return;
+      const top = page.getBoundingClientRect().top;
+      const keep = settled;
+      settled = true;
+      setPopup((cur) => {
+        if (!cur || !sameId(cur.id, popup.id)) return cur;
+        const at = popupAt(range, !keep ? { up, y: y === undefined ? y : y + top } : cur.below ? { up, y: cur.top + top - GAP, was: "below" } : { up, was: "above" });
+        return at ? { ...cur, ...at } : cur;
+      });
     };
     const obs = new ResizeObserver(reposition);
     obs.observe(page);
@@ -2359,8 +2545,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (side?.lastElementChild) obs.observe(side.lastElementChild);
     if (inMargin) scroll?.addEventListener("scroll", reposition);
     side?.addEventListener("scroll", reposition);
+    const at = rangeOf(popup.id), own = at && ownBox(at);
+    own?.addEventListener("scroll", reposition);
     return () => {
       obs.disconnect();
+      own?.removeEventListener("scroll", reposition);
       scroll?.removeEventListener("scroll", reposition);
       side?.removeEventListener("scroll", reposition);
     };
@@ -2381,7 +2570,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || !index || body === undefined || !src) return;
     const r = rangeFor(index, src, body, { exact: m.quote, prefix: "", suffix: "", start: m.start ?? 0 });
     if (!r) return p.notify("Couldn’t find that passage in the text any more.", "error");
-    markPlace();
+    markPlace(true);
     toThird(r, "smooth");
     paint("hl-evidence-on", [r], UNDER);
     window.setTimeout(() => unpaint("hl-evidence-on"), 2400);
@@ -2403,7 +2592,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (annOf(id)?.anchor === null) p.notify("The passage it was marked on is no longer in this source. Find the words and mark them again.", "error", undefined, undefined, undefined, false, "unplaced-passage");
       return;
     }
-    markPlace();
+    markPlace(true);
     toThird(range);
     fresh.current = null;
     openPopup(id, range);
@@ -2436,8 +2625,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return range ? (sourceQuote(src, doc.body, index, range)?.start ?? null) : null;
   }
 
-  /** How far he got (D100), for a finish partway: the furthest word spoken in a video he has played, or
-   *  in text the last block in view, kept as a body offset. */
+  /** Where he stands, the word spoken in a video he has played or in text the last block in view, and how far he has
+   *  read: body offsets. A finish covers the further of the two (D100). */
   function noteReached() {
     const index = idx.current;
     if (!index || !src || !doc || !docEl.current || !scrollRef.current || shelved()) return;
@@ -2452,9 +2641,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     const q = range && sourceQuote(src, doc.body, index, range);
     if (!q) return;
-    const key = `ore.reached.${p.id}`;
-    if (q.start + q.exact.length > (Number(load(key)) || 0)) save(key, String(q.start + q.exact.length));
-    // How far he has read, for the tutor (D382): the same place, but not while he is off on a trip
+    save(`ore.stopped.${p.id}`, String(q.start + q.exact.length));
+    // How far he has read, for the tutor (D382) and Finish: the furthest of these, but not while he is off on a trip
     // through the source (a jump to a later chapter, a long flick down), which is looking ahead, not reading.
     const read = `ore.read.${p.id}`;
     if (!way.current.going && q.start + q.exact.length > (Number(load(read)) || 0)) save(read, String(q.start + q.exact.length));
@@ -2498,20 +2686,27 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   function createHighlight(sel: Range, intent: Intent = "keep", aim?: Aim, popupToo = true, lookedUp = false): string | undefined {
     const index = idx.current;
     if (!doc || !src || !index) return;
-    const range = wholeMath(sel); // a formula is highlighted whole, as it is saved
+    const range = pastStamp(wholeMath(sel)); // a formula is highlighted whole, as it is saved, and a transcript's time is not
     const text = range.toString();
     if (!text.trim()) return;
     unfoldAcross(range); // notes folded between its ends are in it: he sees what it holds
     const q = sourceQuote(src, doc.body, index, range);
-    const args = ["highlight", p.id, opt("exact", q?.exact ?? text.trim()), "--intent", intent];
+    const exact = q?.exact ?? text.trim();
+    // Never without a place: the core saves the match nearest it, not the first one in the source; Collected lists it under its heading at once.
+    const start = q?.start ?? sourceHint(src, index, range);
+    const args = ["highlight", p.id, opt("exact", exact), "--intent", intent, "--start", String(start)];
     if (lookedUp) args.push("--looked-up");
-    // Never without a place: the core saves the match nearest it, not the first one in the source.
-    args.push("--start", String(q ? q.start : sourceHint(src, index, range)));
     const tmp = hl.standIn();
+    // Words already highlighted keep their colour: the popup opens on the highlight they have.
+    const had = [...ranges.current.values()].some((r) => r.compareBoundaryPoints(Range.START_TO_START, range) <= 0 && r.compareBoundaryPoints(Range.END_TO_END, range) >= 0);
     ranges.current.set(tmp, range);
-    vein(range, intent);
+    if (!had) ink(range, intent);
+    if (way.current.looking && !lookedUp) {
+      way.current.marked(scrollRef.current?.scrollTop ?? 0);
+      savePlace.current();
+    }
     let moveRange: ((on: boolean) => void) | undefined;
-    hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact: text, prefix: "", suffix: "", start: 0, end: 0, status: "open", ...(lookedUp && { looked_up: true }) }, {
+    hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact, prefix: "", suffix: "", start, end: start + exact.length, status: "open", ...(lookedUp && { looked_up: true }) }, {
       moved: (on) => moveRange?.(on),
       // The save is back: the passage's place moves to the saved id, before the list does.
       saved: (ann, was) => {
@@ -2550,7 +2745,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         p.notify(placeError(e), "error");
       },
     });
-    if (intent === "card") gather(tmp);
+    if (intent !== "keep") glideMark(tmp);
     if (popupToo) {
       if (intent === "question" || intent === "apply") focusField.current = intent;
       openPopup(tmp, range, aim);
@@ -2561,7 +2756,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** A passage chosen with the mouse or the keyboard: inside a highlight he already made, that one opens
    *  (with the type he keyed) instead of stacking a second; otherwise it becomes a new highlight. */
-  const holderOf = (r: Range) => holding(ranges.current, r);
+  const holderOf = (r: Range) => holding(ranges.current, pastStamp(r));
   function highlightRange(r: Range, intent?: Intent, aim?: Aim, snap = false) {
     const inside = holderOf(r);
     if (inside) {
@@ -2658,15 +2853,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   function setIntentOf(id: string, intent: Intent, enabled = true) {
+    const a = annOf(id), range = rangeOf(id), next = enabled ? intent : "keep";
+    if (a && range) {
+      const was = tintOf(marksOf(a)), now = tintOf(marksAfter(a, intent, enabled));
+      if (was !== now) ink(range, now, was);
+    }
     const done = hl.setIntent(id, intent, enabled, (back) => {
       const key = typeKey.current;
       if (key && !key.undo) key.undo = back;
     });
-    if (intent === "card" && enabled) gather(id);
+    if (next !== "keep") glideMark(id);
     return done;
   }
 
-  const annStep = hl.step;
 
   function moveBetween(id: string, from: Range, to: Range) {
     return (on: boolean) => {
@@ -2678,7 +2877,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** An edge let go: the passage is saved where it now ends, and the popup comes back beside it. */
   async function dropEdge(id: string, edge: Range, was: Range) {
-    const range = wholeMath(edge); // an edge let go in a formula takes all of it, as it is saved
+    const range = pastStamp(wholeMath(edge)); // an edge let go in a formula takes all of it, as it is saved
     const index = idx.current;
     const a = annOf(id);
     const same = range.compareBoundaryPoints(Range.START_TO_START, was) === 0 && range.compareBoundaryPoints(Range.END_TO_END, was) === 0;
@@ -2768,7 +2967,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const a = highlight && annOf(highlight);
     if (!a || !highlight) return p.notify("Couldn’t quote this highlight. Select the passage again.", "error");
     const start = a.anchor?.start ?? a.start;
-    const heading = headingAt(sourceHeadings(doc.body), start);
+    const heading = headingAt(sourceHeadings(doc.body), start, doc.body);
     setQuoting({ target: { kind: "item", id: p.id, highlight, title: heading?.title || doc.title }, words: passagesIn(doc.body)(a.exact, start) });
     p.onShowSide("note", true);
   };
@@ -2824,7 +3023,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const cut = !!el && (!asTranscript || cardMode) && !el.closest(".video-card") && !annOf(id)?.point;
     return [
       ...(pdf ? [{ id: "page", label: "Show on the page", run: () => showOnPage(range) }] : []),
-      ...(video && words ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
+      ...(spokenAt(id) !== null ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
       ...(lookable(range.toString()) ? [{ id: "look-up", label: "Explain", hint: label(keys["look-up"]), run: () => lookUp(range, { id }) }] : []),
       { id: "copy-highlight", label: "Copy with source", hint: label(keys.copy), run: () => copyHighlight(id) },
       ...quoteAction(id),
@@ -2868,17 +3067,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** "Start from here" (D49): plays from the highlight's first word. A fresh, untouched selection
    *  was only a way to point, so its Keep highlight goes; an existing highlight stays. */
   function startHere(id = popup?.id) {
-    const range = id && rangeOf(id);
-    if (!id || !range || !words || !idx.current) return;
-    const i = wordAtOffset(words, skeletonOffset(idx.current, range.startContainer, range.startOffset));
+    const t = id ? spokenAt(id) : null;
+    if (!id || t === null) return;
     const ann = annOf(id);
     const drop = popup?.id === id && sameId(fresh.current, id) && ann?.intent === "keep" && !written(ann, popup);
-    if (i >= 0) seekTo(words.time[i]!, true);
+    seekTo(t, true);
     if (drop) void remove(false);
     else if (popup) closePopup();
   }
 
-  const markLookedUp = hl.lookedUp;
 
   /** Explain (D97) on a word: a term he had to look up is one he didn't know, so it stays highlighted,
    *  marked looked up, and the plan weighs it at the finish (D318). With no highlight there
@@ -2888,7 +3085,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (from) {
       ann = from.id;
       closePopup();
-      if (!annOf(from.id)?.looked_up) void realId(from.id).then((id) => markLookedUp(id));
+      if (!annOf(from.id)?.looked_up) void realId(from.id).then((id) => hl.lookedUp(id));
     } else if (!holderOf(range)) {
       // Inside a passage he highlighted, no second highlight is stacked on it (the passage is his mark).
       ann = createHighlight(range, "keep", undefined, false, true) ?? null;
@@ -2960,7 +3157,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       ranges.current.set(ann.id, range);
       setAnns((l) => [...l.filter((a) => a.id !== ann.id), ann]);
       setLookup((cur) => cur && cur.range === range ? { ...cur, ann: ann.id } : cur);
-      const s = annStep(ann.id);
+      const s = hl.step(ann.id);
       p.notify("Question added", "quiet", s.remove, s.bring);
       return ann.id;
     } catch (e) {
@@ -2981,14 +3178,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.key.length !== 1 || e.key === " ") return;
       if (!note.value && INTENTS.some((i) => is(e, i))) return;
       e.stopImmediatePropagation();
-      note.focus();
+      toEnd(note);
       if (numbered(e)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [popup, p.blocked]);
 
-  useEffect(() => {
+  // With the change that shows, not after it is drawn: Esc on a fresh Explain still met the keys from before it, and left the source.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (p.blocked || closedBook) return;
       const t = e.target as HTMLElement;
@@ -3105,7 +3303,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       }
       if (doc && !popup && !inField && !inNote && (is(e, "rename") || is(e, "archive") || (is(e, "pin") && !doc.archived_at))) {
         e.preventDefault();
-        if (is(e, "rename")) setRenaming(true);
+        if (is(e, "rename")) editHead(setRenaming);
         else if (is(e, "pin")) pinRef.current();
         else p.onArchive(doc);
         return;
@@ -3247,7 +3445,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const onScroll = () => {
     lastScroll.current = performance.now();
     if (tip) setTip(null);
-    if (PHONE && scrollRef.current && performance.now() - lastTouch.current < 2000) {
+    // The page moving a selection clear of the highlight bar is no scroll of his: the bars stay.
+    if (PHONE && scrollRef.current && performance.now() < clearing.current) lastTop.current = scrollRef.current.scrollTop;
+    else if (PHONE && scrollRef.current && performance.now() - lastTouch.current < 2000) {
       // The bars go as he scrolls down to read and come back at either end; a scroll back up to reread leaves
       // them away, and a single tap on the text brings them (Books, D156). Only his finger's scroll: coming
       // back to a saved place or a jump to a passage keeps them.
@@ -3264,41 +3464,69 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     savePlace.current = () => {
       scrollTimer.current = 0;
       const el = scrollRef.current;
-      if (!el) return;
+      if (!el || way.current.looking || earlyFrom.current?.look || shelved()) return;
       // A long text still being drawn behind what he reads: his place is kept all the same, where it can be told
       // without the text above it (a block counted within its slab).
       const text = docEl.current ?? el.querySelector<HTMLElement>("article.doc");
       const place = text && placeAt(el, text);
-      if (!ready && slabOfPlace(place) === null) return;
-      save(scrollKey, String(Math.round(el.scrollTop)));
-      if (place) save(placeKey, place);
-      if (!ready) return;
-      // How far down he is, for Continue reading on Home (D58).
-      save(`ore.pos.${p.id}`, (el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight)).toFixed(3));
+      if (!docEl.current && slabOfPlace(place) === null) return;
+      if (!docEl.current) return keepSpot(p.id, { scroll: el.scrollTop, place, pos: null });
+      // How far down he is, for Continue reading on Home (D58). A transcript in its own box counts at its whole length:
+      // as far as he has scrolled it, or all of it once it is above him.
+      const box = followBox();
+      const more = box ? box.scrollHeight - box.clientHeight : 0;
+      const talk = box && box.getBoundingClientRect().bottom > el.getBoundingClientRect().top ? box.scrollTop : more;
+      const said = box && his.current && !following.current ? placeAt(box, box) : null;
+      keepSpot(p.id, { scroll: el.scrollTop, place, talk: said, pos: (el.scrollTop + talk) / Math.max(1, el.scrollHeight - el.clientHeight + more) }, !doc?.preview);
       noteReached();
+      // Read on from where it opened: `to` is another screen's foot when he stopped on his other device.
+      if (comeback && Math.abs(Number(load(`ore.stopped.${p.id}`)) - (comeback.from ??= Number(load(`ore.stopped.${p.id}`)))) > COMEBACK_READ_ON_CHARS) endComeback();
     };
     scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
   };
   // He left inside that wait (a jump, then straight out): the place is saved as he goes, while the text is
   // still on the page, or he comes back to the place before it.
   useLayoutEffect(() => () => {
-    if (!scrollTimer.current) return;
-    clearTimeout(scrollTimer.current);
-    savePlace.current();
+    if (scrollTimer.current) clearTimeout(scrollTimer.current), savePlace.current();
+    sendPlaces();
   }, [p.id]);
   // The app itself going away inside that wait (a quit, a reload, the iPhone app put away) runs no cleanup: the
   // place is saved as the page hides, or a jump made a moment before is forgotten (real-use round 11).
   useEffect(() => {
     const flush = () => {
-      if (!scrollTimer.current) return;
-      clearTimeout(scrollTimer.current);
-      savePlace.current();
+      if (scrollTimer.current) clearTimeout(scrollTimer.current), savePlace.current();
+      return sendPlaces();
     };
-    const hidden = () => document.visibilityState === "hidden" && flush();
-    addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", hidden);
-    return () => (removeEventListener("pagehide", flush), document.removeEventListener("visibilitychange", hidden));
+    // The Mac's window left for the iPhone: the place goes before he picks it up.
+    addEventListener("blur", flush);
+    const off = onLeave(flush);
+    return () => (off(), removeEventListener("blur", flush));
   }, []);
+  // He read on in this source on his other device while it stood open here: the page goes there, with the way back
+  // offered. Not while he does something with what is on it now, or came for a passage: then as he leaves the source.
+  const busy = useRef((): boolean => false);
+  busy.current = () => !!scrollTimer.current || way.current.looking || find.open || shelved() || !!popup || !getSelection()?.isCollapsed ||
+    player.playing || !!listen?.playing || !!document.activeElement?.closest("input, textarea, [contenteditable=true]");
+  useEffect(() => {
+    const came = (e: Event) => {
+      const at = (e as CustomEvent<Place>).detail;
+      if (at.id !== p.id) return;
+      const el = scrollRef.current, text = docEl.current;
+      if (!el || !text || busy.current()) return e.preventDefault();
+      way.current.take(el.scrollTop, performance.now()); // back to here, not to where an earlier trip began
+      markPlace();
+      goTo(el, text, at.place, 1, at.talk && !at.place ? 0 : at.pos); // down the transcript alone, the page is at its top
+      const box = followBox();
+      if (box && at.talk && toPlace(box, box, at.talk)) (following.current = false), (reopened.current = true);
+      stand(el, text);
+    };
+    addEventListener(PLACE_CAME, came);
+    return () => (removeEventListener(PLACE_CAME, came), takeRefused(p.id));
+  }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The text is whole: where he has moved to meanwhile counts now, then a place that came meanwhile.
+  useEffect(() => {
+    if (ready) savePlace.current(), takeRefused(p.id);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A press anywhere off the popup closes it and keeps the highlight (Notion, Readwise Reader): in the
   // margins beside the text and around the page too, not only on the page (whose press closes it below).
@@ -3324,6 +3552,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!PHONE && (e.button === 2 || e.ctrlKey)) {
       const hit = hitTest(ranges.current, e.clientX, e.clientY);
       if (hit && withinHighlight(hit)) e.preventDefault();
+    }
+    // WebKit starts no selection from a link, draggable or not (`canStartSelection`): for the moment it decides, the
+    // link is plain text. It is a link again right after, or by the release if that is sooner, so a click follows it.
+    const link = !PHONE && e.button === 0 && docEl.current?.contains(e.target as Node) && (e.target as Element).closest("a[href]");
+    if (link) {
+      const href = link.getAttribute("href")!;
+      link.removeAttribute("href");
+      const back = () => link.setAttribute("href", href);
+      setTimeout(back);
+      addEventListener("pointerup", back, { capture: true, once: true });
     }
     // A click that is not the third of a triple: the double click's sentence is kept now, quietly (no popup,
     // and the selection this click starts is left alone).
@@ -3401,6 +3639,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   // One click opens a link (Safari, Readwise Reader): the web in his browser, a footnote or heading
   // in this page. A drag across one selects text instead: no link opens while text is selected.
+  const earlyLink = useRef<(() => void) | null>(null);
+  /** He went elsewhere since: a link still waiting for its place no longer pulls him there. */
+  const dropEarlyLink = () => void (earlyLink.current = null);
   const followLink = (href: string, from?: Element) => {
     const dec = (t: string) => {
       try {
@@ -3412,6 +3653,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A local file, a script or data link: the page's text keeps it inert, with no address left to name.
     if (!href) return p.notify("Ore doesn’t open this kind of link (a file on the computer or a script).", "error");
     if (href.startsWith("#")) {
+      // A long text still being drawn: where the link goes may not be there yet.
+      if (!docEl.current) return void (earlyLink.current = () => followLink(href, from));
       const id = href.slice(1);
       const el = docEl.current;
       const ids = el ? Array.from(el.querySelectorAll("[id]")).filter((n) => n.id === id || n.id === dec(id)) : [];
@@ -3420,11 +3663,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const byId = (from && (id.startsWith("fnref-") ? ids.findLast((n) => n.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING) : noteFor(from))) || ids[0];
       const heads = !byId && el ? Array.from(el.querySelectorAll("h1, h2, h3, h4, h5, h6")) : [];
       const heading = heads[headingFor(heads.map((h) => h.textContent ?? ""), dec(id))];
-      if (byId || heading) {
-        markPlace();
-        unfold(byId ?? heading);
-        layOut(byId ?? heading);
-        return (byId ?? heading)!.scrollIntoView({ block: heading ? "start" : "center" });
+      // A book's link to a page or a figure names the line there by its first words.
+      const lines = !byId && !heading && el ? Array.from(el.querySelectorAll("p, li:not(:has(> p))")) : [];
+      const line = lines[lineFor(lines.map((l) => l.textContent ?? ""), dec(id))];
+      let to = byId ?? heading ?? line;
+      // A figure's caption, or a table's saved as a picture, shows under its picture (or pictures), not alone.
+      if (line && /^.{0,20}\b(?:fig|table)/i.test(line.textContent!)) for (let b; (b = blockBefore(to!)) && b.querySelector("img") && !b.textContent!.trim(); ) to = b;
+      if (to) {
+        markPlace(hasPlace() && (to !== heading || lookedUp(heading!.textContent ?? "")));
+        unfold(to);
+        layOut(to);
+        return to.scrollIntoView({ block: to === byId || to === line ? "center" : "start" });
       }
       // The phone can't reimport (D78): the step is the Mac's.
       return p.notify(`That part of the page wasn’t saved with it.${doc?.reimport ? (PHONE ? " Reimport the source on your Mac to fetch it again." : " Reimport the source from its ⋯ menu to fetch it again.") : ""}`, "error");
@@ -3437,11 +3686,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A picture that links to its own file is inside a link: the click must not also follow it.
     if (fig) return e.preventDefault(), setZoom(fig);
     const a = (e.target as Element).closest?.("a[href]");
-    if (!a || !docEl.current?.contains(a)) return;
+    if (!a || !(docEl.current ?? drawing.current)?.contains(a)) return;
     e.preventDefault();
     if (window.getSelection()?.isCollapsed === false) return;
     // On a touch screen a footnote's mark shows its note where it is, as Books does.
-    if (a.matches("a.fn") && matchMedia("(hover: none)").matches) return showNote(a);
+    if (a.matches("a.fn") && matchMedia("(hover: none)").matches) return showNote(a, true);
     followLink(a.getAttribute("href")!, a);
   };
 
@@ -3449,8 +3698,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // there and ⌘] to the jump again before they leave the source, as Safari's anchor history and Books'
   // Back to page do. Caught first, so the app's view history only takes over once these run out.
   /** Each a passage, not a distance down the page: the text above it can be laid out at another height since (slabs.ts). */
-  type Stop = { at: number; put: () => void };
-  const stop = (el: HTMLElement): Stop => ({ at: el.scrollTop, ...((docEl.current ?? drawing.current) ? { put: placeHeld(el, (docEl.current ?? drawing.current)!).put } : { put: ((y) => () => void (el.scrollTop = y))(el.scrollTop) }) });
+  type Stop = { at: number; /** He was there to look something up: going to it again is no more. */ look: boolean; put: () => void };
+  const stop = (el: HTMLElement): Stop => {
+    // A line above him can change in the same frame as the press, before ResizeObserver. Hold the
+    // passage before history and the chip take his place, on the way out and on the way back.
+    syncPlace.current?.();
+    const at = el.scrollTop, text = docEl.current ?? drawing.current;
+    return { at, look: way.current.looking, put: text ? placeHeld(el, text).put : () => void (el.scrollTop = at) };
+  };
   const places = useRef<{ back: Stop[]; fwd: Stop[] }>({ back: [], fwd: [] });
   // Reader handles Go before the library does. Publish both the passage stack and
   // the return chip so the native menu never takes a working shortcut away.
@@ -3461,13 +3716,18 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     forward: !!places.current.fwd.length,
   });
   useEffect(() => { publishPlaces(); }, [backTo, onPassages, p.id]);
-  const markPlace = () => {
+  /** He has read here before: a passage looked up in a source he never opened is where he starts. */
+  const hasPlace = () => Number(load(scrollKey) ?? 0) > 0;
+  /** `look`: the jump is to look something up, so his reading place stays (`way-back.ts`). */
+  const markPlace = (look = false) => {
     const el = scrollRef.current;
     if (!el) return;
-    if (places.current.back.at(-1)?.at !== el.scrollTop) places.current = { back: [...places.current.back, stop(el)], fwd: [] };
+    his.current = false;
+    const from = stop(el);
+    if (places.current.back.at(-1)?.at !== from.at) places.current = { back: [...places.current.back, from], fwd: [] };
     // Before a long text is whole there is no way back to keep yet: where he was is kept for it (the first jump's).
-    if (!docEl.current && drawing.current) earlyFrom.current ??= placeHeld(el, drawing.current);
-    leave();
+    if (!docEl.current && drawing.current) earlyFrom.current = { was: earlyFrom.current?.was ?? placeHeld(el, drawing.current), look };
+    leave(look);
     publishPlaces();
   };
   // Back to where you were (D375, `way-back.ts`): the place a trip through the source started from
@@ -3484,11 +3744,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     setBackTo(el && origin.current && way.current.from !== null ? way.current.dir(el.scrollTop) : null);
   };
   /** Just before the page jumps. */
-  const leave = () => {
+  const leave = (look = false) => {
     const el = scrollRef.current;
     if (!el || !docEl.current) return;
     if (!way.current.going) origin.current = placeHeld(el, docEl.current);
-    way.current.jump(el.scrollTop, performance.now());
+    way.current.jump(el.scrollTop, performance.now(), look);
   };
   /** The page was put back in place after a reflow: no move of his. */
   const wayPut = () => scrollRef.current && way.current.put(scrollRef.current.scrollTop, performance.now(), origin.current?.top());
@@ -3497,16 +3757,62 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || !origin.current) return;
     if (popup) closePopup();
     places.current = { back: [], fwd: [stop(el)] };
-    way.current.take(el.scrollTop, performance.now());
     origin.current.put();
+    way.current.take(el.scrollTop, performance.now());
+    rested.current = origin.current; // off again before the page has come to rest: from here
     origin.current = null;
     setBackTo(null);
     publishPlaces();
     el.focus({ preventScroll: true });
   };
+  // Rename and Edit author from the menu or a key, down the page: their field is in the head, so the head comes into
+  // view (it opened off the screen with the whole title selected, and the next key replaced it unseen). Esc or Enter
+  // goes back to where he was; a click away leaves him where he clicked, with the chip to go back.
+  const headFrom = useRef<{ place: ReturnType<typeof placeHeld>; trip: boolean; looking: boolean; early: typeof earlyFrom.current } | null>(null);
+  const editHead = (set: (on: boolean) => void) => {
+    const el = scrollRef.current, text = docEl.current ?? drawing.current;
+    if (el && text && el.scrollTop > 0) {
+      headFrom.current = { place: placeHeld(el, text), trip: way.current.going, looking: way.current.looking, early: earlyFrom.current };
+      if (!docEl.current) earlyFrom.current = { was: earlyFrom.current?.was ?? headFrom.current.place, look: true }; // as markPlace
+      leave(true);
+      el.scrollTop = 0;
+    }
+    set(true);
+  };
+  // Under a title of many lines in a narrow pane the author's field is still out of view: to the middle, clear of the chip.
+  useLayoutEffect(() => {
+    const el = scrollRef.current, field = el?.querySelector(".title-edit, .author-edit");
+    if (!el || !field) return;
+    const f = field.getBoundingClientRect(), pane = el.getBoundingClientRect();
+    if (f.top < pane.top || f.bottom > pane.bottom) el.scrollTop += (f.top + f.bottom - pane.top - pane.bottom) / 2;
+  }, [renaming, authoring]);
+  const closeHead = (set: (on: boolean) => void, byKey: boolean) => {
+    const from = headFrom.current, el = scrollRef.current;
+    headFrom.current = null;
+    if (!from || !byKey || !el) return set(false);
+    flushSync(() => set(false)); // the title is back at its own height before his place under it is found
+    from.place.put();
+    if (!docEl.current) earlyFrom.current = from.early;
+    if (from.trip) {
+      way.current.resume(from.looking);
+      wayPut();
+    } else {
+      way.current.take(el.scrollTop, performance.now());
+      origin.current = null;
+      setBackTo(null);
+    }
+    el.focus({ preventScroll: true });
+  };
   // Not on the iPhone, whose AI runs on the Mac for now: Remind me could only fail there. Not over Back to current.
-  const comebackShown = !!comeback && !PHONE && ready && !closedBook && !listen && !away;
-  const chipShown = !!backTo && !comebackShown && !closedBook && !listen && !words && !(PHONE && panelShown);
+  const endComeback = () => {
+    comebacks.delete(p.id);
+    if (!document.activeElement || document.activeElement === document.body || document.activeElement.closest(".comeback")) scrollRef.current?.focus({ preventScroll: true });
+    setComeback(null);
+  };
+  // The way back takes its place in the same render, before the effect forgets the question.
+  useEffect(() => void (comeback && backTo && endComeback()), [backTo, comeback]); // eslint-disable-line react-hooks/exhaustive-deps
+  const comebackShown = !!comeback && !backTo && !PHONE && ready && !closedBook && !listen && !away;
+  const chipShown = !!backTo && !closedBook && !listen && !words && !(PHONE && panelShown);
   // The toasts stand above the chip: told to them (Toast.tsx), who move only while a toast shows.
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("ore:way-back", { detail: chipShown }));
@@ -3525,7 +3831,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     const onScroll = () => {
       // Read aloud or played, the page follows the voice: that is no trip of his.
-      if (following.current && (words || speaker.current)) way.current.put(el.scrollTop, performance.now());
+      // So is the page moving a selection clear of the highlight bar.
+      if ((following.current && (words || speaker.current)) || performance.now() < clearing.current) way.current.put(el.scrollTop, performance.now());
       else way.current.scroll(el.scrollTop, performance.now());
       showWay();
       clearTimeout(t);
@@ -3554,10 +3861,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       e.stopImmediatePropagation();
       // The chip's key: all the way back to where the trip started, not one stop at a time.
       if (chip) return goBackRef.current();
-      leave();
-      const other = by === "back" ? "fwd" : "back";
-      places.current[other].push(stop(el));
-      places.current[by].pop()!.put();
+      const to = places.current[by].pop()!;
+      places.current[by === "back" ? "fwd" : "back"].push(stop(el));
+      leave(to.look);
+      to.put();
       publishPlaces();
     };
     window.addEventListener("keydown", onKey, true);
@@ -3584,6 +3891,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const stamp = video && (e.target as HTMLElement).closest?.<HTMLElement>(".ts");
     if (stamp) return seekTo(Number(stamp.dataset.t), true);
     const sel = window.getSelection();
+    // A drag begun in the card's transcript and let go past its edge ends at the last line he sees there: beyond it is
+    // the rest of the talk, out of sight.
+    const box = followBox();
+    const b = box?.getBoundingClientRect();
+    if (sel && !sel.isCollapsed && b && box!.contains(sel.anchorNode) && (e.clientY > b.bottom || e.clientY < b.top)) {
+      const c = e.clientY > b.bottom ? document.caretRangeFromPoint(b.right - 20, b.bottom - 6) : document.caretRangeFromPoint(b.left + 90, b.top + 6);
+      if (c && box!.contains(c.startContainer)) sel.extend(c.startContainer, c.startOffset);
+    }
     if (sel && !sel.isCollapsed && sel.rangeCount) {
       const r = sel.getRangeAt(0);
       if (el.contains(r.startContainer) && el.contains(r.endContainer)) {
@@ -3607,7 +3922,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             const now = sel.rangeCount ? sel.getRangeAt(0) : null;
             const same = !!now && now.compareBoundaryPoints(Range.START_TO_START, range) === 0 && now.compareBoundaryPoints(Range.END_TO_END, range) === 0;
             // One that runs past the text is no drag in it (a triple click on the last paragraph, in WebKit): cleared too.
-            if (!now || same || !el.contains(now.startContainer) || !el.contains(now.endContainer)) sel.removeAllRanges();
+            // One wholly outside the text is his caret in a field, the popup's note already typed in: clearing it left
+            // the rest of his words going nowhere (F2266).
+            const past = !!now?.intersectsNode(el) && !(el.contains(now.startContainer) && el.contains(now.endContainer));
+            if (same || past) sel.removeAllRanges();
           }, 0);
         };
         if (e.detail === 2) {
@@ -3641,6 +3959,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const e = early.current;
     early.current = null;
     if (ready && e && !window.getSelection()?.isCollapsed) onMouseUp(e);
+    const go = earlyLink.current;
+    dropEarlyLink();
+    if (ready) go?.();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // iPhone: a selection made with the touch handles fires no mouseup, so once it settles the four
@@ -3653,6 +3974,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     if (!PHONE) return;
     let timer = 0;
+    // The bar waits for his finger to lift: come up under a long press still held, the lift lands on the bar and
+    // iOS runs the selection from there back to the start of the text (F2374).
+    let down = false;
+    let waiting = false;
+    /** The selection at its last change, to tell a handle he moves from a new selection. */
+    let seen: Range | null = null;
     const selected = () => {
       const sel = window.getSelection();
       const el = docEl.current;
@@ -3662,25 +3989,82 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     const settle = () => {
       clearTimeout(timer);
-      if (!selected()) return setTouchSel(null);
+      const now = selected();
+      // A handle moved before the bar first came up: the page stays under it, as it does after (below).
+      if (now && seen && !down && keepsEnd(seen, now) && String(seen) !== String(now)) cleared.current = seen;
+      seen = now?.cloneRange() ?? null;
+      if (!now) return setTouchSel(null);
       // Clear the full-width bar as soon as the handle moves. Waiting for the colours left the
       // bottom line under a button, so dragging to it could no longer turn the page.
       setTouchSel("moving");
       timer = window.setTimeout(() => {
+        if ((waiting = down)) return;
         const r = selected();
         if (!r) return setTouchSel(null);
         touchRange.current = r.cloneRange();
         setTouchSel("ready");
       }, 300);
     };
+    // The page moving the selection clear of the bar (below) is no scroll of his: the bar stays.
+    const scrolled = () => performance.now() > clearing.current && settle();
+    const pressed = () => void (down = true);
+    const lifted = (e: globalThis.TouchEvent) => {
+      down = e.touches.length > 0;
+      if (!down && waiting) settle();
+    };
     document.addEventListener("selectionchange", settle);
-    document.addEventListener("scroll", settle, true);
+    document.addEventListener("scroll", scrolled, true);
+    document.addEventListener("touchstart", pressed, { passive: true });
+    document.addEventListener("touchend", lifted);
+    document.addEventListener("touchcancel", lifted);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("selectionchange", settle);
-      document.removeEventListener("scroll", settle, true);
+      document.removeEventListener("scroll", scrolled, true);
+      document.removeEventListener("touchstart", pressed);
+      document.removeEventListener("touchend", lifted);
+      document.removeEventListener("touchcancel", lifted);
     };
   }, []);
+  // The bar is drawn where a word low on the screen is: a long press there left the word and its handles under
+  // the bar, where they can't be seen or dragged, and the next press on the word made a highlight
+  // (F2374). The page moves up until the selection's end and its handle are above the bar.
+  const touchBar = useRef<HTMLDivElement>(null);
+  /** Until when a scroll is the page's own move, not his: it leaves the bar, the top bars and his way back alone. */
+  const clearing = useRef(0);
+  /** The selection the page last looked at: one end still where it was is a handle he moved, and the page stays. */
+  const cleared = useRef<Range | null>(null);
+  const barShown = touchSel === "ready" && !popup && !closedBook;
+  useLayoutEffect(() => {
+    const bar = touchBar.current;
+    const scroller = scrollRef.current;
+    const r = touchRange.current;
+    if (!touchSel) {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) cleared.current = null;
+      return;
+    }
+    if (!barShown || !bar || !scroller || !r) return;
+    const was = cleared.current;
+    cleared.current = r;
+    // A handle he drags keeps the other end: the page moving under his finger would run the selection on.
+    if (was && keepsEnd(was, r)) return;
+    const rects = [...r.getClientRects()].filter((b) => b.width > 0 && b.height > 0);
+    const first = rects[0];
+    const end = rects.at(-1);
+    // An end past the foot of the screen is a long passage: the page stays, as it does under the Copy bar.
+    if (!first || !end || end.bottom > window.innerHeight) return;
+    const by = Math.min(
+      end.bottom + HANDLE - bar.getBoundingClientRect().top,
+      scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
+      // A tall selection keeps its start on screen.
+      first.top - scroller.getBoundingClientRect().top - HANDLE,
+    );
+    if (by <= 0) return;
+    clearing.current = performance.now() + 1000;
+    scroller.addEventListener("scrollend", () => void (clearing.current = performance.now() + 50), { once: true });
+    scroller.scrollBy({ top: by, behavior: still() ? "instant" : "smooth" });
+  }, [touchSel, barShown]);
   // iPhone: a selection handle held at the bottom of the text a moment turns the page and the selection runs on
   // into the next screen, as in Books; its start held at the top turns back (edge-turn.ts). The handles fire no
   // touch events, so the edge that moved is read from each change of the selection.
@@ -3823,7 +4207,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     });
   };
 
-  const showNote = (mark: Element) => {
+  const showNote = (mark: Element, tapped = false) => {
+    if (tapped) dropEarlyLink();
+    // A long book still being drawn: its own note may not be there yet, and another chapter's has the same number.
+    if (!docEl.current) return void (tapped && (earlyLink.current = () => showNote(mark)));
     const text = noteText(mark);
     if (!text) return;
     const r = mark.getBoundingClientRect();
@@ -3859,20 +4246,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
 
   /** The open source's rename and filing are the lists' (list-actions.ts), this page's one source as the list:
-   *  shown at once, on the history, read again once the newest write settles. A read begun around a write keeps
-   *  the skills as he set them (`filings`), and the Questions list reads again once one has landed (`filed`). */
+   *  shown at once, on the history. Counted in the window's store from when it is asked (store.ts): a read of this
+   *  source begun around it keeps the skills as he set them, and this page and the lists read its row again once it
+   *  settles. The Questions list reads again once one has landed (`filed`). */
   const [filed, setFiled] = useState(0);
   const sourceList = sourceActions({
     ore,
     here: true,
     skills: p.skills,
-    items: (f) => setDoc((cur) => (cur ? { ...cur, ...f([cur as Item])[0] } as Doc : cur)),
+    items: (f) => setDoc((cur) => (cur ? { ...cur, ...f([cur])[0] } : cur)),
     archived: () => {},
-    change: (c) => change(p.notify, { out: filings.writing, settled: p.onChanged, ...c, write: (on) => c.write(on).then(() => setFiled((n) => n + 1)) }),
+    change: (c) => change(p.notify, { out: (w) => windowStore.writing(sourceKeys(c.sources ?? [p.id]), w), ...c, write: (on) => c.write(on).then(() => setFiled((n) => n + 1)) }),
     reloadSkills: p.onSkillsChanged,
   });
-  /** Saves a new title in place (Notion's page title). */
-  const retitle = sourceList.retitle;
 
   /** Sets the author by hand, in place where the byline sits (Readwise Reader's "Edit metadata"): one
    *  that ingest and its PDF metadata missed. Empty clears it. Optimistic, on the history. */
@@ -3883,8 +4269,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       kind: "quiet",
       key: id,
       show: (on) => setDoc((cur) => (cur && cur.id === id ? { ...cur, author: on ? a : before } : cur)),
+      // `ore edit` counts against its row (store.ts): the lists read it again once it lands.
+      out: (w) => windowStore.writing(sourceKeys([id]), w),
       write: (on) => ore("edit", id, "--author", (on ? a : before) ?? ""),
-      settled: p.onChanged,
     });
   }
 
@@ -3896,7 +4283,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     p.notify(`Reimporting “${d.title}”…`, "progress");
     try {
       const r = await ore<{ changed: boolean; removed: unknown[]; unplaced?: unknown[]; step?: string }>("reimport", d.id);
-      if (!r.changed) return p.notify(`“${d.title}” is already up to date`);
+      if (!r.changed) return p.notify(`${inQuotes(d.title)} is already up to date`);
       const lost = lostText(r);
       reimported(d.id, lost ? `Reimported. ${lost}` : "Reimported with the latest text", r.step);
     } catch (e) {
@@ -3934,7 +4321,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const step = (flag: string) => () => ore("audiobook", d.id, flag).then(() => audiobookChanged(d.id));
       // Ended in its own toast, in place of the wait: Show opens the book again from wherever he went meanwhile.
       const show = () => p.onOpenLink({ kind: "item", id: d.id });
-      if (await addAudiobook(d.id, paths, progress)) p.notify(`“${d.title}” plays with its audiobook`, "info", replacing ? undefined : step("--remove"), replacing ? undefined : step("--restore"), show, false, AUDIOBOOK_SLOT);
+      if (await addAudiobook(d.id, paths, progress)) p.notify(`${inQuotes(d.title)} plays with its audiobook`, "info", replacing ? undefined : step("--remove"), replacing ? undefined : step("--restore"), show, false, AUDIOBOOK_SLOT);
     } catch (e) {
       p.notify(errorText(e), "error", undefined, undefined, undefined, false, AUDIOBOOK_SLOT);
     }
@@ -3969,7 +4356,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
 
   /** Files the source under exactly `skills` (its exercises follow), with Undo naming the one that changed. */
-  const fileUnder = (skills: string[], changed: Skill) => doc && sourceList.refile(doc as Item, skills, doc.skills, changed);
+  const fileUnder = (skills: string[], changed: Skill) => doc && sourceList.refile(doc, skills, doc.skills, changed);
   /** A skill typed into the skill picker: made at once, so the picker can tick it. */
   const createSkill = async (name: string) => {
     try {
@@ -3999,8 +4386,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     ? []
     : [
         ...(doc.preview ? [{ id: "keep", label: "Keep as source", run: keepPost }] : []),
-        { id: "rename", label: "Rename…", hint: label(keys.rename), run: () => setRenaming(true) },
-        { id: "author", label: doc.author ? "Edit author…" : "Add author…", run: () => setAuthoring(true) },
+        { id: "rename", label: "Rename…", hint: label(keys.rename), run: () => editHead(setRenaming) },
+        { id: "author", label: doc.author ? "Edit author…" : "Add author…", run: () => editHead(setAuthoring) },
         ...(doc.archived_at ? [] : [{ id: "pin", label: doc.pinned_at ? "Unpin" : "Pin to top", hint: label(keys.pin), run: pin }]),
         ...group([
         ...(doc.status === "done"
@@ -4106,7 +4493,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           <div className="page">
             {p.known && (
               <header className="doc-opening">
-                <h1>{p.known.title}</h1>
+                <h1 ref={titleRef}>{p.known.title}</h1>
                 {p.known.author && <div className="chips"><span className="byline"><span className="by">{p.known.author}</span></span></div>}
               </header>
             )}
@@ -4138,7 +4525,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       fit={fit}
     />
   );
-  const suggested = doc.suggested_skill;
+  const lower = (name: string) => name.trim().toLowerCase();
+  // Not the skill it is in already: a course filed it, or he did, after the AI named one.
+  const suggested = doc.skills.some((s) => lower(p.skills.find((k) => k.id === s)?.name ?? s) === lower(doc.suggested_skill?.name ?? "")) ? undefined : doc.suggested_skill;
   /** Accept or dismiss the skill enrich suggested, with Undo: `ore suggested-skill undo` takes back just
    *  what the accept filed (and a skill it made), and the suggestion returns either way. */
   const suggestion = async (action: "accept" | "dismiss", undoable = true) => {
@@ -4200,6 +4589,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const videoCard: VideoCard | undefined = cardMode
     ? {
         box: boxRef,
+        onScroll,
         open: vc.open,
         transcript: vc.transcript,
         head: (
@@ -4260,7 +4650,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <Hint text={listen.playing ? "Pause" : "Play"} keys="play">
                 {/* Reading aloud is running: the lamp (D263), its ring following each word as it is spoken. */}
                 <button className={`ctl${listen.playing ? " lamp" : ""}`} aria-label={listen.playing ? "Pause" : "Play"} onClick={togglePause}>
-                  {listen.playing && <LampRing size={26} level={() => 0.35 + 0.65 * glow("listen")} />}
+                  {listen.playing && <LampRing level={() => 0.35 + 0.65 * glow("listen")} />}
                   {listen.playing ? <Pause size={15} weight="fill" /> : <Play size={15} weight="fill" />}
                 </button>
               </Hint>
@@ -4284,7 +4674,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </>
           )}
           {/* What he has collected sits in the toolbar (Reeder's article tools), never over the text he reads. */}
-          {readingFor && !PHONE && <ReadingFor qs={doc.prequestions!} onOpen={() => setPreqAsk((n) => n + 1)} />}
+          {readingFor && !PHONE && <ReadingFor qs={doc.prequestions} onOpen={() => setPreqAsk((n) => n + 1)} />}
           {!PHONE && collected}
           {/* Not on the phone: its note is a page of its own, the source already out of sight. */}
           {!PHONE && (
@@ -4333,13 +4723,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           onClose={closeFind}
           onJump={() => {
             if (words) following.current = false;
-            if (!findMarked.current) markPlace();
+            dropEarlyLink();
+            // A search result's own words, not a Find he typed here.
+            if (!findMarked.current) markPlace(hasPlace() && !!find.query && !!p.jumpTo?.startsWith(`find:${find.query}`));
             findMarked.current = true;
           }}
         />
       )}
-      {touchSel === "ready" && !popup && !closedBook && (
-        <div className="touch-highlight" role="group" aria-label="Highlight as">
+      {barShown && (
+        <div ref={touchBar} className="touch-highlight" role="group" aria-label="Highlight as">
           {INTENTS.map((i) => {
             const Glyph = ICON[i];
             return (
@@ -4368,7 +4760,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             {doc.thumbnail && (doc.type === "pdf" || doc.type === "epub" || (!doc.transcript && !!doc.owed?.length)) && <Thumb item={doc} className="doc-thumb" />}
             {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} />}
             {renaming ? (
-              <TitleField className="title-edit" value={doc.title} onSave={(t) => retitle(doc.id, doc.title, t)} onClose={() => setRenaming(false)} />
+              <TitleField className="title-edit" value={doc.title} onSave={(t) => sourceList.retitle(doc.id, doc.title, t)} onClose={(byKey) => closeHead(setRenaming, byKey)} />
             ) : (
               <WithMenu actions={PHONE ? [] : shownActions}>
                 {/* One click renames it in place, as the skill page's name does (Notion's page title);
@@ -4376,6 +4768,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 <h1
                   // By its own first letter, as each block of the text is: an Arabic or Hebrew title reads from the right.
                   dir="auto"
+                  ref={titleRef}
                   className={PHONE ? (wholeTitle ? "whole" : undefined) : "renamable"}
                   // On the phone a long title stops at four lines; a tap shows the rest, and another folds it.
                   onClick={() => (PHONE ? setWholeTitle((v) => !v) : getSelection()?.isCollapsed !== false && setRenaming(true))}
@@ -4388,14 +4781,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <div className="chips">
                 {/* Who, when and its skills wrap as one group, so the original link after them starts flush when it drops to a line of its own. */}
                 <span className="byline">
+                  {(!PHONE || doc.author || authoring || published) && <span className="who">
                   {authoring ? (
-                    <TitleField className="author-edit" label="Author" placeholder="Author" value={doc.author ?? ""} fit onSave={(a) => reauthor(doc.id, doc.author, a.replace(/\s+/g, " ").trim() || undefined)} onClose={() => setAuthoring(false)} />
+                    <TitleField className="author-edit" label="Author" placeholder="Author" value={doc.author ?? ""} fit onSave={(a) => reauthor(doc.id, doc.author, a.replace(/\s+/g, " ").trim() || undefined)} onClose={(byKey) => closeHead(setAuthoring, byKey)} />
                   ) : (
                     doc.author ?
                     (PHONE ? (
                       <span className="by">{doc.author}</span>
                     ) : (
-                      <Hint text="Edit author">
+                      <Hint text={<EditAuthor name={doc.author} of={authorRef} />}>
                         <button className="by" ref={authorRef} onClick={() => setAuthoring(true)}>
                           {doc.author}
                         </button>
@@ -4412,6 +4806,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                     )
                   )}
                   {published && <span className="when">{published}</span>}
+                  </span>}
                   {PHONE ? (
                     doc.skills.map((s) => <SkillChip key={s} skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)
                   ) : suggested && !doc.skills.length ? null : (
@@ -4499,7 +4894,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </div>
           )}
           <TableCtx.Provider value={tables}>
-            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} onDrawn={onDrawn} markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={cardMode ? videoCard : undefined} />
+            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} onDrawn={onDrawn} markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={videoCard} />
           </TableCtx.Provider>
           {!doc.body.trim() && (
             <p className="doc-empty">
@@ -4511,16 +4906,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <button onClick={() => p.setFinishing(true)}>Finish</button>
             </div>
           )}
+          <div className="page-room" />
           {/* Back after a break (D408): where he stopped, asked at the foot of the text. */}
           {comebackShown && (
             <Comeback
               item={p.id}
               to={comeback.to}
-              onClose={() => {
-                comebacks.delete(p.id);
-                setComeback(null);
-                scrollRef.current?.focus({ preventScroll: true });
-              }}
+              onClose={endComeback}
             />
           )}
           {/* Back to where you were: in the scrolling text, so a wheel or a finger on it still scrolls the page. */}
@@ -4647,7 +5039,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                       </button>
                     )}
                   </Hint>
-                  {video && words && (
+                  {spokenAt(popup.id) !== null && (
                     <Hint text="Play from here" side="right">
                       <button tabIndex={-1} className="intent icon extra" aria-label="Play from here" onClick={() => startHere()}>
                         <Play size={14} aria-hidden="true" />
@@ -4693,7 +5085,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </WithMenu>
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
-      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its
@@ -4710,19 +5102,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       )}
       {PHONE && !closedBook && !find.open && (
         <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden || !!touchSel}>
-          {!asTranscript && <ReadingSections scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+          {!asTranscript && <ReadingSections was={Number(load(`ore.pos.${p.id}`)) || 0} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => (dropEarlyLink(), markPlace())} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
           {collected}
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
             <NotePencil size={16} aria-hidden="true" />Note
           </button>
-          {readingFor && <PhoneReadingFor qs={doc.prequestions!} onOpen={() => setPreqAsk((n) => n + 1)} />}
+          {readingFor && <PhoneReadingFor qs={doc.prequestions} onOpen={() => setPreqAsk((n) => n + 1)} />}
           <button aria-label="Find in source" onClick={openFind}>
             <MagnifyingGlass size={16} aria-hidden="true" />Find
           </button>
         </div>
       )}
       </div>
-      {closedBook && hidden && (
+      {/* On the phone the recall's panel covers the whole source: only a scrap of this showed beside it. */}
+      {closedBook && hidden && !PHONE && (
         <div className="hidden-chip">
           <EyeSlash size={15} aria-hidden="true" />
           Source hidden while you answer
@@ -4758,7 +5151,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           bodyRef={sideBody} onBodyMouseDown={sideTab === "note" ? clickBelow(notesField) : undefined}>
           {originalShown && pdf ? (
             <Suspense fallback={null}>
-              <Original file={pdf} page={page} lit={lit} />
+              <Original key={pdf} file={pdf} page={page} pageInView={pageInView} lit={lit} />
             </Suspense>
           ) : originalShown && deck ? (
             <Suspense fallback={null}>
@@ -4782,29 +5175,31 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                       <button className="pill-btn small" onClick={() => void endBlock(true)}>Done</button>
                     </Hint>
                     <Hint text={<>Back to the source <kbd>Esc</kbd></>}>
-                      <button className="quiz-ghost" onClick={() => void endBlock(false)}>Back to the source</button>
+                      <button className="quiz-ghost" onClick={() => (void endBlock(false), PHONE && p.onCloseSide())}>Back to the source</button>
                     </Hint>
                   </div>
                 )}
                 {chapterFb && (
-                  <div className="chapter-fb" role="status">
+                  <div ref={fbBox} className="chapter-fb" data-asked={!chapterFb.quiet || undefined} role="status">
                     <div className="quiz-kicker">
                       {chapterFb.title}
                       <Hint text="Dismiss">
-                        <button aria-label="Dismiss the feedback" onClick={() => setChapterFb(null)}>
+                        <button aria-label="Dismiss the feedback" onClick={dismissFb}>
                           <X size={12} aria-hidden="true" />
                         </button>
                       </Hint>
                     </div>
-                    {!chapterFb.feedback && !chapterFb.error && (
+                    {!chapterFb.feedback && !chapterFb.error && (PHONE ? (
+                      <p className="quiet">Your recall is saved. Feedback comes when you open this on your Mac.</p>
+                    ) : (
                       <p className="loading">
-                        <Working stage="read" label="Reading your recall against the chapter…" />
+                        <Working label="Reading your recall against the chapter…" />
                       </p>
-                    )}
+                    ))}
                     {chapterFb.error && (
                       <p className="err">
                         Feedback failed: {chapterFb.error}
-                        <button className="retry" onClick={() => void feedbackFor(chapterFb.n, chapterFb.title)}>
+                        <button className="retry" onClick={() => void feedbackFor(chapterFb.n, chapterFb.title, chapterFb.at!)}>
                           Retry
                         </button>
                       </p>
@@ -4868,21 +5263,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         <Finish
           doc={doc}
           skills={p.skills}
-          // A chat he had elsewhere he was in to its end, however far he has scrolled it here.
-          reached={doc.chat ? undefined : Number(load(`ore.reached.${p.id}`)) || undefined}
+          // A chat he had elsewhere he was in to its end, however far he has scrolled it here; what he highlighted he read.
+          reached={doc.chat ? undefined : finishedTo(doc, Math.max(Number(load(`ore.read.${p.id}`)), Number(load(`ore.stopped.${p.id}`))), anns.filter(visible))}
           blocked={p.blocked}
           setReveal={setReveal}
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}
-          onCancel={() => {
+          onCancel={(saved) => {
             p.setFinishing(false);
+            // What this Finish saved, which the next one starts from.
+            if (saved) setDoc((cur) => cur && cur.id === doc.id ? { ...cur, ...saved } : cur);
+            // The iPhone's Finish leaves its quiz to the Mac (F738), which opens at the end he read to.
+            sendPlaces();
             scrollRef.current?.focus({ preventScroll: true });
           }}
           onDone={p.onDone}
           onMarked={p.onFinishRecorded}
           nextLesson={nextUp && { title: nextUp.title, open: () => (p.onChanged(), p.onOpenLesson(nextUp.id)) }}
           notify={p.notify}
+          notes={notes.text}
           flushNotes={notes.flush}
-          onNotes={notes.apply}
+          onNotes={() => noteWritten(doc.id)}
           highlightsSaved={hl.allSaved}
         />
       ) : null}
@@ -4942,7 +5342,7 @@ function phoneSourceActions(actions: MenuAction[], url: boolean): MenuAction[] {
   const study: MenuAction[] = [], source: MenuAction[] = [], tools: MenuAction[] = [], archive: MenuAction[] = [];
   for (const action of actions) {
     const { id } = action;
-    if (["reveal", "path", "questions", "pin"].includes(id) || (id === "original" && !url)) continue;
+    if (["reveal", "path", "pin"].includes(id) || (id === "original" && !url)) continue;
     if (id === "archive") {
       archive.push(action);
       continue;
@@ -5104,7 +5504,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
       <button className="preq-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <CaretRight className={`caret${open ? " open" : ""}`} size={12} aria-hidden="true" />
         What do you already know?
-        {waiting && <span className="quiet"><Working stage="write" label="Writing prequestions…" slow="Usually under a minute." /></span>}
+        {waiting && <span className="quiet"><Working label="Writing prequestions…" slow="Usually under a minute." /></span>}
       </button>
       {open && qs.length > 0 && (
         <ol className="preq-body">
@@ -5127,7 +5527,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                 className="field preq-input"
                 value={vals[i] ?? ""}
                 placeholder={PHONE ? "Your best guess, or ? for no idea" : "Your best guess…"}
-                aria-label={q.q}
+                aria-label={spoken(q.q)}
                 onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
                 onFocus={() => (settled.current = false)}
                 onBlur={PHONE ? leave : undefined}
@@ -5162,7 +5562,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                     setAt(i);
                   }}
                 >
-                  {done ? <Check className="preq-icon" size={16} weight="bold" aria-label="Answered" /> : <PixelQuestion className="preq-icon" size={12} aria-hidden="true" />}
+                  {done ? <Check className="preq-icon" size={16} weight="bold" aria-label="Answered" /> : <AskIcon className="preq-icon" size={12} aria-hidden="true" />}
                   <span className="preq-text"><ExerciseText text={q.q} inline /></span>
                   {done && at !== i && <span className="preq-said">{saved[i]}</span>}
                 </button>
@@ -5219,7 +5619,7 @@ function CourseLine({ id, course, lessons, onOpen }: { id: string; course: NonNu
           </DropdownMenu.Trigger>
         </Hint>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content className="popover menu-list course-lessons" align="start" sideOffset={4} collisionPadding={8}>
+          <DropdownMenu.Content ref={more} className="popover menu-list course-lessons" align="start" sideOffset={4} collisionPadding={8} onPointerDownOutside={closesOnly}>
             {lessons.map((l) => (
               <DropdownMenu.Item key={l.id} className={`menu-item${l.id === id ? " here" : ""}`} onSelect={() => l.id !== id && onOpen(l.id)}>
                 <span className="part">{l.course!.part}</span>
@@ -5231,7 +5631,8 @@ function CourseLine({ id, course, lessons, onOpen }: { id: string; course: NonNu
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
       <span className="course-at">
-        Lesson {at + 1} of {lessons.length}
+        {/* Its number as the lessons' menu and the course itself have it: counted here, a lesson that didn't come in moved the rest up. */}
+        Lesson {course.part} of {lessons.at(-1)!.course!.part}
       </span>
       <span className="course-step">
         <Hint text={prev ? `Previous: ${prev.title}` : "First lesson"} keys="lesson-prev">

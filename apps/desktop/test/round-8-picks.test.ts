@@ -1,16 +1,9 @@
 // Tyler's four picks from Impeccable round 8 (2026-11-14, D276).
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { GEM_WORD } from "../src/Gem";
 import { readingFor } from "../src/util";
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
-
-test("the gem breakdown names each count in a word (F168)", () => {
-  expect(Object.values(GEM_WORD)).toEqual(["polished", "won back", "cut", "nearly cut", "missed", "rough", "new"]);
-  // A word, never a noun that needs a plural: "1 missed" and "214 missed" both read right.
-  for (const w of Object.values(GEM_WORD)) expect(w).toMatch(/^[a-z ]{3,10}$/);
-});
 
 test("the Reading for chip says what it counts, one or many (F169)", () => {
   expect(readingFor(3)).toBe("Reading for 3 questions");

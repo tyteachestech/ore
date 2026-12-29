@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { exactOnly, factMatches, secondTry } from "../src/fact-check";
+import { asWritten, exactOnly, factMatches, secondTry } from "../src/fact-check";
 
 // D359: a Fact exercise is typed, and code says whether what he typed is the answer, so ↵ suggests
 // Good only when it is. It may say "no" to a right answer worded differently (he rates it himself then), but
@@ -125,6 +125,9 @@ test("a flipped sign, another operator between names, or a unit in another case 
   expect(factMatches("and or", "and/or")).toBe(true);
   expect(factMatches("in 44 bc", "In 44 BC")).toBe(true);
   for (const a of ["x / y", "mass * acceleration", "a × b", "n + k"]) expect(exactOnly(a)).toBe(true);
+  // A shell's variables are no formula between dollar signs: the command is still typed as written.
+  for (const a of ['git diff "$BASE" "$HEAD" -- apps/desktop/src', 'for file in "$@"; do wc -l "$file"; done', 'cp "$SRC" "$DST"', "$x$ and $y$", 'echo "Exit status for $cmd" "$?"', 'echo "The arguments to $0" "$*"']) expect(asWritten(a)).toBe(true);
+  expect(asWritten("The error falls by a factor of $\\sqrt{n}$ as the sample grows by $n$.")).toBe(false);
   for (const a of ["and/or", "and / or", "COVID-19", "5 km/h", "C++", "-5 °C", "the *in vivo* result"]) expect(exactOnly(a)).toBe(false);
   // Words joined by a slash or plus are prose the grader may read, but another operator there is still no match (code review).
   expect(factMatches("distance * time", "distance / time")).toBe(false);
@@ -207,4 +210,36 @@ test("a space before or after what he typed is never a sign (scheduling audit 20
     expect(factMatches(a, ` ${a}\n`)).toBe(true);
   }
   expect(factMatches(" SO4 2", "SO4 2-")).toBe(false);
+});
+
+test("a formula typed as plain text is its LaTeX answer: spaces, times signs, powers and fractions read alike (rehearsal, book M36)", () => {
+  for (const t of ["nx^(n-1)", "n x^(n-1)", "n*x^(n-1)", "n·x^(n − 1)", "nxⁿ⁻¹", "Nx^(n-1)", "nx^{n-1}"]) expect(factMatches(t, "$nx^{n-1}$")).toBe(true);
+  for (const t of ["dy/dx = 2x", "dy/dx=2*x", "\\frac{dy}{dx} = 2x"]) expect(factMatches(t, "$\\frac{dy}{dx} = 2x$")).toBe(true);
+  for (const t of ["x²/(x+1)", "x^2/(x + 1)", "(x^2)/(x+1)"]) expect(factMatches(t, "$\\dfrac{x^{2}}{x+1}$")).toBe(true);
+  expect(factMatches("x^10", "$x^{10}$")).toBe(true);
+  expect(factMatches("(a+b)/2", "$\\frac{a+b}{2}$")).toBe(true);
+  expect(factMatches("x^(1/2)", "$x^{\\frac{1}{2}}$")).toBe(true);
+  expect(factMatches("m*a", "$m \\cdot a$")).toBe(true);
+  for (const t of ["2 pi r", "2*pi*r", "2pir"]) expect(factMatches(t, "$2\\pi r$")).toBe(true);
+  expect(factMatches("sin(x)", "$\\sin(x)$")).toBe(true);
+  expect(factMatches("5ms", "$5 ms$")).toBe(true);
+});
+
+test("another formula is still not the answer, however it is typed", () => {
+  for (const t of ["nx^n-1", "nx^(n+1)", "nx^(1-n)", "nx(n-1)", "n+x^(n-1)", "mx^(n-1)", "nxn-1"]) expect(factMatches(t, "$nx^{n-1}$")).toBe(false);
+  for (const t of ["1/2x", "(1/2)x", "2x"]) expect(factMatches(t, "$\\frac{1}{2x}$")).toBe(false);
+  expect(factMatches("21/2", "$2\\frac{1}{2}$")).toBe(false);
+  expect(factMatches("a+b/2", "$\\frac{a+b}{2}$")).toBe(false);
+  expect(factMatches("x/yz", "$x/y \\cdot z$")).toBe(false);
+  expect(factMatches("23", "$2 \\cdot 3$")).toBe(false);
+  expect(factMatches("x^1/2", "$x^{\\frac{1}{2}}$")).toBe(false);
+  expect(factMatches("x^23", "$x^2 \\cdot 3$")).toBe(false);
+  // A phone's capital opens a word; a symbol's own two capitals are its name (megawatt, milliwatt).
+  for (const [t, a] of [["MW", "mW"], ["MA", "mA"], ["PH", "pH"], ["KW", "kW"]] as const) expect(factMatches(t, `$${a}$`)).toBe(false);
+  expect(factMatches("x/ab/c", "$x/(ab)/c$")).toBe(false);
+  // A name of several letters, a unit and two numbers apart are not letters multiplied, nor one number.
+  for (const [t, a] of [["p*i", "\\pi"], ["p i", "\\pi"], ["s*i*n(x)", "\\sin(x)"], ["5 m*s", "5 ms"], ["5 m*s", "5\\,ms"], ["1  2", "12"]] as const) expect(factMatches(t, `$${a}$`)).toBe(false);
+  // Code keeps its own signs.
+  expect(factMatches("\\d(3)", "`\\d{3}`")).toBe(false);
+  expect(factMatches("^\\d(3)$", "^\\d{3}$")).toBe(false);
 });

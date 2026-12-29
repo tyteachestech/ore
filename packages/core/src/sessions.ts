@@ -1,25 +1,36 @@
+import { explanationPair, explanationQuestion } from "./then-now.ts";
+export { THEN_NOW_BACK_DAYS } from "./then-now.ts";
+import { returnAfter, returnRecall } from "./return.ts";
 import { readFileSync, unlinkSync } from "node:fs";
 import { appendJsonl, deviceLog, historyFiles, readJsonl, requireLocal, writeAtomic } from "./fsutil.ts";
 import { localDay, nowIso, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { questionHash, readReviews } from "./reviews.ts";
+import { readReviews } from "./reviews.ts";
 import { findCard } from "./cards.ts";
 import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
 import { desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
 import { ACTIVE_CAP_MS, sessionQueue } from "./study.ts";
-import { gemGrade, type GemGrade } from "./today.ts";
+import { shown, type GemGrade } from "./today.ts";
 
 export interface SessionReceipt {
   type: "start" | "end";
   id: string;
   ts: string;
   reviews?: number;
+  explained?: number;
+  applied?: number;
+  /** Last review before this return session; survives ratings and reopening. */
+  return_after?: string;
+  return_recall?: { recalled: number; answered: number };
   /** End receipts (D62): cards he passed this session, and those passed after fading well below their
    *  own target (see `rescuedAt`). */
   kept?: number;
   rescued?: number;
+  /** Cards whose first answer this session was a miss, when any. The end screen's list (`sessionMissed`) leaves
+   *  out what it can't show, so its length is no count (D462). */
+  missed_count?: number;
   /** Cards that became solid memories this session (stability reached 21 days, D90), as each card's
    *  first skill, so the end screen can show one cut gem in that skill's colour. */
   cut?: string[];
@@ -43,16 +54,17 @@ export interface SessionReceipt {
   /** The longest gap, in whole days, between a card he passed this session and when he last saw it (D177):
    *  the end screen names it, so spacing's delayed gain is something he sees. */
   longest_days?: number;
+  /** That exercise's question, in the words he was asked, so the mole can name it (D462). Absent for a
+   *  figure exercise, whose question means nothing without its picture. */
+  longest_question?: string;
   /** Nothing was left to review when the session ended (D60). A later Undo can revoke daily goal credit. */
   caught_up?: boolean;
-  /** Then and now (D248), at most once every four weeks: an exercise he missed or guessed three weeks
-   *  or more ago and passed in this session, with what he typed then and what he typed now. */
+  /** First and latest own explanations at least six months apart, at most once every four weeks. */
   then_now?: { card: string; question: string; then_ts: string; then: string; now: string };
 }
 
-/** Then and now shows at most once in this many days, and looks this far back for the earlier answer (D248). */
+/** Then and now shows at most once in this many days (D248). */
 export const THEN_NOW_EVERY_DAYS = 28;
-export const THEN_NOW_BACK_DAYS = 21;
 
 export const RESCUE_BELOW = 0.85;
 /** A card is rescued when its recall chance had fallen under 85% and at least 5 points under the
@@ -138,7 +150,8 @@ export function startSession(lib: Library, now = new Date(), opts: { stack?: boo
   return withLock(paths.lock(lib), () => {
     requireLocal(paths.sessions(lib));
     const stack = opts.stack ? openSessionIds(lib) : [];
-    const r: SessionReceipt = { type: "start", id: ulid(now.getTime()), ts: nowIso(now) };
+    const return_after = returnAfter(readReviews(lib), readSessions(lib), now);
+    const r: SessionReceipt = { ...(return_after ? { return_after } : {}), type: "start", id: ulid(now.getTime()), ts: nowIso(now) };
     appendJsonl(deviceLog(paths.sessionLog(lib, now)), r);
     writeAtomic(paths.openSession(lib), [...stack, r.id].join("\n"));
     return r;
@@ -190,6 +203,21 @@ export function sessionMissed(lib: Library, id: string): { card: string; questio
   });
 }
 
+/** When each exercise reviewed in session `id` comes back, and its first skill, soonest first: the end screen puts them on
+ *  the days ahead. A retired or deleted one comes back no more, so it has no day. */
+export function sessionAhead(lib: Library, id: string): { due: string; skill: string }[] {
+  const last = new Map<string, string>();
+  for (const x of readReviews(lib)) if (x.session === id) last.set(x.card, x.state_after.due);
+  return [...last].flatMap(([card, due]) => {
+    try {
+      const { state, skills } = findCard(lib, card).meta;
+      return state === "retired" ? [] : [{ due, skill: skills[0] ?? "" }];
+    } catch {
+      return [];
+    }
+  }).sort((x, y) => Date.parse(x.due) - Date.parse(y.due));
+}
+
 function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, items?: ReturnType<typeof sessionQueue>["items"]): EndReceipt {
   if (!id) throw new Error("no open session (ore session start)");
   if (!readSessions(lib).some((r) => r.type === "start" && r.id === id)) throw new Error(`no session ${id}`);
@@ -215,7 +243,8 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
   // A card counts once, by its first answer this session; a relearn pass doesn't make it kept.
   const first = new Map([...own].reverse().map((x) => [x.card, x]));
   const kept = [...first.values()].filter((x) => x.rating > 1);
-  const rescued = kept.filter((x) => x.state_before.reps > 0 && retrievability(x.state_before, new Date(x.ts), 0.9, w) < rescuedAt(target(x.card)));
+  // More than a day late, too: one missed yesterday has nearly faded by its day, and he had it right yesterday.
+  const rescued = kept.filter((x) => x.state_before.reps > 0 && Date.parse(x.ts) - Date.parse(x.state_before.due) > 864e5 && retrievability(x.state_before, new Date(x.ts), 0.9, w) < rescuedAt(target(x.card)));
   // Solid before its first answer this session, or not; solid after its last one.
   const last = new Map(own.map((x) => [x.card, x]));
   const skillsOf = (card: string) => {
@@ -226,17 +255,13 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
     }
   };
   const skillOf = (card: string) => skillsOf(card)[0] ?? "";
-  // Each card's gem before this session and after it, by one rule (`gemGrade`): a card gets one gem here,
-  // when it became solid or when a solid one was polished.
-  const start = own[0]?.ts ?? "";
-  const changed = [...first.keys()].map((card) => {
-    const before = all.filter((x) => x.card === card && x.session !== id && x.ts < start);
-    return { card, before: gemGrade(before), after: gemGrade([...before, ...own.filter((x) => x.card === card)]) };
+  const proofCards = [...first.keys()].flatMap((id) => {
+    try { const c = findCard(lib, id); return [{ id, kind: c.meta.kind, skills: ["session"] }]; }
+    catch { return []; }
   });
-  const cutNow = changed.filter((c) => c.after && !c.before);
-  const cut = cutNow.map((c) => skillOf(c.card));
-  const grades = cutNow.map((c) => c.after!);
-  const polished = changed.filter((c) => c.before && c.before !== "polished" && c.after === "polished").map((c) => skillOf(c.card));
+  const ownReviews = new Set(own);
+  const proofs = { explained: 0, applied: 0 };
+  shown(proofCards, all, "session", [], (r, kind) => { if (ownReviews.has(r as (typeof all)[number])) proofs[kind]++; });
   const gain = (x: (typeof kept)[number]) => Math.min(DEPTH_CAP_DAYS, Math.max(0, last.get(x.card)!.state_after.stability - x.state_before.stability));
   const depth = Math.round(kept.reduce((n, x) => n + gain(x), 0));
   // Past the goal (D246): answered once its day's active time had already reached it, each local day
@@ -254,38 +279,36 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
     active.set(day, so + Math.min(x.elapsed_ms ?? 0, ACTIVE_CAP_MS));
   }
   const extra = Math.round(kept.filter((x) => pastGoal.has(x.ts + x.card)).reduce((n, x) => n + gain(x), 0));
-  // Then and now (D248): the oldest typed answer he missed or guessed, on an exercise he typed and passed today.
-  // Once shown, not again for four weeks, so it marks the month and never becomes a thing to chase.
-  const at = now.getTime();
-  const shown = readSessions(lib).some((r) => r.type === "end" && r.id !== id && r.then_now && at - Date.parse(r.ts) < THEN_NOW_EVERY_DAYS * 864e5);
-  let thenNow: SessionReceipt["then_now"];
-  if (!shown) {
-    for (const x of kept) {
-      if (!x.answer?.trim() || !x.question_hash) continue;
-      const was = all.find((r) => r.card === x.card && r.variant === x.variant && r.question_hash === x.question_hash && r.session !== id && !!r.answer?.trim() && (r.rating === 1 || r.confidence === 1) && at - Date.parse(r.ts) >= THEN_NOW_BACK_DAYS * 864e5);
-      if (!was || (thenNow && was.ts >= thenNow.then_ts)) continue;
-      try {
-        const question = (x.variant ? findVariant(lib, x.card, x.variant) : findCard(lib, x.card)).question;
-        if (questionHash(question) !== x.question_hash) continue;
-        thenNow = { card: x.card, question, then_ts: was.ts, then: was.answer!.trim(), now: x.answer.trim() };
-      } catch {
-        // its file is gone since: nothing to show the answers against
-      }
+  // A comparison stays rare on the end screen; it remains available on the skill. Only for one he recalled at its
+  // first answer: a retry minutes after a miss is no recall after months.
+  const pairShown = readSessions(lib).some((r) => r.type === "end" && r.id !== id && r.then_now && +now - Date.parse(r.ts) < THEN_NOW_EVERY_DAYS * 864e5);
+  const thenNow = pairShown ? undefined : explanationPair(all, (r) => explanationQuestion(lib, r), new Set(kept));
+  let longest = 0, longestOf: (typeof kept)[number] | undefined;
+  for (const x of kept) {
+    if (!(x.state_before.reps > 0 && x.state_before.last_review)) continue;
+    const gap = Math.floor((Date.parse(x.ts) - Date.parse(x.state_before.last_review)) / 864e5);
+    if (gap > longest) (longest = gap), (longestOf = x);
+  }
+  let longestQuestion: string | undefined;
+  if (longestOf) {
+    try {
+      const c = findCard(lib, longestOf.card);
+      if (!c.meta.figure) longestQuestion = longestOf.variant ? findVariant(lib, longestOf.card, longestOf.variant).question : c.question;
+    } catch {
+      // its file is gone since: the gap is still true, with nothing to name
     }
   }
-  const gaps = kept.flatMap((x) => (x.state_before.reps > 0 && x.state_before.last_review ? [Math.floor((Date.parse(x.ts) - Date.parse(x.state_before.last_review)) / 864e5)] : []));
-  const longest = Math.max(0, ...gaps);
   const bySkill = new Map<string, number>();
   for (const x of kept) {
     const skill = skillOf(x.card);
     bySkill.set(skill, (bySkill.get(skill) ?? 0) + 1);
   }
   const keptSkills = [...bySkill].map(([skill, n]) => ({ skill, n })).sort((x, y) => y.n - x.n);
-  // Only of exercises this session kept, cut or polished, as the first skills are: a miss moves no level.
-  const fed = [...new Set([...kept.map((x) => x.card), ...changed.filter((c) => c.after && (!c.before || (c.before !== "polished" && c.after === "polished"))).map((c) => c.card)])];
+  const fed = kept.map((x) => x.card);
   const firsts = new Set(fed.map(skillOf));
   const others = [...new Set(fed.flatMap(skillsOf))].filter((k) => !firsts.has(k)).sort();
-  const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(others.length ? { other_skills: others } : {}), ...(caughtUp ? { caught_up: true } : {}) };
+  const return_after = readSessions(lib).find((r) => r.id === id && r.type === "start")?.return_after;
+  const r: EndReceipt = { ...(return_after ? { return_after, return_recall: returnRecall(all, id, return_after) } : {}), type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, ...(first.size > kept.length ? { missed_count: first.size - kept.length } : {}), ...proofs, ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest, ...(longestQuestion ? { longest_question: longestQuestion } : {}) } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(others.length ? { other_skills: others } : {}), ...(caughtUp ? { caught_up: true } : {}) };
   const ids = openSessionIds(lib);
   appendJsonl(deviceLog(paths.sessionLog(lib, new Date(r.ts))), r);
   if (ids.includes(id)) {

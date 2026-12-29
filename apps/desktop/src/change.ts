@@ -20,7 +20,7 @@ export type Change = {
   settled?: () => void;
   /** Changes sharing any key (a source's id, or every source in a batch) are written in order. */
   key?: string | readonly string[];
-  /** Told of each write as it is asked for, before its turn comes (a list's `readGuard().writing`). */
+  /** Told of each write as it is asked for, before its turn comes (the window's `store.writing`, store.ts). */
   out?: (write: Promise<unknown>) => unknown;
   /** One toast at a time for it (util.ts `Notify`). Its own by default, so a failed save's reason takes the
    *  place of the toast that said it was done. */

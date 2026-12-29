@@ -85,7 +85,7 @@ test("a busy index keeps a downloading source’s importance and refuses missing
     expect(dueQueue(lib, now)[0]?.priority).toBe("P3");
     expect(statSync(paths.index(lib) + "-wal").size).toBeGreaterThan(0);
     renameSync(item.docPath, join(item.dir, ".doc.md.icloud"));
-    writer.exec("begin immediate; update items set priority = 'P2'");
+    writer.exec("begin immediate; update sources set priority = 'P2'");
     // Add a second exercise while the first source is still on its way.
     const extra = await addText(lib, "# Models\n\nCheck assumptions.");
     writeNewCard(lib, { kind: "card", item: extra.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Check what?", answer: "Assumptions.", rubric: [] });
@@ -183,9 +183,9 @@ test("opening Review gets Today and the ordered exercises from one check of the 
     const { data: result } = await studyCommands.due.run([], { review: true, start: true, json: true, skill: ["learning"], "with-today": true });
   `);
   // The ring needs the current level. A forecast for every exercise belongs to Home and the end screen.
-  const { active_ms, goal_ms, goal_minutes, counts, met, new_per_day, new_waiting, exercises, due } = expected;
+  const { active_ms, goal_ms, goal_minutes, counts, met, new_per_day, new_waiting, exercises, due, returning } = expected;
   expect(probe.result.today).toEqual({
-    active_ms, goal_ms, goal_minutes, counts, met, new_per_day, new_waiting, exercises, due,
+    active_ms, goal_ms, goal_minutes, counts, met, new_per_day, new_waiting, exercises, due, returning,
     skills: expected.skills.map(({ skill, solid, peak, level }) => ({ skill, solid, peak, level })),
   });
   expect(probe.result.queue.map((e: { id: string }) => e.id)).toEqual([card.meta.id]);

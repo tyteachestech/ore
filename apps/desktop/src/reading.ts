@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from "react";
+import { MATH, wordMap } from "../../../packages/core/src/text-map";
 import { rectOf, reveal, slabOf } from "./slabs";
+import { indexText, skeletonOffset } from "./text";
+import { offered, onTheme, themeShown } from "./theme";
 import { load, save } from "./util";
 
 /** How the reading page looks (Apple Books, Readwise Reader): column width, text size and a light or
@@ -12,13 +15,11 @@ export const WIDTHS = [
 export type Width = (typeof WIDTHS)[number]["id"];
 
 const PHONE = import.meta.env?.VITE_PHONE === "1";
-/** The reading page (D26). On the phone, Auto follows the iPhone's Light or Dark mode, and is where it starts
- *  (D311: dark text on a light page reads better by day, a dark page is kinder at night).
- *  The Mac's window is always dark, so it offers no Auto. */
+/** The reading page (D26): as the rest of Ore, or always light or dark (a light page in a dark app, as Books has it). */
 export const PAGES = [
-  ...(PHONE ? [{ id: "auto", label: "Auto" } as const] : []),
-  { id: "dark", label: "Dark" },
+  { id: "auto", label: "As Ore" },
   { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
 ] as const;
 export type Page = "auto" | "dark" | "light";
 
@@ -60,17 +61,17 @@ const storedSize = Number(load("ore.size"));
 let state: State = {
   width: pick("ore.width", WIDTHS, "medium"),
   size: (SIZES as readonly number[]).includes(storedSize) ? storedSize : DEFAULT_SIZE,
-  page: pick("ore.page", PAGES, PHONE ? "auto" : "dark"),
+  page: pick("ore.page", PAGES, "auto"),
   font: pick("ore.font", FONTS, "charter"),
   spacing: pick("ore.spacing", SPACINGS, "normal"),
 };
+// The Mac's page was dark unless he made it light, and saved so with any other change: not a pick of dark over light.
+if (!PHONE && !offered && state.page === "dark") save("ore.page", (state.page = "auto"));
 const listeners = new Set<() => void>();
 const places = new Set<() => () => void>();
 
-/** Whether the device is in Dark mode, for Auto: the phone asks iOS (phone/appearance.ts). */
-let systemDark = true;
 /** The page as drawn: Auto resolved to Dark or Light. */
-export const pageShown = (): "dark" | "light" => (state.page === "auto" ? (systemDark ? "dark" : "light") : state.page);
+export const pageShown = (): "dark" | "light" => (state.page === "auto" ? themeShown() : state.page);
 
 function paint() {
   root.dataset.width = state.width;
@@ -99,12 +100,7 @@ export const setWidth = (width: Width) => set({ width });
 export const setSize = (size: number) => set({ size });
 export const setPage = (page: Page) => set({ page });
 export const setFont = (font: Font) => set({ font });
-/** iOS's mode came in or changed: Auto repaints, keeping the passage in view. */
-export function setSystemDark(dark: boolean) {
-  if (dark === systemDark) return;
-  systemDark = dark;
-  set({});
-}
+onTheme(() => set({}));
 export const setSpacing = (spacing: Spacing) => set({ spacing });
 export const bigger = () => set({ size: stepSize(state.size, 1) });
 export const smaller = () => set({ size: stepSize(state.size, -1) });
@@ -118,6 +114,11 @@ export function keepPlace(capture: () => () => void): () => void {
 }
 
 const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr, img";
+const CARD = ".video-card";
+/** The text's blocks, down the page. A lesson's video card (D92) is one: its transcript scrolls in a box of its own,
+ *  so its lines are where they are whatever the page does. */
+const blocksIn = (doc: Element): NodeListOf<HTMLElement> =>
+  doc.querySelectorAll(doc.firstElementChild?.matches(CARD) ? `${CARD}, :is(${BLOCKS}):not(${CARD} *)` : BLOCKS);
 
 /** Where a block starts on the page. One folded away (a chapter's notes, a book's last pages) is in the text with
  *  no place of its own, and measures as the page's top: it counts as at the foot of the row that opens it, so the
@@ -144,7 +145,7 @@ function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; ind
   // empty at the top, so there is no place to read; the one taken before it went stays.
   if (doc.classList.contains("shelved")) return null;
   const top = scroll.getBoundingClientRect().top;
-  const blocks = doc.querySelectorAll<HTMLElement>(BLOCKS);
+  const blocks = blocksIn(doc);
   // Blocks run down the page in document order: the last one starting at or above the view's top.
   let lo = 0;
   let hi = blocks.length - 1;
@@ -156,6 +157,8 @@ function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; ind
   }
   // Under a shut row he is reading the text before it.
   while (found >= 0 && blocks[found]!.closest("[hidden]")) found--;
+  // A picture among a paragraph's words (a formula, in a book) is no place of its own: the paragraph is.
+  while (blocks[found]?.tagName === "IMG" && blocks[found]!.parentElement?.closest(BLOCKS)?.textContent.trim()) found--;
   const el = blocks[found];
   // Above every block that shows (a book's folded front matter): no place to keep.
   if (!el) return null;
@@ -178,13 +181,12 @@ function toBlock(scroll: HTMLElement, el: HTMLElement, at: number): boolean {
 /** Finds the block at the top of `scroll`'s view inside `doc` and returns a function that scrolls it
  *  back to the same spot, as Books keeps your paragraph when the text size changes. */
 export function placeOf(scroll: HTMLElement, doc: HTMLElement): () => void {
-  const b = topBlock(scroll, doc);
-  return b ? () => void toBlock(scroll, b.el, b.at) : () => {};
+  return placeHeld(scroll, doc).back;
 }
 
-/** The same, and how far down the page that spot is now (the distance he was at, while it has no block: the
- *  source's title). Reading it moves nothing. */
-export function placeHeld(scroll: HTMLElement, doc: HTMLElement): { put: () => void; top: () => number } {
+/** The same as `back`, and how far down the page that spot is now, `top` (the distance he was at, while it has no
+ *  block: the source's title), which moves nothing to read; `put` goes to that distance. */
+export function placeHeld(scroll: HTMLElement, doc: HTMLElement): { back: () => void; put: () => void; top: () => number } {
   const was = scroll.scrollTop;
   const b = topBlock(scroll, doc);
   const top = () => {
@@ -192,35 +194,97 @@ export function placeHeld(scroll: HTMLElement, doc: HTMLElement): { put: () => v
     const n = rectOf(b.el);
     return scroll.scrollTop + n.top + b.at * n.height - scroll.getBoundingClientRect().top;
   };
-  return { put: () => void (b && reveal(b.el), (scroll.scrollTop = top())), top };
+  return { back: () => void (b && toBlock(scroll, b.el, b.at)), put: () => void (b && reveal(b.el), (scroll.scrollTop = top())), top };
 }
+
+/** How many letters of the text from his place on are saved with it. */
+const WORDS = 80;
 
 /** His place in a source, to save: the block at the top of the view and how far into it. A passage, never a
  *  distance down the page: pictures above it change that distance as they load (F444). In a long text the block is
  *  counted within its slab, "s<slab>.<index>:<at>", so the page can go there before the slabs above it are drawn
- *  (slabs.ts); elsewhere, down the whole text, "<index>:<at>". */
+ *  (slabs.ts); elsewhere, down the whole text, "<index>:<at>". The text's letters from that block on follow it: the
+ *  count is of the text as it was, and a reimport writes another. */
 export function placeAt(scroll: HTMLElement, doc: HTMLElement): string | null {
   const b = topBlock(scroll, doc);
   if (!b) return null;
   const slab = slabOf(b.el);
   const at = +b.at.toFixed(3);
-  return slab?.dataset.slab ? `s${slab.dataset.slab}.${[...slab.querySelectorAll(BLOCKS)].indexOf(b.el)}:${at}` : `${b.index}:${at}`;
+  return `${slab?.dataset.slab ? `s${slab.dataset.slab}.${[...slab.querySelectorAll(BLOCKS)].indexOf(b.el)}` : b.index}:${at}${tailFrom(doc, b.el)}`;
 }
 
-const PLACE = /^(?:s(\d+)\.)?(\d+):([\d.]+)$/;
+/** A block with no words of its own: a picture "!", a formula "^", or neither "~". Null when it has some. */
+function wordless(el: HTMLElement): string | null {
+  const picture = el.tagName === "IMG";
+  const own = ((picture && el.parentElement?.closest(BLOCKS)) || el).cloneNode(true) as HTMLElement;
+  const formulas = own.querySelectorAll(".katex, .katex-error");
+  formulas.forEach((f) => f.remove());
+  return own.textContent.trim() ? null : picture ? "!" : formulas.length ? "^" : "~";
+}
+
+/** What a place says of the text from `el` on: its first letters (to the end of its slab or fold), formulas left out, as
+ *  a reimport may write those anew. A picture or a formula has none of its own: "!2" is the second picture before them. */
+function tailFrom(doc: HTMLElement, el: HTMLElement): string {
+  const index = indexText(slabOf(el) ?? el.closest<HTMLElement>("section") ?? doc);
+  let from = skeletonOffset(index, el, 0);
+  const words = index.chars.slice(from).replaceAll(MATH, "").slice(0, WORDS);
+  if (!words) return "";
+  while (index.chars[from] === MATH) from++;
+  const blocks = [...blocksIn(doc)];
+  const said = index.nodes[index.node[from]!]!.parentElement!.closest<HTMLElement>(BLOCKS);
+  const kind = wordless(el);
+  const before = said && kind ? blocks.slice(blocks.indexOf(el), blocks.indexOf(said)).filter((b) => wordless(b) === kind).length : 0;
+  return `${before ? `${kind}${before}` : ""} ${words}`;
+}
+
+/** The block of the text that starts with `words`. */
+function blockSaying(doc: HTMLElement, words: string): HTMLElement | null {
+  const { chars, nodes, node } = indexText(doc);
+  const at = chars.replaceAll(MATH, "").indexOf(words);
+  if (at < 0) return null;
+  let i = 0;
+  for (let n = -1; i < chars.length; i++) if (chars[i] !== MATH && ++n === at) break;
+  return nodes[node[i]!]!.parentElement!.closest<HTMLElement>(BLOCKS);
+}
+
+const PLACE = /^(?:s(\d+)\.)?(\d+):(\d+(?:\.\d+)?)(?:(?:([!^~])(\d+))? (.+))?$/;
 /** The slab a saved place is in, when it says. */
 export const slabOfPlace = (place: string | null | undefined): number | null => {
   const m = place?.match(PLACE);
   return m?.[1] ? +m[1] : null;
 };
 
-/** Scrolls to a place `placeAt` saved; false when the text has no such block (nothing saved, a shorter text now, or
- *  its slab not drawn yet). */
+/** `place` with the slab its words are in now: the text may have been read again since it was saved (a reimport),
+ *  with longer or shorter slices (`slices`, each slab's Markdown). Of several alike, the nearest to where it was. */
+export function placeIn(place: string | undefined, slices: string[]): string | undefined {
+  const [, slab, , , , , words] = place?.match(PLACE) ?? [];
+  if (!slab || !words) return place;
+  const says = (md: string | undefined) => !!md && wordMap(md).words.includes(words);
+  if (says(slices[+slab])) return place;
+  const found = slices.map((_, i) => i).sort((a, b) => Math.abs(a - +slab) - Math.abs(b - +slab)).find((i) => says(slices[i]));
+  return found === undefined ? place : place!.replace(/^s\d+/, `s${found}`);
+}
+
+/** Scrolls to a place `placeAt` saved; false when the text has no such block (nothing saved, a shorter text now, its
+ *  words gone, or its slab not drawn yet). */
 export function toPlace(scroll: HTMLElement, doc: HTMLElement, place: string): boolean {
-  const m = place.match(PLACE);
-  const within = m?.[1] ? doc.querySelector(`:scope > [data-slab="${m[1]}"]`) : doc;
-  const el = m && within?.querySelectorAll<HTMLElement>(BLOCKS)[+m[2]!];
-  return !!m && !!el && toBlock(scroll, el, +m[3]!);
+  const [, slab, index, at, kind, before, words] = place.match(PLACE) ?? [];
+  const box = slab ? doc.querySelector<HTMLElement>(`:scope > [data-slab="${slab}"]`) : doc;
+  if (!index) return false;
+  const counted = box && blocksIn(box)[+index];
+  if (counted && (!words || place.endsWith(`:${at}${tailFrom(doc, counted)}`))) return toBlock(scroll, counted, +at!);
+  // Words that stand more than once are first the ones in his own slab.
+  const says = (some: string) => (box && blockSaying(box, some)) || blockSaying(doc, some);
+  // All of them, else the first: a reimport may mend a word or a note's mark among them.
+  const moved = words && (says(words) || says(words.slice(0, 30)));
+  if (!moved) return false;
+  if (!kind) return toBlock(scroll, moved, +at!);
+  // Back from the words over what has none, to the picture or formula it was; with none left, the words.
+  const blocks = [...blocksIn(slabOf(moved) ?? doc)];
+  const above = blocks.slice(0, blocks.indexOf(moved)).filter((b) => !b.contains(moved)).reverse();
+  const end = above.findIndex((b) => !wordless(b));
+  const own = above.slice(0, end < 0 ? undefined : end).filter((b) => wordless(b) === kind).slice(0, +before!).at(-1);
+  return own ? toBlock(scroll, own, +at!) : toBlock(scroll, moved, 0);
 }
 
 /** The reading looks now, outside React. */

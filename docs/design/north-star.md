@@ -6,7 +6,7 @@ Tyler confirmed this order of priorities on December 14, 2026 ([decision log](..
 
 | Role | What the learner should be able to say |
 | --- | --- |
-| The outcome | “I can do something better in my work, and I can show you what changed.” |
+| The outcome | “I can do something better in my work or my life, and I can show you what changed.” |
 | Why I return | “I enjoy learning this way. I want to come back.” |
 | What I remember | “I can explain the idea in my own words when I need it.” |
 | Where I learn | “Everything I need to learn and improve is in one place.” |
@@ -15,7 +15,7 @@ Tyler confirmed this order of priorities on December 14, 2026 ([decision log](..
 
 Tyler is the first learner. Design for someone like him working toward a specific skill, with 10 minutes to an hour, an endless backlog and frequent interruptions. Some days they have time for one question. Some weeks the chance to use an idea never comes. Both are normal.
 
-The [daily session](daily-session.md) describes how a day fits together. The [settled decisions](../DECISIONS.md) govern the app, especially D1, D122 and D144. The example, evaluation plan and development priorities below illustrate the direction and remain open for discussion.
+[What Ore optimizes for](what-ore-optimizes-for.md) turns this into requirements for a design. The [daily session](daily-session.md) describes how a day fits together. The [settled decisions](../DECISIONS.md) govern the app, especially D1, D122 and D144. The example, evaluation plan and development priorities below illustrate the direction and remain open for discussion.
 
 ## What progress looks like
 
@@ -42,6 +42,8 @@ This is an example to test. Ore’s [generated library](../../apps/desktop/scrip
 | **I can tell what got better.** | The learner can name what they remembered, corrected or did differently. Everyday feedback stays quiet. Rare milestones earn a spotlight. Answer comparisons stay optional. No incentive to inflate a rating. |
 | **Practice reaches my work.** | The learner spots a situation where the idea fits, chooses a move, tries it and adjusts. The app lets them say “Not yet” and move on. |
 | **It feels at home on both devices.** | Keyboard, focus and undo behave predictably on Mac. Touch, gestures, text size, VoiceOver and haptics work on iPhone. The page stays calm while content loads. Every control serves a learning task. |
+
+The check behind each promise, and when it last passed: [what Ore promises](../reviews/promises.md).
 
 ## Proposed way to judge progress
 

@@ -169,6 +169,7 @@ export function tend(doc: HTMLElement, keep?: HTMLElement): boolean {
   const all = slabsOf(doc);
   if (!scroll || !all.length || doc.classList.contains("shelved")) return false;
   const view = scroll.getBoundingClientRect();
+  const from = scroll.scrollTop;
   const reach = Math.max(view.height, TEST ? 0 : 400) * REACH;
   const now = performance.now();
   // Only the slabs that can change are measured: the ones laid out, and the ones within reach of the view.
@@ -223,7 +224,8 @@ export function tend(doc: HTMLElement, keep?: HTMLElement): boolean {
     measured(all, doc);
     scroll.scrollTop += here.getBoundingClientRect().top - was;
   }
-  doc.dispatchEvent(new Event("slabs"));
+  // With how far this scrolled the page, to tell from a scroll of his.
+  doc.dispatchEvent(new CustomEvent("slabs", { detail: scroll.scrollTop - from }));
   return true;
 }
 
@@ -258,7 +260,8 @@ export function blockOf(n: Node | null | undefined, doc: Element): Element | nul
 const edge = (el: Element | null | undefined, last: boolean): Element | null => (el?.classList.contains("slab") ? edge(last ? el.lastElementChild : el.firstElementChild, last) ?? step(el, last ? -1 : 1) : el ?? null);
 const step = (el: Element, by: 1 | -1): Element | null => {
   const next = by > 0 ? el.nextElementSibling : el.previousElementSibling;
-  if (next) return edge(next, by < 0);
+  // Between two slabs a PDF's page mark can stand (`data-page`, Reader.tsx): no block, and never laid out.
+  if (next) return next.hasAttribute("data-page") ? step(next, by) : edge(next, by < 0);
   const up = el.parentElement;
   return up?.classList.contains("slab") ? step(up, by) : null;
 };

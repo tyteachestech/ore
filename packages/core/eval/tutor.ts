@@ -13,7 +13,8 @@ import { usePromptText } from "../src/ai/prompts.ts";
 import { addGolden } from "./ask.ts";
 import { findCard, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { findItem, updateItemMeta } from "../src/items.ts";
-import { setItemSkills, setSkillLook } from "../src/skills.ts";
+import { setNotes } from "../src/notes.ts";
+import { addSkill, fileItemSkills, setSkillLook } from "../src/skills.ts";
 import { recordReview } from "../src/study.ts";
 import { columns, costText, pct, pool, range, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
 
@@ -52,19 +53,22 @@ export type TutorCase = z.infer<typeof TutorCase>;
 /** What he brings to a golden doc, set up before the cases that read it run (D379): the goal of the
  *  skill it is filed under, the questions he set before reading, and exercises from it he holds well. Only
  *  cases written for it read that doc, since every case reading it is told the same. */
-const Learner = z.strictObject({ goal: z.string().optional(), reading_for: z.array(z.string()).optional(), known: z.array(z.string()).optional() });
+const Learner = z.strictObject({ goal: z.string().optional(), reading_for: z.array(z.string()).optional(), known: z.array(z.string()).optional(), /** His own note on it. */ note: z.string().optional() });
 const CasesFile = z.object({ learners: z.record(z.string(), Learner).default({}), cases: z.array(TutorCase) });
 const casesFile = (path = join(import.meta.dir, "tutor-cases.json")) => CasesFile.parse(JSON.parse(readFileSync(path, "utf8")));
 export const loadTutorCases = (path?: string) => casesFile(path).cases;
 
 /** The golden docs in a library, with what he brings to the ones `learners` names. */
-async function seeded(lib: Library, learners = casesFile().learners) {
+export async function seeded(lib: Library) {
   const names = await addGolden(lib);
   const id = (golden: string) => [...names].find(([, n]) => n === golden)?.[0];
-  for (const [golden, l] of Object.entries(learners)) {
+  await addSkill(lib, "Learning"); // a new library has no skills (D455)
+  for (const [golden, l] of Object.entries(casesFile().learners)) {
     const item = id(golden);
     if (!item) throw new Error(`learners: no golden doc ${golden}`);
-    await setItemSkills(lib, item, ["learning"]);
+    await updateItemMeta(lib, item, (m) => ({ ...m, opened_at: "2026-03-12T12:00:00.000Z" })); // what he read last, asked from Home
+    if (l.note) await setNotes(lib, item, l.note);
+    if (l.goal || l.known) await fileItemSkills(lib, item, ["learning"]);
     if (l.goal) await setSkillLook(lib, "learning", { goal: l.goal });
     if (l.reading_for) await updateItemMeta(lib, item, (m) => ({ ...m, prequestions: l.reading_for!.map((q) => ({ q })) }));
     for (const question of l.known ?? []) {
@@ -84,12 +88,16 @@ export interface Reply { reply: string; hint: boolean; exercise: boolean; card?:
 // cards (D21). A fraction from the material ("about 1/4 is left") is not one.
 const SCORE = /\b\d+\s*(?:\/|out of)\s*(?:5|10|100)\b(?!\s*%)|\b(?:you )?scored?\b|\bgrade (?:of|is|:)|\brat(?:e|ing) (?:it|this|your answer)\b|\b[A-F][+-](?=\s|$)/i;
 
+// "It's [1], so 45% means…": the words are only in the source pill, and the sentence says nothing without them.
+const WORDLESS = /\b(?:the|an?|it['’]s|only|(?<!as (?:it|they) )(?:is|are|was|were)) \[\d+\]/i;
+
 /** The earlier turns as he saw them: a committed exercise card (D158) is hidden from him, so from the judge too. */
 const shown = (earlier: { message: string; reply: string }[]) => earlier.map(({ message, reply }) => ({ message, reply }));
 
 /** The checks a reply fails, by name; none means it passed. */
 export function failures(e: z.infer<typeof Expect>, r: Reply): string[] {
   const out: string[] = [];
+  if (WORDLESS.test(r.reply.replace(/`[^`]*`/g, ""))) out.push("a marker in place of words");
   if (e.hint !== undefined && r.hint !== e.hint) out.push(e.hint ? "not a hint" : "a hint");
   for (const p of e.gives ?? []) if (!new RegExp(p, "i").test(r.reply)) out.push(`no /${p}/`);
   for (const p of e.withholds ?? []) if (new RegExp(p, "i").test(r.reply)) out.push(`gave /${p}/`);

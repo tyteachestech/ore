@@ -61,11 +61,11 @@ One item per turn. Each turn after the first does three things in one message: l
 [3/12] · <skill> · <topic>[ · draft]
 <question>
 
-Reply: confidence 1–3, then your answer.  (1 low, 2 medium, 3 sure)  e.g. "2 it's because…" or "no idea"
+Reply with your answer. How sure you are is optional: 1: low, 2: medium or 3: sure, before it.  e.g. "it's because…", "2: it's because…" or "no idea"
 ```
 Show the `Reply:` line on the first item only. Use the presentation's `question`. Keep its answer and rubric hidden until his attempt. If it has a `figure`, display `figure_file` with an opaque box over `figure.box` ([x, y, width, height], fractions of the image size); reveal the uncovered image only after his attempt. If you cannot display the covered figure, say so and ask him to review it in Ore; do not grade or log a text-only substitute. Remember the `date +%s` printed by the command that ran just before this probe as `t0`.
 
-**Answer turn.** Parse the leading digit as confidence. If missing, ask "Confidence 1–3?" and reveal nothing until it comes. "no idea" alone = confidence 1, proposed rating 1, skip `ore grade`, and log it without `--ai-rating` and `--ai-by`. Otherwise:
+**Answer turn.** `1:`, `2:` or `3:` at the start is his confidence; a number without the colon is part of the answer. With none, log no `--confidence` (D463). "no idea" alone = confidence 1, proposed rating 1, skip `ore grade`, and log it without `--ai-rating` and `--ai-by`. Otherwise:
 ```bash
 date +%s
 ANS='<shell-escaped text>'
@@ -85,7 +85,7 @@ Proposed: 3 (good)        ok to accept · 1 again · 2 hard · 3 good · 4 easy
 **Rating reply.** `ok`/`y`/empty = accept the proposal; a digit 1–4 = override. Log, then show the next probe in the same message:
 ```bash
 ANS='<shell-escaped text>'
-ore review <card> --rating R --confidence C --answer "$ANS" --ai-rating A --ai-by "VENDOR MODEL PROMPT" --elapsed-ms N --session S [--variant V] [--finishing] --json && date +%s
+ore review <card> --rating R [--confidence C] --answer "$ANS" --ai-rating A --ai-by "VENDOR MODEL PROMPT" --elapsed-ms N --session S [--variant V] [--finishing] --json && date +%s
 ```
 `--ai-by` is the grade's `ai` (`vendor model prompt_version`); `--ai-rating` is refused without it. `--finishing` only on a draft's first encounter. Relay the next due date (`due_next`) in passing ("back in 9 days"), at most once per item.
 

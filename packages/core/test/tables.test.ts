@@ -78,7 +78,10 @@ describe("PDF tables and formulas (D125)", () => {
   test("ore tables reports the questions whose passage the read took away, as reimport does (review of #443)", async () => {
     const lib = await tempLibrary();
     const item = await addSource(lib, join(FIX, "tables.pdf"));
-    const asked = addHighlight(item, { exact: "Spaced 412 91% 74% Massed 398 93% 41%", intent: "question", note: "Why does massed drop so far?" });
+    // The formula's own line becomes TeX, so its letters go; a passage in the table stays, in the table's cells.
+    const line = item.body.split("stability S:")[1]!.trim().split("\n")[0]!;
+    const asked = addHighlight(item, { exact: line, intent: "question", note: "What is alpha?" });
+    const row = addHighlight(item, { exact: "Spaced 412 91% 74% Massed 398 93% 41%", intent: "question", note: "Why does massed drop so far?" });
     const p = Bun.spawn(["bun", join(import.meta.dir, "../../cli/src/ore.ts"), "tables", item.meta.id, "--json"], { env: { ...process.env, ORE_LIBRARY: lib.root, ORE_NO_ENRICH: "1", ORE_PADDLE: fakePaddle() }, stdout: "pipe", stderr: "pipe" });
     const [out, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
     expect(code).toBe(0);
@@ -86,6 +89,7 @@ describe("PDF tables and formulas (D125)", () => {
     expect(r.changed).toBe(true);
     expect(r.step).toBeTruthy();
     expect(r.unplaced).toEqual([{ id: asked.id, exact: asked.exact, intent: "question" }]);
+    expect(readAnnotations(findItem(lib, item.meta.id)).find((a) => a.id === row.id)?.exact).toBe("Spaced | 412 | 91% | 74% |\n| Massed | 398 | 93% | 41%");
   });
 
   test("a PDF link whose file was replaced reads the new file whole: the old file's reading is not laid on it (F581)", async () => {

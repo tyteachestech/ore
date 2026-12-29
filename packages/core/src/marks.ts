@@ -29,6 +29,22 @@ export function markText(a: Marked & Pick<Annotation, "note" | "questionText" | 
   return (kind === "keep" ? a.note : kind === "question" ? a.questionText : a.plan) ?? "";
 }
 
+type Words = Marked & Pick<Annotation, "note" | "questionText" | "plan">;
+/** What he typed in the note of a passage marked Question or Try it counts as its question or plan, unless it is a Key point too. */
+const markOrNote = (a: Words, kind: "question" | "apply"): string =>
+  markText(a, kind).trim() || (hasMark(a, "card") ? "" : a.note?.trim() ?? "");
+export const askedText = (a: Words): string => markOrNote(a, "question");
+export const plannedText = (a: Words): string => markOrNote(a, "apply");
+
+/** What he means to do with a passage marked Try it, wherever a try is named or sent to the AI: his plan, and his note
+ *  on it while the plan has no When of its own: it may only say when ("Friday, when I start the deck"). A Key point's
+ *  note is about the point. */
+export function triedText(a: Words & Pick<Annotation, "when">): string {
+  const plan = markText(a, "apply").trim();
+  const note = hasMark(a, "card") || (plan && a.when) ? "" : markText(a, "keep").trim();
+  return [...new Set([plan, note])].filter(Boolean).join(" · ");
+}
+
 export function markStatus(a: Marked & Pick<Annotation, "status" | "questionStatus" | "tryStatus">, kind: "question" | "apply"): AnnotationStatus {
   if (a.status === "deleted") return "deleted";
   if (!a.marks) return a.intent === kind ? a.status : "open";
@@ -57,7 +73,7 @@ export function withMarkText<T extends Annotation>(a: T, kind: MarkField, text: 
 
 /** For the Questions and Forge views only. Writers always use the full highlight from findAnnotation. */
 export function markView(a: Annotation, kind: "question" | "apply"): Annotation {
-  return { ...a, note: markText(a, kind) || undefined, status: markStatus(a, kind) };
+  return { ...a, note: (kind === "question" ? askedText(a) : markText(a, kind)) || undefined, status: markStatus(a, kind) };
 }
 
 /** Search and Ask share these words, in this order, so a citation's offsets agree.

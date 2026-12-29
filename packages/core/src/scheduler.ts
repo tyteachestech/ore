@@ -75,7 +75,7 @@ export function replay(reviews: Review[], retention: number, w?: number[]): Fsrs
   let s: FsrsState | null = null;
   for (const r of [...reviews].sort((a, b) => a.ts.localeCompare(b.ts))) {
     const at = new Date(r.ts);
-    s = nextState(s ?? emptyState(at), at, r.rating as Grade, retention, w, r.tz);
+    s = nextState(s ?? emptyState(at), at, r.rating, retention, w, r.tz);
   }
   return s;
 }
@@ -102,13 +102,17 @@ export function merged(reviews: Review[], retention: (card: string) => number | 
       }
       const when = new Date(r.ts);
       const before = prev ?? emptyState(when);
-      const after = nextState(before, when, r.rating as Grade, target, w, r.tz);
+      const after = nextState(before, when, r.rating, target, w, r.tz);
       at.set(r.card, after);
       return { ...r, state_before: before, state_after: after };
     });
 }
 
+/** The chance he recalls it at `now`. The days since the last review are counted on his clock, as `nextState` counts
+ *  them: ts-fsrs counts whole 24 hours here, so last night's miss stood at 100% the next morning. */
 export function retrievability(s: FsrsState | null, now: Date, retention: number, w?: number[]): number {
   if (!s || s.reps === 0) return 0;
-  return scheduler(retention, w).get_retrievability(fromState(s), now, false);
+  const day = (at: Date) => new Date(Math.floor((at.getTime() + zoneOf(at) * 60_000) / 86_400_000) * 86_400_000);
+  const last = s.last_review && day(new Date(s.last_review)).toISOString();
+  return scheduler(retention, w).get_retrievability(fromState({ ...s, last_review: last }), day(now), false);
 }

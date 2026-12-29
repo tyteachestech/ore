@@ -1,8 +1,9 @@
-import { draftAgain, isDrafting } from "./drafting";
+import { allAsked, draftAgain, isDrafting } from "./drafting";
+import { dropAhead, orAhead } from "./ahead";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
-import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today } from "./ore";
+import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today, type Try } from "./ore";
 import { Stale } from "./history";
 import { errorText, type Forget, type Notify } from "./util";
 
@@ -17,9 +18,13 @@ const staleIfGone = (e: unknown): never => {
 /** One card adds at most this much active time (D60, as in core). */
 const ACTIVE_CAP_MS = 3 * 60_000;
 
+/** Keep going reviews every skill, since the button shows for any exercise due. After Review this source it stays on
+ *  that source while it has exercises left; staying on one just finished only said nothing was due. */
+export type KeepGoing = { pick: null; source?: string };
+
 /** The session receipt, and today before and after it (for the ring and level-ups). `dig`: a skill ready to be
  *  explained whole (D325), offered once on the end screen; null when none. */
-export type End = { session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
+export type End = { /** What Keep going opens. */ again: KeepGoing; session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** What he is trying now, in the skills he reviewed. */ tries?: Try[]; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
 
 /** A rating as he gave it: the exercise, his answer and how sure he was, and the AI's grade if it gave one (D21). */
 export type Answer = {
@@ -28,6 +33,8 @@ export type Answer = {
   conf?: number;
   answer: string;
   grade: Grade | null;
+  /** The check still out as he rated: its grade is added to the rating once it lands (F2306). */
+  late?: Promise<Grade | null> | null;
   inHead: boolean;
   /** Hints he took before answering (D358); 0 for none. */
   cued?: number;
@@ -35,8 +42,12 @@ export type Answer = {
   retried?: boolean;
   /** No moment was over the goal's note as he rated, so he has seen it: this rating takes it down. */
   noteSeen: boolean;
+  /** The whole days he recalled it across; 0 or absent for a miss (`longestGap`). */
+  gap?: number;
   /** Once the rating is in the log, before anything else: its moment, its draft dropped. */
   saved?: () => void;
+  /** The rating is still being seen to land (DayLine's `LAND_MS`): the next exercise waits for it, the save never does. */
+  landed?: Promise<void>;
 };
 
 /** What the screen gives its session. `S` is an exercise as he has it on screen, which Later keeps for ⌘Z (D192). */
@@ -59,11 +70,17 @@ export type Screen<S> = {
  *  `elapsed`: the exercise's clock so far. */
 type Put<S> = { id: string; after: ReviewEntry[] | null; off: Set<string>; won: boolean; shown: S; elapsed: number; forget?: Forget };
 /** A rating of this session, with the session as it was before it. */
-type Rated<S> = { card: string; ts: string; queue: ReviewEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number; answered?: { shown: S; elapsed: number } };
+type Rated<S> = { card: string; ts: string; queue: ReviewEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number; answered?: { shown: S; elapsed: number }; gap: number };
 type Again = { forget: Forget; setTs: (ts: string) => void };
 
 /** What `ore due` is asked for: the picked skills, or one source. */
 export const pickArgs = (pick: string[] | null, source?: string) => [...(pick ?? []).map((s) => opt("skill", s)), ...(source ? [opt("source", source)] : [])];
+
+/** The command a review opens with. */
+export const openingArgs = (pick: string[], quick = false) => ["due", "--review", ...(quick ? [] : ["--start"]), "--with-today", "--with-first", ...pick];
+
+/** The AI's rating goes with its stamp or not at all (D21; the CLI refuses one without the other). */
+const gradeArgs = (g: Grade | null | undefined) => (g?.ai ? [opt("ai-rating", String(g.rating)), opt("ai-by", `${g.ai.vendor} ${g.ai.model} ${g.ai.prompt_version}`)] : []);
 
 /** The remixed version shown, for the CLI calls that act on it (D66). */
 export const variantOpt = (c: CardFull) => (c.variant ? [opt("variant", c.variant)] : []);
@@ -75,6 +92,7 @@ export function nothingDue(t: ReviewProgress | null, pick: string[] | null, sour
   // No exercises at all is not "none due": waiting won't bring one, so it says what does (real-use round 5, iPhone).
   if (source && none) return `This source has no exercises yet. ${PHONE ? "AI runs on your Mac for now: it drafts them after you Finish the source." : "Mark Key points in it and Finish it: they start the next day."}`;
   if (source) return "Nothing from this source is due right now.";
+  if (pick && t?.returning && t.due > 0) return "Nothing is due in the skills you picked today. Exercises are ready in the others.";
   if (pick && t && t.due > 0) return `Nothing is due in the skills you picked today. ${t.due} ${t.due === 1 ? "exercise waits" : "exercises wait"} in the others.`;
   if (t && !t.exercises) return "No exercises yet. Mark Key points in a source and Finish it: they start the next day.";
   return t?.new_waiting ? `All caught up. ${waiting(t)}` : "All caught up. Nothing is due right now.";
@@ -122,6 +140,10 @@ export class ReviewSession<S> {
   }
   get canUndo() {
     return this.undos.length > 0;
+  }
+  /** The longest gap, in whole days, he has recalled an exercise across in this session, by the ratings that stand. */
+  get longestGap() {
+    return Math.max(0, ...this.undos.map((u) => u.gap));
   }
 
   /** This window's session, named by id in every call: the main window and the quick quiz can each have
@@ -246,21 +268,26 @@ export class ReviewSession<S> {
     newSession();
     warm();
     const { quick, run } = this;
+    // Try again after `due` failed keeps the session already started: a second would be left open.
+    const started = this.session?.open ? null : run<{ id: string }>("session", "start", ...(quick ? ["--stack"] : []));
+    if (started) this.ready = started.catch(() => {});
+    // --start: a session opens on a likely recall (D176); the quick quiz asks the card that is next.
+    // Ask for progress with the queue so the ring and first question see the same ratings. Asked beside
+    // `session start`, not after it: this read waited a whole command for a write it doesn't use.
+    // What to review may have asked already.
+    const args = pickArgs(this.pick, this.source);
+    const opening = orAhead<ReviewOpening>(run, openingArgs(args, quick), started);
+    dropAhead();
+    opening.catch(() => {});
     void (async () => {
       try {
-        // Try again after `due` failed keeps the session already started: a second would be left open.
-        if (!this.session?.open) {
-          const started = run<{ id: string }>("session", "start", ...(quick ? ["--stack"] : []));
-          this.ready = started.catch(() => {});
+        if (started) {
           const s = await started;
           // Closed before the session began: it ends at once, as leaving would have ended it.
           if (!live) return void run("session", "end", s.id).catch(() => {});
           this.session = { id: s.id, open: true };
         }
-        // --start: a session opens on a likely recall (D176); the quick quiz asks the card that is next.
-        // Ask for progress with the queue so the ring and first question see the same ratings.
-        const args = pickArgs(this.pick, this.source);
-        const { today, queue: q, first } = await run<ReviewOpening>("due", "--review", ...(quick ? [] : ["--start"]), "--with-today", "--with-first", ...args);
+        const { today, queue: q, first } = await opening;
         if (!live) return;
         if (today) {
           this.before = today;
@@ -541,20 +568,23 @@ export class ReviewSession<S> {
         // Nothing came up (all caught up, or the picked skills have nothing due): say so, never just vanish.
         // Finished, and still no exercise: drafting them failed or never ran, and the advice to mark and Finish is
         // for a source that hasn't been (real-use round 12). It is offered here; the Mac drafts (D78.3).
-        const shown = source && this.none && !PHONE && !isDrafting(source) ? await run<{ title: string; status?: string } | null>("show", source).catch(() => null) : null;
-        if (source && shown?.status === "done") this.screen.notify(`“${shown.title}” is finished, but no exercises were drafted from it.`, "error", undefined, undefined, () => draftAgain(source, shown.title, run, this.screen.notify), true, "drafting");
+        const shown = source && this.none && !isDrafting(source) ? await run<{ title: string; status?: string; all_asked?: boolean } | null>("show", source).catch(() => null) : null;
+        if (shown?.all_asked) this.screen.notify(allAsked(shown.title));
+        else if (source && !PHONE && shown?.status === "done") this.screen.notify(`“${shown.title}” is finished, but no exercises were drafted from it.`, "error", undefined, undefined, () => draftAgain(source, shown.title, run, this.screen.notify), true, "drafting");
         else this.screen.notify(nothingDue(this.before, pick, source, this.none));
         return this.close();
       }
       // So is the dig a finished session may offer (D325): one skill, of the ones he reviewed; the Mac's mole reads it.
       const dig = quick || source || PHONE ? null : run<{ skill: string; goal: string } | null>("dig", "--ready", ...(pick ?? []).map((s) => opt("skill", s))).catch(() => null);
+      // The try whose plan the end asks for (D476): where the check-in asks, never after a short or single-source review.
+      const tries = quick || source || this.short ? [] : run<Try[]>("tries", "--now", ...pickArgs(pick)).catch(() => []);
       // Home draws the Today it last read until a fresh one lands (F125): hand it this one,
       // so Done doesn't show the morning's progress and then push the list down when the goal line appears.
       const today = await run<Today>("today");
       rememberToday(today);
       // Left after midnight: the ring is the new day's, which this session added only what it rated since to.
       if (this.dayTurned()) this.newDay(today, Math.min(this.turnedMs, today.active_ms));
-      this.end = { session: receipt, today, before: this.before, dig: await dig, turned: this.turned };
+      this.end = { again: { pick: null, source: this.queue?.length && !this.practising ? source : undefined }, session: receipt, today, before: this.before, dig: await dig, tries: await tries, turned: this.turned };
       this.changed();
     } catch (e) {
       // The end itself wasn't written: his ratings and minutes are, and Try again ends this same session, so it
@@ -595,10 +625,9 @@ export class ReviewSession<S> {
       const args = [
         card.id,
         opt("rating", String(rating)),
-        opt("confidence", String(a.conf ?? 2)),
+        ...(a.conf ? [opt("confidence", String(a.conf))] : []),
         ...(a.answer.trim() ? [opt("answer", a.answer)] : []),
-        // The AI's rating goes with its stamp or not at all (D21; the CLI refuses one without the other).
-        ...(a.grade?.ai ? [opt("ai-rating", String(a.grade.rating)), opt("ai-by", `${a.grade.ai.vendor} ${a.grade.ai.model} ${a.grade.ai.prompt_version}`)] : []),
+        ...gradeArgs(a.grade),
         opt("elapsed-ms", String(elapsed)),
         ...variantOpt(card),
         ...(a.inHead ? ["--in-head"] : []),
@@ -606,7 +635,7 @@ export class ReviewSession<S> {
         ...(a.retried ? ["--retried"] : []),
         ...(this.session ? [opt("session", this.session.id)] : []),
       ];
-      await this.submit(args, rating, elapsed);
+      await this.submit(args, rating, elapsed, a.gap ?? 0, undefined, a.late, a.landed);
       saved = true;
       // Its sound, once it is saved: a rating that failed to save is silent.
       rated(rating);
@@ -690,7 +719,7 @@ export class ReviewSession<S> {
 
   /** Writes a rating and moves on. The first time (`again` absent) it goes on the app history, so
    *  ⌘Z takes it back and ⇧⌘Z gives it again: the same rating, answer and time. Throws if the write fails. */
-  private async submit(args: string[], rating: number, elapsed: number, again?: Again) {
+  private async submit(args: string[], rating: number, elapsed: number, gap: number, again?: Again, late?: Answer["late"], landed?: Promise<void>) {
     const { run } = this;
     const was = { queue: this.queue ?? [], done: this.done, activeMs: this.activeMs, off: new Set(this.off), won: this.wonLast, told: this.goalTold };
     // An Undo on the end screen whose reopen failed (F618): open the session again before the next rating. If
@@ -707,6 +736,7 @@ export class ReviewSession<S> {
     const writing = run<ReviewResult>("review", ...args);
     this.ratingWrite = writing;
     const r = await writing.finally(() => { if (this.ratingWrite === writing) this.ratingWrite = null; });
+    await landed;
     this.reviewed++;
     const id = args[0]!;
     // Answered: a miss's relearn pass is a new turn, not one he put off.
@@ -714,6 +744,12 @@ export class ReviewSession<S> {
     let ts = r.ts;
     again?.setTs(ts);
     const setTs = (t: string) => void (ts = t);
+    // Taken back by the time it lands, the log refuses it; given again (⇧⌘Z), the rating carries it.
+    late?.then((g) => {
+      const grade = gradeArgs(g);
+      args.push(...grade);
+      return grade.length ? run("review", id, opt("grade", ts), ...grade) : null;
+    }).catch(() => {});
     const forget: Forget =
       again?.forget ??
       this.screen.notify(
@@ -723,14 +759,14 @@ export class ReviewSession<S> {
         (): Promise<unknown> => (this.mounted && this.undoRated(ts)) || run("review", id, opt("undo", ts)).then(() => this.screen.onLogged?.(), staleIfGone),
         // Given again after Review closed: its session has ended, so the rating goes in with none.
         (): Promise<unknown> =>
-          (this.mounted && this.redoRated(id, args, rating, elapsed, { forget, setTs })) ||
+          (this.mounted && this.redoRated(id, args, rating, elapsed, gap, { forget, setTs })) ||
           run<{ ts: string }>("review", ...args.filter((a) => !a.startsWith("--session="))).then((x) => (setTs(x.ts), this.screen.onLogged?.())),
       );
     // What he typed and its check go with the step: ⌘Z to change a rating brings them back, never a blank field to
     // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
     const on = this.screen.shown();
     const answered = on?.id === id && on.answered ? { shown: on.shown, elapsed } : undefined;
-    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered }];
+    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered, gap }];
     // Every rating is a step, a miss too: a rating always moves "Exercise N of M" on, and a miss adds its retry
     // as one more step (D59).
     this.done++;
@@ -788,16 +824,7 @@ export class ReviewSession<S> {
         this.undos = this.undos.slice(0, -1);
         throw new Stale(errorText(e));
       });
-      if (end) {
-        try {
-          await this.run("session", "reopen", end.session.id);
-          if (this.session) this.session.open = true;
-        } catch (e) {
-          // The rating is already gone. Keep its Undo completed; the next rating retries reopening.
-          this.screen.notify(errorText(e), "error");
-        }
-        this.end = null;
-      }
+      if (end) await this.reopen(end);
       this.reviewed--;
       // A rating from before midnight's rollover: the count is the new day's now, so only its own time comes off.
       this.activeMs = last.day === this.beforeDay ? last.activeMs : Math.max(0, this.activeMs - last.ms);
@@ -822,6 +849,18 @@ export class ReviewSession<S> {
     }
   }
 
+  /** From the end screen back into its session, for an Undo that is already written. */
+  private async reopen(end: NonNullable<typeof this.end>) {
+    try {
+      await this.run("session", "reopen", end.session.id);
+      if (this.session) this.session.open = true;
+    } catch (e) {
+      // What he took back is already gone. Keep its Undo completed; the next rating retries reopening.
+      this.screen.notify(errorText(e), "error");
+    }
+    this.end = null;
+  }
+
   /** The history's undo and redo of a rating while Review shows it: the write's promise, or null when it isn't the session's to do. */
   private undoRated = (ts: string) => {
     if (this.undos.at(-1)?.ts !== ts) return null;
@@ -830,13 +869,13 @@ export class ReviewSession<S> {
     return this.busy ? Promise.reject(new Error("Still saving. Try again in a moment.")) : this.undoRating();
   };
   // ⇧⌘Z right after ⌘Z: that card is showing again, so the rating goes in again and Review moves on.
-  private redoRated(id: string, args: string[], rating: number, elapsed: number, again: Again) {
+  private redoRated(id: string, args: string[], rating: number, elapsed: number, gap: number, again: Again) {
     if (this.end || this.busy || this.queue?.[0]?.id !== id) return null;
     this.setBusy(true);
     // Busy until what follows the rating is under way too: an ending it brings (the goal in the quick quiz, two
     // minutes at their end) begins as the session comes to rest, never a moment after, where a held ⌘Z slipped in
     // ahead of it and was then refused mid-ending (F1220).
-    return this.submit(args, rating, elapsed, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).finally(() => this.setBusy(false));
+    return this.submit(args, rating, elapsed, gap, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).finally(() => this.setBusy(false));
   }
 
   /** A two-minute session (D365) ends itself at the rating, given or given again, that brings its time
@@ -923,7 +962,8 @@ export class ReviewSession<S> {
   }
   private redoLater = (p: Put<S>) => (this.queue?.[0]?.id === p.id && this.later(p) ? Promise.resolve() : null);
 
-  /** Retires the exercise on screen (a new one is deleted) and moves on; on the history. False if it did not. */
+  /** Retires the exercise on screen (a new one is deleted) and moves on; on the history. False if it did not. Undone
+   *  while the session is still on screen, its end screen too, the exercise is in front of him again, as he had it. */
   async retire(card: { id: string; state: string }, isNew: boolean): Promise<boolean> {
     if (this.busy) return false;
     const { run } = this;
@@ -934,18 +974,33 @@ export class ReviewSession<S> {
       await run("card", "retire", card.id);
       const { id, state } = card;
       this.retired.add(id);
+      const entry = this.queue?.[0], on = this.screen.shown();
+      const was = on?.id === id ? { id, shown: on.shown, elapsed: this.elapsed() } : undefined;
       notify(
         isNew ? "Exercise deleted" : "Exercise retired",
         "info",
         async () => {
           if (state === "retired") return;
-          this.dropAhead();
-          return run("card", "restore", id, opt("state", state)).then(() => {
+          const did = await this.hold(async () => {
+            this.dropAhead();
+            await run("card", "restore", id, opt("state", state));
             this.retired.delete(id);
-            notify("Exercise restored. It comes back in a later review.");
+            if (!this.mounted || !entry || !this.queue) return;
+            if (this.end) await this.reopen(this.end);
+            if (was) this.restore = was;
+            this.setQueue([entry, ...this.queue.filter((e) => e.id !== id)]);
           });
+          if (!did) throw new Error("Still saving. Try again in a moment.");
         },
-        () => (this.dropAhead(), run("card", "retire", id).then(() => void this.retired.add(id))),
+        async () => {
+          const did = await this.hold(async () => {
+            this.dropAhead();
+            await run("card", "retire", id);
+            this.retired.add(id);
+            this.setQueue(this.queue && this.queue.filter((e) => e.id !== id));
+          });
+          if (!did) throw new Error("Still saving. Try again in a moment.");
+        },
       );
       this.setQueue(this.queue && afterAnswer(this.queue, false));
       return true;

@@ -9,6 +9,8 @@ import { $markSchema, $remark } from "@milkdown/kit/utils";
 /** The colours, in the menu's order: the app's skill palette (DESIGN.md `--c-*`). */
 export const COLORS = ["gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
 export type Color = (typeof COLORS)[number];
+/** Each colour's name, as the menus say it. */
+export const NAMES: Record<Color, string> = { gray: "Gray", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple", pink: "Pink" };
 const valid = (c: string | undefined): c is Color => !!c && (COLORS as readonly string[]).includes(c);
 
 /** A text colour (`text`) or a highlight (`back`); null takes it off. */
@@ -21,6 +23,11 @@ export function paint(state: EditorState, from: number, to: number, p: Paint): T
   const t = state.schema.marks[p.on === "text" ? "ore_text_color" : "ore_highlight"]!;
   last = p;
   const tr = state.tr.removeMark(from, to, t);
+  if (from === to || !state.doc.textBetween(from, to)) {
+    // Nothing to paint yet (an empty line): what he types next takes the colour, as in Notion.
+    const keep = (state.storedMarks ?? state.selection.$from.marks()).filter((m) => m.type !== t);
+    return tr.setStoredMarks(p.color ? [...keep, t.create({ color: p.on === "back" && p.color === "yellow" ? null : p.color })] : keep);
+  }
   return p.color ? tr.addMark(from, to, t.create({ color: p.on === "back" && p.color === "yellow" ? null : p.color })) : tr;
 }
 
@@ -77,7 +84,7 @@ export function stringifyColor(node: MdNode, _: unknown, state: { containerPhras
 /** A highlight: `<mark>` (yellow, as everywhere else) or `<mark data-color="…">`. */
 export const highlightSchema = $markSchema("ore_highlight", () => ({
   attrs: { color: { default: null as Color | null } },
-  parseDOM: [{ tag: "mark", getAttrs: (dom) => ({ color: (dom as HTMLElement).dataset.color ?? null }) }],
+  parseDOM: [{ tag: "mark", getAttrs: (dom) => ({ color: dom.dataset.color ?? null }) }],
   toDOM: (mark) => ["mark", { "data-color": mark.attrs.color ?? "yellow" }, 0],
   parseMarkdown: {
     match: (n) => n.type === "oreColor" && (n as MdNode).tag === "mark",
@@ -96,7 +103,7 @@ export const highlightSchema = $markSchema("ore_highlight", () => ({
 /** Coloured text: `<span data-color="…">`. */
 export const textColorSchema = $markSchema("ore_text_color", () => ({
   attrs: { color: { default: "gray" as Color } },
-  parseDOM: [{ tag: "span[data-color]", getAttrs: (dom) => ({ color: (dom as HTMLElement).dataset.color }) }],
+  parseDOM: [{ tag: "span[data-color]", getAttrs: (dom) => ({ color: dom.dataset.color }) }],
   toDOM: (mark) => ["span", { class: "text-color", "data-color": mark.attrs.color }, 0],
   parseMarkdown: {
     match: (n) => n.type === "oreColor" && (n as MdNode).tag === "span",

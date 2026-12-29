@@ -18,7 +18,7 @@ import { initLibrary } from "../src/init.ts";
 import { createItem, findItem, ItemType, setItemStatus, updateItemMeta, type Item } from "../src/items.ts";
 import type { Library } from "../src/library.ts";
 import { sharedRun } from "../src/remix.ts";
-import { addSkill, loadSkills, setItemSkills, setSkillLook } from "../src/skills.ts";
+import { addSkill, loadSkills, fileItemSkills, setSkillLook } from "../src/skills.ts";
 import { GOLDEN } from "./ask.ts";
 import { columns, costText, pct, pool, range, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
 
@@ -168,7 +168,7 @@ export async function runCase(root: string, c: QuestionCase, judgeModel: string)
     if (c.skill) {
       const s = await addSkill(lib, c.skill.name);
       await setSkillLook(lib, s.id, { goal: c.skill.goal });
-      await setItemSkills(lib, item.meta.id, [s.id]);
+      await fileItemSkills(lib, item.meta.id, [s.id]);
     }
     const added = await enrichItem(lib, item.meta.id);
     add(added.usage);

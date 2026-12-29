@@ -23,6 +23,7 @@ const ids: string[] = [];
 const normal = process.argv[2] === "normal";
 mock.module("@tauri-apps/api/event", () => ({ listen: () => waiting }));
 mock.module("../../src/ore.ts", () => ({
+  PHONE: false,
   ore: async () => ({ id: "ask-exercise", exercise: "exercise", turns: [] }),
   oreWith: async () => {},
   oreJob: async (job: string) => { ids.push(job); events.push("START"); return { reply: "Done.", proposal: null, session: "claude:fake" }; },

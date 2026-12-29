@@ -29,6 +29,24 @@ test("an older answered question keeps its own words and status through marking 
   expect(old.marks).toBeUndefined();
 });
 
+test("a round he closes keeps the note he read as its plan, and Undo gives the try back with no plan of its own", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Practice", body: "Try retrieval.", skills: ["learning"] });
+  const a = addHighlight(item, { exact: item.body.trim(), intent: "apply", note: "Pause before the demo" });
+  reviseAnnotation(item, a, { marks: ["apply"], note: "Pause before the demo", plan: undefined });
+  expect(listTries(lib)[0]).toMatchObject({ passage_note: "Pause before the demo", note: undefined });
+  await markTried(lib, a.id, { reflection: "Worked", again: true });
+  expect(findAnnotation(lib, a.id).annotation.uses).toMatchObject([{ plan: "Pause before the demo", reflection: "Worked" }]);
+  await markTried(lib, a.id, { undo: true });
+  expect(listTries(lib)[0]).toMatchObject({ passage_note: "Pause before the demo", note: undefined, status: "done", reflection: "Worked" });
+  // A plan he wrote in the note's own words is still his plan.
+  await markTried(lib, a.id, { undo: true });
+  reviseAnnotation(item, findAnnotation(lib, a.id).annotation, { note: "Pause before the demo" }, "apply");
+  await markTried(lib, a.id, { reflection: "Worked", again: true });
+  await markTried(lib, a.id, { undo: true });
+  expect(listTries(lib)[0]).toMatchObject({ note: "Pause before the demo", status: "done" });
+});
+
 test("one passage can have an answered question and an open plan, preserving answers and uses when both are hidden", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Practice", body: "Try retrieval.", skills: ["learning"] });
@@ -39,7 +57,7 @@ test("one passage can have an answered question and an open plan, preserving ans
   const { question } = await answerQuestion(lib, a.id, { text: "Daily", card: true });
   expect(question).toMatchObject({ questionText: "How often?", questionStatus: "done", note: "My note" });
   expect(listQuestions(lib)[0]).toMatchObject({ note: "How often?", status: "done" });
-  expect(listTries(lib)[0]).toMatchObject({ id: a.id, status: "open" });
+  expect(listTries(lib)[0]).toMatchObject({ id: a.id, status: "open", passage_note: "My note" });
   const { tried } = await planTry(lib, a.id, { plan: "Sketch", pick: true });
   expect(tried.plan).toBe("Sketch");
   await markTried(lib, a.id, { reflection: "Worked", next: "Recall" });
@@ -62,6 +80,15 @@ test("one passage can have an answered question and an open plan, preserving ans
   reviseAnnotation(item, read(), { status: "deleted" });
   await expect(planTry(lib, a.id, { plan: "Late" })).rejects.toThrow(/not a try/);
   await expect(answerQuestion(lib, a.id, { done: true })).rejects.toThrow(/not a question/);
+});
+
+test("a question typed in a highlight's note is the question his lists show, unless the highlight is a Key point too", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Greedy", body: "Sort by cost. Take the best first." });
+  const mark = (exact: string, marks: ("card" | "question")[], note: string) => reviseAnnotation(item, addHighlight(item, { exact, intent: "question" }), { marks, note });
+  mark("Sort by cost.", ["question"], "Why 1/cost?");
+  mark("Take the best first.", ["card", "question"], "The core of it");
+  expect(listQuestions(lib).map((q) => [q.exact, q.note]).sort()).toEqual([["Sort by cost.", "Why 1/cost?"], ["Take the best first.", undefined]]);
 });
 
 test("saving a full edited highlight whose first mark is a question still writes its independent note", async () => {

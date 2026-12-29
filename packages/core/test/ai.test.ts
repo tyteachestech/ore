@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
+import { existsSync, chmodSync, mkdtempSync, readFileSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { withLock } from "../src/lock.ts";
 import { runAgent, runChatTurn, vendorFailure } from "../src/ai/adapter.ts";
 import { aiModel, listModels, parseCodexModels, savedModel, setAiModel } from "../src/ai/models.ts";
 import { askAboutCard } from "../src/ai/chat.ts";
@@ -12,29 +13,35 @@ import { lastRead, recapAt } from "../src/ai/recap.ts";
 import { mentions } from "../src/mentions.ts";
 import { research } from "../src/ai/research.ts";
 import { addCellCard } from "../src/cell.ts";
-import { enrichError, enrichItem, needsEnrich, pendingHighlights, pendingItems, pendingPrequestions } from "../src/ai/enrich.ts";
+import { allAsked, enrichError, enrichItem, needsEnrich, pendingHighlights, pendingItems, pendingPrequestions } from "../src/ai/enrich.ts";
 import { chapterRecallFeedback, recallFeedback } from "../src/ai/recall.ts";
 import { anchorEvidence, checkPrequestion, finishScope, scopeFinish, setCovered, writeKeyPoints } from "../src/ai/check.ts";
-import { addHighlight, addPoint, findAnnotation, readAnnotations, reviseAnnotation } from "../src/annotations.ts";
-import { markTried, planTry } from "../src/tries.ts";
+import { addHighlight, addPoint, type Annotation, findAnnotation, readAnnotations, reviseAnnotation } from "../src/annotations.ts";
+import { addTry, markTried, planTry } from "../src/tries.ts";
 import { tryLine } from "../src/ai/tries.ts";
 import { digAnswer, digAsk } from "../src/ai/dig.ts";
+import { missedPassages, recallPart } from "../src/ai/part-recall.ts";
+import { noteParts, readPartRecalls } from "../src/parts.ts";
 import { endDig, readDigs, startDig } from "../src/digs.ts";
 import { setSkillLook } from "../src/skills.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
 import { sha256 } from "../src/fsutil.ts";
+import { setItemArchived } from "../src/items.ts";
 import { createItem, findItem, keepPreviewVersion, markOpened, setItemStatus, setPrequestionAttempt, updateItemMeta, updatePrequestion } from "../src/items.ts";
 import { restoreFeed, unkeepPost } from "../src/feeds.ts";
 import { appendNote, setChapterRecall, setNotes, setRecall } from "../src/notes.ts";
-import { acceptSuggestedSkill, addSkill, archiveSkill, dismissSuggestedSkill, loadSkills, setItemSkills, undoSuggestedSkill } from "../src/skills.ts";
+import { acceptSuggestedSkill, addSkill, archiveSkill, dismissSuggestedSkill, loadSkills, fileItemSkills, undoSuggestedSkill } from "../src/skills.ts";
 import { readTopic } from "../src/topics.ts";
 import { tempLibrary } from "./helpers.ts";
 import { usageSummary } from "../src/usage.ts";
 import { paths } from "../src/library.ts";
 
-// A fake `claude` on PATH that replays canned structured outputs in order.
+// A fake `claude` on PATH that replays canned structured outputs in order. The second look at enrich's drafts is
+// answered apart, from `secondLook`: nothing to fix unless a test says so.
 let binDir = "";
+const lookedAt = () => (existsSync(join(binDir, "looks.jsonl")) ? readFileSync(join(binDir, "looks.jsonl"), "utf8") : "");
+const secondLook = (output: unknown) => writeFileSync(join(binDir, "look.json"), JSON.stringify(output));
 const savedPath = process.env.PATH;
 function fakeClaude(outputs: unknown[], denied: string[] = []) {
   const queue = join(binDir, "queue.json");
@@ -43,6 +50,11 @@ function fakeClaude(outputs: unknown[], denied: string[] = []) {
   const script = `#!/usr/bin/env bun
 const fs = require("fs");
 const dir = ${JSON.stringify(binDir)};
+if (process.argv.some((a) => a.includes("exercises another writer drafted"))) {
+  fs.appendFileSync(dir + "/looks.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
+  process.stdout.write(JSON.stringify({ type: "result", is_error: false, structured_output: fs.existsSync(dir + "/look.json") ? JSON.parse(fs.readFileSync(dir + "/look.json", "utf8")) : { drafts: (process.argv.join().match(/"n":/g) ?? []).map((_, i) => ({ n: i + 1, problem: "", fix: null })) }, modelUsage: { "claude-look-1": { outputTokens: 5 } } }));
+  process.exit(0);
+}
 const n = Number(fs.readFileSync(dir + "/count", "utf8"));
 fs.writeFileSync(dir + "/count", String(n + 1));
 fs.appendFileSync(dir + "/args.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
@@ -226,7 +238,7 @@ describe("AI adapter", () => {
     fakeClaude([{ rating: 9 }, { rating: 3 }]);
     const r = await runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} });
     expect(r.data.rating).toBe(3);
-    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "grade@5" });
+    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "grade@6" });
     expect(calls()).toBe(2);
     const second = JSON.parse(readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n")[1]!) as string[];
     expect(second[1]).toContain("previous output was invalid");
@@ -446,7 +458,7 @@ describe("AI adapter", () => {
     expect(readTopic(lib, "agent-workflows")!.meta.status).toBe("active");
     const after = findItem(lib, item.meta.id).meta;
     expect(after.enriched_at).toBeDefined();
-    expect(after.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "enrich@17" });
+    expect(after.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "enrich@20" });
     const cards = listCards(lib);
     expect(cards).toHaveLength(1);
     expect(cards[0]!.meta).toMatchObject({ state: "draft", kind: "prompt", annotation: card.id, topics: ["agent-workflows"], ai: after.ai });
@@ -455,6 +467,40 @@ describe("AI adapter", () => {
     const again = await enrichItem(lib, item.meta.id);
     expect(again.skipped).toBeDefined();
     expect(calls()).toBe(1);
+  });
+
+  // The writer is told to ask for every key point it lists and still slips (F2310): the second look puts it right.
+  test("a second look fixes a draft that fails, and leaves the rest, a fix it can't keep, and every draft when it fails, as written", async () => {
+    const draft = (n: number, annotation: string) => ({ annotation, from_notes: false, prequestion: null, kind: "prompt", content_type: "concept", question: `Why does ${n} differ?`, answer: `Because ${n}.`, rubric: ["First reason", "An unasked example"], topics: ["agents"] });
+    const fix = (question: string, rubric: string[]) => ({ question, answer: "A better answer.", rubric });
+    const drafted = async (look: unknown) => {
+      const lib = await tempLibrary();
+      const { item } = await addSnippet(lib, { text: "Agents direct their own tool use. Workflows follow fixed paths. Keep it simple." });
+      const it = findItem(lib, item.meta.id);
+      const ids = ["Agents direct their own tool use.", "Workflows follow fixed paths.", "Keep it simple."].map((exact) => addHighlight(it, { exact, intent: "card", note: "Mine: numpy's ddof=1" }).id);
+      fakeClaude([{ prequestions: ["What do agents direct?", "What do workflows follow?"], skills: ["ai"], suggested_skill: null, topics: [{ slug: "agents", name: "Agents", summary: "s" }], drafts: ids.map((id, i) => draft(i + 1, id)) }]);
+      secondLook(look);
+      await enrichItem(lib, item.meta.id);
+      return ids.map((id) => listCards(lib).find((c) => c.meta.annotation === id)!);
+    };
+    const [a, b, c] = await drafted({ drafts: [
+      { n: 1, problem: "asks for an example", fix: fix("Why, and by what two steps, does 1 differ?", ["Step one", "Step two"]) },
+      { n: 2, problem: "", fix: null },
+      { n: 3, problem: "asks for an example", fix: fix("Why does it differ?", ["Only one point"]) }, // a prompt needs 2 to 4
+    ] });
+    expect(a!.question).toBe("Why, and by what two steps, does 1 differ?");
+    expect(a!.rubric).toEqual(["Step one", "Step two"]);
+    expect(a!.meta.ai).toEqual({ vendor: "claude", model: "claude-look-1", prompt_version: "enrich-check@3" }); // who wrote what he reads
+    expect(b!.question).toBe("Why does 2 differ?");
+    expect(b!.meta.ai).toMatchObject({ prompt_version: "enrich@20" });
+    expect(c!.rubric).toEqual(["First reason", "An unasked example"]);
+    expect(lookedAt()).toContain("An unasked example"); // it was shown the drafts, and what each must keep covering
+    expect(lookedAt()).toContain("key_point");
+    expect(lookedAt()).toContain("Mine: numpy's ddof=1"); // his note, which a draft may lean on where the document says nothing
+    for (const card of await drafted({ nonsense: true })) expect(card.meta.ai).toMatchObject({ prompt_version: "enrich@20" });
+    // Numbered from 0, a fix would land on the wrong exercise: the whole look is dropped.
+    const [first] = await drafted({ drafts: [0, 1, 2].map((n) => ({ n, problem: "p", fix: fix(`Fixed ${n}?`, ["One", "Two"]) })) });
+    expect(first!.question).toBe("Why does 1 differ?");
   });
 
   // Real-use round 19: a table exercise made while "Writing prequestions…" still showed kept `skills: []` for good,
@@ -482,6 +528,26 @@ describe("AI adapter", () => {
     expect(calls()).toBe(2);
     expect(r.cards.map((c) => [c.kind, c.annotation])).toEqual([["prompt", t.id]]);
     expect(readFileSync(join(binDir, "args.jsonl"), "utf8")).toContain("Hooked people; the rewind ran long.");
+    expect(pendingHighlights(findItem(lib, item.meta.id), listCards(lib))).toEqual([]);
+    expect(lookedAt()).toBe(""); // his own words: the second look has only the source to judge them by
+  });
+
+  test("the mole's line on a use, written while its exercise is drafted, doesn't throw the exercise away", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Openings\n\nOpen on the moment of change. Then rewind.");
+    const t = addHighlight(findItem(lib, item.meta.id), { exact: "Open on the moment of change.", intent: "apply", note: "my next video" });
+    await markTried(lib, t.id, { reflection: "Hooked people.", again: true });
+    fakeClaude([{ prequestions: ["Q one?", "Q two?"], skills: ["ai"], suggested_skill: null, topics: [{ slug: "openings", name: "Openings", summary: "" }],
+      drafts: [{ annotation: t.id, from_notes: false, prequestion: null, kind: "prompt", content_type: "procedure", question: "How would you open a talk?", answer: "On the change.", rubric: ["Open on the change", "Then rewind"], topics: [] }] }]);
+    // Saving how it went starts both: the line comes back first.
+    writeFileSync(join(binDir, "while.js"), `
+      const { findAnnotation, reviseAnnotation } = require(${JSON.stringify(join(import.meta.dir, "../src/annotations.ts"))});
+      const { item, annotation: a } = findAnnotation(${JSON.stringify(lib)}, ${JSON.stringify(t.id)});
+      reviseAnnotation(item, a, { uses: [{ ...a.uses[0], line: { text: "Keep it.", ai: { vendor: "claude", model: "m", prompt_version: "try-line@1" } } }] });
+    `);
+    await enrichItem(lib, item.meta.id);
+    expect(findAnnotation(lib, t.id).annotation.uses![0]!.line!.text).toBe("Keep it.");
+    expect(listCards(lib).map((c) => c.meta.annotation)).toEqual([t.id]);
     expect(pendingHighlights(findItem(lib, item.meta.id), listCards(lib))).toEqual([]);
   });
 
@@ -529,6 +595,24 @@ describe("AI adapter", () => {
     // a highlight made after the plan is weighed next time
     const late = hl("Nobody saw it coming.");
     expect(pendingHighlights(findItem(lib, id), listCards(lib)).map((x) => x.id)).toEqual([late.id]);
+  });
+
+  // Month rehearsal, 2026-12-26: "…instead of our enemy*." went to the AI with the file's own asterisk.
+  test("a highlight whose edge cuts through italics is sent as it reads, and its code keeps its asterisks", async () => {
+    const lib = await tempLibrary();
+    const id = (await createItem(lib, { type: "article", title: "Habit", body: "The great thing is to *make our nervous system our ally instead of our enemy*. Call `f(**kwargs)` to do it." })).meta.id;
+    const cut = addHighlight(findItem(lib, id), { exact: "our ally instead of our enemy*.", intent: "card" });
+    const code = addHighlight(findItem(lib, id), { exact: "f(**kwargs)", intent: "card" });
+    // A question he asked at code elsewhere, too.
+    const asked = await createItem(lib, { type: "article", title: "Arguments", body: "Call `f(**kwargs, *rest, **more)` *when you can*." });
+    addHighlight(asked, { exact: "**kwargs, *rest, **more", intent: "question", note: "What do the stars do?" });
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [{ ...draft(cut.id), question: "In habit forming, what should our nervous system be?" }, { ...draft(code.id), question: "In this API, how do you call f?" }])]);
+    await enrichItem(lib, id);
+    const sent = JSON.parse(inputOf(0).slice(inputOf(0).indexOf("{"), inputOf(0).lastIndexOf("}") + 1));
+    expect(sent.highlights.map((h: { text: string }) => h.text)).toEqual(["our ally instead of our enemy.", "f(**kwargs)"]);
+    expect(sent.open_questions).toMatchObject([{ question: "What do the stars do?", passage: "**kwargs, *rest, **more" }]);
+    expect(lookedAt()).toContain("instead of our enemy.");
+    expect(lookedAt()).not.toContain("enemy*");
   });
 
   test("D318: a term he opened Explain on stays a plain highlight, waits for the finish and is sent as looked up", async () => {
@@ -592,6 +676,42 @@ describe("AI adapter", () => {
     expect(pendingPrequestions(findItem(lib, id), listCards(lib)).map((p) => p.n)).toEqual([1, 2]);
   });
 
+  // Month rehearsal: past 80 exercises in a skill, a long source's own older ones fell off the list and were asked again.
+  test("the exercises a source already has come first in what the plan must not repeat", async () => {
+    const lib = await tempLibrary();
+    const id = (await createItem(lib, { type: "article", title: "Long", body: "One. Two." })).meta.id;
+    await updateItemMeta(lib, id, (m) => ({ ...m, skills: ["ai"], enriched_at: "2026-10-25T00:00:00Z" }));
+    const add = (item: string, question: string) => writeNewCard(lib, { kind: "card", item, skills: ["ai"], topics: [], content_type: "fact", question, answer: "A.", rubric: [] });
+    add(id, "Its own oldest?");
+    for (let i = 0; i < 80; i++) add("elsewhere", `Newer ${i}?`);
+    const a = addHighlight(findItem(lib, id), { exact: "One.", intent: "card" });
+    fakeClaude([enrichOut([], [draft(a.id)])]);
+    await enrichItem(lib, id);
+    const sent = JSON.parse(inputOf(0).slice(inputOf(0).indexOf("{"), inputOf(0).lastIndexOf("}") + 1));
+    expect(sent.skill_cards).toHaveLength(80);
+    expect(sent.skill_cards[0]).toBe("Its own oldest?");
+  });
+
+  // Month rehearsal: every later run wrote 2 to 4 questions that were thrown away, and planned a sitting without knowing
+  // which questions the finish would draft from.
+  test("a source with its prequestions sends them and is asked for no new ones; a first run still needs two", async () => {
+    const lib = await tempLibrary();
+    const id = (await createItem(lib, { type: "article", title: "Forecasts", body: "Exponentials surprise us." })).meta.id;
+    const a = addHighlight(findItem(lib, id), { exact: "Exponentials surprise us.", intent: "card" });
+    fakeClaude([enrichOut([]), enrichOut(["Why do forecasts miss?", "What misleads us?"], [draft(a.id)])]);
+    await enrichItem(lib, id);
+    expect(calls()).toBe(2); // none at all is sent back
+    const sent = (n: number) => JSON.parse(inputOf(n).slice(inputOf(n).indexOf("{"), inputOf(n).lastIndexOf("}") + 1));
+    expect(sent(0).prequestions).toEqual([]);
+    await setItemStatus(lib, id, "reading");
+    await setNotes(lib, id, "Straight lines fool me.");
+    fakeClaude([enrichOut([])]);
+    await enrichItem(lib, id);
+    expect(calls()).toBe(1);
+    expect(sent(2).prequestions).toEqual(["Why do forecasts miss?", "What misleads us?"]);
+    expect(findItem(lib, id).meta.prequestions!.map((p) => p.q)).toEqual(["Why do forecasts miss?", "What misleads us?"]);
+  });
+
   test("D118: more plain-only drafts than the cap are refused", async () => {
     const lib = await tempLibrary();
     const id = (await createItem(lib, { type: "article", title: "Six", body: "A one. B two. C three. D four. E five. F six." })).meta.id;
@@ -637,6 +757,29 @@ describe("AI adapter", () => {
     expect(findItem(lib, item.meta.id).meta.question_matches).toEqual([{ question: q1.id, quote: "Agents direct their own tool use.", start: 40 }]);
   });
 
+  test("a question typed in the note of a passage marked Question is what the AI is asked, with the passage beside it", async () => {
+    const lib = await tempLibrary();
+    const { meta: { id } } = await createItem(lib, { type: "article", title: "Greedy", skills: ["ai"], body: "Sort by lambda x: 1 over the cost. A greedy algorithm takes the best item first." });
+    await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: "2026-10-25T00:00:00Z" }));
+    const mark = (exact: string, marks: ("card" | "question")[], note: string) => {
+      const item = findItem(lib, id);
+      return reviseAnnotation(item, addHighlight(item, { exact, intent: "question" }), { marks, note });
+    };
+    const q = mark("lambda x: 1 over the cost", ["question"], "Why 1/cost?");
+    const k = mark("takes the best item first", ["card", "question"], "The core of it"); // a Key point's note is no question
+    const { item } = await addSnippet(lib, { text: "Agents direct their own tool use.", skills: ["ai"] });
+    fakeClaude([enrichOut(["Q1?", "Q2?"]), { sources: [1, 2, 3].map((n) => ({ title: `S${n}`, url: `https://example.com/${n}`, site: "Ex", type: "article", why: "w" })) }, enrichOut([], [draft(q.id), draft(k.id)])]);
+    await enrichItem(lib, item.meta.id);
+    await research(lib, q.id);
+    reviseAnnotation(findItem(lib, id), findAnnotation(lib, q.id).annotation, { questionStatus: "done", card: true, answers: [{ ts: q.ts, text: "Cheapest first." }] });
+    await enrichItem(lib, id);
+    const [matched, researched, drafted] = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => (JSON.parse(l) as string[]).join("\n"));
+    expect(matched).toMatch(/"question": "Why 1\/cost\?",\s+"passage": "lambda x: 1 over the cost"/);
+    expect(matched).toMatch(/"question": "takes the best item first",\s+"passage": null/);
+    expect(researched).toContain(`"note": "Why 1/cost?"`);
+    expect(drafted).toContain(`"note": "Why 1/cost?"`);
+  });
+
   test("Answered + card: enrich drafts one card from his answer", async () => {
     const lib = await tempLibrary();
     const { item, annotation: q } = await addSnippet(lib, { text: "Why space practice?", intent: "question" });
@@ -668,6 +811,7 @@ describe("AI adapter", () => {
     expect(c!.meta.annotation).toBe(p.id);
     expect(c!.meta.evidence!.map((e) => e.exact)).toEqual(["The first reason is security.", "The second reason is modularity."]);
     expect(text.slice(c!.meta.evidence![1]!.start, c!.meta.evidence![1]!.end)).toBe("The second reason is modularity.");
+    expect(lookedAt()).toBe(""); // his own words: the second look has only the source to judge them by
   });
 
   test("one combined passage sends the requested answer, without turning a plan into an answer or adding a second exercise", async () => {
@@ -689,6 +833,42 @@ describe("AI adapter", () => {
     const fresh = findItem(lib, item.meta.id);
     expect(pendingHighlights(fresh, []).map((x) => x.id)).toEqual([a.id]); // still eligible through the try
     expect(pendingHighlights(fresh, listCards(lib))).toEqual([]);
+  });
+
+  test("an answered question whose idea an exercise of its source already asks joins that one, and gets no second", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.");
+    const q = "A team wants a script whose steps never change. Which of the two do they need?";
+    const has = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: [], topics: [], content_type: "concept", question: q, answer: "A workflow.", rubric: ["A workflow", "Its path is fixed"] });
+    const [a, b] = [["Agents direct their own tool use.", "When is an agent too much?"], ["Workflows follow fixed paths.", "What if its steps never change?"]].map(([exact, note]) => {
+      const h = addHighlight(item, { exact: exact!, intent: "question", note });
+      reviseAnnotation(item, h, { questionStatus: "done", card: true, answers: [{ ts: h.ts, text: "When the steps never change." }] });
+      return h;
+    }) as [Annotation, Annotation];
+    const asks = (h: Annotation) => ({ prequestion: null, annotation: h.id, exercise: q });
+    fakeClaude([
+      { ...enrichOut(["Q1?", "Q2?"], [draft(a.id)]), already_asked: [asks(a), asks(b)] }, // both a draft and a match: sent back
+      { ...enrichOut(["Q1?", "Q2?"], []), already_asked: [asks(a), asks(b)] },
+    ]);
+    expect((await enrichItem(lib, item.meta.id)).cards).toEqual([]);
+    expect(calls()).toBe(2);
+    expect(listCards(lib).map((c) => [c.meta.id, c.meta.also])).toEqual([[has.meta.id, [a.id, b.id]]]);
+    expect(needsEnrich(findItem(lib, item.meta.id), listCards(lib))).toBe(false); // nor the next day
+  });
+
+  test("an answered question joins its own source's exercise, though another source of the skill asks it word for word", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.", { skills: ["ai"] });
+    const other = await addText(lib, "# Robots\n\nWorkflows follow fixed paths too.", { skills: ["ai"] });
+    const q = "A team wants a script whose steps never change. Which of the two do they need?";
+    const [has] = [item, other].map((i) => writeNewCard(lib, { kind: "prompt", item: i.meta.id, skills: ["ai"], topics: [], content_type: "concept", question: q, answer: "A workflow.", rubric: ["A workflow", "Its path is fixed"] }));
+    const h = addHighlight(item, { exact: "Workflows follow fixed paths.", intent: "question", note: "When is an agent too much?" });
+    reviseAnnotation(item, h, { questionStatus: "done", card: true, answers: [{ ts: h.ts, text: "When the steps never change." }] });
+    // One only the other source asks is sent back, with this one's own named.
+    writeNewCard(lib, { kind: "prompt", item: other.meta.id, skills: ["ai"], topics: [], content_type: "concept", question: "What do robots follow?", answer: "Paths.", rubric: ["Paths", "Fixed ones"] });
+    fakeClaude([{ ...enrichOut(["Q1?", "Q2?"], []), already_asked: [{ prequestion: null, annotation: h.id, exercise: "What do robots follow?" }] }, { ...enrichOut(["Q1?", "Q2?"], []), already_asked: [h, h].map(({ id }) => ({ prequestion: null, annotation: id, exercise: q })) }]); // said twice, joined once
+    await enrichItem(lib, item.meta.id);
+    expect(listCards(lib).filter((c) => c.meta.also?.length).map((c) => [c.meta.id, c.meta.also])).toEqual([[has!.meta.id, [h.id]]]);
   });
 
   test.each(["timestamp", "content"])("a synced revision with the same number and different %s invalidates a late exercise", async (change) => {
@@ -803,6 +983,18 @@ describe("AI adapter", () => {
     expect(calls()).toBe(1);
   });
 
+  test("a source the AI twice names no skill for keeps its questions, filed under none (F805)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "This note was dragged in from a Finder window. It says nothing else." });
+    const none = { ...enrichOut(["Q1?", "Q2?"]), skills: [], suggested_skill: null };
+    fakeClaude([none, none]);
+    await enrichItem(lib, item.meta.id);
+    const { meta } = findItem(lib, item.meta.id);
+    expect(meta.prequestions?.map((p) => p.q)).toEqual(["Q1?", "Q2?"]);
+    expect(meta.skills).toEqual([]);
+    expect(meta.suggested_skill).toBeUndefined();
+  });
+
   test("enrich suggests a missing skill instead of forcing one; accepting creates it and files item and cards", async () => {
     const lib = await tempLibrary();
     const web = (text: string) => addSnippet(lib, { text });
@@ -877,7 +1069,7 @@ describe("AI adapter", () => {
     // Filed elsewhere since the accept: the skill stays for that; only what the accept filed comes off.
     const again = await acceptSuggestedSkill(lib, item.meta.id);
     const other = (await addSnippet(lib, { text: "Budgets plan spending." })).item;
-    await setItemSkills(lib, other.meta.id, ["personal-finance"]);
+    await fileItemSkills(lib, other.meta.id, ["personal-finance"]);
     await undoSuggestedSkill(lib, item.meta.id, again.undo);
     expect(findItem(lib, item.meta.id).meta.skills).toEqual([]);
     expect(loadSkills(lib).skills.some((k) => k.id === "personal-finance")).toBe(true);
@@ -929,18 +1121,20 @@ describe("AI adapter", () => {
     expect(findItem(lib, id).meta.notes_drafted).toBe(sha256(changed.text));
     expect(pendingItems(lib)).toEqual([]);
     expect(calls()).toBe(2);
+    expect(lookedAt()).toContain("Apply it");
+    expect(lookedAt()).not.toContain("with a metaphor"); // his own words: the second look has only the source to judge them by
   });
 
-  test("enrich rejects from_notes drafts when no notes were sent, and a third draft per highlight", async () => {
+  test("from_notes drafts with no notes sent are asked again, and a third draft per highlight is never saved", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });
     const hl = addHighlight(findItem(lib, item.meta.id), { exact: "Agents direct their own tool use.", intent: "card" });
     fakeClaude([enrichOut(["Q1?", "Q2?"], [noteDraft("x")]), enrichOut(["Q1?", "Q2?"], [draft(hl.id), draft(hl.id), draft(hl.id)])]);
-    await expect(enrichItem(lib, item.meta.id)).rejects.toThrow(/at most two drafts per highlight/);
+    await enrichItem(lib, item.meta.id);
     const second = JSON.parse(readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n")[1]!) as string[];
     expect(second[1]).toContain("from_notes drafts are only allowed when `notes` is given");
     expect(inputOf(0)).toContain('"notes": null');
-    expect(listCards(lib)).toEqual([]);
+    expect(listCards(lib)).toHaveLength(2);
   });
 
   test("a draft with a blank question or a key point over two lines is asked again, never saved unreadable (F598)", async () => {
@@ -963,9 +1157,42 @@ describe("AI adapter", () => {
     expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(true);
   });
 
-  // Another enrich of the same source (the app's catch-up, `ore enrich`) runs and saves while this one waits on the AI.
+  // Month rehearsal: Finish drafted a source while the day's catch-up, started as Home opened, sent the same request.
+  test("a second enrich of a source waits for the one running, then has nothing left to ask", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Agents direct their own tool use." });
+    const a = addHighlight(findItem(lib, item.meta.id), { exact: "Agents direct their own tool use.", intent: "card" });
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [draft(a.id)]), enrichOut(["Q1?", "Q2?"], [draft(a.id)])]);
+    const [first, second] = await Promise.all([enrichItem(lib, item.meta.id), enrichItem(lib, item.meta.id)]);
+    expect(calls()).toBe(1);
+    expect(first.cards).toHaveLength(1);
+    expect(second.skipped).toBeDefined();
+    // It doesn't wait for one that never ends.
+    addHighlight(findItem(lib, item.meta.id), { exact: "Agents", intent: "card" });
+    await withLock(join(lib.root, ".ore", `enrich-${item.meta.id}.lock`), async () =>
+      expect((await enrichItem(lib, item.meta.id, new Date(), 0)).skipped).toBe("still being drafted"));
+    expect(calls()).toBe(1);
+  });
+
+  test("at its time limit an AI run ends, though something it started still holds its output open", async () => {
+    const lib = await tempLibrary();
+    writeFileSync(join(binDir, "claude"), `#!/bin/sh\n(sleep 6; touch ${join(binDir, "let-go")}) &\ntouch ${join(binDir, "started")}\nwait\n`);
+    chmodSync(join(binDir, "claude"), 0o755);
+    jest.useFakeTimers();
+    try {
+      const run = runAgent(lib, { prompt: "grade", input: {}, schema: z.object({}), cwd: lib.root }).catch((e: Error) => e.message);
+      while (!existsSync(join(binDir, "started"))) await new Promise((go) => setImmediate(go));
+      jest.advanceTimersByTime(15 * 60_000);
+      expect(await run).toContain("took over 15 minutes and was stopped");
+      expect(existsSync(join(binDir, "let-go"))).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // Another device's enrich of the same source runs and saves while this one waits on the AI (on this one it would wait).
   const enrichMeanwhile = (lib: { root: string }, id: string) =>
-    writeFileSync(join(binDir, "while.js"), `if (require("fs").readFileSync(${JSON.stringify(join(binDir, "count"))}, "utf8") === "1") require("child_process").execFileSync("bun", [${JSON.stringify(join(import.meta.dir, "../../cli/src/ore.ts"))}, "enrich", ${JSON.stringify(id)}], { env: { ...process.env, PATH: ${JSON.stringify(`${binDir}:${savedPath}`)}, ORE_AI: "claude", ORE_LIBRARY: ${JSON.stringify(lib.root)}, ORE_NO_ENRICH: "1" } });`);
+    writeFileSync(join(binDir, "while.js"), `require("fs").rmSync(${JSON.stringify(join(lib.root, ".ore", `enrich-${id}.lock`))}, { force: true }); if (require("fs").readFileSync(${JSON.stringify(join(binDir, "count"))}, "utf8") === "1") require("child_process").execFileSync("bun", [${JSON.stringify(join(import.meta.dir, "../../cli/src/ore.ts"))}, "enrich", ${JSON.stringify(id)}], { env: { ...process.env, PATH: ${JSON.stringify(`${binDir}:${savedPath}`)}, ORE_AI: "claude", ORE_LIBRARY: ${JSON.stringify(lib.root)}, ORE_NO_ENRICH: "1" } });`);
 
   test("two enrich runs that overlap save a draft from the same note once (F599)", async () => {
     const lib = await tempLibrary();
@@ -1066,6 +1293,60 @@ describe("AI adapter", () => {
     expect(calls()).toBe(3);
   });
 
+  test("a finish writes no second exercise for an opening question that one he has already asks", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "There is more body text than anything else, so it decides how a page looks." });
+    const id = item.meta.id;
+    await updateItemMeta(lib, id, (m) => ({ ...m, status: "done" as const, enriched_at: m.captured_at, prequestions: [{ q: "Why work on the running text first?" }, { q: "Which choices decide how it looks?" }] }));
+    const q = "You have half an hour for a handout. What do you work on first, and why?";
+    const has = writeNewCard(lib, { kind: "prompt", item: id, skills: [], topics: [], content_type: "concept", question: q, answer: "The body text.", rubric: ["Body text first", "There is most of it"] });
+    const second = [preqDraft(2, "In typography, which few choices decide how a page looks?")];
+    fakeClaude([
+      { ...enrichOut(["X?", "Y?"], second), already_asked: [{ prequestion: 1, exercise: "What do you work on first?" }] }, // not one he has: sent back
+      { ...enrichOut(["X?", "Y?"], second), already_asked: [{ prequestion: 1, exercise: q }] },
+    ]);
+    const r = await enrichItem(lib, id);
+    expect(calls()).toBe(2);
+    expect(r.cards.map((c) => c.prequestion)).toEqual([2]);
+    expect(r.all_asked).toBeUndefined(); // it drafted one
+    expect(findItem(lib, id).meta.prequestions!.map((p) => [p.asked_by, p.skipped])).toEqual([[has.meta.id, undefined], [undefined, undefined]]);
+    expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false); // nor the next day
+    const finished = findItem(lib, id);
+    const pending = [{ n: 1, q: "Why work on the running text first?" }];
+    const other = listCards(lib).filter((c) => c.meta.id !== has.meta.id);
+    expect(pendingPrequestions(finished, other)).toEqual(pending);
+    expect(pendingPrequestions(finished, [...other, { ...has, meta: { ...has.meta, state: "retired" } }])).toEqual(pending);
+    expect(pendingPrequestions(finished, [...other, { ...has, question: "How wide is the margin?" }])).toEqual(pending);
+    expect(finished.meta.prequestions![0]?.asked_ai).toEqual(r.ai);
+    // Only a source with every question asked, and nothing else to draft, needs no exercise of its own.
+    const both = { ...finished, meta: { ...finished.meta, prequestions: [finished.meta.prequestions![0]!] } };
+    expect(allAsked(both, listCards(lib))).toBe(true);
+    expect(allAsked(both, other)).toBe(false);
+    expect(allAsked({ ...both, meta: { ...both.meta, prequestions: [...both.meta.prequestions, { q: "Later?", skipped: "past" }] } }, listCards(lib))).toBe(false);
+  });
+
+  test("an exercise edited during Finish leaves its opening question pending for the next run", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Agents choose their steps. Workflows follow fixed paths." });
+    const id = item.meta.id;
+    const q = "How do agents differ from workflows?";
+    await updateItemMeta(lib, id, (m) => ({ ...m, status: "done" as const, enriched_at: m.captured_at, prequestions: [{ q }] }));
+    const has = writeNewCard(lib, { kind: "card", item: id, skills: [], topics: [], content_type: "fact", question: q, answer: "Agents choose their steps.", rubric: [] });
+    fakeClaude([{ ...enrichOut(["X?", "Y?"], []), already_asked: [{ prequestion: 1, exercise: q }] }]);
+    writeFileSync(join(binDir, "while.js"), `
+      const { findCard, writeCardContent } = require(${JSON.stringify(join(import.meta.dir, "../src/cards.ts"))});
+      writeCardContent(findCard(${JSON.stringify(lib)}, ${JSON.stringify(has.meta.id)}), { question: "What is a tool?" });
+    `);
+    await enrichItem(lib, id);
+    expect(findCard(lib, has.meta.id).question).toBe("What is a tool?");
+    expect(findItem(lib, id).meta.prequestions).toEqual([{ q }]);
+    expect(pendingPrequestions(findItem(lib, id), listCards(lib))).toEqual([{ n: 1, q }]);
+    rmSync(join(binDir, "while.js"));
+    fakeClaude([enrichOut(["X?", "Y?"], [preqDraft(1, "In LLM systems, why do agents differ from workflows?")])]);
+    expect((await enrichItem(lib, id)).cards.map((c) => c.prequestion)).toEqual([1]);
+    expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false);
+  });
+
   // Real-use round 7: an exercise drafted from a prequestion had no passage, so Review showed no quote after the
   // answer and Open in source went to wherever he last was in it (a video, 11:39 instead of 09:47).
   test("a prequestion's exercise keeps the passages its key points were found in", async () => {
@@ -1107,7 +1388,7 @@ describe("AI adapter", () => {
 
   // A mistyped id in `also` (eval:questions saw a whole enrich fail on one, twice) is dropped, not a failed run:
   // the key point it should have named is still checked for a draft.
-  test("an unknown highlight id in also is dropped; an unknown annotation is still rejected", async () => {
+  test("an unknown highlight id in also is dropped; an unknown annotation is never saved", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });
     const id = item.meta.id;
@@ -1123,11 +1404,99 @@ describe("AI adapter", () => {
     await expect(enrichItem(lib, id)).rejects.toThrow(/unknown highlight ids: 01NOPE/);
   });
 
-  test("enrich rejects prequestion drafts before the item is done", async () => {
+  test("a draft for nothing he marked is left out, and costs the source none of its questions", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Agents direct their own tool use. Workflows follow fixed paths." });
+    const key = addHighlight(findItem(lib, item.meta.id), { exact: "Agents direct their own tool use.", intent: "card" });
+    fakeClaude([enrichOut(["Why do agents differ?", "When is a workflow better?"], [draft(key.id), { ...draft(key.id), annotation: null, question: "What is a tool?" }])]);
+    const r = await enrichItem(lib, item.meta.id);
+    expect([calls(), r.prequestions.length, listCards(lib).map((c) => c.meta.annotation)]).toEqual([1, 2, [key.id]]);
+  });
+
+  // The question eval on the Mac: two of six sources got no questions, each for one bad draft in both answers.
+  test("one bad draft in both answers costs a source only that draft, and what it was for is drafted by a later run", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Agents direct their own tool use. Workflows follow fixed paths. Tools have names." });
+    const id = item.meta.id;
+    const [good, bad, bare] = ["Agents direct their own tool use.", "Workflows follow fixed paths.", "Tools have names."].map((exact) => addHighlight(findItem(lib, id), { exact, intent: "card" }).id) as [string, string, string];
+    await setNotes(lib, id, "Agents are drivers.");
+    const broken = enrichOut(["Why do agents differ?", "When is a workflow better?"], [draft(good), draft("01NOPE"), { ...draft(bad), question: " " }, { ...noteDraft("Why drivers?"), rubric: ["One\ntwo", "Three"] }]);
+    fakeClaude([broken, broken]);
+    const r = await enrichItem(lib, id);
+    expect([calls(), r.prequestions.length, listCards(lib).map((c) => c.meta.annotation)]).toEqual([2, 2, [good]]);
+    expect(inputOf(1)).toContain("An exercise needs a question.");
+    const left = findItem(lib, id);
+    expect([pendingHighlights(left, listCards(lib)).map((a) => a.id), left.meta.notes_drafted]).toEqual([[bad, bare], undefined]);
+    // A later run is sent only those, and one that saves nothing fails with its reason.
+    const none = enrichOut([], [draft("01NOPE")]);
+    fakeClaude([none, none]);
+    await expect(enrichItem(lib, id)).rejects.toThrow(/unknown highlight ids: 01NOPE/);
+    expect(inputOf(2)).not.toContain(good);
+    // One good exercise from his notes is enough, a broken one beside it or not: it came again on every run.
+    const half = enrichOut([], [draft(bad), draft(bare), noteDraft("Why drivers?"), noteDraft(" ")]);
+    fakeClaude([half, half]);
+    await enrichItem(lib, id);
+    expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false);
+  });
+
+  test("a prequestion or plain highlight whose draft was left out of a finish is neither skipped nor planned", async () => {
+    const lib = await tempLibrary();
+    const body = `# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.\n\n${"More on tools. ".repeat(60)}`;
+    const id = (await createItem(lib, { type: "article", title: "Agents", body })).meta.id;
+    await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: "2026-10-25T00:00:00Z", status: "done", reached: body.indexOf("More"), prequestions: [{ q: "Why agents?" }, { q: "Why workflows?" }] }));
+    const [kept, lost] = ["Agents direct their own tool use.", "Workflows follow fixed paths."].map((exact) => addHighlight(findItem(lib, id), { exact, intent: "keep" }).id) as [string, string];
+    const broken = enrichOut([], [preqDraft(1, "Why agents, in AI?"), preqDraft(1, "Why agents at all?"), { ...preqDraft(2, "Why workflows, in AI?"), kind: "card" }, draft(kept), { ...draft(lost), question: " " }]);
+    fakeClaude([broken, broken]);
+    await enrichItem(lib, id);
+    const now = findItem(lib, id);
+    expect([now.meta.planned, pendingPrequestions(now, listCards(lib)).map((p) => p.n)]).toEqual([[kept], [2]]);
+    expect(listCards(lib).map((c) => c.question)).toEqual(["Why agents, in AI?", draft(kept).question]);
+    // One under a mistyped id was some highlight's: none it may be is planned.
+    const typo = enrichOut([], [preqDraft(2, "Why workflows, in AI?"), draft("01NOPE")]);
+    fakeClaude([typo, typo]);
+    await enrichItem(lib, id);
+    expect(findItem(lib, id).meta.planned).toEqual([kept]);
+  });
+
+  test("a second answer's empty draft goes alone: the good one for the same question stays, and one he left unread is still skipped", async () => {
+    const lib = await tempLibrary();
+    const body = `# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.\n\n${"More on tools. ".repeat(60)}`;
+    const id = (await createItem(lib, { type: "article", title: "Agents", body })).meta.id;
+    await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: "2026-10-25T00:00:00Z", status: "done", reached: body.indexOf("More"), prequestions: [{ q: "Why agents?" }, { q: "Why workflows?" }] }));
+    const broken = enrichOut([], [{ ...preqDraft(1, "Why agents, in AI?"), answer: "" }, preqDraft(1, "Why agents at all?")]);
+    fakeClaude([broken, broken]);
+    await enrichItem(lib, id);
+    expect(listCards(lib).map((c) => c.question)).toEqual(["Why agents at all?"]);
+    expect(findItem(lib, id).meta.prequestions![1]!.skipped).toBe("past");
+  });
+
+  test("a second answer that forgets a question, or misnames its number, leaves it waiting; one that ties it to a try keeps it", async () => {
+    const lib = await tempLibrary();
+    const body = `# Agents\n\nAgents direct their own tool use. Workflows follow fixed paths.\n\n${"More on tools. ".repeat(60)}`;
+    const id = (await createItem(lib, { type: "article", title: "Agents", body })).meta.id;
+    const start = body.indexOf("Agents direct");
+    const read = [{ exact: "Agents direct their own tool use.", prefix: "", suffix: "", start, end: start + 33 }];
+    await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: "2026-10-25T00:00:00Z", status: "done", reached: body.indexOf("More"), prequestions: [{ q: "Why agents?", points: [{ text: "They choose", evidence: read }] }, { q: "Why workflows?" }, { q: "Why tools?" }] }));
+    const kept = addHighlight(findItem(lib, id), { exact: "Workflows follow fixed paths.", intent: "keep" }).id;
+    const waits = () => pendingPrequestions(findItem(lib, id), listCards(lib)).map((p) => p.n);
+    const forgot = { ...enrichOut([], [draft(kept)]), already_asked: [{ prequestion: 0, annotation: null, exercise: "Why?" }] };
+    fakeClaude([forgot, forgot]);
+    await enrichItem(lib, id);
+    expect(waits()).toEqual([1, 2, 3]);
+    const tried = addHighlight(findItem(lib, id), { exact: "Agents direct their own tool use.", intent: "apply", note: "at work" }).id;
+    await markTried(lib, tried, { reflection: "It chose well." });
+    const tie = enrichOut([], [{ ...preqDraft(1, "Why agents, in AI?"), also: [tried] }, preqDraft(1, "Why agents at all?")]);
+    fakeClaude([tie, tie]);
+    await enrichItem(lib, id);
+    expect(listCards(lib).map((c) => c.question)).toContain("Why agents, in AI?");
+  });
+
+  test("a prequestion's draft before the item is done is never saved, and the prequestions are", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });
     fakeClaude([enrichOut(["Q1?", "Q2?"], [preqDraft(1, "x")]), enrichOut(["Q1?", "Q2?"], [preqDraft(1, "x")])]);
-    await expect(enrichItem(lib, item.meta.id)).rejects.toThrow(/exactly one prompt per number in prequestions_to_draft \(none\); got 1/);
+    expect((await enrichItem(lib, item.meta.id)).prequestions).toEqual(["Q1?", "Q2?"]);
+    expect(inputOf(1)).toContain("exactly one prompt per number in prequestions_to_draft (none); got 1");
     expect(inputOf(0)).toContain('"prequestions_to_draft": []');
     expect(listCards(lib)).toEqual([]);
   });
@@ -1195,7 +1564,7 @@ describe("quiz check (D56)", () => {
     const [p1, p2] = findItem(lib, id).meta.prequestions!;
     expect(p1!.points!.map((k) => k.evidence.length)).toEqual([1, 0]);
     expect(p2!.points![0]!.evidence[0]!.exact).toBe("The benefit grows with delay.");
-    expect(p1!.points_ai?.prompt_version).toBe("key-points@1");
+    expect(p1!.points_ai?.prompt_version).toBe("key-points@2");
     expect(r.prequestions).toHaveLength(2);
     expect((await writeKeyPoints(lib, id)).skipped).toBeDefined();
     expect(calls()).toBe(2);
@@ -1237,12 +1606,29 @@ fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace("When does it pay off?", 
     expect(p2!.points).toBeUndefined();
   });
 
+  test("a key point its question doesn't ask for is no miss: the check leaves it out, unless he said it or nothing would be left", async () => {
+    const { lib, id } = await quizItem();
+    // The month rehearsal's maker, M27: "What should you do while they look at it?", answered in full.
+    const points = ["Keep quiet while they look", "Choose someone who doesn't know what the page is for"].map((text) => ({ text, evidence: [] }));
+    await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: [{ q: "What should you do while they look at it?", points, after: "say nothing" }] }));
+    const checked = async (reply: object) => {
+      await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: [{ ...m.prequestions![0]!, points, check: undefined }] }));
+      fakeClaude([reply]);
+      const r = await checkPrequestion(lib, id, 1);
+      return [r.points!.map((k) => k.text), r.check!.covered];
+    };
+    expect(await checked({ asked: [true, false], covered: [true, false] })).toEqual([[points[0]!.text], [true]]);
+    expect(await checked({ asked: [true, false], covered: [true, true] })).toEqual([points.map((k) => k.text), [true, true]]);
+    expect(await checked({ asked: [true, true], covered: [true, false] })).toEqual([points.map((k) => k.text), [true, false]]);
+    expect(await checked({ asked: [false, false], covered: [false, false] })).toEqual([points.map((k) => k.text), [false, false]]);
+  });
+
   test("check marks the answer, a new answer drops the check, and his flips are stored", async () => {
     const { lib, id } = await quizItem();
     await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: m.prequestions!.map((p) => ({ ...p, points: [{ text: "A", evidence: [] }, { text: "B", evidence: [] }] })) }));
     await expect(checkPrequestion(lib, id, 1)).rejects.toThrow(/record an answer first/);
     await setPrequestionAttempt(lib, id, 1, { after: "it strengthens memory", confidence: 3 });
-    fakeClaude([{ covered: [true] }, { covered: [true, false] }]);
+    fakeClaude([{ asked: [true], covered: [true] }, { asked: [true, true], covered: [true, false] }]);
     const r = await checkPrequestion(lib, id, 1);
     expect(r.check?.covered).toEqual([true, false]);
     expect(r.confidence).toBe(3);
@@ -1259,7 +1645,7 @@ fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace("When does it pay off?", 
     const { lib, id } = await quizItem();
     await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: m.prequestions!.map((p) => ({ ...p, points: [{ text: "A", evidence: [] }, { text: "B", evidence: [] }] })) }));
     await setPrequestionAttempt(lib, id, 1, { after: "it strengthens memory" });
-    fakeClaude([{ covered: [false, false] }, { covered: [false, false] }, { covered: [false, false] }]);
+    fakeClaude([...Array(3).fill({ asked: [true, true], covered: [false, false] })]);
     await checkPrequestion(lib, id, 1);
     // He flips both marks from another window while the second check is still out.
     writeFileSync(join(binDir, "while.js"), `require("child_process").execFileSync("bun", [${JSON.stringify(join(import.meta.dir, "../../cli/src/ore.ts"))}, "check", ${JSON.stringify(id)}, "1", "--covered", "1,1"], { env: { ...process.env, ORE_LIBRARY: ${JSON.stringify(lib.root)}, ORE_NO_ENRICH: "1" } });`);
@@ -1272,6 +1658,21 @@ fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace("When does it pay off?", 
     // Asked again with nothing in between, the AI's marks replace his, as before.
     await checkPrequestion(lib, id, 1);
     expect(findItem(lib, id).meta.prequestions![0]!.check).toMatchObject({ covered: [false, false] });
+  });
+
+  test("a check never lands on an answer he changed while it ran", async () => {
+    const { lib, id } = await quizItem();
+    await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: m.prequestions!.map((p) => ({ ...p, points: [{ text: "A", evidence: [] }, { text: "B", evidence: [] }] })) }));
+    await setPrequestionAttempt(lib, id, 1, { after: "it strengthens memory" });
+    fakeClaude([{ asked: [true, true], covered: [true, true] }]);
+    writeFileSync(join(binDir, "while.js"), `require("child_process").execFileSync("bun", [${JSON.stringify(join(import.meta.dir, "../../cli/src/ore.ts"))}, "prequestion", ${JSON.stringify(id)}, "1", "--after", "no idea"], { env: { ...process.env, ORE_LIBRARY: ${JSON.stringify(lib.root)}, ORE_NO_ENRICH: "1" } });`);
+    try {
+      await expect(checkPrequestion(lib, id, 1)).rejects.toThrow("the answer changed while checking");
+    } finally {
+      rmSync(join(binDir, "while.js"), { force: true });
+    }
+    expect(findItem(lib, id).meta.prequestions![0]).toMatchObject({ after: "no idea" });
+    expect(findItem(lib, id).meta.prequestions![0]!.check).toBeUndefined();
   });
 });
 
@@ -1409,6 +1810,106 @@ describe("a partway finish (D100)", () => {
     expect(finishScope(findItem(lib, id))).toBeNull();
   });
 
+  // Month rehearsal: "[Analogy: The Calculus Camera](https://betterexplained." was sent as where he stopped.
+  test("where he stopped is a whole sentence as it reads, never its Markdown", async () => {
+    const lib = await tempLibrary();
+    const line = "Read [the **Calculus** Camera](https://betterexplained.com/camera/) at 3.5 frames a second.";
+    const at = `# Film\n\n${line}`;
+    const id = (await createItem(lib, { type: "markdown", title: "Film", body: `${at}\n\n${"More on film. ".repeat(40)}\n` })).meta.id;
+    await scopeFinish(lib, id, { reached: at.indexOf("Camera") });
+    expect(finishScope(findItem(lib, id))!.stopped_after).toBe("Read the Calculus Camera at 3.5 frames a second.");
+  });
+
+  // Month rehearsal: the Mac's place was chapter 20, and the rest was read, and highlighted, on the iPhone.
+  test("a highlight past the place he stopped says he read up to there", async () => {
+    const { lib, id } = await finishing();
+    addHighlight(findItem(lib, id), { exact: code, intent: "keep" });
+    const r = await scopeFinish(lib, id, { reached: body.indexOf("Filler about the theory.") });
+    expect(r.prequestions.map((p) => p.skipped ?? null)).toEqual([null, null, null]);
+    expect(finishScope(findItem(lib, id))!.stopped_after).toBe(code);
+    // One made after the finish counts too.
+    const last = addHighlight(findItem(lib, id), { exact: body.trimEnd().slice(-24), start: body.trimEnd().length - 24, intent: "keep" });
+    expect(finishScope(findItem(lib, id))).toBeNull();
+    // Words a reimport lost keep the place they had in the longer text: they say nothing of what he read in this one.
+    reviseAnnotation(findItem(lib, id), last, { exact: "Words this text no longer has." });
+    expect(finishScope(findItem(lib, id))!.stopped_after).toBe(code);
+  });
+
+  test("with only references, footnotes and thanks left, he read it all; a section after them is still to read", async () => {
+    const lib = await tempLibrary();
+    const refs = Array.from({ length: 12 }, (_, i) => `${i + 1}. Author, A. A paper about sleep and memory. *Journal* **2009**, *${i}*, 1–9.`).join("\n\n");
+    const made = async (rest: string, stop = "Naps help.") => {
+      const { meta: { id }, body } = await createItem(lib, { type: "pdf", title: `Naps ${rest.length}`, body: `# Naps\n\nNaps help.\n\n${rest}\n` });
+      return (await scopeFinish(lib, id, { reached: body.indexOf(stop) + stop.length })).reached;
+    };
+    expect(await made(`## 6. References\n\n${refs}`)).toBeNull();
+    expect(await made(`## 6. References\n\n${refs}`, "5. Author")).toBeNull();
+    // A journal's page break put the list's heading before its last notes (Potential Benefits of Daytime Naps).
+    const notes = `**Author Contributions:** All authors ${"wrote ".repeat(90)}and agreed.\n\n**Funding:** None.`;
+    expect(await made(`## References\n\n${notes}\n\n**References**\n\n${refs}`, "and agreed.")).toBeNull();
+    expect(await made(Array.from({ length: 12 }, (_, i) => `[^${i}]: Author, A. A paper about sleep and memory.`).join("\n\n"))).toBeNull();
+    expect(await made(`### Acknowledgements\n\nThanks.\n\n### Methods\n\n${"People slept. ".repeat(40)}`)).not.toBeNull();
+    const more = "Ask early. ".repeat(50);
+    expect(await made(`**Funding**\n\nAsk.\n\n**Hiring**\n\n${more}`)).not.toBeNull();
+    expect(await made(`## References\n\n${refs}\n\n**Appendix A**\n\n${more}`)).not.toBeNull();
+    expect(await made(`## Acknowledgments\n\nThanks.\n\n**Chapter 1**\n\n${more}`, "Thanks.")).not.toBeNull();
+    // A book's next chapter may open with no heading, and a comment in code is none.
+    expect(await made(`## References\n\n${refs}\n\n<!-- chapter 2 -->\n\n${more}`)).not.toBeNull();
+    expect(await made(`\`\`\`python\n# References\n\`\`\`\n\n${more}`)).not.toBeNull();
+  });
+
+  // Month 6: "stopped in “F”", a letter of Sapir's index; a paper's declarations; a reference sent as where he stopped.
+  test("a book's index and a paper's declarations are nothing left to read, and a reference is never where he stopped", async () => {
+    const lib = await tempLibrary();
+    const scope = async (rest: string, stop: string) => {
+      const { meta: { id }, body } = await createItem(lib, { type: "epub", title: `Speech ${rest.length}`, body: `# Speech\n\nEvery child learns its speech from the people around it.\n\n${rest}\n` });
+      await scopeFinish(lib, id, { reached: body.indexOf(stop) + stop.length });
+      return finishScope(findItem(lib, id));
+    };
+    const entries = "1.  Accent, [(26)](#a) importance of\n".repeat(20);
+    expect(await scope(`# Index\n\n## A\n\n${entries}\n## F\n\n${entries}`, "## A")).toBeNull();
+    const said = "The authors declare what the journal asks them to. ".repeat(6);
+    const heads = ["Author contributions", "Conflict of interest", "Competing interests", "Data, Materials, and Software Availability", "Data Availability Statement", "Supporting Information"];
+    expect(await scope(heads.map((h) => `### ${h}\n\n${said}`).join("\n\n"), "around it.")).toBeNull();
+    const refs = "Been, V. (2019). Supply skepticism.";
+    expect((await scope(`## Bibliography\n\n${refs}\n\n## Figures\n\n${"A figure's note. ".repeat(40)}`, refs))!.stopped_after).toBe("Every child learns its speech from the people around it.");
+    // Letters that are no index are parts of the text.
+    expect(await scope(`## A\n\n${"Aspiration is a puff of air. ".repeat(20)}`, "around it.")).not.toBeNull();
+  });
+
+  test("where he stopped is never a scrap a figure's number cut off", async () => {
+    const lib = await tempLibrary();
+    const at = "# Spacing\n\nThe best gap comes from two assumptions (FIG. 1f).";
+    const id = (await createItem(lib, { type: "article", title: "Spacing", body: `${at}\n\n${"More on gaps. ".repeat(40)}\n` })).meta.id;
+    await scopeFinish(lib, id, { reached: at.length });
+    expect(finishScope(findItem(lib, id))!.stopped_after).toBe("The best gap comes from two assumptions (FIG. 1f).");
+  });
+
+  test("where he stopped is the last thing he read, never the next section's heading or a picture or link above it", async () => {
+    const lib = await tempLibrary();
+    const read = "# Diet\n\nA healthy diet costs more than a filling one.";
+    const at = `${read}\n\n[View original](https://example.com/diet)\n\n![](assets/a.png)\n\n## All charts (19 charts)`;
+    const id = (await createItem(lib, { type: "article", title: "Diet", body: `${at}\n\n${"More on charts. ".repeat(40)}\n` })).meta.id;
+    for (const reached of [at.length, at.length - 8, read.length]) {
+      await scopeFinish(lib, id, { reached });
+      expect(finishScope(findItem(lib, id))!.stopped_after).toBe("A healthy diet costs more than a filling one.");
+    }
+    await scopeFinish(lib, id, { reached: 4 }); // in the title, with nothing read
+    expect(finishScope(findItem(lib, id))!.stopped_after).toBe("Diet");
+  });
+
+  test("with only a list of links left (Other posts in this series), he read it all", async () => {
+    const lib = await tempLibrary();
+    const links = Array.from({ length: 12 }, (_, i) => `${i + 1}. [Post ${i} (part ${i})](https://example.com/articles/post-${i}/ "Post ${i} (part ${i})")`).join("\n");
+    const text = "# Film\n\nHappy math.";
+    const id = (await createItem(lib, { type: "markdown", title: "Film", body: `${text}\n\n## Other posts\n\n${links}\n` })).meta.id;
+    const mid = findItem(lib, id).body.indexOf("post-4");
+    for (const reached of [text.length, mid]) expect((await scopeFinish(lib, id, { reached })).reached).toBeNull();
+    // Links with words of their own are text he has not read.
+    const said = (await createItem(lib, { type: "markdown", title: "Said", body: `${text}\n\n${links.replace(/\)$/gm, ") on how film works, and why")}\n` })).meta.id;
+    expect((await scopeFinish(lib, said, { reached: text.length })).reached).toBe(text.length);
+  });
+
   test("his leave-out note has the AI drop what it rules out, with its stamp; numbers it can't have are retried", async () => {
     const { lib, id } = await finishing();
     fakeClaude([{ drop: [9] }, { drop: [3] }]);
@@ -1418,6 +1919,36 @@ describe("a partway finish (D100)", () => {
     expect(r.leave_out).toEqual({ text: "the coding part", ai: { vendor: "claude", model: "claude-fake-1", prompt_version: "leave-out@2" } });
     const [args] = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
     expect(args!.join(" ")).not.toContain("How do you start a Flask app?"); // already out: not sent
+  });
+
+  test("going on without the AI still keeps where he stopped and his words, for the drafting", async () => {
+    const { lib, id } = await finishing();
+    fakeClaude([]);
+    const r = await scopeFinish(lib, id, { reached: body.indexOf(code) - 10, leaveOut: "the coding part", ai: false });
+    expect(calls()).toBe(0);
+    expect(r.prequestions.map((p) => p.skipped ?? null)).toEqual([null, "past", null]);
+    expect(finishScope(findItem(lib, id))).toEqual({ stopped_after: expect.stringContaining("Filler about the theory."), leave_out: "the coding part" });
+    // No AI said which questions that rules out, so the drafting does (month rehearsal: it had to draft every one).
+    await updateItemMeta(lib, id, (m) => ({ ...m, status: "done", enriched_at: "2026-10-25T00:00:00Z" }));
+    const drafted = { annotation: null, from_notes: false, prequestion: 1, kind: "prompt", content_type: "concept", question: "In web development, why an API?", answer: "Security and modularity.", rubric: ["Security", "Modularity"], topics: [] };
+    fakeClaude([{ prequestions: [], skills: ["ai"], suggested_skill: null, topics: [{ slug: "apis", name: "APIs", summary: "" }], drafts: [drafted] }]);
+    await enrichItem(lib, id);
+    expect(calls()).toBe(1);
+    expect(listCards(lib).map((c) => c.meta.prequestion)).toEqual([1]);
+    expect(findItem(lib, id).meta.prequestions!.map((p) => p.skipped ?? null)).toEqual([null, "past", "left_out"]);
+    expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false);
+  });
+
+  test("a partway finish's drafting must cover each question whose answer he read; one that may lie past there can go without", async () => {
+    const { lib, id } = await finishing();
+    await scopeFinish(lib, id, { reached: body.indexOf(code) - 10 });
+    await updateItemMeta(lib, id, (m) => ({ ...m, status: "done", enriched_at: "2026-10-25T00:00:00Z" }));
+    const out = (drafts: unknown[]) => ({ prequestions: [], skills: ["ai"], suggested_skill: null, topics: [{ slug: "apis", name: "APIs", summary: "" }], drafts });
+    const drafted = { annotation: null, from_notes: false, prequestion: 1, kind: "prompt", content_type: "concept", question: "In web development, why an API?", answer: "Security and modularity.", rubric: ["Security", "Modularity"], topics: [] };
+    fakeClaude([out([]), out([drafted])]);
+    await enrichItem(lib, id);
+    expect(calls()).toBe(2);
+    expect(findItem(lib, id).meta.prequestions!.map((p) => p.skipped ?? null)).toEqual([null, "past", "past"]);
   });
 });
 
@@ -1451,23 +1982,56 @@ describe("the mole's line on a use of a try (D324)", () => {
     await expect(tryLine(lib, a.id)).rejects.toThrow(/write how it went first/);
     await planTry(lib, a.id, { when: "outlining a video" });
     await markTried(lib, a.id, { reflection: "Hooked better; the rewind ran long.", again: true });
-    fakeClaude([{ line: "The hook landed. Cut the rewind to two beats next time." }, { line: "Twice on videos now. Try it on a newsletter." }]);
+    fakeClaude([{ line: "The hook landed. Cut the rewind to two beats next time." }, { line: "Three is a clear stop." }, { line: "Twice on videos now. Try it on a newsletter." }]);
     const first = await tryLine(lib, a.id);
-    expect(first.line).toEqual({ text: "The hook landed. Cut the rewind to two beats next time.", ai: { vendor: "claude", model: "claude-fake-1", prompt_version: "try-line@1" } });
+    expect(first.line).toEqual({ text: "The hook landed. Cut the rewind to two beats next time.", ai: { vendor: "claude", model: "claude-fake-1", prompt_version: "try-line@2" } });
     const sent = JSON.parse(inputOf(0).slice(inputOf(0).indexOf("{"), inputOf(0).lastIndexOf("}") + 1));
-    expect(sent).toMatchObject({ plan: "Cold open first", when: "outlining a video", went: "Hooked better; the rewind ran long.", rounds: [], passage: "Open on the moment of change" });
+    expect(sent).toMatchObject({ plan: "Cold open first", when: "outlining a video", went: "Hooked better; the rewind ran long.", next: null, rounds: [], passage: "Open on the moment of change" });
     expect(findAnnotation(lib, a.id).annotation.uses![0]!.line!.text).toBe(first.line.text);
+
+    // With "Next time I'll…" he hears about that plan too, and the use keeps the one it was done with.
+    await markTried(lib, a.id, { undo: true });
+    await markTried(lib, a.id, { undo: true });
+    await markTried(lib, a.id, { reflection: "The rewind ran long.", next: "Rewind in three beats" });
+    await tryLine(lib, a.id);
+    const third = JSON.parse(inputOf(1).slice(inputOf(1).indexOf("{"), inputOf(1).lastIndexOf("}") + 1));
+    expect(third).toMatchObject({ plan: "Cold open first", went: "The rewind ran long.", next: "Rewind in three beats" });
 
     // The third use makes it his: the line is the try's own, and the round's stays.
     await markTried(lib, a.id, { reflection: "Two beats worked." });
     await tryLine(lib, a.id);
     const now = findAnnotation(lib, a.id).annotation;
-    expect([now.uses![0]!.line!.text, now.line!.text]).toEqual([first.line.text, "Twice on videos now. Try it on a newsletter."]);
-    const second = JSON.parse(inputOf(1).slice(inputOf(1).indexOf("{"), inputOf(1).lastIndexOf("}") + 1));
-    expect(second.rounds).toEqual([{ plan: "Cold open first", when: "outlining a video", went: "Hooked better; the rewind ran long." }]);
+    expect([now.uses![0]!.line!.text, now.line!.text]).toEqual(["Three is a clear stop.", "Twice on videos now. Try it on a newsletter."]);
+    const second = JSON.parse(inputOf(2).slice(inputOf(2).indexOf("{"), inputOf(2).lastIndexOf("}") + 1));
+    expect(second.rounds).toEqual([{ plan: "Cold open first", when: "outlining a video", went: "The rewind ran long." }]);
     // Put back to try again, what the mole said about a use that no longer stands goes with it.
     await markTried(lib, a.id, { undo: true });
     expect(findAnnotation(lib, a.id).annotation.line).toBeUndefined();
+  });
+
+  for (const [plan, said] of [[undefined, "Ask Sam about it"], ["On Friday", "On Friday · Ask Sam about it"]] as const) test(`a try whose plan he wrote as the highlight's note reaches the mole and the exercise writer with it${plan ? ", after a plan that only says when" : ""}`, async () => {
+    const lib = await tempLibrary();
+    const src = await addText(lib, TEXT, { skills: ["storytelling"] });
+    const item = findItem(lib, src.meta.id);
+    const a = reviseAnnotation(item, addHighlight(item, { exact: "Open on the moment of change", intent: "apply" }), { marks: ["apply"], note: "Ask Sam about it", plan });
+    await markTried(lib, a.id, { reflection: "He liked it." });
+    fakeClaude([{ line: "Good." }, { nothing: true }]);
+    await tryLine(lib, a.id);
+    await enrichItem(lib, src.meta.id).catch(() => {});
+    expect(inputOf(0)).toContain(`"plan": "${said}"`);
+    expect(inputOf(1)).toContain(`"note": "${said}"`);
+  });
+
+  test("a When he gives the next use says nothing about the last one, whose note still reaches the mole", async () => {
+    const lib = await tempLibrary();
+    const src = await addText(lib, TEXT, { skills: ["storytelling"] });
+    const item = findItem(lib, src.meta.id);
+    const a = reviseAnnotation(item, addHighlight(item, { exact: "Open on the moment of change", intent: "apply" }), { marks: ["apply"], note: "Ask Sam about it", plan: "On Friday" });
+    await markTried(lib, a.id, { reflection: "He liked it.", again: true });
+    await planTry(lib, a.id, { when: "Monday" });
+    fakeClaude([{ line: "Good." }]);
+    await tryLine(lib, a.id);
+    expect(inputOf(0)).toContain('"plan": "On Friday · Ask Sam about it"');
   });
 
   test("a use written again while the mole was thinking keeps no line for the old words", async () => {
@@ -1514,7 +2078,7 @@ describe("the Dig: the mole reads a skill explained from memory (D325)", () => {
     expect(sentAt(1)).toMatchObject({ stage: "check", ideas: [{ n: 2, text: "Space the sessions out." }], asks: [{ n: 2, answer: "A few days later, when it has started to fade." }] });
     expect(done.ideas.map((i) => i.state)).toEqual(["missed", "nudge", "own"]);
     expect(done.asks!.map((a) => a.answer)).toEqual(["A few days later, when it has started to fade.", undefined]);
-    expect(done.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "dig@1" });
+    expect(done.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "dig@2" });
     expect(readDigs(lib, "learning")[0]!.done_at).toBeDefined();
     await expect(digAnswer(lib, "learning", ["More."])).rejects.toThrow(/finished/);
   });
@@ -1543,3 +2107,146 @@ describe("the Dig: the mole reads a skill explained from memory (D325)", () => {
   });
 });
 
+
+describe("Recall a part of the skill note (D440)", () => {
+  const NOTE = "# Learning\n\nIntro line.\n\n## Spacing\n\n- Space the sessions out.\n- Wait until it starts to fade.\n\n### Why\n\nForgetting makes the next recall stronger.\n\n## Mixing\n\n```\n# not a heading\n```\nMix the topics.\n";
+  const sentAt = (call: number) => {
+    const raw = JSON.parse(readFileSync(join(binDir, "args.jsonl"), "utf8").split("\n")[call]!)[1] as string;
+    return JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+  };
+  async function noted() {
+    const lib = await tempLibrary();
+    await addText(lib, "# Notes\n\nA line.\n", { skills: ["learning"] });
+    await setSkillLook(lib, "learning", { goal: "Explain how to study" });
+    await setNotes(lib, { skill: "learning" }, NOTE);
+    return lib;
+  }
+
+  test("a part runs to the next heading of its level; its lines are the ideas under it, code kept out", () => {
+    expect(noteParts(NOTE)).toEqual([
+      { heading: "Learning", depth: 1, lines: ["Intro line.", "Space the sessions out.", "Wait until it starts to fade.", "Forgetting makes the next recall stronger.", "Mix the topics."] },
+      { heading: "Spacing", depth: 2, lines: ["Space the sessions out.", "Wait until it starts to fade.", "Forgetting makes the next recall stronger."] },
+      { heading: "Why", depth: 3, lines: ["Forgetting makes the next recall stronger."] },
+      { heading: "Mixing", depth: 2, lines: ["Mix the topics."] },
+    ]);
+  });
+
+  test("the mole marks which lines came and the central ones left out, and the try is kept with the part as it stood", async () => {
+    const lib = await noted();
+    fakeClaude([{ came: [1], left_out: [3] }]);
+    const r = await recallPart(lib, "learning", "Spacing", "Spread the sessions over days.");
+    expect(sentAt(0)).toMatchObject({ skill: "Learning", goal: "Explain how to study", part: "Spacing", text: "Spread the sessions over days.", lines: [{ n: 1, text: "Space the sessions out." }, { n: 2 }, { n: 3 }] });
+    expect(r).toMatchObject({ part: "Spacing", came: [1], left_out: [3], lines: ["Space the sessions out.", "Wait until it starts to fade.", "Forgetting makes the next recall stronger."] });
+    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "part-recall@1" });
+    expect(readPartRecalls(lib, "learning").map((x) => x.id)).toEqual([r.id]);
+  });
+
+  test("two parts of one name: the one at its place is read, and a note changed since is refused", async () => {
+    const lib = await noted();
+    await setNotes(lib, { skill: "learning" }, "## Spacing\n\n### Examples\n\nGaps.\n\n## Mixing\n\n### Examples\n\nMix maths and French.\n");
+    fakeClaude([{ came: [1], left_out: [] }]);
+    const r = await recallPart(lib, "learning", "Examples", "Mixed subjects.", 3);
+    expect(r.lines).toEqual(["Mix maths and French."]);
+    await expect(recallPart(lib, "learning", "Examples", "x", 0)).rejects.toThrow(/part 1 is no longer "Examples"/);
+  });
+
+  test("a line named twice or out of range is asked again; nothing is kept from a read that fails", async () => {
+    const lib = await noted();
+    fakeClaude([{ came: [1], left_out: [1] }, { came: [4], left_out: [] }, { came: [1, 1], left_out: [] }]);
+    await expect(recallPart(lib, "learning", "Spacing", "Spread them.")).rejects.toThrow();
+    expect(calls()).toBeGreaterThan(1);
+    expect(readPartRecalls(lib, "learning")).toEqual([]);
+  });
+
+  test("what he missed is found in the skill's own sources, not another skill's, not an archived one, not his notes; no AI", async () => {
+    const lib = await tempLibrary();
+    const here = await addText(lib, "# Testing\n\nSpacing is fine.\n\nA wrong answer given with high confidence, once corrected, is remembered better: the hypercorrection effect.\n", { skills: ["learning"] });
+    await addText(lib, "# Other\n\nConfident wrong answers corrected stick, hypercorrection effect, confidence.\n", { skills: ["teaching"] });
+    const gone = await addText(lib, "# Old\n\nConfident mistakes corrected hardest, hypercorrection, confidence, corrected.\n", { skills: ["learning"] });
+    await setItemArchived(lib, gone.meta.id, true);
+    await setNotes(lib, { skill: "learning" }, "## Retrieval\n\nConfident mistakes get corrected hardest once you see the answer.\n");
+    fakeClaude([]);
+    const [p, ...rest] = missedPassages(lib, "learning", "Confident mistakes get corrected hardest once you see the answer.");
+    expect(rest).toEqual([]);
+    expect(p).toMatchObject({ item: here.meta.id, title: "Testing" });
+    expect(p!.text).toContain("hypercorrection effect");
+    expect(missedPassages(lib, "learning", "Nothing about this zebra.")).toEqual([]);
+    expect(calls()).toBe(0);
+  });
+
+  test("a book's contents page is not what he missed: its chapter names match his line but say nothing (F2304)", async () => {
+    const lib = await tempLibrary();
+    const book = await addText(lib, "# Plans\n\n## CONTENTS\n\n[Bad strategy is fluff](#fluff) [Why not facing the problem is bad strategy](#facing) [Bad strategic objectives](#objectives)\n\n## Fluff\n\nA hallmark of bad strategy is fluff: restating the obvious in grand words, as if that were a plan.\n", { skills: ["learning"] });
+    const [p] = missedPassages(lib, "learning", "Bad strategy is fluff, not facing the problem, and bad objectives.");
+    expect(p).toMatchObject({ item: book.meta.id, heading: "Fluff" });
+    // A book whose chapters came in with no heading after its contents keeps its text (code review).
+    await addText(lib, "# Notes on plans\n\n## Contents\n\nOne\nTwo\n\nThe hypercorrection of a plan comes when its diagnosis is checked against what the team actually saw that quarter.\n", { skills: ["learning"] });
+    expect(missedPassages(lib, "learning", "hypercorrection diagnosis checked")[0]?.text).toContain("The hypercorrection of a plan");
+  });
+
+  test("what he missed is named by its chapter, not by the date line under the chapter's title (month 5, historian M19)", async () => {
+    const lib = await tempLibrary();
+    await addText(lib, "# The papers\n\n## No. 62. The Senate\n\n### For the Independent Journal. Wednesday, February 27, 1788\n\nMutable laws benefit the sagacious few over the industrious mass.\n\n### Terms\n\nA term of six years steadies a chamber against sudden passions.\n", { skills: ["learning"] });
+    expect(missedPassages(lib, "learning", "Mutable laws benefit the sagacious few.")[0]?.heading).toBe("No. 62. The Senate");
+    expect(missedPassages(lib, "learning", "Six years steadies a chamber.")[0]?.heading).toBe("Terms");
+    // A chapter's first section keeps its own name (Codex's review).
+    await addText(lib, "# A field guide\n\n## Methods\n\n### Sampling\n\nQuadrats thrown at random catch the rare orchids.\n\n## Prices\n\n### Market Trends in 2024\n\nTulip bulbs doubled in price by midsummer.\n\n## History\n\n### March 3, 2024: Strike begins\n\nDockers walked out at noon over unpaid overtime.\n", { skills: ["learning"] });
+    expect(missedPassages(lib, "learning", "Dockers walked out over overtime.")[0]?.heading).toBe("March 3, 2024: Strike begins");
+    expect(missedPassages(lib, "learning", "Tulip bulbs doubled in price.")[0]?.heading).toBe("Market Trends in 2024");
+    expect(missedPassages(lib, "learning", "Quadrats at random catch rare orchids.")[0]?.heading).toBe("Sampling");
+  });
+
+  test("a try he typed, or a question, is not a source: what he missed is never found in one (Simulator check of #873)", async () => {
+    const lib = await tempLibrary();
+    await addTry(lib, { skill: "learning", plan: "I'll quiz myself on Monday's notes every morning before email" });
+    await setNotes(lib, { skill: "learning" }, "## Retrieval\n\nTest yourself before you feel ready.\n");
+    expect(missedPassages(lib, "learning", "Test yourself before you feel ready.")).toEqual([]);
+  });
+
+  test("his own marks (the iPhone, where no AI runs): kept as he marked them, no AI asked and none stamped", async () => {
+    const lib = await noted();
+    fakeClaude([]);
+    const r = await recallPart(lib, "learning", "Spacing", "Spread the sessions over days.", undefined, ["Forgetting makes the next recall stronger.", "Wait until it starts to fade."]);
+    expect(r).toMatchObject({ part: "Spacing", came: [1], left_out: [2, 3] });
+    expect(r.ai).toBeUndefined();
+    expect(calls()).toBe(0);
+    // Marked by their words, so a line added above them since (a sync from the Mac) can't move his marks; a line
+    // changed since is refused.
+    await setNotes(lib, { skill: "learning" }, NOTE.replace("Space the sessions out.", "New first line.\n\nSpace the sessions out."));
+    expect((await recallPart(lib, "learning", "Spacing", "x", undefined, ["Wait until it starts to fade."])).left_out).toEqual([3]);
+    await expect(recallPart(lib, "learning", "Spacing", "x", undefined, ["A line no longer there."])).rejects.toThrow(/changed since you marked it/);
+    expect(readPartRecalls(lib, "learning")).toHaveLength(2);
+  });
+
+  test("his mark on the second copy of a sentence stays on that copy, even after a sync above it", async () => {
+    const lib = await noted();
+    fakeClaude([]);
+    const line = "Try again.", note = `## Spacing\n\nWait a day. ${line}\n\nWait a week. ${line}\n`;
+    const second = { lines: ["Wait a day.", line, "Wait a week.", line], left_out: [4] };
+    await setNotes(lib, { skill: "learning" }, note);
+    expect(await recallPart(lib, "learning", "Spacing", "Wait.", 0, second)).toMatchObject({ came: [1, 2, 3], left_out: [4] });
+    await setNotes(lib, { skill: "learning" }, note.replace("Wait a day.", "Start here. Wait a day."));
+    // The first line arrived after he compared. Nobody marked it as remembered.
+    expect(await recallPart(lib, "learning", "Spacing", "Wait.", 0, second)).toMatchObject({ came: [2, 3, 4], left_out: [5] });
+    expect((await recallPart(lib, "learning", "Spacing", "Wait.", 0, { ...second, left_out: [4, 2] })).left_out).toEqual([3, 5]);
+    await expect(recallPart(lib, "learning", "Spacing", "Wait.", 0, [line])).rejects.toThrow(/changed since you marked it/);
+    await expect(recallPart(lib, "learning", "Spacing", "Wait.", 0, { ...second, left_out: [5] })).rejects.toThrow(/changed since you marked it/);
+    // Reordering the paragraphs leaves the same two sentences, but reverses which copy he marked.
+    await setNotes(lib, { skill: "learning" }, `## Spacing\n\nWait a week. ${line}\n\nWait a day. ${line}\n`);
+    await expect(recallPart(lib, "learning", "Spacing", "Wait.", 0, second)).rejects.toThrow(/changed since you marked it/);
+    await setNotes(lib, { skill: "learning" }, note + line);
+    await expect(recallPart(lib, "learning", "Spacing", "Wait.", 0, second)).rejects.toThrow(/changed since you marked it/);
+    expect(readPartRecalls(lib, "learning")).toHaveLength(3);
+    expect(calls()).toBe(0);
+  });
+
+  test("an empty try, an unknown part or a part with nothing under it is refused before the mole is asked", async () => {
+    const lib = await noted();
+    fakeClaude([]);
+    await expect(recallPart(lib, "learning", "Spacing", "  ")).rejects.toThrow(/write what you remember/);
+    await expect(recallPart(lib, "learning", "Nope", "x")).rejects.toThrow(/no part "Nope"/);
+    await setNotes(lib, { skill: "learning" }, "## Empty\n\n## Full\n\nA line.\n");
+    await expect(recallPart(lib, "learning", "Empty", "x")).rejects.toThrow(/nothing under it/);
+    expect(calls()).toBe(0);
+  });
+});

@@ -107,7 +107,7 @@ export const toggleSchema = $nodeSchema("toggle", (ctx) => ({
   group: "block",
   defining: true,
   attrs: { level: { default: 0, validate: "number" } },
-  parseDOM: [{ tag: "div.toggle", getAttrs: (dom) => ({ level: Number((dom as HTMLElement).dataset.level ?? 0) }) }],
+  parseDOM: [{ tag: "div.toggle", getAttrs: (dom) => ({ level: Number(dom.dataset.level ?? 0) }) }],
   toDOM: (node) => ["div", { class: "toggle", "data-level": node.attrs.level }, 0],
   parseMarkdown: {
     match: (n) => n.type === "details",
@@ -137,7 +137,7 @@ export const calloutSchema = $nodeSchema("callout", () => ({
   group: "block",
   defining: true,
   attrs: { kind: { default: "note", validate: "string" } },
-  parseDOM: [{ tag: "div.callout", getAttrs: (dom) => ({ kind: (dom as HTMLElement).dataset.kind ?? "note" }) }],
+  parseDOM: [{ tag: "div.callout", getAttrs: (dom) => ({ kind: dom.dataset.kind ?? "note" }) }],
   toDOM: (node) => ["div", { class: "callout", "data-kind": node.attrs.kind }, 0],
   parseMarkdown: {
     match: (n) => n.type === "callout",

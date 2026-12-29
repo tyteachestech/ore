@@ -1,31 +1,41 @@
+import { type Page } from "playwright";
 import { matchQuestion, openLibrary } from "../../../../packages/core/src/index";
-import { BRIDGE, failNext, FIXTURES, hold, isHeld, journey, LIB, openSource, ore, select, settled, TESTING, unhold, until } from "../harness";
+import { BRIDGE, failNext, FIXTURES, hold, isHeld, journey, LIB, openSource, ore, select, settled, skillTab, TESTING, unhold, until } from "../harness";
 
-journey("skill page Questions: each row is one Tab stop then its ⋯, and ↑ ↓ move between rows", async (page) => {
+/** Learning's own seeded question, open on its Questions tab. */
+const openKids = async (page: Page) => {
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Questions");
+  await page.locator(".desk-row[data-kind=question]", { hasText: "Does this hold for kids?" }).click();
+};
+
+journey("skill page Questions: ↑ ↓ move between the rows, each opens beside the list, and its menu is a right-click away", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
-  for (const q of ["Does spacing help with skills, not just facts?", "How long should a quiz gap be?"]) {
-    await page.getByRole("button", { name: "Add a question" }).first().click();
+  await skillTab(page, "Questions");
+  const asked = ["Does spacing help with skills, not just facts?", "How long should a quiz gap be?"];
+  const row = (q: string) => page.locator(".desk-row[data-kind=question]", { hasText: q });
+  for (const q of asked) {
+    await page.getByRole("button", { name: "Ask a question" }).first().click();
     await page.getByLabel("New question").fill(q);
     await page.keyboard.press("Enter");
-    await page.locator(".question-quote", { hasText: q }).waitFor();
+    await row(q).waitFor();
   }
-  const rows = page.locator(".skill-col .question-quote");
-  if ((await rows.count()) < 2) throw new Error("fewer than two questions");
-  await rows.first().focus();
-  await page.keyboard.press("Tab");
-  const tabbed = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
-  if (tabbed !== "Question actions") throw new Error(`Tab from a question landed on ${tabbed}, not its ⋯`);
+  const rows = page.locator(".desk-row[data-kind=question]");
+  const focused = (n: number) => rows.nth(n).evaluate((b) => b === document.activeElement);
   await rows.first().focus();
   await page.keyboard.press("ArrowDown");
-  if (!(await rows.nth(1).evaluate((b) => b === document.activeElement))) throw new Error("↓ didn't move to the next question");
+  if (!(await focused(1))) throw new Error("↓ didn't move to the next question");
   await page.keyboard.press("ArrowUp");
-  if (!(await rows.first().evaluate((b) => b === document.activeElement))) throw new Error("↑ didn't move back");
+  if (!(await focused(0))) throw new Error("↑ didn't move back");
+  await row(asked[1]!).click();
+  await page.locator(".desk-one h1", { hasText: asked[1] }).waitFor();
+  await row(asked[0]!).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Mark answered" }).waitFor();
+  await page.keyboard.press("Escape");
 });
 
 journey("answer pieces: one click rewrites a piece in place, ⌘Z puts the old words back; emptied, it goes with Undo", async (page) => {
-  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  await page.getByText("Does this hold for kids?", { exact: true }).first().click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Answer…" }).click();
+  await openKids(page);
   const box = page.getByLabel("Your answer to Does this hold for kids?");
   await box.fill("Mostly yes.");
   await page.keyboard.press("Enter");
@@ -36,7 +46,6 @@ journey("answer pieces: one click rewrites a piece in place, ⌘Z puts the old w
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Edit: Yes, from about age 8." }).waitFor();
   await until("focus is back on the piece", () => page.getByRole("button", { name: "Edit: Yes, from about age 8." }).evaluate((el) => el === document.activeElement));
-  await page.locator(".skill-page, main").first().click({ position: { x: 2, y: 2 } }).catch(() => {});
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Meta+z");
   await piece.waitFor();
@@ -44,7 +53,7 @@ journey("answer pieces: one click rewrites a piece in place, ⌘Z puts the old w
   await edit.fill("");
   await page.keyboard.press("Enter");
   await until("emptied, it goes", async () => (await piece.count()) === 0);
-  await until("focus goes on to the answer field", () => page.evaluate(() => !!document.activeElement?.matches(".qa-box .field:not(.qa-piece-edit)")));
+  await until("focus goes on to the answer field", () => page.evaluate(() => !!document.activeElement?.matches(".desk-write .field")));
   await page.locator(".toast").filter({ hasText: "Removed from your answer" }).getByRole("button", { name: "Undo" }).click();
   await piece.waitFor();
   // Leave the question as the seed had it.
@@ -62,9 +71,7 @@ journey("answer pieces: Undo of a removed piece, then a Redo that fails, keeps t
   const kids = async () => ((await ore("questions", "--skill=learning")) as Q[]).find((x) => x.note === "Does this hold for kids?")!;
   const fail = (why: string | null) => page.evaluate((why) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = why ? { answer: why } : {}), why);
   try {
-    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByText("Does this hold for kids?", { exact: true }).first().click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Answer…" }).click();
+    await openKids(page);
     await page.getByLabel("Your answer to Does this hold for kids?").fill("Mostly yes.");
     await page.keyboard.press("Enter");
     const piece = page.getByRole("button", { name: "Edit: Mostly yes." });
@@ -95,9 +102,7 @@ journey("answer pieces: Undo of a removed piece keeps it when the read after the
   const kids = async () => ((await ore("questions", "--skill=learning")) as Q[]).find((x) => x.note === "Does this hold for kids?")!;
   const slow = (ms: number | null) => page.evaluate((ms) => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = ms ? { questions: ms } : undefined), ms);
   try {
-    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByText("Does this hold for kids?", { exact: true }).first().click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Answer…" }).click();
+    await openKids(page);
     await page.getByLabel("Your answer to Does this hold for kids?").fill("Mostly yes.");
     await page.keyboard.press("Enter");
     const piece = page.getByRole("button", { name: "Edit: Mostly yes." });
@@ -144,9 +149,7 @@ journey("answer pieces: ⌘Z while an emptied piece is being removed brings that
   const kids = async () => ((await ore("questions", "--skill=learning")) as Q[]).find((x) => x.note === "Does this hold for kids?")!;
   const slow = (ms: number | null) => page.evaluate((ms) => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = ms ? { answer: ms } : undefined), ms);
   try {
-    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByText("Does this hold for kids?", { exact: true }).first().click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Answer…" }).click();
+    await openKids(page);
     await page.getByLabel("Your answer to Does this hold for kids?").fill("Mostly yes.");
     await page.keyboard.press("Enter");
     const edit = page.getByLabel("Edit this part of your answer");
@@ -213,7 +216,9 @@ journey("question panel: ⌘Z after Not answered here on its last question puts 
     await row.getByText(passage, { exact: false }).waitFor();
     const inBookFace = await row.locator(".cp-quote").evaluate((el) => {
       const css = getComputedStyle(el);
-      return css.fontFamily === css.getPropertyValue("--font-serif").trim();
+      // WebKit writes the computed names without their quotes ("Bitstream Charter" becomes Bitstream Charter).
+      const names = (v: string) => v.replace(/["']/g, "").trim();
+      return names(css.fontFamily) === names(css.getPropertyValue("--font-serif"));
     });
     if (!inBookFace) throw new Error("the question’s quoted passage lost the book face");
     await page.getByRole("button", { name: "Filter collected" }).click();
@@ -239,9 +244,7 @@ journey("question panel: ⌘Z after Not answered here on its last question puts 
 
 journey("answer pieces: a correction he is writing stays through a blur and a failed save, and saves on the next try", async (page) => {
   const fail = (why: string | null) => page.evaluate((why) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = why ? { answer: why } : {}), why);
-  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  await page.getByText("Does this hold for kids?", { exact: true }).first().click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Answer…" }).click();
+  await openKids(page);
   const box = page.getByLabel("Your answer to Does this hold for kids?");
   await box.fill("Mostly yes.");
   await page.keyboard.press("Enter");
@@ -260,16 +263,19 @@ journey("answer pieces: a correction he is writing stays through a blur and a fa
   await page.keyboard.press("Enter");
   const fixed = page.getByRole("button", { name: "Edit: Yes, from about age 8." });
   await fixed.waitFor();
-  // A correction still open when he clicks Answered is saved with it.
+  // A correction still open when he marks the question answered is saved with it.
   await fixed.click();
   await edit.fill("Yes, from about age 9.");
-  await page.getByRole("button", { name: "Answered", exact: true }).click();
+  await page.getByRole("button", { name: "Question actions" }).click();
+  await page.getByRole("menuitem", { name: "Mark answered" }).click();
   type Q = { id: string; note?: string; status: string; answers: { ts: string; text: string }[] };
   const kids = async () => ((await ore("questions", "--skill=learning")) as Q[]).find((x) => x.note === "Does this hold for kids?")!;
-  await until("Answered saves the open correction", async () => (await kids()).answers.some((c) => c.text === "Yes, from about age 9."));
+  await until("Mark answered saves the open correction", async () => (await kids()).answers.some((c) => c.text === "Yes, from about age 9."));
   // Leave the question as the seed had it: open, with no answer.
-  await page.locator(".toast").filter({ hasText: "Answered" }).getByRole("button", { name: "Undo" }).click();
-  await until("Undo reopens it", async () => (await kids()).status !== "done");
+  await settled(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z reopens it", async () => (await kids()).status !== "done");
   const k = await kids();
   for (const c of k.answers) await ore("answer", k.id, `--remove=${c.ts}`);
 });
@@ -310,6 +316,9 @@ journey("reader questions: ask one, ⌘Z takes it back; its ⋯ menu marks it an
   await until("it is gone", async () => (await rows()) === 0);
   // A ⌘Z whose save fails shows no row that isn't there, and the next ⌘Z brings back one, not two.
   await page.locator(".toast", { hasText: "Question deleted" }).waitFor();
+  // The delete is shown before it is written, and its write waits for the reopen before it: a failure planted
+  // now would fail the delete itself (F2209).
+  await settled(page);
   await page.evaluate(() => void ((window as unknown as { __ORE_FAIL?: object }).__ORE_FAIL = { annotate: "The library is read-only." }));
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Couldn’t undo" }).waitFor();
@@ -511,10 +520,11 @@ journey("skill page: an answer still names and opens its archived source (F906)"
     await ore("answer", q.annotation.id, "--text=Space out the sessions.", `--item=${source.id}`, "--done");
     await page.reload();
     const skill = page.locator(".sidebar .side-item", { hasText: "Learning" }).first();
-    const answered = page.getByRole("tab", { name: "Answered", exact: true });
-    const sourceLink = page.locator(".question", { hasText: question }).getByRole("button", { name: title, exact: true });
+    const row = page.locator(".desk-row[data-kind=question]", { hasText: question });
+    const sourceLink = page.locator(".desk-one").getByRole("button", { name: title, exact: true });
     await skill.click();
-    await answered.click();
+    await skillTab(page, "Questions");
+    await row.click();
     await sourceLink.click();
     await page.getByRole("button", { name: "Source actions" }).click();
     await page.getByRole("menuitem", { name: /^Archive/ }).click();
@@ -522,7 +532,8 @@ journey("skill page: an answer still names and opens its archived source (F906)"
 
     await page.reload();
     await skill.click();
-    await answered.click();
+    await skillTab(page, "Questions");
+    await row.click();
     await page.getByText("Space out the sessions.", { exact: false }).filter({ visible: true }).first().waitFor();
     if (!(await sourceLink.isVisible())) throw new Error("the saved answer lost its source link after Archive");
     await sourceLink.click();
@@ -538,17 +549,22 @@ journey("adding a research result again can be undone and retried from the quest
   const path = `${FIXTURES}/obsidian-note.md`;
   const made = await ore("add", path, "--no-enrich", "--skill=ai") as { id: string; title: string };
   await ore("archive", made.id);
+  let found = () => {};
+  const searched = new Promise<void>((go) => (found = go));
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "research") return route.fallback();
+    await searched;
     await route.fulfill({ json: { sources: [{ title: made.title, url: path, site: "Notes", type: "article", why: "An example" }] } });
   });
   try {
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    const question = page.locator(".skill-col .question-quote").first();
-    // In the skill page's side column a question's actions are in its menu (D437).
-    await question.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Begin research" }).click();
-    const result = page.locator(".found");
+    await skillTab(page, "Questions");
+    await page.locator(".desk-row[data-kind=question]").first().click();
+    await page.locator(".desk-one").getByRole("button", { name: "Question actions" }).click();
+    await page.getByRole("menuitem", { name: "Find more to read" }).click();
+    await page.locator(".desk-one").getByText("Finding sources…").waitFor();
+    found();
+    const result = page.locator(".desk-found");
     await result.getByRole("button", { name: "Add", exact: true }).click();
     await result.getByRole("button", { name: "Added", exact: true }).waitFor();
     const saved = () => ore("show", made.id) as Promise<{ skills: string[]; archived_at?: string; question_matches?: unknown[] }>;
@@ -566,5 +582,39 @@ journey("adding a research result again can be undone and retried from the quest
   } finally {
     await page.unroute(/\/ore$/);
     await ore("archive", made.id);
+  }
+});
+
+journey("skill page: an answer goes into the note under its part, one ⌘Z takes back both, and Not yet on a try goes back to the note (D472)", async (page) => {
+  const k = (await ore("skills", "add", "Sharpening")) as { id: string };
+  const note = async () => ((await ore("notes", `--skill=${k.id}`)) as { text: string }).text;
+  try {
+    await ore("notes", "--skill", k.id, "--set", "## Angles\n\n- Twenty degrees for a kitchen knife.\n");
+    await ore("try", "--skill", k.id, "--plan", "Count ten strokes a side", "--when", "Sunday's chores");
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Sharpening" }).first().click();
+    await skillTab(page, "Questions");
+    await page.getByRole("button", { name: "Ask a question" }).first().click();
+    await page.getByLabel("New question").fill("When is an edge done?");
+    await page.keyboard.press("Enter");
+    const row = page.locator(".desk-row[data-kind=question]", { hasText: "When is an edge done?" });
+    await row.click();
+    await page.getByLabel("Your answer to When is an edge done?").fill("When a burr runs the whole length.");
+    await page.keyboard.press("Meta+Enter");
+    await until("the answer is in the note", async () => (await note()).includes("- When a burr runs the whole length."));
+    await page.locator(".desk-earned button", { hasText: "In your note, under Angles" }).waitFor();
+    await settled(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Meta+z");
+    await until("one ⌘Z takes the line out of the note", async () => !(await note()).includes("burr"));
+    await page.locator(".desk-write").waitFor(); // and the question is open again
+    if (!(await note()).includes("Twenty degrees")) throw new Error("Undo took more than the answer's line");
+    await skillTab(page, "Tries");
+    await page.getByRole("button", { name: "Not yet" }).click();
+    await until("Not yet goes back to the note", () => page.locator(".desk-tabs [role=tab]", { hasText: "Note" }).evaluate((t) => t.getAttribute("aria-selected") === "true"));
+    const tries = (await ore("tries", `--skill=${k.id}`)) as { uses?: unknown[] }[];
+    if (JSON.stringify(tries).includes('"reflection"')) throw new Error("Not yet recorded a use");
+  } finally {
+    await ore("skills", "rm", k.id).catch(() => {});
   }
 });

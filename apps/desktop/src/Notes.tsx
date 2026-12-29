@@ -1,4 +1,4 @@
-import { PixelNote, PixelPage, PixelStack } from "./PixelIcon";
+import { NoteIcon, PageIcon, CollectedIcon } from "./icons";
 import { resizeDrag } from "./drag";
 import { clampSide } from "./split";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -9,6 +9,7 @@ import { NoteEditor, type LinkTarget, type NoteEditorHandle } from "./editor/Not
 import { Hint } from "./Hint";
 import { usePeek } from "./Peek";
 import { change } from "./change";
+import { onHisScroll } from "./follow";
 import { ore, opt, oreWith, type Backlink, type Notes } from "./ore";
 import { openNotes } from "./open-notes";
 import { errorText, kept as keptStore, LIBRARY_BACK, load, onLeave, save, useLibraryChanges, type Notify } from "./util";
@@ -32,10 +33,11 @@ type MyNotes = {
   /** Writes a pending edit now; false when the save failed (already reported). Every other write
    *  to notes.md waits for it. */
   flush: () => Promise<boolean>;
-  /** `ore notes --append` under `heading`; resolves false when it failed (already reported). */
-  append: (text: string, heading: string) => Promise<boolean>;
-  /** Takes the full text a CLI call returned (recall, chapter recall, append). */
-  apply: (text: string) => void;
+  /** `ore notes --append` under `heading` (`at`: the note's part of that place, from 0, D441); resolves
+   *  false when it failed (already reported). */
+  append: (text: string, heading: string, at?: number, /** Part of a larger change, whose own step takes it back (`strike`). */ stepless?: boolean) => Promise<boolean>;
+  /** Takes one whole line back out, if it still stands as it was written; nothing if he has changed it since. */
+  strike: (line: string) => Promise<void>;
   /** Picks an image and copies it into images/ beside the note; its relative path, or null. */
   attach: (from?: string | { ext: string; data: string }) => Promise<string | null>;
   /** Reads the open editor's text now; NoteEditor sets it. */
@@ -210,20 +212,23 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   );
 
   const append = useCallback(
-    async (t: string, heading: string) => {
+    async (t: string, heading: string, at?: number, stepless = false) => {
       // An append returns the file's text; over a draft that isn't on disk it would replace his words.
       if (!(await flush())) return false;
+      const mine = saved.current;
       try {
         // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
         const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
         const add = async () => {
-          const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), opt("heading", heading)));
+          const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), opt("heading", heading), ...(at === undefined ? [] : [opt("at", String(at + 1))])));
           if (r.kept_from_feed) kept.current?.();
-          if (owner.current === key) apply(r.text);
+          // Typed in while it was on its way (a Dig closed over the note): his words stay, and their save merges it in.
+          if (owner.current === key && (pull.current?.() ?? draft.current) === mine) apply(r.text);
+          else opened.current.set(key, r.text);
           return r.text;
         };
         // Only when the text it was added to is known is it a step: an undo from a guess would take more than it added.
-        if (before === undefined) return (await add(), true);
+        if (before === undefined || stepless) return (await add(), true);
         // His typing before it is a step of its own, under this one: so it goes on first, and stays (it is saved)
         // if the append then fails.
         checkpoint(key, before);
@@ -241,6 +246,20 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     },
     [apply, checkpoint, flush, key, notify, queue],
   );
+
+  const strike = useCallback(async (line: string) => {
+    if (!(await flush())) return;
+    const mine = saved.current;
+    const before = (await queue(() => ore<Notes>("notes", ...key.split(" ")))).text;
+    const lines = before.split("\n");
+    const i = lines.lastIndexOf(line);
+    if (i < 0) return;
+    const after = lines.toSpliced(i, 1).join("\n");
+    await put(key, after, before)();
+    // Typed in while it was on its way: his words stay, and their save merges it in, as an append's do.
+    if (owner.current === key && (pull.current?.() ?? draft.current) === mine) apply(after);
+    else opened.current.set(key, after);
+  }, [apply, flush, key, queue]);
 
   /** Copies an image beside the note: a file's path, a pasted one's bytes (base64), or one he picks. */
   const attach = useCallback(async (from?: string | { ext: string; data: string }) => {
@@ -283,16 +302,19 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
       },
       (e) => live && setError(`Couldn’t open this note: ${errorText(e)}`),
     );
-    // A diagram linked into this note's file after its editor closed (Diagram.tsx): show the file as it
-    // is now, unless he has typed since his last save (that save merges it in).
+    // A diagram linked into this note's file after its editor closed (Diagram.tsx), a chapter's recall: show the file as it
+    // is now, unless he has typed since his last save, or one began while it was read (that save merges it in).
+    const reread = () => {
+      let was: string | null;
+      return queue(() => ((was = saved.current), ore<Notes>("notes", ...key.split(" ")))).then((r) => live && saved.current === was && (pull.current?.() ?? draft.current) === was && r.text !== was && apply(r.text), () => {});
+    };
     const written = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== key) return;
-      void flush().then((ok) => ok && queue(() => ore<Notes>("notes", ...key.split(" "))).then((r) => live && draft.current === saved.current && apply(r.text), () => {}));
+      void flush().then((ok) => ok && reread());
     };
     window.addEventListener("ore:note-written", written);
     // Back after time away: the note as the file has it now (the phone, `/ore`), unless he has typed since his last save.
-    const outside = () =>
-      void queue(() => ore<Notes>("notes", ...key.split(" "))).then((r) => live && draft.current === saved.current && r.text !== saved.current && apply(r.text), () => {});
+    const outside = () => void reread();
     window.addEventListener(LIBRARY_BACK, outside);
     // Leaving (or quitting) writes what is pending; the CLI call outlives this view.
     const left = onLeave(flush);
@@ -305,8 +327,8 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   }, [key, tries, apply, flush, notify, queue]);
 
   return useMemo(
-    () => ({ text, dir, error, retry, version, edit, flush, append, apply, attach, pull, close, args: key.split(" "), notify }),
-    [text, dir, error, retry, version, edit, flush, append, apply, attach, close, key, notify],
+    () => ({ text, dir, error, retry, version, edit, flush, append, strike, attach, pull, close, args: key.split(" "), notify }),
+    [text, dir, error, retry, version, edit, flush, append, strike, attach, close, key, notify],
   );
 }
 
@@ -317,10 +339,13 @@ export const useSourceNote = (id: string, notify: Notify, onKept?: () => void) =
  *  macOS 1 MB in all: F929). */
 const saving = (set: string, base: string) => JSON.stringify({ set, base });
 
+/** The note's file was written outside its editor: the open copy saves what he has typed since, then shows the file. */
+export const noteWritten = (key: string) => void window.dispatchEvent(new CustomEvent("ore:note-written", { detail: key }));
+
 /** Sets a note's file to `text`, keeping what changed since `base` (an agent, his own typing elsewhere), then
  *  says so, so whichever copy of the note is open then reads it again: a step on the history. */
 const put = (key: string, text: string, base: string) => () =>
-  queueNote(key, () => oreWith(saving(text, base), "notes", ...key.split(" "), "--stdin")).then(() => void window.dispatchEvent(new CustomEvent("ore:note-written", { detail: key })));
+  queueNote(key, () => oreWith(saving(text, base), "notes", ...key.split(" "), "--stdin")).then(() => noteWritten(key));
 
 type EditorProps = {
   notes: MyNotes;
@@ -434,7 +459,8 @@ export const foldsAt = (min: number) => min / 2;
 export function useSideWidth(key: string, initial: number, min = 280, { left = false, share = 0.6, cap = Infinity, fold }: { left?: boolean; share?: number; cap?: number; /** Dragged past its narrowest and let go: the panel closes, keeping the width it had. */ fold?: () => void } = {}) {
   const [vw, setVw] = useState(() => window.innerWidth);
   const extra = useSyncExternalStore(onExtra, () => (left ? 0 : sidebarExtra));
-  const clamp = (w: number) => clampSide(w, vw, { min, share, cap, less: extra });
+  // 8px less for a panel on the right: the main panel stands that far in from the window's edge (D448).
+  const clamp = (w: number) => clampSide(w, vw, { min, share, cap, less: extra + (left ? 0 : 8) });
   const [width, setWidth] = useState(() => {
     const w = Number(load(key));
     return Number.isFinite(w) && w > 0 ? w : initial;
@@ -518,21 +544,22 @@ export function SidePanel({ away, tab, onTab, onFold, original, tool, bar, bodyR
               a Hint stops the focus event Radix would open the tab on. */}
           <Tabs.List className="side-tabs" aria-label="Side panel" onFocus={toOpenTab} onFocusCapture={(e) => { const to = (e.target as HTMLElement).dataset.tab; if (to && to !== tab) onTab(to as SideTab); }}>
             <Hint text="Source note" keys="notes">
-              <Tabs.Trigger value="note" data-tab="note" data-tone="note"><PixelNote className="card-icon" size={12} aria-hidden="true" />Source note</Tabs.Trigger>
+              <Tabs.Trigger value="note" data-tab="note" data-tone="note"><NoteIcon className="card-icon" size={12} aria-hidden="true" />Source note</Tabs.Trigger>
             </Hint>
             <Hint text="Your highlights, key points and questions from this source" keys="collected">
-              <Tabs.Trigger value="questions" data-tab="questions" data-tone="read"><PixelStack className="card-icon" size={12} aria-hidden="true" />Collected</Tabs.Trigger>
+              <Tabs.Trigger value="questions" data-tab="questions" data-tone="read"><CollectedIcon className="card-icon" size={12} aria-hidden="true" />Collected</Tabs.Trigger>
             </Hint>
             {original && (
               <Hint text="The original’s own page or slide, beside the text you are reading">
-                <Tabs.Trigger value="original" data-tab="original"><PixelPage className="card-icon" size={12} aria-hidden="true" />Original</Tabs.Trigger>
+                <Tabs.Trigger value="original" data-tab="original"><PageIcon className="card-icon" size={12} aria-hidden="true" />Original</Tabs.Trigger>
               </Hint>
             )}
           </Tabs.List>
           {tool}
         </div>
         {bar}
-        <Tabs.Content ref={bodyRef} value={tab} className="mynotes-text" tabIndex={-1} onMouseDown={onBodyMouseDown}>
+        {/* A box for each tab: one shared by them opened Collected where the note was scrolled to. */}
+        <Tabs.Content key={tab} ref={bodyRef} value={tab} className="mynotes-text" tabIndex={-1} onMouseDown={onBodyMouseDown}>
           {children}
         </Tabs.Content>
       </Tabs.Root>
@@ -551,11 +578,12 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    restoring.current = true;
     const keep = () => !restoring.current && save(key, String(Math.round(el.scrollTop)));
     el.addEventListener("scroll", keep);
     return () => el.removeEventListener("scroll", keep);
   }, [key, scroller]);
+  // Text from outside the editor (a saved recall, ⌘Z) draws it anew, empty for a few frames: his place is put back.
+  useLayoutEffect(() => void (restoring.current = true), [notes.version]);
   useEffect(() => {
     const el = scroller.current;
     if (!loaded || !el) return;
@@ -565,16 +593,24 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     let raf = 0;
     const stop = () => void (restoring.current = false);
     const put = () => {
+      // A chapter's prompts opened with the note: their place wins (NoteEditor's `scaffold`).
+      if (el.querySelector(".ghost")) return stop();
+      // So does the feedback he asked for on a recall, under the note: it was put out of sight as it came.
+      const asked = el.querySelector(".chapter-fb[data-asked]");
+      if (asked) {
+        asked.scrollIntoView({ block: "nearest" });
+        return void (raf = requestAnimationFrame(++n < 60 ? put : stop));
+      }
       el.scrollTop = want;
       if (Math.abs(el.scrollTop - want) > 1 && ++n < 60) raf = requestAnimationFrame(put);
       else raf = requestAnimationFrame(stop);
     };
     // He scrolls first: his place wins.
     const mine = () => (cancelAnimationFrame(raf), stop());
-    el.addEventListener("wheel", mine, { once: true });
+    const off = onHisScroll(el, mine);
     put();
-    return () => (cancelAnimationFrame(raf), el.removeEventListener("wheel", mine));
-  }, [loaded, key, scroller]);
+    return () => (cancelAnimationFrame(raf), off());
+  }, [loaded, key, scroller, notes.version]);
   return (
     <>
       <NoteBody notes={notes} editorRef={editorRef} targets={targets} onOpen={onOpen} place={`item:${id}`} label="Source note" placeholder="The big idea, and what it connects to… / for blocks, [[ to link." />
@@ -584,12 +620,12 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   );
 }
 
-/** A press on a note's empty space, below or beside the text, puts the caret at the note's end (Notion): the whole
- *  panel is the note, not just its first line. Presses on the text, a link or a control are left to them. */
+/** A press on a note's empty space puts the caret there (Notion): below the text on a new line at the end, beside a
+ *  line at that line. The whole panel is the note, not just its first line. Presses on the text, a link or a control are left to them. */
 export const clickBelow = (editorRef: RefObject<NoteEditorHandle | null>) => (e: ReactMouseEvent) => {
   const t = e.target as HTMLElement;
   if (e.button !== 0 || !(t === e.currentTarget || t.classList.contains("note-editor"))) return;
   e.preventDefault();
   e.stopPropagation(); // the skill note's card sits in its column, and both listen
-  editorRef.current?.focusEnd();
+  editorRef.current?.focusEnd({ x: e.clientX, y: e.clientY });
 };

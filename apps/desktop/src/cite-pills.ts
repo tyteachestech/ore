@@ -20,7 +20,7 @@ export function siteName(site: string): string {
 export const citeRuns = (text: string, has: (n: number) => boolean = () => false) =>
   eachMarker(text, has, (all, n) => `${all.startsWith(" ") ? " " : ""}\u0000${n}\u0001`).replace(
     /(?:[ \t]?\u0000\d+\u0001)+/g,
-    (run) => ` [·](#cite-${[...new Set(run.match(/\d+/g)!)].join(",")})`,
+    (run) => ` [·](#cite-${[...new Set(run.match(/\d+/g))].join(",")})`,
   );
 
 /** Where a citation into his source lands (Reader's `jumpTo`): `q:start:end:n`, `n` a count so each click is a

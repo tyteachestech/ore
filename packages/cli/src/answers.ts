@@ -1,7 +1,8 @@
 // What each command's `--json` answer holds, described once: each name here is the type the library or the
 // command itself builds the answer with, so a field renamed there is a type error in every screen that reads it.
-// Types only. The app (apps/desktop/src/ore.ts) imports these and nothing else from here; before this file it
-// kept its own copies, and one had drifted (a search hit's `item` and `snippet`).
+// Types, and `touches`: what each write changes, by the key of what the screens show. The app (apps/desktop/src/ore.ts)
+// imports these and nothing else from here; before this file it kept its own copies, and one had drifted (a search
+// hit's `item` and `snippet`).
 import type {
   AnchoredAnnotation, archiveSkill, setItemArchived, setItemPinned, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
 } from "@ore/core";
@@ -16,7 +17,7 @@ export type PinChange = Awaited<ReturnType<typeof setItemPinned>>;
 
 /** `ore peek <url>`: what a link will come in as, or why it would be refused; null when there is nothing quick to read. */
 export type { Peek } from "@ore/core";
-export type { Backlink, CardGem, Evidence, Intent, Prequestion, Priority, ReviewResult, SearchHit, Skill, SkillColor, Strength, Today, TryLine } from "@ore/core";
+export type { Backlink, CardGem, PartRecall, Passage, Evidence, Intent, Prequestion, Priority, ReviewResult, SearchHit, Skill, SkillColor, Strength, Today, TryLine } from "@ore/core";
 /** One opening passage from `ore excerpt`. */
 export type SourceExcerpt = NonNullable<ReturnType<typeof sourceExcerpt>>;
 export type { SessionEnd } from "./cmd-study.ts";
@@ -90,3 +91,81 @@ export type { SyncCode } from "./cmd-sync.ts";
 export type SyncStatus = import("@ore/core/sync/mac").SyncStatus;
 /** `ore sync local --confirm`. */
 export type SyncMove = Awaited<ReturnType<typeof import("@ore/core/sync/mac").moveLocal>>;
+
+/** What a write changes, by the key of the answer a screen shows (apps/desktop/src/store.ts): `sources/<id>` a
+ *  source's row, `sources` every row; and, read by screens not yet on the store, which wake them all: `names` (a
+ *  note's Linked from names skills and sources, Codex sweep 5), `questions` (a skill page's questions and counts:
+ *  a source filed in or out, an exercise retired, Codex sweeps 3 and 4) and `today` (Home, Today and Review count
+ *  toward the goal, Codex sweep 4). Reads, and writes no screen shows, touch nothing. A new write command a screen
+ *  shows gets its keys here, beside its answer: before, a hand-kept table in the app said which command woke which
+ *  screen, apart from the commands themselves. */
+export function touches(args: readonly string[]): string[] {
+  const has = (flag: string) => args.some((a) => a === flag || a.startsWith(`${flag}=`));
+  const [command, sub] = args;
+  const row = (id: string | undefined) => (id && !id.startsWith("-") ? [`sources/${id}`] : ["sources"]);
+  switch (command) {
+    case "archive":
+      return [...row(args[1]), "questions", "today"];
+    // Each writes what a list row shows of its source (packages/core/src/catalog.ts `rowFor`): its status, when it
+    // was opened (To read's order), its text's words, its recording or tables. A highlight's count, a note and its
+    // links are left out for now: saved as he reads and types, and the Reader asks for its row to be read again
+    // after them itself (`onChanged`), until the Reader's slice moves those onto the store.
+    case "status":
+    case "pin":
+    case "opened":
+    case "reimport":
+    case "audiobook":
+    case "cut":
+    case "page-text":
+      return row(args[1]);
+    case "tables":
+      return args.includes("--status") ? [] : row(args[1]);
+    // Accepting makes the skill or brings an archived one back, and its Undo takes it off: the sidebar's `skills` too.
+    case "suggested-skill":
+      return [...row(args[1]), "questions", "skills"];
+    case "edit":
+      return [...row(args[1]), ...(has("--title") ? ["names"] : []), ...(has("--skills") || has("--filing") ? ["questions"] : [])];
+    case "course":
+      if (sub === "archive") return ["sources", "questions", "today"];
+      if (sub === "set") return ["sources", ...(has("--title") ? ["names"] : []), ...(has("--skills") ? ["questions"] : [])];
+      return [];
+        // Every write to a skill or the sidebar's layout touches `skills` (the sidebar's list, App.tsx), whichever screen
+    // made it (a goal on the skill page, a skill made from the Reader).
+    case "skills":
+      if (sub === "rm" || sub === "restore" || sub === "archive") return ["skills", "names", "questions", "today"];
+      if (sub === "set") return ["skills", ...(has("--name") ? ["names"] : [])];
+      return sub === "add" || sub === "arrange" ? ["skills"] : [];
+    case "goal":
+      return ["today"];
+    // What the Feed shows (apps/desktop/src/feed-actions.ts): a feed unfollowed, arranged or muted, a post marked,
+    // opened, closed or kept as a source, whichever screen did it (the Reader beside the Feed keeps the post it shows).
+    // Reading the posts, a check of the sites (`--refresh`, the Feed's own read) and finding a feed touch nothing; nor
+    // do following one and an OPML import, which reach the sites (seconds) and must not hold the Feed's read that long:
+    // the Feed reads again when they answer (`feedTick`, App.tsx).
+    case "feed":
+      return ["unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep"].includes(sub ?? "") ? ["feed"] : [];
+    // A question asked, answered, matched to a source or marked (Questions.tsx): what the skill page's and the
+    // Reader's question lists show, read on the store, so under `questions` without waking every screen.
+    case "answer":
+    case "match":
+      return ["questions/list"];
+    case "snippet":
+      return args.includes("--intent=question") ? ["questions/list"] : [];
+    case "annotate":
+      return has("--field") ? (args.includes("--field=question") ? ["questions/list"] : args.includes("--field=apply") ? ["tries"] : []) : has("--status") ? ["questions/list", "tries"] : args.includes("--mark=apply") ? ["tries"] : [];
+    case "card":
+      return sub === "retire" || sub === "restore" ? ["questions", "today"] : [];
+    // A rating or its undo: no screen reads again for it, but a queue read before it is old (ahead.ts).
+    case "review":
+      return ["reviews"];
+    case "try":
+    case "tried":
+      return ["tries"];
+    default:
+      return [];
+  }
+}
+
+export type Shown = ReturnType<typeof import("../../core/src/today").shown>;
+/** Daily review preferences returned by goal and settings. */
+export type { ReviewSettings } from "@ore/core";

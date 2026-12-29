@@ -4,6 +4,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { passageText } from "../../../packages/core/src/text-map";
 
 // Footnotes in a body that renders in slices (D96, Wait But Why): each slice is its own parse, so GFM
 // footnotes showed "[^7]" and dropped the notes. `footnotes` makes them links that keep their text.
@@ -49,6 +50,14 @@ test("footnote markers link to their notes and back, in any slice", () => {
   expect(html).toContain('href="#fnref-n2"');
   expect(html).toContain("Okay so there are two kinds of notes.");
   expect(html.replace("a[^1] in code", "")).not.toContain("[^");
+});
+
+// Python's tutorial: "they share the same namespace!" and its note's mark both went, drawn as a missing picture.
+test("a footnote's mark right after an exclamation mark shows, and so does the exclamation mark", () => {
+  const html = renderToStaticMarkup(createElement(ReactMarkdown, { remarkPlugins: [remarkGfm] }, footnotes("The same namespace![^1] And one escaped\\![^1]\n\n[^1]: Except for one thing![^2]")));
+  expect(html).not.toContain("<img");
+  expect(html).toContain('namespace!<a href="#fn-1">^1</a> And one escaped!<a href="#fn-1">^1</a>');
+  expect(html).toContain('one thing!<a href="#fn-2">^2</a>');
 });
 
 test("the rendered text still lines up with the source, so highlights across a marker paint", () => {
@@ -168,4 +177,10 @@ test("notes fold: a top-level fence after a note, holding an indented fence line
   const out = footnotes(md);
   expect(out.split("\n").slice(2, 5)).toEqual(["```md", "    ```", "```"]);
   expect(out).toContain("Later[^2](#fn-2).");
+});
+
+test("a footnote's mark right before a colon in a sentence is a mark, not a note's number", () => {
+  // Month 6: "a different mistake[^1]: the first leaves the article out".
+  expect(footnotes("A mistake[^1]: the first.\n\n[^1]: Its note.\n\n> [^2]: A quote's own.")).toBe("A mistake[^1](#fn-1): the first.\n\n[^1](#fnref-1) Its note.\n\n> [^2]: A quote's own.");
+  expect(passageText("A mistake[^1]: the first.")).toBe("A mistake: the first.");
 });

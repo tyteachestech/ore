@@ -1,16 +1,15 @@
 import { lastKey } from "./input-mode";
 import { useLate, Working } from "./Working";
-import { isDrafting } from "./drafting";
-import { addedAgain, importHistory } from "./import-actions";
+import { isDrafting, tellUndrafted } from "./drafting";
+import { addedAgain, courseAdded, importHistory } from "./import-actions";
 import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
-import { Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
+import { AskIcon, ReadIcon, Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, SidebarSimple, X } from "./icons";
 import { ThumbLine } from "./Ring";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { HeadTabs, type HeadTab } from "./HeadTabs";
-import { PixelBook } from "./PixelIcon";
-import { DndContext, useDraggable, useSensor, useSensors, type DragMoveEvent } from "@dnd-kit/core";
-import { RowSensor } from "./drag";
+import { DndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
+import { pointer, RowSensor, skillUnder } from "./drag";
 import { blankStart, dragRows, type RowPick } from "./marquee";
 import { TitleField } from "./TitleField";
 import { listen } from "@tauri-apps/api/event";
@@ -22,15 +21,17 @@ import { flushSync } from "react-dom";
 import { inTextField, is, isNotes, label, useKeymap, type KeyId } from "./keys";
 import { AddBox, DropOverlay, type Dropping } from "./Add";
 import { copiedFiles, pastesFiles, watchCopies } from "./copied";
-import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
+import { cancelOre, courseAuthor, courseThumb, inListOrder, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab } from "./ore";
 import { openOriginal, pathOf, revealInFinder } from "./original";
 import { Palette, snippet, type Action } from "./Palette";
 import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
 import { Radio } from "./Radio";
 import { PickBar } from "./PickBar";
 import { useGlide } from "./glide";
+import { lift } from "./carry";
+import { morph, morphing, settleMorph } from "./morph";
 import { FullText } from "./full-text";
-import { CHANNELS } from "./ambience-art";
+import { CHANNELS } from "./channels";
 import { stop as stopAmbience, toggle as playAmbience, ambienceState } from "./ambience";
 import { Reader, type PracticeRef } from "./Reader";
 import { settleNote, setSidebarShown, useSideWidth, type SideTab } from "./Notes";
@@ -39,28 +40,29 @@ import { Settings, useReminderAgent, type SettingsSection } from "./Settings";
 import { Shortcuts } from "./Shortcuts";
 import { SkillIcon } from "./IconPicker";
 import { Hint } from "./Hint";
-import { OnScreen, useLite } from "./Lite";
+import { LongList, OnScreen, useLite } from "./Lite";
 import { citeSources, copyCited } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
-import { comingBackHome, Home } from "./Home";
+import { comingBackHome, EmptyStart, Home } from "./Home";
 import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
-import { closeFeedPost } from "./feed-actions";
+import { closeFeedPost, dropFeedPost, openFeedPost } from "./feed-actions";
 import { Exercises } from "./Exercises";
-import { dueSkills, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
+import { asksWhat, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { Review } from "./Review";
+import type { KeepGoing } from "./review-session";
 import { useAskChats } from "./Ask";
 import { useToast } from "./Toast";
 import { courseGroups, lineAfter, lineKey, type Line } from "./lines";
 import { TYPE_GAP, typeJump, typesTitle } from "./typeahead";
-import { readGuard } from "./reads";
+import { store } from "./store";
 import { change, type Change } from "./change";
 import { skillJump } from "./cite-pills";
 import { skillActions, sourceActions, statusArgs, type Lists } from "./list-actions";
 import { useMenu } from "./menubar";
 import { setQuizShortcut, setTray, trayOn } from "./quick";
 import { SkillPage } from "./SkillPage";
-import { askDig } from "./Dig";
+import { askDig, useDigResult } from "./Dig";
 import { Sidebar } from "./Sidebar";
 import { Thumb } from "./Thumb";
 import { FilterButton, FilterTags } from "./FilterBar";
@@ -70,8 +72,11 @@ import { CHIP_LOOKS, chipLook, DeleteSkill, setChipLook, SkillChips, SkillEditor
 import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
 import { keepInSync } from "./sync";
-import { count, errorText, focusQuietly, inOrder, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
+import { keepListScroll } from "./list-scroll";
+import { forgetView } from "./skill/SkillDesk";
+import { count, errorText, focusQuietly, inOrder, inQuotes, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
+import { setTheme, THEMES, useTheme } from "./theme";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
 
 // dnd-kit rebuilds the listeners for every source when this object changes. Moving the
@@ -91,6 +96,9 @@ function lastSkills(): Skill[] {
   }
 }
 
+/** Whether some source was in no skill last time: it holds the No skill row's place until the sources are read. */
+const LAST_LOOSE = "ore.loose.last";
+
 const TABS: { id: Tab; label: string; key: KeyId }[] = [
   { id: "toread", label: "To read", key: "go-toread" },
   { id: "done", label: "Done", key: "go-done" },
@@ -107,14 +115,14 @@ const added = (iso: string) => {
 };
 
 /** Which sources the list shows, as folder tabs on the list's rule (D226): To read, Done, and Archived once
- *  there is any. The compact skill view keeps its row options in the open tab. */
-function ViewMenu({ status, archived, go, after }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void; after?: ReactNode }) {
+ *  there is any. */
+function ViewMenu({ status, archived, go }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void }) {
   const views: HeadTab<Tab>[] = [
-    { id: "toread", label: "To read", icon: PixelBook, tone: "read", keys: "go-toread" },
+    { id: "toread", label: "To read", icon: ReadIcon, tone: "read", keys: "go-toread" },
     { id: "done", label: "Done", icon: Check, tone: "done", keys: "go-done" },
     ...(archived || status === "archived" ? [{ id: "archived" as Tab, label: "Archived", icon: Archive, tone: "archived" }] : []),
   ];
-  return <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} after={after} />;
+  return <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} />;
 }
 
 function RowDetails({ details, toggle, compact }: { details: Detail[]; toggle: (d: Detail) => void; compact: boolean }) {
@@ -173,14 +181,13 @@ function lastView(): { status: Tab; skill: string | null; sub: Sub } {
   try {
     const v = JSON.parse(load("ore.view") ?? "{}");
     const skill = typeof v.skill === "string" ? v.skill : null;
-    // The skill's Forge or a try's page, as the iPhone keeps (F1104); a try that is gone opens the Forge (SkillPage).
+    // The skill's Tries or a try's page, as the iPhone keeps (F1104); a try that is gone opens Tries (SkillPage).
     const sub: Sub = skill && typeof v.sub === "string" && (v.sub === "forge" || v.sub.startsWith("try:")) ? v.sub : null;
     return { status: v.status === "done" ? "done" : "toread", skill, sub };
   } catch {
     return { status: "toread", skill: null, sub: null };
   }
 }
-
 
 export function App() {
   useReminderAgent();
@@ -197,7 +204,8 @@ export function App() {
   /** Archived sources, for the Archived tab. */
   const [archived, setArchived] = useState<Item[]>([]);
   const [skill, setSkill] = useState<string | null>(() => lastView().skill);
-  /** Where a skill's page is (its Forge, a try's page): kept with its skill, so another skill opens on its own page. */
+  useDigResult(skill);
+  /** Where a skill's page is (its Tries, a try's page): kept with its skill, so another skill opens on its own page. */
   const [subOf, setSubOf] = useState<{ skill: string | null; sub: Sub }>(() => ({ skill: lastView().skill, sub: lastView().sub }));
   const sub = subOf.skill === skill ? subOf.sub : null;
   const setSub = useCallback((s: Sub) => setSubOf({ skill: subSkill.current, sub: s }), []);
@@ -337,13 +345,15 @@ export function App() {
     return t === "questions" || t === "original" ? t : "note";
   });
   const { width, size, page, font, spacing } = useReading();
+  const theme = useTheme();
   const keys = useKeymap();
   /** Files dragged over the window: their kinds, and the skill they would go to (null: no skill). */
   const [dropping, setDropping] = useState<{ kinds: (FileKind | null)[]; skill: string | null } | null>(null);
-  /** A source row dragged toward the sidebar: the row, and the skill under the pointer. */
-  const [rowDrag, setRowDrag] = useState<{ item: Item; course?: Extract<Line, { kind: "course" }>; many?: Item[]; skill: string | null; at: { x: number; y: number } } | null>(null);
-  /** Where a dragged pinned row would land among the pinned (Raycast's pinned reorder). */
-  const [pinDrop, setPinDrop] = useState<PinGap | null>(null);
+  /** A source row being dragged: the row, the skill under the pointer, and where a pinned one would land among the
+   *  pinned (Raycast's pinned reorder). */
+  type RowDrag = { item: Item; course?: Extract<Line, { kind: "course" }>; many?: Item[]; skill: string | null; gap?: PinGap | null; at: { x: number; y: number } };
+  const [rowDrag, setRowDrag] = useState<RowDrag | null>(null);
+  const pinGapUnder = (d: RowDrag) => (!d.many && !d.course && d.item.pinned_at && !skillUnder() ? pinGap(pointer!, listRef.current) : null);
   /** The sidebar skill under a Continue reading row dragged from Home (F10), lit as the lists light theirs. */
   const [homeDrop, setHomeDrop] = useState<string | null>(null);
   const rowSensors = useSensors(useSensor(RowSensor, ROW_DRAG));
@@ -358,11 +368,11 @@ export function App() {
   }));
   const listChange = (c: Change) => changeList(notify, c);
 
-  // Which reads of the skills land, against the sidebar's layout writes (reads.ts).
-  const skillReads = useRef(readGuard()).current;
+  // Which reads of the skills land, against every write to a skill from any screen (`skills` in the window's store).
+  const skillReads = useRef(store.reader()).current;
   /** Loads skills and drops a saved skill filter whose skill no longer exists. */
   const reloadSkills = useCallback(() => {
-    const read = skillReads.begin();
+    const read = skillReads.begin(["skills"]);
     loadSkills().then(
       (all) => {
         // A read from before a later layout write (an Undo) would put its step back; that write reads again.
@@ -380,6 +390,7 @@ export function App() {
       },
     );
   }, [notify]);
+  useEffect(() => store.follow("skills", reloadSkills), [reloadSkills]);
 
   /** Loads the sources and the skills, at launch, on return and on a Try again after `ore` failed. */
   const reload = useCallback(() => {
@@ -406,7 +417,7 @@ export function App() {
         const fresh = r.added.filter((a) => !a.kept && !waiting.has(a.inbox));
         if (fresh.length) {
           const { undo, redo } = importHistory(fresh, ore, reload);
-          notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
+          notify(fresh.length === 1 ? `Added ${inQuotes(fresh[0]!.title)} from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
         }
         for (const a of r.added.filter((a) => a.kept || waiting.has(a.inbox))) {
           const { undo, redo } = importHistory([a], ore, reload);
@@ -416,7 +427,7 @@ export function App() {
             continue;
           }
           const restored = "lessons" in a ? a.restored.length > 0 : !!a.restored;
-          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current, [], false, "lessons" in a ? a.filings : undefined) : `Already here: “${a.title}”`;
+          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current, [], false, "lessons" in a ? a.filings : undefined) : `Already here: ${inQuotes(a.title)}`;
           notify(`${message} (from your iPhone)`, "info", undo, redo);
         }
         for (const f of r.failed) if (!r.added.some((a) => a.inbox === f.id)) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
@@ -450,6 +461,7 @@ export function App() {
   useEffect(() => keepInSync(() => (reload(), wakeScreens()), (text, kind) => notify(text, kind)), [notify, reload]);
 
   const openSource = useCallback((id: string, at?: string) => {
+    lift(id);
     // The same place asked for again (a citation or search match clicked twice) is a new jump: the Reader lands on a change.
     setJumpTo((was) => (at && was === at ? (requestAnimationFrame(() => setJumpTo(at)), undefined) : at));
     setCursor(id);
@@ -519,21 +531,15 @@ export function App() {
         ).catch(() => () => {});
         try {
           const r = await oreJob<AddedSource | AddedCourse>(job, stdin, ...args, ...to.map((k) => opt("skill", k)), ...(forQuestion ? [opt("for", forQuestion)] : [])).finally(stop);
-          results.push(r);
+          if (!("lessons" in r) || r.first) results.push(r); // not a course whose every lesson failed
           if ("lessons" in r) {
-            // A course (D79): every lesson it could add, in order; a lesson that failed says why, and adding
-            // the link again adds only the lessons still missing.
+            // A course (D79): every lesson it could add, in order; adding the link again adds only the lessons still missing.
             last = r.lessons[0] ?? r.first ?? last;
-            // Lessons added before D92 as bare videos get their page's text when the link is added again.
-            const filled = r.filled?.length ? `added the page text to ${r.filled.length} lesson${r.filled.length > 1 ? "s" : ""}` : "";
-            added = r.lessons.length
-              ? `Added ${count(r.lessons.length, "lesson")} of “${r.course.title}”${filled ? `; ${filled}` : ""}`
-              : filled
-                ? `“${r.course.title}”: ${filled}`
-                : addedAgain(r.course.title, r.filed, r.restored.length > 0, skills, to, r.first?.status === "done", r.filings);
-            if (!r.lessons.length && !filled) here++;
-            if (r.failed.length) {
-              failure ??= `${added}. Lesson ${r.failed[0]!.part}${r.failed.length > 1 ? ` and ${r.failed.length - 1} more` : ""} failed: ${r.failed[0]!.error} Add the link again to retry just those.`;
+            const c = courseAdded(r, skills, to);
+            added = c.added;
+            if (c.here) here++;
+            if (c.failure) {
+              failure ??= c.failure;
               failed.push(e);
             }
           } else {
@@ -586,8 +592,12 @@ export function App() {
     [notify, progress, refresh, skills, openSource, reloadSkills, reload],
   );
 
-  /** New sources go to the skill whose page is open, else no skill. */
-  const addTo = !openId && skill && skills.some((s) => s.id === skill) ? skill : null;
+  /** New sources go where he works: the skill whose page is open, or inside a source the skill it sits under in
+   *  the sidebar (`sideSkill` below; F2314), else no skill. Never an archived one he isn't on the page of: a source
+   *  filed there brings the skill back (D173). */
+  const filed = openId ? [...(items ?? []), ...archived].find((i) => i.id === openId)?.skills.filter((k) => skills.some((s) => s.id === k && !s.archived)) : undefined;
+  const here = !openId ? skill : skill && filed?.includes(skill) ? skill : filed?.[0];
+  const addTo = here && skills.some((s) => s.id === here) ? here : null;
 
   const files = (paths: string[]): Entry[] => paths.map((path) => ({ kind: "file", path }));
   /** The files he picks in the system's Open panel; none when he cancels. */
@@ -692,10 +702,21 @@ export function App() {
   }, [notify]);
 
   /** The list takes the keys on the next frame, once it is on screen; never from a sheet opened in that
-   *  frame (⌘R right after All sources: What to review was left without the keys, F64). */
-  const listTakesKeys = () => requestAnimationFrame(() => document.querySelector('[aria-modal="true"]') || listRef.current?.focus({ preventScroll: true }));
+   *  frame (⌘R right after All sources: What to review was left without the keys, F64), nor from a field he
+   *  went to meanwhile: on a slow frame the search he clicked into lost the words he typed (F2226). */
+  const listTakesKeys = () => {
+    const from = document.activeElement;
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (now && now !== from && now !== document.body) return;
+      if (!document.querySelector('[aria-modal="true"]')) listRef.current?.focus({ preventScroll: true });
+    });
+  };
+  /** The tab No skill picked as Ore opened, until the sources are read (`openNoSkill`). */
+  const pickedTab = useRef<{ tab: Tab; fromSaved: boolean } | null>(null);
   /** `focusList`: off for a folder tab chosen by click or arrow, which keeps focus so the next arrow moves on (F44). */
   const go = useCallback((s: Tab, focusList = true) => {
+    pickedTab.current = null;
     setStatus(s);
     setPlace("sources");
     setOpenId(null);
@@ -817,12 +838,12 @@ export function App() {
     if (opening.current?.url === post.url && opening.current.from === from) return;
     const ask = (opening.current = { url: post.url, from });
     try {
-      const r = await ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url);
+      const r = await openFeedPost(() => ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url));
       // He went elsewhere, or opened another post, while it loaded: it never opens over that, and its preview goes.
       const mine = opening.current === ask;
       if (mine) opening.current = null;
       // (Unless he has asked for this same post again: that ask opens this preview.)
-      if (viewRef.current !== from || !mine) return void (r.preview && opening.current?.url !== post.url && ore("feed", "close", r.id).catch(() => {}));
+      if (viewRef.current !== from || !mine) return void (r.preview && opening.current?.url !== post.url && dropFeedPost(previews.current, r.id, ore));
       if (r.preview) previews.current.set(r.id, r.title);
       // The post beside the list gives way to this one: if it holds the keys, the list takes them until this one
       // shows, as when J is pressed in the post itself (`onStep`). A post that showed after J was pressed in the
@@ -883,13 +904,13 @@ export function App() {
   /** ⌘R: ask what to review when more than one skill has cards due, else start. Home's last numbers
    *  open the picker at once; fresh ones replace them when they land. */
   const askReview = useCallback(() => {
-    const show = (t: Today) => (dueSkills(t, pickerSkills(t, skills, skillsLoading)).length > 1 ? setAsking(t) : startReview(null));
+    const show = (t: Today) => (asksWhat(t, pickerSkills(t, skills, skillsLoading)) ? setAsking(t) : startReview(null));
     const seen = lastToday();
     if (seen) show(seen);
     ore<Today>("today").then(
       (t) => {
         rememberToday(t);
-        if (seen) setAsking((cur) => (cur ? t : cur));
+        if (seen) setAsking((cur) => (cur && t.due ? t : null)); // nothing due after all: Home says so
         else show(t);
       },
       () => !seen && startReview(null),
@@ -897,9 +918,8 @@ export function App() {
   }, [skills, skillsLoading, startReview]);
 
   const endReview = useCallback(
-    (again?: boolean) => {
-      // Keep going after Review this source stays on that source.
-      setReviewing((r) => (again ? { pick: null, source: r?.source, run: (r?.run ?? 0) + 1 } : null));
+    (again?: KeepGoing) => {
+      setReviewing((r) => (again ? { ...again, run: (r?.run ?? 0) + 1 } : null));
       if (!again && beforeReview.current) setOpenId(beforeReview.current);
       // Given back: a Feed post it held aside closes as usual from here on.
       if (!again) beforeReview.current = null;
@@ -955,7 +975,7 @@ export function App() {
   const peekTimer = useRef(0);
   const peekIn = useCallback(() => {
     clearTimeout(peekTimer.current);
-    peekTimer.current = window.setTimeout(() => setPeek(true), 200);
+    peekTimer.current = window.setTimeout(() => (settleMorph(), setPeek(true)), 200);
   }, []);
   const peekOut = useCallback(() => clearTimeout(peekTimer.current), []);
   /** The sidebar is going away with focus in it: focus goes to the view's list where it has one (Tyler,
@@ -975,10 +995,14 @@ export function App() {
       !!(document.querySelector(".sidebar:hover, .side-edge:hover, .side-toggle:hover, .sidebar[data-state=open], .sidebar [data-state=open]") || document.activeElement?.closest(".sidebar input"));
     const look = () => {
       clearTimeout(t);
-      t = window.setTimeout(() => !held() && (leaveSidebar(), setPeek(false)), 300);
+      t = window.setTimeout(() => {
+        const go = () => (leaveSidebar(), setPeek(false));
+        if (!held()) morphing() ? go() : morph(go); // never cutting short what his click just opened
+      }, 300);
     };
     const events = ["pointerout", "pointerup", "keyup", "focusout"] as const;
     for (const e of events) document.addEventListener(e, look);
+    look(); // the pointer can have left as it came out, before this listened: it stayed out
     return () => {
       clearTimeout(t);
       for (const e of events) document.removeEventListener(e, look);
@@ -992,6 +1016,8 @@ export function App() {
   const sideShown = notesOpen && !tutorDocked;
   // A post read beside the Feed folds the sidebar away, so the list and the post share the window (D289).
   const feedSplit = !PHONE && !!openId && place === "feed" && feedPost?.id === openId;
+  // With the note open too, in a narrow window the list gives way as the sidebar does: the post had no width left.
+  const feedAway = narrow && (sideShown || tutorDocked);
   const autoHide = feedSplit || (!!openId && (sideShown || tutorDocked) && narrow);
   const [showAnyway, setShowAnyway] = useState(false);
   const [newSkill, setNewSkill] = useState(0);
@@ -1019,6 +1045,11 @@ export function App() {
     setSettings(false);
     setHomeTick((n) => n + 1);
   }, []);
+
+  // Finish asks closed-book, in the corner the tutor floats over: the tutor closes, its chat kept.
+  useEffect(() => {
+    if (finishing) setTutorOpen(false);
+  }, [finishing]);
 
   const setSideOpen = useCallback((open: boolean) => {
     save("ore.mynotes", open ? "open" : "closed");
@@ -1077,6 +1108,8 @@ export function App() {
     if (v.openId && !(items ?? []).some((i) => i.id === v.openId)) return false;
     if (v.skill && !skills.some((s) => s.id === v.skill)) return false;
     if (by < 0 && v.place === "home" && !v.openId && !v.skill) comingBackHome();
+    if (openId && !v.openId) lift(openId, true);
+    else if (v.openId && v.openId !== openId) lift(v.openId);
     setJumpTo(undefined);
     setFinishing(false);
     setStatus(v.status);
@@ -1093,7 +1126,12 @@ export function App() {
 
   /** Live sources filed under no skill, as the list's No skill filter counts them (`filters.ts`). */
   const looseOnes = useMemo(() => (items ?? []).filter((i) => !i.archived_at && !i.preview && !i.skills.length), [items]);
-  const loose = looseOnes.length > 0;
+  // At launch the skills show at once, from last time: a No skill row that came in later pushed them down a row
+  // under a click (F2325).
+  const loose = looseOnes.length > 0 || (!sourcesReady && load(LAST_LOOSE) === "1");
+  useEffect(() => {
+    if (sourcesReady) save(LAST_LOOSE, loose ? "1" : "");
+  }, [sourcesReady, loose]);
   /** The sidebar's No skill row: All sources, narrowed to the sources with no skill by the same tag the
    *  Filter button would put in the search, so what hides the rest is in sight and × lets it go. On a tab
    *  that holds none of them (they are all read, or the list is on Archived) it opens the tab that does. */
@@ -1102,9 +1140,29 @@ export function App() {
     listSkill.current = null;
     setQuery("");
     setFilters([{ field: "skill", values: [NO_SKILL] }]);
-    const has = (t: Tab) => looseOnes.some((i) => inTab(i.status, t));
-    if (!has(status)) setStatus(has("toread") ? "toread" : "done");
+    const tab = looseTab();
+    setStatus(tab);
+    pickedTab.current = sourcesReady ? null : { tab, fromSaved: !!items };
   };
+  const looseTab = (): Tab => {
+    const has = (t: Tab) => looseOnes.some((i) => inTab(i.status, t));
+    return !looseOnes.length || has(status) ? status : has("toread") ? "toread" : "done";
+  };
+  /** Pressed as Ore opens, before the sources are read, the tab is picked again when they are: from the last list saved,
+   *  then once more from the sources as they are now (one finished on the iPhone since is in Done). Anything he does
+   *  in between (another tab, a source opened, a row finished) ends it: the tab on screen is then his. */
+  useEffect(() => {
+    const was = pickedTab.current;
+    if (!items || !was) return;
+    pickedTab.current = null;
+    const still = place === "sources" && !openId && !skill && !query && onlyNoSkill(filters) && status === was.tab;
+    if (!still || (was.fromSaved && !sourcesReady)) return;
+    const tab = looseTab();
+    history.settle(tab);
+    setStatus(tab);
+    if (!sourcesReady) pickedTab.current = { tab, fromSaved: true };
+  }, [items, sourcesReady]);
+  useEffect(() => void (sourcesReady && !PHONE && tellUndrafted(items ?? [], ore, notify)), [sourcesReady]); // eslint-disable-line react-hooks/exhaustive-deps
   /** All sources, whole: from the No skill list its tag goes too, or the click would change nothing. */
   const openAll = () => {
     if (onlyNoSkill(filters)) {
@@ -1115,6 +1173,14 @@ export function App() {
   };
 
   const onSkillPage = !openId && !!skill && skills.some((s) => s.id === skill);
+  // A skill opens on its note (D440); Back from a source opened there, on the tab he left. So the tab is let go of
+  // once he is on another skill or list.
+  const lastSkill = useRef(skill);
+  useEffect(() => {
+    if (openId || lastSkill.current === skill) return;
+    forgetView(lastSkill.current);
+    lastSkill.current = skill;
+  }, [openId, skill]);
   /** The sidebar row a source sits under (Finder, Linear): the skill he came from when it holds the
    *  source, else the source's first skill, else All sources. */
   const openItem = openId ? (items ?? []).find((i) => i.id === openId) : undefined;
@@ -1129,9 +1195,22 @@ export function App() {
     panel: !!openId && sideShown, note: !!openId && sideShown && sideTab === "note",
     pinned: !!openItem?.pinned_at, listening: !!openId && listening });
   /** The skill whose page is the tutor's context (D191): none when it has no sources, which would leave it nothing to search. */
-  const pageSkill = onSkillPage && (items ?? []).some((i) => i.skills.includes(skill!)) ? skill : null;
+  const pageSkill = onSkillPage && (items ?? []).some((i) => i.skills.includes(skill)) ? skill : null;
   pageSkillRef.current = pageSkill ? skills.find((s) => s.id === pageSkill) : undefined;
   const sideSkill = !openItem ? skill : skill && openItem.skills.includes(skill) ? skill : (openItem.skills.find((k) => skills.some((s) => s.id === k)) ?? null);
+  // The window round the page takes the open skill's colour (D460), so he sees which skill he is in
+  // from the edge of his eye. Before paint: the page and its frame change as one.
+  const frame = skills.find((s) => s.id === sideSkill)?.color;
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (!frame) return;
+    root.dataset.frame = frame;
+    root.style.setProperty("--frame", `var(--c-${frame})`);
+    return () => {
+      delete root.dataset.frame;
+      root.style.removeProperty("--frame");
+    };
+  }, [frame]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Review and its picker handle their own keys; ⌘K and ⌘/ still open over Review (controls-08).
@@ -1228,12 +1307,14 @@ export function App() {
     () =>
       status === "archived"
         ? [...archivedInSkill].sort((a, b) => (b.archived_at ?? "").localeCompare(a.archived_at ?? ""))
-        : inSkill
-            .filter((i) => inTab(i.status, status))
-            // Pinned first, in the order he pinned them (Raycast).
-            .sort((a, b) => Number(!a.pinned_at) - Number(!b.pinned_at) || (a.pinned_at ?? "").localeCompare(b.pinned_at ?? "") || touched(b).localeCompare(touched(a))),
+        : inListOrder(inSkill.filter((i) => inTab(i.status, status))),
     [inSkill, archivedInSkill, status],
   );
+  /** A skill page's side column (D440): its sources to read, in the To read list's order, and how many are finished and archived. */
+  const shelf = useMemo(() => {
+    const toread = inListOrder(inSkill.filter((i) => inTab(i.status, "toread")));
+    return { toread, finished: inSkill.filter((i) => i.status === "done").length, archived: archivedInSkill.length };
+  }, [inSkill, archivedInSkill]);
   const tabRows = useMemo(() => (filters.length ? tabAll.filter((i) => passes(i, filters)) : tabAll), [tabAll, filters]);
   /** A list's search (⌘F on All sources, the magnifying glass on a skill page, D203): sources known by
    *  the words first, best match first (title, then course, author, site, skill, type; a typo still
@@ -1351,7 +1432,7 @@ export function App() {
     if (neighbour) setCursor(lineKey(neighbour));
   }, [listView, lines, neighbour]);
   // Text matches arrive after the title matches: a new view, so they appear without rising as an Undo would.
-  useGlide(listRef, lines, `${listView}|${openId}|${q ? byText.length : ""}`);
+  const rowsDrawn = useGlide(listRef, lines, `${listView}|${openId}|${q ? byText.length : ""}`);
   const itemIds = useMemo(() => lines.flatMap((l) => (l.kind === "item" ? [l.item.id] : [])), [lines]);
   /** The picked sources still in view, in list order. */
   const many = useMemo(() => {
@@ -1455,9 +1536,10 @@ export function App() {
 
   // Keep keyboard focus on the list whenever it is the whole view (a skill page also has its note),
   // but not out of an open popover (a row's skill picker refiles it and stays open) or a row's rename
-  // field (Rename from ⌘K opens it as the palette closes), or Search when Esc hands the keys back.
+  // field (Rename from ⌘K opens it as the palette closes), or Search when Esc hands the keys back,
+  // or any field he is typing in: the list's own search lost its words when the list re-read (F2226).
   useEffect(() => {
-    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, .side-search")) listRef.current?.focus({ preventScroll: true });
+    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, .side-search, input, textarea, [contenteditable='true']")) listRef.current?.focus({ preventScroll: true });
   }, [openId, overlay, onSkillPage, items]);
   const skillPageShown = useRef<string | null>(null);
   useEffect(() => {
@@ -1466,52 +1548,23 @@ export function App() {
     skillPageShown.current = onSkillPage ? skill : null;
   }, [onSkillPage, skill, overlay]);
 
+  // The row he moved to stays in view, and a new search or filter starts at its first row. Never just because the library
+  // was read again: each read makes its rows anew, and one that came while he scrolled took him back up (F2402).
+  // Pinned, unpinned or moved among the pins, his row goes elsewhere in the list: it stays in view there too.
+  const movedTo = cursor && currentLine && `${lineKey(currentLine)} ${current?.pinned_at}`;
   useEffect(() => {
     if (currentLine) document.getElementById(`row-${lineKey(currentLine)}`)?.scrollIntoView({ block: "nearest" });
-  }, [currentLine]);
+  }, [movedTo, q, filters]);
 
   // Each list keeps where it was scrolled (Finder, Linear): back from a source, by Esc or ⌘[, or after
-  // a relaunch, he is where he left it. On a skill page the sources column scrolls, not the list.
-  const scrollAt = `${onSkillPage ? `skill:${skill}` : onHome ? "" : status}`;
+  // a relaunch, he is where he left it. A skill's page keeps its own (skill/SkillDesk.tsx).
+  const scrollAt = onSkillPage || onHome ? "" : status;
   const listShown = !openId && !onHome && items !== null;
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!listShown || !scrollAt || !list) return;
-    const el = list.closest<HTMLElement>(".skill-col") ?? list;
-    // The same element serves every tab: a list never scrolled (or left at the top) starts at the top.
-    const want = keptScrolls()[scrollAt] ?? 0;
-    el.scrollTop = want;
     // The row he has selected stays in view (Finder, Raindrop), though opening it moved it up (D110).
-    const sel = keyed && found ? document.getElementById(`row-${lineKey(found)}`) : null;
-    sel?.scrollIntoView({ block: "nearest" });
-    // What sits below the list (a skill page's questions) loads after it, so the place may not exist
-    // yet: keep putting it back as the content grows, until it fits or he scrolls himself. Until then
-    // a scroll is ours, clamped short, and saving it would lose his place.
-    let pending = !sel && el.scrollTop < want - 1;
-    const settle = () => {
-      if (!pending) return;
-      el.scrollTop = want;
-      if (el.scrollTop >= want - 1) stop();
-    };
-    const grows = new MutationObserver(settle);
-    const stop = () => {
-      pending = false;
-      grows.disconnect();
-    };
-    if (pending) grows.observe(el, { childList: true, subtree: true });
-    const giveUp = window.setTimeout(stop, 3000);
-    const on = () => {
-      if (!pending) keepScroll(scrollAt, el.scrollTop);
-    };
-    const mine = { passive: true } as const;
-    el.addEventListener("scroll", on, mine);
-    for (const t of ["wheel", "pointerdown", "keydown", "touchstart"]) el.addEventListener(t, stop, mine);
-    return () => {
-      stop();
-      clearTimeout(giveUp);
-      el.removeEventListener("scroll", on);
-      for (const t of ["wheel", "pointerdown", "keydown", "touchstart"]) el.removeEventListener(t, stop);
-    };
+    return keepListScroll(list, scrollAt, keyed && found ? document.getElementById(`row-${lineKey(found)}`) : null);
   }, [listShown, scrollAt]);
 
   const onListKey = (e: ReactKeyboardEvent) => {
@@ -1608,7 +1661,8 @@ export function App() {
     archived: setArchived,
     setSkills,
     change: listChange,
-    skillChange: (c) => change(notify, { out: skillReads.writing, settled: reloadSkills, ...c }),
+    // A failed write reads again too (`() => true`), as `settled` did: what the sidebar put back is checked. One read, by the store.
+    skillChange: (c) => change(notify, { out: (w) => store.writing(["skills"], w, () => true), ...c }),
     reloadSkills,
     cursor: { now: cursor, set: setCursor },
   };
@@ -1659,7 +1713,7 @@ export function App() {
   const courseSkills = (c: CourseLine) => [...new Set(c.lessons.flatMap((l) => l.skills))];
   /** Files every lesson of a course under a skill, or takes them all off it. Lesson by lesson, as for a
    *  selection: each keeps its other skills, and Undo gives each back exactly what it had. */
-  const fileCourse = (c: CourseLine, k: Skill, on = !c.lessons.every((l) => l.skills.includes(k.id))) => void sourceList.fileItems(wholeCourse(c), `“${c.title}”`, k, on);
+  const fileCourse = (c: CourseLine, k: Skill, on = !c.lessons.every((l) => l.skills.includes(k.id))) => void sourceList.fileItems(wholeCourse(c), inQuotes(c.title), k, on);
   /** Every listed lesson of the course, whatever the page shows: a skill's page rows hold only that skill's. */
   const wholeCourse = (c: CourseLine) => (items ?? []).filter((i) => i.course?.id === c.id);
   const renameCourse = (c: CourseLine, title: string) => sourceList.renameCourse(c, [...wholeCourse(c), ...archived.filter((i) => i.course?.id === c.id)], title);
@@ -1875,6 +1929,7 @@ export function App() {
         ]
       : []),
     // Display settings last: ⌘K ↵ on an empty query does the likely thing, never flips a setting (2026-11-08).
+    ...THEMES.filter((t) => t.id !== theme).map((t) => ({ id: `theme:${t.id}`, label: `Appearance: ${t.label}`, keywords: ["theme", "light", "dark", "mode"], run: () => setTheme(t.id) })),
     ...CHIP_LOOKS.filter((l) => l.id !== chipLook()).map((l) => ({ id: `chips:${l.id}`, label: `Skill tags: ${l.label}`, keywords: ["chips", "pills", "compact"], run: () => setChipLook(l.id) })),
     ...(openId && !finishing ? WIDTHS.filter((w) => w.id !== width).map((w) => ({ id: `width:${w.id}`, label: `Reading width: ${w.label}`, keywords: ["column", "measure"], run: () => setWidth(w.id) })) : []),
     ...(openId && !finishing
@@ -1899,7 +1954,6 @@ export function App() {
   /** The other skills a row is under, under its title (D114): its skill pills, as everywhere else. */
   const skillsOf = (ids: string[]) => <SkillChips ids={ids} skills={skills} />;
   const rowDetails = <RowDetails details={details} toggle={toggleDetail} compact={onSkillPage} />;
-  const view = <ViewMenu status={status} archived={archivedInSkill.length > 0} go={go} after={onSkillPage ? rowDetails : undefined} />;
   // What a row's handlers and menus call, read when they run: a row re-renders only when what it
   // shows changes (below), so ↑↓ through a long list repaints two rows, not all of them.
   const live = useRef({ openSource, openRow, pickRange, pickToggle, retitle, doneRenaming, refile, createSkill, manyActions, rowActions, many, picked, boxPick });
@@ -1917,7 +1971,7 @@ export function App() {
     };
   }, [listShown]);
   /** A row's optional details last, at fixed widths, so they line up down the list whatever the chips.
-   *  A course takes its lessons' author and its first added date. */
+   *  A course takes its first added date. */
   const detailCols = (r: { url?: string }, captured: string[]) => {
     const site = details.includes("site") ? siteOf(r.url) : undefined;
     const first = captured.reduce((a, b) => (b < a ? b : a), captured[0] ?? "");
@@ -1990,44 +2044,50 @@ export function App() {
             </span>
           );
         })()}
-        {renamingRow === r.id ? (
-          <TitleField value={r.title} onSave={(t) => live.current.retitle(r.id, r.title, t.trim())} onClose={(byKey) => live.current.doneRenaming(byKey)} />
-        ) : (
-          // Two lines (D114): the title at full width, then the other skills it is under as icons (the
-          // page's own is left out), or, matched in its text, highlights or note, the line that says why.
-          // A lesson's skills are its course's, so it shows none.
-          <span className="row-main">
-            <span className="row-line">
-              <span className="title">{r.title}</span>
-            </span>
-            {r.unavailable ? (
-              <span className="snip">Unavailable</span>
-            ) : snip ? (
-              <span className="snip">{snippet(snip, q)}</span>
-            ) : !lesson && (() => {
-              const by = authorOf(r);
-              const picker = (
-                <SkillPicker inRow skills={skills} value={r.skills} title={r.title} onChange={(next, before, k) => void live.current.refile(r, next, before, k)} onCreate={(name) => live.current.createSkill(name)}>
-                  {others.length > 0 && skillsOf(others)}
-                </SkillPicker>
-              );
-              // No author and no skill to show: the hover + joins the kind line, so no empty line sits
-              // between the title and it (F384).
-              const bare = !by && !others.length;
-              return (
-                <>
-                  {!bare && <span className="row-line">{by}{picker}</span>}
-                  {/* A skill page's rows are Reader's (D130): a third line says what kind it is (its length joins once import records one). */}
-                  <span className={`kind-line${bare ? " row-line" : ""}`}>{kindLabel(kindOf(r))}{bare && picker}</span>
-                </>
-              );
-            })()}
+        {/* Two lines (D114): the title at full width, then the other skills it is under as icons (the
+            page's own is left out), or, matched in its text, highlights or note, the line that says why.
+            A lesson's skills are its course's, so it shows none. Renaming swaps the title alone, so the row keeps
+            its height and the list stays still. */}
+        <span className="row-main">
+          <span className="row-line">
+            {renamingRow === r.id
+              ? <TitleField value={r.title} onSave={(t) => live.current.retitle(r.id, r.title, t.trim())} onClose={(byKey) => live.current.doneRenaming(byKey)} />
+              : <span className="title">{r.title}</span>}
+            {/* Why this row is above newer ones: he pinned it (a mark, not a tint, which read as a stale selection). */}
+            {r.pinned_at && <Pin className="pin-mark" size={12} aria-label="Pinned" />}
+          </span>
+          {r.unavailable ? (
+            <span className="snip">Unavailable</span>
+          ) : snip ? (
+            <span className="snip">{snippet(snip, q)}</span>
+          ) : !lesson && (() => {
+            const by = authorOf(r);
+            const picker = (
+              <SkillPicker inRow skills={skills} value={r.skills} title={r.title} onChange={(next, before, k) => void live.current.refile(r, next, before, k)} onCreate={(name) => live.current.createSkill(name)}>
+                {others.length > 0 && skillsOf(others)}
+              </SkillPicker>
+            );
+            // No author and no skill to show: the hover + joins the kind line, so no empty line sits
+            // between the title and it (F384).
+            const bare = !by && !others.length;
+            return (
+              <>
+                {!bare && <span className="row-line">{by}{picker}</span>}
+                {/* A skill page's rows are Reader's (D130): a third line says what kind it is (its length joins once import records one). */}
+                <span className={`kind-line${bare ? " row-line" : ""}`}>{kindLabel(kindOf(r))}{bare && picker}</span>
+              </>
+            );
+          })()}
+        </span>
+        {!PHONE && onSkillPage && mayAnswer.has(r.id) && (
+          <span className="row-q said" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
+            <AskIcon size={16} aria-hidden="true" /><span aria-hidden="true">{mayAnswer.get(r.id)![0]}</span>
           </span>
         )}
-        {onSkillPage && mayAnswer.has(r.id) && (
+        {PHONE && onSkillPage && mayAnswer.has(r.id) && (
           <Hint text={<span className="hint-q">{mayAnswer.get(r.id)!.map((t, i) => <span key={i}>{t}</span>)}</span>} side="top">
             <span className="row-q" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
-              <QuestionMark size={16} aria-hidden="true" />
+              <AskIcon size={16} aria-hidden="true" />
             </span>
           </Hint>
         )}
@@ -2042,7 +2102,7 @@ export function App() {
   const courseRow = (c: CourseLine) => {
     const key = `course:${c.id}`;
     const on = keyed && currentLine === c;
-    const others = [...new Set(c.lessons.flatMap((l) => l.skills))].filter((s) => !onSkillPage || s !== skill);
+    const others = courseSkills(c).filter((s) => !onSkillPage || s !== skill);
     const started = c.lessons.some((l) => l.status !== "inbox");
     const cover = courseThumb(c.lessons);
     return (
@@ -2077,23 +2137,21 @@ export function App() {
             <GraduationCap size={16} />
           </span>
         )}
-        {renamingRow === key ? (
-          <TitleField value={c.title} label="Course title" onSave={(t) => renameCourse(c, t)} onClose={doneRenaming} />
-        ) : (
-          <span className="row-main">
-            <span className="row-line">
-              <span className="title">{c.title}</span>
-            </span>
-            <span className="row-line">
-              {authorOf({ author: c.lessons.find((l) => l.author)?.author, url: c.url ?? c.lessons[0]?.url })}
-              <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
-                {others.length > 0 && skillsOf(others)}
-              </SkillPicker>
-              {/* Closed, it says which lesson a click opens; open, the lessons below say it. */}
-              {!c.open && c.next && started && <span className="course-next">{c.next.course!.part} · {c.next.title}</span>}
-            </span>
+        <span className="row-main">
+          <span className="row-line">
+            {renamingRow === key
+              ? <TitleField value={c.title} label="Course title" onSave={(t) => renameCourse(c, t)} onClose={doneRenaming} />
+              : <span className="title">{c.title}</span>}
           </span>
-        )}
+          <span className="row-line">
+            {authorOf({ author: courseAuthor(c.lessons), url: c.url ?? c.lessons[0]?.url })}
+            <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
+              {others.length > 0 && skillsOf(others)}
+            </SkillPicker>
+            {/* Closed, it says which lesson a click opens; open, the lessons below say it. */}
+            {!c.open && c.next && started && <span className="course-next">{c.next.course!.part} · {c.next.title}</span>}
+          </span>
+        </span>
         {details.includes("type") && <span className="col kind">course</span>}
         {detailCols({ url: c.url ?? c.lessons[0]?.url }, c.lessons.map((l) => l.captured_at))}
         <MoreButton label={`Actions for ${c.title}`} actions={courseActions(c)} hoverOnly inRow />
@@ -2127,7 +2185,7 @@ export function App() {
       onKeyDown={onListKey}
       onPointerMove={() => keyed && setKeyed(false)}
     >
-      {waitingForList && listLate && <div className="empty-state"><Working stage={sourcesReady ? "search" : "read"} label={sourcesReady ? "Searching sources…" : "Loading sources…"} /></div>}
+      {waitingForList && listLate && <div className="empty-state"><Working label={sourcesReady ? "Searching sources…" : "Loading sources…"} /></div>}
       {listError && (
         <div className="empty-state err" role="alert">
           <p>{listError}</p>
@@ -2141,7 +2199,7 @@ export function App() {
         <div className="empty-state">
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches these filters. <button className="link" onClick={() => setFilters([])}>Clear them</button>
         </div>
-      ) : <div className="empty-state">{empty(status, keys)}</div>)}
+      ) : status === "toread" && items?.length === 0 ? <EmptyStart onAdd={() => setAdding(true)}>{empty(status, keys)}</EmptyStart> : <div className="empty-state">{empty(status, keys)}</div>)}
       {q && hits.q === q && hits.error && <div className="empty-state err" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</div>}
       {!listError && sourcesReady && q && hits.q === q && !hits.error && rows.length === 0 && (
         <div className="empty-state">
@@ -2163,15 +2221,14 @@ export function App() {
           const carry = l?.kind === "item" && many.length > 1 && picked.includes(l.item.id) ? many : undefined;
           if (l) setRowDrag({ item: l.kind === "course" ? lessonFirst(l) : l.item, course: l.kind === "course" ? l : undefined, many: carry, skill: null, at: { x: p.clientX, y: p.clientY } });
         }}
-        onDragMove={(e) => {
-          setRowDrag((d) => d && { ...d, skill: skillUnder(e), at: pointerOf(e) });
-          setPinDrop(rowDrag && !rowDrag.many && !rowDrag.course && rowDrag.item.pinned_at && !skillUnder(e) ? pinGap(pointerOf(e), listRef.current) : null);
+        onDragMove={() => {
+          setRowDrag((d) => d && { ...d, skill: skillUnder(), gap: pinGapUnder(d), at: pointer! });
         }}
-        onDragEnd={(e) => {
-          const skill = skillUnder(e);
-          const gap = pinDrop;
-          setPinDrop(null);
-          if (gap && !skill && rowDrag && !rowDrag.many && !rowDrag.course) {
+        onDragEnd={() => {
+          const skill = skillUnder();
+          // Read where he lets go: dnd-kit tells of a move only once it is drawn, and a quick drop is before that.
+          const gap = rowDrag && pinGapUnder(rowDrag);
+          if (gap) {
             // The gap counts the pinned rows with the dragged one still in place.
             const pinned = tabRows.filter((i) => i.pinned_at);
             const from = pinned.findIndex((i) => i.id === rowDrag.item.id);
@@ -2186,13 +2243,14 @@ export function App() {
           else if (rowDrag && !rowDrag.course && k && !rowDrag.item.skills.includes(k.id)) void fileSource(rowDrag.item, k);
           setRowDrag(null);
         }}
-        onDragCancel={() => (setRowDrag(null), setPinDrop(null))}
+        onDragCancel={() => setRowDrag(null)}
       >
         {q && byTitle.length > 0 && byText.length > 0 && <div className="list-group">Title</div>}
-        {q ? byTitle.map((r) => row(r)) : lines.map(line)}
+        {/* One list, searched or not: a search keeps the rows it finds instead of drawing them again. */}
+        <LongList key={scrollAt} place={scrollAt} upTo={keyed && currentLine ? lines.indexOf(currentLine) : 0} onDrawn={rowsDrawn}>{q ? byTitle.map((r) => row(r)) : lines.map(line)}</LongList>
         {byText.length > 0 && <div className="list-group">In the text, highlights or notes</div>}
         {byText.map((r) => row(r))}
-        {pinDrop && <div className="row-drop" style={{ left: pinDrop.left, top: pinDrop.y - 1, width: pinDrop.width }} />}
+        {rowDrag?.gap && <div className="row-drop" style={{ left: rowDrag.gap.left, top: rowDrag.gap.y - 1, width: rowDrag.gap.width }} />}
         {rowDrag && (
           // Follows the pointer, beside it, so the skill under it stays visible.
           <div className="row-ghost" style={{ left: rowDrag.at.x + 14, top: rowDrag.at.y + 10 }}>
@@ -2223,7 +2281,7 @@ export function App() {
   const sources = (
     <>
       <div className="list-bar source-bar">
-        {view}
+        <ViewMenu status={status} archived={archivedInSkill.length > 0} go={go} />
         <div className={`filter${filters.length ? " filtered" : ""}`} onMouseDown={(e) => e.currentTarget.contains(e.target as Node) && !(e.target as Element).closest("button, input") && (e.preventDefault(), toSearch())}>
           <MagnifyingGlass size={13} aria-hidden="true" />
           <FilterTags items={tabAll} skills={skills} filters={filters} onChange={setFilters} back={toSearch} />
@@ -2259,7 +2317,7 @@ export function App() {
     </>
   );
 
-  const tutorButton = !tutorOpen && !overlay && <TutorBubble onOpen={() => openTutor()} said={unheard.said} failed={unheard.failed} thinking={unheard.thinking} onHush={unheard.hush} />;
+  const tutorButton = !tutorOpen && !overlay && <TutorBubble onOpen={() => morph(openTutor)} said={unheard.said} failed={unheard.failed} thinking={unheard.thinking} onHush={unheard.hush} />;
   return (
     <div className={`app${collapsed ? " collapsed" : ""}${tutorDocked ? " tutoring" : ""}${sideWidth.dragging ? " sizing" : ""}${sideWidth.folding ? " folding" : ""}`}>
       <div className="titlebar" data-tauri-drag-region />
@@ -2268,7 +2326,7 @@ export function App() {
         className="side-toggle"
         aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
         aria-expanded={!collapsed}
-        onClick={toggleSidebar}
+        onClick={() => morph(toggleSidebar)}
         onMouseEnter={collapsed ? peekIn : undefined}
         onMouseLeave={collapsed ? peekOut : undefined}
       >
@@ -2349,9 +2407,9 @@ export function App() {
             the posts read meanwhile stay (D289). */}
         <Box on={onFeed || feedSplit} className={feedSplit ? "feed-split" : "contents"}>
         {(onFeed || feedSplit) && (
-          <div className={feedSplit ? "feed-col" : "contents"}>
+          <div className={feedSplit ? `feed-col${feedAway ? " away" : ""}` : "contents"}>
             <Boundary onBack={goHome}>
-              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost!.url : null} stepOut={feedStep} checkOut={feedCheck} />
+              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost.url : null} stepOut={feedStep} checkOut={feedCheck} />
             </Boundary>
           </div>
         )}
@@ -2390,8 +2448,8 @@ export function App() {
             onShowSide={showSide}
             onPicked={choose}
             floatingTutor={tutorOpen && !tutorDocked}
-            onCloseSide={() => setSideOpen(false)}
-            onToggleSide={toggleSide}
+            onCloseSide={() => morph(() => setSideOpen(false))}
+            onToggleSide={() => morph(toggleSide)}
             jumpTo={jumpTo}
             onLearnAdd={(urls, to, question, now, from) => void learnAdd(urls, to, question, now, from)}
             back={
@@ -2412,6 +2470,7 @@ export function App() {
             onOpenLink={openLink}
             onBack={() => {
               if (place === "home" && !skill) comingBackHome();
+              if (openId) lift(openId, true);
               setOpenId(null);
             }}
             // The Reader's changes are to the source it shows: its row alone is read again. Both whole lists, read
@@ -2428,7 +2487,7 @@ export function App() {
                 setFinishing(false);
               }
               void refresh();
-              if (item) notify(`Finished “${item.title}”${isDrafting(item.id) ? " · drafting its exercises" : ""}`, "info", () => writeStatus(item, "reading").finally(() => void refresh()), () => writeStatus(item, "done").finally(() => void refresh()));
+              if (item) notify(`Finished ${inQuotes(item.title)}${isDrafting(item.id) ? " · drafting its exercises" : ""}`, "info", () => writeStatus(item, "reading").finally(() => void refresh()), () => writeStatus(item, "done").finally(() => void refresh()));
             }}
             notify={notify}
             progress={progress}
@@ -2438,8 +2497,10 @@ export function App() {
             key={skill}
             skill={skillOf(skill)}
             onReview={(item) => startReview(null, item)}
-            view={view}
             sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
+            shelf={items ? shelf : undefined}
+            unread={!!listError}
+            onReviewSkill={() => startReview([skill])}
             search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
             targets={targets}
             blocked={overlay}
@@ -2447,6 +2508,7 @@ export function App() {
             onQuestion={(q) => openSource(q.item, q.id)}
             onMatches={setMayAnswer}
             onOpenSource={(id) => openSource(id)}
+            onOpenAt={openSource}
             onAdded={reload}
             onAddSource={() => setAdding(true)}
             onSkillChanged={reloadSkills}
@@ -2462,11 +2524,11 @@ export function App() {
           </SkillPage>
         ) : onHome ? (
           <Home
+            onAdd={() => setAdding(true)}
             items={items ?? []}
             empty={sourcesReady && !listError && items?.length === 0}
             skills={skills}
             skillsLoading={skillsLoading}
-            recent={recent}
             reload={homeTick}
             blocked={overlay}
             onReview={(pick, short) => startReview(pick, undefined, short)}
@@ -2718,10 +2780,16 @@ function useHistory(view: View, restore: (v: View, by: -1 | 1) => boolean) {
     rerender();
   }, []);
 
+  /** The tab of the view he is on, put right without a step of its own: Back then leaves the view. */
+  const settle = useCallback((status: Tab) => {
+    const { stack, at } = h.current;
+    if (stack[at]) stack[at] = { ...stack[at], status };
+  }, []);
+
   const back = useCallback(() => step(-1), [step]);
   const forward = useCallback(() => step(1), [step]);
   const { stack, at } = h.current;
-  return useMemo(() => ({ back, forward, canBack: at > 0, canForward: at < stack.length - 1 }), [back, forward, at, stack.length]);
+  return useMemo(() => ({ back, forward, settle, canBack: at > 0, canForward: at < stack.length - 1 }), [back, forward, settle, at, stack.length]);
 }
 
 type PinGap = { index: number; y: number; left: number; width: number };
@@ -2737,22 +2805,6 @@ function pinGap(at: { x: number; y: number }, list: HTMLElement | null): PinGap 
   if (index < 0) index = rows.length;
   const y = index === 0 ? first.top : index === rows.length ? last.bottom : (rows[index - 1]!.bottom + rows[index]!.top) / 2;
   return { index, y, left: first.left, width: first.width };
-}
-
-/** Where the pointer is, kept as it moves. A drag's own count of how far it moved also takes in how far the
- *  list scrolled under it (a long list scrolls as the pointer nears its edge), so where it began plus that
- *  count is not the pointer once the list has scrolled: the drop missed the skill under it and the carried
- *  title sat above the hand (real-use round 5). */
-let pointer: { x: number; y: number } | undefined;
-if (typeof window !== "undefined") window.addEventListener("pointermove", (e) => void (pointer = { x: e.clientX, y: e.clientY }), true);
-/** The pointer while a source row is dragged; before it has moved, where the drag began plus how far it moved. */
-function pointerOf(e: DragMoveEvent): { x: number; y: number } {
-  const start = e.activatorEvent as PointerEvent;
-  return pointer ?? { x: start.clientX + e.delta.x, y: start.clientY + e.delta.y };
-}
-function skillUnder(e: DragMoveEvent): string | null {
-  const { x, y } = pointerOf(e);
-  return document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop-skill]")?.dataset.dropSkill || null;
 }
 
 /** A source row that drags onto a sidebar skill to file it there (Raindrop: drag a bookmark onto a

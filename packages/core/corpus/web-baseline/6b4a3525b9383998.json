@@ -7,7 +7,7 @@
   "title": "The Scaling Hypothesis",
   "author": "Gwern",
   "published": "2020-05-28",
-  "words": 18573,
+  "words": 18241,
   "headings": [
    "## Meta-Learning",
    "## Flexing GPT",
@@ -42,7 +42,7 @@
  "flags": [
   {
    "rule": "html-left-in",
-   "detail": "210: <sup> </sup> <sub>"
+   "detail": "44: <sup> </sup> <sup>"
   },
   {
    "rule": "entities-left-in",

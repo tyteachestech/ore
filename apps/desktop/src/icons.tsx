@@ -1,50 +1,45 @@
-import type { JSX, SVGProps } from "react";
+import type { JSX, ReactNode, SVGProps } from "react";
 
-/* UI icons (D105, amended 2026-11-07 and 2026-11-08): MingCute's filled icons (Apache-2.0, github.com/Richard9394/MingCute)
-   redrawn on a 16-pixel grid, so they keep MingCute's weight and roundness but read as 8-bit. Each was converted from the
-   fill SVG and then cleaned by hand; edit a sprite here, a row per line, `#` for a pixel. They keep the names of the
-   Phosphor icons they first replaced, so call sites keep theirs. Since 2026-11-08 (Tyler's pick E of six sets) each pixel
-   draws as a round dot, as Nothing's glyphs do, and the sprite is a quarter bigger than asked: 20px for 16 (40px at 24
-   and up), so its ink stands about one and a half times a label's capitals (D171, after 24px read too big). The dot is
-   0.38 of a cell (D170), small enough that the gaps stay even at 20px, and each drawing is centred by its ink
-   (dots.ts). There is no fill weight: a selected icon shows by its row, never a second drawing. */
+/* The app's icons, all MingCute's (Apache-2.0), drawn from line-icons.ts: line for a control, solid for what a thing is
+   (a highlight's type, a section, a radio channel; D466). Line icons keep the names of the Phosphor icons
+   they first replaced, so call sites keep theirs. A missing icon is a row in scripts/line-icons.ts. */
 type IconProps = Omit<SVGProps<SVGSVGElement>, "ref" | "children"> & { size?: number; weight?: string };
 export type Icon = (props: IconProps) => JSX.Element;
 
-import { dots } from "./dots";
-import { LINE } from "./line-icons";
-export { dots };
+import { LINE, SOLID } from "./line-icons";
 
-/** The size a sprite draws at: a quarter over what is asked, in two steps (D171). */
-export const spriteSize = (size: number) => (size >= 24 ? 40 : 20);
+/** The size an icon draws at: a quarter over what is asked, in two steps (D171). */
+export const iconSize = (size: number) => (size >= 24 ? 40 : 20);
 
-/** A line icon from MingCute (line-icons.ts) for the app's own controls (D409): crisp at any size, where a
- *  16-grid of dots blurred at 20px. It takes the sprite's box (20px for 16, 40 at 24 and up), so nothing around it
- *  moves, and its ink sits about 15px tall in a 20px box, a label's capitals and a half. */
-function line(name: string): Icon {
-  const d = LINE[name]!;
+/** One icon: its 24 grid in a 26 frame, so in a 20px box its ink stands about 15px, a label's capitals and a half. */
+function draw(ink: ReactNode): Icon {
   return ({ size = 16, weight: _weight, ...rest }) => {
-    const px = spriteSize(size);
-    return (
-      <svg width={px} height={px} viewBox="-1 -1 26 26" fill="currentColor" data-line="" aria-hidden={rest["aria-label"] ? undefined : true} {...rest}>
-        <path d={d} fillRule="evenodd" />
-      </svg>
-    );
-  };
-}
-
-function sprite(rows: readonly string[]): Icon {
-  const d = dots(rows);
-  return ({ size = 16, weight: _weight, ...rest }) => {
-    const px = spriteSize(size);
+    const px = iconSize(size);
     return (
       // A picture beside words or in a named button: hidden from VoiceOver unless it is given a name (Codex sweep 3, a11y).
-      <svg width={px} height={px} viewBox="0 0 16 16" fill="currentColor" data-sprite="" aria-hidden={rest["aria-label"] ? undefined : true} {...rest}>
-        <path d={d} />
+      <svg width={px} height={px} viewBox="-1 -1 26 26" fill="currentColor" data-icon="" aria-hidden={rest["aria-label"] ? undefined : true} {...rest}>
+        {ink}
       </svg>
     );
   };
 }
+const line = (name: string) => draw(<path d={LINE[name]} fillRule="evenodd" />);
+const solid = (name: string) => draw(<path d={SOLID[name]} fillRule="evenodd" />);
+
+// What a thing is, in its own colour: the highlight types, the sections and tabs named after them.
+export const KeepIcon = solid("Keep");
+/** Key point (D118, D229): a cut gem, the ore worth keeping, which review cuts into one of his gems. */
+export const KeyPointIcon = solid("KeyPoint");
+/** A key point not marked yet: the same gem, hollow. */
+export const KeyPointOff = line("KeyPoint");
+export const AskIcon = solid("Ask");
+/** Try it (D127): a flask, the experiment he runs on his own work. */
+export const TryIcon = solid("Try");
+export const NoteIcon = solid("Note");
+export const ReadIcon = solid("Read");
+/** Original: the source's own page. */
+export const PageIcon = solid("Page");
+export const CollectedIcon = solid("Collected");
 
 export const Archive = line("Archive");
 
@@ -91,43 +86,10 @@ export const Check = line("Check");
     about as tall as the label's capitals (Linear's and macOS's menus) instead of over them. */
 export const Tick = line("Tick");
 
-export const Circle = sprite([
-  "................",
-  "......####......",
-  "....########....",
-  "...##########...",
-  "..############..",
-  "..############..",
-  ".##############.",
-  ".##############.",
-  ".##############.",
-  ".##############.",
-  "..############..",
-  "..############..",
-  "...##########...",
-  "....########....",
-  "......####......",
-  "................",
-]);
+export const Circle = line("Circle");
 
-export const CircleHalf = sprite([
-  "................",
-  "......####......",
-  "....####..##....",
-  "...#####...##...",
-  "..######....##..",
-  "..######....##..",
-  ".#######.....##.",
-  ".#######.....##.",
-  ".#######.....##.",
-  ".#######.....##.",
-  "..######....##..",
-  "..######....##..",
-  "...#####...##...",
-  "....####..##....",
-  "......####......",
-  "................",
-]);
+/** Half done: Circle with its left half filled. */
+export const CircleHalf = draw(<><path d={LINE.Circle} fillRule="evenodd" /><path d="M12 3a9 9 0 0 0 0 18z" /></>);
 
 export const Compass = line("Compass");
 
@@ -142,24 +104,7 @@ export const CornersOut = line("CornersOut");
 
 export const CursorClick = line("CursorClick");
 
-export const Diamond = sprite([
-  "................",
-  ".......##.......",
-  "......####......",
-  ".....######.....",
-  "....########....",
-  "...##########...",
-  "..############..",
-  ".##############.",
-  ".##############.",
-  "..############..",
-  "...##########...",
-  "....########....",
-  ".....######.....",
-  "......####......",
-  ".......##.......",
-  "................",
-]);
+export const Diamond = line("Diamond");
 
 export const DotsSix = line("DotsSix");
 
@@ -195,68 +140,14 @@ export const House = line("House");
 
 export const Image = line("Image");
 
-
 export const Keyboard = line("Keyboard");
 
-/** D173: a skill's importance, Focus (P1): lit bars are its level, dotted ones the levels above it (Linear's priority bars). */
-export const ImportanceFocus = sprite([
-  "................",
-  "................",
-  "............###.",
-  "............###.",
-  "............###.",
-  "............###.",
-  ".......###..###.",
-  ".......###..###.",
-  ".......###..###.",
-  ".......###..###.",
-  "..###..###..###.",
-  "..###..###..###.",
-  "..###..###..###.",
-  "..###..###..###.",
-  "................",
-  "................",
-]);
-
-/** D173: a skill's importance, Normal (P2): lit bars are its level, dotted ones the levels above it (Linear's priority bars). */
-export const ImportanceNormal = sprite([
-  "................",
-  "................",
-  "................",
-  ".............#..",
-  "................",
-  ".............#..",
-  ".......###......",
-  ".......###...#..",
-  ".......###......",
-  ".......###...#..",
-  "..###..###......",
-  "..###..###...#..",
-  "..###..###......",
-  "..###..###...#..",
-  "................",
-  "................",
-]);
-
-/** D173: a skill's importance, Light (P3): lit bars are its level, dotted ones the levels above it (Linear's priority bars). */
-export const ImportanceLight = sprite([
-  "................",
-  "................",
-  "................",
-  ".............#..",
-  "................",
-  ".............#..",
-  "................",
-  "........#....#..",
-  "................",
-  "........#....#..",
-  "..###...........",
-  "..###...#....#..",
-  "..###...........",
-  "..###...#....#..",
-  "................",
-  "................",
-]);
+/** D173: a skill's importance as Linear's priority bars: as many lit as its level, the rest faint. */
+const bars = (lit: number) =>
+  draw([[3, 8], [10, 13], [17, 18]].map(([x, h], i) => <rect key={x} x={x} y={21 - h!} width={4.5} height={h} rx={1.5} opacity={i < lit ? undefined : 0.3} />));
+export const ImportanceFocus = bars(3);
+export const ImportanceNormal = bars(2);
+export const ImportanceLight = bars(1);
 
 export const LineSegment = line("LineSegment");
 
@@ -285,26 +176,6 @@ export const PlayCircle = line("PlayCircle");
 export const Plus = line("Plus");
 
 export const Question = line("Question");
-
-/** A bare question mark, MingCute's question glyph without its circle, for a mark on a row. */
-export const QuestionMark = sprite([
-  "................",
-  "................",
-  ".....######.....",
-  "....###..###....",
-  "....##....##....",
-  "..........##....",
-  ".........###....",
-  "........###.....",
-  ".......###......",
-  ".......##.......",
-  "................",
-  ".......##.......",
-  ".......##.......",
-  "................",
-  "................",
-  "................",
-]);
 
 export const Quotes = line("Quotes");
 
@@ -336,6 +207,7 @@ export const Target = line("Target");
 
 export const TextAlignLeft = line("TextAlignLeft");
 
+export const Palette = line("Palette");
 export const TextT = line("TextT");
 
 export const ThumbsDown = line("ThumbsDown");
@@ -361,64 +233,12 @@ export const User = line("User");
 
 export const Path = line("Path");
 
-// Turn into (the note's block types, Notion's menu), drawn on the 16 grid after MingCute's heading_1/2/3, list_check,
-// list_ordered, checkbox, code and chat boxes, 2026-11-13.
-export const Heading1 = sprite([
-  "................",
-  "................",
-  "................",
-  ".##...##....##..",
-  ".##...##...###..",
-  ".##...##..####..",
-  ".##...##....##..",
-  ".#######....##..",
-  ".#######....##..",
-  ".##...##....##..",
-  ".##...##....##..",
-  ".##...##....##..",
-  ".##...##..#####.",
-  "................",
-  "................",
-  "................",
-]);
+// Turn into (the note's block types, Notion's menu).
+export const Heading1 = line("Heading1");
 
-export const Heading2 = sprite([
-  "................",
-  "................",
-  "................",
-  ".##...##...###..",
-  ".##...##..##.##.",
-  ".##...##.....##.",
-  ".##...##.....##.",
-  ".#######....##..",
-  ".#######...##...",
-  ".##...##..##....",
-  ".##...##..##....",
-  ".##...##..#####.",
-  ".##...##..#####.",
-  "................",
-  "................",
-  "................",
-]);
+export const Heading2 = line("Heading2");
 
-export const Heading3 = sprite([
-  "................",
-  "................",
-  "................",
-  ".##...##..####..",
-  ".##...##.....##.",
-  ".##...##.....##.",
-  ".##...##.....##.",
-  ".#######...###..",
-  ".#######...###..",
-  ".##...##.....##.",
-  ".##...##.....##.",
-  ".##...##.....##.",
-  ".##...##..####..",
-  "................",
-  "................",
-  "................",
-]);
+export const Heading3 = line("Heading3");
 
 export const ListBullets = line("ListBullets");
 
@@ -430,7 +250,8 @@ export const Code = line("Code");
 
 export const Callout = line("Callout");
 
-/** An equation (a sigma) and a date (a calendar page), for the note's / menu: drawn on the grid by hand in
- *  the set's 2px stroke, since MingCute's own glyphs could not be fetched to redraw from. */
+/** An equation (a sigma) and a date (a calendar page), for the note's / menu. */
 export const Sigma = line("Sigma");
 export const CalendarBlank = line("CalendarBlank");
+
+export const Volume = line("Volume");

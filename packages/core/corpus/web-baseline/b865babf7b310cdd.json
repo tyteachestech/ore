@@ -7,7 +7,7 @@
   "title": "4.3 Eukaryotic Cells",
   "author": "Mary Ann Clark, Matthew Douglas, Jung Choi",
   "published": "2018-03-28",
-  "words": 3931,
+  "words": 3917,
   "headings": [
    "## 4.3 Eukaryotic Cells",
    "### Learning Objectives",
@@ -38,10 +38,5 @@
   "first": "4 3 eukaryotic cells learning objectives have you ever heard the phrase",
   "last": "becomes larger without having to invest considerable energy in synthesizing new cytoplasm"
  },
- "flags": [
-  {
-   "rule": "html-left-in",
-   "detail": "8: <sub> </sub> <sub>"
-  }
- ]
+ "flags": []
 }

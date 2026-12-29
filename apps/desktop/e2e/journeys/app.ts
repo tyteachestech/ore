@@ -1,7 +1,8 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
+import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead, skillTab } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
+import { skillReady, visibility } from "../../scripts/bench-ux";
 
 journey("a sheet opened in the same moment as All sources keeps the keys: the list behind never takes them (F64)", async (page) => {
   // F64: the list takes the keys a frame after All sources is chosen. ⌘R inside that frame opened What to review, then
@@ -27,6 +28,49 @@ journey("Tab shows a focus ring on a control whose hover is a fill (Home's gear)
   await gear.focus();
   const ring = await gear.evaluate((b) => b.matches(":focus-visible") && getComputedStyle(b).outlineStyle);
   if (ring !== "solid") throw new Error(`the focused gear shows outline ${ring}`);
+});
+
+journey("the window takes the open skill's colour, and its source's; Home gives it back (D460)", async (page) => {
+  const side = () => page.locator("nav.sidebar").evaluate((n) => getComputedStyle(n).backgroundColor);
+  await page.getByRole("button", { name: /^Home/ }).first().click();
+  await until("Home's window has no colour", async () => !(await page.evaluate(() => document.documentElement.dataset.frame)));
+  const plain = await side();
+  const seen = new Set([plain]);
+  for (const name of ["Learning", "Teaching"]) {
+    await page.locator(".sidebar .side-item", { hasText: name }).first().click();
+    await until(`the window takes ${name}'s colour`, async () => !seen.has(await side()));
+    seen.add(await side());
+  }
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await until("All sources gives the colour back", async () => (await side()) === plain);
+  await openSource(page, "Lecture 4");
+  await until("a source open from there takes its skill's colour", async () => (await side()) !== plain);
+  // A post or a source with no skill open: the place it came from still shows (the quieter row rule once took its fill).
+  await page.getByRole("button", { name: /^Home/ }).first().click();
+  const [on, off] = await page.locator("nav.sidebar").evaluate((n) => {
+    n.classList.add("within");
+    const fill = (s: string) => getComputedStyle(n.querySelector(s)!).backgroundColor;
+    const both = [fill(".side-tile.on"), fill(".side-tile:not(.on)")];
+    n.classList.remove("within");
+    return both;
+  });
+  if (on === off) throw new Error(`with a source open, its place's tile looks like the others: ${on}`);
+});
+
+journey("the first source with no skill adds a row, and never moves the tiles from under the pointer (D460)", async (page) => {
+  const at = () => page.getByRole("button", { name: /^All sources/ }).boundingBox();
+  const noSkill = page.locator(".sidebar").getByRole("button", { name: "No skill", exact: true });
+  await until("All sources has its place", async () => !!(await at()));
+  if (await noSkill.count()) throw new Error("the library already has a source with no skill, so this proves nothing");
+  const before = await at();
+  const made = (await ore("add", join(FIXTURES, "textbook.pdf"), "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await noSkill.waitFor();
+    if (JSON.stringify(await at()) !== JSON.stringify(before)) throw new Error(`All sources moved from ${JSON.stringify(before)} to ${JSON.stringify(await at())}`);
+  } finally {
+    await ore("archive", made.id);
+  }
 });
 
 journey("⌘K groups commands by task before typing and ↵ on Home starts review, never flips a display setting", async (page) => {
@@ -319,6 +363,19 @@ journey("⌘K: words that start with a dash are searched for, never read as flag
   }
 });
 
+journey("⌘K: a source's other matches unfold from its count, and the caret stays in the field for the next word (F1294)", async (page) => {
+  await page.keyboard.press("Meta+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const input = palette.locator("[cmdk-input]");
+  await input.fill("practice");
+  const count = palette.getByRole("button", { name: /matches, show all$/ }).first();
+  await count.waitFor();
+  await count.click();
+  await until("its other matches show under it", async () => (await palette.locator(".palette-hit.under").count()) > 0);
+  await page.keyboard.type("x");
+  if ((await input.inputValue()) !== "practicex") throw new Error("the click on the count took the caret out of the field");
+});
+
 journey("⌘K: a match in the text opens the source at that place, the find bar on the words", async (page) => {
   await searchPick(page, "confidence matters", TESTING);
   await foundOnScreen(page, "confidence matters", ".doc");
@@ -335,11 +392,32 @@ journey("⌘K: a match in a highlight's note opens that highlight; one in the so
   await page.keyboard.press("Escape");
 });
 
+journey("⌘K: under a long title each match still says what it is (month rehearsal, science M35)", async (page) => {
+  const long = "The role of the practice order: a systematic review about contextual interference in children and adolescents";
+  const { id } = (await ore("add", await textFile("long-title.md", `# ${long}\n\nA page about the order of practice.\n`), "--no-enrich")) as { id: string };
+  await ore("notes", id, "--set", "Bring up the pendulum swimmers on Friday.");
+  try {
+    await page.keyboard.press("Meta+k");
+    await page.locator("[cmdk-input]").fill("pendulum swimmers");
+    const what = page.locator("[cmdk-item] .title", { hasText: long }).locator(".what", { hasText: "source note" });
+    const past = await what.evaluate((w) => w.getBoundingClientRect().right - w.parentElement!.getBoundingClientRect().right);
+    if (past >= 1) throw new Error(`“source note” runs ${past} px past the row`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("archive", id);
+  }
+});
+
 journey("⌘K: a match in a skill note opens the skill's note scrolled to the words", async (page) => {
   await searchPick(page, "first coffee", "Habits · skill note");
   await page.locator(".skill-page").waitFor();
   await foundOnScreen(page, "first coffee", ".skill-note");
-  if (!(await page.locator(".skill-page").evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
+  if (!(await page.locator(".desk-note").evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
+  // The find bar stays in view as the page scrolls to the match: in the page's scroll it went off the top, and WebKit,
+  // giving its field the keys, scrolled the page back up to it, away from the match (F2212).
+  const bar = (await page.locator(".find-bar").boundingBox())!;
+  if (bar.y < 0) throw new Error(`the find bar scrolled off the top with the page (y ${Math.round(bar.y)})`);
   await page.locator(".find-bar input").waitFor();
   await page.keyboard.press("Escape");
   await until("Esc gives focus back to the note it searched", () => page.evaluate(() => !!document.activeElement?.closest(".skill-note")));
@@ -394,12 +472,13 @@ journey("in-place editors give focus back on Esc: the author, a skill's goal, a 
   await page.keyboard.press("Escape");
   await until("focus is back on the goal", () => on(was));
   await page.getByRole("textbox", { name: "Skill note" }).waitFor({ state: "attached" });
-  const add = page.getByRole("button", { name: "Add a question" });
+  await skillTab(page, "Questions");
+  const add = page.getByRole("button", { name: "Ask a question" }).first();
   await add.focus();
   await page.keyboard.press("Enter");
   await page.getByRole("textbox", { name: "New question" }).waitFor();
   await page.keyboard.press("Escape");
-  await until("focus is back on Add a question", () => on("Add a question"));
+  await until("focus is back on Ask a question", () => on("Ask a question"));
 });
 
 journey("ore down at launch: Home's Try again brings back the skills and the sources too", async (page) => {
@@ -479,6 +558,41 @@ journey("settle: closing a typed highlight lifts the popup away, pops its mark a
   await page.emulateMedia({ reducedMotion: null });
   await highlightMenu(page, "Multiple-choice works too", "Remove highlight");
   await page.waitForTimeout(500); // the write lands before the next journey reads the library
+});
+
+journey("A source opened with the pointer carries its title from the row to the page and home again; the keyboard and Reduce Motion open it still (D467)", async (page) => {
+  // Every move a title makes, by the element it is on.
+  await page.evaluate(() => {
+    const w = window as unknown as { __carried: string[] }, animate = Element.prototype.animate;
+    w.__carried = [];
+    Element.prototype.animate = function (...a) {
+      // The page's head stands before its text is read, and the title may be home there when the text comes slowly.
+      if (this.matches(".doc-opening h1, .doc-head h1, .row .title")) w.__carried.push(this.matches("h1") ? "page" : "row");
+      return animate.apply(this, a);
+    };
+  });
+  const moves = () => page.evaluate(() => (window as unknown as { __carried: string[] }).__carried.splice(0));
+  const title = page.locator(".row .title").filter({ hasText: TESTING });
+  const head = page.locator(".doc-head h1");
+  const home = async () => (await page.getByRole("button", { name: /^Back/ }).first().click(), title.waitFor());
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await title.click();
+  await head.waitFor();
+  if ((await moves())[0] !== "page") throw new Error("the title didn't travel to the page");
+  await until("the title rests at the head", () => head.evaluate((el) => !el.getAnimations().length));
+  await home();
+  await until("the title travels home to its row", async () => (await moves()).includes("row"));
+  await page.waitForTimeout(500); // the list draws its rows again as it settles, and each new one goes on from where the title was
+  await moves();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await title.click();
+  await head.waitFor();
+  await home();
+  await page.emulateMedia({ reducedMotion: null });
+  await page.keyboard.press("Meta+BracketRight"); // Forward, to the page he just left
+  await head.waitFor();
+  const still = await moves();
+  if (still.length) throw new Error(`the title moved where it should be still: ${still}`);
 });
 
 // F136
@@ -667,6 +781,85 @@ journey("undo that fails, quiet step: a rename's failed ⌘Z stays on the histor
   await until("⌘Z again takes it back", async () => (await title()) === AGENTS);
 });
 
+journey("a side pane sliding shut never holds up the next press or key, and leaves nothing behind (D461)", async (page) => {
+  // Long enough that no machine is slow enough to outlast it: only the next press or key ends a slide here.
+  await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
+  const moving = () => page.locator("[data-leaving]:visible").count();
+  const hide = page.getByRole("button", { name: "Hide sidebar" });
+  await hide.click();
+  if (!(await moving())) throw new Error("the sidebar went without sliding, so this checks nothing");
+  if (await page.locator(".main[data-morph]").evaluate(el => getComputedStyle(el).overflowX !== "visible"))
+    throw new Error("the page clips its contents at its new edge before they reach it (F3237)");
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").waitFor();
+  if (!(await moving())) throw new Error("the slide was over before the press landed, so this checks nothing");
+  await page.keyboard.press("Escape");
+  // Resting on the button floats the sidebar out; the click docks it where it already is, never from off screen again.
+  await page.getByRole("button", { name: "Show sidebar" }).hover();
+  await page.locator(".sidebar.peek").waitFor();
+  await page.getByRole("button", { name: "Show sidebar" }).click();
+  await page.locator(".app > .sidebar:not(.peek, [data-leaving], [hidden])").waitFor();
+  if ((await page.locator(".app > .sidebar:not([data-leaving])").boundingBox())!.x < 0) throw new Error("the floated sidebar slid in again from off screen");
+  // Closed with the pointer, then ⌘J in the same moment: the key opens the tutor again, not a second close.
+  await page.locator(".tutor-bubble").click();
+  await page.locator(".app > .tutor").waitFor();
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.app > .tutor [aria-label="Close the tutor"]')!.click();
+    const miner = document.querySelector(".tutor[data-leaving] .mole");
+    const id = miner?.querySelector("mask")?.id;
+    if (!id || miner?.querySelector("[mask]")?.getAttribute("mask") !== `url(#${id})`) throw new Error("the miner lost his face while Tutor slid away");
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", code: "KeyJ", metaKey: true, bubbles: true, cancelable: true }));
+  });
+  await page.locator(".app > .tutor:not([data-leaving])").waitFor();
+  await page.keyboard.press("Meta+j");
+  await until("the slide's own pieces are gone", async () => (await page.locator("[data-leaving], .morph-sheet, [data-morph]").count()) === 0);
+});
+
+journey("the sidebar slides from where it stood however long the page takes to lay out, and floated out it slides back", async (page) => {
+  /** Where its right edge is in the first frames painted after a press whose work outlasts the whole slide. */
+  const firstSeen = (name: string) => page.evaluate(async (label) => {
+    const side = document.querySelector<HTMLElement>(".app > .sidebar")!;
+    document.querySelector<HTMLElement>(`.side-toggle[aria-label="${label}"]`)!.click();
+    // The first frame is the slow one: the page is laid out again in it.
+    await new Promise<void>((done) => requestAnimationFrame(() => { for (const end = performance.now() + 600; performance.now() < end;); done(); }));
+    const seen: number[] = [];
+    for (let i = 0; i < 4; i++) seen.push(await new Promise<number>((done) => requestAnimationFrame(() => done(side.getBoundingClientRect().right))));
+    return seen;
+  }, name);
+  // Longer than usual, so a frame dropped on a busy machine can't be taken for the bug; shorter than the page's work.
+  await page.addStyleTag({ content: ":root { --t-4: 500ms !important; }" });
+  await page.mouse.move(800, 500);
+  const shut = await firstSeen("Hide sidebar");
+  if (shut[0]! < 150) throw new Error(`it was first seen most of the way shut: ${shut}`);
+  await page.locator(".app > .sidebar[hidden]").waitFor({ state: "attached" });
+  await until("the slide is over", async () => (await page.locator("[data-morph]").count()) === 0);
+  await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
+  await page.locator(".side-edge").hover();
+  await page.locator(".sidebar.peek").waitFor();
+  await page.mouse.move(800, 500);
+  await page.locator('.app > .sidebar[data-leaving="float"]').waitFor();
+  await page.keyboard.press("Shift");
+  await until("a key ends it", async () => (await page.locator("[data-leaving], [data-morph]").count()) === 0);
+});
+
+journey("skill page: proof counts fill the icon without levels or optional-use gaps", async (page) => {
+  await page.route(/\/ore$/, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "stats") return route.fallback();
+    const response = await route.fetch();
+    const json = ((await response.json()) as object[]).map((s) => ({ ...s, shown: { explained: 6, applied: 4, used: 0, habit: 0, history: [{ date: "2026-12-01", total: 3 }, { date: "2026-12-02", total: 10 }] } }));
+    await route.fulfill({ response, json });
+  });
+  await page.getByRole("button", { name: "Learning", exact: true }).first().click();
+  const counts = page.locator(".skill-shown");
+  await counts.getByText("Explained 6", { exact: true }).waitFor();
+  if (!(await counts.innerText()).includes("Applied 4")) throw new Error("Applied is missing");
+  if (/Used|Part of how I work/.test(await counts.innerText())) throw new Error("optional use looks unfinished");
+  if (await page.locator(".skill-level, .skill-badge .gem").count()) throw new Error("memory still earns a level or gem");
+  const arc = Number(await page.locator(".skill-badge .progress-ring .on").getAttribute("stroke-dashoffset"));
+  if (Math.abs(arc - 0.5) > 0.01) throw new Error(`wrong proof share: ${arc}`);
+  await counts.locator(".shown-line").waitFor();
+});
+
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {
   // axe-core (MPL-2.0) runs in the page on the rules a row's shape can break: a button inside a button or an
   // option, and a grid's rows and cells. The whole app under every rule is another pass (keyboard-a11y memo).
@@ -721,8 +914,13 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
   }
   await page.keyboard.press("ArrowDown");
   await until("↓ from Search reaches Home", async () => (await focused()).label === "Home");
+  // The places are a row of tiles (D460): → and ← move along it, ↓ leaves it for the skills.
+  await page.keyboard.press("ArrowRight");
+  await until("→ moves to the next tile", async () => (await focused()).label === "Feed");
+  await page.keyboard.press("ArrowLeft");
+  await until("← comes back along the tiles", async () => (await focused()).label === "Home");
   await page.keyboard.press("ArrowDown");
-  await until("↓ moves to the next item", async () => (await focused()).label === "Feed");
+  await until("↓ leaves the tiles for the skills", async () => !["Home", "Feed", "All sources", "No skill"].includes((await focused()).label));
   // Down to a skill's row, then → to its ⋯.
   for (let n = 0; n < 12 && !(await focused()).skill; n++) await page.keyboard.press("ArrowDown");
   const skill = (await focused()).label;
@@ -778,36 +976,55 @@ journey("a11y: revealing a Fact announces its answer and rating phase (F113)", a
   await page.keyboard.press("Escape");
 });
 
-journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)", async (page) => {
-  const home = page.locator('.home-skill[data-id="learning"] .home-level');
-  await home.waitFor();
-  const homeTree = await home.ariaSnapshot();
-  if (!homeTree.includes("cut gems") || !homeTree.includes("recall")) throw new Error(`Home count has no meaning: ${homeTree}`);
-  await page.locator('.home-skill[data-id="learning"] .home-open').focus();
-  // More is between the name and count; walk the actual Tab order.
-  for (let i = 0; i < 4 && !(await home.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
-  if (!(await home.evaluate((e) => e === document.activeElement))) throw new Error("Home count cannot be reached by Tab");
-  await page.getByRole("tooltip").filter({ hasText: "recall" }).waitFor();
+journey("a11y: Home's ring and the skill page's counts say what they mean on keyboard focus", async (page) => {
+  const count = page.locator('.home-skill[data-id="learning"] .home-shown').first();
+  await page.keyboard.press("Tab");
+  await count.focus();
+  await page.getByRole("tooltip").filter({ hasText: /Explained \d/ }).waitFor();
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
-  const trigger = page.locator(".hero-strength");
-  await trigger.click();
-  const pop = page.locator(".strength-pop");
-  if (!(await pop.getAttribute("aria-label"))) throw new Error("Gem breakdown dialog is unnamed");
-  const entries = pop.locator(".strength-legend > span");
-  if (!(await entries.count())) throw new Error("No gem states to check");
-  await pop.focus();
-  for (const entry of await entries.all()) {
-    const tree = await entry.ariaSnapshot();
-    if (!/Polished|Won back|Cut:|Nearly cut|Missed:|Rough:|Not reviewed/.test(tree)) throw new Error(`Gem state has no meaning: ${tree}`);
-    if ((await entry.getAttribute("tabindex")) !== "0") throw new Error("Gem meaning cannot be reached by keyboard");
-    await page.keyboard.press("Tab");
-    if (!(await entry.evaluate((e) => e === document.activeElement))) throw new Error(`Tab missed gem state: ${await entry.getAttribute("aria-label")}; focused ${await page.locator(":focus").evaluate((e) => e.outerHTML)}`);
-    await page.locator('.hint[data-state$="open"]').filter({ hasText: (await entry.getAttribute("aria-label"))!.split(" · ").slice(1).join(" · ") }).first().waitFor();
+  await page.keyboard.press("Tab");
+  const counts = page.locator(".skill-shown .shown-counts > span");
+  await counts.first().focus();
+  await page.getByRole("tooltip").filter({ hasText: "a day or more" }).waitFor();
+  await counts.nth(1).focus();
+  await page.getByRole("tooltip").filter({ hasText: "never seen" }).waitFor();
+});
+
+journey("skill page: proof counts stay in a short window", async (page) => {
+  await page.setViewportSize({ width: 1280, height: 460 });
+  await page.getByRole("button", { name: "Learning", exact: true }).first().click();
+  const line = page.locator(".skill-shown");
+  await line.waitFor();
+  const b = (await line.boundingBox())!;
+  if (b.y < 0 || b.y + b.height > 460) throw new Error("proof counts are outside the window");
+});
+
+// F2319 (master's CI, run 50974849158): Tab onto Home's gem count when it sat a few pixels past the
+// window's edge scrolled Home 3 px to show it, and that scroll closed the hint Tab had just opened (a hint closes when
+// its page scrolls), so the count's meaning never showed for him on the keyboard.
+journey("a11y: a hint opened by Tab stays when that Tab scrolls its control into view", async (page) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  try {
+    const level = page.locator('.home-skill[data-id="learning"] .home-shown');
+    await level.waitFor();
+    // The count's top 6 px into view at the bottom of Home, so Tab has to scroll it in.
+    await page.locator(".home").evaluate((home, sel) => {
+      const l = document.querySelector(sel)!.getBoundingClientRect();
+      home.scrollTop += l.top + 6 - home.getBoundingClientRect().bottom;
+    }, '.home-skill[data-id="learning"] .home-shown');
+    const name = page.locator('.home-skill[data-id="learning"] .home-open');
+    await name.evaluate((e: HTMLElement) => e.focus({ preventScroll: true }));
+    for (let i = 0; i < 4 && !(await level.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
+    if (!(await level.evaluate((e) => e === document.activeElement))) throw new Error("Tab never reached the count");
+    const hint = page.getByRole("tooltip").filter({ hasText: /Explained \d/ });
+    await hint.waitFor({ timeout: 2000 });
+    // The scroll that Tab's focus starts can land after the hint is up, a frame later or more: the same few pixels.
+    await page.locator(".home").evaluate((home) => (home.scrollTop += 3));
+    await page.waitForTimeout(200);
+    if (!(await hint.isVisible())) throw new Error("the scroll Tab made closed the hint it had just opened");
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
   }
-  await page.keyboard.press("Escape");
-  await pop.waitFor({ state: "hidden" });
-  // Focus goes back to the gem once the breakdown has finished leaving.
-  await until("closing the breakdown puts focus back on its gem", async () => await trigger.evaluate((e) => e === document.activeElement));
 });
 
 journey("a11y: the suggested rating has a keyboard focus ring (F115)", async (page) => {
@@ -816,11 +1033,13 @@ journey("a11y: the suggested rating has a keyboard focus ring (F115)", async (pa
   await typeFact(page, undefined, "Sure");
   const good = page.locator(".review-rate .suggested");
   await good.waitFor();
-  const before = await good.evaluate((e) => getComputedStyle(e).boxShadow);
+  // The ring is round its name: the button itself is a stretch of the line.
+  const ring = () => good.locator("span").evaluate((e) => ({ shadow: getComputedStyle(e).boxShadow, outline: getComputedStyle(e).outlineStyle }));
+  const before = (await ring()).shadow;
   await page.locator(".review-rate .rate-2").focus();
   await page.keyboard.press("Tab");
   if (!(await good.evaluate((e) => e === document.activeElement && e.matches(":focus-visible")))) throw new Error("Tab did not focus suggested rating");
-  const after = await good.evaluate((e) => ({ shadow: getComputedStyle(e).boxShadow, outline: getComputedStyle(e).outlineStyle }));
+  const after = await ring();
   if (after.shadow === before && after.outline === "none") throw new Error(`Suggested rating has no focus indicator: ${before}`);
   await page.keyboard.press("Escape");
 });
@@ -855,10 +1074,10 @@ journey("a11y: tutor citations and hovered secondary text meet AA contrast (F116
   const row = page.locator(".row").filter({ hasText: TESTING }).first();
   await row.hover();
   await measure(row.locator(".kind-line"));
-  await page.locator(".hero-strength").hover();
-  const loose = page.locator(".hero-strength .near-goal > span:not(.near-glow)");
-  await loose.waitFor();
-  await measure(loose);
+  await skillTab(page, "Note");
+  const strength = page.locator(".skill-shown");
+  await strength.hover();
+  await measure(strength.locator(".shown-counts > span").first());
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
   await page.getByRole("textbox", { name: "Message the tutor" }).fill("Why does this work?");
@@ -1043,8 +1262,15 @@ journey("⌘K: a match in a source's text opens it at the passage the result sho
   await page.keyboard.press("Escape");
   // Two words far apart in one sentence, the first of them also earlier in the source: Find starts in the result's sentence.
   await page.keyboard.press("Meta+k");
-  await page.keyboard.type("retrieval gains");
-  await page.locator("[cmdk-item]").filter({ hasText: "produces larger" }).first().click();
+  await page.keyboard.type("retrieval");
+  await page.locator("[cmdk-item]").filter({ hasText: TESTING }).last().hover();
+  await page.locator(".palette-preview .preview-text").waitFor();
+  await page.keyboard.type(" gains");
+  const match = page.locator("[cmdk-item]").filter({ hasText: "produces larger" }).first();
+  await match.hover();
+  // The preview under the list is the paragraph the match is in, not the source's opening.
+  await page.locator(".palette-preview .preview-text").filter({ hasText: "produces larger" }).waitFor();
+  await match.click();
   await until("Find starts past the first match", async () => {
     const m = ((await count.textContent().catch(() => "")) ?? "").match(/^(\d+)\/(\d+)$/);
     return !!m && +m[1]! > 1;
@@ -1062,6 +1288,25 @@ journey("nightly walk: every screen the nightly pass pictures is reached", async
   }
   await page.keyboard.press("Escape");
   await page.locator(".settings-sheet").waitFor({ state: "detached" });
+});
+
+// F2180
+journey("speed check: the Mac skill page is ready by the measure app:promote waits for", async (page) => {
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${skillReady}); })()`) as Promise<boolean>);
+});
+
+journey("⌘K pressed the moment the window draws opens the palette (F2443)", async (page) => {
+  await page.addInitScript(() => {
+    const drawn = new MutationObserver(() => {
+      if (!document.querySelector(".side-item")) return;
+      drawn.disconnect();
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", metaKey: true, bubbles: true, cancelable: true }));
+    });
+    drawn.observe(document, { childList: true, subtree: true });
+  });
+  await page.reload();
+  await page.locator("[cmdk-input]").waitFor();
 });
 
 journey("⌘K right after launch: a title typed and Enter before the sources are in never asks the tutor; the source opens once they are (F993)", async (page) => {

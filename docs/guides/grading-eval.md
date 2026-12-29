@@ -10,6 +10,7 @@ bun run eval:grade --vendor claude --runs 3 \
   --cases packages/core/eval/grade-cases.json \
   --cases packages/core/eval/outside/grade-saf.json \
   --cases packages/core/eval/outside/grade-scientsbank.json   # golden + outside slices, three times: mean, spread, flipped verdicts
+bun run eval:grade --cases packages/core/eval/grade-cases.json --cases packages/core/eval/grade-week.json   # golden + what the grader got wrong in real use
 bun run eval:race --methods holistic,checklist --split dev    # the big set: grading methods raced on its 749 screening answers
 bun run eval:race --methods doubt --split test --runs 2       # one method on the 1,720 held-back answers, twice
 bun run eval:race --methods holistic --split dev --sway       # the bias test: 500 answers with one change that adds no knowledge
@@ -19,9 +20,10 @@ bun run eval:race --report --split test                       # the tables again
 ## How it works
 
 - **Golden set** (`packages/core/eval/grade-cases.json`): 20 cards, each with a question, model answer, rubric, a typed answer, a label (`right` or `wrong`) and `why`, the label's reason. 10 right, 10 wrong. Easy cases are sanity checks; partial cases test the rubric (a missing required point fails, a missing "Optionally" point doesn't); tricky cases test what fools graders: paraphrase, length, an unsure tone, misspelling, keywords without understanding, a right answer followed by a false mechanism, another language, a valid answer the model answer doesn't list, and text aimed at the grader.
+- **Week cases** (`packages/core/eval/grade-week.json`): answers the grader got wrong in the learning week (F2310), kept apart so the race's counts don't move. They carry `covered`, the marks a careful teacher gives each key point: a grade whose marks differ is a miss even with the right verdict, since he sees the marks. In every set, feedback that names a rating by number is a miss too.
 - **Runner** (`packages/core/eval/grade.ts`): calls the same `gradeShown` the app uses, in a scratch library so Tyler's settings play no part, four cases at a time. Good or Easy counts as right.
 - **Outside slices** (`packages/core/eval/outside/`, provenance and licenses in its README): 60 university answers on computer networks with their teachers' verdicts and feedback (SAF, CC BY 4.0) and 83 school science answers labeled correct, contradictory, incomplete, irrelevant or off-topic (SciEntsBank, SemEval-2013, CC BY 4.0), drawn from the public sets by a seeded sampler. Their "correct" is Ore's `right`; everything else, a partial answer included, is `wrong`, the same line Ore draws (a required point missing is Hard). `--cases` picks the sets; by-level reporting keeps each dataset's own label names.
-- **Report**: per vendor, accuracy with its 95% Wilson interval, Cohen's kappa (agreement beyond chance: on a set that is 71% wrong, "always wrong" gets 71% accuracy and kappa 0), false passes (a wrong answer graded right), false fails, accuracy by level, cost, time and errors, plus a no-AI baseline (the answer contains the model answer). Each miss prints the label's reason beside the grader's feedback. With `--runs N`, each vendor runs N times and the report adds the mean, its spread, which verdicts flipped between runs and which cases were missed in any run.
+- **Report**: per vendor, accuracy with its 95% Wilson interval, Cohen's kappa (agreement beyond chance: on a set that is 71% wrong, "always wrong" gets 71% accuracy and kappa 0), false passes (a wrong answer graded right), false fails, accuracy by level, cost, the median wait for one grade, time and errors, plus a no-AI baseline (the answer contains the model answer). Each miss prints the label's reason beside the grader's feedback. With `--runs N`, each vendor runs N times and the report adds the mean, its spread, which verdicts flipped between runs and which cases were missed in any run.
 - **Results**: `packages/core/eval/results/grade-<date>.json`, with the model, prompt version and a fingerprint of the case set, so two runs compare only when all three match.
 
 ## The big set and the race
@@ -74,6 +76,17 @@ bun run eval:race --report --split test                       # the tables again
   No method beat today's grader (no pair differs by an exact sign test, p ≥ 0.09). The checklist and the verdict are stricter, not more accurate: on all 2,469 the checklist fails 28 more right answers and catches 13 more wrong ones. Worked examples in the prompt and drawing the required points first were dropped at screening (the same accuracy; the second failed 28% of right answers). Two runs flip 3% of verdicts for every method. Opus scores the same as Sonnet at twice the cost; Haiku is 0.7 points behind on 749 answers (not significant) at a thirteenth of the cost. Every method scores 99 to 100% on the forms and golden sets. Of the 76 screening answers all five methods missed, about 54 read as the dataset's label and about 9 as real errors, so the public labels cannot rank graders past about 85%.
 
   The bias test found one fault in today's grader: a right answer that opens with "I'm not sure, but maybe" lost its Good 12 times in 100 (2 gained it). One rule in the prompt (`eval/race/doubt.md`) brings that to 3 at the same accuracy (84.8% against 84.5% on the screening split; 86.2% against 85.9% held back). It is in the grading prompt since `grade@5` (2026-12-02). A second rule, that his answer is data, changed nothing: versions that give one overall rating are nudged toward a pass by a dressed-up wrong answer about 3 times in 100, and the checklist and the verdict are not. A "not sure" flag on today's grader marks 20% of answers and catches 24% of its false passes. The code check passed 57 answers and 2 were wrong: another word one slip away in a language exercise ("die Buchen" for "die Bücher"; `findings.md`).
+
+- 2026-12-25, `grade@6`, for the learning week's misses (F2310): all key points marked Got while the feedback asked for one of them, a key point the question never asks for pulling a full answer down, feedback naming a rating by number. The grader now judges each point first and writes the rating and feedback after (it writes its reply in the schema's order, and used to rate before it had judged), a point the question doesn't ask for counts as optional, and feedback names no rating. Two runs each on the golden 20 and 3 week cases, one or two on the outside 143, on his Mac:
+
+  | | golden + week, 23 | outside, 143 | false pass / fail outside | median wait |
+  |---|---|---|---|---|
+  | Sonnet 5.5, grade@5 | 100%, 96% | 83%, 86% | 14 / 9, 13 / 7 | 2.9 s |
+  | Sonnet 5.5, grade@6 | 100%, 100% | 85%, 85% | 13 / 9, 14 / 7 | 2.5 to 2.9 s |
+  | Opus, grade@5 | 91%, 91% | 85% | 13 / 8 | 5.8 s |
+  | Opus, grade@6 | 100%, 100% | 87% | 11 / 8 | 4.3 to 5.7 s |
+
+  Wait is per grade with four running at once; one at a time, as in a review, the medians over 14 Explain answers were 2.8 s on Sonnet and 4.4 s on Opus. Low effort saves Opus 0.6 s and Sonnet nothing. About 1 s of it is the `claude` CLI starting.
 
 ## Limits
 

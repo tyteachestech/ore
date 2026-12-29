@@ -1,7 +1,9 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, memo, useMemo } from "react";
+import katex from "katex";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { aiMath, rehypeMath, remarkPlugins, reply } from "./math-md";
+import { aiMath, rehypeMath, OPENING, remarkPlugins, reply, TOUCHING, ungrouped } from "./math-md";
 import { withImages } from "./md-images";
+import { FORMULA } from "./text";
 
 type MdNode = { type: string; value?: string; data?: object; children?: MdNode[] };
 const CONTAINERS = new Set(["root", "list", "listItem", "blockquote", "table", "tableRow", "tableCell", "footnoteDefinition"]);
@@ -28,7 +30,7 @@ const altOnly: Components["img"] = ({ src, alt }) =>
  *  the images of its source, as the reader draws them (`dir`: the source's folder). Plain text reads as it was
  *  typed: a paragraph keeps its line breaks, and what looks like a tag shows as typed. `inline`: in a one-line
  *  spot, one line: no paragraph wraps it, its blocks run on with a space, an image is its alt text and a link its words. */
-export function ExerciseText({ text, dir, inline }: { text: string; dir?: string; inline?: boolean }) {
+export const ExerciseText = memo(function ExerciseText({ text, dir, inline }: { text: string; dir?: string; inline?: boolean }) {
   const parts = useMemo<Components>(() => {
     // One line sits in rows and buttons (a quiz's key point, a prequestion): a link there is its words, never a link inside a button.
     if (inline) return { p: ({ children }) => <Fragment>{children}</Fragment>, img: ({ alt }) => <Fragment>{alt}</Fragment>, a: ({ children }) => <Fragment>{children}</Fragment> };
@@ -39,4 +41,16 @@ export function ExerciseText({ text, dir, inline }: { text: string; dir?: string
       {aiMath(text)}
     </ReactMarkdown>
   );
+});
+
+/** A highlight's passage on one line (`passageText`, `drawn`) with its formulas drawn, not shown as their TeX. */
+export function Formulas({ text }: { text: string }) {
+  const parts = text.split(FORMULA);
+  const end = (i: number) => (i && TOUCHING.exec(parts[i]!)?.[0]) || "";
+  const open = (i: number) => (i + 1 < parts.length && OPENING.exec(parts[i]!.slice(end(i).length))?.[0]) || "";
+  return parts.map((part, i) => {
+    if (i % 2 === 0) return part.slice(end(i).length, part.length - open(i).length);
+    const drawn = <span key={i} dangerouslySetInnerHTML={{ __html: katex.renderToString(ungrouped(part), { output: "htmlAndMathml", throwOnError: false }) }} />;
+    return open(i - 1) || end(i + 1) ? <span key={i} className="math-end">{open(i - 1)}{drawn}{end(i + 1)}</span> : drawn;
+  });
 }

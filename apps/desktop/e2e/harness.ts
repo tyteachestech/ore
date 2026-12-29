@@ -1,5 +1,6 @@
 // What every file of journeys in e2e/journeys/ shares: the mock the app runs on, how a page is opened, the rules
 // every journey is held to, the helpers more than one file uses, and the run itself. How to run: e2e/journeys.ts.
+import { build, serveBuilt } from "./built";
 import { newMutedPage } from "./test-page";
 import { controlsScript, KNOWN } from "./controls";
 import { middayZone } from "./midday";
@@ -67,23 +68,25 @@ function watchVite(vite: { stdout: ReadableStream<Uint8Array>; stderr: ReadableS
     })();
 }
 
-/** The app itself (vite), started once for the whole run: it holds no library, the bridge does. */
+/** The app itself, built and served once for the whole run: it holds no library, the bridge does. Coverage
+ *  (ORE_E2E_COVERAGE) reads the app module by module, so it runs on vite's dev server. */
 async function app(): Promise<() => void> {
   if (process.env.E2E_URL) return (url = process.env.E2E_URL), () => {};
-  // The ambience radio plays plain tones of its own (e2e/sounds), never the sounds on the Mac (D254).
+  const done = await build(!COVERAGE);
+  url = `http://localhost:${PORT}/`;
+  if (!COVERAGE) {
+    const server = serveBuilt(join(process.env.ORE_E2E_BUILT!, "mac"), PORT);
+    return () => (server.stop(true), done());
+  }
   const vite = Bun.spawn(["bunx", "vite", "--port", String(PORT), "--strictPort", "--bypass-lock"], { cwd: join(import.meta.dir, ".."), env: { ...process.env, ORE_SOUNDS: join(import.meta.dir, "sounds") }, stdout: "pipe", stderr: "pipe" });
   watchVite(vite);
-  url = `http://localhost:${PORT}/`;
-  // A cold vite bundles its dependencies before it answers (pdf.js among them, D202), which took over 20 s on a
-  // slow runner: the journeys then started against nothing and the first six failed on a refused connection.
-  // So wait as long as it takes within reason, and say so when it never comes up.
   let up = false;
   for (const end = Date.now() + 120_000; !up && Date.now() < end; up || (await Bun.sleep(200))) up = await fetch(url).then((r) => r.ok, () => false);
   if (!up) {
     vite.kill();
     throw new Error(`vite did not answer at ${url} within 2 minutes`);
   }
-  return () => vite.kill();
+  return () => (vite.kill(), done());
 }
 
 /** A fresh seeded library and the bridge that answers `ore` for it, for one file of journeys: what a journey leaves
@@ -93,12 +96,15 @@ async function app(): Promise<() => void> {
 /** The kept test library a file of journeys starts from (docs/guides/test-libraries.md): the seed, or for the two
  *  files about other languages (intl, phone-intl) the seed with those beside it. `ORE_E2E_SEED=intl` gives it to
  *  every file: not for CI (journeys that count rows fail), but the every-control sweep then sees each screen the
- *  journeys reach with those names in its lists (`ORE_E2E_SURVEY=<file>` collects what it finds). */
-const seedOf = (file: string) => (process.env.ORE_E2E_SEED === "intl" || /(^|-)intl$/.test(file) ? "seed-intl.ts" : "seed.ts");
+ *  journeys reach with those names in its lists (`ORE_E2E_SURVEY=<file>` collects what it finds). Files named
+ *  `worst…` or `…-worst` start from the realistic worst case (seed-worst.ts), as `/break-ui` found it. */
+const seedOf = (file: string) => (process.env.ORE_E2E_SEED === "intl" || /(^|-)intl$/.test(file) ? "seed-intl.ts" : /(^|-)worst(-|$)/.test(file) ? "seed-worst.ts" : "seed.ts");
 
+/** The library this run made for the file under way, the only one it may clear: LIB can be one it was given. */
+let made = "";
 async function library(file: string): Promise<() => Promise<void>> {
   if (process.env.E2E_URL) return async () => {};
-  const lib = (LIB = mkdtempSync(join(tmpdir(), "ore-e2e-")));
+  const lib = (made = LIB = mkdtempSync(join(tmpdir(), "ore-e2e-")));
   await $`bun ${join(MOCK, seedOf(file))} ${lib}`.quiet();
   // The PDF page reader (D125, D346) stands in as a script that writes its saved reading of tables.pdf.
   const paddle = join(lib, ".ore", "paddle");
@@ -106,7 +112,7 @@ async function library(file: string): Promise<() => Promise<void>> {
   writeFileSync(paddle, `#!/bin/sh\nsleep 1\nif cmp -s "$2" "${FIXTURES}/tables.pdf"; then cp "${FIXTURES}/tables.paddle.json" "$3"; else echo "[]" > "$3"; fi\n`);
   chmodSync(paddle, 0o755);
   // Ports of their own, so a mock left running for screenshots (1420, 1421) never answers instead.
-  const bridge = Bun.spawn(["bun", join(MOCK, "bridge.ts")], { env: { ...process.env, ORE_LIBRARY: lib, ORE_PADDLE: paddle, PORT: String(BRIDGE), ORE_MOCK_AI: join(import.meta.dir, "ai"), ORE_MOCK_DELAY: "50", ORE_MOCK_ENRICH: "1" }, stdout: "ignore", stderr: "inherit" });
+  const bridge = Bun.spawn(["bun", join(MOCK, "bridge.ts")], { env: { ...process.env, ORE_BRIDGE_BIN: join(process.env.ORE_E2E_BUILT!, "ore"), ORE_LIBRARY: lib, ORE_PADDLE: paddle, PORT: String(BRIDGE), ORE_MOCK_AI: join(import.meta.dir, "ai"), ORE_MOCK_DELAY: "50", ORE_MOCK_ENRICH: "1" }, stdout: "ignore", stderr: "inherit" });
   // The last file's bridge has gone by now (its end waits for that), so an answer on the port is this one's.
   let up = false;
   for (const end = Date.now() + 30_000; !up && Date.now() < end; up || (await Bun.sleep(50))) up = await fetch(`http://localhost:${BRIDGE}/`, { method: "OPTIONS" }).then((r) => r.ok, () => false);
@@ -115,6 +121,7 @@ async function library(file: string): Promise<() => Promise<void>> {
     throw new Error(`the bridge did not answer on port ${BRIDGE} within 30 s: is the port taken? ORE_E2E_MOCK_PORT picks another`);
   }
   return async () => {
+    made = "";
     bridge.kill();
     await bridge.exited;
     // As far as it goes: a background `ore enrich` an add started may still be writing its log there.
@@ -131,6 +138,11 @@ async function safariBrowser(): Promise<Browser> {
     throw new Error(`WebKit won't start (${(e as Error).message.split("\n")[0]}): install it with \`bunx playwright install webkit\``);
   }
 }
+
+/** WebKit reports this at the window where Chromium only logs it: a ResizeObserver that changed a size it watches is
+ *  called again a frame later, by the standard. Nothing is lost and nothing shows. Reopen if a screen is seen
+ *  settling over several frames. */
+const HARMLESS = /^ResizeObserver loop completed with undelivered notifications/;
 
 /** The iPhone build (ORE_PHONE=1, src/phone), started the first time a phone journey needs it (on ORE_E2E_PHONE_PORT,
  *  vite's port + 2; E2E_PHONE_URL uses one already running). It runs the core inside the page, so it takes no bridge.
@@ -185,16 +197,20 @@ async function phoneApp(): Promise<string> {
 let shell: ReturnType<typeof serveShell> | undefined;
 export const phoneOnMacLibrary = (afterShell = "") => openPhone((shell ??= serveShell(() => LIB)).port!, afterShell);
 
-/** The phone app as he holds it: WebKit at 390×844 with touch, dark (D78). Journeys tap with `tap()`, a real touch.
+/** The device's own theme, which Ore follows (D467). The Mac's journeys run light and the iPhone's dark, so
+ *  each run reads the words' contrast in both; ORE_E2E_SCHEME=light|dark runs them all in one. */
+const scheme = (usual: "light" | "dark") => (process.env.ORE_E2E_SCHEME as "light" | "dark" | undefined) ?? usual;
+
+/** The phone app as he holds it: WebKit at 390×844 with touch. Journeys tap with `tap()`, a real touch.
  *  `shellPort`: a stand-in for the shell's library commands, so the phone mounts a folder instead of the snapshot. */
 async function openPhone(shellPort?: number, afterShell = ""): Promise<Page> {
   const url = await phoneApp();
-  const page = await newMutedPage(await safariBrowser(), { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+  const page = await newMutedPage(await safariBrowser(), { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: scheme("dark") });
   page.setDefaultTimeout(8000);
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey, as `open` does: a page error on a phone page once came with no name (F86).
   const of = running;
-  page.on("pageerror", (e) => errors.push(`${of}: ${e.message}`));
+  page.on("pageerror", (e) => void (HARMLESS.test(e.message) || errors.push(`${of}: ${e.message}`)));
   // What the app's Tauri shell gives the page and a browser lacks: an image saved with a source loads through it.
   // A source's own files come from the phone build's dev server (vite.config.ts `/library-file`), as the shell's
   // asset protocol serves them from the folder.
@@ -227,17 +243,14 @@ const CHECKED_IN = `try {
 
 async function open(url: string, engine: Engine): Promise<Page> {
   if (engine === "phone") return openPhone();
-  const page = await newMutedPage(engine === "webkit" ? await safariBrowser() : browser, { viewport: { width: 1280, height: 800 } });
+  const page = await newMutedPage(engine === "webkit" ? await safariBrowser() : browser, { viewport: { width: 1280, height: 800 }, colorScheme: scheme("light") });
   page.setDefaultTimeout(8000);
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey that opened the page, also when it comes as the page closes (a request still in flight).
   // A fetch WebKit refused "due to access control checks" also names the ore calls in flight then (F749).
   const of = running;
   page.on("pageerror", async (e) => {
-    // WebKit reports this at the window where Chromium only logs it: a ResizeObserver that changed a size it
-    // watches is called again a frame later, by the standard. Nothing is lost and nothing shows. Reopen if a
-    // screen is seen settling over several frames.
-    if (/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) return;
+    if (HARMLESS.test(e.message)) return;
     const calls = /access control/.test(e.message) ? await page.evaluate(() => JSON.stringify((window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT)).catch(() => "page closed") : "";
     errors.push(`${of}: ${e.message}${calls ? ` (in flight: ${calls})` : ""}`);
   });
@@ -247,6 +260,17 @@ async function open(url: string, engine: Engine): Promise<Page> {
   await page.addInitScript(controlsScript(false));
   if (process.env.ORE_E2E_SLABS) await page.addInitScript(`window.__ORE_SLABS = { slice: 400, reach: 0.5 }`);
   await page.addInitScript(CHECKED_IN);
+  await page.addInitScript(() => {
+    // The last presses the page heard, for a failure's report: a click lost at launch, or landing on what had moved
+    // under it, looks the same in a screenshot as one that was never made (F2403).
+    const heard: string[] = ((window as unknown as { __PRESSES: string[] }).__PRESSES = []);
+    for (const type of ["pointerdown", "pointerup", "pointercancel", "click"])
+      addEventListener(type, (e) => {
+        const at = (e.target as Element).closest?.("button, a, [role], .row") ?? (e.target as Element);
+        heard.push(`${Math.round(performance.now())} ${type} ${(at.getAttribute?.("aria-label") ?? at.textContent ?? "").trim().slice(0, 24)}`);
+        if (heard.length > 8) heard.shift();
+      }, true);
+  });
   if (process.env.ORE_E2E_SLOW) await page.addInitScript(`window.__ORE_SLOW = ${process.env.ORE_E2E_SLOW}`);
   if (process.env.ORE_E2E_CPU && engine === "chromium") await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.ORE_E2E_CPU) });
   await page.goto(url);
@@ -439,12 +463,11 @@ function ran(entries: Cov, build: string): Record<string, [number, number][]> {
   return out;
 }
 
-/** The Mac app runs in WebKit (WKWebView), not Chromium: a journey about what only WebKit does (its native
- *  undo in a text field) says "webkit". `ORE_E2E_MAC=webkit` runs every Mac journey there, which is how a field's
- *  ⌘Z that never came back to the app was found (F942); the ones that say "chromium" need something
- *  Playwright does only there (grant the clipboard, a DevTools session). WebKit is not the default yet: on CI's
- *  runners each whole run in it failed a few journeys on timeouts, different ones each time
- *  (F943). "phone" is the iPhone build in WebKit with touch (openPhone). */
+/** The Mac app runs in WebKit (WKWebView), so every Mac journey runs there by default: a bug only WebKit has (a
+ *  field's own ⌘Z that never came back to the app, F942) slipped past the Chromium runs. A journey that says
+ *  "chromium" needs something Playwright does only there (grant the clipboard, a DevTools session).
+ *  `ORE_E2E_MAC=chromium` runs the rest in Chromium too, to tell an engine difference from an app bug.
+ *  "phone" is the iPhone build in WebKit with touch (openPhone). */
 type Engine = "chromium" | "webkit" | "phone";
 
 let safari: Browser | undefined;
@@ -462,16 +485,35 @@ const journeys: [name: string, run: (page: Page) => Promise<void>, engine: Engin
 let file = "";
 export const from = (name: string) => void (file = name);
 
-export const journey = (name: string, run: (page: Page) => Promise<void>, engine: Engine = process.env.ORE_E2E_MAC === "webkit" ? "webkit" : "chromium") => void journeys.push([name, run, engine, file]);
+export const journey = (name: string, run: (page: Page) => Promise<void>, engine: Engine = process.env.ORE_E2E_MAC === "chromium" ? "chromium" : "webkit") => void journeys.push([name, run, engine, file]);
 
 export const TESTING = "The Testing Effect: Why Retrieval Beats Rereading";
 
 export const AGENTS = "Building Effective Agents";
 
 /** Opens a source from All sources, by its title. */
-export async function openSource(page: Page, title: string) {
+export async function openSource(page: Page, title: string, tab?: "Done") {
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.locator(".row").filter({ hasText: title }).first().click();
+  if (tab) await page.getByRole("tab", { name: tab }).click();
+  // Once its row has stopped moving, as he sees it: the list reads itself again and the source just read moves up,
+  // and a click begun before that landed on whatever row had moved under it (CI, WebKit). The move waits for the
+  // last source's `opened` write and the list's read after it (558 ms on a slow runner, F2227), so
+  // neither may be out, unless the journey holds a call on purpose (it opens a source during a held refresh).
+  // Not `loaded`, for the same reason.
+  const row = page.locator(".row").filter({ hasText: title }).first();
+  const reading = () => page.evaluate(() => {
+    const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_HOLD?: object };
+    if (Object.keys(w.__ORE_HOLD ?? {}).length) return false;
+    return (w.__ORE_INFLIGHT ?? []).some((c) => /^(ls|opened)\b/.test(c));
+  });
+  await until(`“${title}” stays put in the list`, async () => {
+    const a = await row.boundingBox();
+    if (await reading()) return false;
+    await page.waitForTimeout(80);
+    const b = await row.boundingBox();
+    return !!a && !!b && a.y === b.y && !(await reading());
+  });
+  await row.click();
   await page.locator(".doc-head").filter({ hasText: title }).waitFor();
 }
 
@@ -553,10 +595,22 @@ export async function noteSaved(page: Page) {
   await settled(page);
 }
 
-/** A Mac skill page opens on its note (D437): this shows its To read list. */
+/** A Mac skill page opens on its note (D440): this opens its Reading tab on To read (⌘1). */
 export async function toRead(page: Page) {
-  await page.locator(".skill-tabs").getByRole("tab", { name: "To read" }).click();
+  await page.locator(".skill-page").waitFor();
+  await page.keyboard.press("Meta+1");
+  await page.locator(".desk-reading-head").getByRole("tab", { name: "To read", selected: true }).waitFor();
 }
+
+/** One of a Mac skill page's tabs, as a click opens it. */
+export async function skillTab(page: Page, name: "Note" | "Reading" | "Questions" | "Tries") {
+  await page.locator(".desk-tabs").getByRole("tab", { name, exact: true }).click();
+}
+/** A try on a skill's Tries tab, in its list; and the one open beside the list. */
+export const tryRow = (page: Page, text: string) => page.locator(".desk-row[data-kind=try]").filter({ hasText: text });
+export const tryPage = (page: Page) => page.locator(".desk-one[data-kind=try]");
+/** Where he writes how a use went. */
+export const whatHappened = (page: Page) => page.getByRole("textbox", { name: "What happened" });
 
 /** Waits until a check holds, for a step that saves in the background. */
 export async function until(what: string, ok: () => Promise<boolean>, ms = 5000) {
@@ -565,6 +619,25 @@ export async function until(what: string, ok: () => Promise<boolean>, ms = 5000)
 }
 
 // —— what several files of journeys share ——
+
+/** Which edges of a box fade as painted, not as its styles say: its strip at each edge against its middle, over plain red. */
+export async function fadedEdges(page: Page, box: Locator): Promise<string> {
+  await box.scrollIntoViewIfNeeded();
+  const style = await page.addStyleTag({ content: "[data-red] { background: red !important; } [data-red] * { visibility: hidden !important; }" });
+  await box.evaluate((el) => el.toggleAttribute("data-red", true));
+  const { x, y, width: w, height: h } = (await box.boundingBox())!;
+  const at = (x: number, y: number) => page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 2, height: 2 } });
+  const [cx, cy] = [x + w / 2, y + h / 2];
+  const middle = await at(cx, cy);
+  const edges = { left: [x + 2, cy], right: [x + w - 5, cy], bottom: [cx, y + h - 5] } as const;
+  const faded: string[] = [];
+  for (const [side, [ex, ey]] of Object.entries(edges)) if (!(await at(ex, ey)).equals(middle)) faded.push(side);
+  await box.evaluate((el) => el.removeAttribute("data-red"));
+  await style.evaluate((el) => (el as Element).remove());
+  // Something landing above it meanwhile (the prequestions' line) moves it out from under the pictures: look again.
+  if ((await box.boundingBox())!.y !== y) return fadedEdges(page, box);
+  return faded.join(" ") || "none";
+}
 
 /** The middle of a phrase in the reader, scrolled into view. */
 export async function pointAt(page: Page, phrase: string, root = ".doc") {
@@ -647,7 +720,7 @@ export async function foundOnScreen(page: Page, words: string, within: string) {
 /** Waits until every `ore` call the page made has answered and what came back is drawn, three frames running
  *  with none outstanding (the mock counts them in `window.__ORE_PENDING`). A skill page draws its sources before
  *  its stats and note arrive, which then push them down: a press measured before that lands above the list. */
-export async function loaded(page: Page) {
+export async function loaded(page: Page, ms = 5000) {
   await until("the page has loaded what it asked for", () => page.evaluate(() => new Promise<boolean>((done) => {
     let frames = 0;
     const look = () => {
@@ -656,7 +729,7 @@ export async function loaded(page: Page) {
       requestAnimationFrame(() => setTimeout(look));
     };
     look();
-  })));
+  })), ms);
 }
 
 /** The `ore` CLI through the bridge, as the app calls it. */
@@ -735,8 +808,12 @@ export async function showAnswer(page: Page) {
   return (await isFact(page)) ? typeFact(page) : page.getByRole("button", { name: "No idea" }).click();
 }
 
+/** A rating is saved on its press and seen to land: until it has, the exercise on screen is still the one just rated. */
+export const ratingLanded = (page: Page) => page.locator(".review-rate[aria-busy]").waitFor({ state: "detached" });
+
 /** Shows the answer of the exercise on screen: No idea on an Explain one, its own answer typed on a Fact one. */
 export async function reveal(page: Page) {
+  await ratingLanded(page);
   // Brought back by ⌘Z as he answered it (his words and the check, F1020): it is revealed already.
   if (!(await page.getByLabel("Your answer").isVisible()) && (await page.getByRole("button", { name: "Good", exact: true }).isVisible()) && !(await page.getByRole("button", { name: "No idea" }).isVisible()) && !(await page.getByRole("radio", { name: "Think so" }).isVisible())) return;
   if (await isFact(page)) {
@@ -772,7 +849,7 @@ export function oreCalls(page: Page) {
   const rated: { card: string; ts: string }[] = [];
   const argsOf = (r: { postData(): string | null }) => (JSON.parse(r.postData() ?? "{}") as { args: string[] }).args;
   const isRating = (r: { method(): string; url(): string; postData(): string | null }) =>
-    r.method() === "POST" && r.url().endsWith("/ore") && argsOf(r)[0] === "review" && !argsOf(r).some((a) => a.startsWith("--undo"));
+    r.method() === "POST" && r.url().endsWith("/ore") && argsOf(r)[0] === "review" && !argsOf(r).some((a) => /^--(undo|grade)=/.test(a));
   // Ratings sent whose answer isn't read yet. A rating is known here only then, so `undoAll` waits for them:
   // run in a journey's `finally` right after the press, it found none and left a real review in the library (F866).
   let out = 0;
@@ -849,7 +926,59 @@ export type Rigged = { __ORE_FAIL?: Record<string, string>; __ORE_SLOW?: Record<
 
 export const failNext = (page: Page, command: string, why: string | null) => page.evaluate(([c, why]) => void ((window as unknown as Rigged).__ORE_FAIL = why ? { [c!]: why } : {}), [command, why] as const);
 
+/** The page's clock in the journey's hands, from its next load on. Something has twice handed clearTimeout a frame's handle under
+ *  it, and Playwright's error names nobody (F2231): this one says who asked for the frame and who cleared it. */
+export async function ownClock(page: Page, time?: Date | number) {
+  await page.clock.install(time === undefined ? undefined : { time });
+  await page.addInitScript(() => {
+    const { requestAnimationFrame: ask, clearTimeout: clear } = window;
+    const asked = new Map<number, string>();
+    const who = () => (new Error().stack ?? "").split("\n").slice(2, 7).join(" < ");
+    window.requestAnimationFrame = (f) => {
+      const id: number = ask((t) => (asked.delete(id), f(t)));
+      return asked.set(id, who()), id;
+    };
+    window.clearTimeout = (id) => {
+      if (typeof id === "number" && asked.has(id)) throw new Error(`clearTimeout was given a frame's handle by ${who()}; the frame was asked for by ${asked.get(id)}`);
+      clear(id as number);
+    };
+  });
+}
+
 // —— the iPhone build (D78): WebKit at 390×844, every press a real touch ——
+
+/** Whether what the locator finds, all it holds and all it is in have stopped moving (an endless spinner aside). WebKit
+ *  calls an animation over by the clock, up to a frame before the box is drawn where it ends: 19 of 40 sheets that had
+ *  "risen" still stood hundreds of points low (F1405). So a frame is drawn between the end and the answer: the screen's
+ *  own, since under `ownClock` the page's frames are timers and none may have been drawn (F2918). */
+const resting = (target: Locator) => target.evaluateAll(async (els) => {
+  const goes = (a: Animation) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity;
+  const moving = () => els.some((el) => {
+    for (let up = el.parentElement; up; up = up.parentElement) if (up.getAnimations().some(goes)) return true;
+    return el.getAnimations({ subtree: true }).some(goes);
+  });
+  if (moving()) return false;
+  const screen = (window as unknown as { __pwClock?: { builtins: Pick<Window, "requestAnimationFrame" | "setTimeout"> } }).__pwClock?.builtins ?? window;
+  await new Promise((drawn) => screen.requestAnimationFrame(() => screen.setTimeout(drawn, 0)));
+  return !moving();
+});
+
+/** Waits until what the locator finds stands still: measure, touch or drag it only after this. */
+export const atRest = (target: Locator) => until(`${target} has stopped moving`, () => resting(target));
+
+/** A key tapped, down and up in one moment, as a finger does. Playwright's own `press` lets go only once the page has
+ *  answered the key going down, so on a busy machine a tap of a key that means something held becomes a hold. */
+export const tapKey = (page: Page, key: string) => Promise.all([page.keyboard.down(key), page.keyboard.up(key)]);
+
+/** Waits until a note's editor is done taking the focus: up to 20 ms after a click it looks once more, and puts its own
+ *  caret back over a selection the page set meanwhile. Timers run in the order they are due, so this one comes after it. */
+export const editorAwake = (page: Page) => page.evaluate(() => new Promise<void>((done) => setTimeout(done, 60)));
+
+/** The iPhone's picture view is open and counts taps: for 350 ms after it opens it takes none (F2470). */
+export async function pictureOpen(page: Page) {
+  await page.locator(".figure-view.open").waitFor();
+  await page.waitForTimeout(350);
+}
 
 /** A real touch on the middle of what the locator finds, once it has stopped moving (a page or sheet sliding in). */
 export async function tap(page: Page, target: Locator) {
@@ -858,9 +987,18 @@ export async function tap(page: Page, target: Locator) {
   let b = await el.boundingBox();
   for (let i = 0; i < 20; i++) {
     await Bun.sleep(50);
+    const still = await resting(el);
     const now = await el.boundingBox();
-    if (now && b && now.x === b.x && now.y === b.y) break;
+    if (still && now && b && now.x === b.x && now.y === b.y) break;
     b = now;
+  }
+  if (!b) throw new Error(`nothing on screen to tap: ${target}`);
+  // A finger taps what it sees: while a toast lies over a row at the list's foot, it waits for it to go
+  // (a list of 52 pt skill rows put New skill under the toast of a refusal a moment before).
+  for (let i = 0; i < 30 && b && await el.evaluate((e, [x, y]) => !e.contains(document.elementFromPoint(x, y)) && !!document.elementFromPoint(x, y)?.closest(".toasts"), [b.x + b.width / 2, b.y + b.height / 2] as const); i++) {
+    await Bun.sleep(200);
+    await el.scrollIntoViewIfNeeded();
+    b = await el.boundingBox();
   }
   if (!b) throw new Error(`nothing on screen to tap: ${target}`);
   await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
@@ -888,13 +1026,20 @@ export async function phoneTab(page: Page, name: "Today" | "Feed" | "Sources" | 
 
 /** On a skill's page, opens one of its sheets from the floating toolbar (D438): its
  *  sources or its questions. Answers the sheet, once it has slid up. */
-export async function skillSheet(page: Page, name: "Sources" | "Questions") {
+export async function skillSheet(page: Page, name: "Reading" | "Questions") {
   await slid(page);
   await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: name }));
   const sheet = page.locator(".phone-sheet");
   await sheet.waitFor();
   await page.waitForTimeout(350);
   return sheet;
+}
+
+/** Opens a skill's Tries from its toolbar. */
+export async function phoneTries(page: Page) {
+  await slid(page);
+  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Tries" }));
+  await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
 }
 
 /** Opens a source from the Sources tab, by its title. */
@@ -912,6 +1057,17 @@ export async function phoneReaderReady(page: Page) {
   await page.locator(".phone-reader .reader-scroll[data-whole]").waitFor();
 }
 
+/** One touch event at a point, and on the lift the click a browser may send there. */
+export const finger = (page: Page, type: string, x: number, y: number) =>
+  page.evaluate(([type, x, y]) => {
+    const el = document.elementFromPoint(x as number, y as number)!;
+    const t = { clientX: x, clientY: y, target: el, identifier: 1 };
+    const e = new Event(type as string, { bubbles: true, cancelable: true });
+    Object.assign(e, { touches: type === "touchend" ? [] : [t], changedTouches: [t] });
+    el.dispatchEvent(e);
+    if (type === "touchend") document.elementFromPoint(x as number, y as number)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x as number, clientY: y as number }));
+  }, [type, x, y] as const);
+
 /** A finger held still on the middle of the target for `ms`, then lifted, with the few points of drift a real
  *  finger makes (Playwright's touchscreen only taps). Touch events built in the page, then the click a browser may
  *  send on the lift, at that point: on whatever opened under the finger. */
@@ -924,15 +1080,7 @@ export async function press(page: Page, target: Locator, ms = 650) {
     b = now;
   }
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-  const send = (type: string, dx: number) =>
-    page.evaluate(([type, x, y]) => {
-      const el = document.elementFromPoint(x as number, y as number)!;
-      const t = { clientX: x, clientY: y, target: el, identifier: 1 };
-      const e = new Event(type as string, { bubbles: true, cancelable: true });
-      Object.assign(e, { touches: type === "touchend" ? [] : [t], changedTouches: [t] });
-      el.dispatchEvent(e);
-      if (type === "touchend") document.elementFromPoint(x as number, y as number)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x as number, clientY: y as number }));
-    }, [type, x + dx, y] as const);
+  const send = (type: string, dx: number) => finger(page, type, x + dx, y);
   await send("touchstart", 0);
   for (let i = 0; i < ms / 100; i++) (await Bun.sleep(100), await send("touchmove", i % 2 ? 2 : 0));
   await send("touchend", 0);
@@ -1022,7 +1170,7 @@ export const NOTED_TEXT = `# ${NOTED}
 
 The keeper trimmed the wick every evening before the boats came in.[^1] Nobody had asked her to; the harbour board had stopped paying for oil two winters before, and what burned was her own.[^2]
 
-[^1]: The harbour ledger of 1911 gives the hours: dusk until the last boat.
+[^1]: The harbour ledger of 1911 gives the hours: dusk until the last boat.[^2]
 
     $$
     t = \\sqrt{2h}
@@ -1048,14 +1196,11 @@ export async function textFile(name: string, text: string) {
   return path;
 }
 
-/** A double tap on the iPhone reader's text. The Reader takes no tap within 150 ms of a scroll (a tap that stops a
- *  scroll is no tap), and a journey has just scrolled its paragraph into view, so this first waits, by the page's
- *  own clock, until the page has drawn and no scroll has come for 250 ms: a fixed wait counted here said nothing
- *  of when a busy page sent its scroll, and the first tap was thrown away (F856). Then both taps are sent at once,
- *  so the second never waits for the first's answer and the two stay inside the Reader's 350 ms. */
-export async function doubleTap(page: Page, x: number, y: number) {
+/** The iPhone reader ignores a tap within 150 ms of a scroll. A delay in the test doesn't
+ *  say when WebKit delivered that scroll (F856). Wait for the page itself to stop moving. */
+export async function readerStill(page: Page) {
   await page.evaluate(() => new Promise<void>((done) => {
-    // What the page saw of this double tap, for the failure's message: each scroll and touch, in ms from its start.
+    // What the page saw of the taps, for the failure's message: each scroll and touch, in ms from its start.
     const w = window as unknown as { __TAPS: string[]; __tapsOff?: () => void };
     w.__tapsOff?.();
     const t0 = performance.now();
@@ -1071,6 +1216,11 @@ export async function doubleTap(page: Page, x: number, y: number) {
     const frame = () => (performance.now() - last > 250 ? (seen.push(`still@${Math.round(performance.now() - t0)}`), done()) : requestAnimationFrame(frame));
     requestAnimationFrame(frame);
   }));
+}
+
+/** Send both taps together so the second never waits for the first's answer and stays inside 350 ms. */
+export async function doubleTap(page: Page, x: number, y: number) {
+  await readerStill(page);
   await Promise.all([page.touchscreen.tap(x, y), page.touchscreen.tap(x, y)]);
 }
 
@@ -1101,7 +1251,7 @@ export async function swipe(page: Page, from: [number, number], to: [number, num
 
 /** A pushed screen has finished sliding in (D331): measure where things are only after this. */
 export function slid(page: Page) {
-  return until("the screen has slid in", () => page.evaluate(() => ![...document.querySelectorAll(".phone-full, .phone-shell")].some((el) => el.getAnimations().length)));
+  return atRest(page.locator(".phone-full, .phone-shell"));
 }
 
 /** A new question typed in Collected sits where its row will: no line above it, no box around it, and the Questions
@@ -1141,8 +1291,8 @@ export const emit = (page: Page, event: string) => page.evaluate((e) => (window 
 
 /** Seconds each file of journeys took in CI (e2e/timings.json), so the parts are shared out by time, not by how many
  *  journeys they hold: by count, CI's six parts ran from 8.5 to 12.7 minutes (2026-11-29). A file missing from it
- *  counts 6 s a journey, the median then being 5. Refresh it from a CI run's `timings:` lines when a part runs minutes
- *  longer than the others; a stale number only makes the parts uneven, never fails a run. */
+ *  counts 6 s a journey, the median then being 5 (a unit test fails while one is missing). `bun e2e/timings.ts` refreshes it
+ *  from master's last green runs; a stale number only makes the parts uneven, never fails a run. */
 const TIMINGS: Record<string, number> = JSON.parse(readFileSync(join(import.meta.dir, "timings.json"), "utf8"));
 
 /** Runs the journeys picked (a name given on the command line, ORE_E2E_FILE), file by file, each file on a fresh
@@ -1151,6 +1301,8 @@ const TIMINGS: Record<string, number> = JSON.parse(readFileSync(join(import.meta
 export async function run() {
   const stop = await app();
   let failed = 0;
+  /** Journeys in a row whose page never opened. */
+  let shut = 0;
   const picked = journeys.filter(([name, , , file]) => (!only || name.includes(only)) && (!onlyFile || onlyFile.includes(file)) && (!onlyNames || onlyNames.has(name)));
   const weight = (f: string) => TIMINGS[f] ?? 6 * picked.filter((j) => j[3] === f).length;
   const files = [...new Set(picked.map((j) => j[3]))].sort();
@@ -1169,10 +1321,14 @@ export async function run() {
     console.log(`\n${f}`);
     for (const [name, journey, engine] of picked.filter((j) => j[3] === f).flatMap((j) => Array(Number(process.env.ORE_E2E_REPEAT ?? 1)).fill(j) as typeof journeys)) {
       let page: Page | undefined;
+      let dead = false;
       running = name;
       const t0 = Date.now();
       try {
+        // Where he stopped is kept in the library too (packages/core/src/places.ts): a source opens at its top again.
+        if (made) rmSync(join(made, "reading"), { recursive: true, force: true });
         page = await open(url, engine);
+        shut = 0;
         if (MIDDAY_OFFSET !== null && !zoned.has(engine)) {
           // The zone is only worth having if everything took it: each browser's first page, and this process, say so.
           const at = [await page.evaluate(() => new Date().getTimezoneOffset()), new Date().getTimezoneOffset()];
@@ -1206,24 +1362,35 @@ export async function run() {
         await page?.screenshot({ path: shot }).catch(() => {});
         // The `ore` calls still out and the last ones answered: a step that timed out behind a slow or failed call
         // says so, where a screenshot alone left the cause open (F142, F651).
-        const calls = await page?.evaluate(() => {
-          const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_LOG?: string[]; __TAPS?: string[] };
-          // A double tap's touches and the scrolls around them, in ms of the page's clock (`doubleTap`, F856).
-          return `ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}${w.__TAPS ? `; last double tap: ${w.__TAPS.join(" ")}` : ""}`;
-        }).catch(() => "");
-        // The error's first two lines, then the end of Playwright's call log: what was in the way of a click that timed out.
+        // A page that has died says that, and is not waited for: its click only read "Timeout" (F2437).
+        const calls = page && await Promise.race([Bun.sleep(5000).then(() => "the page stopped answering"), page.evaluate(() => {
+          const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_LOG?: string[]; __TAPS?: string[]; __PRESSES?: string[] };
+          // Touches and the scrolls around them, in ms of the page's clock (`readerStill`, F856).
+          return `ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}; last presses: ${JSON.stringify(w.__PRESSES ?? [])}${w.__TAPS ? `; last taps: ${w.__TAPS.join(" ")}` : ""}`;
+        }).catch((e: Error) => `the page is gone: ${e.message.split("\n")[0]}`)]);
+        dead = !!calls?.startsWith("the page ");
+        // The error's first two lines, then from Playwright's call log what it waited for and the end: what was
+        // in the way of a click that timed out.
         const lines = (e as Error).message.split("\n").filter((l) => l.trim());
         const log = lines.findIndex((l) => /^\s*Call log/.test(l));
-        const why = [...(log < 0 ? lines : lines.slice(0, log)).slice(0, 2), ...(log < 0 ? [] : lines.slice(log + 1).slice(-4))].join("\n      ");
+        const why = [...(log < 0 ? lines : lines.slice(0, log)).slice(0, 2), ...(log < 0 ? [] : lines.slice(log + 1).filter((_, i, all) => !i || i >= all.length - 4))].join("\n      ");
+        // The app's server or the browser is stuck, not a journey: timing out each of the rest took a part 27 min (F2239).
+        if (!page) shut++;
         console.log(`FAIL  ${name}\n      ${why}${calls ? `\n      ${calls}` : ""}${page ? `\n      screenshot: ${shot}` : ""}`);
+        if (shut === 3) {
+          console.log(`::error::stopped: the app did not open three times in a row at ${url} (${engine})`);
+          break;
+        }
       }
       // A call the app makes as a journey ends (Settings closing, the window taking focus back) was cut off by the
       // close, which WebKit reports as a page error "due to access control checks" (F749): the page closes once no
       // ore call has been in flight for 300 ms, or after three seconds whatever is left.
-      if (page) await calm(page);
+      // His place in a source goes out first, as he leaves the window: sent by the close, it landed in the next journey's library.
+      if (page && !dead) await page.evaluate(() => void dispatchEvent(new Event("blur"))).catch(() => {}), await calm(page);
       await page?.close();
     }
     await done();
+    if (shut === 3) break;
   }
   await browser.close();
   await safari?.close();
@@ -1231,10 +1398,11 @@ export async function run() {
   shell?.stop(true);
   if (PHONE_LIB && !process.env.ORE_PHONE_LIBRARY) rmSync(PHONE_LIB, { recursive: true, force: true });
   // The style rules a regex can't see (nested frames, off-ramp font sizes), on a fresh library of its own.
-  if (!only && !onlyFile && !onlyNames && shard === shards) {
+  if (!only && !onlyFile && !onlyNames && shard === shards && shut < 3) {
     const done = await library("");
-    const style = Bun.spawnSync(["bun", join(MOCK, "style-check.ts"), url], { env: { ...process.env, ORE_BRIDGE: String(BRIDGE) }, stdout: "inherit", stderr: "inherit" });
-    if (style.exitCode !== 0) { failed++; console.log("FAIL  style-check"); } else console.log("ok    style-check");
+    // Not spawnSync: this process serves the app the check opens.
+    const style = Bun.spawn(["bun", join(MOCK, "style-check.ts"), url], { env: { ...process.env, ORE_BRIDGE: String(BRIDGE) }, stdout: "inherit", stderr: "inherit" });
+    if ((await style.exited) !== 0) { failed++; console.log("FAIL  style-check"); } else console.log("ok    style-check");
     await done();
   }
   // This part's files in seconds, for e2e/timings.json.
@@ -1248,7 +1416,8 @@ export async function run() {
 
 /** What a name or a text in another script, or one word wider than its column, breaks on the screen as it is now
  *  (the `intl` library's journeys): the window scrolling sideways, a pane that scrolls sideways and is not a table,
- *  code or a formula, text drawn outside the window, and text cut at its box's edge with no "…" to say so.
+ *  code or a formula, text drawn outside the window, text cut at its box's edge with no "…" to say so, and text drawn
+ *  on past the lines it is cut to.
  *  Throws naming each. `ORE_E2E_SHOTS=<folder>` also saves a picture of the screen, named `what`. */
 export async function layout(page: Page, what: string, allow: RegExp[] = []) {
   await page.waitForTimeout(250);
@@ -1270,6 +1439,8 @@ export async function layout(page: Page, what: string, allow: RegExp[] = []) {
         if (/auto|scroll/.test(s.overflowX)) out.push(`${name(el)} scrolls sideways by ${over}px`);
         else if (ownText(el) && /hidden|clip/.test(s.overflowX) && s.textOverflow !== "ellipsis" && !s.webkitLineClamp?.match(/\d/) && s.whiteSpace === "nowrap") out.push(`${name(el)} is cut with no “…”`);
       }
+      // Cut to so many lines, but the lines past the cut are still drawn, over what stands below (F2833).
+      if (/\d/.test(s.webkitLineClamp) && s.overflowY === "visible" && el.scrollHeight > el.clientHeight + 2) out.push(`${name(el)} runs ${el.scrollHeight - el.clientHeight}px past its ${s.webkitLineClamp} lines`);
       if (!ownText(el)) continue;
       // Arabic or Hebrew set left to right: its full stop lands at the wrong end, and "…" cuts its first words.
       const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("");

@@ -304,7 +304,8 @@ test("an offloaded session log cannot hide a retry owed past midnight (F1877)", 
   expect(() => reviewOpening(lib, now, { start: true })).toThrow(/session.*iCloud.*Finder/i);
   expect(() => today(lib, now)).toThrow(/session.*iCloud.*Finder/i);
   renameSync(holder, file);
-  expect(reviewOpening(lib, now, { start: true }).queue[0]).toMatchObject({ id: card.meta.id, relearn: true });
+  // Without `start`: a new session's first queue owes nothing to one left open, which its start ends (F597).
+  expect(reviewOpening(lib, now, {}).queue[0]).toMatchObject({ id: card.meta.id, relearn: true });
   expect(today(lib, now).caught_up).toBe(false);
 });
 

@@ -22,13 +22,19 @@ import { CalendarBlank, Callout, CaretRight, CheckSquare, Code, Heading1, Headin
 import { ore, oreWith, PHONE, type Diagram } from "../ore";
 import { usePeek } from "../Peek";
 import { errorText, type Notify } from "../util";
+import { useMore } from "../more";
 import { calloutSchema, diagramName, toggleSchema, toggleSummarySchema } from "./blocks";
 import { board, sizeOf, withSize, type Size } from "./board";
 import { createEditor, markdownOf, menuTrigger, slashMatch } from "./editor";
-import { lastPaint, paint } from "./colors";
+import { setMenuOpen } from "./tables";
+import { COLORS, lastPaint, NAMES, paint, type Color, type Paint } from "./colors";
+import { paintCaretBlock, swatch } from "./block-menu";
+import { itemAt, lineAtEnd } from "./notion";
+import { slug } from "../heading-link";
 import { mathBlockSchema, mathInlineSchema, mathViews } from "./math";
 import * as Popover from "@radix-ui/react-popover";
 import { dateRows } from "./dates";
+import { ghostPlugin, ghosts } from "./prompts";
 import { keepUnedited, unreadable } from "./preserve";
 import { BlockHandle, nearest, spot, type Spot } from "./BlockHandle";
 import { copiedFiles, pastesFiles } from "../copied";
@@ -47,9 +53,9 @@ export type SourceQuote = { target: LinkTarget; words: string };
 
 export type NoteEditorHandle = {
   focus: () => void;
-  /** Notion's click below the note: the caret at the end, on a new empty line when the note ends in a block that
-   *  holds no text (a diagram, a table, a list). */
-  focusEnd: () => void;
+  /** Notion's click below the note: the caret on a new empty line at its end (`lineAtEnd`); a press `at` a point
+   *  beside a line puts it at that line. */
+  focusEnd: (at?: { x: number; y: number }) => void;
   /** Append the passage and its link together, with the caret on a fresh line below it. */
   quote: (q: SourceQuote) => void;
   /** Notion's +: a new line at the end with the / menu open; Esc takes the line back out. */
@@ -63,21 +69,6 @@ export type NoteEditorHandle = {
   /** Whether he has written anything in the open block yet (text, or a diagram or image). */
   written: () => boolean;
 };
-
-/** The scaffold's lines, as node decorations mapped through his edits: the heading first, then the
- *  prompt lines, each carrying its prompt. */
-const ghosts = new PluginKey<DecorationSet>("ore-ghosts");
-const ghostPlugin = $prose(
-  () =>
-    new Plugin<DecorationSet>({
-      key: ghosts,
-      state: {
-        init: () => DecorationSet.empty,
-        apply: (tr, set) => tr.getMeta(ghosts) ?? set.map(tr.mapping, tr.doc),
-      },
-      props: { decorations: (state) => ghosts.getState(state) ?? null },
-    }),
-);
 
 /** Where the scaffold's block starts (its heading), mapped through his edits: renaming the heading
  *  or writing above it never loses the block. */
@@ -203,14 +194,17 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   const wantFocus = useRef(false);
   useImperativeHandle(ref, () => ({
     focus: () => (editor.current ? editor.current.action((ctx) => ctx.get(editorViewCtx).focus()) : void (wantFocus.current = true)),
-    focusEnd: () => {
+    focusEnd: (at) => {
       if (!editor.current) return void (wantFocus.current = true);
       editor.current.action((ctx) => {
         const v = ctx.get(editorViewCtx);
-        const { doc, schema } = v.state;
-        let tr = v.state.tr;
-        if (doc.lastChild?.type !== schema.nodes.paragraph) tr = tr.insert(doc.content.size, schema.nodes.paragraph!.create());
-        v.dispatch(tr.setSelection(TextSelection.atEnd(tr.doc)).scrollIntoView());
+        const last = v.dom.lastElementChild?.getBoundingClientRect();
+        // Beside a line, not under the note: the caret at that line, as Notion puts it.
+        if (at && last && at.y < last.bottom) {
+          const r = v.dom.getBoundingClientRect();
+          const hit = v.posAtCoords({ left: Math.min(Math.max(at.x, r.left + 1), r.right - 1), top: at.y });
+          if (hit) v.dispatch(v.state.tr.setSelection(TextSelection.near(v.state.doc.resolve(hit.pos))));
+        } else v.dispatch(lineAtEnd(v.state).scrollIntoView());
         v.focus();
       });
     },
@@ -221,7 +215,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         const last = doc.lastChild;
         // An empty last line is reused, as Notion does, so repeated clicks never stack blank lines.
         const reuse = !!last && last.type === schema.nodes.paragraph && last.content.size === 0;
-        const at = reuse ? doc.content.size - last!.nodeSize : doc.content.size;
+        const at = reuse ? doc.content.size - last.nodeSize : doc.content.size;
         let tr = v.state.tr;
         if (!reuse) tr = tr.insert(at, schema.nodes.paragraph!.create());
         tr = tr.insertText("/", at + 1);
@@ -304,8 +298,13 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         pos += line.nodeSize;
       }
       tr.setMeta(ghosts, DecorationSet.create(tr.doc, decos)).setMeta(blockStart, kept?.at ?? at);
-      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + (head?.nodeSize ?? 0) + 1)).scrollIntoView());
+      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + (head?.nodeSize ?? 0) + 1)));
       v.focus();
+      // The block opens at the top of the note, with room to write under it (`.block-end`): under earlier chapters'
+      // recalls its prompts stood on the last line or out of sight.
+      const pane = v.dom.closest<HTMLElement>(".mynotes-text");
+      const top = v.nodeDOM(kept?.at ?? at);
+      if (pane && top instanceof HTMLElement) pane.scrollTop += top.getBoundingClientRect().top - pane.getBoundingClientRect().top - parseFloat(getComputedStyle(pane).paddingTop);
     });
 
   useEffect(() => {
@@ -325,7 +324,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       original,
       // Also when the edit is taken back to the text as loaded, so the undone version is saved over.
       (md) => base !== null && live.current.p.onChange(keepUnedited(original, base, md)),
-      [menuPlugin(live, setMenu, setIndex), ...(PHONE ? [] : [selBarPlugin(host, showSel)]), ...(PHONE ? [barWatch] : []), imagePaste(live), imageView(live), ...mathViews((pos) => live.current.editMath(pos)), followRenames(live), toggleView, ghostPlugin, blockStartPlugin],
+      [menuPlugin(live, setMenu, setIndex), ...(PHONE ? [] : [selBarPlugin(host, showSel)]), ...(PHONE ? [barWatch] : []), imagePaste(live), imageView(live), ...mathViews((pos) => live.current.editMath(pos)), followRenames(live), toggleView, $prose(ghostPlugin), blockStartPlugin],
     ).then((e) => {
       if (gone) return void e.destroy();
       if (unreadable(original, markdownOf(e))) {
@@ -435,8 +434,8 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         run: () => {
           const v = clear(menu);
           if (!v) return;
-          const mark = linkSchema.type(ctxOf(editor.current!)).create({ href: `ore:${t.kind}/${t.id}` });
-          v.dispatch(v.state.tr.replaceSelectionWith(v.state.schema.text(t.title, [mark]), false).setStoredMarks([]));
+          const mark = linkSchema.type(editor.current!.ctx).create({ href: `ore:${t.kind}/${t.id}` });
+          v.dispatch(v.state.tr.replaceSelectionWith(v.state.schema.text(t.title, [mark]), false));
           v.focus();
         },
       }));
@@ -451,7 +450,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
     const turn = (kind: Kind, there: () => void) => () => {
       const v = clear(menu);
       const tr = v && turnAtCaret(v.state, kind);
-      if (tr) v!.dispatch(tr.scrollIntoView());
+      if (tr) v.dispatch(tr.scrollIntoView());
       else there();
     };
     const all: Row[] = [
@@ -471,9 +470,8 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           call(wrapInBulletListCommand.key)();
           const v = view();
           if (!v) return;
-          const { $from } = v.state.selection;
-          for (let d = $from.depth; d > 0; d--)
-            if ($from.node(d).type.name === "list_item") return v.dispatch(v.state.tr.setNodeAttribute($from.before(d), "checked", false));
+          const item = itemAt(v.state.selection.$from);
+          if (item) v.dispatch(v.state.tr.setNodeAttribute(item.pos, "checked", false));
         }),
       },
       { label: "Quote", icon: Quotes, group: "Text", sub: '"', run: turn("quote", call(wrapInBlockquoteCommand.key)) },
@@ -484,7 +482,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         sub: "> [!note]",
         run: turn("callout", () => {
           const v = view();
-          if (v) wrapIn(calloutSchema.type(ctxOf(editor.current!)), { kind: "note" })(v.state, v.dispatch);
+          if (v) wrapIn(calloutSchema.type(editor.current!.ctx), { kind: "note" })(v.state, v.dispatch);
         }),
       },
       ...[0, 1, 2, 3].map((level) => ({
@@ -495,7 +493,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         run: turn(level ? (`th${level}` as Kind) : "toggle", () => {
           const v = view();
           if (!v) return;
-          const ctx = ctxOf(editor.current!);
+          const ctx = editor.current!.ctx;
           const node = toggleSchema.type(ctx).create({ level }, [toggleSummarySchema.type(ctx).create(), v.state.schema.nodes.paragraph!.create()]);
           const { $from } = v.state.selection;
           const empty = $from.parent.type.name === "paragraph" && !$from.parent.content.size;
@@ -516,7 +514,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           const v = clear(menu);
           if (!v) return;
           const at = v.state.selection.from;
-          v.dispatch(v.state.tr.replaceSelectionWith(mathInlineSchema.type(ctxOf(editor.current!)).create()));
+          v.dispatch(v.state.tr.replaceSelectionWith(mathInlineSchema.type(editor.current!.ctx).create()));
           live.current.editMath(at);
         },
       },
@@ -529,7 +527,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           const v = clear(menu);
           if (!v) return;
           const { $from } = v.state.selection;
-          const node = mathBlockSchema.type(ctxOf(editor.current!)).create();
+          const node = mathBlockSchema.type(editor.current!.ctx).create();
           // On an empty line of its own it takes the line; anywhere else (a list, a table) it goes below the block.
           const empty = $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;
           const at = empty ? $from.before() : $from.after(1);
@@ -553,6 +551,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         ? []
         : [{
             label: "Diagram",
+            names: ["drawing", "sketch", "map", "matrix"],
         icon: TreeStructure,
         group: "Insert",
             sub: "Map, sketch, matrix",
@@ -584,11 +583,32 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           if (v) v.dispatch(v.state.tr.insertText("@"));
         },
       },
+      // Notion's /red, /red background and /default: the caret's whole block, found only by a search.
+      ...(q
+        ? ([null, ...COLORS] as (Color | null)[]).flatMap((c) =>
+            ([true, false] as const).map((fg): Row => {
+              const p: Paint = { on: fg ? "text" : "back", color: c };
+              return {
+                label: `${c ? NAMES[c] : "Default"} ${fg ? "text" : "background"}`,
+                icon: () => swatch(c, fg),
+                group: "Color",
+                run: () => {
+                  const v = clear(menu);
+                  const tr = v && paintCaretBlock(v.state, p);
+                  if (tr) v.dispatch(tr);
+                },
+              };
+            }),
+          )
+        : []),
     ];
-    return all.filter((r) => slashMatch(r.label, r.names ?? [], q));
+    // Rows whose name starts with the search come first, as in Notion: /red is Red before Numbered list.
+    const starts = (r: Row) => Number(!r.label.toLowerCase().replace(/[^a-z0-9]/g, "").startsWith(q.replace(/[^a-z0-9#]/g, "")));
+    return all.filter((r) => slashMatch(r.label, r.names ?? [], q)).sort((a, b) => starts(a) - starts(b));
   };
   const rows = rowsFor(menu);
   const menuBox = useRef<HTMLDivElement>(null);
+  const menuRef = useMore(menuBox);
   useMenuPlace(menuBox, view, menu, rows.length, index);
   /** Selects the row under a pointer that moved. A menu that opens under a resting pointer keeps
    *  its first row, as in Notion and Raycast; mouseenter would fire there and select another. */
@@ -607,7 +627,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
     if (!v) return false;
     const at = d.at;
     d.at = undefined;
-    const img = imageSchema.type(ctxOf(editor.current!)).create({ src: `diagrams/${name}.excalidraw`, alt: "Diagram" });
+    const img = imageSchema.type(editor.current!.ctx).create({ src: `diagrams/${name}.excalidraw`, alt: "Diagram" });
     const tr = v.state.tr.setSelection(TextSelection.create(v.state.doc, Math.min(at, v.state.doc.content.size)));
     v.dispatch(tr.replaceSelectionWith(img));
     // Reported now, not after the editor's pause: focus is in the drawing, so no blur saves it, and
@@ -708,7 +728,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       const src = await live.current.p.onAttach(f);
       const v = view();
       if (!src || !v) continue;
-      const img = imageSchema.type(ctxOf(editor.current!)).create({ src, alt: "" });
+      const img = imageSchema.type(editor.current!.ctx).create({ src, alt: "" });
       if (before === undefined) {
         v.dispatch(v.state.tr.replaceSelectionWith(img).scrollIntoView());
       } else {
@@ -733,7 +753,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
     const spotAt = (x: number, y: number) => {
       const v = view();
       if (!v) return null;
-      spots ??= topGaps(v.state.doc).map((g) => spot(v, g));
+      spots ??= topGaps(v.state.doc).flatMap((g) => spot(v, g) ?? []);
       return nearest(spots, x, y);
     };
     const drag = (e: Event) => {
@@ -796,7 +816,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       {PHONE && <KeyboardBar view={view} targets={p.targets} onPicture={() => void live.current.putImages([undefined])} />}
       {sel && !menu && <SelectionBar key={`${sel.from}-${sel.to}`} view={view} sel={sel} targets={p.targets} onDone={() => showSel(null)} askLink={askLink} linkNow={linkNow} />}
       {menu && (menu.kind !== "date" || rows.length > 0) && (
-        <div ref={menuBox} className="note-menu" role="listbox" onMouseDown={(e) => e.preventDefault()}>
+        <div ref={menuRef} className="note-menu" role="listbox" onMouseDown={(e) => e.preventDefault()}>
           {rows.length ? (
             rows.map((r, i) => {
               const Glyph = r.icon;
@@ -861,8 +881,6 @@ type Live = {
   };
 };
 
-const ctxOf = (e: Editor) => e.ctx;
-
 /** A pasted screenshot or copied image goes into the note, as in Notion, not into the library as a
  *  source. A file copied in Finder pastes only its name, so its path comes from the Mac's pasteboard
  *  (another kind of file still pastes its name); copied HTML with a picture in it pastes as HTML. */
@@ -920,11 +938,6 @@ const copiedFrom = (): Copied | null => {
     return null;
   }
 };
-const diagramsOf = (s: Slice) => {
-  const names: string[] = [];
-  s.content.descendants((n) => void (n.type.name === "image" && diagramName(String(n.attrs.src)) && names.push(diagramName(String(n.attrs.src))!)));
-  return names;
-};
 /** The pictures a slice links that are files beside its note (`images/…`). */
 const imagesOf = (s: Slice) => {
   const srcs: string[] = [];
@@ -971,7 +984,7 @@ async function bringDiagrams(live: Live, view: EditorView, from: string[], names
 function imagePaste(live: Live) {
   const copy = (view: EditorView) => {
     const sel = view.state.selection.content();
-    const c: Copied = { noteArgs: [...live.current.p.noteArgs], dir: live.current.p.dir, names: diagramsOf(sel), images: imagesOf(sel) };
+    const c: Copied = { noteArgs: [...live.current.p.noteArgs], dir: live.current.p.dir, names: diagramsIn(sel.content), images: imagesOf(sel) };
     try {
       if (c.names.length || c.images.length) localStorage.setItem(COPIED, JSON.stringify(c));
       else localStorage.removeItem(COPIED);
@@ -1011,7 +1024,7 @@ function imagePaste(live: Live) {
           transformPasted: (slice, view) => {
             const c = copiedFrom();
             if (!c || c.noteArgs.join(" ") === live.current.p.noteArgs.join(" ")) return slice;
-            const names = diagramsOf(slice).filter((n) => c.names.includes(n));
+            const names = diagramsIn(slice.content).filter((n) => c.names.includes(n));
             if (names.length) setTimeout(() => void bringDiagrams(live, view, c.noteArgs, names));
             const to = landed;
             if (!to) return slice;
@@ -1080,7 +1093,10 @@ function imagePaste(live: Live) {
 /** Opens the `/` and `[[` menus from the text before the caret, drives them from the keyboard,
  *  and opens links on click. */
 function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n: number) => void) {
+  let pm: EditorView | null = null;
   const show = (m: Menu | null) => {
+    // The editor's own Enter and Tab (a table cell's, a to-do's) come before the menu's and leave them to it.
+    if (pm) setMenuOpen(pm, !!m);
     const was = live.current.menu;
     live.current.menu = m;
     if (m && (m.kind !== was?.kind || m.query !== was?.query)) {
@@ -1111,7 +1127,7 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
   return $prose(
     () =>
       new Plugin({
-        view: () => ({ update: detect }),
+        view: (v) => ((pm = v), { update: detect }),
         props: {
           handleKeyDown: (view, e) => {
             const { menu, index } = live.current;
@@ -1243,14 +1259,11 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
             mousedown: (view, e) => {
               const li = e.target as HTMLElement;
               if (!li.matches?.('li[data-item-type="task"]')) return false;
-              const $pos = view.state.doc.resolve(view.posAtDOM(li, 0));
-              for (let d = $pos.depth; d > 0; d--)
-                if ($pos.node(d).type.name === "list_item") {
-                  e.preventDefault();
-                  view.dispatch(view.state.tr.setNodeAttribute($pos.before(d), "checked", !$pos.node(d).attrs.checked));
-                  return true;
-                }
-              return false;
+              const item = itemAt(view.state.doc.resolve(view.posAtDOM(li, 0)));
+              if (!item) return false;
+              e.preventDefault();
+              view.dispatch(view.state.tr.setNodeAttribute(item.pos, "checked", !item.node.attrs.checked));
+              return true;
             },
           },
           handleClick: (view, pos, e) => {
@@ -1264,7 +1277,6 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
             if (/^(?:https?:\/\/|mailto:)/i.test(href)) void openUrl(href).catch((err) => live.current.p.notify(`Couldn’t open the link: ${errorText(err)}`, "error"));
             else if (href.startsWith("#")) {
               // A heading in this note, as a source's own heading links go (Notion's block links).
-              const slug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
               let id = href.slice(1);
               try {
                 id = decodeURIComponent(id);
@@ -1355,8 +1367,8 @@ function imageView(live: Live) {
   });
 }
 
-/** The diagrams a note links, by name, once per link. */
-function diagramsIn(doc: PmNode): string[] {
+/** The diagrams a note, or a piece of one, links, by name, once per link. */
+function diagramsIn(doc: Pick<PmNode, "descendants">): string[] {
   const out: string[] = [];
   doc.descendants((n) => {
     const name = n.type.name === "image" ? diagramName(String(n.attrs.src ?? "")) : null;
@@ -1397,12 +1409,19 @@ function followRenames(live: Live) {
   );
 }
 
+/** How wide a drawing is drawn on the iPhone's skill page. */
+const POCKET = 860;
+/** A drawing on the skill page was opened: what it shows, and the way into its editor. */
+export const DIAGRAM_OPEN = "ore:diagram-open";
+export type DiagramOpened = { name: string; dom: HTMLElement; scene: NonNullable<Diagram["scene"]>; byKey: boolean; edit: () => void };
+
 /** The scene each preview last read, so opening it skips reading the file again. */
 const lastRead = new Map<string, Diagram>();
 
 function diagramView(live: Live, name: string, node: PmNode, view: EditorView, getPos: () => number | undefined) {
   const dom = document.createElement("div");
   dom.className = "note-diagram";
+  dom.dataset.name = name;
   dom.contentEditable = "false";
   dom.setAttribute("role", "button");
   // A Tab stop that says how it opens, and Enter or Space opens it, as a click does (F1197).
@@ -1413,13 +1432,26 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
   inner.className = "note-diagram-view";
   inner.textContent = "…";
   dom.append(inner);
-  dom.addEventListener("click", () => live.current.draw(name));
+  // On the Mac's skill page a drawing steps into focus to be read, walked through or drawn from memory
+  // (skill/DiagramFocus.tsx), where Edit opens the editor. An empty one goes straight to the editor.
+  const desk = () => dom.closest<HTMLElement>(".skill-page:is(.desk, .pocket)");
+  let asked: { byKey: boolean } | null = null;
+  let missed = false;
+  const open = (byKey = false) => {
+    const read = lastRead.get(key);
+    // Pressed before its file is read: it opens once it is, and never as a drawing with nothing in it.
+    if (desk() && !read && !missed) return void (asked = { byKey });
+    const scene = read?.scene;
+    if (!desk() || !scene?.elements.length) return live.current.draw(name);
+    window.dispatchEvent(new CustomEvent<DiagramOpened>(DIAGRAM_OPEN, { detail: { name, dom, scene, byKey, edit: () => live.current.draw(name) } }));
+  };
+  dom.addEventListener("click", () => open());
   dom.addEventListener("keydown", (e) => {
     if (e.target !== dom || (e.key !== "Enter" && e.key !== " ") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     // Taken here, the key never reaches the note as a new line in place of the diagram.
     e.preventDefault();
     e.stopPropagation();
-    live.current.draw(name);
+    open(true);
   });
   let alt = String(node.attrs.alt ?? "");
   const show = (s: Size | null) => {
@@ -1430,31 +1462,60 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
   show(sizeOf(alt));
   const key = `${live.current.p.dir}/${name}`;
   let gone = false;
-  let wired = false;
+  // The phone's preview stays a picture: a drag there scrolls the note, a tap opens it. Wired before the file is read:
+  // a press while it still says "…" moves as the previews above are drawn, too (F2367).
+  if (!PHONE)
+    board(dom, inner, {
+      size: () => sizeOf(alt),
+      resize: show,
+      // One editor step, so ⌘Z takes a resize back; the link keeps the size (Obsidian's `|WxH`).
+      commit: (s) => {
+        const pos = getPos();
+        if (pos === undefined || gone) return;
+        const n = view.state.doc.nodeAt(pos);
+        if (!n) return;
+        const tr = view.state.tr.setNodeMarkup(pos, undefined, { ...n.attrs, alt: withSize(String(n.attrs.alt ?? ""), s) });
+        // It stays picked, with the note's keys, so ⌘Z is right there (Notion's image).
+        view.dispatch(closeHistory(tr.setSelection(NodeSelection.create(tr.doc, pos))));
+        view.focus();
+      },
+      fitIcon: import("../Diagram").then((m) => m.FIT_ICON),
+    });
+  /** The skill page gives a drawing the page's width, its words grown to be read at it, or a place beside its text
+   *  where the window has room for both; again whenever that width changes. */
+  let fit: (() => string) | null = null;
+  const fitter = (m: typeof import("../Diagram"), scene: NonNullable<Diagram["scene"]>) => {
+    dom.setAttribute("aria-label", `Diagram: ${alt.replace(/\|\d+x\d+$/, "") || name}. Enter steps into it`);
+    dom.setAttribute("aria-description", m.outlineOf(scene));
+    return () => {
+      // On the iPhone it keeps a width its words can be read at, and is swiped along inside the page.
+      if (PHONE) return m.previewAt(scene, POCKET).svg;
+      const beside = Number(dom.closest<HTMLElement>(".desk-note")?.dataset.beside ?? 0);
+      const side = beside > 0 && !sizeOf(alt) && m.fitsBeside(scene, beside);
+      dom.toggleAttribute("data-beside", side);
+      const w = sizeOf(alt)?.w ?? (side ? beside : view.dom.clientWidth);
+      return m.previewAt(scene, Math.max(200, w)).svg;
+    };
+  };
+  let width = 0;
+  let roomed: MutationObserver | null = null;
+  const refit = () => {
+    const page = dom.closest<HTMLElement>(".desk-note");
+    // The room beside the text is set after the width it comes from, so it is watched too.
+    if (page && !roomed) (roomed = new MutationObserver(refit)).observe(page, { attributeFilter: ["data-beside"] });
+    const beside = page?.dataset.beside ?? "0";
+    const now = view.dom.clientWidth * 10_000 + Number(beside);
+    if (now === width || !fit || !view.dom.clientWidth) return;
+    width = now;
+    inner.innerHTML = fit();
+  };
+  const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refit);
+  sized?.observe(view.dom);
   const draw = () =>
     Promise.all([import("../Diagram"), ore<Diagram>("diagram", ...live.current.p.noteArgs, name)])
       .then(([m, d]) => {
         lastRead.set(key, d);
-        // The phone's preview stays a picture: a drag there scrolls the note, a tap opens it.
-        if (!wired && !PHONE) {
-          wired = true;
-          board(dom, inner, {
-            size: () => sizeOf(alt),
-            resize: show,
-            // One editor step, so ⌘Z takes a resize back; the link keeps the size (Obsidian's `|WxH`).
-            commit: (s) => {
-              const pos = getPos();
-              if (pos === undefined || gone) return;
-              const n = view.state.doc.nodeAt(pos);
-              if (!n) return;
-              const tr = view.state.tr.setNodeMarkup(pos, undefined, { ...n.attrs, alt: withSize(String(n.attrs.alt ?? ""), s) });
-              // It stays picked, with the note's keys, so ⌘Z is right there (Notion's image).
-              view.dispatch(closeHistory(tr.setSelection(NodeSelection.create(tr.doc, pos))));
-              view.focus();
-            },
-            fitIcon: m.FIT_ICON,
-          });
-        }
+        if (d.scene?.elements.length && desk()) return (fit = fitter(m, d.scene)), fit();
         return d.scene && d.scene.elements.length ? m.preview(d.scene) : null;
       })
       .then(
@@ -1463,8 +1524,13 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
           if (!svg) return void (inner.textContent = PHONE ? "Empty diagram" : "Empty diagram: click to draw");
           // Markup the editor drew from the file, text escaped by React; inline so it uses the app's fonts.
           inner.innerHTML = svg;
+          if (asked) open(asked.byKey);
+          asked = null;
         },
-        (e) => !gone && (inner.textContent = `Diagram ${name}: ${errorText(e)}`),
+        (e) => {
+          missed = true;
+          if (!gone) inner.textContent = `Diagram ${name}: ${errorText(e)}`;
+        },
       );
   const onSaved = (e: Event) => (e as CustomEvent<string>).detail === key && void draw();
   window.addEventListener(SAVED, onSaved);
@@ -1481,6 +1547,8 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
     },
     destroy: () => {
       gone = true;
+      sized?.disconnect();
+      roomed?.disconnect();
       lastRead.delete(key);
       window.removeEventListener(SAVED, onSaved);
     },
@@ -1504,7 +1572,7 @@ const toggleView = $view(toggleSchema.node, () => (node) => {
   const content = document.createElement("div");
   content.className = "toggle-body";
   dom.append(caret, content);
-  const ignoreMutation = (m: ViewMutationRecord) => (m.type === "attributes" && m.target === dom) || m.target === caret || caret.contains(m.target as Node);
+  const ignoreMutation = (m: ViewMutationRecord) => (m.type === "attributes" && m.target === dom) || m.target === caret || caret.contains(m.target);
   return { dom, contentDOM: content, ignoreMutation };
 });
 

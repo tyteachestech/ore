@@ -1,3 +1,38 @@
+diff --git a/dist/removals/content-patterns.js b/dist/removals/content-patterns.js
+--- a/dist/removals/content-patterns.js
++++ b/dist/removals/content-patterns.js
+@@ -52,3 +52,4 @@
+ }
+-const RELATED_HEADING_PATTERN = /^(?:related (?:posts?|articles?|content|stories|reads?|reading)|you (?:might|may|could) (?:also )?(?:like|enjoy|be interested in)|read (?:next|more|also)|further reading|see also|more (?:from .*|from|articles?|posts?|like this)|more to (?:read|explore)|explore more|about (?:the )?author|latest (?:news|events?|posts?|articles?|stories)(?:\s*[&+]\s*(?:news|events?|posts?|articles?|stories))?)$/i;
++// "Further reading" is the author's own list.
++const RELATED_HEADING_PATTERN = /^(?:related (?:posts?|articles?|content|stories|reads?|reading)|you (?:might|may|could) (?:also )?(?:like|enjoy|be interested in)|read (?:next|more|also)|see also|more (?:from .*|from|articles?|posts?|like this)|more to (?:read|explore)|explore more|about (?:the )?author|latest (?:news|events?|posts?|articles?|stories)(?:\s*[&+]\s*(?:news|events?|posts?|articles?|stories))?)$/i;
+ // CTA headings that are never real content — safe to remove even as direct children
+@@ -741,6 +742,9 @@
+             continue;
+         // Must be near the start or end of content
+         const listText = list.textContent?.trim() || '';
++        // A list of nothing but pictures is content, wherever it stands: no text was "found" at the start.
++        if (!listText && list.querySelector('img'))
++            continue;
+         const listPos = contentText.indexOf(listText);
+         const distFromEnd = contentText.length - (listPos + listText.length);
+         if (listPos > 500 && distFromEnd > 500)
+diff --git a/dist/elements/images.js b/dist/elements/images.js
+--- a/dist/elements/images.js
++++ b/dist/elements/images.js
+@@ -410,10 +410,8 @@
+     if (imgElement && imgElement.hasAttribute('alt')) {
+         const altText = imgElement.getAttribute('alt');
+         if (altText && altText.trim().length > 0) {
+-            // Create a new element for the alt text
+-            const captionEl = element.ownerDocument.createElement('div');
+-            captionEl.textContent = altText;
+-            return captionEl;
++            // The alt text says what the picture shows to who can't see it: no caption the page shows.
++            return null;
+         }
+     }
+     // Check for sibling elements that might contain captions
 diff --git a/dist/removals/scoring.js b/dist/removals/scoring.js
 index 6ad685ecd818276423946edf3c0037d67abdb46a..e7def11d512ffa4c30455c73d8e89d916f2a7c40 100644
 --- a/dist/removals/scoring.js
@@ -25,3 +60,30 @@ index 6ad685ecd818276423946edf3c0037d67abdb46a..e7def11d512ffa4c30455c73d8e89d91
              let linkTextLength = 0;
              for (let i = 0; i < linkElements.length; i++) {
                  linkTextLength += (linkElements[i].textContent || '').length;
+diff --git a/dist/standardize.js b/dist/standardize.js
+--- a/dist/standardize.js
++++ b/dist/standardize.js
+@@ -1155,8 +1155,8 @@
+             for (let i = 0; i < children.length - 1; i++) {
+                 const current = children[i];
+                 const next = children[i + 1];
+-                // Only add space between elements or between element and text
+-                if ((0, utils_1.isElement)(current) || (0, utils_1.isElement)(next)) {
++                // Only between two elements: text written against one is one word with it (<em>µ</em>g, <b>N</b>ote).
++                if ((0, utils_1.isElement)(current) && (0, utils_1.isElement)(next)) {
+                     // sub/sup/code never take an inserted separator
+                     if (isTightInline(current) || isTightInline(next)) {
+                         continue;
+diff --git a/dist/markdown.js b/dist/markdown.js
+--- a/dist/markdown.js
++++ b/dist/markdown.js
+@@ -466,7 +466,8 @@
+     turndownService.addRule('embedToMarkdown', {
+         filter: function (node) {
+-            if (!isGenericElement(node))
++            // A picture is never an embed: "x.com" is also the end of lawsofux.com, whose every picture went.
++            if (!isGenericElement(node) || node.nodeName === 'IMG')
+                 return false;
+             const src = node.getAttribute('src');
+             return !!src && (!!src.match(/(?:youtube\.com|youtube-nocookie\.com|youtu\.be)/) ||
+                 !!src.match(/(?:twitter\.com|x\.com)/));

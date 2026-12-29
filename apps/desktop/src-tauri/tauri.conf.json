@@ -20,8 +20,8 @@
         "minHeight": 480,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "theme": "Dark",
-        "backgroundColor": "#141413",
+        "trafficLightPosition": { "x": 18, "y": 26 },
+        "backgroundColor": "#0a0a0c",
         "acceptFirstMouse": true
       },
       {
@@ -37,7 +37,6 @@
         "resizable": false,
         "skipTaskbar": true,
         "visibleOnAllWorkspaces": true,
-        "theme": "Dark",
         "acceptFirstMouse": true
       }
     ],

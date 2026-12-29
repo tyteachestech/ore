@@ -1,5 +1,5 @@
 import { Article, Book, BookOpenText, Check, Compass, GraduationCap, Headphones, PlayCircle, Scroll, Sparkle } from "./icons";
-import { forwardRef, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ICON } from "./Collected";
 import { Hint } from "./Hint";
@@ -73,7 +73,8 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
   const looked = p.dict ? entry(p.dict) : null;
   const again = againText(p.again);
 
-  useEffect(() => {
+  // With the change that shows it: drawn first, an Esc could close it and the focus it then took went with it.
+  useLayoutEffect(() => {
     rootRef.current?.focus({ preventScroll: true });
   }, [!!learn]);
 
@@ -191,7 +192,7 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
       setActive((a) => (a === null ? (e.key === "ArrowDown" ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, a + (e.key === "ArrowDown" ? 1 : -1)))));
     } else if (e.key === " " && plain && active !== null && list[active]) {
       take();
-      toggle(list[active]!.url);
+      toggle(list[active].url);
     } else if (plain && e.key !== "Tab") e.stopPropagation(); // the reader's keys wait until the list closes
   };
 
@@ -229,7 +230,7 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
             <Sparkle size={11} aria-hidden="true" /> Here
           </div>
           {gloss === undefined ? (
-            <p className="loading lookup-body"><Working stage="write" label="Explaining…" slow="This can take about 20 seconds." /></p>
+            <p className="loading lookup-body"><Working label="Explaining…" slow="This can take about 20 seconds." /></p>
           ) : "error" in gloss ? (
             <p className="lookup-body none">
               {gloss.error}{" "}
@@ -297,7 +298,7 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
             </span>
           </div>
           {found === undefined ? (
-            <p className="loading lookup-body"><Working stage="search" label="Finding sources…">It takes up to a minute. Your question is saved, so you can keep reading.</Working></p>
+            <p className="loading lookup-body"><Working label="Finding sources…">It takes up to a minute. Your question is saved, so you can keep reading.</Working></p>
           ) : "error" in found ? (
             <p className="lookup-body none">
               {found.error} Your question is saved under Questions.{" "}

@@ -4,7 +4,7 @@
 // on the phone a drag on the picture is the finger's, so that stays on the Mac.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { still } from "../SideCursor";
+import { still } from "../still";
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
 
 export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from: DOMRect; onClose: () => void }) {
@@ -17,9 +17,13 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
   const zoom = useRef<ReactZoomPanPinchRef>(null);
   /** The last tap's time and place: a second one close by soon after is a double tap (Photos: zoom in there, or out). */
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
-  /** Where the finger went down, and whether it has since moved past a tap's jitter (10 pt, as UIKit allows). */
-  const down = useRef<{ x: number; y: number } | null>(null);
+  /** Where and when the finger went down, and whether it has since moved past a tap's jitter (10 pt, as UIKit allows). */
+  const down = useRef<{ t: number; x: number; y: number } | null>(null);
   const moved = useRef(false);
+  /** A touch that is no tap of its own: the rest of the double tap that opened it, or a finger stopping a glide. */
+  const idle = useRef(false);
+  const born = useRef(performance.now());
+  const slid = useRef({ t: -Infinity, x: 0, y: 0, scale: 1 });
   const now = useRef<{ zoomed: boolean; back: () => void }>({ zoomed, back: () => {} });
   const swipe = useRef<{ y: number; t: number } | null>(null);
   const close = useRef(onClose);
@@ -55,13 +59,21 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
       aria-label={img.alt || "Picture"}
       style={{ background: `color-mix(in srgb, var(--bg) ${Math.round(shade * 100)}%, transparent)`, transition: swipe.current ? "none" : undefined }}
       onTouchStart={(e) => {
+        if (leaving.current) return; // on its way back: a finger down now would stop it there, never to go
+        // A tap's close waits for what this finger does (F896).
+        if (tap.current) (clearTimeout(tap.current), (tap.current = null));
+        const t = performance.now();
+        idle.current = t - born.current < 350 || (zoomed && t - slid.current.t < 100);
         moved.current = e.touches.length > 1;
-        down.current = e.touches.length === 1 ? { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY } : null;
+        down.current = e.touches.length === 1 ? { t: e.timeStamp, x: e.touches[0]!.clientX, y: e.touches[0]!.clientY } : null;
         swipe.current = !zoomed && e.touches.length === 1 ? { y: e.touches[0]!.clientY, t: e.timeStamp } : null;
       }}
-      onTouchMove={(e) => {
+      // On the way down: zoomed in, the picture's own drag keeps the moves from coming back up.
+      onTouchMoveCapture={(e) => {
         const t = e.touches[0];
         if (e.touches.length > 1 || !down.current || !t || Math.hypot(t.clientX - down.current.x, t.clientY - down.current.y) > 10) moved.current = true;
+      }}
+      onTouchMove={(e) => {
         if (!swipe.current || e.touches.length !== 1) return void (swipe.current = null, setDrag(0));
         setDrag(Math.max(0, e.touches[0]!.clientY - swipe.current.y));
       }}
@@ -72,25 +84,26 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
         const p = e.changedTouches[0];
         if (!moved.current && p && e.touches.length === 0) {
           e.preventDefault(); // no click follows: this handler is the tap
+          if (idle.current) return setDrag(0);
           const last = lastTap.current;
-          if (last && e.timeStamp - last.t < 300 && Math.hypot(p.clientX - last.x, p.clientY - last.y) < 40) {
+          if (last && (down.current?.t ?? e.timeStamp) - last.t < 300 && Math.hypot(p.clientX - last.x, p.clientY - last.y) < 40) {
             lastTap.current = null;
-            if (tap.current) (clearTimeout(tap.current), (tap.current = null));
             const z = zoom.current;
             if (zoomed) z?.resetTransform(200);
             else z?.setTransform(p.clientX * (1 - 2.5), p.clientY * (1 - 2.5), 2.5, 200);
           } else {
             lastTap.current = { t: e.timeStamp, x: p.clientX, y: p.clientY };
-            if (tap.current) clearTimeout(tap.current);
+            const was = zoomed;
             tap.current = window.setTimeout(() => {
               tap.current = null;
               lastTap.current = null;
               // As things are now: a pinch begun since leaves it open.
-              if (!now.current.zoomed && !moved.current) now.current.back();
+              if (now.current.zoomed === was && !moved.current) now.current.back();
             }, 300);
           }
           return setDrag(0);
         }
+        lastTap.current = null; // a drag or pinch: the tap before it was no first half of a double one
         if (!s || drag < 6) return setDrag(0);
         if (drag > 100 || drag / Math.max(1, e.timeStamp - s.t) > 0.5) back();
         else setDrag(0);
@@ -108,7 +121,12 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
         ref={zoom}
         doubleClick={{ disabled: true }}
         panning={{ disabled: !zoomed, velocityDisabled: false }}
-        onTransformed={(_, s) => setZoomed(s.scale > 1.01)}
+        onTransformed={(_, s) => {
+          const { positionX: x, positionY: y, scale } = s;
+          const was = slid.current;
+          if (x !== was.x || y !== was.y || scale !== was.scale) slid.current = { t: performance.now(), x, y, scale }; // called on a touch that moves nothing, too
+          setZoomed(s.scale > 1.01);
+        }}
       >
         <TransformComponent wrapperStyle={{ width: "100%", height: "100%" }} contentStyle={{ width: "100%", height: "100%" }}>
           <img

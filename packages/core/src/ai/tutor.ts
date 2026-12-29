@@ -5,9 +5,10 @@ import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { locate } from "../anchoring.ts";
-import { eachMarker, markerNumbers } from "../markers.ts";
+import { eachMarker, inProse, markerNumbers } from "../markers.ts";
 import { AiStamp, findItem, listItems, wordCount, type Item } from "../items.ts";
 import { readAnnotations } from "../annotations.ts";
+import { localDay } from "../ids.ts";
 import { blankProblem, cardTextProblem, ContentType, hideBlanks, listCards, writeNewCard, type Card } from "../cards.ts";
 import { readReviews, type Review } from "../reviews.ts";
 import { SOLID_DAYS } from "../today.ts";
@@ -19,9 +20,9 @@ import { withLock } from "../lock.ts";
 import { paths } from "../library.ts";
 import { loadSkills } from "../skills.ts";
 import type { Library } from "../library.ts";
-import { addUsage, aiStampFor, chooseVendor, isWebUrl, partialReply, runAgent, samePage, type Usage, type WebSeen } from "./adapter.ts";
+import { addUsage, aiStampFor, chooseVendor, isWebUrl, partialReply, runAgent, samePage, type WebSeen } from "./adapter.ts";
 export { partialReply };
-import { nearestSentence, PASSAGES, passageCitation, passageText, plainText, retrieve, samePassage, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
+import { given, nearestSentence, PASSAGES, passageCitation, passageText, plainText, retrieve, samePassage, sourcePassages, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
 import { quoteIn } from "./grade.ts";
 import { anchorEvidence } from "./check.ts";
 
@@ -54,8 +55,8 @@ function withoutLocalLinks(text: string): string {
   for (const link of links.reverse()) {
     const url = link.type === "link" ? link.url! : definitions.get(link.identifier!);
     if (url === undefined || isWebUrl(url) || /^#cite-\d+(?:,\d+)*$/.test(url)) continue;
-    const label = link.children?.length ? text.slice(link.children[0]!.position!.start.offset!, link.children.at(-1)!.position!.end.offset!) : "";
-    text = text.slice(0, link.position!.start.offset!) + label + text.slice(link.position!.end.offset!);
+    const label = link.children?.length ? text.slice(link.children[0]!.position!.start.offset, link.children.at(-1)!.position!.end.offset) : "";
+    text = text.slice(0, link.position!.start.offset) + label + text.slice(link.position!.end.offset);
   }
   return text;
 }
@@ -187,7 +188,9 @@ export function readingOf(lib: Library, item: string, at?: string, near?: number
     .map((a) => ({ text: cut(plainText(a.exact), 300), ...(hasMark(a, "card") ? { key: true } : {}), ...(a.note?.trim() ? { note: cut(a.note.trim(), 200) } : {}) }));
   const whole = wordCount(it.body) <= wholeUpTo(it, wholeWords);
   // Headings only: a `# comment` inside a code block is not one.
-  const outline = whole ? undefined : [...it.body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "").matchAll(/^#{1,6}[ \t]+(.+)$/gm)].map((m) => m[1]!.replace(/\\/g, "").trim()).slice(0, 80);
+  const outline = whole ? undefined : [...it.body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "").matchAll(/^#{1,6}[ \t]+(.+)$/gm)].map((m) => m[1]!.replace(/\\/g, "").trim());
+  // A book of 31 chapters has 158 headings: at 80 its outline ended in the nineteenth.
+  if (outline && outline.length > 200) outline.push(`(${outline.splice(200).length} more headings, not listed)`);
   const read_to = readLine(it, at, near, readTo);
   return { title: it.meta.title, whole, ...(outline ? { outline } : {}), ...(at?.trim() ? { at: at.trim() } : {}), ...(read_to ? { read_to } : {}), ...(marked.length ? { marked } : {}) };
 }
@@ -248,13 +251,30 @@ export function sectionAt(body: string, at: string, near?: number): { start: num
   return { start: h.start, end: heads.find((n) => n.start > h.start && n.level <= h.level)?.start ?? body.length };
 }
 
+/** Asked with no source open or named, from Home or a skill's page: his skills, and the sources he read and the exercises he reviewed last,
+ *  newest first. "What have I been learning?" shares no words with any of them, and got a word search alone. */
+function latelyOf(lib: Library) {
+  const skills = new Map(loadSkills(lib).skills.filter((s) => !s.archived).map((s) => [s.id, s.name]));
+  const read = listItems(lib).flatMap(({ meta: m }) => {
+    const ts = [m.opened_at, m.finished_at].filter((x) => x !== undefined).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
+    return ts ? [{ ts: Date.parse(ts), m }] : [];
+  }).sort((a, b) => b.ts - a.ts).slice(0, 10).map(({ ts, m }) => {
+    const filed = m.skills.flatMap((s) => skills.get(s) ?? []);
+    return { title: m.title, day: localDay(new Date(ts)), finished: m.status === "done", ...(filed.length ? { skills: filed } : {}) };
+  });
+  const questions = new Map(listCards(lib).filter((c) => c.meta.state !== "retired").map((c) => [c.meta.id, c.question]));
+  const last = new Map(readReviews(lib).map((r) => [r.card, r.ts]));
+  const reviewed = [...last].filter(([id]) => questions.has(id)).sort(([, a], [, b]) => b.localeCompare(a)).slice(0, 10).map(([id]) => cut(questions.get(id)!, 160));
+  return read.length || reviewed.length ? { lately: { skills: [...skills.values()], read, reviewed } } : {};
+}
+
 /** Why he is learning this and what he brings to it (D379): the one-line why and the goal of the
  *  skills in play (the open source's and the ones he named), the questions he set out to answer in the source he is
  *  reading, and exercises from these sources or skills he holds well (right the last time, and a solid memory: 21
  *  days of stability, D90), newest first, question only. So an explanation can start from what he knows and aim
  *  at what he wants it for. */
 export function learnerOf(lib: Library, focus: TutorFocus) {
-  if (!focus.item && !focus.sources?.length && !focus.skills?.length) return {};
+  const lately = !focus.item && !focus.sources?.length ? latelyOf(lib) : {};
   const open = focus.item ? findItem(lib, focus.item) : undefined;
   const items = new Set([...(open ? [open.meta.id] : []), ...(focus.sources ?? []).map((id) => findItem(lib, id).meta.id)]);
   const ids = new Set([...(open?.meta.skills ?? []), ...(focus.skills ?? [])]);
@@ -266,7 +286,7 @@ export function learnerOf(lib: Library, focus: TutorFocus) {
   if (cards.length) for (const r of readReviews(lib)) if (!last.has(r.card) || last.get(r.card)!.ts <= r.ts) last.set(r.card, r);
   const held = (id: string) => { const r = last.get(id); return !!r && r.rating >= 3 && r.state_after.stability >= SOLID_DAYS; };
   const known = cards.filter((c) => held(c.meta.id)).sort((a, b) => last.get(b.meta.id)!.ts.localeCompare(last.get(a.meta.id)!.ts)).slice(0, 5).map((c) => cut(c.question, 240));
-  return { ...(why.length ? { why } : {}), ...(reading_for.length ? { reading_for } : {}), ...(known.length ? { known } : {}) };
+  return { ...lately, ...(why.length ? { why } : {}), ...(reading_for.length ? { reading_for } : {}), ...(known.length ? { known } : {}) };
 }
 
 const titleWords = (text: string) => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
@@ -292,7 +312,8 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
     for (const id of focused) {
       let it: Item;
       try { it = findItem(lib, id); } catch (e) { if (explicit.has(id)) throw e; continue; } // gone since indexing
-      const all = () => splitPassages(it.body).map((p) => ({ ...p, id: "", item: it.meta.id, title: it.meta.title }));
+      const cited = (ps: ReturnType<typeof splitPassages>) => ps.map((p) => ({ ...p, id: "", item: it.meta.id, title: it.meta.title }));
+      const all = () => cited(splitPassages(it.body));
       const words = wordCount(it.body);
       if (id === focus.item ? words <= wholeUpTo(it, focus.wholeWords) : !explicit.has(id) && words <= wholeRoom) {
         whole = true;
@@ -317,7 +338,7 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
       }
       let ps = retrieve(lib, query, each, id);
       if (!ps.length) {
-        const every = all();
+        const every = cited(sourcePassages(it));
         const n = Math.min(each, every.length);
         ps = Array.from({ length: n }, (_, i) => every[Math.floor((i * every.length) / n)]!);
       }
@@ -463,7 +484,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     if (chat) rmSync(stateFile(lib, chat), { force: true });
     // The words he selected in the open source go with this message alone (D380): "this" means them.
     const selected = focus.item && focus.selected?.trim() ? cut(focus.selected.trim().replace(/\s+/g, " "), 2000) : "";
-    const input = { message: m, ...(selected ? { selected } : {}), ...(attached.length ? { attached } : {}), ...(before.length ? { before } : {}), ...(st ? {} : { earlier: recent }), ...(open ? { exercise: { heading: open.heading, card: open.card } } : {}), ...(reading !== undefined ? { reading } : {}), ...(missedBefore ? { missed: missedBefore } : {}), ...(learner ? { learner } : {}), ...(pointed.length ? { about: pointed } : {}), passages: passages.map(({ id, title, heading, text }) => ({ id, source: title, heading, text })) };
+    const input = { message: m, ...(selected ? { selected } : {}), ...(attached.length ? { attached } : {}), ...(before.length ? { before } : {}), ...(st ? {} : { earlier: recent }), ...(open ? { exercise: { heading: open.heading, card: open.card } } : {}), ...(reading !== undefined ? { reading } : {}), ...(missedBefore ? { missed: missedBefore } : {}), ...(learner ? { learner } : {}), ...(pointed.length ? { about: pointed } : {}), passages: passages.map(given) };
     // What it stopped to read this turn (D381): numbered on from the passages it has, so a quote from one is
     // checked and cited as any passage is.
     const opened: Passage[] = [];
@@ -518,6 +539,10 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
           if (!page) return `${c.passage} is not a page your web search returned (it returned ${returned}): cite one of those, or a passage`;
           if (!mend(c, pageWords(page))) return `the quote "${c.quote}" is not in what the web search returned for ${page.url}: copy its exact words`;
         }
+        // A claim written as a link to its citation ("[the words][1]") is its words with the marker after them.
+        const unlink = (text: string) => inProse(text, (prose) => prose.replace(/(?<![\p{L}\p{N}_\]])\[([^[\]\n]*\p{L}[^[\]\n]*)\](?=\[\d+\])/gu, "$1 "));
+        d.reply = unlink(d.reply);
+        d.steps = d.steps.map(unlink);
         const keep = d.citations.map((c) => isWebUrl(c.passage) || mend(c, byId.get(c.passage)?.text));
         if (keep.includes(false)) {
           repaired.dropped += keep.filter((k) => !k).length;
@@ -601,9 +626,9 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
       const sections = found.opened.filter((o) => o.passages.length).map((o) => o.heading);
       looked.push(...sections, ...(found.searched.length ? ["your library"] : []));
       if (sections.length || found.searched.length) onProgress?.({ looking: { sections, library: found.searched.length > 0 } });
-      const more = fresh.map(({ id, title, heading, text }) => ({ id, source: title, heading, text }));
+      const more = fresh.map(given);
       // In a session only what is new goes; with none, the message goes again with what it asked for beside it.
-      r = await ask(chat && r.session ? { looked: report, passages: more } : { ...input, looked: report, passages: [...input.passages, ...opened.map(({ id, title, heading, text }) => ({ id, source: title, heading, text }))] }, r.session, looks);
+      r = await ask(chat && r.session ? { looked: report, passages: more } : { ...input, looked: report, passages: [...input.passages, ...opened.map(given)] }, r.session, looks);
       usage = addUsage(usage, r.usage);
       runs += r.runs;
       const seen: WebSeen | undefined = web;
@@ -635,7 +660,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     // Each point of the committed card with its mark and the words of his that earned it (D162), as Review's
     // check shows them (D141): a quote is kept only for a covered point and only when it is in what he wrote.
     const marks = open && data.covered.length ? open.card.rubric.map((point, i) => ({ point, covered: data.covered[i]!, quote: data.covered[i] ? quoteIn(message.trim(), data.evidence[i] ?? "") : "" })) : [];
-    return { message: m, title: earlier.length ? "" : data.title.trim().slice(0, 80), reply: data.reply, citations, general: data.general ?? false, searched: web?.searched ?? false, hint: data.hint, exercise: data.exercise, steps: data.steps, card, marks, repaired, looked, ai, usage: usage as Usage };
+    return { message: m, title: earlier.length ? "" : data.title.trim().slice(0, 80), reply: data.reply, citations, general: data.general ?? false, searched: web?.searched ?? false, hint: data.hint, exercise: data.exercise, steps: data.steps, card, marks, repaired, looked, ai, usage: usage };
   };
   if (!live) return once(null);
   try {

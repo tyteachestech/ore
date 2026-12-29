@@ -1,6 +1,8 @@
 // The Mac and the iPhone open at once on one library (D222): the journey's page is the Mac, `phoneOnMacLibrary()` the
 // phone, and both write the same folder, as both apps do on his iCloud library.
 import { type Page } from "playwright";
+import { rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { phoneFeedSite } from "../../scripts/mock/phone-shell";
@@ -69,33 +71,6 @@ journey("two devices: a rename and an archive made on the Mac aren't undone by t
     if (!shown.pinned_at) throw new Error("the phone's pin was lost");
   } finally {
     await ore("archive", id, "--undo").catch(() => {});
-    await phone.close();
-  }
-});
-
-// F1667
-journey("two devices: an upgrade with an uncertain library waits for a choice before importing shares", async () => {
-  const phone = await phoneOnMacLibrary(`
-    const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
-    shell.invoke = async (cmd, args, opts) => {
-      if (cmd === "library_dir") {
-        if (args?.choice === false) throw new Error("No library in iCloud Drive. Check iCloud and try again.");
-        if (args?.choice === true) sessionStorage.setItem("local", "yes");
-        return sessionStorage.getItem("local") ? { ...await native(cmd), local: true } : null;
-      }
-      if (cmd === "share_inbox" && !sessionStorage.getItem("local")) sessionStorage.setItem("early", "yes");
-      return native(cmd, args, opts);
-    };
-  `);
-  try {
-    const choose = phone.getByRole("heading", { name: "Choose a library" });
-    await choose.waitFor();
-    await tap(phone, phone.getByRole("button", { name: "iCloud Drive" }));
-    await phone.getByRole("alert").filter({ hasText: "No library in iCloud Drive" }).waitFor();
-    await tap(phone, phone.getByRole("button", { name: "On this iPhone" }));
-    await phoneSource(phone, AGENTS);
-    if (await phone.evaluate(() => sessionStorage.getItem("early"))) throw new Error("Share went to a library before the choice");
-  } finally {
     await phone.close();
   }
 });
@@ -204,7 +179,7 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
 // F1693, F1727, F1728
 // F1729, F1730, F1788
 // F1789
-journey("two devices: an iCloud download holds only its article, and Try again reads it locally", async () => {
+journey("two devices: an article the scan couldn't check holds only itself, and Try again reads it locally", async () => {
   const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
   const phone = await phoneOnMacLibrary(`
     const bridge = window.__TAURI_INTERNALS__, invoke = bridge.invoke;
@@ -229,7 +204,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
           out.blocked = [folder];
         } else {
           out.files = out.files.filter((f) => f !== file);
-          out.waiting.push(file[0]);
+          out.blocked = [...(out.blocked ?? []), file[0]];
         }
       }
       return out;
@@ -241,7 +216,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await row(AGENTS).waitFor({ timeout: 4500 });
     const retry = phone.getByRole("button", { name: "Try again", exact: true });
     await retry.waitFor({ timeout: 3000 });
-    const message = await phone.getByRole("alert").filter({ hasText: /iCloud/ }).innerText();
+    const message = await phone.getByRole("alert").filter({ hasText: /on this iPhone/ }).innerText();
     if (message.includes(source.id) || /Finder/.test(message)) throw new Error("the phone showed a file path or Mac instructions");
     if (await row(TESTING).count()) throw new Error("an unavailable article was listed as ready");
     await phone.evaluate(() => {
@@ -271,6 +246,10 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     const alert = phone.locator(".phone-reader [role=alert]");
     await alert.waitFor({ timeout: 3500 });
     if (/back to sources|Finder/i.test(await alert.innerText())) throw new Error("The phone reader showed Mac instructions");
+    // Sources, behind the reader, has said so too, on the source's row when it still knows its title from last time: the
+    // reader's Try again takes that back as well, as he sees on going Back (its rows wait for that behind the reader).
+    const said = phone.locator(".phone-root").getByText(/could not be read on this iPhone|^Unavailable$/).first();
+    await said.waitFor({ state: "attached" });
     await phone.evaluate(() => sessionStorage.setItem("arrived", "yes"));
     const again = alert.getByRole("button", { name: "Try again" });
     const target = (await again.boundingBox())!;
@@ -280,7 +259,9 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     if (text !== ink) throw new Error(`The reader's message uses ${text} on a page with ${ink} text`);
     await tap(phone, again);
     await note.waitFor();
-    await phone.locator(".phone-error").waitFor({ state: "detached" });
+    await tap(phone, phone.locator(".phone-source .phone-back"));
+    await tap(phone, phone.locator(".phone-source .phone-back"));
+    await said.waitFor({ state: "detached" });
 
     // A saved Review this source needs the same confirmation before it's discarded.
     await phone.evaluate((id) => {
@@ -438,7 +419,7 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     await learning.waitFor({ timeout: 3500 });
     await tap(phone, learning);
     // Its sources are a sheet from the page's toolbar (D438).
-    const sources = await skillSheet(phone, "Sources");
+    const sources = await skillSheet(phone, "Reading");
     await sources.locator(".shelf-card, .phone-sources button").filter({ hasText: TESTING }).first().waitFor({ timeout: 3500 });
     await phone.keyboard.press("Escape");
     await sources.waitFor({ state: "detached" });
@@ -523,5 +504,63 @@ journey("two devices: moving two skills during launch keeps both moves when the 
   } finally {
     await phone.close();
     await ore("skills", "arrange", JSON.stringify(layout));
+  }
+});
+
+journey("two devices: a source opens where he stopped on the other one, and one left open there goes on to that place, with the way back (D468)", async (mac) => {
+  // Long enough to be drawn in slices, each paragraph with words of its own.
+  const BOOK = "A book read on two devices";
+  const file = join(tmpdir(), `ore-two-places-${process.pid}.md`);
+  writeFileSync(file, `# ${BOOK}\n\n${Array.from({ length: 40 }, (_, c) => `## Chapter ${c + 1}\n\n${Array.from({ length: 8 }, (_, p) => `Paragraph ${p + 1} of chapter ${c + 1} goes on. ${"It says its one thing at length, so the page is long. ".repeat(5)}`).join("\n\n")}`).join("\n\n")}\n`);
+  const { id } = (await ore("add", file, "--no-enrich")) as { id: string };
+  rmSync(file);
+  type Ways = { places: { id: string; pos: number }[] };
+  const shared = async () => ((await ore("ls", "--all")) as unknown as Ways).places.find((p) => p.id === id)?.pos ?? 0;
+  const top = (page: Page) => page.locator(".reader-scroll").evaluate((el) => {
+    const y = el.getBoundingClientRect().top + 2;
+    return [...el.querySelectorAll(".doc :is(p, li, h2, h3, blockquote)")].find((b) => b.getBoundingClientRect().bottom > y)?.textContent?.trim().slice(0, 60) ?? "";
+  });
+  /** Scrolls the text a share of its way down, and once that part is laid out and saved says which paragraph is at the top. */
+  const readTo = async (page: Page, share: number) => {
+    await page.locator(".reader-scroll").evaluate((el, share) => void (el.scrollTop = (el.scrollHeight - el.clientHeight) * share), share);
+    await page.waitForTimeout(400);
+    await until("the text there is laid out", async () => !!(await top(page)));
+    return top(page);
+  };
+  /** The Mac's window left, and come back to a while later: the lists are read again. */
+  const comeBack = () => mac.evaluate(() => {
+    dispatchEvent(new Event("blur"));
+    setTimeout(() => {
+      const now = Date.now;
+      Date.now = () => now() + 11_000;
+      dispatchEvent(new Event("focus"));
+      Date.now = now;
+    }, 50);
+  });
+  const phone = await phoneOnMacLibrary();
+  try {
+    await phoneSource(phone, BOOK);
+    const first = await readTo(phone, 0.4);
+    await tap(phone, phone.getByRole("button", { name: "Back", exact: true }));
+    await until("the phone's place is in the library", async () => (await shared()) > 0.3);
+    await phoneSaved(phone);
+    await mac.reload();
+    await openSource(mac, BOOK);
+    await until("the Mac opens at the phone's paragraph", async () => (await top(mac)) === first, 5000).catch(async (e) => { throw new Error(`${e}: “${await top(mac)}” for “${first}”`); });
+
+    // It stays open on the Mac while he reads on, on the phone.
+    await phoneSource(phone, BOOK);
+    await until("the phone is back at its place", async () => (await top(phone)) === first);
+    const second = await readTo(phone, 0.8);
+    if (second === first) throw new Error("the phone did not move on");
+    await phone.evaluate(() => dispatchEvent(new Event("pagehide")));
+    await until("the phone's later place is in the library", async () => (await shared()) > 0.6);
+    await comeBack();
+    await until("the open page goes to the phone's paragraph", async () => (await top(mac)) === second, 5000).catch(async (e) => { throw new Error(`${e}: “${await top(mac)}” for “${second}”`); });
+    await mac.getByRole("button", { name: "Back to where you were" }).click();
+    await until("and back", async () => (await top(mac)) === first);
+  } finally {
+    await phone.close();
+    await ore("archive", id);
   }
 });

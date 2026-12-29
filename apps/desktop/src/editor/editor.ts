@@ -14,9 +14,10 @@ import { alonePlugin } from "./alone";
 import { blockSelPlugin } from "./blocksel";
 import { tickedPlugin } from "./ticked";
 import { dragSelPlugin } from "./dragsel";
-import { tablePlugin, tableView } from "./tables";
+import { focusSelectionPlugin } from "./focus-selection";
+import { htmlBreakSchema, remarkBreaks, tablePlugin, tableView } from "./tables";
 import { mathBlockSchema, mathInlineSchema, mathRule, remarkNoteMath } from "./math";
-import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, tickAsTyped, trapTab } from "./notion";
+import { autolink, emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, plainPasteKey, tickAsTyped, trapTab } from "./notion";
 
 const AS_TYPED = { spellcheck: "false", autocorrect: "off", autocapitalize: "off" };
 
@@ -37,20 +38,26 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
       ctx.update(linkSchema.key, (prev) => (c) => {
         const spec = prev(c);
         const ore = { tag: "a[data-ore-href]", getAttrs: (dom: HTMLElement) => { const href = dom.getAttribute("data-ore-href"); return isOre(href) ? { href, title: dom.getAttribute("title") } : false; } };
-        return { ...spec, parseDOM: [ore, ...(spec.parseDOM ?? [])] };
+        // Not inclusive: what he types after a link is his own words, not the link's name.
+        return { ...spec, inclusive: false, parseDOM: [ore, ...(spec.parseDOM ?? [])] };
       });
       ctx.get(listenerCtx).updated((c) => onChange(c.get(serializerCtx)(c.get(editorViewCtx).state.doc)));
     })
     .use(remarkBlocks)
     .use(remarkColors)
     .use(remarkNoteMath)
+    .use(remarkBreaks)
     // Before the keymaps, so selected blocks get their keys first.
     .use(blockSelPlugin)
     .use(dragSelPlugin)
+    .use(focusSelectionPlugin)
     .use(tickedPlugin)
     .use(tablePlugin)
     .use(foldPlugin)
+    // Before every other Enter, which then splits the line it linked.
+    .use(autolink)
     .use(notionKeys)
+    .use(plainPasteKey)
     // Before the presets' own rules, which would take a shortcut first and do it otherwise.
     .use(notionRules)
     // Before the tables' own paste, which spreads lines pasted in a cell over the cells after it.
@@ -59,7 +66,7 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     .use(commonmark.filter((p) => !remarkPreserveEmptyLinePlugin.includes(p)))
     .use(gfm)
     .use(tableView)
-    .use([toggleSummarySchema, toggleSchema, calloutSchema, highlightSchema, textColorSchema, underlineSchema, mathInlineSchema, mathBlockSchema].flat())
+    .use([toggleSummarySchema, toggleSchema, calloutSchema, highlightSchema, textColorSchema, underlineSchema, mathInlineSchema, mathBlockSchema, htmlBreakSchema].flat())
     .use(taskRule)
     .use(mathRule)
     .use(history)

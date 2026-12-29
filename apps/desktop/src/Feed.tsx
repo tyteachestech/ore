@@ -16,6 +16,7 @@ import { Grow } from "./Grow";
 import { entries } from "./paste";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { more } from "./more";
 import { change } from "./change";
 import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedGroups, useFeedRead, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
@@ -474,7 +475,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
     );
   // The first read, when it takes a moment: an empty screen looked as if the Feed had not opened.
   let body: ReactNode;
-  if (!data) body = !loadError && slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
+  if (!data) body = !loadError && slowOpen ? <div className="empty-state"><Working label="Opening your feeds…" /></div> : null;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
     body = <FirstFeed follow={follow} />;
@@ -488,7 +489,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
     body = (
       <>
         {failing.map(retryLine)}
-        {shown.length ? grid(shown.map((p) => row(p, true))) : checking ? <div className="empty-state"><Working label="Checking your feeds…" /></div> : (
+        {shown.length ? grid(shown.map((p) => row(p, true))) : checking ? <div className="empty-state"><Working label="Checking your feeds…" /></div> : emptyRecent(data, show) !== "unknown" && (
           <div className="empty-state">{emptyRecent(data, show) === "read" ? <>All read. <button className="link" onClick={() => setShow("all")}>Show all</button> to see them again.</> : EMPTY_RECENT[emptyRecent(data, show) as "kept" | "none"]}</div>
         )}
       </>
@@ -524,7 +525,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
                 </span>
               )}
             >
-              {g.posts.length ? g.posts.map((p) => row(p, false)) : <div className="group-empty" role="row"><span role="gridcell">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</span></div>}
+              {g.posts.length ? g.posts.map((p) => row(p, false)) : !g.feed.error && <div className="group-empty" role="row"><span role="gridcell">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</span></div>}
             </FeedGroup>
           ))}
         </SortableContext>
@@ -534,7 +535,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   return (
     <>
       <div className="list-bar">
-        <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} onPick={() => listRef.current && focusQuietly(listRef.current)} check={checking ? undefined : () => void check()} />
+        {(!!feeds.length || view === "later" || data?.posts.some((p) => p.later)) && <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} onPick={() => listRef.current && focusQuietly(listRef.current)} check={checking ? undefined : () => void check()} />}
         {checking && !!shown.length && <Working label="Checking…" />}
       </div>
       {checkError && (
@@ -630,7 +631,7 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
         <Popover.Content className="popover menu mute-words" aria-label={`Mute words in ${feed.title}`} side="bottom" align={align} sideOffset={4} collisionPadding={8} onKeyDown={keepKeysIn} onCloseAutoFocus={(e) => e.preventDefault()}>
           <Command label="Mute words" loop shouldFilter={false}>
             <Command.Input className="menu-input" placeholder="Mute a word or phrase…" value={query} onValueChange={setQuery} maxLength={80} autoFocus />
-            <Command.List>
+            <Command.List ref={more}>
               {typed && !has(typed) && (
                 <Command.Item value={`mute ${typed}`} onSelect={() => (onMute(typed, true), setQuery(""))}>
                   <span className="sub">Mute</span> <span className="menu-label">{typed}</span>
@@ -654,8 +655,8 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
 /** Recent or By feed, and Unread or All for both: the list title's menu, as Linear's view menu. */
 function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; onPick: () => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
   const choseView = useRef(false);
-  const item = (value: string, text: string) => (
-    <DropdownMenu.RadioItem value={value} className="menu-item check">
+  const item = (value: string, text: string, onSelect?: (e: Event) => void) => (
+    <DropdownMenu.RadioItem value={value} className="menu-item check" onSelect={onSelect}>
       <span className="menu-tick">
         <DropdownMenu.ItemIndicator>
           <Tick />
@@ -695,16 +696,8 @@ function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: V
           {view !== "later" && <DropdownMenu.Separator className="menu-sep" />}
           {/* Toggling keeps the menu open so he sees the list change (Linear's display options). */}
           {view !== "later" && <DropdownMenu.RadioGroup value={show} onValueChange={(v) => setShow(v as Show)}>
-            {(["unread", "all"] as const).map((v) => (
-              <DropdownMenu.RadioItem key={v} value={v} className="menu-item check" onSelect={(e) => e.preventDefault()}>
-                <span className="menu-tick">
-                  <DropdownMenu.ItemIndicator>
-                    <Tick />
-                  </DropdownMenu.ItemIndicator>
-                </span>
-                <span className="menu-label">{v === "unread" ? "Unread" : "All"}</span>
-              </DropdownMenu.RadioItem>
-            ))}
+            {item("unread", "Unread", (e) => e.preventDefault())}
+            {item("all", "All", (e) => e.preventDefault())}
           </DropdownMenu.RadioGroup>}
           <DropdownMenu.Separator className="menu-sep" />
           <DropdownMenu.Item className="menu-item check" disabled={!check} onSelect={check}>

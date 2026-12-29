@@ -26,7 +26,11 @@ test("search over a 3 MB source answers in a second, with a snippet around the w
 test("a long source's snippet reads as FTS5's does: words around the first match, each match in brackets", async () => {
   const { snippetIn } = await import("../src/db.ts");
   expect(snippetIn("Intro.\n\nSpaced (retrieval) practice is the core idea of this whole chapter, and more words follow here", ["retrieval", "practice"]))
-    .toBe("Intro. Spaced ([retrieval]) [practice] is the core idea of this whole chapter,…");
+    .toBe("Intro.\nSpaced ([retrieval]) [practice] is the core idea of this whole chapter,…");
+  // The break before a heading stays: without it the app can't tell its "##" from his own words, and ⌘K showed it.
+  const book = `${"Practice spread over days lasts. ".repeat(9)}\n\n## Chapter 1\n\nPractice spread over months lasts longer.\n\n## Chapter 2\n`;
+  expect(snippetIn(book, ["months"])).toBe("…1\nPractice spread over [months] lasts longer.\n## Chapter 2");
+  expect(snippetIn(book, ["chapter"])).toBe("…over days lasts.\n## [Chapter] 1\nPractice spread over months lasts longer.…");
   expect(snippetIn("No match here", ["c++"])).toBe("");
   expect(snippetIn("Use C++ daily", ["c++"])).toBe("Use [C++] daily");
 });
@@ -35,6 +39,14 @@ test("a long source's snippet finds a word with its accent off and a c++ as the 
   const { snippetIn } = await import("../src/db.ts");
   expect(snippetIn("Cramming and coffee at the Café, then C++ code", ["cafe"])).toBe("…and coffee at the [Café], then C++ code");
   expect(snippetIn("Cramming and coffee at the Café, then C++ code", ["c++"])).toBe("…at the Café, then [C++] code");
+});
+
+test("a long source's snippet is the place where the words asked for stand together, not the first word that starts like one", async () => {
+  const { snippetIn } = await import("../src/db.ts");
+  const book = `The sound of approaching footsteps, or the rustling of the wind. ${"A line between. ".repeat(20)}The words foot, feet, mouse, mice change their vowel.`;
+  expect(snippetIn(book, ["foot", "feet"])).toContain("[foot], [feet], mouse");
+  // A word that begins another he asked for doesn't stand in for it.
+  expect(snippetIn(`The theme of the text. ${"A line between. ".repeat(20)}This is the theory of tides.`, ["the", "theory"])).toContain("[the] [theory] of tides");
 });
 
 // ⌘K lists some sources by title already: their matches took all 20 places and no other source showed (2026-12-11).
@@ -46,5 +58,23 @@ test("sources left out of a search give their places to the rest", async () => {
   const index = openIndex(lib);
   expect(index.search("retrieval", 3).map((h) => h.item)).not.toContain(other.meta.id);
   expect(index.search("retrieval", 3, false, undefined, named.map((n) => n.meta.id)).map((h) => h.item)).toEqual([other.meta.id]);
+  index.close();
+});
+
+// "self-consistency" was asked as two words: a paper was found for "self-regulation" and opened there.
+test("a hyphenated word is searched as one word, in a short source and a long one, by its start too", async () => {
+  const lib = await tempLibrary();
+  const text = "Working memory helps self-regulation. Consistency matters.\n\nWe also build a self-consistency baseline.\n";
+  await createItem(lib, { type: "article", title: "Short", body: text });
+  await createItem(lib, { type: "article", title: "Long", body: text + "\n" + "Filler words here.\n\n".repeat(6000) });
+  await createItem(lib, { type: "article", title: "Apart", body: "Few-shot self-rationalization. Consistency.\n" });
+  const index = openIndex(lib);
+  for (const q of ["self-consistency", "self-consis", "self\u2011consistency"]) {
+    const hits = index.search(q);
+    expect(hits.map((h) => h.title).sort()).toEqual(["Long", "Short"]);
+    for (const h of hits) expect(h.snippet.replace(/[[\]]/g, "")).toContain("a self-consistency baseline");
+  }
+  expect(index.search("few-shot baseline")).toEqual([]);
+  expect(index.search("self-").length).toBe(3);
   index.close();
 });

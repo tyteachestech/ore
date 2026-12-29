@@ -20,8 +20,8 @@ journey("reader: a book opens on its text, its publisher's pages under one shut 
     if ((await row.getAttribute("aria-expanded")) !== "false") throw new Error("the row says it is open while shut");
     if (await front.locator("a img").first().isVisible()) throw new Error("the newsletter button shows in the reading flow");
     // The outline is the book's own chapters, not the folded pages' headings.
-    const outline = await page.locator(".outline-panel button").allTextContents();
-    if (!outline.some((t) => /Prologue/.test(t))) throw new Error(`the outline lacks the prologue: ${outline.join(" | ")}`);
+    // The first slices appear before the outline is built (F2320).
+    await page.locator(".outline-panel button", { hasText: /^Prologue/ }).first().waitFor({ state: "attached" });
     // Find reaches only what shows.
     await page.keyboard.press("Meta+f");
     await page.locator(".find-bar input").waitFor();
@@ -81,7 +81,7 @@ journey("reader: a book opens on its text, its publisher's pages under one shut 
   }
 });
 
-journey("reader: a book's own link (its Begin Reading) goes to that page's heading, out of the opened front matter (F1028)", async (page) => {
+journey("reader: a book's own link (its Begin Reading) goes to that page's heading, out of the opened front matter, and one to a page goes to the line there (F1028)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "front-matter.epub"), "--no-enrich")) as { id: string };
   try {
     await page.reload();
@@ -97,6 +97,34 @@ journey("reader: a book's own link (its Begin Reading) goes to that page's headi
       return !!h && !!pane && h.y >= pane.y - 2 && h.y < pane.y + pane.height / 2;
     });
     if (await page.locator(".toast.error").count()) throw new Error(`the link said: ${await page.locator(".toast.error").first().textContent()}`);
+    // One to a page of answers names the line there by its words, here the second that starts so.
+    const picture = "https://pictures.test/sums.svg";
+    await page.route(`${picture}*`, (route) => route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="${route.request().url().endsWith("table") ? 500 : 240}"><rect width="400" height="100%"/></svg>` }));
+    const sums = "Work this one out by hand, then look at the answer.\n\n".repeat(30);
+    const answers = (await ore("add", await textFile("answers.md", `# Sums at the Back\n\n**Set II.** (See [page 9](#set-ii~2), [Fig. 1](#figure-1-the-sums) and [Table 4](#table-4-the-same-sums).)\n\n${sums}## Answers\n\n${sums}**Set II.** All are $$x$$.\n\n${sums}![](${picture})\n\nFigure 1. The sums. ${"What each part of it shows is told at length. ".repeat(60)}\n\n${sums}![](${picture}?table)\n\nTable 4. The same sums.\n\n${sums}`), "--no-enrich")) as { id: string };
+    try {
+      await page.reload();
+      await openSource(page, "Sums at the Back");
+      await page.locator(".doc a", { hasText: "page 9" }).click();
+      await until("the link brings the second Set II into view", () => page.locator(".doc p", { hasText: "All are" }).evaluate((p) => {
+        const [r, pane] = [p.getBoundingClientRect(), p.closest(".reader-scroll")!.getBoundingClientRect()];
+        return r.top > pane.top && r.bottom < pane.bottom;
+      }));
+      // A figure's long caption stood in the middle of the page, its picture out of sight over it (month rehearsal, science M24).
+      await page.locator(".doc a", { hasText: "Fig. 1" }).click();
+      await until("the link to a figure shows its picture and its caption's start", () => page.locator(".doc p", { hasText: "Figure 1. The sums" }).evaluate((p) => {
+        const [picture, pane] = [p.previousElementSibling!.getBoundingClientRect(), p.closest(".reader-scroll")!.getBoundingClientRect()];
+        return picture.top >= pane.top - 20 && p.getBoundingClientRect().top < pane.bottom - 40;
+      }));
+      // A table saved as a picture is shown from its column heads down, too (month rehearsal, clinician M12).
+      await page.locator(".doc a", { hasText: "Table 4" }).click();
+      await until("the link to a table shows it from its top", () => page.locator(".doc p", { hasText: "Table 4. The same sums" }).evaluate((p) => {
+        const [picture, pane] = [p.previousElementSibling!.getBoundingClientRect(), p.closest(".reader-scroll")!.getBoundingClientRect()];
+        return picture.height > 300 && picture.top >= pane.top - 20 && picture.top < pane.top + 200;
+      }));
+    } finally {
+      await ore("archive", answers.id).catch(() => {});
+    }
   } finally {
     await ore("archive", made.id).catch(() => {});
   }
@@ -123,7 +151,9 @@ journey("reader: a part's notes sit under one shut Notes row that opens in place
     if (await page.locator(".doc .katex-display").first().isVisible()) throw new Error("a note's formula shows in the text while its row is shut");
     // A mark still shows its note where he is reading.
     await page.locator(".doc a.fn").first().hover();
-    await page.locator(".tip.note").getByText("The harbour ledger of 1911 gives the hours").waitFor();
+    // The mark of a note's own note is left out: it read "the last boat.^2" (month 5, historian M4).
+    const said = await page.locator(".tip.note").textContent();
+    if (said !== "The harbour ledger of 1911 gives the hours: dusk until the last boat.") throw new Error(`the note's preview reads "${said}"`);
     await page.mouse.move(5, 5);
     await page.locator(".tip.note").waitFor({ state: "detached" });
     // Open: every note of the run and a note's second paragraph with it, and the row has not moved under the pointer.
@@ -144,7 +174,7 @@ journey("reader: a part's notes sit under one shut Notes row that opens in place
     await page.keyboard.press("Enter");
     await until("Enter on the row shuts it", async () => !(await first.isVisible()));
     // A click on a mark goes to its note, opening the row it is under.
-    await page.locator(".doc a.fn").nth(2).click();
+    await page.locator(".doc a.fn").nth(3).click();
     await until("the mark's click opens its notes", () => last.getByText("Three accounts agree").isVisible());
     if (await first.isVisible()) throw new Error("a click on the third mark opened the first part's notes");
     // A highlight dragged across a shut row takes its notes too (they are between its ends in the text): the row
@@ -185,7 +215,8 @@ journey("reader: in a long book with notes, a Notes row opens in place after the
   try {
     await page.reload();
     await openSource(page, title);
-    await page.locator(".marks").first().waitFor({ state: "attached" });
+    // Its 1,200 notes take 5 s to draw on a quick machine, twice that on a busy one.
+    await page.locator(".marks").first().waitFor({ state: "attached", timeout: 25_000 });
     const rows = page.locator(".doc .notes > .front-head");
     if ((await rows.count()) !== 40) throw new Error(`${await rows.count()} Notes rows for 40 parts: a part's notes were cut in two, or left out`);
     // The scroll bar dragged halfway down, into text not laid out yet.

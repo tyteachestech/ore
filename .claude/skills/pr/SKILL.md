@@ -9,6 +9,8 @@ metadata:
     url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
 
+Ore: open the body with the problem in one or two sentences, in Tyler's words (what he saw or wanted), before the template; never a list of changed files. Evidence may say `Tests kept: none` when it shows the proof another way (from Theo Browne's `file-pr`, tstack, MIT).
+
 Use this template for writing the PR body:
 
 ```markdown

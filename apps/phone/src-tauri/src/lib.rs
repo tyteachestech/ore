@@ -1,5 +1,5 @@
 // The iPhone app is a web view: the core runs inside it (apps/desktop/src/phone/core.ts). This shell
-// gives it this phone's local library, or the original iCloud Drive folder on an iCloud-only phone.
+// gives it this phone's own library (D435).
 mod handoff;
 mod scan;
 use scan::{inside, land, picture, stamp, Scan};
@@ -23,53 +23,27 @@ struct Location {
 // it to a path of its choosing, and two foreground notifications can't take one share twice.
 struct Mount {
     root: PathBuf,
-    local: bool,
 }
 type ActiveLibrary = std::sync::Mutex<Option<Mount>>;
 
-/// Choose once for this launch, independently of whether Ore Sync can run. Never consult iCloud
-/// for a local library, even when this phone can't open its folder.
+/// This phone's own library (D435: iCloud retired), whether or not Ore Sync runs.
 #[tauri::command]
-async fn library_dir(app: tauri::AppHandle, choice: Option<bool>) -> Result<Option<Location>, String> {
+async fn library_dir(app: tauri::AppHandle) -> Result<Option<Location>, String> {
     let syncing = sync_key().is_some();
     const LIBRARY: &str = "library";
-    let private = app.path().app_data_dir().map_err(|_| "Ore couldn’t open this iPhone’s storage.")?.join(LIBRARY);
+    let dir = app.path().app_data_dir().map_err(|_| "Ore couldn’t open this iPhone’s storage.")?.join(LIBRARY);
     let group = group().ok_or("Ore couldn’t open its shared folder. Unlock this iPhone and try again.")?;
-    let mode = handoff::library(&group, &private, syncing)
-        .map_err(|_| "Ore couldn’t tell which library to open. Unlock this iPhone and try again.")?;
-    let local = match mode {
-        handoff::Library::Local => true,
-        handoff::Library::Cloud => false,
-        handoff::Library::Choose => match choice {
-            Some(local) => local,
-            None => return Ok(None),
-        },
-    };
-    let dir = if local {
-        Some(private)
-    } else {
-        container().map(|d| d.join("Documents"))
-    };
-    if mode == handoff::Library::Choose {
-        // Never commit an unavailable choice over a working library.
-        if !local && !dir.as_ref().is_some_and(|d| d.join("skills.yaml").is_file() || d.join(".skills.yaml.icloud").is_file()) {
-            return Err("No library in iCloud Drive. Check iCloud and try again.".into());
-        }
-        handoff::choose(&group, local).map_err(|_| "Ore couldn’t save your choice. Try again.")?;
-    }
-    let root = dir.and_then(|dir| {
-        fs::create_dir_all(&dir).ok()?;
-        let _ = app.asset_protocol_scope().allow_directory(&dir, true);
-        Some(dir.to_string_lossy().into_owned())
-    });
-    *app.state::<ActiveLibrary>().lock().map_err(|_| "Restart Ore to open this library.")? =
-        root.as_ref().map(|path| Mount { root: PathBuf::from(path), local });
-    Ok(Some(Location { root, relative: local.then_some(LIBRARY), local, syncing }))
+    handoff::library(&group).map_err(|_| "Ore couldn’t open its shared folder. Unlock this iPhone and try again.")?;
+    fs::create_dir_all(&dir).map_err(|_| "Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore.")?;
+    let _ = app.asset_protocol_scope().allow_directory(&dir, true);
+    let root = dir.to_string_lossy().into_owned();
+    *app.state::<ActiveLibrary>().lock().map_err(|_| "Restart Ore to open this library.")? = Some(Mount { root: dir });
+    Ok(Some(Location { root: Some(root), relative: Some(LIBRARY), local: true, syncing }))
 }
 
 #[tauri::command]
-async fn library_scan(root: String, local: bool) -> Scan {
-    scan::scan(Path::new(&root), local, download)
+async fn library_scan(root: String) -> Scan {
+    scan::scan(Path::new(&root))
 }
 
 /// Each file's text (a picture as a data URL), or None if it went away.
@@ -145,6 +119,29 @@ fn unpercent(s: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
+/// Changes to the library land one at a time, each with its place in the page's order (fs.ts `nextTurn`); this is the
+/// newest place taken. The page asks again when a write goes unanswered, so a first ask can still arrive after a newer
+/// write: it is refused, never landed over it.
+static WRITES: tauri::async_runtime::Mutex<u64> = tauri::async_runtime::Mutex::const_new(0);
+
+fn in_turn(newest: &mut u64, turn: u64) -> Result<(), String> {
+    if turn < *newest {
+        return Err("A newer save already landed.".into());
+    }
+    *newest = turn;
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn a_write_that_arrives_after_a_newer_one_is_refused() {
+    let mut newest = 0;
+    assert!(in_turn(&mut newest, 5).is_ok());
+    assert!(in_turn(&mut newest, 7).is_ok());
+    assert!(in_turn(&mut newest, 6).is_err());
+    assert!(in_turn(&mut newest, 8).is_ok());
+}
+
 /// One binary file (a source's audio, PDF or picture) written from the request's raw bytes, its place in
 /// the `x-root` and `x-path` headers: as text in `library_apply` an hour's audio cost several times its size.
 /// Returns its new stamp, as `library_apply` does.
@@ -153,7 +150,10 @@ async fn library_write(request: tauri::ipc::Request<'_>) -> Result<(String, f64,
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("no bytes came with that write".into()) };
     let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).and_then(unpercent).ok_or(format!("library_write: no {k}"));
     let (root, rel) = (header("x-root")?, header("x-path")?);
+    let turn = header("x-turn")?.parse().map_err(|_| "library_write: x-turn is not a number")?;
     let p = inside(&root, &rel)?;
+    let mut newest = WRITES.lock().await;
+    in_turn(&mut newest, turn)?;
     land(&p, bytes).map_err(|e| format!("{rel}: {e}"))?;
     let (ms, s) = stamp(&p).ok_or(format!("{rel}: written, but can’t be read back"))?;
     Ok((rel, ms, s))
@@ -161,7 +161,9 @@ async fn library_write(request: tauri::ipc::Request<'_>) -> Result<(String, f64,
 
 /// Only publish into this launch's selected library.
 #[tauri::command]
-async fn library_publish(app: tauri::AppHandle, root: String, stage: String, target: String) -> Result<(), String> {
+async fn library_publish(app: tauri::AppHandle, root: String, stage: String, target: String, turn: u64) -> Result<(), String> {
+    let mut newest = WRITES.lock().await;
+    in_turn(&mut newest, turn)?;
     let active = app.state::<ActiveLibrary>();
     let library = active.lock().map_err(|_| "Restart Ore to open this library.")?;
     if library.as_ref().map(|m| m.root.as_path()) != Some(Path::new(&root)) {
@@ -173,8 +175,10 @@ async fn library_publish(app: tauri::AppHandle, root: String, stage: String, tar
 /// Writes (text, or base64 for a picture) and deletes (None; a folder goes whole) in order; returns
 /// each written file's new stamp. Each file replaces the old one only after its complete write.
 #[tauri::command]
-async fn library_apply(root: String, ops: Vec<(String, Option<String>, bool)>) -> Result<Vec<(String, f64, String)>, String> {
+async fn library_apply(root: String, ops: Vec<(String, Option<String>, bool)>, turn: u64) -> Result<Vec<(String, f64, String)>, String> {
     let mut stamps = vec![];
+    let mut newest = WRITES.lock().await;
+    in_turn(&mut newest, turn)?;
     for (rel, text, b64) in ops {
         let p = inside(&root, &rel)?;
         let fail = |e: std::io::Error| format!("{rel}: {e}");
@@ -557,10 +561,8 @@ fn sync_set_key(app: tauri::AppHandle, code: String) -> bool {
         if value.as_bytes().is_empty() {
             save()
         } else {
-            // No share may cross the mode check while Join is changing it.
-            let active = app.state::<ActiveLibrary>();
-            let Ok(_mount) = active.lock() else { return false };
-            group().is_some_and(|g| handoff::join(&g, save))
+            let _ = app;
+            save()
         }
     }
     #[cfg(not(target_os = "ios"))]
@@ -719,7 +721,7 @@ async fn share_inbox(app: tauri::AppHandle) -> usize {
     let active = app.state::<ActiveLibrary>();
     let Ok(root) = active.lock() else { return 0 };
     let Some(mount) = root.as_ref() else { return 0 };
-    handoff::deliver_mounted(&group, &mount.root, mount.local)
+    handoff::deliver_mounted(&group, &mount.root)
 }
 
 /// One file's bytes as base64: a file the share sheet saved to the inbox, read when the phone imports it.
@@ -767,32 +769,6 @@ fn group() -> Option<PathBuf> {
 fn group() -> Option<PathBuf> {
     None
 }
-
-#[cfg(target_os = "ios")]
-#[allow(unused_unsafe)]
-fn container() -> Option<PathBuf> {
-    use objc2_foundation::NSFileManager;
-    let Some(url) = (unsafe { NSFileManager::defaultManager().URLForUbiquityContainerIdentifier(None) }) else {
-        // The Simulator has no iCloud: its library is the app's own Documents, which
-        // `apps/phone/scripts/sim.ts` fills with a scratch library for testing.
-        return if cfg!(target_abi = "sim") { std::env::var_os("HOME").map(PathBuf::from) } else { None };
-    };
-    Some(PathBuf::from(unsafe { url.path() }?.to_string()))
-}
-#[cfg(target_os = "ios")]
-#[allow(unused_unsafe)]
-fn download(p: &Path) {
-    use objc2_foundation::{NSFileManager, NSString, NSURL};
-    let url = unsafe { NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy())) };
-    let _ = unsafe { NSFileManager::defaultManager().startDownloadingUbiquitousItemAtURL_error(&url) };
-}
-// `cargo check` on the Mac: no iCloud container there.
-#[cfg(not(target_os = "ios"))]
-fn container() -> Option<PathBuf> {
-    None
-}
-#[cfg(not(target_os = "ios"))]
-fn download(_: &Path) {}
 
 // The YouTube embed refuses tauri://localhost as its embedder (error 153), so it sits in a relay page served
 // on 127.0.0.1, as on the Mac (apps/desktop/src-tauri/src/main.rs, Video.tsx).
@@ -850,6 +826,13 @@ pub fn run() {
         .setup(|app| {
             let _ = APP.set(app.handle().clone());
             hide_keyboard_accessory();
+            // The ground under the page until its first frame: the config's dark one, or white in Light mode.
+            #[cfg(target_os = "ios")]
+            if !unsafe { ore_system_dark() } {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.set_background_color(Some(tauri::webview::Color(255, 255, 255, 255)));
+                }
+            }
             // Ready for Ore Sync's silent push before the page is (Push.swift): a wake may be what launched the app.
             #[cfg(target_os = "ios")]
             unsafe {

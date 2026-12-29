@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { localDay } from "../../../packages/core/src/ids";
 
 /** A toast; `undo` adds an Undo button and puts the step on the app's history (⌘Z), and `redo`,
@@ -33,7 +33,9 @@ const PLAIN: [RegExp, string][] = [
 ];
 const plain = (text: string, action?: string) => {
   const said = PLAIN.find(([code]) => code.test(text))?.[1];
-  return !said ? text : action ? `Couldn’t ${action}: ${said[0]!.toLowerCase()}${said.slice(1)}` : said;
+  // The library's log line for an AI that failed (vendorFailure): its reason and next step stay, the program's words go.
+  if (!said) return text.replace(/\b(claude|codex) failed \(exit \w+\)( with no output)?/, (_, ai: string, silent?: string) => `${ai[0]!.toUpperCase()}${ai.slice(1)} didn’t answer${silent ? "." : ""}`);
+  return action ? `Couldn’t ${action}: ${said[0]!.toLowerCase()}${said.slice(1)}` : said;
 };
 
 /** What went wrong, in words he can act on. A JS fault (usually an empty or malformed AI reply) never
@@ -116,7 +118,7 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
         if (!Array.isArray(row)) continue;
         const [id, e] = row;
         if (typeof id !== "string" || !e || typeof e !== "object" || typeof e.at !== "number") continue;
-        if ("v" in e) out.set(id, e as unknown as Stamped<V>);
+        if ("v" in e) out.set(id, e);
         else {
           // Written before rows were stamped: the draft with its own `at` beside its fields.
           const { at, ...v } = e;
@@ -319,10 +321,25 @@ export function settleFocus(pick: () => HTMLElement | null | undefined, ms = 200
   addEventListener("focusin", away, true);
 }
 
+/** ← → in a row of radios (the group's onKeyDownCapture): focus and the pick move together, at once. Radix moves focus a
+ *  tick later and picks only if the key is still down then, so a quick tap in a busy app moved the ring and picked nothing. */
+export function pickWithArrows(e: ReactKeyboardEvent<HTMLElement>) {
+  const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+  if (!step || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  const radios = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=radio]")];
+  const at = radios.indexOf(e.target as HTMLElement);
+  if (at < 0) return;
+  e.preventDefault();
+  e.stopPropagation(); // Radix would pick it a second time
+  const next = radios[(at + step + radios.length) % radios.length]!;
+  next.focus();
+  next.click();
+}
+
 /** Focuses `el` without the keyboard ring unless the keyboard did what led here ("nothing highlighted until the
  *  keyboard moves"): a control focused after a click shows nothing. */
 export function focusQuietly(el: HTMLElement): void {
-  el.focus({ preventScroll: true, focusVisible: byKeys } as FocusOptions);
+  el.focus({ preventScroll: true, focusVisible: byKeys });
 }
 
 // Whether the last thing he did was a key, not a click: only then does a closing editor move focus.
@@ -375,7 +392,7 @@ export function inOrder<T>(key: string | readonly string[], write: () => Promise
  *  the row itself took focus: Radix leaves it there after a click on the one already focused (it reads
  *  that click as the row's own), and the row can't be seen focused or answer ← →. */
 export const focusPicked = (e: FocusEvent<HTMLElement>) => {
-  if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+  if (e.currentTarget.contains(e.relatedTarget)) return;
   const row = e.currentTarget;
   const to = row.querySelector<HTMLElement>('[aria-checked="true"]') ?? (e.target === row ? row.querySelector<HTMLElement>('[role="radio"]') : null);
   if (to && to !== e.target) to.focus();
@@ -420,8 +437,15 @@ export function wakeScreens() {
  *  an exercise retired in Review over it): every screen that reads the library reads it again. Review and the note
  *  editor aren't among them, so the screen making the change isn't reloaded under him. */
 export function wakeOpenScreens() {
+  woken++;
   for (const wake of screens.keys()) wake();
 }
+
+/** Grows each time the screens are woken, and as he leaves the window (he may rate in Terminal, and a short trip
+ *  wakes no screen): what was read before then may be old. */
+export const timesWoken = () => woken;
+let woken = 0;
+globalThis.addEventListener?.("blur", () => void woken++);
 
 /** Today's local date ("2026-11-14"): changes when midnight passes, checked every 30 s and when the window comes
  *  back, so a screen left open overnight (Home's Today) reads the new day instead of keeping yesterday's (F172). */
@@ -454,6 +478,15 @@ export const stepLabel = (segments: string[]) => `Step ${Math.min(segments.filte
 
 /** A number with its thing, singular for one: "1 lesson", "1,200 words". */
 export const count = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
+
+/** A title in a toast's message, cut to 50 characters: a toast holds two lines (D403), and a paper's whole title
+ *  filled both and left out what the message was for ("… to Done", "… under Statistics"). */
+export const brief = (title: string) => {
+  const all = [...title];
+  return all.length > 50 ? `${all.slice(0, 49).join("").trimEnd()}…` : title;
+};
+/** The same, in quotes. */
+export const inQuotes = (title: string) => `“${brief(title)}”`;
 
 /** Review's guard line on an Explain marked down: the points he marked missed (a point not marked yet isn't one),
  *  of all its points, a count of one in the singular. */

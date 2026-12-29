@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { still } from "./SideCursor";
+import { still } from "./still";
 
 /** The last value each number showed, so one that changed while he was away (minutes after a review,
  *  a gem made solid) rolls from what he last saw when he comes back. Lives as long as the window. */
 const seen = new Map<string, string>();
 
-/** Four hard frames: the digit wheel of RareUI's animated counter as 8-bit motion (D113). */
-const ROLL_MS = 112;
+/** `--t-3`: how long a digit rolls. */
+const ROLL_MS = 200;
 
 /** Which characters change, right-aligned, and which way they roll: up when the number grows. */
 export function rollPlan(from: string, to: string): { chars: { was: string; now: string }[]; up: boolean } {
@@ -17,7 +17,7 @@ export function rollPlan(from: string, to: string): { chars: { was: string; now:
   return { chars: [...b].map((now, i) => ({ was: a[i]!, now })), up };
 }
 
-/** A big pixel number that rolls digit by digit when it changes, never on its first showing.
+/** A big number that rolls digit by digit when it changes, never on its first showing.
  *  `id` names the number across screens (Home and the skill page share a skill's). */
 export function Roll({ value, id }: { value: string | number; id: string }) {
   const now = String(value);

@@ -1,7 +1,7 @@
 import { allOrNone } from "./change";
 import { Stale } from "./history";
 import type { AddedCourse, AddedSource, AppliedFiling, ArchiveChange, InboxImports, KeptPost, PhoneImports, ReleasedPost, Skill, ore } from "./ore";
-import { errorText, inOrder } from "./util";
+import { count, errorText, inOrder, inQuotes } from "./util";
 
 type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "previewVersion" | "restored" | "revived" | "filed" | "preserved" | "topicSkills">;
 type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings"> & Pick<InboxImports["added"][number], "retryCapture">;
@@ -108,8 +108,23 @@ export function addedAgain(
 ) {
   const names = (ids: string[]) => ids.map((k) => skills.find((s) => s.id === k)?.name ?? k);
   const where = done ? ", under Done" : "";
-  if (filed.length) return `Added “${title}” to ${names(filed).join(", ")}${restored ? ", back from Archived" : where}`;
-  if (restored) return `“${title}” is back from Archived`;
+  if (filed.length) return `Added ${inQuotes(title)} to ${names(filed).join(", ")}${restored ? ", back from Archived" : where}`;
+  if (restored) return `${inQuotes(title)} is back from Archived`;
   if (lessons?.some((l) => l.move)) return `Updated the lesson order in “${title}”`;
-  return `“${title}” is already ${to.length ? `in ${names(to).join(", ")}` : "here"}${where}`;
+  return `${inQuotes(title)} is already ${to.length ? `in ${names(to).join(", ")}` : "here"}${where}`;
+}
+
+/** What adding a course (D79) did, in words: `here` when it only found it, `failure` the lessons that failed and why. */
+export function courseAdded(r: AddedCourse, skills: Skill[], to: string[]) {
+  // Lessons added before D92 as bare videos get their page's text when the link is added again.
+  const filled = r.filled.length ? `added the page text to ${count(r.filled.length, "lesson")}` : "";
+  const added = r.lessons.length
+    ? `Added ${count(r.lessons.length, "lesson")} of ${inQuotes(r.course.title)}${filled && `; ${filled}`}`
+    : filled ? `${inQuotes(r.course.title)}: ${filled}`
+    : r.first ? addedAgain(r.course.title, r.filed, r.restored.length > 0, skills, to, r.first.status === "done", r.filings) : "";
+  const [lesson, ...more] = r.failed;
+  return {
+    added, here: !r.lessons.length && !filled && !!r.first,
+    failure: lesson && `${added ? `${added}.` : `“${r.course.title}”:`} Lesson ${lesson.part}${more.length ? ` and ${more.length} more` : ""} failed: ${lesson.error} Add the link again to retry just those.`,
+  };
 }

@@ -6,7 +6,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createPortal } from "react-dom";
 import Editor, { rebaseHistory } from "./draw/Editor";
 import { svgMarkup } from "./draw/export";
-import { fromScene, merge3, toScene, type El } from "./draw/model";
+import { boundsOf, fromScene, merge3, toScene, type El } from "./draw/model";
+import { legible, MIN_PX } from "./skill/legible";
+import { piecesOf, spoken } from "./skill/pieces";
 import { Hint } from "./Hint";
 import { Trap } from "./Trap";
 import { Collapse, CornersOut, Expand } from "./icons";
@@ -35,7 +37,7 @@ const mark = (written: string, asBefore = false) => {
   // `asBefore`: the mark as it was made before 2026-12-01, keys unordered. Boxes kept then still open on their
   // drawing; they last 30 days, so this can go in January 2027.
   const scene = written ? (JSON.parse(written) as Scene) : null;
-  const now = scene ? toScene(fromScene(scene as never), scene as never) : null;
+  const now = scene ? toScene(fromScene(scene), scene) : null;
   const json = now ? JSON.stringify(asBefore ? now : ordered(now)) : "";
   let h = 0;
   for (let i = 0; i < json.length; i++) h = (h * 31 + json.charCodeAt(i)) | 0;
@@ -44,8 +46,22 @@ const mark = (written: string, asBefore = false) => {
 
 /** SVG markup of a saved scene, for the note's preview. */
 export function preview(scene: Scene): string {
-  return svgMarkup(fromScene(scene as never), (scene.files ?? {}) as Files);
+  return svgMarkup(fromScene(scene), (scene.files ?? {}) as Files);
 }
+
+/** The same markup for a place `width` pixels wide, its words grown to be read there (skill/legible.ts), and the
+ *  smallest of them in pixels. */
+export function previewAt(scene: Scene, width: number): { svg: string; least: number; ratio: number } {
+  const els = fromScene(scene);
+  const b = boundsOf(els) ?? { x: 0, y: 0, w: 1, h: 1 };
+  const now = legible(els, Math.min(1, width / (b.w + 32)));
+  return { svg: svgMarkup(now.els, (scene.files ?? {}) as Files), least: now.least, ratio: (b.h + 32) / (b.w + 32) };
+}
+
+/** Whether a drawing can stand beside its text in `width` pixels with every word still readable. */
+export const fitsBeside = (scene: Scene, width: number) => previewAt(scene, width).least >= MIN_PX - 0.6;
+/** What it shows, in words (VoiceOver). */
+export const outlineOf = (scene: Scene) => spoken(piecesOf(fromScene(scene)));
 
 /** The note preview's "show the whole diagram" button, the editor's zoom-to-fit icon. */
 export const FIT_ICON = renderToStaticMarkup(createElement(CornersOut, { size: 16, "aria-hidden": true }));
@@ -87,7 +103,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
   const timer = useRef(0);
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   // The parent's callbacks change identity with its state; read them here so the effects below run once.
-  const props = useRef({ notify, onClose, onFirstSave, onRenamed, close: async () => false as boolean });
+  const props = useRef({ notify, onClose, onFirstSave, onRenamed, close: async () => false });
   const key = args.join(" ");
   props.current = { ...props.current, notify, onClose, onFirstSave, onRenamed };
   // Each open starts in the sheet, as asked; the full window is a step for this drawing only.
@@ -106,8 +122,8 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
         onDisk.current = d.scene;
         rev.current = d.rev ?? null;
         linked.current = !!d.scene;
-        const els = fromScene(d.scene as never);
-        written.current = d.scene ? JSON.stringify(toScene(els, d.scene as never)) : "";
+        const els = fromScene(d.scene);
+        written.current = d.scene ? JSON.stringify(toScene(els, d.scene)) : "";
         const draft = unsaved.get(`${key} ${name}`);
         if (draft && d.scene && (draft.base === mark(written.current) || draft.base === mark(written.current, true))) {
           latest.current = { els: draft.els, files: { ...((d.scene.files ?? {}) as Files), ...draft.files } };
@@ -157,13 +173,13 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
             followed.current ??= from;
             return run(again + 1);
           }
-          const els = fromScene(theirs.scene as never);
-          const base = fromScene(onDisk.current as never);
+          const els = fromScene(theirs.scene);
+          const base = fromScene(onDisk.current);
           const both = theirs.scene ? merge3(base, l.els, els) : l.els;
           if (theirs.scene) rebaseHistory(`${key} ${nameRef.current}`, (step) => merge3(base, step, els), both);
           onDisk.current = theirs.scene;
           rev.current = theirs.rev;
-          written.current = theirs.scene ? JSON.stringify(toScene(els, theirs.scene as never)) : "";
+          written.current = theirs.scene ? JSON.stringify(toScene(els, theirs.scene)) : "";
           latest.current = { els: both, files: { ...((theirs.scene?.files ?? {}) as Files), ...l.files } };
           setInitial(latest.current);
           setMerged((n) => n + 1);
@@ -171,7 +187,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
           return run(again + 1);
         }
         written.current = json;
-        onDisk.current = scene as Scene;
+        onDisk.current = scene;
       }
       // A link that failed after its file was written is tried again with the next save.
       if (!linked.current) {

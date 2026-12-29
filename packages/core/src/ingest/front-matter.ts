@@ -13,6 +13,13 @@ export const FRONT_END = "<!-- end of front matter -->";
  *  newsletter page, a second copyright page): the reader folds what is below it. */
 export const BACK_START = "<!-- back matter -->";
 
+/** Where a book's own text starts and ends in its doc.md, between the front and back matter: only the marks on a
+ *  line of their own, as the import writes them. */
+export function bookText(body: string): [number, number] {
+  const front = body.match(/^<!-- end of front matter -->$/m);
+  return [front ? front.index! + front[0].length : 0, body.match(/^<!-- back matter -->$/m)?.index ?? body.length];
+}
+
 /** What one page of a book says about itself. */
 export interface PageFacts {
   /** Its `epub:type` and `role` words, and the kinds the book's guide and landmarks give its file. */

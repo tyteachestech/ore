@@ -1,4 +1,4 @@
-import { exactOnly, factMatches, secondTry } from "./fact-check";
+import { asWritten, exactOnly, factMatches, secondTry } from "./fact-check";
 import type { Grade } from "./ore";
 import { errorText } from "./util";
 
@@ -19,11 +19,13 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
   }
 
   async function fact({ typed, expected, tried, show }: Fact, check?: () => Promise<Grade | null>) {
+    // Show answer shows it now: he judges any words the grader hasn't read.
+    if (show) cancelFact();
     if (pending) return;
-    // Equations and code must match as written. A second try with unchanged words keeps its first reading.
-    const ask = check && typed.trim() && typed !== firstTry && !factMatches(typed, expected) && !exactOnly(expected);
+    // Equations and code alone must match as written. A second try with unchanged words keeps its first reading.
+    const fresh = !!typed.trim() && typed !== firstTry;
+    const ask = check && !show && fresh && !factMatches(typed, expected) && !asWritten(expected);
     let read: Grade | null = null;
-    let unread = false;
     if (ask) {
       let cancel!: () => void;
       const stopped = new Promise<undefined>((resolve) => { cancel = () => resolve(undefined); });
@@ -33,9 +35,8 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
       try {
         const g = await Promise.race([check(), stopped]);
         if (g && typeof g.rating === "number") read = g;
-        else if (g !== null) unread = true;
       } catch {
-        unread = true;
+        // No verdict. Show both answers and let the learner rate recall (D388).
       } finally {
         clearTimeout(timer);
       }
@@ -43,29 +44,34 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
       pending = undefined;
       reading(false);
     }
-    // D372. A short answer gets one retry before revealing it, unless he chose Show answer.
-    const retry = !show && !tried && (read?.rating ?? 0) < 3 && secondTry(typed, expected);
+    // Only a graded miss or an exact exercise warrants another try (D372, D388).
+    const retry = !show && !tried && (read ? read.rating < 3 : exactOnly(expected)) && secondTry(typed, expected);
     if (retry) firstTry = typed;
-    return { retry, unread, read, asked: !!ask };
+    // `fresh`: words not read before, so an earlier reading isn't of them.
+    return { retry, read, fresh };
   }
+
+  /** Whether a grade marks the key points he was shown: another device may have changed them meanwhile. */
+  const fits = (grade: Grade, points: number) => Array.isArray(grade.covered) && grade.covered.length === points && grade.covered.every((m) => typeof m === "boolean");
 
   async function explain(points: number, check: () => Promise<Grade>) {
     const at = ++grading;
     try {
       const grade = await check();
       if (at !== grading) return;
-      if (!Array.isArray(grade.covered) || grade.covered.length !== points || grade.covered.some((m) => typeof m !== "boolean"))
+      if (!fits(grade, points))
         return { error: "Couldn’t check this one: the marks didn’t match the key points." };
       return { grade };
     } catch (e) {
       if (at !== grading) return;
-      const why = errorText(e);
-      return { error: e instanceof TypeError || e instanceof SyntaxError ? "Couldn’t check this one: got an unexpected reply." : `Couldn’t check this one. ${why}${/[.!?]$/.test(why) ? "" : "."}` };
+      // The line it lands in offers "try again" itself.
+      const why = errorText(e).replace(/ Try again(, or carry on without it)?\.$/, "");
+      return { error: `Couldn’t check this one. ${why}${/[.!?]$/.test(why) ? "" : "."}` };
     }
   }
 
   return {
-    fact, explain, cancelFact,
+    fact, explain, fits, cancelFact,
     get firstTry() { return firstTry; },
     get turn() { return turn; },
     restore(typed: string) { firstTry = typed; },

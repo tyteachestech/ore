@@ -10,10 +10,13 @@ import { blockAt, blocksOf, BlockSelection, selectBlocks } from "./blockops";
 /** The blocks from `a` to `h`, or the selection as it was when that can't be made. */
 const pick = (state: EditorState, a: number, h: number) => selectBlocks(state.doc, a, h) ?? state.selection;
 
-/** ↑ or ↓: the block above or below (into a list item's children going down); with ⇧, the head moves. */
-export function step(state: EditorState, dir: -1 | 1, extend: boolean) {
+/** Whether the block at `pos` is out of sight in a closed toggle (a fold is the toggle's class, folds.ts). */
+export const folded = (view: EditorView, pos: number) => !!(view.nodeDOM(pos) as HTMLElement | null)?.parentElement?.closest?.(".toggle.closed");
+
+/** ↑ or ↓: the block above or below (into a list item's children going down, never into a closed toggle); with ⇧, the head moves. */
+export function step(state: EditorState, dir: -1 | 1, extend: boolean, hidden?: (pos: number) => boolean) {
   const s = state.selection as BlockSelection;
-  const all = blocksOf(state.doc);
+  const all = blocksOf(state.doc).filter((b) => !hidden?.(b.from));
   const i = all.findIndex((b) => b.from === s.h);
   if (extend) {
     // A block under one already taken in changes nothing: the head goes on to one that does.
@@ -38,6 +41,17 @@ function edit(state: EditorState) {
 export const blockSelPlugin = $prose(
   () =>
     new Plugin({
+      // A press anywhere else on the page lets the selected blocks go, as in Notion: the box stayed on a
+      // note he had left. Not a press on what acts on them (the handle, its menu, the selection's bar, the iPhone's bar over the keyboard).
+      view: (view) => {
+        const down = (e: MouseEvent) => {
+          const t = e.target as Element | null;
+          if (!(view.state.selection instanceof BlockSelection) || !t?.closest || t.closest('.note-editor, .block-handle, .sel-bar, .sel-pop, .kb-bar, [role="menu"], [role="dialog"], [data-radix-popper-content-wrapper]')) return;
+          view.dispatch(view.state.tr.setSelection(edit(view.state)));
+        };
+        window.addEventListener("mousedown", down, true);
+        return { destroy: () => window.removeEventListener("mousedown", down, true) };
+      },
       props: {
         decorations: (state) => {
           const s = state.selection;
@@ -67,10 +81,10 @@ export const blockSelPlugin = $prose(
             // Lets go and leaves the note, so Tab and the page's keys work again (the reader also moves
             // focus to its text); a click or Enter on a block goes back in.
             view.dispatch(state.tr.setSelection(edit(state)));
-            (view.dom as HTMLElement).blur();
+            view.dom.blur();
             return true;
           }
-          if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !mod && !e.altKey) return go(step(state, e.key === "ArrowUp" ? -1 : 1, e.shiftKey));
+          if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !mod && !e.altKey) return go(step(state, e.key === "ArrowUp" ? -1 : 1, e.shiftKey, (p) => folded(view, p)));
           if (e.key === "Enter" && !mod && !e.shiftKey) return go(edit(state));
           // Typing over selected blocks does nothing, as in Notion: it never half-replaces them.
           return !mod && [...e.key].length === 1;
@@ -80,8 +94,16 @@ export const blockSelPlugin = $prose(
           // ⇧-click takes the blocks up to the one clicked.
           mousedown: (view: EditorView, e: MouseEvent) => {
             const s = view.state.selection;
-            if (!e.shiftKey || !(s instanceof BlockSelection)) return false;
+            if (!(s instanceof BlockSelection)) return false;
             const hit = view.posAtCoords({ left: e.clientX, top: e.clientY });
+            if (!e.shiftKey) {
+              // A plain press on a line goes back to typing where he pressed, as in Notion. The browser
+              // alone can't say so on an empty line: its caret was already there under the selected
+              // block, so nothing changed and the block stayed selected with no caret (F2269).
+              if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.altKey && hit && e.target instanceof Element && !e.target.closest('[contenteditable="false"]'))
+                view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(hit.pos))));
+              return false;
+            }
             const b = hit && blockAt(view.state.doc, hit.pos);
             if (!b) return false;
             e.preventDefault();

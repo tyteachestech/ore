@@ -24,13 +24,15 @@ afterAll(async () => {
 const { createRoot } = await import("react-dom/client");
 const { TooltipProvider } = await import("@radix-ui/react-tooltip");
 const { useToast } = await import("../src/Toast");
-const { TryPage, useTries } = await import("../src/Forge");
+const { TryLine, tryLabel, useTries } = await import("../src/Forge");
+const { TriesView } = await import("../src/skill/TriesView");
 
-async function editor() {
+async function editor(over: object = {}) {
   const id = crypto.randomUUID();
   const skill = { id: "learning", name: "Learning" } as Skill;
-  let plan = { id, item: "book", note: "Original", status: "open", active: true, point: true, rev: 1 };
+  let plan = { id, item: "book", note: "Original", status: "open", active: true, point: true, rev: 1, ...over };
   const writes: string[] = [];
+  const asked: string[] = [];
   const pending = new Map<string, Promise<void>>();
   const hold = (cmd: "try" | "tries") => {
     const { promise, resolve, reject } = Promise.withResolvers<void>();
@@ -53,12 +55,19 @@ async function editor() {
     }
     if (cmd === "try") {
       const note = args.find(a => a.startsWith("--plan="))!.slice(7);
+      const other = args.slice(2).find(a => !/^--(plan|if-fields)=/.test(a));
+      if (other) throw `unknown option ${other}`;
       const expected = args.find(a => a.startsWith("--if-fields="))?.slice("--if-fields=".length);
       await next;
-      if (expected && JSON.parse(expected).plan !== plan.note) throw PLAN_CHANGED;
+      if (expected) {
+        const before = JSON.parse(expected);
+        if (before.plan !== plan.note || (before.status && before.status !== plan.status)) throw PLAN_CHANGED;
+      }
       writes.push(note);
       return plan = { ...plan, rev: plan.rev + 1, note };
     }
+    if (cmd === "questions") return { questions: [], warning: null };
+    if (cmd === "tried") return asked.push(args.slice(1).join(" ")), { id, line: { text: "Pick one word to swap in." } };
     return [];
   } } });
   const host = document.createElement("div");
@@ -67,8 +76,7 @@ async function editor() {
   let toasts!: ReturnType<typeof useToast>;
   function Page() {
     const tries = useTries(skill.id, toasts.notify, id);
-    const t = tries.open;
-    return t && <TryPage skill={skill} t={t} tries={tries} onSub={() => {}} onPassage={() => {}} onReview={() => {}} />;
+    return tries.open && <TriesView skill={skill} tries={tries} sub={`try:${id}`} onSub={() => {}} onNotYet={() => {}} onPassage={() => {}} onReview={() => {}} />;
   }
   function Host({ turn }: { turn: number }) {
     toasts = useToast();
@@ -91,7 +99,8 @@ async function editor() {
     await act(async () => root.unmount());
     host.remove();
   };
-  return { open, close, hold, writes, type, save, field,
+  return { id, host, asked, open, close, hold, writes, type, save, field,
+    synced(over: object) { plan = { ...plan, rev: plan.rev + 1, ...over }; },
     elsewhere(note: string) { plan = { ...plan, rev: plan.rev + 1, note }; },
     undo: () => act(async () => toasts.undo()), redo: () => act(async () => toasts.redo()) };
 }
@@ -112,6 +121,38 @@ for (const action of ["undo", "redo"] as const) test(`a superseded plan ${action
     e.elsewhere("First");
     await e[action]();
     expect(e.writes).toEqual(action === "undo" ? [...before, "Original"] : before);
+  } finally { await e.close(); }
+});
+
+for (const completed of [false, true]) test(completed
+  ? "Save plan in a rehearsal refuses a try completed on the other device"
+  : "Save plan at the end of a rehearsal checks only the line he changed: the mole's reply meanwhile is no change to the plan (month rehearsal)", async () => {
+  const e = await editor({ when: "Tuesday", uses: [{ ts: "2026-12-21", reflection: "It ran long." }] });
+  const press = (text: string) => act(async () => [...e.host.querySelectorAll("button")].find((b) => b.textContent === text)!.click());
+  const type = (nth: number, text: string) => act(async () => {
+    const at = e.host.querySelectorAll("textarea")[nth]!;
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(at, text);
+    at.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  try {
+    await press("Rehearse");
+    for (const answer of ["The ask", "It fits", "The number", "Only the ask"]) (await type(0, answer), await press("Next"));
+    e.synced({ uses: [{ ts: "2026-12-21", reflection: "It ran long.", line: { text: "Cut the middle." } }] });
+    await type(1, "End with one ask");
+    if (completed) {
+      e.synced({ status: "done", reflection: "It went well." });
+      await press("Save plan");
+      expect(e.writes).toEqual([]);
+      expect(e.host.querySelector(".desk-log .did")?.textContent).toContain("Original");
+      return;
+    }
+    e.elsewhere("Start with the ask");
+    await press("Save plan");
+    expect([e.writes, e.host.querySelector(".rehearsal [role=alert] dd")?.textContent]).toEqual([[], "Start with the ask"]);
+    await press("Keep my edits");
+    await press("Save plan");
+    expect(e.writes).toEqual(["End with one ask"]);
+    expect(e.host.querySelector(".rehearsal")).toBeNull();
   } finally { await e.close(); }
 });
 
@@ -224,4 +265,170 @@ for (const reject of [false, true]) test(`a queued plan save keeps the next draf
     await e.undo();
     expect(e.writes.at(-1)).toBe("Original");
   } finally { await e.close(); }
+});
+
+test("a try with no plan yet reads as his own note on the passage, not the passage alone", async () => {
+  const t = { exact: "Older adults should not take iron.", passage_note: "Ask dad whether his multivitamin has iron", status: "open" } as never;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  expect(renderToStaticMarkup(<TryLine t={t} />)).toBe("Ask dad whether his multivitamin has iron");
+  expect(tryLabel(t)).toBe("Ask dad whether his multivitamin has iron");
+  // A Key point's note is about the point, as the AI reads it.
+  expect(tryLabel({ ...(t as object), marks: ["card", "apply"], passage_note: "What iron does" } as never)).toBe("Older adults should not take iron.");
+});
+
+test("a try says what he wrote and when, wherever it is named: with a plan too, his note on the passage stays (month rehearsal)", async () => {
+  const a = { id: "t", item: "s", exact: "Lynch asked the stakeholders.", start: 0, status: "open", rev: 1, marks: ["apply"] };
+  const t = { ...a, passage_note: "Ask two people what they need", note: "Friday, when I start the deck" } as never;
+  const said = "Friday, when I start the deck · Ask two people what they need";
+  expect(tryLabel(t)).toBe(said);
+  const { CollectedPanel } = await import("../src/Collected");
+  const { Rehearsal } = await import("../src/Rehearsal");
+  await (await editor()).close(); // its answers to the app's calls
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  try {
+    // Collected: the passage, with those words under it, as any highlight's note.
+    const raw = { ...a, note: "Ask two people what they need", plan: "Friday, when I start the deck" };
+    await act(async () => root.render(<TooltipProvider><CollectedPanel anns={[raw] as never} adding={null} addAsk={0} focusAdd={{ current: false }} body="Lynch asked the stakeholders." questions={{ item: "s", skills: [], quote: null, notify: () => () => {} } as never} kind={null} fit="all" onAdding={() => {}} onEdit={() => {}} onAdd={() => {}} onJump={() => {}} onAsk={() => {}} onKind={() => {}} /></TooltipProvider>));
+    expect([at.querySelector(".cp-text")?.textContent, at.querySelector(".cp-note")?.textContent]).toEqual(["Lynch asked the stakeholders.", said]);
+    // Rehearse checks his answer against it, beside the passage.
+    await act(async () => root.render(<TooltipProvider><Rehearsal skill={{ name: "Design" } as never} t={t} onPlan={async () => true} onClose={() => {}} /></TooltipProvider>));
+    const box = at.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(box, "Ask first");
+      box.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+    });
+    await act(async () => [...at.querySelectorAll("button")].find((b) => b.textContent === "Next")!.click());
+    expect(at.querySelector(".rehearsal-cue")?.textContent).toBe(`${said}\n\nLynch asked the stakeholders.`);
+  } finally {
+    await act(async () => root.unmount());
+    at.remove();
+  }
+  // With a When of its own the plan says what; a Key point's note is about the point.
+  expect(tryLabel({ ...(t as object), when: "Friday", note: "Ask them first" } as never)).toBe("Ask them first");
+  expect(tryLabel({ ...(t as object), marks: ["card", "apply"] } as never)).toBe("Friday, when I start the deck");
+});
+
+test("a try from a passage with a formula shows it drawn, and says it in words, on every screen that lists one (month rehearsal, book M42)", async () => {
+  const t = { exact: "What values of $${x}$$ will make $${y}$$ a maximum, if $${y=\\dfrac{x^{2}}{x+1}}$$?", status: "open" } as never;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const html = renderToStaticMarkup(<TryLine t={t} />);
+  expect(html.match(/class="katex"/g)).toHaveLength(3);
+  // KaTeX keeps its TeX in an annotation no one sees.
+  expect(html.replace(/<annotation[\s\S]*?<\/annotation>/g, "")).not.toMatch(/\$|\\dfrac|\{/);
+  expect(tryLabel(t)).toStartWith("What values of x will make y a maximum");
+  expect(tryLabel(t)).not.toMatch(/[\\$]/);
+  // The said form is never put on screen: Home, Did you try it?, the skill page and Forge all draw it.
+  const src = new URL("../src/", import.meta.url).pathname;
+  for (const f of new Bun.Glob("**/*.tsx").scanSync(src)) expect((await Bun.file(src + f).text()).includes(">{tryLabel("), f).toBe(false);
+});
+
+test("asked again about a try he wrote up, he sees what he wrote and can end it with It's mine", async () => {
+  const { Did } = await import("../src/Forge");
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const saved: unknown[][] = [];
+  const show = (uses: { ts: string; plan?: string; reflection?: string }[]) =>
+    act(async () => root.render(<TooltipProvider><Did key={uses.length} t={{ id: "t", status: "open", uses } as never} skip="Not yet" onward="Start review" onSave={async (...a) => (saved.push(a), true)} onClose={() => {}} /></TooltipProvider>));
+  const mine = () => [...at.querySelectorAll("button")].find((b) => b.textContent === "Part of how I work");
+  const used = [{ ts: "2026-12-01", reflection: "Asked my sister first; it went well." }, { ts: "2026-12-05" }];
+  await show(used);
+  expect(at.textContent).toContain("Asked my sister first; it went well.");
+  await act(async () => mine()!.click());
+  expect(saved).toEqual([["", true, undefined]]);
+  // The first time it is asked there is nothing to show.
+  await show([]);
+  expect(at.querySelector(".try-last")).toBeNull();
+  expect(mine()).toBeDefined();
+  await act(async () => root.unmount());
+  at.remove();
+});
+
+test("the debrief asks what happened, then what he'll do next time; the answer is the next plan, the mole answers it there, and he goes on without waiting", async () => {
+  const { askMole, Did, drafts, nexts, writeUse } = await import("../src/Forge");
+  const calls: string[][] = [];
+  let say!: (r: unknown) => void;
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => (calls.push(args), args.includes("--line") ? new Promise((r) => (say = r)) : {}) } });
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const t = { id: "debrief", status: "open", note: "Open with the ask", when: "I pitch" } as never;
+  const draw = (t: never) => act(async () => root.render(<TooltipProvider><Did t={t} skip="Not yet" onward="Start review" onClose={() => void closed++} onSave={save} /></TooltipProvider>));
+  const save = async (text: string, mine: boolean, next?: string) => {
+    if (fails) return false;
+    use = writeUse(t, text, mine, next);
+    await use.run();
+    if (!mine) askMole("debrief");
+    return true;
+  };
+  let fails = true, closed = 0, use!: ReturnType<typeof writeUse>;
+  const box = (n: number) => at.querySelectorAll("textarea")[n]!;
+  const type = (n: number, text: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(box(n), text);
+    box(n).dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  const enter = (n: number) => act(async () => { box(n).dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }) as never); });
+  try {
+    await draw(t);
+    await type(0, "They cut in before the number.");
+    await enter(0);
+    expect([document.activeElement === box(1), calls]).toEqual([true, []]); // the second question, not a save
+    await type(1, "Say the number first");
+    await enter(1);
+    expect([box(0).value, box(1).value]).toEqual(["They cut in before the number.", "Say the number first"]); // a failed save keeps both
+    fails = false;
+    await enter(1);
+    expect(calls).toEqual([["tried", "debrief", "--text=They cut in before the number.", "--next=Say the number first", "--if-plan=Open with the ask"], ["tried", "debrief", "--line"]]);
+    expect(at.querySelector(".try-last")?.textContent).toBe("Next time Say the number first");
+    expect(at.querySelector(".try-mole")?.getAttribute("aria-label")).toBe("The mole is thinking");
+    expect(document.activeElement?.textContent).toBe("Start review"); // ready before he answers
+    await act(async () => say({ line: { text: "Then stop, and let them answer." } }));
+    expect(at.querySelector(".try-mole")?.textContent).toBe("Then stop, and let them answer.");
+    expect(closed).toBe(0);
+    // ⌘Z puts both answers back to change, also once the list has the new plan; ⇧⌘Z saves them again.
+    await draw({ ...(t as object), note: "Say the number first" } as never);
+    await act(async () => use.undo());
+    expect([box(0).value, box(1).value, document.activeElement === box(0)]).toEqual(["They cut in before the number.", "Say the number first", true]);
+    expect([drafts.get("debrief"), nexts.get("debrief")]).toEqual(["They cut in before the number.", "Say the number first"]);
+    await act(async () => use.run());
+    expect([at.querySelector(".try-last")?.textContent, nexts.get("debrief")]).toEqual(["Next time Say the number first", undefined]);
+    // Changed after ⌘Z, the plan shown is the new one.
+    await act(async () => use.undo());
+    await type(1, "Say it twice");
+    await act(async () => use.run()); // ⇧⌘Z of the old answers leaves the ones he is typing
+    expect([box(1)?.value, nexts.get("debrief")]).toEqual(["Say it twice", "Say it twice"]);
+    await enter(1);
+    expect(at.querySelector(".try-last")?.textContent).toBe("Next time Say it twice");
+    await act(async () => (document.activeElement as HTMLElement).click());
+    expect(closed).toBe(1);
+    // It's mine has no next plan: those words wait for "Try it again".
+    await act(async () => use.undo());
+    await act(async () => [...at.querySelectorAll("button")].find((b) => b.textContent === "Part of how I work")!.click());
+    expect([closed, nexts.get("debrief"), drafts.get("debrief")]).toEqual([2, "Say it twice", undefined]);
+  } finally {
+    await act(async () => root.unmount());
+    at.remove();
+  }
+});
+
+test("a use written up on the iPhone gets the mole's line when its try is opened on the Mac, asked for once", async () => {
+  const went = { ts: "2026-12-21", reflection: "I said 'so' about twenty times." };
+  const e = await editor({ uses: [went] });
+  try {
+    expect(e.asked).toEqual([`${e.id} --line`]);
+    expect(e.host.querySelector(".try-mole")?.textContent).toBe("Pick one word to swap in.");
+    await e.open();
+    expect(e.asked).toHaveLength(1);
+    // The next use, synced in while Ore stays open, gets its own.
+    e.synced({ uses: [{ ...went, line: { text: "Pick one word to swap in." } }, { ts: "2026-12-24", reflection: "Six times." }] });
+    await e.open();
+    expect(e.asked).toHaveLength(2);
+  } finally { await e.close(); }
+  for (const uses of [[{ ...went, line: { text: "Said already." } }], [{ ts: went.ts }]]) {
+    const said = await editor({ uses });
+    expect(said.asked).toEqual([]);
+    await said.close();
+  }
 });

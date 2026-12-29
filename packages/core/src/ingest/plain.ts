@@ -4,6 +4,8 @@
 // page's running head and foot, a drawing made of spaces. Only layout that says so is read; text that already
 // has Markdown's own headings or fences is left exactly as written.
 
+import { byline } from "./check.ts";
+
 /** A real Roman numeral, in capitals or small letters throughout: "I", "xiv", never "did" or "mild". */
 const ROMAN = "(?=[IVXLCDM])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})|(?=[ivxlcdm])m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})";
 const WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty\\S*|thirty\\S*|forty\\S*|fifty\\S*|the (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)";
@@ -20,8 +22,9 @@ const GUTENBERG_END = /^\*{3} ?END OF (?:THIS|THE) PROJECT GUTENBERG EBOOK[^\n]*
 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 
-/** Project Gutenberg's book without the licence before and after it, and the title and author its header names. */
-function gutenberg(text: string): { text: string; title?: string; author?: string } {
+/** Project Gutenberg's book without the licence before and after it, and the title, author and first printing its
+ *  header names. Its "Release date" is the e-book's, never the book's. */
+function gutenberg(text: string): { text: string; title?: string; author?: string; published?: string } {
   const start = GUTENBERG_START.exec(text);
   if (!start) return { text };
   const head = text.slice(0, start.index);
@@ -32,7 +35,61 @@ function gutenberg(text: string): { text: string; title?: string; author?: strin
     const m = new RegExp(`^${name}: (.+(?:\\n[ \\t]+\\S.*)*)`, "m").exec(head);
     return m ? flat(m[1]!) : undefined;
   };
-  return { text: end ? rest.slice(0, end.index) : rest, title: field("Title"), author: field("Author") };
+  return { text: end ? rest.slice(0, end.index) : rest, title: field("Title"), author: field("Author"), published: field("Original publication")?.match(/\b(?:1[4-9]|20)\d\d\b(?!.*\b(?:1[4-9]|20)\d\d\b)/)?.[0] };
+}
+
+/** An RFC's or draft's header block, two columns: its authors ("R. Fielding, Ed.") down the right one, each over the
+ *  place they work, and its month at the end. Its title stands centred `under` it. */
+function standardHead(block = "", under = ""): { title?: string; author?: string; published?: string } {
+  if (!/^(?:Request for Comments|Internet-Draft|RFC)\b/im.test(block)) return {};
+  const right = block.split("\n").map((l) => (/^\s{20,}|\S {3,}(?=\S)/.test(l) ? l.trim().split(/ {3,}/).at(-1)! : ""));
+  const names = right.map((r) => r.replace(/,\s*Ed(?:itor)?\.?$/, "")).filter((r) => /^(?:\p{Lu}\.[ -]?)+(?:[\p{L}'’-]+ ?){1,3}$/u.test(r));
+  const month = right.findLast((r) => /^(?:\d{1,2} )?\p{Lu}\p{Ll}+ \d{4}$/u.test(r));
+  const at = month ? Date.parse(`${/^\d/.test(month) ? "" : "1 "}${month} UTC`) : NaN;
+  const title = under.split("\n");
+  return {
+    title: title.length <= 3 && title.every((l) => /^ {4,}\S/.test(l)) ? flat(under) : undefined,
+    author: byline(names),
+    published: Number.isNaN(at) ? undefined : new Date(at).toISOString().slice(0, /^\d/.test(month!) ? 10 : 7),
+  };
+}
+
+/** A table drawn in characters as a Markdown one: boxed (`+---+` lines whose joints stand over the `|`s between
+ *  cells), or in columns under a rule of dashes for each. Anything else drawn (a packet's layout, boxes and arrows)
+ *  is null, and keeps its spacing. */
+function drawnTable(block: string, prose: (words: string) => string): string | null {
+  const drawn = block.trimEnd().split("\n");
+  const cut = Math.min(...drawn.map((l) => l.match(/^ */)![0].length));
+  const lines = drawn.map((l) => l.slice(cut).trimEnd());
+  let rows: string[][] | undefined;
+  if (lines.every((l) => /^[+|]/.test(l)) && lines.some((l) => l[0] === "|")) {
+    const joints = [...lines[0]!].flatMap((c, i) => (c === "+" || c === "|" ? [i] : []));
+    const rule = (l: string) => /^[+|](?:[-=]+[+|])+$/.test(l);
+    const fits = lines.every((l) => l.length === lines[0]!.length && joints.every((j) => l[j] === "+" || l[j] === "|") && (rule(l) ? [...l].every((c, i) => (c !== "+" && c !== "|") || joints.includes(i)) : l.split("|").length === joints.length + 1));
+    const rules = lines.filter(rule).length;
+    if (joints.length < 3 || !rules || !fits) return null;
+    const cells = (l: string) => joints.slice(1).map((j, i) => l.slice(joints[i]! + 1, j).trim());
+    const groups: string[][] = [[]];
+    for (const l of lines) rule(l) ? groups.push([]) : groups.at(-1)!.push(l);
+    const kept = groups.filter((g) => g.length);
+    // A rule between every two rows: a group's lines are one row, unless each fills its cells (rows between a header
+    // and a total). Else only the header is ruled off, and a line with nothing in its first cell goes on with the row above.
+    const ruled = kept.length > 2;
+    rows = kept.flatMap((g, i) => {
+      const own = g.map(cells);
+      if (i === 0 || (ruled && own.slice(1).every((r) => r.some((c) => !c)))) return [own.reduce((a, b) => a.map((c, k) => `${c} ${b[k]}`.trim()))];
+      return own.reduce<string[][]>((out, r) => (r[0] || !out.length ? out.push(r) : out.push(out.pop()!.map((c, k) => `${c} ${r[k]}`.trim())), out), []);
+    });
+  } else if (lines.length > 2 && /^-{2,}(?: +-{2,})+$/.test(lines[1]!)) {
+    const starts = [...lines[1]!.matchAll(/-+/g)].map((m) => m.index);
+    if (!lines.every((l) => starts.slice(1).every((s) => (l[s - 1] ?? " ") === " "))) return null;
+    const cells = (l: string) => starts.map((s, i) => l.slice(s, starts[i + 1]).trim());
+    rows = [lines[0]!, ...lines.slice(2)].map(cells);
+    if (rows.some((r) => !r[0])) return null;
+  }
+  if (!rows || rows.length < 2) return null;
+  const line = (r: string[]) => `| ${r.map((c) => prose(flat(c)).replace(/(?<!\\)\|/g, "\\|")).join(" | ")} |`;
+  return [line(rows[0]!), `|${" --- |".repeat(rows[0]!.length)}`, ...rows.slice(1).map(line)].join("\n");
 }
 
 /** A text printed in pages (an RFC, a manual from a line printer): the foot and head of each page go, and a
@@ -85,14 +142,32 @@ function unpaged(text: string): string {
 /** A block whose spacing is its meaning: a table in columns, a drawing of boxes and arrows. */
 const DRAWN = /\S {3,}\S|[-=]{2,}>|[+|][-=+]{2,}|[-=]{3,}[+|>]|<[-=]{2,}|\|.*\|/;
 
+/** A line of notes set in columns by two blanks or more, or a tab: neither a sentence's own two after its stop, nor a list mark's. */
+const COLUMNS = /^(?!\s*(?:[-*+•]|\w{1,3}[.)])\s+(?:\S+\s)*\S+$).*(?<![.!?:]["”’')]?)(?<=\S)(?:\t+| {2,})\S/;
+/** Lines one after another in columns (a gloss under its words, a sound table) keep them: `text` writes the others. */
+function columns(block: string, text: (words: string) => string): string {
+  const runs: { lines: string[]; set: boolean }[] = [];
+  for (const line of block.split("\n")) {
+    const set = COLUMNS.test(line);
+    if (runs.at(-1)?.set === set) runs.at(-1)!.lines.push(line);
+    else runs.push({ lines: [line], set });
+  }
+  // Two lines whose gaps end at the same place: a slip's two blanks line up with nothing.
+  const starts = (line: string) => [...line.matchAll(/(?<=\S)(?:\t+| {2,})(?=\S)/g)].map((m) => (m[0].startsWith("\t") ? -1 : m.index + m[0].length));
+  for (const r of runs) r.set &&= r.lines.some((l, i) => i > 0 && starts(l).some((at) => starts(r.lines[i - 1]!).includes(at)));
+  if (!runs.some((r) => r.set)) return text(block);
+  return runs.map((r) => (r.set ? "```\n" + r.lines.join("\n") + "\n```" : text(r.lines.join("\n")))).join("\n");
+}
+
 /**
  * A plain text as Markdown that reads the same: chapter lines and margin headings become headings, a page's
- * running head and foot go, drawings keep their spacing. `title` and `author` are what the text itself names.
+ * running head and foot go, a drawn table is a table, other drawings keep their spacing. `title`, `author` and
+ * `published` are what the text itself names.
  * `markdown` says the text already is Markdown and was left as written. `prose` writes a run of words (a
  * paragraph, a heading) for where it goes: a web page's text has its Markdown characters escaped, a file's is
  * left as its author typed it, as a .txt always was.
  */
-export function plainText(raw: string, prose: (words: string) => string = (w) => w): { body: string; title?: string; author?: string; markdown?: true } {
+export function plainText(raw: string, prose: (words: string) => string = (w) => w): { body: string; title?: string; author?: string; published?: string; markdown?: true } {
   const g = gutenberg(raw.replace(/\r\n?/g, "\n"));
   // Markdown in a .txt (Pandoc's manual) is already what it should be.
   if (/^#{1,6} \S|^(?:`{3,}|~{3,})|^[^\n]+\n(?:={3,}|-{3,})[ \t]*$/m.test(g.text)) return { ...g, body: g.text, markdown: true };
@@ -104,13 +179,28 @@ export function plainText(raw: string, prose: (words: string) => string = (w) =>
   const setIn = indents.filter((n) => n >= 2).length > all.length * 0.6;
   const body = setIn ? [...indents.filter((n) => n >= 2).reduce((m, n) => m.set(n, (m.get(n) ?? 0) + 1), new Map<number, number>())].sort((a, b) => b[1] - a[1])[0]![0] : 0;
   const numbered = blocks.filter((b) => !b.includes("\n") && CHAPTER.test(b.trim())).length >= 2;
+  // A book of stories numbers their titles ("I. A SCANDAL IN BOHEMIA"): in capitals throughout, and counted from the
+  // first up, so a list's items or a name's initial are not taken for them.
+  const STORY = new RegExp(`^(${ROMAN})\\. (?=.*\\p{Lu}{2})[^\\p{Ll}]{3,70}$`, "u");
+  const stories = blocks.filter((b) => !b.includes("\n")).map((b) => STORY.exec(b.trim())?.[1]).filter(Boolean);
+  const told = stories[0] === "I" && stories[1] === "II" && stories[2] === "III";
   // The page's width: its longest lines.
   const WIDTH = Math.max(...all.map((l) => l.length), 0);
-  let titled: string | undefined;
+  // Lines an editor filled to one width are a paragraph, and most are near it. Else the writer ended each by hand
+  // (notes), and one whose next word still fit stays a line of its own.
+  const ended = blocks.flatMap((b) => b.split("\n").slice(0, -1)).map((l) => l.length).sort((x, y) => x - y);
+  const full = ended[Math.floor(ended.length * 0.9)] ?? 0;
+  const byHand = !setIn && (full < 45 || ended[ended.length >> 1]! < full * 0.8);
+  const kept = (b: string) => b.replace(/^(.*)\n(?=\s*(?![-*+>|]|\d+[.)] )(\S+))/gm, (all, line: string, next: string) => (line.length + next.length < full ? `${line}  \n` : all));
+  const head = standardHead(blocks[0], blocks[1]);
+  let titled = head.title;
   const out = blocks.map((b) => {
+    const table = drawnTable(b, prose);
+    if (table) return table;
     const one = !b.includes("\n");
     const line = b.trim();
     if (one && numbered && (CHAPTER.test(line) || NAMED.test(line))) return `## ${prose(flat(line))}`;
+    if (one && told && STORY.test(line)) return `## ${prose(flat(line))}`;
     const depth = /^(\d+(?:\.\d+)*)\.?\s+\p{Lu}/u.exec(line)?.[1]!.split(".").length;
     const set = b.match(/^ */)![0].length;
     const centred = set >= body + 3 && Math.abs(set - (WIDTH - set - line.length)) <= 4;
@@ -132,9 +222,10 @@ export function plainText(raw: string, prose: (words: string) => string = (w) =>
       const cut = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)![0].length));
       return "```\n" + lines.map((l) => l.slice(cut)).join("\n") + "\n```";
     }
+    if (byHand) return columns(b, (words) => prose(kept(words)));
     return prose(setIn ? lines.map((l) => l.trimStart()).join("\n") : b);
   });
   // Lines of one grammar or example stand in one block, as they did.
   const joined = out.join("\n\n").replace(/\n```\n\n```\n/g, "\n\n");
-  return { ...g, ...(titled ? { title: titled } : {}), body: joined + "\n" };
+  return { ...g, author: g.author ?? head.author, published: g.published ?? head.published, ...(titled ? { title: titled } : {}), body: joined + "\n" };
 }

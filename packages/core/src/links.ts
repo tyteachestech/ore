@@ -5,13 +5,11 @@ import { ID_END, itemDirs, readable, readItemDir } from "./items.ts";
 import { type Library } from "./library.ts";
 import { loadSkills } from "./skills.ts";
 import { parseLinkUrl, type LinkTarget } from "./note-link.ts";
+import { proseLines } from "./note-parts.ts";
+export { proseLines };
 export { linkUrl, type LinkTarget } from "./note-link.ts";
 
 const LINK = /\[((?:[^\]\\]|\\.)*)\]\((ore:(?:item|skill)\/[^)\s]+)\)/g;
-
-export function parseLinks(text: string): { text: string; target: LinkTarget; index: number }[] {
-  return [...text.matchAll(LINK)].map((m) => ({ text: m[1]!, target: parseLinkUrl(m[2]!)!, index: m.index! }));
-}
 
 type MdNode = { type: string; url?: string; identifier?: string; value?: string; children?: MdNode[]; position?: { start: { line: number } } };
 const textOf = (n: MdNode): string => n.value ?? (n.children ?? []).map(textOf).join("");
@@ -27,7 +25,7 @@ export function renderedLinks(text: string): { text: string; target: LinkTarget;
   };
   // Loaded on first use, as `yaml` is: every command loads this file, few read links.
   const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
-  walk(fromMarkdown(text) as MdNode);
+  walk(fromMarkdown(text));
   const defs = new Map<string, string>();
   for (const n of nodes) if (n.type === "definition" && !defs.has(n.identifier!)) defs.set(n.identifier!, n.url!);
   return nodes.flatMap((n) => {
@@ -37,23 +35,6 @@ export function renderedLinks(text: string): { text: string; target: LinkTarget;
   });
 }
 
-// The note's lines, with those inside fenced code blocks emptied: a `# comment` or a link
-// written there is code, not a heading or a link (the editor shows it as text).
-export function proseLines(text: string): string[] {
-  let fence: string | null = null;
-  return text.split("\n").map((line) => {
-    const f = line.match(/^ {0,3}(`{3,}|~{3,})/);
-    if (fence) {
-      if (f && f[1]![0] === fence[0] && f[1]!.length >= fence.length && !line.slice(f[0].length).trim()) fence = null;
-      return "";
-    }
-    if (f && !(f[1]![0] === "`" && line.slice(f[0].length).includes("`"))) {
-      fence = f[1]!;
-      return "";
-    }
-    return line;
-  });
-}
 
 // A line as he reads it: links, reference-style ones too, shown as their text.
 const plainLine = (line: string) => line.replace(LINK, "$1").replace(/\[((?:[^\]\\]|\\.)*)\]\[[^\]]*\]/g, "$1").trim();

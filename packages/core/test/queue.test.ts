@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "../src/queue.ts";
+import { returnFirst, addNew, orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "../src/queue.ts";
 
 let n = 0;
 function e(over: Partial<QueueEntry>): QueueEntry {
@@ -56,6 +56,29 @@ describe("due queue ordering", () => {
     expect([pos("d1"), pos("d2"), pos("d3")].sort()).toEqual([0, 1, 2]);
   });
 
+  test("a topic with many concepts takes turns with the others, three adjacent at a time (month rehearsal, papers M40)", () => {
+    // One paper is one topic: a session after days away was one paper long.
+    const rag = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((retrievability, i) => e({ id: `r${i}`, content_type: "concept", topics: ["rag"], retrievability }));
+    const cot = [0.15, 0.25].map((retrievability, i) => e({ id: `c${i}`, content_type: "concept", topics: ["cot"], retrievability }));
+    const f = e({ id: "f", topics: ["react"], retrievability: 0.35 });
+    expect(ids(orderQueue([...rag, ...cot, f]))).toEqual(["r0", "r1", "r2", "c0", "c1", "f", "r3", "r4", "r5", "r6"]);
+    // The likeliest recall brings its own three, not the paper, whose earlier three then wait their turn.
+    const kept = [...rag.slice(0, 3), ...cot, ...rag.slice(3, 5).toReversed(), { ...rag[5]!, retrievability: 0.45 }];
+    expect(ids(winFirst(kept))).toEqual(["r4", "r3", "r5", "c0", "c1", "r0", "r1", "r2"]);
+    // One that stood between two of a paper's threes doesn't leave them to run on: the rest of its own stay there, or
+    // the next other exercise comes between.
+    const [r, c] = [rag.map((x) => ({ ...x, retrievability: 0.2 })), cot.map((x, i) => ({ ...x, retrievability: 0.8 + i / 10 }))];
+    const g = e({ id: "g", topics: ["tools"], retrievability: 0.3 });
+    expect(ids(winFirst([...r.slice(0, 3), ...c, ...r.slice(3, 6), g]))).toEqual(["c1", "r0", "r1", "r2", "c0", "r3", "r4", "r5", "g"]);
+    expect(ids(winFirst([...r.slice(0, 3), { ...f, retrievability: 0.9 }, ...r.slice(3, 6), g, r[6]!]))).toEqual(["f", "r0", "r1", "r2", "g", "r3", "r4", "r5", "r6"]);
+    // A paper with nothing left to stand between its threes doesn't come to the front whole (second review of #964).
+    const many = Array.from({ length: 10 }, (_, i) => e({ id: `a${i}`, content_type: "concept", topics: ["rag"], retrievability: 0.1 + i * 0.08 }));
+    expect(ids(winFirst(orderQueue([...many, { ...f, retrievability: 0.15 }])))).toEqual(["a8", "a6", "a7", "f", "a3", "a4", "a5", "a0", "a1", "a2", "a9"]);
+    // Nor does the likely recall brought forward between misses.
+    const misses = [1, 2, 3].map((i) => e({ id: `m${i}`, topics: [`m${i}`], retrievability: 0.1 }));
+    expect(ids(pace([...misses, ...r.slice(0, 3), { ...f, retrievability: 0.9 }, ...r.slice(3, 6)]))).toEqual(["m1", "m2", "m3", "r0", "r1", "r2", "f", "r3", "r4", "r5"]);
+  });
+
   test("relearn passes last in the ordered group; placeRetries brings them forward", () => {
     const due = e({ id: "due", retrievability: 0.5 });
     const draft = e({ id: "draft", state: "draft", due: null, retrievability: 0 });
@@ -80,6 +103,26 @@ describe("due queue ordering", () => {
   });
 });
 
+describe("new exercises that share one topic (D469)", () => {
+  const draft = (id: string, item: string, topic = "delivery") => e({ id, item, topics: [topic], state: "draft", due: null, retrievability: 0 });
+  const served = (left: QueueEntry[]) => {
+    const out: QueueEntry[] = [];
+    while (left.length) addNew(out, left);
+    return ids(out);
+  };
+  test("three from one source, then another's; with one source left it runs on", () => {
+    const post = [1, 2, 3, 4, 5].map((i) => draft(`post${i}`, "POST")), book = [1, 2].map((i) => draft(`book${i}`, "BOOK"));
+    expect(served([...post, ...book])).toEqual(["post1", "post2", "post3", "book1", "post4", "post5", "book2"]);
+    expect(served(post.slice())).toEqual(ids(post));
+  });
+  test("another topic still comes first, and a source whose exercises change topic isn't cut short", () => {
+    const a = [1, 2, 3, 4].map((i) => draft(`a${i}`, "A")), other = draft("b1", "B", "slides"), same = draft("c1", "C");
+    expect(served([...a, same, other]).slice(0, 4)).toEqual(["a1", "a2", "a3", "b1"]);
+    const mixed = [draft("m1", "M", "x"), draft("m2", "M", "y"), draft("m3", "M", "x"), draft("m4", "M", "y")];
+    expect(served([...mixed, draft("n1", "N", "x")]).slice(0, 4)).toEqual(["m1", "m2", "m3", "m4"]);
+  });
+});
+
 describe("a session opens on a likely recall (D176)", () => {
   const facts = (rs: number[]) => rs.map((retrievability, i) => e({ id: `f${i}`, topics: [`t${i}`], retrievability }));
   test("the likeliest recall among the first ten comes first; the rest keep their order", () => {
@@ -91,11 +134,13 @@ describe("a session opens on a likely recall (D176)", () => {
     expect(ids(winFirst(q))[0]).toBe("f2");
     expect(ids(winFirst(q))[10]).toBe("f10");
   });
-  test("a card served in a block stays in its block", () => {
+  test("a likeliest card served in a block brings its block with it, and leads it", () => {
+    // Staying put, it left a session to open on the one exercise he always misses (month rehearsal, papers M40).
     const k1 = e({ id: "k1", content_type: "concept", topics: ["memory"], retrievability: 0.2 });
     const k2 = e({ id: "k2", content_type: "concept", topics: ["memory"], retrievability: 0.95 });
     const f = e({ id: "f", topics: ["x"], retrievability: 0.6 });
-    expect(ids(winFirst([k1, k2, f]))).toEqual(["f", "k1", "k2"]);
+    expect(ids(winFirst([k1, k2, f]))).toEqual(["k2", "k1", "f"]);
+    expect(ids(winFirst([f, k1, k2]))).toEqual(["k2", "k1", "f"]);
   });
   test("already the likeliest, or nothing to choose from: unchanged", () => {
     const q = facts([0.9, 0.3]);
@@ -146,4 +191,11 @@ describe("never more than two likely misses in a row (D360)", () => {
     const q = winFirst(facts([0.2, 0.3, 0.9, 0.4, 0.7]));
     expect(ids(pace(q))).toEqual(["f2", "f0", "f1", "f4", "f3"]);
   });
+});
+
+test("a return opens with the eight highest recalls", () => {
+  const queue = Array.from({ length: 12 }, (_, i) => e({ retrievability: i / 12 }));
+  const before = structuredClone(queue);
+  expect(ids(returnFirst(queue))).toEqual(ids(queue.slice(4).reverse()));
+  expect(queue).toEqual(before);
 });

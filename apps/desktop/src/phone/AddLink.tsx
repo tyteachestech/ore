@@ -287,7 +287,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
           )}
           {follow ? (
             <button className="pill-btn" type="submit" disabled={!url.trim() || busy}>
-              {busy ? <Working label="Finding its feed…" stage="search" /> : "Follow"}
+              {busy ? <Working label="Finding its feed…" /> : "Follow"}
             </button>
           ) : (
             <>
@@ -374,7 +374,7 @@ export function WaitingLinks({ links, reading, onRemove, onRetry }: { links: Wai
             ) : (
               reading && (
                 <span className="phone-waiting-note">
-                  <Working label="Reading" stage="read" />
+                  <Working label="Reading" />
                 </span>
               )
             )}

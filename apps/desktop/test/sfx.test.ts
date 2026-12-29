@@ -48,10 +48,10 @@ describe("review sounds", () => {
   });
 
   test("a review's own sounds are these; undo, Later and an edit stay silent", () => {
-    expect([...SFX]).toEqual(["tap", "right", "missed", "goal", "cart", "pop", "done"]);
-    // Every call in Review and its session (review-session.ts, which plays a saved rating's and the goal's), by the sound it plays.
-    const review = ["Review.tsx", "review-session.ts"].map((f) => readFileSync(join(import.meta.dir, "../src", f), "utf8")).join("\n");
-    expect([...review.matchAll(/\b(?:sfx|once)\("(\w+)"/g)].map((m) => m[1]).sort()).toEqual(["cart", "done", "goal", "pop", "tap", "tap"]);
+    expect([...SFX]).toEqual(["tap", "right", "missed", "goal", "done"]);
+    // Every call in Review, its session (review-session.ts, which plays a saved rating's and the goal's) and its end, by the sound it plays.
+    const review = ["Review.tsx", "review-session.ts", "EndScreen.tsx"].map((f) => readFileSync(join(import.meta.dir, "../src", f), "utf8")).join("\n");
+    expect([...review.matchAll(/\bsfx\("(\w+)"/g)].map((m) => m[1]).sort()).toEqual(["done", "goal", "tap", "tap"]);
     expect(review.match(/\brated\(/g)?.length).toBe(1);
   });
 
@@ -68,35 +68,32 @@ describe("review sounds", () => {
   });
 
   // D330
-  test("the mole's switch silences his voice and his pop and nothing else; the sound effects' switch leaves him be", () => {
+  test("the mole's switch silences his voice and nothing else; the sound effects' switch leaves him be", () => {
     setVoice(false);
     for (const id of [...SFX, ...VOICE]) sfx(id);
-    expect(heard.map((h) => h[0])).toEqual(SFX.filter((id) => id !== "pop"));
+    expect(heard.map((h) => h[0])).toEqual([...SFX]);
     heard = [];
     setVoice(true);
     setSounds(false);
     for (const id of [...SFX, ...VOICE]) sfx(id);
-    expect(heard.map((h) => h[0])).toEqual(["pop", ...VOICE]);
+    expect(heard.map((h) => h[0])).toEqual([...VOICE]);
   });
 
   test("the mole speaks only at a session's end worth a word: a new level, a rare recall, the day's goal met", () => {
     const s = (o: Partial<SessionEnd> = {}) => ({ kept: 5, ...o }) as SessionEnd;
     const voice = (first: Parameters<typeof endVoice>[0], o: Partial<Parameters<typeof endVoice>[1]> = {}) => endVoice(first, { session: s(), closed: false, ...o });
-    expect(voice({ text: "", rare: { kind: "level", skill: "x" } })).toBe("cheer");
     expect(voice({ text: "", rare: { kind: "then" } })).toBe("curious");
     expect(voice({ text: "", rare: { kind: "long" } })).toBe("surprised");
     expect(voice({ text: "", rare: { kind: "rescued" } })).toBe("proud");
     expect(voice({ text: "", verdict: true }, { closed: true })).toBe("happy");
-    // Silent: an ordinary session, one that only cut gems, a session of misses (even one that met the goal), and
-    // the long gap he nods at after falling off the cart.
+    // Silent: an ordinary session, one that only cut gems, and a session of misses (even one that met the goal).
     expect(voice({ text: "", verdict: true })).toBeNull();
     expect(voice({ text: "", verdict: true }, { session: s({ cut: ["x"] }) })).toBeNull();
     expect(voice({ text: "", verdict: true }, { session: s({ kept: 0 }), closed: true })).toBeNull();
-    expect(voice({ text: "", rare: { kind: "long" } }, { napped: true })).toBeNull();
-    // One place in Review plays it, as he takes his pose; no other screen has his voice.
-    const review = readFileSync(join(import.meta.dir, "../src/Review.tsx"), "utf8");
+    // The end screen alone plays it, as he takes his pose; no other screen has his voice.
+    const review = readFileSync(join(import.meta.dir, "../src/EndScreen.tsx"), "utf8");
     expect(review.match(/\bendVoice\(/g)?.length).toBe(1);
-    expect(review.match(/once\(aloud\b/g)?.length).toBe(1);
+    expect(review.match(/sfx\(aloud\b/g)?.length).toBe(1);
   });
 
   test("the build takes every sound from the Mac's folder, never from git", () => {

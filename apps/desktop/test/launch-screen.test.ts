@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { DARK, darkLaunch } from "../../phone/scripts/launch-screen";
+import { SYSTEM, systemLaunch } from "../../phone/scripts/launch-screen";
 
 // Tauri's generated LaunchScreen.storyboard, as `tauri ios init` writes its view.
 const TAURI = `<view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
@@ -8,12 +8,9 @@ const TAURI = `<view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
 </view>
 <resources><systemColor name="systemBackgroundColor"><color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/></systemColor></resources>`;
 
-test("the iPhone's launch screen is the window's dark, not iOS's white system background (Codex native scout)", () => {
-  const out = darkLaunch(TAURI);
-  expect(out).toContain(DARK);
-  expect(out).not.toContain('key="backgroundColor" systemColor');
-  // An older template's literal white too.
-  expect(darkLaunch('<color key="backgroundColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>')).toBe(DARK);
-  // Run again on its own output, as ios:init can be: unchanged.
-  expect(darkLaunch(out)).toBe(out);
+test("the iPhone's launch screen follows its Light or Dark mode", () => {
+  expect(systemLaunch(TAURI)).toBe(TAURI);
+  // The dark written into a project generated while the app was always dark, and an older template's literal white.
+  expect(systemLaunch('<color key="backgroundColor" red="0.0588" green="0.0588" blue="0.0627" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>')).toBe(SYSTEM);
+  expect(systemLaunch('<color key="backgroundColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>')).toBe(SYSTEM);
 });

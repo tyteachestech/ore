@@ -13,7 +13,7 @@ Names as the app says them (D43, D181). Settled decisions: `docs/DECISIONS.md`.
 - **Finish**: the closing quiz for a source: text hidden, a *free recall*, prequestions re-asked and checked against their passages, then the closing card. Marks the source done.
 - **Free recall**: what Tyler writes from memory at finish, in his own words.
 - **Exercise** (D181): what review brings back. Two kinds: **Fact** (`card`, typed on one line and checked by code, D359) and **Explain** (`prompt`, typed and checked against 2 to 4 key points by AI). A **variant** is a remixed version of a known exercise (D66). Files, the CLI and code say `card`.
-- **Try**: a Try it highlight with his plan; checked off with how it went, it can come back with "Next time I'll…" (D148). The **Forge** is the page of every try (D322).
+- **Try**: a Try it highlight with his plan; checked off with how it went, it can come back with "Next time I'll…" (D148). **Tries** is the tab of every try on a skill's page (the Forge until 2026-12-28; code still says forge).
 - **Dig**: a skill explained whole from memory and checked against its key points, on a widening gap (D325).
 - **Skill**: one of Tyler's areas (AI, Learning, …) with a priority P1–P3, an optional icon, colour and **collection** (a sidebar group). Sources and exercises are tagged with skills.
 - **Strength**: a skill's count of solid memories (live exercises with FSRS stability of 21 days or more), shown as **gems** (D63, D90).

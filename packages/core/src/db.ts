@@ -1,5 +1,6 @@
 import { marksOf, visibleWords } from "./marks.ts";
 import { tryWithLock } from "./lock.ts";
+import { bumpGeneration, forgetListing, LISTING, realRoot } from "./index-meta.ts";
 import { skillFolders, skillIdOf } from "./skill-path.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
@@ -15,16 +16,18 @@ import { diagramPath, parseScene, sceneOutline } from "./diagrams.ts";
 import { readReviews, reviewHistory, reviewLogFiles, type FsrsState, type Review } from "./reviews.ts";
 import { loadParams, replay } from "./scheduler.ts";
 import { desiredRetention, loadSkills, type Priority } from "./skills.ts";
+import { plainDigits } from "./small-digits.ts";
 
 // .index/library.sqlite is a disposable cache of the files: FTS5 search plus
 // card states replayed from the review log. Every open syncs it by comparing
 // each file's stamp, including each log in a group, so same-size edits are picked up.
-const SCHEMA_VERSION = "13"; // 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
+const SCHEMA_VERSION = "15"; // 15: fts.chars holds B₁₂ as B12 too; 14: one sources table for the lists and the queue (the catalog table and items gone); 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
 
 const SCHEMA = `
 create table meta(key text primary key, value text);
 create table files(path text primary key, kind text, stamp text);
-create table items(id text primary key, path text, title text, type text, status text, skills text, topics text, finished_at text, enriched_at text, archived integer, priority text, preview integer);
+create table sources(path text primary key, id text, indexed integer not null default 0, title text, type text, status text, skills text, topics text, finished_at text, enriched_at text, archived integer, priority text, preview integer, stamp text, row text);
+create index sources_id on sources(id);
 create table cards(id text primary key, path text, kind text, state text, item text, annotation text, from_notes integer, content_type text, skills text, topics text, question text, created text);
 create table card_state(id text primary key, retention real, fsrs text, due text, reps integer, sig text);
 create virtual table fts using fts5(kind unindexed, ref unindexed, item unindexed, title, body, chars);
@@ -184,45 +187,64 @@ function around(body: string, word: string): string | undefined {
   if (at < 0) return undefined;
   const from = Math.max(0, at - 30);
   const to = Math.min(body.length, at + word.length + 30);
-  return `${from ? "…" : ""}${body.slice(from, at)}[${word}]${body.slice(at + word.length, to)}${to < body.length ? "…" : ""}`.replace(/\s+/g, " ");
+  return `${from ? "…" : ""}${body.slice(from, at)}[${word}]${body.slice(at + word.length, to)}${to < body.length ? "…" : ""}`.replace(SPACES, oneSpace);
 }
+
+/** Runs of space as one, a line break kept as one: a mark that opens a line ("## ") is Markdown only there, and the app
+ *  takes it out of what it shows. FTS5's own snippets keep the breaks too. */
+const SPACES = /\s+/g;
+const oneSpace = (gap: string) => (gap.includes("\n") ? "\n" : " ");
 
 /** Longer than this, a row's snippet is cut here instead of by FTS5, whose snippet() reads the whole row around every
  *  match: ⌘K took 31 s over a 6 MB book and 0.6 s over a 6-hour transcript (F926). */
 const LONG_ROW = 100_000;
 
-/** About twelve words around the first word of `body` that starts with one of `terms`, each such word in [ ], as
+/** About twelve words around the place in `body` where the most of `terms` stand together, a whole word before the start
+ *  of a longer one ("foot feet" is not [footsteps]), and the first such place. Each word that starts with one is in [ ], as
  *  snippet(fts, -1, '[', ']', '…', 12) gives them. A term ending in + or # ("c++") is that whole word, as the search
  *  keeps it; accents and case don't count, as FTS5's unicode61 has them. */
 export function snippetIn(body: string, terms: string[]): string {
+  terms = [...terms].sort((a, b) => b.length - a.length); // "theory" is the longer one's, not "the"'s
   const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const W = "[\\p{L}\\p{M}\\p{N}_]";
-  const alt = terms.map((t) => (/[+#]$/.test(t) ? `${esc(fold(t))}(?![+#])` : `${esc(fold(t))}${W}*`)).join("|");
+  const spelt = (t: string) => esc(fold(t)).replace(/[-\u2010\u2011]/g, "[^\\p{L}\\p{N}_]+");
+  const alt = terms.map((t) => (/[+#]$/.test(t) ? `(${spelt(t)}(?![+#]))` : `(${spelt(t)}${W}*)`)).join("|");
   const word = new RegExp(`(?<!${W})(?:${alt})`, "giu");
   // Matched in the text folded letter for letter (é to e, the same length), so a place there is a place in the text.
   const folded = fold(body);
-  const m = word.exec(folded);
-  if (!m) return "";
-  const from = Math.max(0, m.index - 120), to = Math.min(body.length, m.index + 300);
-  const head = body.slice(from, m.index).split(/\s+/);
-  const tail = body.slice(m.index, to).split(/\s+/).filter(Boolean);
+  // The words within 60 characters: about what the line below shows after its first.
+  let near: { at: number; term: number; worth: number }[] = [];
+  let start = -1, best = 0;
+  for (const x of folded.matchAll(word)) {
+    const term = x.findIndex((g, i) => i > 0 && g !== undefined) - 1;
+    near = [...near.filter((n) => x.index - n.at < 60), { at: x.index, term, worth: x[0].length === terms[term]!.length ? 2 : 1 }];
+    const worth = terms.reduce((sum, _, t) => sum + Math.max(0, ...near.filter((n) => n.term === t).map((n) => n.worth)), 0);
+    if (worth > best) (best = worth), (start = near[0]!.at);
+    if (terms.length === 1 || best === 2 * terms.length) break;
+  }
+  if (start < 0) return "";
+  const from = Math.max(0, start - 120), to = Math.min(body.length, start + 300);
+  // A word keeps the line break before it, if there was one.
+  const cut = (s: string) => s.replace(SPACES, oneSpace).split(/ |(?=\n)/);
+  const head = cut(body.slice(from, start));
+  const tail = cut(body.slice(start, to)).filter((w) => w.trim());
   // The first word of a cut is likely half a word; the last piece of `head` is what sits right before the match ("(").
-  const before = head.slice(from ? 1 : 0, -1).filter(Boolean);
+  const before = head.slice(from ? 1 : 0, -1).filter((w) => w.trim());
   const pre = before.slice(-4);
   const post = tail.slice(0, 12 - pre.length);
-  const text = [...pre, head.at(-1)! + post[0]!, ...post.slice(1)].join(" ");
+  const text = [...pre, head.at(-1)! + post[0]!, ...post.slice(1)].join(" ").replaceAll(" \n", "\n").trimStart();
   const fit = fold(text);
-  word.lastIndex = 0; // matchAll starts where the exec above left it
   let marked = "", at = 0;
   for (const x of fit.matchAll(word)) (marked += `${text.slice(at, x.index)}[${text.slice(x.index, x.index + x[0].length)}]`), (at = x.index + x[0].length);
   marked += text.slice(at);
   return `${from || before.length > pre.length ? "…" : ""}${marked}${to < body.length || tail.length > post.length ? "…" : ""}`;
 }
 
-/** Each UTF-16 unit without its accent (é to e) and lower case, the length kept: a precomposed letter that folds to
+/** Each UTF-16 unit without its accent (é to e), a small digit plain, and lower case, the length kept: a precomposed letter that folds to
  *  one letter becomes it, anything else stays as it is. */
 function fold(s: string): string {
   if (/^[\x00-\x7f]*$/.test(s)) return s.toLowerCase();
+  s = plainDigits(s);
   let out = "";
   for (let i = 0; i < s.length; i++) {
     const c = s[i]!;
@@ -241,6 +263,10 @@ export interface SearchHit {
   snippet: string;
   /** A card's: the highlight it was made from, where ⌘K lands. */
   annotation?: string;
+  /** A card's with no highlight (`ore search`): its passage in the source, or the source's note, where ⌘K lands. */
+  origin?: { exact: string; start: number; end: number } | "note";
+  /** With `fold`: how many places of its source match, this one with them. */
+  matches?: number;
 }
 
 export class LibraryIndex {
@@ -285,14 +311,15 @@ export class LibraryIndex {
 
   items(): ItemRow[] {
     return this.db
-      .query<Record<string, unknown>, []>("select * from items where preview = 0")
+      // A Finder copy of a source has a row of its own for the list, never for the queue (`indexed` 0).
+      .query<Record<string, unknown>, []>(`select id, path || '/doc.md' as path, title, type, status, skills, topics, finished_at, enriched_at, archived, priority, preview from sources where indexed = 1 and preview = 0`)
       .all()
       .map((r) => ({ ...(r as unknown as ItemRow), skills: JSON.parse(r.skills as string), topics: JSON.parse(r.topics as string) }));
   }
 
   /** Sources' doc.md files that have no row: the sync that saw them change couldn't read them (`ore doctor` says why). */
   unindexedDocs(): string[] {
-    const indexed = new Set(this.db.query<{ path: string }, []>("select path from items").all().map((r) => r.path));
+    const indexed = new Set(this.db.query<{ path: string }, []>("select path || '/doc.md' as path from sources where indexed = 1").all().map((r) => r.path));
     return this.db
       .query<{ path: string }, []>("select path from files where kind = 'doc'")
       .all()
@@ -305,15 +332,19 @@ export class LibraryIndex {
    *  the library leave out sources a tab or filter would show, organize sweep 6); past the first SNIPPETS
    *  their snippet is empty. `within`: only these sources, in this order (the list's rows, as it shows
    *  them), so the ones it shows first are the ones with a snippet. `without`: none of these sources, taken out
-   *  before `limit` cuts, so theirs never crowd out the rest (⌘K, which lists them by title already). */
-  search(query: string, limit = 20, bySource = false, within?: string[], without?: string[]): SearchHit[] {
-    return this.readSearch(() => this.hits(query, limit, bySource, within, without));
+   *  before `limit` cuts, so theirs never crowd out the rest (⌘K, which lists them by title already).
+   *  `fold`: a source's best match stands for all of them, with how many (`matches`), so a book with many never
+   *  crowds out the rest; `only`: the matches of that one source, which is how the others are read. */
+  search(query: string, limit = 20, bySource = false, within?: string[], without?: string[], one: { fold?: boolean; only?: string } = {}): SearchHit[] {
+    return this.readSearch(() => this.hits(query, limit, bySource, within, without, one));
   }
 
-  private hits(query: string, limit: number, bySource: boolean, within?: string[], without?: string[]): SearchHit[] {
+  private hits(query: string, limit: number, bySource: boolean, within: string[] | undefined, without: string[] | undefined, { fold, only }: { fold?: boolean; only?: string }): SearchHit[] {
     // FTS5 drops "+" and "#" from words, so "c++" would find every word starting with c. A term that ends
     // in them ("c++", "c#", "f#") asks the index for the bare word and keeps only rows that spell it out.
-    const terms = query.normalize("NFC").match(/[\p{L}\p{M}\p{N}_]+[+#]*/gu) ?? [];
+    // A hyphenated word is one term, which FTS5 reads as its parts side by side: "self-consistency" asked as two
+    // words found "self-regulation".
+    const terms = plainDigits(query.normalize("NFC")).match(/[\p{L}\p{M}\p{N}_]+(?:[-\u2010\u2011][\p{L}\p{M}\p{N}_]+)*[+#]*/gu) ?? [];
     if (!terms.length) return [];
     const literal = terms.filter((t) => /[+#]$/.test(t));
     // A word in a script without spaces is its letters side by side in `chars`; any other letters in it ask as usual.
@@ -324,34 +355,49 @@ export class LibraryIndex {
     };
     const match = terms.map((t) => (spacedOut(t) ? ask(t) : /[+#]$/.test(t) ? `"${t.replace(/[+#]+$/, "")}"` : `"${t}"*`)).join(" ");
     const spelled = literal.map((t) => new RegExp(`(?<![\\p{L}\\p{N}_])${t.replace(/\+/g, "\\+")}(?![+#])`, "iu"));
-    // The body is read only to check a spelled-out term or cut a snippet around an unspaced word. A snippet
+    // The body is read only to check a spelled-out term, or, of a match kept, to cut a snippet around an unspaced word. A snippet
     // costs about a millisecond on a long source, so only the matches kept get one, and by source only the
     // best SNIPPETS: a list's search of a common word ("a", every source) took a second for 877 of them.
-    const needBody = spelled.length > 0 || unspaced.length > 0;
-    const capped = !spelled.length && !bySource && !within && !without?.length;
+    const capped = !spelled.length && !bySource && !within && !without?.length && !fold && !only;
+    // A highlight's row, and a source note's, borrows its source's title. A place in the source has at least one of the
+    // words itself, or a title's word counted every highlight. A word in a script without spaces isn't told apart (`chars`,
+    // which otherwise holds only words with small digits).
+    const own = (fold || only) && !unspaced.length ? `{body chars} : (${terms.map(ask).map((t) => `(${t})`).join(" OR ")})` : undefined;
     // A hit in the title counts five times one in the body (bm25 weights by column). Archived sources,
     // unsaved Feed previews and everything in them stay out.
     const rows = this.db
-      .query<Omit<SearchHit, "snippet"> & { id: number; body?: string; annotation: string | null }, [string, string, number]>(
-        `select rowid as id, kind, ref, item, title${needBody ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ? and (item is null or item not in (select id from items where archived = 1 or preview = 1)) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
+      .query<Omit<SearchHit, "snippet"> & { id: number; body?: string; annotation: string | null }, (string | number)[]>(
+        `select rowid as id, kind, ref, item, title${spelled.length ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ?${only ? " and item = ?" : ""}${own ? " and (kind not in ('annotation', 'notes') or rowid in (select rowid from fts where fts match ?))" : ""} and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
       )
-      .all(match, query.trim().normalize("NFC"), capped ? limit : -1);
+      .all(match, ...(only ? [only] : []), ...(own ? [own] : []), query.trim().normalize("NFC"), capped ? limit : -1);
     const seen = new Set<string>();
+    // Each source's places, by kind and id: a copied folder has every one of them twice.
+    const places = new Map<string, Set<string>>();
     const order = within && new Map(within.map((id, i) => [id, i]));
     const kept = rows
       .filter((r) => !order || order.has(r.item!))
       .filter((r) => !r.item || !without?.includes(r.item))
-      .filter((r) => spelled.every((re) => re.test(r.title) || re.test(r.body!)))
+      .filter((r) => spelled.every((re) => re.test(plainDigits(r.title)) || re.test(plainDigits(r.body!))))
       .filter((r) => !(bySource || within) || (r.item !== null && !seen.has(r.item) && !!seen.add(r.item)))
+      .filter((r) => {
+        if (!fold || !r.item) return true;
+        const of = places.get(r.item);
+        if (of) of.add(`${r.kind} ${r.ref}`);
+        else places.set(r.item, new Set([`${r.kind} ${r.ref}`]));
+        return !of;
+      })
       .sort(order ? (a, b) => order.get(a.item!)! - order.get(b.item!)! : () => 0)
       .slice(0, limit);
     if (!kept.length) return [];
+    // A highlight's or a note's title is Ore's label ("card: Retrieval"), so its snippet is its own words.
     // A word found in `chars` gets the body's snippet, never the spaced letters (and its own, below, where the body holds it).
     const shown = kept.slice(0, bySource || within ? SNIPPETS : undefined).map((r) => r.id).join(",");
-    const long = new Set(this.db.query<{ id: number }, []>(`select rowid as id from fts where rowid in (${shown}) and length(body) > ${LONG_ROW}`).all().map((r) => r.id));
+    // A row with B₁₂ matched B12 in `chars`, where FTS5 would mark it: cut here too.
+    const digits = terms.filter((t) => /\d/.test(t));
+    const long = new Set(this.db.query<{ id: number }, string[]>(`select rowid as id from fts where rowid in (${shown}) and (length(body) > ${LONG_ROW}${" or chars like '%' || ? || '%'".repeat(digits.length)})`).all(...digits).map((r) => r.id));
     const snips = new Map([
       ...this.db
-        .query<{ id: number; snippet: string }, [string]>(`select rowid as id, snippet(fts, ${unspaced.length ? 4 : -1}, '[', ']', '…', 12) as snippet from fts where fts match ? and rowid in (${shown})${long.size ? ` and rowid not in (${[...long].join(",")})` : ""}`)
+        .query<{ id: number; snippet: string }, [string]>(`select rowid as id, case when ${unspaced.length ? "1" : "kind in ('annotation', 'notes', 'skill-notes')"} then snippet(fts, 4, '[', ']', '…', 12) else snippet(fts, -1, '[', ']', '…', 12) end as snippet from fts where fts match ? and rowid in (${shown})${long.size ? ` and rowid not in (${[...long].join(",")})` : ""}`)
         .all(match)
         .map((r) => [r.id, r.snippet] as const),
       ...[...long].map((id) => {
@@ -361,9 +407,17 @@ export class LibraryIndex {
         return [id, spaced.length ? snippetIn(row.body, spaced) || snippetIn(row.title, spaced) : ""] as const;
       }),
     ]);
-    return kept.map(({ id, body, annotation, ...hit }) => {
-      const snippet = (unspaced.length ? around(body!, unspaced[0]!) : undefined) ?? snips.get(id) ?? "";
-      return annotation ? { ...hit, snippet, annotation } : { ...hit, snippet };
+    // A copied source folder has a row of its own under the same id: one that reads the same is not listed again
+    // (it still takes one of the `limit` places).
+    const listed = new Set<string>();
+    const bodyOf = (id: number) => this.db.query<{ body: string }, [number]>("select body from fts where rowid = ?").get(id)!.body;
+    return kept.map(({ id, body: _, annotation, ...hit }) => {
+      const snippet = (unspaced.length ? around(bodyOf(id), unspaced[0]!) : undefined) ?? snips.get(id) ?? "";
+      const matches = hit.item ? places.get(hit.item)?.size : undefined;
+      return { ...hit, snippet, ...(annotation && { annotation }), ...(matches && { matches }) };
+    }).filter((h) => {
+      const row = JSON.stringify([h.kind, h.ref, h.title, h.snippet]);
+      return !listed.has(row) && !!listed.add(row);
     });
   }
 
@@ -371,7 +425,7 @@ export class LibraryIndex {
   sourcesMatching(stems: string[], limit: number): string[] {
     const match = stems.map((t) => `"${t.replace(/"/g, "")}"*`).join(" OR ");
     return this.readSearch(() => this.db
-      .query<{ item: string }, [string, number]>("select item from fts where fts match ? and kind = 'item' order by bm25(fts, 0, 0, 0, 5, 1) * (case when item in (select id from items where archived = 1) then 0.5 else 1 end) limit ?")
+      .query<{ item: string }, [string, number]>("select item from fts where fts match ? and kind = 'item' order by bm25(fts, 0, 0, 0, 5, 1) * (case when item in (select id from sources where indexed = 1 and archived = 1) then 0.5 else 1 end) limit ?")
       .all(match, limit)
       .map((r) => r.item));
   }
@@ -416,17 +470,22 @@ export function openDb(lib: Library, waitMs = 5000): Database {
         return undefined;
       }
     };
-    if (version() !== SCHEMA_VERSION) {
+    // An index copied in from another library (a copied folder) is not this library's: its rows of a folder here
+    // that can't be read yet would stay in search and the queue (second review of #860).
+    const owner = realRoot(lib);
+    const current = () => version() === SCHEMA_VERSION && db.query<{ value: string }, [string]>("select value from meta where key = ?").get(LISTING.library)?.value === owner;
+    if (!current()) {
       // A new or outdated index is rebuilt in place under a write lock, checked again once held: deleting
       // the file instead pulled it from under another process opening it at the same moment (first launch,
       // or the first after an update), which failed with "disk I/O error" or "database is locked".
       db.exec("begin immediate");
       try {
-        if (version() !== SCHEMA_VERSION) {
+        if (!current()) {
           const tables = db.query<{ name: string }, []>("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like 'fts_%'").all();
           for (const { name } of tables) db.exec(`drop table if exists "${name}"`);
           db.exec(SCHEMA);
           db.run("insert into meta values ('schema', ?)", [SCHEMA_VERSION]);
+          db.run("insert into meta values (?, ?)", [LISTING.library, owner]);
         }
         db.exec("commit");
       } catch (e) {
@@ -456,10 +515,25 @@ const BETWEEN = " \uE000 ";
 const runsOf = (s: string) => s.match(RUN) ?? [];
 const spacedRuns = (s: string) => runsOf(s).map(spacedOut).join(BETWEEN);
 
+/** Its words with small digits, spelled with plain ones ("B₁₂" as "B12"): the index reads the two as different words. */
+const plainWords = (s: string) => (s === plainDigits(s) ? [] : (s.match(/[\p{L}\p{M}\p{N}_]+(?:[-\u2010\u2011][\p{L}\p{M}\p{N}_]+)*/gu) ?? []).filter((w) => w !== plainDigits(w)).map(plainDigits));
+
 /** A search row, in one Unicode form (an accent typed as its own mark finds the same text, Codex sweep 4). */
 function addFts(db: Database, [kind, ref, item, title, body]: [string, string, string | null, string, string]): void {
   const [t, b] = [title.normalize("NFC"), body.normalize("NFC")];
-  db.run("insert into fts values (?, ?, ?, ?, ?, ?)", [kind, ref, item, t, b, spacedRuns(`${t}\n${b}`)]);
+  // A highlight's and a note's title is its source's, whose B₁₂ is no match of theirs.
+  const words = plainWords(kind === "annotation" || kind === "notes" ? b : `${t}\n${b}`);
+  db.run("insert into fts values (?, ?, ?, ?, ?, ?)", [kind, ref, item, t, b, [spacedRuns(`${t}\n${b}`), ...words].join(BETWEEN)]);
+}
+
+/** A source's queue columns, on its folder's row, which the list fills with its display row. One folder per id
+ *  counts (`indexed`): a Finder copy keeps its row for the list only. */
+function indexSource(db: Database, folder: string, [id, ...values]: [string, ...unknown[]]): void {
+  db.run("update sources set indexed = 0 where id = ? and path != ?", [id, folder]);
+  db.run(`insert into sources (path, id, indexed, title, type, status, skills, topics, finished_at, enriched_at, archived, priority, preview)
+    values (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (path) do update set id = excluded.id, indexed = 1, title = excluded.title,
+    type = excluded.type, status = excluded.status, skills = excluded.skills, topics = excluded.topics, finished_at = excluded.finished_at,
+    enriched_at = excluded.enriched_at, archived = excluded.archived, priority = excluded.priority, preview = excluded.preview`, [folder, id, ...values] as never[]);
 }
 
 /** `part`: the file's rows (what the lists and the queue read), its search rows, or both (`SEARCH_LATER`). */
@@ -469,8 +543,8 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
   if (f.kind === "doc") {
     const item = doc ?? readItemDir(dir);
     const m = item.meta;
-    if (rows) db.run("insert or replace into items values (?,?,?,?,?,?,?,?,?,?,?,?)", [
-      m.id, relative(lib.root, f.path), m.title, m.type, m.status, JSON.stringify(m.skills), JSON.stringify(m.topics), m.finished_at ?? null, m.enriched_at ?? null, m.archived_at ? 1 : 0, m.priority ?? null, m.preview ? 1 : 0,
+    if (rows) indexSource(db, relative(lib.root, dir), [
+      m.id, m.title, m.type, m.status, JSON.stringify(m.skills), JSON.stringify(m.topics), m.finished_at ?? null, m.enriched_at ?? null, m.archived_at ? 1 : 0, m.priority ?? null, m.preview ? 1 : 0,
     ]);
     if (search && !m.preview) addFts(db, ["item", m.id, m.id, m.title, item.body]);
   } else if (f.kind === "card") {
@@ -549,12 +623,16 @@ function searchRemovals(db: Database, count: number): DropHits {
   };
 }
 
-/** `idOf`: a source folder's id, from its name or, for a folder renamed in Finder, from its doc.md. */
-function dropFile(db: Database, dropHits: DropHits, path: string, kind: FileKind, idOf: (dir: string) => string): void {
-  if (kind === "doc" || kind === "ann" || kind === "notes") {
-    const id = idOf(dirname(path));
+/** `idsOf`: a source folder's id, from its name or, for a folder renamed in Finder, from its doc.md, and the id it was
+ *  indexed under when that source is nowhere else now (its doc.md replaced by another source's). */
+function dropFile(db: Database, dropHits: DropHits, path: string, kind: FileKind, idsOf: (dir: string) => string[]): void {
+  if (kind === "doc" || kind === "ann" || kind === "notes") for (const [n, id] of idsOf(dirname(path)).entries()) {
+    // A source no folder holds now goes whole with its document, notes and highlights too: Review reads only the
+    // document, and the next full read knows the folder only by its new id. A note or highlight edit drops only its own.
+    if (n > 0 && kind === "doc") for (const gone of ["notes", "annotation"] as const) dropHits(gone, id);
     if (kind === "doc") {
-      db.run("delete from items where id = ?", [id]);
+      // Its row stays for the list, which keeps a folder it can't read as not available.
+      db.run("update sources set indexed = 0 where id = ?", [id]);
       dropHits("item", id);
     } else if (kind === "notes") dropHits("notes", id);
     else dropHits("annotation", id);
@@ -584,7 +662,7 @@ function recomputeStates(db: Database, lib: Library): void {
     else byCard.set(r.card, [r]);
   }
   const stored = new Map(db.query<{ id: string; sig: string | null }, []>("select id, sig from card_state").all().map((r) => [r.id, r.sig]));
-  const rows = db.query<{ id: string; skills: string; own: Priority | null }, []>("select c.id, c.skills, i.priority as own from cards c left join items i on i.id = c.item").all();
+  const rows = db.query<{ id: string; skills: string; own: Priority | null }, []>("select c.id, c.skills, i.priority as own from cards c left join sources i on i.id = c.item and i.indexed = 1").all();
   const keep = new Set<string>();
   for (const row of rows) {
     keep.add(row.id);
@@ -619,25 +697,37 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
   const errors: SyncReport["errors"] = [];
   const { dirs, files: current } = scan(lib, errors, scope);
   // A folder gone or renamed away is known by the id it was indexed under.
-  const was = new Map(db.query<{ id: string; path: string }, []>("select id, path from items").all().map((r) => [dirname(join(lib.root, r.path)), r.id]));
-  const idOf = (dir: string) => dirs.get(dir) ?? was.get(dir) ?? dir.slice(-26);
-  const own = current.filter((f) => {
-    const k = known.get(f.path);
-    return !k || k.stamp !== f.stamp;
-  });
+  const was = new Map(db.query<{ id: string; path: string }, []>("select id, path from sources where indexed = 1").all().map((r) => [join(lib.root, r.path), r.id]));
+  // The id it was indexed under goes too when no folder holds that source now: on master the old row hid its
+  // hits by chance (an archived source's), here nothing would (second review of #860, S4).
+  const ids = new Set(current.filter((f) => f.kind === "doc").map((f) => dirs.get(dirname(f.path))));
+  const currentPaths = new Set(current.map((f) => f.path));
+  // A folder the scan could not list still owns its rows. Losing a source
+  // here also silently resets the priority and retention of its exercises.
+  const blocked = errors.map(({ path }) => join(lib.root, path));
+  const lost = (path: string) => !currentPaths.has(path) && !blocked.some((p) => path === p || path.startsWith(p + "/"));
+  const indexed = new Set(was.values());
+  const idOf = (dir: string) => {
+    const now = dirs.get(dir), before = was.get(dir), named = dir.slice(-26);
+    // A folder gone is known by the id it was indexed under, and by the id its name ends in when no folder holds that
+    // source: Review indexes a replaced doc.md's new id without its notes and highlights, still under the old one (F2225).
+    if (now === undefined) return before === undefined ? [named] : ID_END.test(dir) && !ids.has(named) && !indexed.has(named) ? [before, named] : [before];
+    return before !== undefined && before !== now && !ids.has(before) ? [now, before] : [now];
+  };
+  // A removed folder takes its source out of the queue and search. A second folder of that source is read again,
+  // or its unchanged stamp would keep it out for good (F2221).
+  const gone = new Set([...known].filter(([path, f]) => f.kind === "doc" && lost(path)).map(([path]) => idOf(dirname(path))[0]));
+  const twin = (dir: string) => gone.has(dirs.get(dir)) && (was.get(dir) ?? dirs.get(dir)) === dirs.get(dir);
+  const own = current.filter((f) => known.get(f.path)?.stamp !== f.stamp || (f.kind === "doc" && twin(dirname(f.path))));
   // Search rows that carry their owner's name go again when it changes: a source's highlights and notes
   // with its doc.md (its title), the skills' notes with skills.yaml (their names), so the index is a rebuild's.
   const docs = new Set(own.filter((f) => f.kind === "doc").map((f) => dirname(f.path)));
   const skillsChanged = own.some((f) => f.path === paths.skills(lib));
   const mine = new Set(own);
   const changed = current.filter((f) => mine.has(f) || ((f.kind === "ann" || f.kind === "notes") && docs.has(dirname(f.path))) || (f.kind === "skill-notes" && skillsChanged));
-  const currentPaths = new Set(current.map((f) => f.path));
-  // A folder the scan could not list still owns its rows. Losing a source
-  // here also silently resets the priority and retention of its exercises.
-  const blocked = errors.map(({ path }) => join(lib.root, path));
   const removed: FileStat[] = [], stale: string[] = [];
   for (const [path, file] of known) {
-    if (currentPaths.has(path) || blocked.some((p) => path === p || path.startsWith(p + "/"))) continue;
+    if (!lost(path)) continue;
     // Review hasn't checked these files. Keep their hits until a full scan
     // can replace them, but invalidate the stamp when their owner changed.
     if (scope === "review") {
@@ -680,7 +770,7 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
       }
       if (!changed.length && !removed.length) return;
       // The sources he set an importance on: a change there moves their cards' retention, as a skill's does.
-      const set = () => db.query<{ p: string }, []>("select coalesce(group_concat(id || priority), '') as p from (select id, priority from items where priority is not null order by id)").get()!.p;
+      const set = () => db.query<{ p: string }, []>("select coalesce(group_concat(id || priority), '') as p from (select id, priority from sources where indexed = 1 and priority is not null order by id)").get()!.p;
       const before = set();
       const dropHits = searchRemovals(db, changed.length + removed.length);
       for (const k of removed) {
@@ -695,7 +785,7 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
       }
       // An empty index has no rows to drop, and each drop scans the whole search table: on a first build they cost
       // most of its time (F84).
-      const fresh = !db.query("select 1 where exists (select 1 from fts) or exists (select 1 from items) or exists (select 1 from cards)").get();
+      const fresh = !db.query("select 1 where exists (select 1 from fts) or exists (select 1 from sources where indexed = 1) or exists (select 1 from cards)").get();
       if (fresh) db.run(deferSearch ? `insert or replace into meta values ('fts', '${SEARCH_LATER}')` : "delete from meta where key = 'fts'");
       const part = searchLater(db) ? "rows" : "both";
       for (const f of changed) {
@@ -722,6 +812,9 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
         db.run("insert or replace into files values (?,?,?)", [relative(lib.root, f.path), f.kind, stamp]);
       }
       if ([...changed, ...removed].some((f) => f.kind === "card" || f.kind === "review" || f.kind === "config") || set() !== before) recomputeStates(db, lib);
+      // A folder neither the queue nor the list has a use for.
+      db.run("delete from sources where indexed = 0 and row is null");
+      bumpGeneration(db);
     })();
   }
   return changes;
@@ -803,12 +896,12 @@ function openForReview(lib: Library): LibraryIndex {
     // Preserve the same last-known rows for files iCloud is still bringing
     // in. Copy only scheduling tables in one committed read, never search
     // content or an uncommitted change. Detach before applying file changes.
-    if (!damaged && existsSync(file)) copyReviewRows(db, file);
+    if (!damaged && existsSync(file)) copyReviewRows(db, file, realRoot(lib));
   } catch (e) { db.close(); throw e; }
   return syncIndexOnce(lib, "review", db, true).index;
 }
 
-function copyReviewRows(db: Database, path: string) {
+function copyReviewRows(db: Database, path: string, owner: string) {
   // The in-memory connection has no busy handler of its own. A normal WAL
   // writer allows this read immediately. Give a brief exclusive lock up to
   // one second to clear rather than losing the end of a rated session.
@@ -831,7 +924,9 @@ function copyReviewRows(db: Database, path: string) {
       if (!db.query("select 1 from previous.sqlite_master where type='table' and name='meta'").get()) return;
       const schema = db.query<{ value: string }, []>("select value from previous.meta where key = 'schema'").get();
       if (schema?.value !== SCHEMA_VERSION) return;
-      for (const table of ["files", "items", "cards", "card_state"]) db.exec(`insert into ${table} select * from previous.${table}`);
+      // Another library's index (a copied folder) has no rows for this one.
+      if (db.query<{ value: string }, [string]>("select value from previous.meta where key = ?").get(LISTING.library)?.value !== owner) return;
+      for (const table of ["files", "sources", "cards", "card_state"]) db.exec(`insert into ${table} select * from previous.${table}`);
       db.run("insert into meta values ('fts', ?)", [SEARCH_LATER]);
     })();
   } finally { db.exec("detach database previous"); }
@@ -867,8 +962,9 @@ export function rebuildIndex(lib: Library): SyncReport {
     const db = openDb(lib);
     try {
       db.transaction(() => {
-        for (const t of ["files", "items", "cards", "card_state", "fts"]) db.run(`delete from ${t}`);
-        db.run("delete from meta where key = 'catalog'");
+        for (const t of ["files", "sources", "cards", "card_state", "fts"]) db.run(`delete from ${t}`);
+        forgetListing(db);
+        bumpGeneration(db);
       })();
     } finally {
       db.close();

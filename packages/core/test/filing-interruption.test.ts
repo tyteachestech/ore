@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { findCard, writeNewCard } from "../src/cards.ts";
 import { addText } from "../src/ingest/index.ts";
 import { findItem } from "../src/items.ts";
-import { setItemSkills } from "../src/skills.ts";
+import { fileItemSkills } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 for (const boundary of ["source", "first exercise"]) test(`retrying a filing interrupted after its ${boundary} moves every exercise`, async () => {
@@ -17,12 +17,12 @@ for (const boundary of ["source", "first exercise"]) test(`retrying a filing int
     import * as util from ${JSON.stringify(util)};
     const write = util.writeAtomic;
     mock.module(${JSON.stringify(util)}, () => ({ ...util, writeAtomic(p,c) { write(p,c); if(p === ${JSON.stringify(stop)}) process.kill(process.pid, "SIGKILL"); } }));
-    const { setItemSkills } = await import(${JSON.stringify(join(import.meta.dir, "../src/skills.ts"))});
-    await setItemSkills(${JSON.stringify(lib)}, ${JSON.stringify(item.meta.id)}, ["habits"]);
+    const { fileItemSkills } = await import(${JSON.stringify(join(import.meta.dir, "../src/skills.ts"))});
+    await fileItemSkills(${JSON.stringify(lib)}, ${JSON.stringify(item.meta.id)}, ["habits"]);
   `;
   const result = Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env, ORE_NO_ENRICH: "1" } });
   expect(result.signalCode).toBe("SIGKILL");
-  await setItemSkills(lib, item.meta.id, ["habits"]);
+  await fileItemSkills(lib, item.meta.id, ["habits"]);
   expect(findItem(lib, item.meta.id).meta.skills).toEqual(["habits"]);
   for (const card of cards) expect(findCard(lib, card.meta.id).meta.skills).toEqual(["ai", "habits"]);
 });

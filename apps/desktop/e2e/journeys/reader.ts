@@ -1,7 +1,9 @@
 import { join } from "node:path";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until } from "../harness";
+import { updateItemMeta } from "../../../../packages/core/src/items";
+import { duringReply, atRest, fadedEdges, AGENTS, awayAndBack, BRIDGE, hold, isHeld, itemFile, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, textFile } from "../harness";
+import type { Locator } from "playwright";
 
 journey("reader width: a recording's transcript keeps about the column an article gets in a narrow pane (D207)", async (page) => {
   await page.setViewportSize({ width: 1180, height: 800 });
@@ -161,6 +163,35 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   await settled(page);
 });
 
+journey("reimport while reading: the page stays on the sentence he was reading, though the text above it is now shorter", async (page) => {
+  // A book three times as long above him as its new text: the place, a count of blocks, was chapters further on.
+  const part = (n: number, words: number) => `## Part ${n}\n\n${Array.from({ length: 12 }, (_, i) => `Part ${n}, line ${i + 1}: ${"a little at a time ".repeat(words)}`).join("\n\n")}`;
+  const nb = (words: number) => JSON.stringify({ cells: [{ cell_type: "markdown", metadata: {}, source: `# Reimport place study\n\n${Array.from({ length: 8 }, (_, i) => part(i + 1, i < 5 ? words : 40)).join("\n\n")}` }], metadata: {}, nbformat: 4, nbformat_minor: 5 });
+  const file = join(mkdtempSync(join(tmpdir(), "ore-e2e-nb-")), "reimport-place-study.ipynb");
+  writeFileSync(file, nb(60));
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(file);
+  await page.keyboard.press("Enter");
+  const line = page.locator(".doc p", { hasText: "Part 6, line 4:" });
+  await line.waitFor({ state: "attached" });
+  const top = () => line.evaluate((el) => el.getBoundingClientRect().top - el.closest(".reader-scroll")!.getBoundingClientRect().top);
+  await line.evaluate((el) => {
+    const scroll = el.closest(".reader-scroll")!;
+    scroll.scrollTop = (scroll.scrollHeight * 6) / 8;
+  });
+  await until("the line comes to the top", async () => {
+    await line.evaluate((el) => (el.closest(".reader-scroll")!.scrollTop += el.getBoundingClientRect().top - el.closest(".reader-scroll")!.getBoundingClientRect().top + 20));
+    await page.waitForTimeout(300);
+    return Math.abs((await top()) + 20) < 3;
+  });
+  const item = ((await ore("ls")) as { title: string; dir: string }[]).find((i) => i.title === "Reimport place study")!;
+  writeFileSync(join(item.dir, "source.ipynb"), nb(15));
+  await page.getByRole("button", { name: "Source actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Reimport" }).click();
+  await page.locator(".toast", { hasText: "Reimported" }).waitFor();
+  await until("the same line is at the top", async () => (await line.count()) === 1 && Math.abs((await top()) + 20) < 3);
+});
+
 journey("reader: the outline opens after a short rest, and ⌘[ after an outline jump goes back to where he was, ⌘] to the jump again, before leaving the source", async (page) => {
   const part = (n: number) => `## Part ${n}\n\n` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
   await page.getByRole("button", { name: "+ Add" }).click();
@@ -177,6 +208,8 @@ journey("reader: the outline opens after a short rest, and ⌘[ after an outline
   await page.locator(".outline-panel button").filter({ hasText: "Part 9" }).click();
   await until("the outline jumps", async () => (await top()) > from + 400);
   const jumped = await top();
+  // The panel lies over the right of the text: with it still up, a press on the words he jumped to lands on it.
+  await until("picking a section puts the outline away, the pointer still over it", async () => !(await shown()));
   await page.mouse.move(640, 400);
   await page.keyboard.press("Meta+BracketLeft");
   await until("⌘[ goes back to where he was", async () => Math.abs((await top()) - from) < 4);
@@ -188,7 +221,7 @@ journey("reader: the outline opens after a short rest, and ⌘[ after an outline
   await until("then ⌘[ leaves the source, as before", async () => !(await page.locator(".doc").isVisible()));
 });
 
-journey("reader: after a jump or a long scroll a chip goes back to where he was, by a click or ⌘[; it goes once he is back himself or reads on (D375)", async (page) => {
+journey("reader: after a jump or a long scroll a chip goes back to where he was, by a click or ⌘[; it goes once he is back himself (D375)", async (page) => {
   const part = (n: number) => `## Part ${n}\n\n` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").fill(`# A long trip in parts\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}`);
@@ -199,15 +232,20 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   const chip = page.locator(".way-back");
   const section = async (n: number) => {
     await page.locator("nav.outline").hover();
-    await page.locator(".outline-panel button").filter({ hasText: new RegExp(`Part ${n}$`) }).click();
+    // Open, and scrolled to where he is: that comes before the first frame that shows it.
+    await page.locator(".outline.open").waitFor();
+    await page.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(shown))));
+    // Pressed as long as a hand presses: a far section, scrolled to in the list, lost its click in that time (F2492).
+    await page.locator(".outline-panel button").filter({ hasText: new RegExp(`Part ${n}$`) }).click({ delay: 80 });
     await page.mouse.move(420, 300); // over the text, clear of the outline
     await page.waitForTimeout(400);
   };
-  /** Reading: a short scroll, then a pause. */
+  /** Reading: a short scroll, then a pause. WebKit, the app's engine, glides a wheel's scroll over about 400 ms, so
+   *  a shorter pause ran the scrolls together into one steady move, which at that pace is skimming, not reading. */
   const read = async (times: number) => {
     for (let i = 0; i < times; i++) {
       await page.mouse.wheel(0, 300);
-      await page.waitForTimeout(450);
+      await page.waitForTimeout(900);
     }
   };
   await page.mouse.move(420, 300); // over the text, clear of the outline
@@ -234,13 +272,25 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
     return { words: "", at: 0 };
   });
   const left = await passage();
-  const isBack = async () => {
+  const atPassage = (place: typeof left) => async () => {
     const now = await passage();
-    return now.words === left.words && Math.abs(now.at - left.at) < 4;
+    return now.words === place.words && Math.abs(now.at - place.at) < 4;
   };
+  const isBack = atPassage(left);
 
+  // Report what moved and by how much on a timeout (F2264).
+  const checkPassage = (what: string, place: typeof left, ms?: number) =>
+    until(what, atPassage(place), ms).catch(async (e) => {
+      throw new Error(`${(e as Error).message}: ${JSON.stringify(place)} became ${JSON.stringify(await passage())}`);
+    });
+
+  // A line can come or go above the text on the very press that takes him away, before ResizeObserver.
+  const reflowOnClick = (border: string) => page.evaluate((border) => document.addEventListener("click", () => {
+    document.querySelector<HTMLElement>(".doc-head")!.style.borderTop = border;
+  }, { capture: true, once: true }), border);
+  await reflowOnClick("19px solid transparent");
   // Two stops are one trip: the chip goes back to where it started.
-  await section(20);
+  await section(38);
   await chip.waitFor();
   // The chip's coming leaves the empty toasts box alone (F961): it is marked to stand above the chip only while it holds a toast.
   await page.locator(".toast").first().waitFor({ state: "detached" });
@@ -255,6 +305,10 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await page.evaluate(() => document.querySelector(".toasts > div.toast:last-child")!.remove());
   if (!lifted[0] || lifted[1] === "none") throw new Error(`a toast with the chip up does not stand above it (${lifted})`);
   await section(30);
+  // The page is busy just after the press, so it hears late that it scrolled back (a loaded Mac, CI): still no trip of his (F2486).
+  await page.evaluate(() => addEventListener("click", () => { for (const end = performance.now() + 400; performance.now() < end; ); }, { once: true }));
+  const far = await passage();
+  await reflowOnClick("");
   await chip.click();
   // Says where it ended up when it does not: the timeout alone could not tell a page that never moved from one
   // put back a few lines off (F2172).
@@ -264,17 +318,40 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await until("and is gone", async () => !(await chip.count()));
   await page.waitForTimeout(500);
   if (await chip.count()) throw new Error("the scroll back brought the chip up again");
+  // The source's head above the text changes height (a line in the byline comes or goes as the library is read
+  // again): the passage at the top stays put, as it does for a picture loading in the text (F2236).
+  const still = await passage();
+  await page.evaluate(() => void (document.querySelector<HTMLElement>(".doc-head")!.style.paddingTop = "19px"));
+  await checkPassage("the passage holds still as the head grows", still, 2000);
+  await page.evaluate(() => void (document.querySelector<HTMLElement>(".doc-head")!.style.paddingTop = ""));
+  await checkPassage("and as it shrinks back", still, 2000);
 
   // ⌘] goes to where he had got to, and ⌘[ is the chip's key.
   await page.keyboard.press("Meta+BracketRight");
   await chip.waitFor();
+  await checkPassage("⌘] goes back to the passage he left by the chip", far);
   await page.keyboard.press("Meta+BracketLeft");
   await until("⌘[ goes back to where he was", isBack);
   if (!(await page.locator(".doc").isVisible())) throw new Error("⌘[ left the source");
   await until("and the chip is gone", async () => !(await chip.count()));
+  // Off again before the page, busy, has come to rest where the chip put it: that is where he goes back to.
+  await page.keyboard.press("Meta+BracketRight");
+  await chip.waitFor();
+  await page.waitForTimeout(400);
+  await chip.evaluate((el: HTMLElement) => {
+    el.click();
+    for (const end = performance.now() + 400; performance.now() < end; );
+    document.querySelector(".reader-scroll")!.scrollTop += 6000;
+  });
+  await chip.click();
+  await until("a flick right after going back goes back there too", isBack);
 
-  // A long scroll in one move is a trip too; scrolling back himself ends it.
-  await page.waitForTimeout(500);
+  // A long scroll in one move is a trip too; scrolling back himself ends it. It is a move of its own once the page has
+  // heard no scroll for a while: counted from here, a return heard late ran into it.
+  await page.evaluate(() => new Promise<void>((quiet) => {
+    let t = setTimeout(quiet, 500);
+    document.querySelector(".reader-scroll")!.addEventListener("scroll", () => (clearTimeout(t), (t = setTimeout(quiet, 500))));
+  }));
   await page.mouse.move(420, 300);
   await page.mouse.wheel(0, 6000);
   await chip.waitFor();
@@ -286,15 +363,6 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
     await page.waitForTimeout(60);
   }
   await until(`back there himself, the chip goes (at ${await top()}, from ${from})`, async () => !(await chip.count()));
-
-  // Reading on from where a jump put him ends it.
-  await page.waitForTimeout(500);
-  await section(20);
-  await chip.waitFor();
-  await read(4);
-  if (!(await chip.count())) throw new Error("the chip went after a screen or so of reading");
-  await read(6);
-  await until("three screens read on, the chip goes", async () => !(await chip.count()));
 });
 
 // F944: a toast at the foot of the window took the wheel, and the text under it stayed put until it went.
@@ -429,7 +497,7 @@ journey("figure cards: a drag over a zoomed figure draws a box, what's under it 
   const big = page.locator(".figure-zoom.open img");
   await big.waitFor();
   // Grown in: measured while it still grows, the drag lands off the figure's own points (F882).
-  await until("the figure has grown in", () => big.evaluate((el) => !el.getAnimations().length && !el.parentElement!.getAnimations().length));
+  await atRest(big);
   const b = (await big.boundingBox())!;
   // A plain click still puts it back; a drag draws a box instead.
   await page.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.3);
@@ -640,7 +708,7 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
   const file = join(dir, "slabs.md");
   const para = (c: number, i: number) => `Paragraph ${i} of chapter ${c} says that spacing practice over days beats cramming it into one night. `.repeat(6);
   const code = "~~~~\n~~~\n## A line of code\n~~~\n~~~~\n\n#### A fourth level\n\n";
-  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book.\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? code + "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
+  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book, [on to the fiftieth](#chapter-50).\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}${c === 1 ? ". Efficiency through change of pitch" : ""}\n\n${c === 49 ? code + "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
   const inView = (text: string) => page.locator(".doc p", { hasText: text }).first().evaluate((el) => {
     const r = el.getBoundingClientRect(), v = el.closest(".reader-scroll")!.getBoundingClientRect();
@@ -677,6 +745,8 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     if ((await page.locator(".doc").evaluate((el) => (el as HTMLElement).innerText.includes("quokkaberry")))) throw new Error("a parked slab's text is on the page");
     if (!(await tinted()).length) throw new Error("the highlight was dropped when its slab was parked");
     await page.locator("nav.outline").hover();
+    // Two chapters that differ in their last word read the same, cut at one width (F2899).
+    if (await page.locator(".outline-panel button", { hasText: "change of pitch" }).evaluate((b) => b.scrollWidth > b.clientWidth)) throw new Error("the outline cuts a chapter's name short with room beside it");
     await page.locator(".outline-panel button").filter({ hasText: /^Chapter 50$/ }).click();
     await until("the outline brings a parked chapter into view", () => inView("quokkaberry"));
     await until("the highlight is tinted again", async () => (await tinted()).includes(true));
@@ -730,6 +800,38 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     // The jump made before the book was whole still has its way back, to the top he came from.
     await page.locator(".way-back").click();
     await until("Back to where you were goes to the top he jumped from", async () => (await page.locator(".reader-scroll").evaluate((el) => el.scrollTop)) < 50);
+    // A link into text not drawn yet goes there when the book is whole: the click did nothing (F2893).
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
+    await openSource(page, "A long book in slabs");
+    await page.locator(".doc a", { hasText: "on to the fiftieth" }).click();
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
+    await until("the link goes to its chapter once the book is whole", () => inView("quokkaberry").catch(() => false));
+    await page.locator(".way-back").click();
+    // Unless he went elsewhere meanwhile, by the outline or by Find.
+    for (const by of ["Find", "the outline"]) {
+      await page.waitForTimeout(400);
+      await page.getByRole("button", { name: /^All sources/ }).click();
+      await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
+      await openSource(page, "A long book in slabs");
+      await page.locator(".doc a", { hasText: "on to the fiftieth" }).click();
+      if (by === "Find") {
+        await page.keyboard.press("Meta+f");
+        await page.getByLabel(/^Find in/).fill("opening line");
+        await page.locator(".find-count", { hasText: "1/1" }).waitFor();
+        await page.keyboard.press("Escape");
+      } else {
+        await page.locator("nav.outline").hover();
+        await page.locator(".outline-panel button").filter({ hasText: /^Chapter 3$/ }).click();
+        await page.mouse.move(640, 400);
+      }
+      await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
+      await page.locator(".reader-scroll[data-whole]").waitFor();
+      await page.waitForTimeout(400);
+      if (await inView("quokkaberry").catch(() => false)) throw new Error(`a link clicked earlier took him away from the place he chose since by ${by}`);
+    }
+    await page.locator(".way-back").click();
     // Find for words in text not drawn yet: it goes to the match when its text arrives, without another key.
     await page.waitForTimeout(400);
     await page.getByRole("button", { name: /^All sources/ }).click();
@@ -745,6 +847,28 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     await page.keyboard.press("Escape");
   } finally {
     await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false)).catch(() => {});
+    await ore("archive", made.id).catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+journey("reader: a checklist in a source shows its box alone, no bullet beside it, and the empty box as plain as a note's", async (page) => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-checklist-"));
+  const file = join(dir, "list.md");
+  writeFileSync(file, "# Before the interval\n\n- [x] check that it holds the mean\n- [ ] try it with ten\n- a plain line\n");
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await openSource(page, "Before the interval");
+    await page.locator(".doc li", { hasText: "a plain line" }).waitFor();
+    const seen = await page.locator(".doc li").evaluateAll((ls) => ls.map((l) => {
+      const box = l.querySelector("input");
+      return [getComputedStyle(l).listStyleType, box ? getComputedStyle(box).borderTopWidth !== "0px" && getComputedStyle(box).appearance : null].join(" ");
+    }));
+    if (seen.join() !== "none none,none none,disc ") throw new Error(`the checklist draws as: ${seen.join()}`);
+    // The tick is cut out of the box: drawn dark on it, it was gone in the light look, whose box is dark.
+    if (!(await page.locator(".doc li input:checked").evaluate((e) => getComputedStyle(e).maskImage.includes("svg")))) throw new Error("a ticked box shows no tick");
+  } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
   }
@@ -787,60 +911,6 @@ journey("reader: Arabic and Hebrew read right to left, their list numbers on the
   }
 });
 
-journey("author: add one by hand from the title's menu or the empty byline field, it survives a reload, and ⌘Z takes it back", async (page) => {
-  await openSource(page, TESTING);
-  await page.locator(".doc-head h1").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Add author…" }).click();
-  await page.getByLabel("Author").fill("Henry Roediger");
-  await page.keyboard.press("Enter");
-  const by = page.locator(".doc-head .by");
-  await by.filter({ hasText: "Henry Roediger" }).waitFor();
-  await page.keyboard.press("Meta+z");
-  await until("⌘Z removes it", async () => (await by.count()) === 0);
-  // With none, the byline holds a faint empty Author field (D210) that one click fills.
-  const empty = page.locator(".doc-head .chips .by-add");
-  await empty.waitFor();
-  await empty.click();
-  await page.getByLabel("Author").waitFor();
-  await page.keyboard.press("Escape");
-  await empty.waitFor();
-  // The byline shows at once; reload only once the redo's write has reached the library (slow on CI).
-  // Watched from the redo on, so the first add's write (still landing on CI) doesn't count.
-  const posts: string[] = [];
-  const watch = (r: import("playwright").Request) => r.method() === "POST" && posts.push(r.postData() ?? "");
-  page.on("request", watch);
-  const saved = page.waitForResponse((r) => r.request().method() === "POST" && (r.request().postData() ?? "").includes("Henry Roediger") && posts.includes(r.request().postData() ?? ""));
-  await page.keyboard.press("Meta+Shift+z");
-  await by.filter({ hasText: "Henry Roediger" }).waitFor();
-  await saved;
-  page.off("request", watch);
-  await page.reload();
-  await openSource(page, TESTING);
-  await by.click(); // the byline edits in place
-  await page.getByLabel("Author").fill("Roediger & Karpicke");
-  await page.keyboard.press("Enter");
-  await by.filter({ hasText: "Roediger & Karpicke" }).waitFor();
-});
-
-journey("source title: one click renames it in place, Enter saves, Esc keeps the old one, ⌘Z takes it back", async (page) => {
-  await openSource(page, AGENTS);
-  await page.locator(".doc-head h1").click();
-  const field = page.getByLabel("Title");
-  await field.waitFor();
-  await field.fill("Agents, renamed");
-  await page.keyboard.press("Escape");
-  await until("Esc keeps the old title", async () => (await page.locator(".doc-head h1").innerText()) === AGENTS);
-  await page.locator(".doc-head h1").click();
-  await page.getByLabel("Title").fill("Agents, renamed");
-  await page.keyboard.press("Enter");
-  await until("Enter saves it", async () => (await page.locator(".doc-head h1").innerText()) === "Agents, renamed");
-  await until("focus goes to the text (the title is no control)", () => page.evaluate(() => !!document.activeElement?.matches(".reader-scroll")));
-  await page.waitForTimeout(300); // the rename's write lands, then its step is on the history
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("Meta+z");
-  await until("⌘Z puts the old title back", async () => (await page.locator(".doc-head h1").innerText()) === AGENTS);
-});
-
 journey("a huge source mounts in small steps, so no one batch freezes the page while the rest comes in (Codex sweep 3, hostile)", async (page) => {
   const title = "A very long source";
   const para = (i: number) => `Paragraph ${i}: spacing your practice over days beats cramming it into one evening, because each return comes after some forgetting.`;
@@ -870,89 +940,163 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
   const dir = mkdtempSync(join(tmpdir(), "ore-chapters-"));
   const file = join(dir, "chapters.md");
   const para = (c: number, i: number) => `Paragraph ${i} of part ${c} says that spacing practice over days beats cramming it into one night, and that recall beats rereading. `.repeat(3);
-  writeFileSync(file, `# A book in two chapters\n\n${[1, 2].map((c) => `<!-- chapter ${c} -->\n\n## Part ${c}\n\n${Array.from({ length: 14 }, (_, i) => para(c, i)).join("\n\n")}`).join("\n\n")}\n`);
+  writeFileSync(file, `# A book in two chapters\n\n${[1, 2].map((c) => `<!-- chapter ${c} -->\n\n## Part ${c}\n\n${Array.from({ length: 14 }, (_, i) => para(c, i)).join("\n\n")}`).join("\n\n")}\n\n<!-- chapter 3 -->\n\nThanks for reading.\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  // A note of earlier chapters' recalls, longer than the panel: the feedback was out of sight under it (month rehearsal, book M34).
+  await ore("notes", made.id, `--set=${Array.from({ length: 30 }, (_, i) => `Earlier line ${i + 1}.`).join("\n\n")}`);
   const recalls = async () => ((await ore("show", made.id)) as { chapter_recalls?: { n: number }[] }).chapter_recalls ?? [];
   try {
     await page.reload();
     await openSource(page, "A book in two chapters");
-    const sign = page.getByRole("button", { name: /Recall this chapter/ }).first();
+    // Undo can reach the file before it reaches the page. Until then the first sign belongs to chapter 2.
+    const sign = page.getByRole("button", { name: /Recall this chapter/ }).and(page.locator('[data-spot="chapter:1"]'));
     await sign.scrollIntoViewIfNeeded();
+    // It ends the chapter above and stands clear of the next one's title: it sat against it (month rehearsal).
+    const clear = async () => {
+      const s = (await sign.boundingBox())!;
+      const next = (await page.locator(".doc h2").filter({ hasText: "Part 2" }).boundingBox())!;
+      return Math.round(next.y - (s.y + s.height));
+    };
+    await until("the sign stands clear of the next chapter's title", async () => (await clear()) >= 16);
     // Back to the source: the source comes back, nothing is recorded.
     await sign.click();
+    // Its prompts stand in view at the note's top, with Done under them, though the note is longer than the panel: they
+    // opened under its last line, and nothing seemed to happen (month rehearsal, book M38). The same with the note put away.
+    const prompts = async (when: string) => {
+      const at = () => page.evaluate(() => {
+        const pane = document.querySelector(".mynotes-text")!.getBoundingClientRect();
+        const done = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith("Done"))?.getBoundingClientRect();
+        return { pane: [pane.top, pane.bottom], ghosts: [...document.querySelectorAll(".note-editor .ghost")].map((g) => Math.round(g.getBoundingClientRect().bottom)), done: done && [done.top, done.bottom], high: innerHeight };
+      });
+      const ok = (x: Awaited<ReturnType<typeof at>>) => x.ghosts.length === 3 && x.ghosts.every((y) => y > x.pane[0]! && y < x.pane[1]!) && x.ghosts[0]! < x.pane[0]! + 160 && !!x.done && x.done[1]! <= x.high;
+      await until(`the prompts are in view ${when}`, async () => ok(await at())).catch(async (e: Error) => { throw new Error(`${e.message}: ${JSON.stringify(await at())}`); });
+      await page.waitForTimeout(700); // and stay there: the note's own scroll is put back as it opens
+      if (!ok(await at())) throw new Error(`the prompts left the view ${when}: ${JSON.stringify(await at())}`);
+    };
+    await prompts("with the note open");
     const back = page.getByRole("button", { name: "Back to the source" });
     await back.click();
+    await sign.waitFor();
+    if (await page.locator(".mynotes-text").isVisible()) await page.keyboard.press("n");
+    await page.locator(".mynotes-text").waitFor({ state: "hidden" });
     await sign.waitFor();
     if ((await recalls()).length) throw new Error("Back to the source recorded the recall");
     // Done: recorded, then ⌘Z offers the chapter again.
     await sign.click();
+    await prompts("with the note put away");
+    if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: `${process.env.ORE_E2E_SHOT}.png` });
     await page.keyboard.type("Spacing beats cramming; recall beats rereading.");
+    // ↵ moves to the next prompt; his answers stacked under the first (month rehearsal).
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("A night of cramming.");
+    const answers = await page.locator(".note-editor .ghost").allInnerTexts();
+    if (answers.map((a) => a.trim()).join("|") !== "Spacing beats cramming; recall beats rereading.|A night of cramming.|") throw new Error(`↵ did not go to the next prompt: ${JSON.stringify(answers)}`);
+    // A busy page tells of a scroll late: the note then went back to its place from before, the feedback out of sight.
+    await page.evaluate(() => addEventListener("scroll", ((window as unknown as { __late: (e: Event) => void }).__late = (e) => e.stopImmediatePropagation()), true));
     await page.getByRole("button", { name: "Done", exact: true }).click();
     await until("Done recorded the chapter's recall", async () => (await recalls()).some((r) => r.n === 1));
+    await page.getByText("You left out that recall beats rereading.").waitFor();
+    await page.waitForTimeout(500); // the note is drawn again with the recall in it
+    if (!(await page.locator(".chapter-fb").evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight && el.getBoundingClientRect().top >= 0))) throw new Error("the feedback on the recall is out of sight");
+    await page.evaluate(() => removeEventListener("scroll", (window as unknown as { __late: (e: Event) => void }).__late, true));
     await page.locator(".doc").click({ position: { x: 5, y: 5 } }).catch(() => {});
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Meta+z");
     await until("⌘Z took the recall back", async () => !(await recalls()).some((r) => r.n === 1));
     await sign.waitFor();
+    // Taken back while its feedback is on the way, then recalled again: the new recall gets feedback of its own. It was
+    // handed the first one's, which is refused once the recall changed.
+    await page.evaluate(() => void ((window as unknown as { __ORE_HOLD: Record<string, unknown[]> }).__ORE_HOLD = { recall: [1, "manual"] })); // the save, then its feedback
+    await sign.click();
+    await page.keyboard.type("Spacing.");
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await until("the first feedback is on its way", () => isHeld(page, "recall"));
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Meta+z");
+    await until("⌘Z took the second recall back", async () => !(await recalls()).some((r) => r.n === 1));
+    await sign.click();
+    await page.keyboard.type("Spacing beats cramming.");
+    // He writes on in his note while the recall is being saved: its reply put the note back as it was before those words.
+    const field = page.locator(".mynotes-text .ProseMirror");
+    await duringReply(page, "recall", () => page.getByRole("button", { name: "Done", exact: true }).click(), async () => {
+      await field.getByText("Earlier line 30.").click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" Typed meanwhile.");
+    });
+    await page.getByText("You left out that recall beats rereading.").waitFor();
+    await page.waitForTimeout(1000); // the reply's text is shown, and a save has gone
+    const meanwhile = { note: (await field.innerText()).includes("Typed meanwhile."), file: ((await ore("notes", made.id)) as { text: string }).text.includes("Typed meanwhile.") };
+    if (!meanwhile.note || !meanwhile.file) throw new Error(`words typed while the recall was saved are gone: ${JSON.stringify(meanwhile)}`);
+    const savedChapters = (await recalls()).map((r) => r.n);
+    if (savedChapters.length !== 1 || savedChapters[0] !== 1) throw new Error(`after Undo he recalled chapter 1 again, found ${JSON.stringify(savedChapters)}`);
+    if (await sign.isVisible()) throw new Error("Done still offers chapter 1 for recall");
+    await release(page, "recall");
+    // Written on the phone, or Ore closed before the feedback came: the Mac asks for it as he opens the source, and
+    // leaves his note where he left it (month rehearsal, book M33 and M47).
+    await page.locator(".mynotes-text").hover();
+    await page.mouse.wheel(0, -5000); // his own scroll: one the page makes as the note is drawn again isn't kept
+    await until("the note's place is kept", () => page.evaluate((id) => localStorage.getItem(`ore.sourcenote.scroll.${id}`) === "0", made.id));
+    await ore("recall", made.id, "--chapter=1", "--heading=Part 1", "--text=Spacing beats cramming.");
+    await page.reload();
+    await openSource(page, "A book in two chapters");
+    await page.getByText("You left out that recall beats rereading.").waitFor();
+    // The feedback can arrive before the note. An empty editor leaves it at the top even with no scroll.
+    await field.getByText("Earlier line 30.").waitFor();
+    const quiet = page.locator(".chapter-fb");
+    await atRest(quiet);
+    if (!(await quiet.evaluate((el) => el.getBoundingClientRect().top >= innerHeight && el.closest(".mynotes-text")!.scrollTop === 0))) throw new Error("the feedback he did not ask for moved his note");
+    // The panel is one recall's: feedback that comes once he has closed it, or started another, stays out of it.
+    await ore("recall", made.id, "--chapter=1", "--undo");
+    await ore("recall", made.id, "--chapter=1", "--heading=Part 1", "--text=Spacing.");
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.evaluate(() => void ((window as unknown as { __ORE_HOLD: Record<string, unknown[]> }).__ORE_HOLD = { recall: ["manual"] }));
+    await openSource(page, "A book in two chapters");
+    await until("the feedback is on its way", () => isHeld(page, "recall"));
+    // Not by the pointer: the note is still going back to its place, and the button moves with it.
+    await page.getByRole("button", { name: "Dismiss the feedback" }).evaluate((b: HTMLElement) => b.click());
+    await page.locator(".chapter-fb").waitFor({ state: "detached" });
+    await release(page, "recall");
+    await until("the feedback came", async () => !(await isHeld(page, "recall")));
+    await page.waitForTimeout(300);
+    if (await page.locator(".chapter-fb").count()) throw new Error("feedback that came after he closed its panel opened it again");
+    // Opened another day, it is still there to read, until he dismisses it (month rehearsal, mind M38).
+    // The journeys' AI saves nothing. Put its answer on the right recall under the library lock:
+    // a write already reading the source could put it back without a hand-edited reply (F2964).
+    const feedback = { feedback: "Yesterday's reply.", missed: [], ai: { vendor: "claude", model: "m", prompt_version: "1" } };
+    const answer = (n: number) => updateItemMeta({ root: LIB }, made.id, (m) => ({
+      ...m, chapter_recalls: m.chapter_recalls?.map((c) => c.n === n ? { ...c, feedback } : c),
+    }));
+    await answer(1);
+    await page.reload();
+    await openSource(page, "A book in two chapters");
+    await page.getByText("Yesterday's reply.").waitFor();
+    await page.getByRole("button", { name: "Dismiss the feedback" }).click();
+    // The × is a small one, and what it took was gone for good (F2896).
+    await page.locator(".toast", { hasText: "Feedback dismissed" }).getByRole("button", { name: /^Undo/ }).click();
+    await page.getByText("Yesterday's reply.").waitFor();
+    if (await page.evaluate((id) => localStorage.getItem(`ore.recall-dismissed.${id}`), made.id)) throw new Error("Undo left the feedback dismissed for the next time he opens the source");
+    await page.getByRole("button", { name: "Dismiss the feedback" }).click();
+    await page.reload();
+    await openSource(page, "A book in two chapters");
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.waitForTimeout(500);
+    if (await page.locator(".chapter-fb").count()) throw new Error("the feedback he dismissed is back");
+    // The reply to an older chapter's recall, dismissed after it, doesn't bring it back.
+    const older = { n: 2, text: "Cramming fades.", at: "2020-01-01T00:00:00Z" };
+    await updateItemMeta({ root: LIB }, made.id, (m) => ({ ...m, chapter_recalls: [older, ...(m.chapter_recalls ?? [])] }));
+    await page.reload();
+    await openSource(page, "A book in two chapters");
+    await page.getByText("You left out that recall beats rereading.").waitFor();
+    await page.getByRole("button", { name: "Dismiss the feedback" }).click();
+    await answer(2);
+    await page.reload();
+    await openSource(page, "A book in two chapters");
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.waitForTimeout(500);
+    if (await page.locator(".chapter-fb").count()) throw new Error("dismissing an older chapter's feedback brought the newest back");
   } finally {
     await ore("archive", made.id).catch(() => {});
   }
-});
-
-journey("click away saves what he typed: the author, a source's title, a skill's goal; Esc throws it away", async (page) => {
-  await openSource(page, TESTING);
-  const away = () => page.locator(".doc p").first().click(); // a click in the text, as he does
-  // From no author, whatever a journey before it left there (the byline journey ends with one set).
-  if (await page.locator(".doc-head .by").count()) {
-    await page.locator(".doc-head .by").click();
-    await page.getByLabel("Author").fill("");
-    await page.keyboard.press("Enter");
-  }
-  await page.locator(".doc-head .by-add").click();
-  await page.getByLabel("Author").fill("Jeffrey Karpicke");
-  await away();
-  await page.locator(".doc-head .by").filter({ hasText: "Jeffrey Karpicke" }).waitFor();
-  await page.locator(".doc-head .by").click();
-  await page.getByLabel("Author").fill("Not this one");
-  await page.keyboard.press("Escape");
-  await page.locator(".doc-head .by").filter({ hasText: "Jeffrey Karpicke" }).waitFor();
-  await page.keyboard.press("Meta+z"); // the click-away save is one step, as Enter's is
-  await page.locator(".doc-head .by-add").waitFor();
-  await page.locator(".doc-head h1").click();
-  await page.getByLabel("Title").fill(`${TESTING} (clicked away)`);
-  await away();
-  await page.locator(".doc-head h1").filter({ hasText: "(clicked away)" }).waitFor();
-  await page.keyboard.press("Meta+z");
-  await page.locator(".doc-head h1").filter({ hasText: TESTING }).filter({ hasNotText: "(clicked away)" }).waitFor();
-  await page.locator(".sidebar .side-item:not(.side-main)").first().click();
-  await page.locator(".skill-goal[role=button]").click();
-  const goal = page.locator("textarea.skill-goal");
-  await goal.fill("Explain it to a friend, from memory");
-  await page.mouse.click(640, 10); // a click on nothing in particular: the title bar
-  await page.locator(".skill-goal[role=button]").filter({ hasText: "Explain it to a friend, from memory" }).waitFor();
-  // Esc in a list row, whose list takes focus back at once: that blur must not save it.
-  await page.getByRole("button", { name: /^All sources/ }).click();
-  const row = page.locator(".row").filter({ hasText: AGENTS }).first();
-  await row.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Rename…" }).click();
-  await page.locator(".row input[aria-label=Title]").fill("Esc throws this away");
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(400);
-  if (await page.locator(".row").filter({ hasText: "Esc throws this away" }).count()) throw new Error("Esc saved the row's rename");
-});
-
-journey("author: a save that fails keeps the name he typed, in the field", async (page) => {
-  await openSource(page, AGENTS);
-  await page.locator(".doc-head .chips .source").filter({ hasText: "anthropic.com" }).waitFor(); // where it's from ends the byline (D210)
-  await page.locator(".doc-head button.by").click();
-  const field = page.getByLabel("Author");
-  await field.fill("A corrected author");
-  await failNext(page, "edit", "The library is read-only.");
-  await field.press("Enter");
-  await page.locator(".toast[role=alert]").filter({ hasText: "The library is read-only." }).waitFor();
-  await failNext(page, "edit", null);
-  if (!(await field.count()) || (await field.inputValue()) !== "A corrected author") throw new Error("the failed save lost the author he typed");
-  await page.keyboard.press("Escape");
 });
 
 journey("outline: Tab after the source's head opens it on the current heading, ↓ and Enter jump, Esc goes back to the text and keeps the source", async (page) => {
@@ -974,213 +1118,6 @@ journey("outline: Tab after the source's head opens it on the current heading, �
   await page.keyboard.press("Escape");
   await until("Esc goes back to the text", () => page.evaluate(() => document.activeElement?.classList.contains("reader-scroll") === true));
   if (!(await page.locator(".doc-head").filter({ hasText: AGENTS }).count())) throw new Error("Esc on the outline left the source");
-});
-
-journey("reader toolbar at a narrow window: it never covers the sidebar toggle or Back, and what it holds stays on screen", async (page) => {
-  await openSource(page, TESTING);
-  await page.locator(".reader-tools .collected").waitFor();
-  for (const width of [700, 800, 1280]) {
-    await page.setViewportSize({ width, height: 700 });
-    await page.waitForTimeout(200);
-    const clash = await page.evaluate(() => {
-      const tools = document.querySelector(".reader-tools")!.getBoundingClientRect();
-      for (const sel of [".side-toggle", ".nav-arrows button"]) {
-        const r = document.querySelector(sel)!.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        if (!hit?.closest(sel)) return `${sel} is covered by ${hit?.className}`;
-      }
-      return tools.left < 0 ? `the toolbar starts at x=${tools.left}` : null;
-    });
-    if (clash) throw new Error(`at ${width}px: ${clash}`);
-  }
-  // F1550: Collected's search button still leaves one line for both tabs at 280px.
-  await page.getByRole("tab", { name: "Collected" }).press("Enter");
-  await page.getByRole("button", { name: "Filter collected" }).waitFor();
-  const edge = (await page.getByRole("separator", { name: "Resize the side panel" }).boundingBox())!;
-  await page.mouse.move(edge.x + edge.width / 2, edge.y + 200);
-  await page.mouse.down();
-  await page.mouse.move(edge.x + 120, edge.y + 200, { steps: 6 });
-  await page.mouse.up();
-  await until("the panel reaches its minimum width", async () => (await page.locator(".mynotes").boundingBox())?.width === 280);
-  for (const name of ["Source note", "Collected"]) {
-    const fits = await page.getByRole("tab", { name, exact: true }).evaluate((el) => {
-      const icon = el.querySelector(".card-icon")?.getBoundingClientRect();
-      return icon && icon.width > 0 && el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth;
-    });
-    if (!fits) throw new Error(`${name} and its icon don't fit on one line in a 280px panel`);
-  }
-});
-
-journey("reader toolbar: Collected goes back to a chip per type when a type goes and they fit again", async (page) => {
-  const title = "Four kinds of highlight";
-  const lines = ["Spacing beats massing for long-term retention.", "Retrieval changes the memory it retrieves.", "Why does a delay make recall stronger?", "Quiz yourself before rereading tomorrow."];
-  const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich"], stdin: `# ${title}\n\n${lines.join(" ")}` }) }).then((r) => r.json())) as { id: string };
-  const kinds = ["keep", "card", "question"];
-  for (const [i, k] of kinds.entries()) await ore("highlight", made.id, "--exact", lines[i]!, "--intent", k);
-  const one = () => page.locator(".reader-tools .collected-chip.all").count().then((n) => n > 0);
-  try {
-    await page.reload();
-    await page.getByRole("button", { name: /^All sources/ }).click();
-    await page.locator(".list .row .title").filter({ hasText: title }).first().click();
-    await page.locator(".reader-tools .collected-chip.question").waitFor();
-    // The narrowest window where a chip per type still fits, three types in.
-    let width = 1280;
-    for (; width > 720; width -= 8) {
-      await page.setViewportSize({ width: width - 8, height: 700 });
-      await page.waitForTimeout(80);
-      if (await one()) break;
-    }
-    await page.setViewportSize({ width, height: 700 });
-    await until("three chips at that width", async () => !(await one()));
-    await ore("highlight", made.id, "--exact", lines[3]!, "--intent", "apply");
-    await page.reload();
-    await page.getByRole("button", { name: /^All sources/ }).click();
-    await page.locator(".list .row .title").filter({ hasText: title }).first().click();
-    await until("four types don't fit: one chip", one);
-    await page.locator(".reader-tools .collected-chip.all").click();
-    // F1546: he can narrow and clear the list here, without resizing or changing a mark.
-    const filter = page.getByRole("button", { name: "Filter by type" });
-    await filter.press("Enter");
-    const keys = page.getByRole("menuitem", { name: "Key points" });
-    await keys.waitFor();
-    if ((await page.getByRole("menuitem").count()) !== 4) throw new Error("the compact filter lost a type");
-    await page.keyboard.press("Escape");
-    await until("Escape returns to Filter", () => filter.evaluate((el) => el === document.activeElement));
-    await filter.click();
-    await keys.click();
-    const clear = page.locator(".cp-tools").getByRole("button", { name: "Clear" });
-    await clear.waitFor();
-    const rows = page.locator(".cp-section .cp-row, .cp-section .qp-row");
-    if ((await rows.count()) !== 1 || !(await rows.first().innerText()).includes(lines[1]!)) throw new Error("the compact filter didn't isolate the key point");
-    await until("the matching row takes focus", () => rows.first().evaluate((el) => el === document.activeElement));
-    await clear.click();
-    await until("Clear brings all four types back at the same width", async () => (await one()) && (await rows.count()) === 4);
-    await page.locator(".cp-line:has(.cp-symbol.apply)").filter({ hasText: "Quiz yourself before rereading" }).first().click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Type" }).hover();
-    await page.getByRole("menuitemcheckbox", { name: "Highlight" }).dispatchEvent("click");
-    await until("three types fit again: a chip per type", async () => !(await one()) && (await page.locator(".reader-tools .collected-chip.keep").count()) === 1);
-    if (await filter.count()) throw new Error("the compact filter stayed beside the individual counts");
-  } finally {
-    await ore("archive", made.id);
-  }
-});
-
-journey("byline: a suggested skill stands where the faint Skill would, and editing the author moves nothing after it (F507, F508)", async (page) => {
-  const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: "# Values guide\n\nWhat you give up says what you value." }) }).then((r) => r.json())) as { id: string };
-  await ore("suggested-skill", made.id, "undo", JSON.stringify({ suggestion: { name: "Personal Development" } }));
-  try {
-    await page.reload();
-    await openSource(page, "Values guide");
-    const head = page.locator(".doc-head");
-    const chip = head.locator(".chip.suggested");
-    await chip.waitFor();
-    // One thing in the skill's place: the suggestion, not a blank "Skill" beside it.
-    if (await head.locator(".chips-blank").count()) throw new Error("the faint Skill shows beside a suggested skill");
-    await head.locator(".by-add").click();
-    await page.getByLabel("Author").fill("Mark Manson");
-    await page.keyboard.press("Enter");
-    const by = head.locator("button.by");
-    await by.waitFor();
-    const at = async () => ({ chip: (await chip.boundingBox())!.x, row: (await head.locator(".chips").boundingBox())!.height });
-    const rest = await at();
-    await by.click();
-    await page.getByLabel("Author").waitFor();
-    const editing = await at();
-    if (Math.abs(editing.chip - rest.chip) > 1 || editing.row !== rest.row) throw new Error(`editing the author moved what follows it: ${JSON.stringify(rest)} → ${JSON.stringify(editing)}`);
-    // The field grows with the name as he types.
-    await page.getByLabel("Author").fill("Mark Manson and a second author");
-    if ((await at()).chip - rest.chip < 40) throw new Error("the author field did not grow with a longer name");
-    await page.keyboard.press("Escape");
-    // Dismissed, the blank Skill is back, so a skill can still be picked.
-    await chip.getByRole("button", { name: "Dismiss suggested skill Personal Development" }).click();
-    await head.locator(".chips-blank").waitFor();
-  } finally {
-    await ore("archive", made.id);
-  }
-});
-
-journey("reader: ⌘Z of a rename made before leaving and coming back shows the old title", async (page) => {
-  await openSource(page, AGENTS);
-  const title = () => page.locator(".doc-head h1").innerText();
-  await page.locator(".doc-head h1").click();
-  await page.getByLabel("Title").fill("Agents, for now");
-  await page.keyboard.press("Enter");
-  await until("renamed", async () => (await title()) === "Agents, for now");
-  await openSource(page, "Agents, for now");
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("Meta+z");
-  await until("the reader shows the old title", async () => (await title()) === AGENTS);
-});
-
-journey("source rename: a save that fails keeps the title he typed, in the field, to try again", async (page) => {
-  await page.getByRole("button", { name: /^All sources/ }).click();
-  const row = page.locator(".row", { hasText: AGENTS }).first();
-  await row.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Rename…" }).click();
-  const field = page.locator(".row-rename");
-  await field.fill("Agents, carefully retitled");
-  await failNext(page, "edit", "The library is read-only.");
-  await field.press("Enter");
-  await page.locator(".toast[role=alert]").filter({ hasText: "The library is read-only." }).waitFor();
-  await failNext(page, "edit", null);
-  await until("the field is back with his words", async () => (await field.count()) === 1 && (await field.inputValue()) === "Agents, carefully retitled");
-  await page.keyboard.press("Escape");
-});
-
-journey("source rename: pending Undo takes back the rename, not the source added before it (F190)", async (page) => {
-  const title = `Source to rename ${Date.now()}`;
-  await page.reload();
-  await page.locator(".side-item").first().waitFor(); // ⌘N before the app is up after a reload goes nowhere (F499, F827)
-  await page.keyboard.press("Meta+n");
-  await page.getByRole("textbox", { name: "Link, file path or text" }).fill(`# ${title}\n\nThis source must survive undoing its own rename.`);
-  await page.keyboard.press("Enter");
-  await page.getByRole("heading", { name: title, exact: true }).waitFor();
-  await until("the import has settled", () => page.evaluate(() => !(window as unknown as { __ORE_PENDING: number }).__ORE_PENDING));
-  const source = (await ore("ls") as { id: string; title: string }[]).find((i) => i.title === title)!;
-  try {
-    await page.locator(".doc-head h1.renamable").click();
-    await page.locator(".doc-head .title-edit").fill(`${title} renamed`);
-    await hold(page, "edit");
-    await page.keyboard.press("Enter");
-    await until("the rename is held", () => isHeld(page, "edit"));
-    await page.keyboard.press("Meta+z");
-    await release(page, "edit");
-    await until("the rename and Undo have settled", () => page.evaluate(() => !(window as unknown as { __ORE_PENDING: number }).__ORE_PENDING));
-    const archived = await ore("ls", "--archived") as { id: string }[];
-    if (archived.some((i) => i.id === source.id)) throw new Error("Undo archived the source added before the pending rename");
-    await until("Undo puts the old title back", async () => (await ore("show", source.id) as { title: string }).title === title);
-    await page.keyboard.press("Meta+Shift+z");
-    await until("Redo renames it again", async () => (await ore("show", source.id) as { title: string }).title === `${title} renamed`);
-  } finally {
-    await release(page, "edit");
-    await ore("archive", source.id);
-  }
-});
-
-journey("source rename: ⌘Z leaves a title set outside since, and says so (F175)", async (page) => {
-  const title = `Source renamed twice ${Date.now()}`;
-  await page.reload();
-  await page.locator(".side-item").first().waitFor(); // ⌘N before the app is up after a reload goes nowhere (F499)
-  await page.keyboard.press("Meta+n");
-  await page.getByRole("textbox", { name: "Link, file path or text" }).fill(`# ${title}\n\nRenamed in the app, then outside it.`);
-  await page.keyboard.press("Enter");
-  await page.getByRole("heading", { name: title, exact: true }).waitFor();
-  await until("the import has settled", () => page.evaluate(() => !(window as unknown as { __ORE_PENDING: number }).__ORE_PENDING));
-  const source = (await ore("ls") as { id: string; title: string }[]).find((i) => i.title === title)!;
-  const now = async () => (await ore("show", source.id) as { title: string }).title;
-  try {
-    await page.locator(".doc-head h1.renamable").click();
-    await page.locator(".doc-head .title-edit").fill(`${title} in the app`);
-    await page.keyboard.press("Enter");
-    await until("the rename saved", async () => (await now()) === `${title} in the app`);
-    await ore("edit", source.id, "--title", `${title} outside`);
-    await page.locator(".doc-body, .doc").first().click();
-    await page.keyboard.press("Meta+z");
-    await page.locator(".toast").filter({ hasText: "renamed since" }).waitFor();
-    if ((await now()) !== `${title} outside`) throw new Error(`Undo wrote over the outside title: ${await now()}`);
-  } finally {
-    await ore("archive", source.id);
-  }
 });
 
 journey("a long source still being drawn leaves the keys in the source note he clicked into (F396)", async (page) => {
@@ -1292,6 +1229,7 @@ journey("a long table keeps its header row in view down it and its first column 
   const rows = Array.from({ length: 60 }, (_, i) => `| Element ${i + 1} | E${i + 1} | ${i + 1} | ${(i * 2.1).toFixed(1)} | ${(i % 18) + 1} | ${(i % 7) + 1} | s | ${1700 + i} | a long reason for its name, number ${i + 1} |`);
   writeFileSync(file, `# A long table of elements\n\nSixty rows follow.\n\n| ${cols.join(" | ")} |\n|${cols.map(() => "---").join("|")}|\n${rows.join("\n")}\n\nAnd text after it.\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  await ore("highlight", made.id, "--exact", "Element 6", "--intent", "card");
   try {
     await page.setViewportSize({ width: 1000, height: 700 });
     await page.reload();
@@ -1310,101 +1248,25 @@ journey("a long table keeps its header row in view down it and its first column 
     // What is drawn at the header's place is the header, not a row scrolled under it.
     const over = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest("th, td")?.tagName, [box.x + 260, box.y + 8]);
     if (over !== "TH") throw new Error(`under the header's place is a ${over}`);
-  } finally {
-    await ore("archive", made.id).catch(() => {});
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-journey("side panel tabs: a click glides the pill to the new tab, a key moves it at once (D306)", async (page) => {
-  await page.evaluate(() => localStorage.setItem("ore.notewidth", "280"));
-  await openSource(page, AGENTS);
-  const tabs = page.locator(".side-tabs");
-  await tabs.waitFor();
-  await page.getByRole("tab", { name: "Source note" }).click();
-  await until("no ghost left from opening", async () => (await page.locator(".seg-ghost").count()) === 0);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Animation.enable");
-  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
-  try {
-    await page.getByRole("tab", { name: "Collected" }).click();
-    await until("a click glides a pill between the tabs", async () => (await page.locator(".side-tabs .seg-ghost").count()) === 1);
-    if ((await tabs.locator(".card-icon:visible").count()) !== 2) throw new Error("the sliding pill hid both tabs' icons");
-  } finally {
-    await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
-  }
-  await until("the glide ends and leaves nothing", async () => (await page.locator(".seg-ghost").count()) === 0);
-  await page.locator(".doc").click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press("n");
-  await until("N moved the tab", async () => (await page.getByRole("tab", { name: "Source note" }).getAttribute("aria-selected")) === "true");
-  if (await page.locator(".seg-ghost").count()) throw new Error("a key glided the pill: keys land at once");
-}, "chromium"); // Chromium: the frame times are read over its DevTools session
-
-journey("side panel tabs: after a click on a tab, Tab still lands on a tab with its ring, and an arrow opens the tab it moves to, the keys staying on the strip (F1574, F1578)", async (page) => {
-  await openSource(page, AGENTS);
-  await page.locator(".side-tabs").waitFor();
-  await page.getByRole("tab", { name: "Source note" }).click();
-  await page.getByRole("tab", { name: "Collected" }).click();
-  const held = () => page.evaluate(() => `${document.activeElement?.getAttribute("role")}: ${document.activeElement?.textContent}`);
-  // Tab from the text reaches the strip, which hands the focus to its open tab: the strip itself never keeps it.
-  await page.evaluate(() => {
-    const stops = [...document.querySelectorAll<HTMLElement>("button, a[href], input, [tabindex]")].filter((e) => e.tabIndex >= 0 && e.getClientRects().length && !e.closest("[inert]"));
-    stops[stops.indexOf(document.querySelector<HTMLElement>(".side-tabs")!) - 1]!.focus();
-  });
-  await page.keyboard.press("Tab");
-  await until(`the strip hands focus to the Collected tab (focus is on ${await held()})`, async () => (await held()) === "tab: Collected");
-  // From the first control under the strip, ⇧Tab goes back to that tab.
-  await page.locator(".mynotes-head button:not([role=tab])").first().focus();
-  await page.keyboard.press("Shift+Tab");
-  await until(`⇧Tab lands on the Collected tab (focus is on ${await held()})`, async () => (await held()) === "tab: Collected");
-  const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
-  if (!/inset/.test(ring)) throw new Error(`the tab holding focus draws no ring: box-shadow ${ring}`);
-  const open = async (name: string) => (await page.getByRole("tab", { name }).getAttribute("aria-selected")) === "true";
-  await page.keyboard.press("ArrowLeft");
-  await until(`← moves to the Source note tab (focus is on ${await held()})`, async () => (await held()) === "tab: Source note");
-  await until("← opened Source note without Enter", () => open("Source note"));
-  await page.locator(".side-note .ProseMirror, .mynotes-text").first().waitFor();
-  await page.waitForTimeout(300);
-  if ((await held()) !== "tab: Source note") throw new Error(`the note opening took the keys off the strip: focus is on ${await held()}`);
-  await page.keyboard.press("ArrowRight");
-  await until("→ opened Collected, the keys still on the strip", async () => (await open("Collected")) && (await held()) === "tab: Collected");
-  await page.keyboard.press("n");
-  await until("N from Collected puts the caret in the source note", () => page.evaluate(() =>
-    !!document.activeElement?.closest(".note-editor [contenteditable=true]")));
-});
-
-journey("reader: a source with pictures above his place reopens on the passage he left, though the pictures have not loaded again (F444)", async (page) => {
-  // Six tall pictures, then a long text: far below them a picture is not loaded until he scrolls back near it.
-  const picture = (n: number) => `![Figure ${n}](https://pictures.test/figure-${n}.svg)`;
-  await page.route("https://pictures.test/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` }));
-  const dir = mkdtempSync(join(tmpdir(), "ore-place-"));
-  const file = join(dir, "pictures.md");
-  writeFileSync(file, `# Pictures above the place\n\n${Array.from({ length: 6 }, (_, i) => picture(i + 1)).join("\n\n")}\n\n${Array.from({ length: 120 }, (_, i) => `Passage ${i + 1} goes on about recall and spacing, long enough to wrap across a couple of lines of the reading column.`).join("\n\n")}\n`);
-  const made = (await ore("add", file, "--no-enrich")) as { id: string };
-  try {
-    await page.reload();
-    await openSource(page, "Pictures above the place");
-    await until("the pictures at the top have loaded", () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].filter((i) => i.naturalHeight > 0).length >= 2));
-    const passage = page.locator(".doc p", { hasText: "Passage 100 " });
-    const offset = () => passage.evaluate((p) => Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
-    await passage.evaluate((p) => {
-      const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
-      pane.scrollTop += p.getBoundingClientRect().top - pane.getBoundingClientRect().top - 20;
+    // Rows under its foot fade in: cut clean there, it read as the whole table. And a highlight's mark goes with its row
+    // (month 5, astronomer M3, M4).
+    for (const [part, fades] of [[1, "none"], [0, "right bottom"]] as const) {
+      await table.evaluate((t, part) => { t.scrollTop = t.scrollHeight * part; t.scrollLeft = t.scrollWidth * part; }, part);
+      await until(`the table's faded edges are ${fades}`, async () => (await fadedEdges(page, table)) === fades).catch(async () => { throw new Error(`${part * 100}% through the table, ${await fadedEdges(page, table)} fades, not ${fades}`); });
+    }
+    const from = () => page.evaluate(() => {
+      const mid = (el?: Element | null) => { const r = el?.getBoundingClientRect(); return r && r.top + r.height / 2; };
+      const mark = mid(document.querySelector(".mark-icon.card"));
+      return mark === undefined ? null : Math.round(mark - mid([...document.querySelectorAll(".doc tbody tr")][5])!);
     });
-    await page.waitForTimeout(600); // the place is saved a moment after the scroll ends
-    const was = await offset();
-    // The app opened again: no picture is in memory, so the text is drawn before any of them has a height.
-    await page.reload();
-    await openSource(page, "Pictures above the place");
-    await until(`Passage 100 is back at the top (${was}px down)`, async () => Math.abs((await offset()) - was) <= 4);
-    // And it stays there as he scrolls up into pictures that load late.
-    await page.locator(".reader-scroll").evaluate((e) => e.scrollBy(0, -200));
-    await page.waitForTimeout(400);
-    if (Math.abs((await offset()) - (was + 200)) > 6) throw new Error(`after scrolling up 200px, Passage 100 is ${await offset()}px down, not ${was + 200}`);
+    await until("the mark stands by its row", async () => Math.abs((await from()) ?? 99) < 5);
+    await table.evaluate((t) => { t.scrollTop = 60; });
+    await until("the mark moved with its row", async () => Math.abs((await from()) ?? 99) < 5).catch(async () => { throw new Error(`the mark stands ${await from()} px from its row`); });
+    await table.evaluate((t) => { t.scrollTop = 600; });
+    await until("the mark is gone with its row", async () => (await from()) === null);
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
-    await page.unroute("https://pictures.test/**");
   }
 });
 
@@ -1649,6 +1511,7 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
   const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
   const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
   const weekAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  let comeback: string | undefined;
   const asked: string[][] = [];
   const path = /\/ore$/;
   await page.route(path, async (route) => {
@@ -1658,12 +1521,20 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
       await new Promise((ok) => setTimeout(ok, 400));
       return route.fulfill({ json: { recap: "Rereading feels fluent but tests win.", ai: { vendor: "claude", model: "mock", prompt_version: "recap@1" } } });
     }
-    if (args[0] !== "show" || args[1] !== id) return route.fallback();
+    if (args[0] !== "show" || args[1] !== id || !comeback) return route.fallback();
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), opened_at: weekAgo, status: "reading" } });
+    await route.fulfill({ response, json: { ...(await response.json()), opened_at: comeback, status: "reading" } });
   });
   try {
-    await page.evaluate((id) => localStorage.setItem(`ore.read.${id}`, "1500"), id);
+    // He read to the end, then stood further up: the last pages are those before where the page opens, not the furthest read.
+    await openSource(page, TESTING);
+    const last = (key: string) => page.evaluate((k) => Number(localStorage.getItem(k)), `ore.${key}.${id}`);
+    await page.locator(".reader-scroll").evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await until("he has read to the end", async () => (await last("pos")) === 1);
+    await page.locator(".reader-scroll").evaluate((el) => (el.scrollTop = 100));
+    await until("his place is further up", async () => (await last("pos")) < 0.5);
+    comeback = weekAgo;
+    await page.keyboard.press("Escape");
     await openSource(page, TESTING);
     const box = page.getByRole("dialog", { name: "Where you stopped" });
     await box.waitFor();
@@ -1674,7 +1545,8 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
     await box.getByText("Reading your last pages…").waitFor();
     await box.getByText("Rereading feels fluent but tests win.").waitFor();
     await box.getByText("Tests beat rereading").waitFor(); // his own try stays above it, to compare
-    if (asked.length !== 1 || asked[0]!.join(" ") !== `recap ${id} --to=1500`) throw new Error(`recap asked as ${JSON.stringify(asked)}`);
+    const to = Number(/^--to=(\d+)$/.exec(asked[0]?.[2] ?? "")?.[1]);
+    if (asked.length !== 1 || !(to < (await last("read")) - 300)) throw new Error(`recap asked as ${JSON.stringify(asked)}, read to ${await last("read")}`);
     await page.keyboard.press("Escape");
     await box.waitFor({ state: "detached" });
     await until("the reader has the keys again", () => page.locator(".reader-scroll").evaluate((el) => el === document.activeElement));
@@ -1686,6 +1558,74 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
   await openSource(page, TESTING);
   await page.waitForTimeout(600);
   if (await page.getByRole("dialog", { name: "Where you stopped" }).count()) throw new Error("it asked again the same day");
+});
+
+journey("coming back after a week: the question stands at the window's foot at the text's end, shows its whole recap, and goes once he reads on or goes off through the source", async (page) => {
+  // Month rehearsal, thinker M13 and M17, maker M19.
+  const title = "A long source left for a week";
+  const file = await textFile("left.md", `# ${title}\n\n${Array.from({ length: 30 }, (_, i) => `## Part ${i + 1}\n\n${`Part ${i + 1} says one thing at length, so it fills a few lines of the page. `.repeat(8)}`).join("\n\n")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  const doc = itemFile(LIB, "a-long-source-left-for-a-week", "doc.md");
+  const path = /\/ore$/;
+  await page.route(path, (route) => ((route.request().postDataJSON().args as string[])[0] === "recap" ? route.fulfill({ json: { recap: "Each part said one thing, and the last one said it again. ".repeat(9), ai: { vendor: "claude", model: "mock", prompt_version: "recap@1" } } }) : route.fallback()));
+  const scroll = page.locator(".reader-scroll"), box = page.getByRole("dialog", { name: "Where you stopped" });
+  /** Reads to `at`, leaves, and opens it ten days later. */
+  const comeBack = async (at: number, stopped?: number) => {
+    await openSource(page, title);
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await scroll.evaluate((el, at) => (el.scrollTop = el.scrollHeight * at), at);
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await settled(page);
+    writeFileSync(doc, readFileSync(doc, "utf8").replace(/opened_at: .*/, `opened_at: ${new Date(Date.now() - 10 * 86_400_000).toISOString()}`));
+    if (stopped) await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [`ore.stopped.${made.id}`, String(stopped)]);
+    await openSource(page, title);
+    await box.waitFor();
+  };
+  const readOn = async (screens: number) => {
+    for (let i = 0; i < screens * 4; i++) await scroll.evaluate((el) => (el.scrollTop += el.clientHeight / 4)), await page.waitForTimeout(350);
+  };
+  try {
+    await page.reload();
+    await comeBack(1);
+    await box.getByRole("button", { name: "Remind me" }).click();
+    const recap = box.getByText("Each part said one thing");
+    await recap.waitFor();
+    if (await recap.evaluate((p) => p.scrollHeight > p.clientHeight + 1)) throw new Error("the recap is cut");
+    const foot = await box.evaluate((el) => document.querySelector(".reader-scroll")!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom);
+    if (foot > 40) throw new Error(`at the text's end the question stands ${Math.round(foot)} px above the window's foot`);
+    await page.keyboard.press("Escape");
+    await comeBack(0.2);
+    await readOn(0.5);
+    if (!(await box.count())) throw new Error("the question went after half a screen");
+    await readOn(1);
+    await until("he reads on and the question is gone", async () => !(await box.count()));
+    // Stopped on the iPhone, whose screen ends far above this window's: opening it here is no reading on.
+    await comeBack(0.5, 700);
+    await page.waitForTimeout(800);
+    if (!(await box.count())) throw new Error("the question went as the source opened");
+    await page.keyboard.press("Escape");
+    await comeBack(0.3);
+    // Check the first frame with a way back, even when both are on screen for just one render.
+    await scroll.evaluate((el) => {
+      new MutationObserver((_, o) => {
+        if (!el.querySelector(".way-back")) return;
+        o.disconnect();
+        if (el.querySelector(".comeback")) el.dataset.overlap = "yes";
+      }).observe(el, { subtree: true, childList: true });
+      el.scrollTop += el.clientHeight * 5;
+    });
+    const back = page.getByRole("button", { name: "Back to where you were" });
+    await back.waitFor();
+    if (await scroll.getAttribute("data-overlap") || await box.count()) throw new Error("the question is still there beside the way back");
+    await back.click();
+    await back.waitFor({ state: "detached" });
+    if (await box.count()) throw new Error("going back brought the question back too");
+  } finally {
+    await page.unroute(path);
+    await settled(page);
+    await ore("archive", made.id);
+  }
 });
 
 // F1633, F1681
@@ -1703,4 +1643,133 @@ journey("Reader: a source that became available while away opens when the librar
   await release(page, "show");
   await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor({ timeout: 3500 });
   if (await page.locator(".reader [role=alert]").count()) throw new Error("the old error still covers the article");
+});
+
+journey("reader: a passage looked up, by a link in the text or in search, leaves his reading place where he read, until he reads on there", async (page) => {
+  const part = (n: number) => `## ${n === 39 ? "39. References" : `Part ${n}`}${n === 30 ? " $$x \\to y$$" : ""}\n\n${n === 1 ? "[Begin reading](#part-2)\n\n" : ""}${n < 8 ? "The proof is in [the references](#39-references).\n\n" : ""}` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
+  const file = await textFile("look.md", `# A long source to look things up in\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  await ore("highlight", made.id, "--exact", "Part 30 says one thing at length", "--intent", "keep");
+  const title = "A long source to look things up in";
+  /** The part at the top of the page. */
+  const at = () => page.evaluate(() => {
+    const view = document.querySelector(".reader-scroll")!.getBoundingClientRect().top;
+    const h = [...document.querySelectorAll<HTMLElement>(".doc h2")].filter((x) => { const r = x.getBoundingClientRect(); return r.height > 0 && r.top < view + 120; }).at(-1); // parked text has no height
+    return Number(h?.textContent?.match(/\d+/)?.[0] ?? 0);
+  });
+  const again = async () => {
+    await page.waitForTimeout(700); // a place is saved a moment after the scroll ends
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await openSource(page, title);
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.waitForTimeout(300);
+    return at();
+  };
+  const lookUp = async (what: "highlight" | "text") => {
+    await page.keyboard.press("Meta+k");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.locator("input").fill("Part 30 says one thing at length");
+    const found = palette.getByRole("option", { name: new RegExp(title) });
+    await (what === "text" ? found.first() : found.last()).click(); // the highlight comes under the match in the text
+    await until(`the ${what} he looked up is in view`, async () => (await at()) >= 29);
+    await page.keyboard.press("Escape");
+  };
+  try {
+    await page.reload();
+    await openSource(page, title);
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    // A link from a contents page is where he goes to read, not a look-up.
+    await page.locator(".doc a", { hasText: "Begin reading" }).click();
+    await until("Begin reading goes to its part", async () => (await at()) === 2);
+    if ((await again()) !== 2) throw new Error(`he began reading at part 2 by a link, and it opened again at part ${await at()}`);
+    await page.mouse.move(420, 300);
+    while ((await at()) < 3) {
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(900);
+    }
+    const read = await at();
+    await page.waitForTimeout(700);
+    await page.locator(".doc a", { hasText: "the references" }).nth(read - 1).click();
+    await until("the link goes to its part", async () => (await at()) >= 38);
+    // Back and forward to it again: still a look-up.
+    await page.keyboard.press("Meta+[");
+    await until("⌘[ goes back", async () => (await at()) === read);
+    await page.keyboard.press("Meta+]");
+    await until("⌘] goes to the link's part again", async () => (await at()) >= 38);
+    if ((await again()) !== read) throw new Error(`he read to part ${read}, followed a link, and it opened again at part ${await at()}`);
+    for (const what of ["highlight", "text"] as const) {
+      await lookUp(what);
+      if ((await again()) !== read) throw new Error(`he read to part ${read}, looked up a ${what === "text" ? "passage" : what}, and it opened again at part ${await at()}`);
+    }
+    // Collected sets a formula in the heading over his marks: it stood there as raw TeX, "Critique \\to Revision" (papers M42).
+    await page.getByRole("tab", { name: "Collected" }).click();
+    await page.locator(".cp-section h3", { hasText: "Part 30" }).locator(".katex").waitFor();
+    // And the outline says it once: it read "x→yx \\to yx→y".
+    const line = await page.locator(".outline-panel button", { hasText: "Part 30" }).textContent();
+    if (line !== "Part 30 x→y") throw new Error(`the outline's line for a heading with a formula reads: ${line}`);
+    await lookUp("highlight");
+    await page.mouse.move(420, 300);
+    for (let i = 0; i < 9; i++) {
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(900);
+    }
+    if ((await again()) < 30) throw new Error(`he read on from what he looked up, and it opened again at part ${await at()}`);
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+  }
+});
+
+// Month rehearsal, 2026-12-25: a formula, a line of code or a table wider than the column stopped at its edge and read as a whole, wrong one.
+journey("Reader: a formula, a line of code and a table wider than the column fade at the edge that hides more, and a short one doesn't", async (page) => {
+  const row = (cell: (i: number) => string) => `|${Array.from({ length: 14 }, (_, i) => ` ${cell(i)} |`).join("")}`;
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# Wide formulas\n\nThe first is long.\n\n$$\np(y|x) = ${Array.from({ length: 14 }, (_, i) => `p_{${i}}(y_{${i}}|x, z)`).join(" + ")}\n$$\n\nThe second is short.\n\n$$\n\\begin{equation}\na + b \\tag{3}\n\\end{equation}\n$$\n\nCode does the same.\n\n\`\`\`python\nax.scatter(${Array.from({ length: 20 }, (_, i) => `data${i}`).join(", ")}, facecolor='C0', edgecolor='k')\nplt.show()\n\`\`\`\n\n${row((i) => `Measure ${i + 1}`)}\n${row(() => "---")}\n${row((i) => `value ${i}`)}\n\nThis table is narrow.\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n$$\n\\begin{align} a &= b \\\\ c &= d \\end{align}\n$$\n\nThe flux is $$F = \\sigma T^4$$ with $$\\sigma = 5.67 \\times 10^{-8}\\ \\mathrm{W\\,m^{-2}\\,K^{-4}}$$, so twice as hot means $$2^4 = 16$$ times the power from each square metre.\n\nThat is all.`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("That is all.").waitFor();
+  // A sentence with formulas fills its lines: "times the power" stood alone on one (month 5, astronomer M9).
+  const spare = await page.locator(".doc p").filter({ hasText: "twice as hot" }).evaluate((p) => {
+    const tall = (w: number) => ((p.style.width = `${w}px`), p.getBoundingClientRect().height);
+    const widths = Array.from({ length: 30 }, (_, i) => 400 + i * 5), ours = widths.map(tall);
+    p.style.setProperty("text-wrap", "auto");
+    const least = widths.map(tall);
+    p.removeAttribute("style");
+    return widths.filter((_, i) => ours[i]! > least[i]! + 4);
+  });
+  if (spare.length) throw new Error(`a sentence with formulas takes a line more than it needs at ${spare.join(", ")}px`);
+  const formula = page.locator(".doc .katex-display");
+  const scrollTo = (box: Locator, part: number) => box.evaluate((el, part) => { el.scrollLeft = (el.scrollWidth - el.clientWidth) * part; }, part);
+  const code = page.locator(".doc pre.code-block > code");
+  // Past the middle too: the right edge was cut clean there, 90 px of code still to come (month rehearsal, course M29).
+  for (const box of [formula.first(), code]) for (const [part, fades] of [[0, "right"], [0.7, "left right"], [1, "left"]] as const) {
+    await scrollTo(box, part);
+    await until(`${part * 100}% along, it fades on the ${fades}`, async () => (await fadedEdges(page, box)) === fades);
+  }
+  if ((await fadedEdges(page, formula.nth(1))) !== "none") throw new Error("a formula that fits is faded");
+  // The language's name lay over a long line of code (course M26).
+  const nameEnds = await page.locator(".doc pre.code-block").evaluate((el) => { const name = getComputedStyle(el, "::after"); return parseFloat(name.top) + parseFloat(name.height); });
+  if (nameEnds > 0) throw new Error(`the language's name lies ${nameEnds}px into the code's box`);
+  // Copy too: it came up on the end of the first line, and a drag to that end let go on the button (coder M9).
+  await code.hover();
+  const under = await code.evaluate((el) => {
+    const { right, top } = el.getBoundingClientRect();
+    return document.elementFromPoint(right - 4, top + 8)?.closest("code, button")?.tagName;
+  });
+  if (under !== "CODE") throw new Error(`at the end of the code's first line the pointer is on a ${under}`);
+  // A highlight's tint is as wide as its formula, and its number stays at the edge: the number was drawn over the formula.
+  const clear = await formula.nth(1).evaluate((el) => {
+    el.querySelector(".katex")!.setAttribute("data-tint", "hl-keep");
+    const right = Math.max(...[...el.querySelectorAll(".base, .katex-base")].filter((b) => !b.closest(".tag, .katex-tag")).map((b) => b.getBoundingClientRect().right));
+    return el.querySelector(".tag, .katex-tag")!.getBoundingClientRect().left - right;
+  });
+  if (!(clear > 20)) throw new Error(`the number of a highlighted formula stands ${clear}px after it`);
+  // Lines set together get no number the text doesn't have: on the iPhone it lay over the formula (F2892).
+  if (await formula.nth(2).locator(".eqn-num").first().evaluate((el) => getComputedStyle(el, "::before").content !== "none")) throw new Error("a formula of two lines is numbered");
+  // A wide table fades until its last column shows: it was unseen.
+  const table = page.locator(".doc table");
+  for (const [part, fades] of [[0, "right"], [0.7, "right"], [1, "none"]] as const) {
+    await table.first().evaluate((el, part) => { el.scrollLeft = (el.scrollWidth - el.clientWidth) * part; }, part);
+    await until(`the wide table ${part * 100}% along, its faded edge: ${fades}`, async () => (await fadedEdges(page, table.first())) === fades);
+  }
+  await page.locator(".toast").waitFor({ state: "detached" }); // it lies by the narrow table's foot
+  if ((await fadedEdges(page, table.nth(1))) !== "none") throw new Error("a table that fits is faded");
 });

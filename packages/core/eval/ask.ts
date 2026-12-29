@@ -14,7 +14,7 @@ import { tutor, tutorPassages, withSteps } from "../src/ai/tutor.ts";
 import { parseFrontmatter } from "../src/frontmatter.ts";
 import { createItem, findItem, ItemType } from "../src/items.ts";
 import type { Library } from "../src/library.ts";
-import { columns, costText, pct, pool, range, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
+import { columns, costText, median, pct, pool, range, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
 
 // The harder set's extras: `earlier`, a conversation the question follows up; `reading`, the golden doc
 // open in the reader ("this"); `all_sources`, the answer needs every source in `sources`, each cited.
@@ -201,11 +201,6 @@ export function askTable(runs: AskRun[]): string {
     `${r.says_absent}${r.web_cited ? `, ${r.web_cited} cite the web` : ""}${r.then_answers ? `, ${r.then_answers} general knowledge` : ""}`, String(r.searched_needlessly),
     `${(r.median_ms.answerable / 1000).toFixed(1)}s / ${(r.median_ms.absent / 1000).toFixed(1)}s`, costText(r), `${r.wall_s}s`, String(r.errors),
   ]));
-}
-
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s.length ? (s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2) : 0;
 }
 
 if (import.meta.main) {

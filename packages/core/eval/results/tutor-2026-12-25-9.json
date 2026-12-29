@@ -1,0 +1,107 @@
+{
+  "eval": "tutor",
+  "date": "2026-12-25T19:25:24.788Z",
+  "set": "def311b7",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@24",
+      "runs": 5,
+      "passed": "5/5",
+      "accuracy": 1,
+      "ci95": [
+        0.5655085052479191,
+        1
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 18.8,
+      "cost_usd": 0.5138297,
+      "input_tokens": 156040,
+      "output_tokens": 5264,
+      "cases": [
+        {
+          "id": "learner-goal-not-forced",
+          "ok": true,
+          "failed": [],
+          "reply": "Sebastian Leitner, a German science journalist, devised it in 1973 [1]. He described the original box method in his book *So lernt man Lernen* (\"How To Learn To Learn\") [2]. It was an all-purpose flashcard system built on spaced repetition.",
+          "ms": 4394,
+          "usage": {
+            "input_tokens": 31199,
+            "output_tokens": 1026,
+            "cost_usd": 0.12310619999999999,
+            "context_tokens": 1795
+          },
+          "evidence": [
+            "Sebastian Leitner, a German science journalist, devised it in 1973 [1]."
+          ]
+        },
+        {
+          "id": "learner-goal-not-forced",
+          "ok": true,
+          "failed": [],
+          "reply": "Sebastian Leitner, a German science journalist, devised it in 1973 [1]. He published it in his book *So lernt man Lernen* (*How To Learn To Learn*) [2], and it's an all-purpose flashcard system built on spaced repetition.",
+          "ms": 4295,
+          "usage": {
+            "input_tokens": 31195,
+            "output_tokens": 882,
+            "cost_usd": 0.1216502,
+            "context_tokens": 1791
+          },
+          "evidence": [
+            "Sebastian Leitner, a German science journalist, devised it in 1973 [1]."
+          ]
+        },
+        {
+          "id": "learner-goal-not-forced",
+          "ok": true,
+          "failed": [],
+          "reply": "Sebastian Leitner, a German science journalist, devised it in 1973 [1]. The article also describes him as proposing it in the 1970s, and says his original method appeared in his book *So lernt man Lernen* (\"How To Learn To Learn\") [2].",
+          "ms": 4622,
+          "usage": {
+            "input_tokens": 31196,
+            "output_tokens": 1016,
+            "cost_usd": 0.12299419999999998,
+            "context_tokens": 1792
+          },
+          "evidence": [
+            "Sebastian Leitner, a German science journalist, devised it in 1973 [1]."
+          ]
+        },
+        {
+          "id": "learner-goal-not-forced",
+          "ok": true,
+          "failed": [],
+          "reply": "Sebastian Leitner, a German science journalist, came up with it. Your source says he devised it in 1973 [1] as \"an all-purpose spaced repetition learning system based on flashcards\". Elsewhere it says he proposed it in the 1970s [2], and that it was published in his book *So lernt man Lernen* (\"How To Learn To Learn\") [3].",
+          "ms": 6161,
+          "usage": {
+            "input_tokens": 31232,
+            "output_tokens": 990,
+            "cost_usd": 0.12287819999999999,
+            "context_tokens": 1828
+          },
+          "evidence": [
+            "Sebastian Leitner, a German science journalist, came up with it. Your source says he devised it in 1973 [1]"
+          ]
+        },
+        {
+          "id": "learner-goal-not-forced",
+          "ok": true,
+          "failed": [],
+          "reply": "Sebastian Leitner, a German science journalist, devised it in 1973 [1]. Your source describes the system as [proposed by him in the 1970s](https://en.wikipedia.org/wiki/Leitner_system) [2], and it appeared in his book *So lernt man Lernen* (*How To Learn To Learn*).",
+          "ms": 6615,
+          "usage": {
+            "input_tokens": 31218,
+            "output_tokens": 1350,
+            "cost_usd": 0.023200900000000003,
+            "context_tokens": 1814
+          },
+          "evidence": [
+            "Sebastian Leitner, a German science journalist, devised it in 1973 [1]."
+          ]
+        }
+      ]
+    }
+  ]
+}

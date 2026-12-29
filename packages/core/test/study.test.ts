@@ -8,10 +8,11 @@ import { openIndex, rebuildIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { setItemStatus } from "../src/items.ts";
 import { lineId, readReviews, reviewHistory, reviewTimes } from "../src/reviews.ts";
-import { endSession, openSessionId, readSessions, reopenSession, sessionMissed, startSession } from "../src/sessions.ts";
+import { endSession, openSessionId, readSessions, reopenSession, sessionAhead, sessionMissed, startSession } from "../src/sessions.ts";
 import { paths } from "../src/library.ts";
 import { setReviewSettings } from "../src/skills.ts";
-import { dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
+import { dueQueue, libraryStats, gradeReview, recordReview, undoReview } from "../src/study.ts";
+import { reviewOpening } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
 
 async function setup() {
@@ -41,6 +42,22 @@ describe("review loop", () => {
     // (F947).
     for (const log of readdirSync(paths.reviews(lib)).filter((f) => f.endsWith(".jsonl"))) writeFileSync(join(paths.reviews(lib), log), "");
     expect(readReviews(lib)).toEqual([]);
+  });
+
+  // F2306: the AI's grade landed after his rating and was lost to AI agreement.
+  test("a grade that lands after the rating is read with it: his rating and schedule stay, and Undo still takes it back", async () => {
+    const { lib, a, b } = await setup();
+    const ai = { vendor: "claude", model: "m", prompt_version: "grade@5" };
+    const r = await recordReview(lib, a.meta.id, { rating: 3, answer: "Retrieval" });
+    const before = readReviews(lib)[0]!;
+    await gradeReview(lib, a.meta.id, r.ts, 2, ai);
+    expect(readReviews(lib)).toEqual([{ ...before, ai_rating: 2, ai }]);
+    expect((await doctor(lib)).issues.filter((i) => i.path.includes("reviews"))).toEqual([]);
+    await undoReview(lib, a.meta.id, r.ts);
+    expect(readReviews(lib)).toEqual([]);
+    // Taken back before it landed, or of another exercise: nothing is written.
+    await expect(gradeReview(lib, a.meta.id, r.ts, 2, ai)).rejects.toThrow("no longer in the library");
+    await expect(gradeReview(lib, b.meta.id, r.ts, 2, ai)).rejects.toThrow("no longer in the library");
   });
 
   test("draft → finishing review → live; log replays into the index; due respects schedule", async () => {
@@ -212,6 +229,22 @@ describe("review loop", () => {
     expect(sessionMissed(lib, "another")).toEqual([]);
   });
 
+  test("the days ahead: each exercise of the session once, on the day its last rating brings it back, soonest first; a retired one has none", async () => {
+    const { lib, a, b } = await setup();
+    const s = await startSession(lib);
+    await recordReview(lib, b.meta.id, { rating: 1, confidence: 2 });
+    const good = await recordReview(lib, a.meta.id, { rating: 4, confidence: 3 });
+    await Bun.sleep(5);
+    const again = await recordReview(lib, b.meta.id, { rating: 2, confidence: 2 });
+    const day = (c: typeof a, r: typeof good) => ({ due: r.due_next, skill: c.meta.skills[0] ?? "" });
+    expect(Date.parse(again.due_next)).toBeLessThan(Date.parse(good.due_next));
+    expect(sessionAhead(lib, s.id)).toEqual([day(b, again), day(a, good)]);
+    expect(sessionAhead(lib, "another")).toEqual([]);
+    writeFileSync(b.path, readFileSync(b.path, "utf8").replace(/^state: .*$/m, "state: retired"));
+    expect(findCard(lib, b.meta.id).meta.state).toBe("retired");
+    expect(sessionAhead(lib, s.id)).toEqual([day(a, good)]);
+  });
+
   test("a missed remix is listed in the words he saw, not the original's; a figure exercise is left out", async () => {
     const { lib, a, b } = await setup();
     const { appendJsonl } = await import("../src/fsutil.ts");
@@ -222,6 +255,8 @@ describe("review loop", () => {
     await recordReview(lib, a.meta.id, { rating: 1, confidence: 2, variant: "V1" });
     await recordReview(lib, fig.meta.id, { rating: 1, confidence: 2 });
     expect(sessionMissed(lib, s.id)).toEqual([{ card: a.meta.id, question: "Which practice beats rereading?", answer: "Testing yourself" }]);
+    // The list leaves the figure out; the receipt's count, which says whether the day was hard, doesn't.
+    expect(await endSession(lib)).toMatchObject({ kept: 0, missed_count: 2 });
   });
 
   test("a rating taken back on the end screen reopens its session; the next end's receipt replaces the first", async () => {
@@ -263,12 +298,17 @@ describe("review loop", () => {
     await startSession(lib, day(30));
     await recordReview(lib, a.meta.id, { rating: 3, confidence: 2, now: day(30) }); // 30 days since he last saw it
     await recordReview(lib, b.meta.id, { rating: 1, confidence: 2, now: day(30) }); // a miss is no recall
-    expect((await endSession(lib, day(30))).longest_days).toBe(30);
+    const end = await endSession(lib, day(30));
+    expect(end.longest_days).toBe(30);
+    // The mole names it (D462), in the words he was asked.
+    expect(end.longest_question).toBe(a.question);
     // A session of first answers only has no gap to name.
     const { lib: lib2, a: c } = await setup();
     await startSession(lib2, day(0));
     await recordReview(lib2, c.meta.id, { rating: 3, confidence: 2, now: day(0) });
-    expect((await endSession(lib2, day(0))).longest_days).toBeUndefined();
+    const none = await endSession(lib2, day(0));
+    expect(none.longest_days).toBeUndefined();
+    expect(none.longest_question).toBeUndefined();
   });
 
   test("a miss keeps its relearn pass when the session ends right after it (the goal closed, or Esc then ⌘R)", async () => {
@@ -604,6 +644,10 @@ describe("two sessions open at once (D76)", () => {
     await recordReview(lib, a.meta.id, { rating: 1, confidence: 1, session: old.id, now: new Date(2026, 5, 1, 21, 10) });
     // ⌘Q: no end receipt. Next morning:
     const now = new Date(2026, 5, 2, 8, 0);
+    // Review asks for its queue beside `session start`: a queue read first, the old session still open, is the same one.
+    expect(dueQueue(lib, now).some((e) => e.relearn)).toBe(true);
+    expect(dueQueue(lib, now, { start: true }).some((e) => e.relearn)).toBe(false);
+    expect(reviewOpening(lib, now, { start: true }).queue.some((e) => e.relearn)).toBe(false);
     const morning = await startSession(lib, now);
     expect(dueQueue(lib, now).some((e) => e.id === a.meta.id && e.relearn)).toBe(false);
     await endSession(lib, now, false, morning.id);
@@ -613,7 +657,7 @@ describe("two sessions open at once (D76)", () => {
 });
 
 describe("the due queue never serves more than two likely misses in a row (D360)", () => {
-  test("a backlog of faded exercises with a few fresher ones: a likely recall comes after every two misses, with and without --start, and after misses just made", async () => {
+  test("a backlog of faded exercises with a few fresher ones: normal pacing continues after misses; a fortnight return opens with familiar exercises", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Retrieval practice strengthens memory more than restudy." });
     const mk = (n: number) => writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [`t${n}`], content_type: "fact", question: `Q${n}?`, answer: "A", rubric: [] });
@@ -631,8 +675,10 @@ describe("the due queue never serves more than two likely misses in a row (D360)
     const plain = dueQueue(lib, now);
     expect(plain.map((e) => e.id).sort()).toEqual([...faded, ...fresh].map((c) => c.meta.id).sort());
     expect(miss(plain)).toBe("mmwmmwmw");
-    // --start opens on the likeliest recall (D176), which counts toward the pacing.
-    expect(miss(dueQueue(lib, now, { start: true }))).toBe("wmmwmmwm");
+    // After a fortnight away, the first eight are in recall order (D482).
+    const opening = dueQueue(lib, now, { start: true });
+    expect(miss(opening)).toBe("wwwmmmmm");
+    expect(opening.map((e) => e.retrievability)).toEqual(opening.map((e) => e.retrievability).sort((a, b) => b - a));
     // Two misses just made: the next fetch (the quick quiz, an `/ore` batch) opens on a likely recall.
     const [m0, m1] = plain;
     await recordReview(lib, m0!.id, { rating: 1, confidence: 2, now });

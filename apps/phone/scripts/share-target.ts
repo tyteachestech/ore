@@ -1,12 +1,12 @@
 #!/usr/bin/env bun
-// Adds the Share Extension (apps/phone/share) to the Xcode project Tauri writes, with the App Group and
-// iCloud entitlements on both targets. Run after `tauri ios init` (ios:init does). The entitlements are written
-// as properties in project.yml, because xcodegen rewrites every entitlements file it lists from them: a path
-// alone leaves the file empty, which drops the app's iCloud folder too.
+// Adds the Share Extension (apps/phone/share) to the Xcode project Tauri writes, with the App Group
+// entitlement on both targets (no iCloud, D435). Run after `tauri ios init` (ios:init does). The entitlements
+// are written as properties in project.yml, because xcodegen rewrites every entitlements file it lists from
+// them: a path alone leaves the file empty, which drops the App Group the share hands off through.
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { DARK, darkLaunch } from "./launch-screen";
+import { SYSTEM, systemLaunch } from "./launch-screen";
 
 const gen = resolve(import.meta.dir, "../src-tauri/gen/apple");
 const yml = join(gen, "project.yml");
@@ -14,17 +14,15 @@ const ent = (indent: string) =>
   [
     "properties:",
     "  com.apple.security.application-groups: [group.com.tylerpoelking.ore]",
-    "  com.apple.developer.icloud-container-identifiers: [iCloud.com.tylerpoelking.ore]",
-    "  com.apple.developer.ubiquity-container-identifiers: [iCloud.com.tylerpoelking.ore]",
-    "  com.apple.developer.icloud-services: [CloudDocuments]",
   ].map((l) => indent + l).join("\n");
 let p = readFileSync(yml, "utf8");
 if (!p.includes("OreShare:")) {
   p = p.replace(/(    dependencies:\n)(      - framework: libapp.a)/, "$1      - target: OreShare\n$2");
   // The app's own Swift (apps/phone/ios: Apple's on-device speech, called from lib.rs `transcribe`).
   p = p.replace(/(      - path: Sources\n)(      - path: Assets.xcassets)/, "$1      - path: ../../../ios\n$2");
-  // The app alone signs in to Ore Cloud (SignIn.swift); the Share Extension doesn't.
-  p = p.replace(/(    entitlements:\n      path: ore-phone_iOS\/ore-phone_iOS.entitlements\n)/, `$1${ent("      ")}\n        com.apple.developer.applesignin: [Default]\n`);
+  // The app alone signs in to Ore Cloud (SignIn.swift) and takes Ore Sync's silent push (Push.swift), as
+  // Entitlements.ios.plist says; the Share Extension does neither.
+  p = p.replace(/(    entitlements:\n      path: ore-phone_iOS\/ore-phone_iOS.entitlements\n)/, `$1${ent("      ")}\n        com.apple.developer.applesignin: [Default]\n        aps-environment: development\n`);
   p += `
   OreShare:
     type: app-extension
@@ -59,17 +57,16 @@ ${ent("      ")}
 `;
   writeFileSync(yml, p);
 }
-// The launch screen is the window's dark (#121212, tauri.conf.json), not iOS's system background: the app is held
-// dark, so a white launch screen flashed before the first frame (Codex native scout). In the storyboard itself, so
+// The launch screen follows the iPhone's Light or Dark mode, as the app does. In the storyboard itself, so
 // it shows before any code runs; iOS keeps an old launch screen until the app is deleted or the phone restarts.
 const launch = join(gen, "LaunchScreen.storyboard");
 try {
   const was = readFileSync(launch, "utf8");
-  const dark = darkLaunch(was);
-  if (!dark.includes(DARK)) console.warn(`share-target: no background colour in ${launch}; the launch screen may flash white`);
-  writeFileSync(launch, dark);
+  const now = systemLaunch(was);
+  if (!now.includes(SYSTEM)) console.warn(`share-target: no background colour in ${launch}; the launch screen may flash`);
+  writeFileSync(launch, now);
 } catch {
-  console.warn(`share-target: no ${launch}; the launch screen may flash white`);
+  console.warn(`share-target: no ${launch}; the launch screen may flash`);
 }
 const r = spawnSync("xcodegen", ["generate", "--quiet"], { cwd: gen, stdio: "inherit" });
 process.exit(r.status ?? 1);

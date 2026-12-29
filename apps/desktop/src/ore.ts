@@ -1,12 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
-import { passageText } from "./text";
 import { foundIn } from "./search-landing";
 import { answersWithAi } from "./ai-commands";
 import { siteOf } from "./details";
-import { wakeOpenScreens } from "./util";
+import { load, wakeOpenScreens } from "./util";
+import { store } from "./store";
+import { touches } from "../../../packages/cli/src/answers";
 // What each `ore` command answers is described once, where it is built (packages/cli/src/answers.ts): a field
 // renamed there is a type error here, never a value that silently reads as empty.
-import type { Annotation, BackgroundFailure, CardFull, ReviewEntry, Intent, Item, SearchHit, Skill, SkillColor, Status, Strength } from "../../../packages/cli/src/answers";
+import type { Annotation, BackgroundFailure, CardFull, ReviewEntry, Intent, Item, SearchHit, Skill, SkillColor, Status } from "../../../packages/cli/src/answers";
 export type * from "../../../packages/cli/src/answers";
 
 /** The iPhone build (`ORE_PHONE=1 vite build`, apps/phone). */
@@ -28,9 +29,14 @@ export const queuePicked = async (name: string, bytes: Uint8Array, skill?: strin
 export const fillOwed = async (landed: () => void): Promise<void> => {
   if (PHONE) await (await import("./phone/core")).fill(landed);
 };
-/** Retry pending local files without waiting for a sync. The command table only exists in the phone build. */
-export const rereadLocal = async (): Promise<void> => {
-  if (PHONE) await (await import("./phone/core")).rereadLocal();
+/** Retry pending local files without waiting for a sync. The command table only exists in the phone build. Whichever
+ *  screen asked, the source lists read again after it: Sources went on saying a file could not be read once the
+ *  Reader's Try again had read it (F2368). Sources' own Try again asks for its lists itself and waits
+ *  for them: `lists: false`. */
+export const rereadLocal = async ({ lists = true } = {}): Promise<void> => {
+  if (!PHONE) return;
+  const read = import("./phone/core").then((core) => core.rereadLocal());
+  await (lists ? store.writing(["sources"], read) : read);
 };
 /** Pick up changes since the last read, including changes from the Mac. */
 export const pullFromMac = async (): Promise<boolean> => (PHONE ? (await import("./phone/core")).pull() : false);
@@ -40,28 +46,23 @@ export const pullFromMac = async (): Promise<boolean> => (PHONE ? (await import(
 /** Runs `ore <args> --json` and returns the parsed output. */
 export const ore = <T,>(...args: string[]): Promise<T> => oreWith<T>(null, ...args);
 
-/** `ore` with `stdin` piped in (`ore diagram <item> <name> --set`). Once a write lands that takes something out of
- *  what other screens count, or puts it back (a source archived, an exercise retired), every open screen reads again,
- *  or changes the daily goal, every open screen reads again, whichever screen made it: a skill page left open under
+/** `ore` with `stdin` piped in (`ore diagram <item> <name> --set`). A write counts against the keys it touches
+ *  (`touches`, beside the answer types) in the window's store, whichever screen made it: a list read begun before
+ *  the Reader's rename landed never puts the old title back, and the lists read the renamed row once it settles.
+ *  The screens that still read for themselves read again once it lands, when it takes something out of what they
+ *  count or puts it back, renames what they name, or changes the daily goal (`wakes`): a skill page left open under
  *  Review or a list keeps no stale row or number (Codex sweeps 3 and 4). */
-export const oreWith = <T,>(stdin: string | null, ...args: string[]): Promise<T> =>
-  oreJob<T>(null, stdin, ...args).then((r) => {
-    if (wakesScreens(args)) wakeOpenScreens();
+export const oreWith = <T,>(stdin: string | null, ...args: string[]): Promise<T> => {
+  const keys = touches(args);
+  const run = oreJob<T>(null, stdin, ...args).then((r) => {
+    if (wakes(keys)) wakeOpenScreens();
     return r;
   });
+  return keys.length ? store.writing(keys, run) : run;
+};
 
-/** Whether a write's `ore` arguments change what other open screens show, so they read again. */
-export function wakesScreens(args: string[]): boolean {
-  // A goal setting too (Codex sweep 4): Home, Today and an open Review count toward the new one, and so does its Undo.
-  // And a skill or source renamed, a skill deleted or put back (Codex sweep 5): a note's Linked from names what links
-  // to it. A skill's other settings (goal, colour, icon, priority) leave the names alone, so they wake nothing more.
-  const has = (flag: string) => args.some((a) => a === flag || a.startsWith(`${flag}=`));
-  if (args[0] === "skills") return ["rm", "restore", "archive"].includes(args[1]!) || (args[1] === "set" && has("--name"));
-  // A source filed into or out of a skill: that skill's open page counts its questions and exercises again.
-  if (args[0] === "edit") return has("--title") || has("--skills") || has("--filing");
-  if (args[0] === "course") return args[1] === "archive" || (args[1] === "set" && (has("--title") || has("--skills")));
-  return args[0] === "archive" || args[0] === "goal" || (args[0] === "card" && (args[1] === "retire" || args[1] === "restore"));
-}
+/** Whether a write's keys name an answer read by a screen not yet on the store, so every one reads again. */
+export const wakes = (keys: readonly string[]) => keys.some((k) => k === "names" || k === "questions" || k === "today");
 
 /** Whether a command's answer is one the app reads (an AI reply, a grade, a check), which the CLI always prints as
  *  an object. Empty output, from a run that ended without printing (or the mock's AI-off null), comes back as
@@ -138,7 +139,7 @@ export const whileOut = <T,>(p: Promise<T>): Promise<T> => counted(() => p);
 
 async function oreRun<T>(job: string | null, stdin: string | null, args: string[]): Promise<T> {
   // On iPhone the same commands run inside the app (src/phone/core.ts).
-  if (PHONE) return (await import("./phone/core")).run<T>(args, stdin);
+  if (PHONE || import.meta.env.VITE_IN_PAGE) return (await import("./phone/core")).run<T>(args, stdin);
   const call = async () => {
     try {
       return await invoke<T>("ore", { args, stdin, job });
@@ -208,6 +209,11 @@ export function courseThumb(lessons: Item[]): Pick<Item, "type" | "thumbnail"> |
   const own = lessons.find((l) => l.course_cover)?.course_cover;
   return own ? { type: "article", thumbnail: own } : lessons.find((l) => l.thumbnail);
 }
+/** Who made a course: the author its lessons share. A playlist of several speakers has none. */
+export function courseAuthor(lessons: Item[]): string | undefined {
+  const names = new Set(lessons.flatMap((l) => l.author ?? []));
+  return names.size === 1 ? [...names][0] : undefined;
+}
 /** A pin time that lists a source between two pinned ones (they list by `pinned_at`): halfway
  *  between them, or a second past the end it goes to. */
 export function pinBetween(before?: string, after?: string): string {
@@ -230,20 +236,24 @@ export function searchFieldsOf(items: Item[], skills: Pick<Skill, "id" | "name">
 /** A site as searched: its name without the ending ("nytimes" for nytimes.com, "bbc.co" for bbc.co.uk), or
  *  "com" would find nearly every web page as one types "Complete" (bench "filter sources"). */
 const siteName = (site?: string) => site?.replace(/\.[^.]+$/, "");
-/** The lesson to open next: the first one not done (null when all are). */
-export const nextLesson = (lessons: Item[]): Item | null => lessons.find((l) => l.status !== "done") ?? null;
+/** The lesson to open next: the one he is in, by when each was last read, else the first one not done (null when all
+ *  are). He skipped lesson 3 for lesson 4, and Home, Today and Sources kept offering lesson 3 (course M39). */
+export const nextLesson = (lessons: Item[]): Item | null =>
+  lessons.filter((l) => l.status === "reading").sort((a, b) => lastRead(b).localeCompare(lastRead(a)))[0] ?? lessons.find((l) => l.status !== "done") ?? null;
 
 export const SKILL_COLORS = ["gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const satisfies readonly SkillColor[];
 
 /** Where a search match lands in its source (Reader's `jumpTo`), for ⌘K and a list's search alike: the words in
  *  its text (those its snippet shows, then the passage they sit in on a line of its own: `foundIn`), a
- *  highlight's popup, the words in its source note; an exercise at the highlight it was made from. */
+ *  highlight's popup, the words in its source note; an exercise at what it was made from (a highlight, a
+ *  passage, the source note). */
 const inText = (h: SearchHit, query: string) => {
   const { words, near } = foundIn(h.snippet ?? "", query);
   return `find:${words}${near ? `\n${near}` : ""}`;
 };
 export const landing = (h: SearchHit, query: string): string | undefined =>
-  h.kind === "item" ? inText(h, query) : h.kind === "notes" ? `note:${query}` : h.kind === "annotation" ? `ann:${h.ref}` : h.annotation && `ann:${h.annotation}`;
+  h.kind === "item" ? inText(h, query) : h.kind === "notes" ? `note:${foundIn(h.snippet ?? "", query).words}` : h.kind === "annotation" ? `ann:${h.ref}`
+    : h.annotation ? `ann:${h.annotation}` : h.origin && (h.origin === "note" ? "note:" : `q:${h.origin.start}:${h.origin.end}\n${h.origin.exact}`);
 
 export const loadSkills = () => ore<Skill[]>("skills");
 
@@ -251,14 +261,6 @@ export const visible = (a: Annotation) => a.status !== "deleted";
 
 /** Where the next level stands, framed from the last level until halfway and from the goal after
  *  (D63: motivation sags in the middle when it is counted from one end only). */
-export function levelProgress(k: Pick<Strength, "solid" | "level" | "next_level_at">): { share: number; line: string } {
-  const from = 5 * k.level ** 2;
-  const left = k.next_level_at - k.solid;
-  const since = k.solid - from;
-  const share = Math.max(0, Math.min(1, since / Math.max(1, k.next_level_at - from)));
-  return { share, line: k.level > 0 && since > 0 && since < left ? `${since} since level ${k.level}` : `${left} to level ${k.level + 1}` };
-}
-
 /** `ore session end` (D62). */
 /** The end screen says how many were rescued only when they are a minority of the session: over a backlog
  *  (the normal state, docs/design/daily-session.md) nearly every card is, so the line would say nothing. */
@@ -274,7 +276,7 @@ const LAST_WIN_AT = 0.6;
 export function lastWin(queue: ReviewEntry[]): ReviewEntry[] | null {
   let best = -1;
   queue.slice(0, LAST_WIN_WINDOW).forEach((e, i) => {
-    if (!e.relearn && e.due && (e.retrievability ?? 0) >= LAST_WIN_AT && (best < 0 || e.retrievability! > queue[best]!.retrievability!)) best = i;
+    if (!e.relearn && e.due && (e.retrievability ?? 0) >= LAST_WIN_AT && (best < 0 || e.retrievability > queue[best]!.retrievability)) best = i;
   });
   return best < 0 ? null : [queue[best]!, ...queue.slice(0, best), ...queue.slice(best + 1)];
 }
@@ -291,11 +293,13 @@ export function afterAnswer(q: ReviewEntry[], again: boolean, retryDue?: string)
 }
 
 /** The highlights a card was planned from (D118: `annotation`, then `also`), as review shows them after the answer. */
-export function cardQuotes(c: Pick<CardFull, "annotation" | "also">, annotations: Annotation[]): { text: string; at: string }[] {
+export function cardQuotes(c: Pick<CardFull, "annotation" | "also">, annotations: Annotation[], read: (exact: string, start?: number) => string, isCode?: (exact: string, start: number) => boolean): { text: string; at: string; code?: boolean }[] {
   const ids = new Set([c.annotation, ...(c.also ?? [])].filter((id): id is string => !!id));
   return [...ids].flatMap((id) => {
     const a = annotations.find((x) => x.id === id && x.status !== "deleted");
-    return a ? [{ text: passageText(a.exact), at: a.id }] : [];
+    if (!a) return [];
+    const start = a.anchor?.start ?? a.start;
+    return isCode?.(a.exact, start) ? [{ text: a.exact, at: a.id, code: true }] : [{ text: read(a.exact, start), at: a.id }];
   });
 }
 
@@ -327,3 +331,19 @@ export function depthParts(days: number): { n: string; unit: string } {
 
 /** When he last added or opened a source: To read lists the last touched first (D110). */
 export const touched = (i: Pick<Item, "captured_at" | "opened_at">) => (i.opened_at && i.opened_at > i.captured_at ? i.opened_at : i.captured_at);
+/** When he last read it, on either device: opened (the files, and this device's `ore.opened`) or moved on in it
+ *  (`ore.moved`, places.ts). */
+export const lastRead = (i: Pick<Item, "id" | "captured_at" | "opened_at">) => [touched(i), load(`ore.opened.${i.id}`) ?? "", load(`ore.moved.${i.id}`) ?? ""].sort()[2]!;
+/** A source list's order on both devices: pinned first, in the order he pinned them (Raycast), then last touched first
+ *  (D110). Listed one by one (a skill page, a filtered list), a course's lessons keep the places they have between
+ *  them, in course order: added first to last, they stood last lesson first. */
+export function inListOrder(items: Item[]): Item[] {
+  const order = [...items].sort((a, b) => Number(!a.pinned_at) - Number(!b.pinned_at) || (a.pinned_at ?? "").localeCompare(b.pinned_at ?? "") || touched(b).localeCompare(touched(a)));
+  const lessons = new Map<string, Item[]>();
+  return order.map((i) => {
+    if (!i.course || i.pinned_at) return i;
+    const { id } = i.course;
+    if (!lessons.has(id)) lessons.set(id, lessonsOf(order, id).filter((l) => !l.pinned_at));
+    return lessons.get(id)!.shift()!;
+  });
+}

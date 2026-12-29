@@ -8,8 +8,10 @@
 // match), and a stored annotation's `exact` is matched in the rendered skeleton to paint it.
 
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
+import { proseLines } from "./note-parts";
 
-const BLANK = new Set([..." \t\n\r\f\v   "]);
+// Every space JS counts as one, thin and em spaces too: arXiv writes "i.e.\u2009internal", and a quote of it has a plain space.
+const BLANK = new Set([..." \t\n\r\f\v\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"]);
 const IGNORED = new Set([...BLANK, ..."*_`[]|~"]);
 /** A formula's place in both skeletons: one character, never one of the text's. */
 export const MATH = "\uFFFC";
@@ -28,8 +30,12 @@ const label = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const IMAGE = new RegExp(String.raw`!\[(?:\\.|[^\]\\\n])*\]${TAIL}`, "g");
 const LINK_TAIL = new RegExp(String.raw`\]${TAIL}`, "g");
 const DEFINITION = new RegExp(String.raw`^ {0,3}\[(${LABEL})\]:[ \t]*(?:<[^<>\n]*>|\S+)(?:[ \t]+${TITLE})?[ \t]*$`, "gm");
-const FULL_REF = new RegExp(String.raw`\[(${LABEL})\]\[(${LABEL})\]`, "g");
-const FOOTNOTE_REF = /\[\^[^\]\s]+\]/g;
+/** `c` as a mark, not a character written with a "\\" before it: an even run of them escapes each other. */
+const mark = (c: string) => String.raw`${c}(?<=(?<!\\)(?:\\\\)*${c})`;
+const FULL_REF = new RegExp(String.raw`${mark("\\[")}(${LABEL})\]\[(${LABEL})\]`, "g");
+const REFERENCE = new RegExp(String.raw`${mark("&")}(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`, "g");
+/** A footnote's mark, also one the passage's end cuts through. */
+const FOOTNOTE_REF = new RegExp(String.raw`${mark("\\[")}\^[^\]\s]+(?:\]|$)`, "g");
 const WORD = /[\p{L}\p{N}]/u;
 const SPACE = /\s/;
 
@@ -138,6 +144,11 @@ function entity(ref: string): string | null {
   return named === false ? null : named;
 }
 
+/** Read character references as the Reader does, leaving unknown ones intact. */
+export function decodeCharacterReferences(text: string): string {
+  return text.replace(REFERENCE, (ref) => entity(ref) ?? ref);
+}
+
 /** What of Markdown source shows on the page: `mask` 1 hides a character, `sub` gives one that shows
  *  as other text (a character reference), `code` marks code. Syntax is looked for outside code only, so a
  *  `# comment`, `List<String>` or `echo $$` in code stays text. Emphasis, code and link brackets are left
@@ -192,7 +203,7 @@ function shown(md: string, code = codeOf(md)): { code: Uint8Array; mask: Uint8Ar
   hide(/(?<=^ {0,3}\[\^[^\]\s]+\]):/gm); // a footnote's "[^7]:" shows as its number alone (`footnotes`)
   // A character reference shows as its character ("&amp;" is "&"), kept at its "&".
   const sub = new Map<number, { text: string; len: number }>();
-  for (const m of prose.matchAll(/(?<!\\)&(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});/g)) {
+  for (const m of prose.matchAll(REFERENCE)) {
     const text = mask[m.index] ? null : entity(m[0]);
     if (text === null) continue;
     sub.set(m.index, { text, len: m[0].length });
@@ -226,30 +237,104 @@ export function sourceSkeleton(md: string): Skeleton {
   return { chars: parts.join(""), map, refs };
 }
 
-/** A passage's Markdown as it reads on the page, on one line (a highlight in a list): `a [link](…)` is
- *  "a link", `\#` "#", `**bold**` "bold"; code keeps every character. */
-export function passageText(md: string): string {
-  return readPassage(md);
+/** The index in a skeleton's `map` of the first source character at or after `at`. */
+export function sourceIndex(map: number[], at: number): number {
+  let lo = 0;
+  let hi = map.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (map[mid]! < at) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
+
+/** A text's words alone: its skeleton without the formulas and pictures, whose places are `objects`. */
+export type WordMap = { words: string; map: number[]; end: (at: number) => number; objects: { start: number; end: number }[] };
+
+export function wordMap(md: string): WordMap {
+  // A picture stands as one object, as a formula does: written as a formula of the same length, every offset holds.
+  const { chars, map, refs } = sourceSkeleton(md.replace(IMAGE, (m) => "$$" + "x".repeat(m.length - 4) + "$$"));
+  const end = (at: number) => at + (refs.get(at) ?? 1);
+  const objects: WordMap["objects"] = [];
+  const at: number[] = [];
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] === MATH) objects.push({ start: map[i]!, end: end(map[i]!) });
+    else at.push(map[i]!);
+  }
+  return { words: chars.replaceAll(MATH, ""), map: at, end, objects };
+}
+
+/** A passage's Markdown as it reads on the page, on one line (a highlight in a list): `a [link](…)` is
+ *  "a link", `\#` "#", `**bold**` "bold"; code keeps every character. A formula is its TeX, or with `drawn` its
+ *  TeX between two marks (`FORMULA`) for a screen that draws it: a `$$` there could as well be code's own. */
+export function passageText(md: string, drawn = false): string {
+  return readPassage(md, drawn);
+}
+
+/** A line that is one link and nothing else, in a list or not. */
+export const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
+/** What starts a new part: a heading, or a book's next chapter. */
+const HEADING = /^(?:#{1,6}\s|\*\*[^*]+\*\*\s*$|<!-- chapter \d+ -->)/;
+/** What heads the end of a paper, a book or a wiki page: kept for the record, not read. */
+const RECORD = /^[#*\s\d.]*(?:references|bibliography|(?:(?:general|subject|name|author) )?index|further reading|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?|(?:supplementary|supporting|associated) (?:materials?|information|data)|(?:ethics|funding) statement|(?:author contributions?|(?:competing|conflicts? of) interests?|(?:data|code|data and code|data, materials, and software) availability)(?: statement)?)[:.]?[*\s]*$/i;
+/** A letter of a book's index. */
+const LETTER = /^#+\s+\p{L}\s*$/u;
+/** Which lines stand under such a heading. */
+export function recordLines(body: string): boolean[] {
+  let record = false;
+  return proseLines(body).map((line) => {
+    if (HEADING.test(line)) record = RECORD.test(line) || (record && LETTER.test(line));
+    return record;
+  });
+}
+/** Whether a finish at `reached` stops partway (D100): more is left than the last few lines (credits, a sign-off).
+ *  Lines that are only a link ("Other posts in this series"), references, footnotes, thanks and an index hold nothing to read,
+ *  so they don't count. */
+export function stopsPartway(body: string, reached: number): boolean {
+  const record = recordLines(body);
+  let at = 0, left = 0;
+  for (const [i, line] of body.split("\n").entries()) {
+    const end = at + line.length;
+    if (end >= reached && !record[i] && !LINK_LINE.test(line) && !/^\[\^[^\]\s]+\]:/.test(line)) left += end + 1 - Math.max(at, reached);
+    if (left > 400) return true;
+    at = end + 1;
+  }
+  return false;
+}
+
+/** How far he has read, from one device's place: he has read what he highlighted past it, on any of them (as D382). A
+ *  highlight whose words aren't where it says (a reimport lost them) holds a place in the text as it was, and doesn't count. */
+export const readTo = (body: string, reached: number, marks: { exact: string; start: number; end: number }[]) =>
+  Math.max(reached, ...marks.filter((a) => a.exact && body.startsWith(a.exact, a.start)).map((a) => a.end));
+
+/** A formula in a `drawn` passage: its TeX, between two characters no text holds. */
+export const FORMULA = /\u0002([^\u0003]*)\u0003/g;
+
+/** A table's rows on one line: its cells' words, a dot between them, since the bars say nothing there. */
+export const cellsOnLine = (rows: string): string =>
+  rows.replace(/(?:\s*(?<!\\)\|(?:\s*:?-+:?\s*(?=\|))?)+\s*/g, " · ").replace(/^ · |(?<=^…) · | · (?=…?$)/g, "");
 
 /** Read a source's passages with their original code spans, even when the backticks are
  *  outside the selection. Work out the code once per source and the text once per mark.
  *  The same words at another position can be prose instead. */
-export function passagesIn(body: string) {
+export function passagesIn(body: string, drawn = false) {
   let code: Uint8Array | undefined;
   const cache = new Map<string, string>();
   return (md: string, start?: number) => {
     const key = start + ":" + md;
     let text = cache.get(key);
     if (text === undefined) {
-      const context = start !== undefined && start >= 0 && body.startsWith(md, start) ? (code ??= codeOf(body)).subarray(start, start + md.length) : undefined;
-      cache.set(key, text = readPassage(md, context));
+      const here = start !== undefined && start >= 0 && body.startsWith(md, start);
+      const end = here ? start + md.length : 0;
+      cache.set(key, text = readPassage(md, drawn, here ? (code ??= codeOf(body)).subarray(start, end) : undefined, here ? body.slice(end, end + 40) : ""));
     }
     return text;
   };
 }
 
-function readPassage(md: string, context?: Uint8Array): string {
+/** `next`: what the body goes on with after the passage. */
+function readPassage(md: string, drawn: boolean, context?: Uint8Array, next = ""): string {
   const { code, mask, sub, math } = shown(md, context);
   // Cut from the body, a passage has no definitions: `[text][label]` shows its text alone, and a
   // footnote mark (a raised number on the page) goes; a note's own "[^3]:" shows its number.
@@ -260,12 +345,13 @@ function readPassage(md: string, context?: Uint8Array): string {
   for (const m of md.matchAll(FOOTNOTE_REF)) {
     if (code[m.index] === 1 || mask[m.index]) continue;
     const end = m.index + m[0].length;
-    if (md[end] === ":") {
+    if (md[end - 1] !== "]" && !/^[^\]\s]*\]/.test(next)) continue;
+    if (md[end] === ":" && /^[\s>]*(?:[-*+]\s+)?$/.test(md.slice(md.lastIndexOf("\n", m.index) + 1, m.index))) {
       mask.fill(1, m.index, m.index + 2);
       mask[end - 1] = 1;
     } else mask.fill(1, m.index, end);
   }
-  const syntax = (i: number) => !mask[i] && code[i] !== 1 && md[i - 1] !== "\\";
+  const syntax = (i: number) => !mask[i] && code[i] !== 1 && !(md[i - 1] === "\\" && mask[i - 1]);
   // A closed pair of brackets that isn't a link's is text ("[1]"); one the passage's edge cuts off is a link's.
   const text = new Set<number>();
   const open: number[] = [];
@@ -281,7 +367,10 @@ function readPassage(md: string, context?: Uint8Array): string {
   let out = "";
   for (let i = 0; i < md.length; i++) {
     const tex = math.get(i);
-    if (tex) out += md.slice(i + 2, i + tex - 2); // a formula reads as its TeX
+    if (tex) {
+      const words = md.slice(i + 2, i + tex - 2);
+      out += drawn ? `\u0002${words}\u0003` : words;
+    }
     if (mask[i]) continue;
     const c = md[i]!;
     if (syntax(i)) {
@@ -300,7 +389,8 @@ function readPassage(md: string, context?: Uint8Array): string {
     }
     out += sub.get(i)?.text ?? c;
   }
-  return out.replace(/\s+/g, " ").trim();
+  // One line, but for a drawn formula's own: a TeX comment ends with its line.
+  return out.replace(/\u0002[^\u0003]*\u0003|\s+/g, (m) => (m[0] === "\u0002" ? m : " ")).trim();
 }
 
 /** Skeleton of plain rendered text. Code keeps its literal punctuation, as the DOM index does. */
@@ -310,3 +400,15 @@ export function plainSkeleton(text: string, code = false): string {
   return out;
 }
 
+
+/** The letters and figures a line starts with, as a `#` link to it is matched. */
+export const lineStart = (text: string) => text.slice(0, 400).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+/** Which of `texts`, a source's lines (its paragraphs and list items) as they show, a `#` link's id means, or -1: the
+ *  first one that starts with its words, or with `~3` at its end the third. Import writes the id (`lineLinks`,
+ *  ingest/markdown.ts). */
+export function lineFor(texts: string[], id: string): number {
+  const [words = "", nth = "1"] = id.split("~");
+  const want = lineStart(words);
+  let n = Number(nth);
+  return want ? texts.findIndex((t) => lineStart(t).startsWith(want) && --n === 0) : -1;
+}

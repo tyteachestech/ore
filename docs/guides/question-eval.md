@@ -53,6 +53,23 @@ The writing rules from `docs/research/brief-exercise-types.md`: outcome first, a
 - On the Git page the old prompt asked the page's own sentences back ("how do the three modes of `git reset` differ in what happens to the changes from the commits you step over?") and wrote one blank with a second fact in brackets beside it. The new prompt asked for use on a case ("You ran `git add .` and a file with local secrets is staged…"). 12 and 14 exercises are few: read it as a direction, not a size.
 - Still the biggest misses, unchanged: two questions joined with "and", and key points the question never asked for.
 
+## What the second look changed (2026-12-25)
+
+The two biggest misses above lived in the writer's prompt since enrich@12 and it still slipped, so the learning week graded him against key points the question never asked for (F2310). Same six sources, Opus judging. His library writes with Opus:
+
+| | passing | exercises alone | key points not asked for | cost of a run |
+|---|---|---|---|---|
+| Opus, enrich@17 | 87%, 83% | 81%, 71% | 5, 5 | $1.87, $1.40 |
+| Opus, + second look | 93%, 90% | 91%, 89% | 2, 1 | $2.03, $2.10 |
+| Sonnet, enrich@17 | 76%, 80% | 67%, 66% | 3, 8 | $0.71, $0.65 |
+| Sonnet, + second look | 77%, 88% | 64%, 87% | 6, 1 | $1.02, $1.01 |
+
+- **Kept: a second look** (`enrich-check.md`, `secondLook` in `ai/enrich.ts`). A call that didn't write the drafts reads the source again and fixes the ones that fail. It can only improve them: if it fails, or a fix can't be saved, the draft stays as written. It adds 20 to 50 s to a job that runs in the background. On Sonnet it helps less surely: one run of two rose.
+- **It leaves his own words alone.** The first version (enrich-check@1: 85%, 86% on Sonnet, 88% on Opus) looked at every draft, so it could cut his own answer to his question or the lesson from a try, which the source can't vouch for. Those aren't sent since enrich-check@2, and it is told where he stopped reading and which key points an exercise must keep.
+- **Dropped: writing the answer and key points before the question** (80%, 74%): inside the noise.
+- **Dropped: a code check that sends the reply back** when a question joins two or a key point starts with "Example": it failed whole sources (6 of 6, then 4 of 6), so he would have got no exercises at all. A check on quality must never cost him the source.
+- Prequestions aren't in the second look; they pass 88 to 100% as they are.
+
 ## Limits
 
 - About 60 questions from six sources: one question moves the score two points, so a change smaller than the interval is noise. Run twice before trusting a move.

@@ -1,17 +1,18 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { CaretDown, Check as CheckIcon, Plus } from "./icons";
-import { useEffect, useRef, useState, type ElementType, type MutableRefObject, type ReactNode, type RefObject, type SyntheticEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ElementType, type MutableRefObject, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { Hint } from "./Hint";
 import { keepKeysIn } from "./keys";
+import { more } from "./more";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
 import { useLite } from "./Lite";
-import { onBackdrop, Trap } from "./Trap";
+import { onBackdrop, Trap, useEscCloses } from "./Trap";
 import { focusFilter, IconPicker, SkillIcon, Swatches } from "./IconPicker";
 import { change, valueChange } from "./change";
 import { settleOpenNotes } from "./open-notes";
 import { ore, opt, type Skill, type SkillColor } from "./ore";
-import { count, load, save, settleFocus, usable, useFocusWhileMounted, type Notify } from "./util";
+import { count, inQuotes, load, save, settleFocus, usable, useFocusWhileMounted, type Notify } from "./util";
 
 /** How skill tags show in lists (Settings → General): icon and name, or the icon alone for a small
  *  screen or less to read; the name is then said on hover and to VoiceOver. */
@@ -27,6 +28,9 @@ export function setChipLook(look: ChipLook) {
 }
 if (typeof document !== "undefined") document.documentElement.dataset.chips = chipLook();
 
+/** In a picker's button its hint speaks for the chips on it: one of their own opened a second over it. */
+const OnButton = createContext(false);
+
 export function SkillChip({ skill }: { skill: Pick<Skill, "id" | "name" | "icon" | "color"> }) {
   const chip = (
     <span className="chip" data-color={skill.color}>
@@ -34,7 +38,8 @@ export function SkillChip({ skill }: { skill: Pick<Skill, "id" | "name" | "icon"
       <span className="chip-name">{skill.name}</span>
     </span>
   );
-  return chipLook() === "icon" || skill.name.length > 24 ? <Hint text={skill.name}>{chip}</Hint> : chip;
+  const onButton = useContext(OnButton);
+  return !onButton && (chipLook() === "icon" || skill.name.length > 24) ? <Hint text={skill.name}>{chip}</Hint> : chip;
 }
 
 /** A source's skills on a row (D198, Linear's labels): the first two by name, whole, then +N with the
@@ -45,19 +50,29 @@ export function SkillChips({ ids, skills }: { ids: string[]; skills: Skill[] }) 
   const all = ids.map((id) => skills.find((s) => s.id === id) ?? { id, name: id });
   const rest = all.slice(2);
   const names = rest.map((s) => s.name).join(", ");
+  const onButton = useContext(OnButton);
+  const tag = <span className="chip chip-more" aria-label={names}>+{rest.length}</span>;
   return (
     <span className="chips">
       {all.slice(0, 2).map((s) => <SkillChip key={s.id} skill={s} />)}
       {rest.length > 0 && (
         <>
           <span className="chips-rest">{rest.map((s) => <SkillChip key={s.id} skill={s} />)}</span>
-          <Hint text={names}>
-            <span className="chip chip-more" aria-label={names}>+{rest.length}</span>
-          </Hint>
+          {onButton ? tag : <Hint text={names}>{tag}</Hint>}
         </>
       )}
     </span>
   );
+}
+
+/** The hint on a picker's button: what a click does, under the names of its skills when one of them is cut, counted or
+ *  an icon alone. Read as it opens, from the chips as they are drawn. */
+function PickerHint({ button }: { button: RefObject<HTMLButtonElement | null> }) {
+  const [names] = useState(() => {
+    const chips = [...(button.current?.querySelectorAll<HTMLElement>(".chip-name") ?? [])];
+    return button.current?.querySelector(".chip-more") || chips.some((c) => c.scrollWidth > c.clientWidth) ? chips.map((c) => c.textContent).join(", ") : "";
+  });
+  return names ? <span className="hint-lines"><span>{names}</span><span className="quiet">Change skills</span></span> : "Change skills";
 }
 
 /** A source's skill pills, and the picker they open on click: Linear's label picker (Notion's
@@ -65,7 +80,7 @@ export function SkillChips({ ids, skills }: { ids: string[]; skills: Skill[] }) 
  *  name no skill has creates one. With no skills, a quiet + on hover stands where the pills would be
  *  in a list's row; the reader's byline shows a faint "Skill" instead (`blank`), as its blank Author does.
  *  The caller writes `next` and offers Undo back to `before`. */
-export function SkillPicker({ skills, value, title, onChange, onCreate, returnFocus, inRow, blank, children }: {
+export function SkillPicker({ skills, value, title, onChange, onCreate, returnFocus, inRow, blank, disabled, children }: {
   skills: Skill[];
   value: string[];
   /** The source's title, for the button's label. */
@@ -83,6 +98,8 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
   blank?: string;
   /** The pills (or their names); none (on a skill page, the page's own is left out) shows `blank` or the +. */
   children?: ReactNode;
+  /** While what they are for is being written (the add box's add): a pick then would not go with it. */
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const lite = useLite();
@@ -100,6 +117,12 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
   const typed = query.trim().replace(/\s+/g, " ");
   // Matched by name, in sidebar order, with Create last (Linear): no fuzzy matches to skim past.
   const shown = skillsFirst(skills, first).filter((k) => k.name.toLowerCase().includes(typed.toLowerCase()));
+  const creatable = !!typed && !skills.some((k) => k.name.toLowerCase() === typed.toLowerCase());
+  // The row the arrows are on. Once it is gone (a letter typed renames Create), the first row takes over, as in the
+  // Filter menu: cmdk could stay on Create, and ↵ made a skill "Teach" beside Teaching (F2305).
+  const [active, setActive] = useState("");
+  const rows = [...shown.map((k) => k.id), ...(creatable ? [`create ${typed}`] : [])];
+  const on = rows.includes(active) ? active : rows[0] ?? "";
   // The selection as it is now, not as a render saw it: a skill picked while a new one was being made stays picked
   // when the new one lands (Codex UX sweep 5).
   const selNow = useRef(sel);
@@ -111,7 +134,11 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
     selNow.current = next;
     setSel(next);
   };
+  // In the add box a skill he typed to find is the one: the picker closes, so his next ↵ adds the source with it
+  // (F2305: it stayed open, and that ↵ unticked the skill). Picked without typing, it stays open for more.
+  const found = () => void (returnFocus && typed && setOpen(false));
   const create = async () => {
+    found(); // before the skill is made: a quick second ↵ is the add box's, which waits for it (`into`, Add.tsx)
     const made = await onCreate(typed);
     if (!made) return;
     setQuery("");
@@ -122,17 +149,20 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
   const stop = (e: SyntheticEvent) => e.stopPropagation();
   // Off screen in a long list (Lite.tsx): the pills as the trigger renders them, the picker once the row scrolls in.
   const bare = lite && !open;
+  const trigger = useRef<HTMLButtonElement>(null);
   const button = (
     <button
+      ref={trigger}
       {...(bare && { type: "button", "aria-haspopup": "dialog", "aria-expanded": false })}
       className={children ? "chips-button" : blank ? "chips-blank" : "chips-add"}
       aria-label={`Skills for ${title}`}
+      disabled={disabled}
       tabIndex={inRow ? -1 : undefined}
       data-no-drag
       onClick={stop}
       onKeyDown={(e) => e.key === "Enter" && stop(e)}
     >
-      {children || blank || <Plus size={11} weight="bold" aria-hidden="true" />}
+      {children ? <OnButton value>{children}</OnButton> : blank || <Plus size={11} weight="bold" aria-hidden="true" />}
     </button>
   );
   if (bare) return button;
@@ -145,7 +175,7 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
         else setQuery("");
       }}
     >
-      <Hint text={children ? "Change skills" : "Add to a skill"}>
+      <Hint text={children ? <PickerHint button={trigger} /> : "Add to a skill"}>
         <Popover.Trigger asChild>{button}</Popover.Trigger>
       </Hint>
       <Popover.Portal>
@@ -154,18 +184,18 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
             e.preventDefault();
             returnFocus.current.focus();
           }} onClick={stop} onKeyDown={keepKeysIn} onContextMenu={stop}>
-          <Command label="Skills" loop shouldFilter={false}>
+          <Command label="Skills" loop shouldFilter={false} value={on} onValueChange={setActive}>
             <Command.Input className="menu-input" placeholder="Find or create a skill…" value={query} onValueChange={setQuery} autoFocus />
-            <Command.List>
+            <Command.List ref={more}>
               {shown.map((k) => (
                 // cmdk's aria-selected is the row the arrows are on; whether it is filed under the skill is aria-checked (Codex sweep 3, a11y).
-                <Command.Item key={k.id} value={k.id} aria-checked={sel.includes(k.id)} onSelect={() => toggle(k)}>
+                <Command.Item key={k.id} value={k.id} aria-checked={sel.includes(k.id)} onSelect={() => (toggle(k), found())}>
                   <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />
                   <span className="menu-label">{k.name}</span>
                   {sel.includes(k.id) && <Check />}
                 </Command.Item>
               ))}
-              {typed && !skills.some((k) => k.name.toLowerCase() === typed.toLowerCase()) && (
+              {creatable && (
                 <Command.Item value={`create ${typed}`} onSelect={() => void create()}>
                   <span className="sub">Create</span> <span className="menu-label">{typed}</span>
                 </Command.Item>
@@ -261,7 +291,7 @@ export function SkillName({ skill, as: Tag = "h1", editing = false, inputRef, co
     // One slot: a failed write's error takes the place of this toast.
     const ok = await change(notify, valueChange({
       field: `skill ${skill.id} name`, before: skill.name, after: v,
-      message: `Renamed “${skill.name}” to “${v}”`,
+      message: `Renamed ${inQuotes(skill.name)} to ${inQuotes(v)}`,
       key: `skill ${skill.id}`,
       slot: `rename-${skill.id}`,
       write: (name) => ore("skills", "set", skill.id, opt("name", name)).then(onRenamed),
@@ -364,21 +394,8 @@ export function SkillEditor({ skill, rename, collections, onSaved, onClose, onDe
     }));
   };
 
-  // Esc closes the editor from inside the panel, and from the body: Radix hands focus back to the
-  // icon button a tick after the picker unmounts, so an Esc in that tick lands on the body. One from
-  // inside a popover (its portal sits outside the panel) is Radix's, which closes the popover.
   const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const panel = panelRef.current;
-      const t = e.target as Node | null;
-      if (e.key !== "Escape" || e.defaultPrevented || !panel || !(t === document.body || panel.contains(t))) return;
-      e.preventDefault();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscCloses(panelRef, onClose);
 
   return (
     <div className="overlay" onMouseDown={onBackdrop(onClose, () => commitName.current?.() ?? true)}>
@@ -460,7 +477,7 @@ function CollectionPicker({ value, collections, onPick }: { value: string; colle
         <Popover.Content className="popover menu" side="bottom" align="start" sideOffset={4}>
           <Command label="Collection">
             <Command.Input className="menu-input" placeholder="Find or create a collection…" value={query} onValueChange={setQuery} autoFocus />
-            <Command.List>
+            <Command.List ref={more}>
               {collections.map((c) => (
                 <Command.Item key={c} value={c} onSelect={() => choose(c)}>
                   <span className="menu-label">{c}</span>
@@ -520,10 +537,10 @@ export function DeleteSkill({ skill, sources, onDone, onChanged, onFailed, notif
   const [archive, setArchive] = useState(false);
   const [busy, setBusy] = useState(false);
   const keepRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
   const choice = sources.all > 0 && sources.only > 0;
   useFocusWhileMounted(keepRef);
   const n = (k: number) => count(k, "source");
+  const them = sources.all === 1 ? "it" : "them";
   const alsoArchived = sources.archived ? ` (and ${sources.archived} archived)` : "";
 
   // It goes at once, with its Undo, and the write lands behind it: on the real Mac the CLI can take seconds, and a
@@ -563,7 +580,6 @@ export function DeleteSkill({ skill, sources, onDone, onChanged, onFailed, notif
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onDone(false)}>
       <Trap>
       <div
-        ref={panelRef}
         tabIndex={-1}
         className="panel skill-edit skill-delete"
         role="alertdialog"
@@ -580,25 +596,23 @@ export function DeleteSkill({ skill, sources, onDone, onChanged, onFailed, notif
         }}
       >
         <h2>Delete {skill.name}?</h2>
-        {choice ? (
-          <fieldset className="delete-choice">
-            <legend>Its {n(sources.all)}{alsoArchived}</legend>
-            <label>
-              <input ref={keepRef} type="radio" name="sources" checked={!archive} onChange={() => setArchive(false)} />
-              <span>
-                Keep them
-                <small>They stay in All sources, without this skill.</small>
-              </span>
-            </label>
-            <label>
-              <input type="radio" name="sources" checked={archive} onChange={() => setArchive(true)} />
-              <span>
-                Archive them
-                <small>{sources.only === sources.all ? "Hidden from lists and search." : `The ${n(sources.only)} in no other skill. Hidden from lists and search.`}</small>
-              </span>
-            </label>
-          </fieldset>
-        ) : null}
+        <fieldset className="delete-choice">
+          <legend>Its {n(sources.all)}{alsoArchived}</legend>
+          <label>
+            <input ref={keepRef} type="radio" name="sources" checked={!archive} onChange={() => setArchive(false)} />
+            <span>
+              Keep {them}
+              <small>{sources.all === 1 ? "It stays" : "They stay"} in All sources, without this skill.</small>
+            </span>
+          </label>
+          <label>
+            <input type="radio" name="sources" checked={archive} onChange={() => setArchive(true)} />
+            <span>
+              Archive {them}
+              <small>{sources.only === sources.all ? "Hidden from lists and search." : `The ${n(sources.only)} in no other skill. Hidden from lists and search.`}</small>
+            </span>
+          </label>
+        </fieldset>
         <p className="quiet">Its exercises stay and keep coming up in review.</p>
         <div className="skill-edit-foot">
           <span className="right">

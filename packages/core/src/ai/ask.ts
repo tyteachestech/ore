@@ -4,7 +4,8 @@ import { z } from "zod";
 import { locate } from "../anchoring.ts";
 import { readAnnotations } from "../annotations.ts";
 import { withIndex, type LibraryIndex } from "../db.ts";
-import { findItem } from "../items.ts";
+import { bookText } from "../ingest/front-matter.ts";
+import { findItem, type Item } from "../items.ts";
 import type { Library } from "../library.ts";
 import { readNotes, skillNotesPath } from "../notes.ts";
 import { loadSkills } from "../skills.ts";
@@ -16,9 +17,13 @@ import { runAgent, type Usage } from "./adapter.ts";
 
 const STOP = new Set("a an and are as at be been but by can could did do does for from had has have how i if in into is it its me my of on or our so than that the their them then there these they this those to was we were what when where which who whom why will with would you your about tell explain say said says".split(" "));
 
+/** A text's words, small and in one Unicode form, as the index keeps them. A word keeps its marks: Hindi writes most
+ *  vowels as marks inside it (F1417). */
+const wordsOf = (s: string): string[] => s.normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
 /** The words worth searching for, cut to a stem so "spacing" finds "spaced" and "space". */
 export function queryTerms(text: string): string[] {
-  const words = (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length > 1 && !STOP.has(w));
+  const words = wordsOf(text).filter((w) => w.length > 1 && !STOP.has(w));
   return [...new Set(words.map(stem))];
 }
 /** A word cut to a stem matched as a prefix: "memories" and "memory" become "memor", "studying" and
@@ -51,6 +56,9 @@ export const samePassage = (a: Passage, b: Passage) => a.item === b.item && a.st
 /** What a note's passages are filed under, in the list he reads and for the AI. */
 export const NOTE_HEADING = "Your note";
 
+/** A passage as the AI gets it: one of his notes says so, or his own question came back to him as the source's words. */
+export const given = ({ id, title, heading, text, from }: Passage) => ({ id, source: title, heading, ...(from ? { what: "his own note, not the source's text" } : {}), text });
+
 /** The text a passage was cut from, as it reads now ("" once it is gone). */
 export function passageText(lib: Library, p: Pick<Passage, "item" | "from" | "ref">): string {
   try {
@@ -65,6 +73,13 @@ export function passageText(lib: Library, p: Pick<Passage, "item" | "from" | "re
   } catch {
     return "";
   }
+}
+
+/** A source's passages as evidence of what it says. A book's publisher's pages speak about it, not for it: a praise
+ *  blurb was cited as what the book says (F2364). */
+export function sourcePassages(item: Item) {
+  const [from, to] = item.meta.type === "epub" ? bookText(item.body) : [0, undefined];
+  return splitPassages(item.body.slice(from, to)).map((p) => ({ ...p, start: p.start + from, end: p.end + from }));
 }
 
 /** His notes cut into passages: the ones the index says hold the words, or every one of the sources in `only`. */
@@ -89,9 +104,14 @@ function notePassages(lib: Library, terms: string[], only: string[] | undefined,
         if (skill) cut(passageText(lib, { item: "", from: "skill", ref: r.ref }), { item: "", title: skill.name, from: "skill", ref: r.ref, archived: !!skill.archived });
         continue;
       }
+      // Once each: a copied folder's note is in the index twice.
+      if (r.kind === "notes" && seen.has(r.item!)) continue;
       const item = findItem(lib, r.item!);
       const base = { item: item.meta.id, title: item.meta.title, archived: !!item.meta.archived_at };
-      if (r.kind === "notes") cut(readNotes(item), { ...base, from: "note" });
+      if (r.kind === "notes") {
+        cut(readNotes(item), { ...base, from: "note" });
+        seen.add(item.meta.id);
+      }
       // One highlight the index named, or every highlight of a source in `only`.
       else for (const h of readAnnotations(item)) {
         if ((r.ref && h.id !== r.ref) || seen.has(h.id)) continue;
@@ -108,17 +128,35 @@ function notePassages(lib: Library, terms: string[], only: string[] | undefined,
 
 const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
 
+/** A block of a contents page: links (a chapter's name linked to it), or lines of a few words each, the chapters' names. */
+const contentsLike = (t: string) => {
+  const linked = (t.match(/\[[^\]]*\]\([^)]*\)/g) ?? []).join(" ").split(/\s+/).length;
+  const words = t.split(/\s+/).length;
+  return linked * 2 > words || t.split("\n").every((l) => l.split(/\s+/).length <= 12);
+};
+
 /** A source's body cut into passages: paragraphs (short ones, and a list with its lead-in, joined to the one before under the
  *  same heading), each with its heading and its place in doc.md. Page markers and bare images are left out. */
 export function splitPassages(body: string): Omit<Passage, "id" | "item" | "title">[] {
   const out: Omit<Passage, "id" | "item" | "title">[] = [];
   let heading = "";
+  let contents = false;
   for (const m of body.matchAll(/(?:[^\n]*\S[^\n]*(?:\n|$))+/g)) {
     const t = m[0].trim();
     const start = m.index + m[0].indexOf(t);
     const end = start + t.length;
-    if (/^#{1,6}\s/.test(t) && !t.includes("\n")) { heading = t.replace(/^#+\s*/, "").replace(/\\/g, ""); continue; }
+    if (/^#{1,6}\s/.test(t) && !t.includes("\n")) {
+      heading = t.replace(/^#+\s*/, "").replace(/\\/g, "");
+      contents = /^(?:table of )?contents$/i.test(heading.replace(/[*_]/g, "").trim());
+      continue;
+    }
     if (/^<!--[^]*-->$/.test(t) || /^!\[[^\]]*\]\([^)]*\)$/.test(t)) continue;
+    // A book's contents page names every chapter and says nothing: it matched a question's words and was cited or
+    // offered to read (F2304, Good Strategy/Bad Strategy's contents for "bad strategy"). Only its
+    // short lines and links go: the first paragraph of prose under it is text again, so a book with no heading after
+    // its contents keeps the rest.
+    if (contents && !contentsLike(t)) contents = false;
+    if (contents) continue;
     const last = out[out.length - 1];
     const words = last ? last.text.split(/\s+/).length : 0;
     // A list item stays with the list and the line leading into it, up to a long passage.
@@ -160,15 +198,16 @@ function sourceCandidates(index: LibraryIndex, question: string, terms: string[]
 export function retrieve(lib: Library, question: string, max = PASSAGES, only?: string | string[], index?: LibraryIndex): Passage[] {
   const terms = queryTerms(question);
   if (!terms.length) return [];
-  const ids = only === undefined ? withIndex(lib, index, (idx) => sourceCandidates(idx, question, terms)) : [only].flat();
+  // Once each: a copied folder's source is in the index twice.
+  const ids = new Set(only === undefined ? withIndex(lib, index, (idx) => sourceCandidates(idx, question, terms)) : [only].flat());
   // Link targets and footnote marks aren't words he reads; a word in the title or heading counts as half a match.
-  const tokens = (s: string) => s.replace(/\]\([^)]*\)|\[\^\d+\]/g, " ").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const tokens = (s: string) => wordsOf(s.replace(/\]\([^)]*\)|\[\^\d+\]/g, " "));
   const words = (s: string) => new Set(tokens(s));
   const cands: (Passage & { tf: Map<string, number>; len: number; around: Set<string>; note: boolean; archived: boolean })[] = [];
   for (const id of ids) {
     let item;
     try { item = findItem(lib, id); } catch { continue; } // gone since the index was built
-    for (const p of splitPassages(item.body)) {
+    for (const p of sourcePassages(item)) {
       const ts = tokens(p.text);
       const tf = new Map(terms.map((t) => [t, ts.filter((w) => w.startsWith(t)).length]));
       cands.push({ ...p, id: "", item: item.meta.id, title: item.meta.title, tf, len: ts.length, around: words(`${item.meta.title} ${p.heading}`), note: p.text.startsWith("[^"), archived: !!item.meta.archived_at });
@@ -248,7 +287,7 @@ export const plainText = (md: string) =>
  *  more (and numbers): "it is the … that" is in every sentence. Null when no sentence does (a made-up quote, or
  *  one stitched from two places). */
 export function nearestSentence(text: string, quote: string): string | null {
-  const words = (s: string) => new Set((plainText(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length > 3 || /\d/.test(w)));
+  const words = (s: string) => new Set(wordsOf(plainText(s)).filter((w) => w.length > 3 || /\d/.test(w)));
   const want = words(quote);
   let best: string | null = null;
   let top = 0;
@@ -279,7 +318,7 @@ export async function askLibrary(lib: Library, question: string, earlier: AskTur
     prompt: "ask-library",
     cwd: lib.root,
     schema: AskLibraryOutput,
-    input: { question: q, earlier: recent, passages: passages.map(({ id, title, heading, text }) => ({ id, source: title, heading, text })) },
+    input: { question: q, earlier: recent, passages: passages.map(given) },
     check: (d) => {
       if (!d.found) return d.citations.length ? "citations must be empty when found is false" : null;
       if (!d.citations.length) return "an answer needs at least one citation";

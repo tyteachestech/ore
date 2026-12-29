@@ -440,6 +440,70 @@ test("a library restored to the same place (Time Machine, a new Mac) is still th
   rmSync(join(local, ".ore/library-id"));
   expect(() => ore("status")).toThrow(/verified local library/);
 });
+// F2478. His Mac, 2026-12-18: moved out of iCloud before the move wrote an id (F2166), restarted, never synced again.
+test("a Mac's restart, which gives its disk another number, never stops Ore Sync on a library moved before it had an id (F2478)", async () => {
+  const { home, root, ore } = await mac();
+  const { local } = ore("local", "--confirm");
+  const receipt = join(home, "sync-local.json");
+  const [dev, ino, born] = identityOf(local).split(":");
+  const moved = (directory: string) => writeFileSync(receipt, JSON.stringify({ local, directory }));
+  rmSync(join(local, ".ore/library-id"));
+  moved([BigInt(dev!) + 4n, ino, born].join(":"));
+  expect(ore("status").folder).toBe("local");
+  // An ordinary sync, even one that can't reach the server, gives it its id.
+  writeFileSync(join(home, "cloud-session"), "a session");
+  expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
+  expect(readFileSync(join(local, ".ore/library-id"), "utf8")).toBe(JSON.parse(readFileSync(receipt, "utf8")).id);
+  // A library with another id is another library, whatever its numbers say.
+  const settled = readFileSync(receipt, "utf8");
+  writeFileSync(join(local, ".ore/library-id"), "another library");
+  expect(() => ore("status")).toThrow(/verified local library/);
+  writeFileSync(join(local, ".ore/library-id"), JSON.parse(settled).id);
+  // An id lost from the folder comes back as the same one, so a receipt that can't be written still agrees.
+  for (const lose of [() => rmSync(join(local, ".ore/library-id")), () => writeFileSync(join(local, ".ore/library-id"), "")]) {
+    lose();
+    expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
+    expect(readFileSync(join(local, ".ore/library-id"), "utf8")).toBe(JSON.parse(settled).id);
+  }
+  // Both empty, as an older Ore could leave them: a new one.
+  writeFileSync(join(local, ".ore/library-id"), "");
+  writeFileSync(receipt, JSON.stringify({ ...JSON.parse(settled), id: "" }));
+  expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
+  expect(readFileSync(join(local, ".ore/library-id"), "utf8")).toMatch(/^[\da-f-]{36}$/);
+  writeFileSync(receipt, settled);
+  writeFileSync(join(local, ".ore/library-id"), JSON.parse(settled).id);
+  // One that is a link, or can't be read, is no proof and is never written over.
+  renameSync(join(local, ".ore/library-id"), join(home, "its-id"));
+  for (const put of [() => symlinkSync(join(home, "its-id"), join(local, ".ore/library-id")), () => mkdirSync(join(local, ".ore/library-id"))]) {
+    put();
+    expect(() => ore("status")).toThrow(/verified local library/);
+    rmSync(join(local, ".ore/library-id"), { recursive: true });
+  }
+  renameSync(join(home, "its-id"), join(local, ".ore/library-id"));
+  // A crash just after the switch: the next sync finishes the move, id and all.
+  rmSync(join(local, ".ore/library-id"));
+  writeFileSync(receipt, JSON.stringify({ before: "1:2:3", pending: identityOf(root), local, directory: identityOf(local) }));
+  expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
+  expect(JSON.parse(readFileSync(receipt, "utf8"))).toEqual({ local, directory: identityOf(local), id: readFileSync(join(local, ".ore/library-id"), "utf8") });
+  // An .ore that points out of the library is never written through.
+  rmSync(join(local, ".ore/library-id"));
+  renameSync(join(local, ".ore"), join(home, "elsewhere"));
+  symlinkSync(join(home, "elsewhere"), join(local, ".ore"));
+  moved(identityOf(local));
+  expect(() => ore()).toThrow();
+  expect(existsSync(join(home, "elsewhere/library-id"))).toBe(false);
+  rmSync(join(local, ".ore"));
+  renameSync(join(home, "elsewhere"), join(local, ".ore"));
+  // Another folder at the same place is still refused, whatever its disk.
+  moved([dev, BigInt(ino!) + 1n, born].join(":"));
+  expect(() => ore("status")).toThrow(/verified local library/);
+  moved([dev, ino, BigInt(born!) + 1n].join(":"));
+  expect(() => ore("status")).toThrow(/verified local library/);
+  // With Ore Sync off there is no sync to refuse: turning it on says it, not every launch.
+  renameSync(join(home, "sync-key"), join(home, "sync-key-off"));
+  expect(ore("status").on).toBe(false);
+  expect(() => ore("on")).toThrow(/verified local library/);
+});
 function identityOf(path: string) {
   const s = lstatSync(path, { bigint: true });
   return [s.dev, s.ino, s.birthtimeNs].join(":");

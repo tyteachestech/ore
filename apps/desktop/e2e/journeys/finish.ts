@@ -1,5 +1,7 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, BRIDGE, hold, isHeld, journey, loaded, openSource, ore, release, type Rigged, select, TESTING, until } from "../harness";
+import { AGENTS, BRIDGE, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, TESTING, unhold, until } from "../harness";
 
 journey("Done source with prequestions he never answered: Move to To read from its menu keeps the reader open, the questions back (real-use round 5)", async (page) => {
   const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === AGENTS)!;
@@ -60,7 +62,16 @@ journey("prequestion: a guess typed and then a click into the text stores it, as
   await line.fill(guess);
   await page.locator(".doc p").first().click();
   await until("the guess is stored in the source", async () => (await before()) === guess, 4000);
-  await page.locator(".preq-row.done").filter({ hasText: q }).waitFor();
+  const done = page.locator(".preq-row.done").filter({ hasText: q });
+  await done.waitFor();
+  // Saved, not checked: its tick is never the green of a key point he got (month rehearsal, mind M9).
+  const [tick, green] = await done.locator(".preq-icon").evaluate((e) => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = "var(--c-green)";
+    const c = [getComputedStyle(e).color, getComputedStyle(probe).color];
+    return probe.remove(), c;
+  });
+  if (tick === green) throw new Error("a guess no one checked has the green tick of a right answer");
 });
 
 journey("prequestion: a visible No idea and Save & next advance once, like ? and Return, and focus follows the active question", async (page) => {
@@ -208,6 +219,30 @@ journey("finish: a source that gave no exercises says so and what to mark, not t
   }
 });
 
+journey("finish: Just mark done never waits for the AI, and its own button shows the saving (month rehearsal, course M28)", async (page) => {
+  const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === AGENTS)!;
+  await openSource(page, AGENTS);
+  await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { "key-points": 15000, status: 2000 }));
+  try {
+    await page.getByRole("button", { name: "Finish", exact: true }).click();
+    await page.getByLabel("Skip a part of this source?").fill("the examples");
+    const foot = page.locator(".quiz-foot button");
+    // He takes his time over it: the sweep of silent waits looks at the Finish press two seconds on.
+    await page.waitForTimeout(2200);
+    await page.getByRole("button", { name: "Just mark done" }).click();
+    await until("the button he pressed says Saving…, and not the one beside it", async () => (await foot.allInnerTexts()).join() === "Saving…,Skip to questions", 3000);
+    await page.getByText("Source finished").waitFor({ timeout: 8000 });
+    // What he left out is kept for the drafting.
+    const { leave_out } = (await ore("show", item.id)) as { leave_out?: { text: string } };
+    if (leave_out?.text !== "the examples") throw new Error(`left out: ${JSON.stringify(leave_out)}`);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await page.locator("section.quiz").waitFor({ state: "detached" });
+  } finally {
+    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
+    await ore("status", item.id, item.status);
+  }
+});
+
 async function finishWithNothingDrafted(page: Page) {
   await openSource(page, AGENTS);
   await page.evaluate(() => ((window as unknown as { __ORE_REPLY: Record<string, unknown> }).__ORE_REPLY = { enrich: { item: "x", title: "x", prequestions: [], skills: [], topics: [], topics_created: [], cards: [] } }));
@@ -225,6 +260,12 @@ journey("finish: when drafting the cards fails, a toast says why and Try again d
   await page.getByRole("button", { name: "Just mark done" }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   const toast = page.locator(".toast").filter({ hasText: "weren’t drafted: Claude is signed out." });
+  await toast.waitFor();
+  // Quit without trying again: Ore says it as it opens the next day too (month rehearsal, course M27).
+  const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!;
+  mkdirSync(join(LIB, ".ore", "logs"), { recursive: true });
+  writeFileSync(join(LIB, ".ore", "logs", `enrich-${id}.error`), "Claude is signed out.");
+  await page.reload();
   await toast.waitFor();
   await page.evaluate(() => {
     const w = window as unknown as { __ORE_FAIL: Record<string, string>; __ORE_SLOW?: Record<string, number> };
@@ -304,13 +345,14 @@ journey("finish again: the recall box holds the last recall with the caret at it
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByLabel("Free recall").fill("FIRST recall text.");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Keep reading" }).waitFor();
+  await loaded(page);
+  await hold(page, "show"); // before the source is read again (month 5, astronomer M10)
   await page.getByRole("button", { name: "Keep reading" }).click();
-  await page.reload();
-  await page.locator(".side-item").first().waitFor();
-  await openSource(page, title);
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   const box = page.getByLabel("Free recall");
   await until("the box holds the last recall", async () => (await box.inputValue()) === "FIRST recall text.");
+  await unhold(page, "show");
   const caret = await box.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.value.length]);
   if (caret[0] !== caret[1]) throw new Error(`the caret is at ${caret[0]} of ${caret[1]}, not at the end`);
   await page.keyboard.type(" SECOND.");
@@ -365,6 +407,39 @@ journey("finish: drafting the cards starts on Done, not after the moment, so clo
   await page.locator(".quiz-done.moment").waitFor();
   await until("drafting has started while the moment shows", async () => enriched.length > 0, 900);
   if (await page.locator(".toast").filter({ hasText: "Finished “Drafting at once”" }).count()) throw new Error("drafting started only after the moment");
+});
+
+// Month rehearsal, 2026-12-26, course M15 and science M5: the floating tutor lay over Finish's panel with the answer
+// still showing, and the heading he stopped at was named with the file's own backslash (“2\\. Selectivity”).
+journey("finish: with the tutor open its first question has the room, and the heading he stopped at reads as on the page", async (page) => {
+  const more = "This paragraph is long enough to fill a few lines of the page and leave something unread. ".repeat(6);
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# Stopped at a number\n\nWhat memory keeps.\n\n## 2\\. Selectivity of *memory*\n\n${Array.from({ length: 30 }, (_, i) => `${i === 19 ? "## Timing\n\n" : ""}${i + 1} of thirty. ${more}`).join("\n\n")}`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("1 of thirty.", { exact: false }).first().hover();
+  await page.mouse.wheel(0, 900);
+  await until("how far he read is kept", () => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("ore.read.") && Number(localStorage.getItem(k)) > 500)));
+  // A look at the end, and back: not where he stopped (month 5, ecologist M5).
+  const down = () => page.locator(".reader-scroll").evaluate((el) => el.scrollTop);
+  const was = await down();
+  await page.waitForTimeout(400);
+  await page.mouse.wheel(0, 20000);
+  await page.waitForTimeout(600);
+  await page.mouse.wheel(0, was - (await down()));
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: "Open the tutor" }).click();
+  const tutor = page.locator("aside.tutor");
+  await tutor.waitFor();
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await page.getByText("Everything up to where you stopped in “2. Selectivity of memory”, in your own words.").waitFor();
+  await until("the tutor makes room", async () => (await tutor.count()) === 0, 3000);
+  // What he highlighted further on, on the iPhone, he has read too: the drafting counts it so.
+  const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "Stopped at a number")!;
+  await ore("highlight", id, "--exact", "22 of thirty.", "--intent", "keep");
+  await page.reload();
+  await openSource(page, "Stopped at a number");
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await page.getByText("Everything up to where you stopped in “Timing”, in your own words.").waitFor();
 });
 
 journey("finish: drafting that fails after Done stays in front of “Finished” until he acts on it", async (page) => {
@@ -441,6 +516,12 @@ journey("quiz check: one click makes a passage a key point, and marks a highligh
   // A chip shows only while its count is above 0.
   const count = async (kind: string) => Number((await page.locator(`.collected-chip.${kind}`).allInnerTexts())[0] ?? 0);
   const [card0, keep0] = [await count("card"), await count("keep")];
+  // Read to its end: the passages the quiz scrolls to are looked up, and his place stays (month rehearsal, coder M31).
+  const scroller = page.locator(".reader-scroll");
+  const place = () => page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("ore.pos."))?.[1]);
+  await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await until("his place at the end is kept", async () => Number(await place()) > 0.9);
+  const [end, left] = [await scroller.evaluate((el) => el.scrollTop), await place()];
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByRole("button", { name: "Skip to questions" }).click();
   await page.getByLabel("Your answer").fill("It feels familiar");
@@ -455,7 +536,13 @@ journey("quiz check: one click makes a passage a key point, and marks a highligh
   await until("the second passage is not a key point yet", async () => (await key.getAttribute("aria-pressed")) === "false");
   await key.click();
   await until("it shows as a key point", async () => (await key.getAttribute("aria-pressed")) === "true");
+  await until("the page is at the passage", async () => (await scroller.evaluate((el) => el.scrollTop)) < end - 100);
+  await page.waitForTimeout(500); // longer than a scroll waits to be kept
+  // Within half a screen of the end he counts as back there (`way-back.ts`), and passage 1 stands that near in this short source.
+  const off = (Number(left) - Number(await place())) * end;
+  if (off > (await scroller.evaluate((el) => el.clientHeight)) / 2) throw new Error(`the quiz's passage became his place: ${left} to ${await place()}`);
   await page.getByRole("button", { name: "Close quiz" }).click();
+  await page.getByRole("button", { name: "Back to where you were" }).waitFor();
   // The highlight already there was marked, not doubled: one plain highlight fewer.
   await until("two more key points, one fewer plain highlight", async () => (await count("card")) === card0 + 2 && (await count("keep")) === keep0 - 1);
   await page.keyboard.press("Meta+z");
@@ -473,6 +560,8 @@ journey("quiz check that fails says why, as Review does, with try again", async 
   const verdict = page.locator(".quiz-verdict").filter({ hasText: "Couldn’t check this one" });
   await verdict.waitFor();
   if (!(await verdict.innerText()).includes(why)) throw new Error(`no reason: “${await verdict.innerText()}”`);
+  // With no key points there is no passage to go to: the page is still where he stopped, and the words say so.
+  if (!(await verdict.innerText()).includes("The source is open where you stopped")) throw new Error(`sent to a passage the page isn't at: “${await verdict.innerText()}”`);
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
   await verdict.getByRole("button", { name: "try again" }).click();
   await page.locator(".quiz-verdict").filter({ hasNotText: "Couldn’t check this one" }).waitFor();
@@ -606,6 +695,15 @@ journey("finish: feedback on the recall starts once the quiz's answers are saved
   const answers = calls.flatMap((c, i) => (c.includes('"prequestion",') && c.includes("--after") ? [i] : []));
   if (!answers.length) throw new Error("no quiz answer was saved");
   if (feedback < answers.at(-1)!) throw new Error(`the recall's feedback started before the quiz's last answer was saved: ${calls.map((c) => JSON.parse(c).args.slice(0, 3).join(" ")).join(" | ")}`);
+  // In a window the feedback fills, Done stays in sight at the foot (month rehearsal, mind M10).
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 360 });
+  try {
+    const [done, panel] = await Promise.all([page.locator(".quiz-foot"), page.locator("section.quiz")].map(async (l) => (await l.boundingBox())!));
+    if (done!.y + done!.height > panel!.y + panel!.height + 1) throw new Error("Done is under the panel's edge");
+  } finally {
+    await page.setViewportSize(size);
+  }
   await page.getByRole("button", { name: "Keep reading", exact: true }).click();
 });
 
@@ -631,4 +729,13 @@ journey("finish: with the source note open, Finish puts the caret in Free recall
   await page.waitForTimeout(600); // the note's panel leaving took focus back a moment after the box had it
   await page.keyboard.type("Recall practice helps me explain ideas.");
   if ((await box.inputValue()) !== "Recall practice helps me explain ideas.") throw new Error(`Free recall holds “${await box.inputValue()}”: his typing went to ${await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName)}`);
+  // He closes Finish while the recall is being saved and writes on in the note: its reply put the note back as it was before those words.
+  await duringReply(page, "recall", () => page.getByRole("button", { name: "Continue", exact: true }).click(), async () => {
+    await page.keyboard.press("Escape");
+    await note.getByText("A line in the note.").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Typed meanwhile.");
+  });
+  await note.getByText("Recall practice helps me explain ideas.").waitFor();
+  if (!(await note.innerText()).includes("Typed meanwhile.")) throw new Error(`words typed while the recall was saved are gone: ${await note.innerText()}`);
 });

@@ -1,26 +1,49 @@
 #!/usr/bin/env bun
 // Only the explicit command can replace Ore.app. No build, hook or updater invokes it.
-import { checkMaster, execute, type Run } from "./master-checks";
+import { checkMaster, execute, masterFrom, type Run } from "./master-checks";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { withLock } from "../../../packages/core/src/lock";
 import { testSyncEnv } from "./mock/sync-env";
 
 export type { Run } from "./master-checks";
-type Machine = { repo: string; applications: string; state: string; run: Run };
+type Machine = { repo: string; applications: string; state: string; work: string; run: Run };
 
-function checkout(sha: string, { repo, run }: Machine) {
-  const git = (...args: string[]) => run(["git", ...args], { cwd: repo });
-  if (git("branch", "--show-current") !== "master" || git("rev-parse", "HEAD") !== sha)
-    throw new Error("Use the exact HEAD of master.");
-  if (git("status", "--porcelain")) throw new Error("The checkout must be clean.");
+const git = (repo: string, run: Run, ...args: string[]) => run(["git", ...args], { cwd: repo });
+
+function clean(repo: string, run: Run) {
+  if (git(repo, run, "status", "--porcelain")) throw new Error("The checkout must be clean.");
 }
 
-function evidence(sha: string, machine: Machine) {
-  checkMaster(sha, machine.run);
-  checkout(sha, machine);
+// The checkout may have pulled newer merges since: the candidate only has to be one of master's own commits.
+function checkout(sha: string, { repo, run }: Machine) {
+  if (git(repo, run, "branch", "--show-current") !== "master") throw new Error("Run it from a checkout on master.");
+  if (!git(repo, run, "rev-list", "--first-parent", "HEAD").split("\n").includes(sha)) throw new Error(`${sha} is not on this checkout's master.`);
+  clean(repo, run);
+}
+
+// The build's own copy must be exactly the candidate, before and after building.
+function exact(sha: string, cwd: string, run: Run) {
+  if (git(cwd, run, "rev-parse", "HEAD") !== sha) throw new Error(`The build copy is not at ${sha}.`);
+  clean(cwd, run);
+}
+
+// An older build could open a library the installed one has already written to. Going back is app:rollback's job.
+// Returns the installed build's hashes: it must still be that build when the new one takes its place.
+function notOlder(sha: string, { repo, applications, state, run }: Machine) {
+  const installed = verify(join(applications, "Ore.app"), run);
+  const from = readdirSync(state).find((name) => {
+    const receipt = join(state, name, "receipt.json");
+    return /^[a-f0-9]{40}$/.test(name) && existsSync(receipt) && JSON.parse(readFileSync(receipt, "utf8")).after === installed;
+  });
+  // A build this command didn't install (a downloaded one) doesn't say its age, so only master's newest is surely not older.
+  if (!from && masterFrom(sha, run) !== "identical")
+    throw new Error("app:promote didn't install the current build, so it can't tell which is newer. Pull, and use the HEAD of master.");
+  if (from && !git(repo, run, "rev-list", "--first-parent", sha).split("\n").includes(from))
+    throw new Error(`The installed build, ${from}, is newer than ${sha}. To go back, use bun run app:rollback ${from}.`);
+  return installed;
 }
 
 function verify(app: string, run: Run) {
@@ -36,15 +59,18 @@ function verify(app: string, run: Run) {
   return hashes.join(".");
 }
 
-// Clone just this revision. A normal checkout's ignored .env files, previous
+// Fetch just this revision. A normal checkout's ignored .env files, previous
 // dist, device fixtures and cached Nightly must not supply candidate evidence.
 function build(sha: string, scratch: string, machine: Machine) {
   const { repo, run } = machine;
   const cwd = join(scratch, "source"), home = join(scratch, "home");
   const lib = join(home, "library"), target = join(scratch, "target");
   mkdirSync(home);
-  run(["git", "clone", "--quiet", "--no-local", "--no-tags", "--depth=1", "--branch=master", "--", repo, cwd]);
-  checkout(sha, { ...machine, repo: cwd });
+  mkdirSync(cwd);
+  git(cwd, run, "init", "--quiet", "--initial-branch=master");
+  git(cwd, run, "fetch", "--quiet", "--no-tags", "--depth=1", "--", repo, sha);
+  git(cwd, run, "reset", "--quiet", "--hard", "FETCH_HEAD");
+  exact(sha, cwd, run);
   // Only carry the toolchain, browser location and app sounds across the boundary.
   const env = {
     PATH: process.env.PATH, HOME: home, TMPDIR: home, CI: "true", CARGO_TARGET_DIR: target,
@@ -64,7 +90,7 @@ function build(sha: string, scratch: string, machine: Machine) {
   // Check the release front-end before Nightly builds its own. Both use this exact CLI.
   run(["bun", "run", "release:check"], { ...opts, env: { ...env, ORE_BRIDGE_BIN: cli } });
   run(["bun", "run", "bench:ux", "--rounds", "5"], { ...opts, env: { ...env, ORE_BIN: cli } });
-  checkout(sha, { ...machine, repo: cwd });
+  exact(sha, cwd, run);
   // A copy has its own filesystem identity. Its signed helper must start from that exact location.
   const checkStaged = (copy: string) => run(["bun", "apps/desktop/scripts/check-bundle.ts", copy], opts);
   return { app, fingerprint, checkStaged };
@@ -72,15 +98,15 @@ function build(sha: string, scratch: string, machine: Machine) {
 
 // The receipt and both complete bundles exist before the single atomic exchange.
 // After a crash the hashes tell us which side won. Never use a receipt to name a path.
-function exchange(sha: string, scratch: string, machine: Machine, candidate?: ReturnType<typeof build>) {
+function exchange(sha: string, scratch: string, machine: Machine, candidate?: ReturnType<typeof build>, installed?: string) {
   const { applications, state, run } = machine;
   const active = join(applications, "Ore.app"), dir = join(state, sha);
   const other = join(dir, "Ore.app"), receipt = join(dir, "receipt.json");
   const swap = join(scratch, "swap");
-  run(["swiftc", join(import.meta.dir, "swap.swift"), "-o", swap]);
   const inode = (path: string) => lstatSync(path, { bigint: true }).ino;
   const original = inode(active);
   const current = verify(active, run);
+  if (candidate && current !== installed) throw new Error("The installed app changed while the new build was checked. Start again.");
   if (!candidate || existsSync(dir)) {
     if (realpathSync(dir) !== dir || !lstatSync(receipt).isFile()) throw new Error(`Invalid rollback folder at ${dir}.`);
     const proof = JSON.parse(readFileSync(receipt, "utf8"));
@@ -106,7 +132,7 @@ function exchange(sha: string, scratch: string, machine: Machine, candidate?: Re
       };
       verifyCopy();
       candidate.checkStaged(copy);
-      evidence(sha, machine);
+      checkMaster(sha, run);
       verifyCopy();
       writeFileSync(join(stage, "receipt.json"), JSON.stringify({ sha, before: current, after: candidate.fingerprint }), { flag: "wx" });
       renameSync(stage, dir);
@@ -129,19 +155,27 @@ export async function promote(args: string[], machine: Machine) {
     throw new Error("Use bun run app:promote <full master SHA> [--check] or bun run app:rollback <full promoted SHA>.");
   // The load check keeps the timing honest. Going back times nothing and must work when the Mac is at its worst.
   if (action === "promote") machine.run(["bun", "apps/desktop/scripts/mac-load.ts", "check", "--alone"], { cwd: machine.repo, live: true });
-  const { state } = machine;
+  const { state, work } = machine;
   mkdirSync(state, { recursive: true, mode: 0o700 });
   if (realpathSync(state) !== state || lstatSync(state).uid !== process.getuid?.() || (lstatSync(state).mode & 0o077))
     throw new Error(`Expected a private release folder at ${state}.`);
   await withLock(join(state, "promotion.lock"), () => {
-    const scratch = realpathSync(mkdtempSync(join(tmpdir(), "ore-promote-")));
+    // Its own folder, not the Mac's temporary one. Each start of ore-cli reads the folders above the one it starts in,
+    // so 69,000 entries left there by other programs failed the speed check of a build that was no slower (F3251).
+    // A killed run leaves its build, which may still be going: clear it, and never build at the same path.
+    rmSync(work, { recursive: true, force: true });
+    mkdirSync(work, { recursive: true, mode: 0o700 });
+    const scratch = realpathSync(mkdtempSync(join(work, "run-")));
     try {
+      // Compiled before the long build: a merge pulled into this checkout meanwhile must not change what runs.
+      machine.run(["swiftc", join(import.meta.dir, "swap.swift"), "-o", join(scratch, "swap")]);
       if (action === "rollback") return exchange(sha, scratch, machine);
       checkout(sha, machine);
-      evidence(sha, machine);
+      const installed = flag === "--check" ? undefined : notOlder(sha, machine);
+      checkMaster(sha, machine.run);
       const candidate = build(sha, scratch, machine);
-      if (flag === "--check") evidence(sha, machine);
-      else exchange(sha, scratch, machine, candidate);
+      if (flag === "--check") checkMaster(sha, machine.run);
+      else exchange(sha, scratch, machine, candidate, installed);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
@@ -153,7 +187,8 @@ if (import.meta.main) {
   try {
     await promote(args, {
       repo: join(import.meta.dir, "../../.."), applications: "/Applications",
-      state: join(homedir(), "Library/Application Support/Ore/releases"), run: execute,
+      state: join(homedir(), "Library/Application Support/Ore/releases"),
+      work: join(homedir(), "Library/Caches/ore/promote"), run: execute,
     });
     const [action, sha, flag] = args;
     if (action === "rollback") console.log(`Restored the Ore build before ${sha}.`);

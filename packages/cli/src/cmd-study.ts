@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
-  checkAiModel, prequestionEvidence,
-  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
-  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type Variant,
+  checkAiModel, bestFirst, prequestionEvidence,
+  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixPending, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionAhead, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
+  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, gradeReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type SearchHit, type Variant,
 } from "@ore/core";
 import { retryResult, startCatchUp, startRemix, studyResult } from "./background.ts";
 import type { Command } from "./types.ts";
@@ -39,15 +39,28 @@ const shownJson = (lib: Library, c: Card, v?: Variant | null, { state, history, 
   ...sourceDir(lib, c),
   ...passages(lib, c),
 });
-/** An exercise drafted from a prequestion before it kept its passages has none of its own: its prequestion's are
- *  read from the source, so the ones already in his library quote and open their passage too (real-use round 7). */
+/** The passages of an exercise drafted from a prequestion, the one it asks about first (F2571). One drafted before
+ *  they were kept has none of its own: its prequestion's are read from the source, so the ones already in his
+ *  library quote and open their passage too (real-use round 7). */
 const passages = (lib: Library, c: Card) => {
-  if (c.meta.evidence?.length || c.meta.from !== "prequestion" || !c.meta.prequestion) return {};
+  if (c.meta.from !== "prequestion" || !c.meta.prequestion) return {};
   try {
-    const evidence = prequestionEvidence(findItem(lib, c.meta.item), c.meta.prequestion);
-    return evidence.length ? { evidence } : {};
+    const evidence = c.meta.evidence?.length ? c.meta.evidence : prequestionEvidence(findItem(lib, c.meta.item), c.meta.prequestion);
+    return evidence.length ? { evidence: bestFirst(evidence, `${c.question} ${c.answer}`) } : {};
   } catch {
     return {}; // its source is gone
+  }
+};
+/** An exercise that no highlight made, as a search finds it: with its first passage in the source, or "note" when it
+ *  came from the source's note, for ⌘K to land on. */
+const withOrigin = (lib: Library, h: SearchHit): SearchHit => {
+  if (h.kind !== "card" || h.annotation) return h;
+  try {
+    const c = findCard(lib, h.ref);
+    const passage = (passages(lib, c).evidence ?? c.meta.evidence)?.[0];
+    return passage ? { ...h, origin: { exact: passage.exact, start: passage.start, end: passage.end } } : c.meta.from === "notes" ? { ...h, origin: "note" } : h;
+  } catch {
+    return h; // its file is named by another id: one such exercise never fails the search
   }
 };
 /** source_dir: the source's folder, where the images its question and answer name are, as the reader finds them. */
@@ -84,13 +97,13 @@ const dueJson = (e: QueueEntry) => ({
   priority: e.priority, question: e.question,
 });
 export type DueRow = ReturnType<typeof dueJson>;
-/** `ore stats --skill`: a skill's row with its strength and its solid memories at each of the last 12 week ends. */
+/** `ore stats --skill`: a skill's row with its cumulative proofs. */
 export type SkillStatsRow = NonNullable<ReturnType<typeof skillReport>>;
 /** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69),
- *  and what he missed in it, for the end screen's list (D373). */
+ *  what he missed in it, for the end screen's list (D373), and the day each exercise comes back. */
 const sessionEndJson = (lib: Library, r: EndReceipt) => {
   const cal = (r.reviews ?? 0) > 0 && firstEndThisWeek(lib) ? calibration(readReviews(lib)) : null;
-  return { ...r, calibration: cal?.sure_right != null ? cal : null, missed: sessionMissed(lib, r.id) };
+  return { ...r, calibration: cal?.sure_right != null ? cal : null, missed: sessionMissed(lib, r.id), ahead: sessionAhead(lib, r.id) };
 };
 export type SessionEnd = ReturnType<typeof sessionEndJson>;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -174,17 +187,15 @@ export const studyCommands: Record<string, Command> = {
           return { data: shownJson(lib, writeCardContent(c, edit), null, before), text: `Saved ${c.meta.id}` };
         });
       }
-      if (sub === "retire" || sub === "restore") {
-        const state: CardState = sub === "retire" ? "retired" : need(oneOf(f.state, ["draft", "live"] as const, "state"), "--state draft|live");
-        return withLock(paths.lock(lib), () => {
-          const c = findCard(lib, id);
-          const next = { ...c, meta: { ...c.meta, state } };
-          const data = { ...cardJson(lib, next, cardStates(lib)(next)), ...figureJson(lib, c) };
-          writeCardMeta(c, next.meta);
-          return { data, text: `${sub === "retire" ? "Retired" : "Restored"} ${c.meta.id}` };
-        });
-      }
-      throw new Error("usage: ore card show|edit|set|retire|restore <id>");
+      // retire or restore
+      const state: CardState = sub === "retire" ? "retired" : need(oneOf(f.state, ["draft", "live"] as const, "state"), "--state draft|live");
+      return withLock(paths.lock(lib), () => {
+        const c = findCard(lib, id);
+        const next = { ...c, meta: { ...c.meta, state } };
+        const data = { ...cardJson(lib, next, cardStates(lib)(next)), ...figureJson(lib, c) };
+        writeCardMeta(c, next.meta);
+        return { data, text: `${sub === "retire" ? "Retired" : "Restored"} ${c.meta.id}` };
+      });
     },
   },
 
@@ -218,24 +229,20 @@ export const studyCommands: Record<string, Command> = {
   },
 
   review: {
-    usage: "<card> --rating 1-4 --confidence 1-3 [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] [--retried] | <card> --undo <ts>   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --retried: a typed Fact's second try; --undo: takes back the card's latest review (its ts from the review's output)",
+    usage: "<card> --rating 1-4 [--confidence 1-3] [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] [--retried] | <card> --undo <ts> | <card> --grade <ts> --ai-rating r --ai-by '…'   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --retried: a typed Fact's second try; --undo: takes back the card's latest review (its ts from the review's output); --grade: adds the AI's rating to a review logged before it landed",
     options: {
-      undo: { type: "string" },
+      undo: { type: "string" }, grade: { type: "string" },
       rating: { type: "string" }, confidence: { type: "string" }, answer: { type: "string" }, "ai-rating": { type: "string" }, "ai-by": { type: "string" },
       "elapsed-ms": { type: "string" }, finishing: { type: "boolean" }, session: { type: "string" }, variant: { type: "string" }, "in-head": { type: "boolean" }, cued: { type: "string" }, retried: { type: "boolean" },
     },
     async run([ref], f) {
       const lib = openLibrary();
-      need(ref, "<card>");
+      const id = need(ref, "<card>");
       if (f.undo !== undefined) {
-        await undoReview(lib, ref!, str(f.undo)!);
-        return { data: { card: ref, undone: f.undo }, text: `Took back the review of ${ref} at ${f.undo}` };
+        await undoReview(lib, id, str(f.undo)!);
+        return { data: { card: id, undone: f.undo }, text: `Took back the review of ${id} at ${f.undo}` };
       }
-      const rating = need(int(f.rating, "rating"), "--rating");
-      const confidence = need(int(f.confidence, "confidence"), "--confidence");
       const aiRating = int(f["ai-rating"], "ai-rating");
-      if (rating < 1 || rating > 4) throw new Error("--rating must be 1-4");
-      if (confidence < 1 || confidence > 3) throw new Error("--confidence must be 1-3");
       if (aiRating !== undefined && (aiRating < 1 || aiRating > 4)) throw new Error("--ai-rating must be 1-4");
       // A proposed rating is AI output, so it records who proposed it (D21): no stamp, no proposal.
       if (aiRating !== undefined && !str(f["ai-by"])?.trim()) throw new Error('--ai-rating needs --ai-by "vendor model prompt@n", as `ore grade` prints them; leave both out when no AI proposed it');
@@ -243,8 +250,17 @@ export const studyCommands: Record<string, Command> = {
       // The model is whatever sits between the two (a name with a space, or none): a rating is never lost to its stamp.
       const by = str(f["ai-by"])?.trim().split(/\s+/);
       if (by && by.length < 2) throw new Error('--ai-by takes "vendor model prompt@n", as `ore grade` prints them');
-      const r = await recordReview(lib, need(ref, "<card>"), {
-        rating: rating as 1 | 2 | 3 | 4, confidence, answer: str(f.answer), ai_rating: aiRating, ai: by && { vendor: by[0]!, model: by.slice(1, -1).join(" "), prompt_version: by.at(-1)! },
+      const ai = by && { vendor: by[0]!, model: by.slice(1, -1).join(" "), prompt_version: by.at(-1)! };
+      if (f.grade !== undefined) {
+        await gradeReview(lib, id, str(f.grade)!, need(aiRating, "--ai-rating"), ai!);
+        return { data: { card: id, graded: f.grade }, text: `Added the AI's rating ${aiRating} to the review of ${id} at ${f.grade}` };
+      }
+      const rating = need(int(f.rating, "rating"), "--rating");
+      const confidence = int(f.confidence, "confidence");
+      if (rating < 1 || rating > 4) throw new Error("--rating must be 1-4");
+      if (confidence !== undefined && (confidence < 1 || confidence > 3)) throw new Error("--confidence must be 1-3");
+      const r = await recordReview(lib, id, {
+        rating: rating as 1 | 2 | 3 | 4, confidence, answer: str(f.answer), ai_rating: aiRating, ai,
         elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]), cued: int(f.cued, "cued"), retried: Boolean(f.retried),
       });
       // A card that just became remixable, or used up its variants, gets new ones written ahead.
@@ -275,12 +291,12 @@ export const studyCommands: Record<string, Command> = {
           ]),
         ]);
         // remix: variant vs original pass rates, for us to watch the prompts (D66); ai_agreement and explain:
-        // his rating against the AI's, typed against in-head answers; near_cut: his ratings one Good from a cut gem
+        // his rating against the AI's, typed against in-head answers
         // against the other growing ones (D246). The app never shows them.
         if (one) return { data: [one], text };
         const w = loadParams(lib);
         const reviews = readReviews(lib);
-        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews), ...raterStats(mergedReviews(index.cards(), reviews, w), w) }, text };
+        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews), ...raterStats(mergedReviews(index.cards(), reviews, w)) }, text };
       } finally {
         index.close();
       }
@@ -304,8 +320,8 @@ export const studyCommands: Record<string, Command> = {
   },
 
   goal: {
-    usage: '[--minutes N] [--weekdays-only true|false] [--new-per-day N] [--remix true|false] [--plan "<cue>"] [--reminder HH:MM|off]   daily review settings (D60) in skills.yaml; --remix: cards he knows come back as variants (D66); --plan: "After <cue>, I review." ("" clears it); --reminder: one notification a day (D67)',
-    options: { minutes: { type: "string" }, "weekdays-only": { type: "string" }, "new-per-day": { type: "string" }, remix: { type: "string" }, plan: { type: "string" }, reminder: { type: "string" } },
+    usage: '[--minutes N] [--weekdays-only true|false] [--new-per-day N] [--remix true|false] [--ask-plans true|false] [--plan "<cue>"] [--reminder HH:MM|off]   daily review settings (D60) in skills.yaml; --remix: cards he knows come back as variants (D66); --plan: "After <cue>, I review." ("" clears it); --reminder: one notification a day (D67)',
+    options: { minutes: { type: "string" }, "weekdays-only": { type: "string" }, "new-per-day": { type: "string" }, remix: { type: "string" }, "ask-plans": { type: "string" }, plan: { type: "string" }, reminder: { type: "string" } },
     async run(_, f) {
       const lib = openLibrary();
       const bool = (k: string) => {
@@ -317,6 +333,7 @@ export const studyCommands: Record<string, Command> = {
         weekdays_only: bool("weekdays-only"),
         new_per_day: int(f["new-per-day"], "new-per-day"),
         remix: bool("remix"),
+        ask_plans: bool("ask-plans"),
         plan: str(f.plan),
         reminder: f.reminder === "off" ? "" : str(f.reminder),
       });
@@ -402,11 +419,10 @@ export const studyCommands: Record<string, Command> = {
         if (!refs.length && f.pending) return retryResult(startRemix(lib, "enabled"));
         throw new Error("Give one exercise id or --pending with --background.");
       }
-      const ids = refs.length ? refs : f.pending ? cardsToRemix(lib, listCards(lib)) : [];
-      if (!ids.length && f.pending) return { data: [], text: "No pending remixes" };
-      if (!ids.length) throw new Error("give card ids or --pending");
-      const out = [];
-      for (const id of ids) out.push(await remixCard(lib, id));
+      if (!refs.length && !f.pending) throw new Error("give card ids or --pending");
+      const out = await remixPending(lib, refs.length ? refs : undefined);
+      if (!out) return { data: [], text: "Another run is writing them" };
+      if (!out.length) return { data: [], text: "No pending remixes" };
       const text = out.map((r) => `${r.card}: ${r.written.length} written, ${r.rejected} rejected${r.dropped.length ? `, dropped (${r.dropped.join("; ")})` : ""}`).join("\n");
       return { data: out, text };
     },
@@ -428,18 +444,18 @@ export const studyCommands: Record<string, Command> = {
   },
 
   search: {
-    usage: "<query> [--limit N] [--without <ids>] [--sources [--within]]   full-text search over docs, annotations, the source note, cards, topics; --query=<words> in place of <query> for words that start with \"-\"; --sources: each source's best match, every source unless --limit, the first 60 with a snippet; --within: only the sources whose ids are on stdin, one per line, in that order (a list's rows as it shows them); --without: none of these sources, ids split by commas",
-    options: { limit: { type: "string" }, sources: { type: "boolean" }, within: { type: "boolean" }, without: { type: "string" }, query: { type: "string" } },
+    usage: "<query> [--limit N] [--fold | --only <id>] [--without <ids>] [--sources [--within]]   full-text search over docs, annotations, the source note, cards, topics; --query=<words> in place of <query> for words that start with \"-\"; --sources: each source's best match, every source unless --limit, the first 60 with a snippet; --within: only the sources whose ids are on stdin, one per line, in that order (a list's rows as it shows them); --without: none of these sources, ids split by commas; --fold: a source's best match stands for all of them, with how many; --only: every match of that one source, unless --limit",
+    options: { limit: { type: "string" }, fold: { type: "boolean" }, only: { type: "string" }, sources: { type: "boolean" }, within: { type: "boolean" }, without: { type: "string" }, query: { type: "string" } },
     async run(positionals, f) {
       const lib = openLibrary();
       // --query=<words>: the app sends what he typed this way, so "-ing" or "--force" is searched for, not read as flags.
       const query = need((str(f.query) || positionals.join(" ")).trim() || undefined, "<query>");
-      const limit = int(f.limit, "limit") ?? (f.sources ? Infinity : 20);
+      const limit = int(f.limit, "limit") ?? (f.sources || f.only ? Infinity : 20);
       if (limit < 1) throw new Error("--limit must be 1 or more");
       const within = f.within ? (await readStdin()).split("\n").map((l) => l.trim()).filter(Boolean) : undefined;
       const index = openIndex(lib);
       try {
-        const hits = index.search(query, limit, !!f.sources, within, str(f.without)?.split(","));
+        const hits = index.search(query, limit, !!f.sources, within, str(f.without)?.split(","), { fold: !!f.fold, only: str(f.only) }).map((h) => withOrigin(lib, h));
         const text = hits.length ? hits.map((h) => `${h.kind.padEnd(10)} ${h.ref}  ${oneLine(h.title, 60)}\n    ${oneLine(h.snippet, 110)}`).join("\n") : "No matches.";
         return { data: hits, text };
       } finally {

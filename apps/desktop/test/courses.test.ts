@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { lessonsOf, nextLesson, searchFields, searchFieldsOf, type Item } from "../src/ore";
+import { courseAuthor, lessonsOf, nextLesson, searchFields, searchFieldsOf, type Item } from "../src/ore";
 import { rankScore } from "../src/match";
 
 const lesson = (id: string, part: number, status: Item["status"], course = "c1"): Item => ({
@@ -13,6 +13,22 @@ describe("courses in lists (D79)", () => {
     expect(lessonsOf(items, "c1").map((l) => l.id)).toEqual(["a", "b", "c"]);
     expect(nextLesson(lessonsOf(items, "c1"))?.id).toBe("b");
     expect(nextLesson([lesson("a", 1, "done")])).toBeNull();
+  });
+
+  test("a course has an author only when its lessons share one: a playlist of six speakers is no one speaker's", () => {
+    const by = (author?: string) => ({ ...lesson("a", 1, "inbox"), author });
+    expect(courseAuthor([by("Chimamanda Ngozi Adichie"), by("Andrew Stanton")])).toBeUndefined();
+    expect(courseAuthor([by(), by("3Blue1Brown"), by("3Blue1Brown")])).toBe("3Blue1Brown");
+    expect(courseAuthor([by()])).toBeUndefined();
+  });
+
+  test("a lesson he is in the middle of comes before an earlier one he only looked at (month rehearsal, course M39)", () => {
+    const at = (l: Item, opened_at: string) => ({ ...l, opened_at });
+    const looked = at(lesson("c", 3, "reading"), "2026-11-20T19:00:00Z");
+    const course = [lesson("a", 1, "done"), at(lesson("b", 2, "done"), "2026-11-22T19:00:00Z"), looked, at(lesson("d", 4, "reading"), "2026-11-20T19:05:00Z"), lesson("e", 5, "inbox")];
+    expect(nextLesson(course)?.id).toBe("d");
+    // Once that one is done, the one he left is next, before the ones never opened.
+    expect(nextLesson(course.map((l) => (l.id === "d" ? { ...l, status: "done" } : l)))?.id).toBe("c");
   });
 
   test("filtering the list by a course's title finds its lessons (⌘F), as ⌘K does", () => {

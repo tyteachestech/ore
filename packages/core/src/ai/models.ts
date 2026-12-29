@@ -22,8 +22,8 @@ const DEFAULT: Record<Vendor, string> = { claude: "sonnet", codex: "" }; // "" =
 /** The job each prompt does: a job's AI (`jobs:` in skills.yaml) runs all of its prompts. */
 export const JOB_OF: Record<PromptName, AiJob> = {
   tutor: "tutor", chat: "tutor", explain: "tutor", recap: "tutor",
-  grade: "grade", check: "grade", "recall-feedback": "grade", "variant-check": "grade", dig: "grade", "try-line": "grade", judge: "grade", compare: "grade",
-  enrich: "write", variant: "write", "key-points": "write", "leave-out": "write", "teach-line": "write",
+  grade: "grade", check: "grade", "recall-feedback": "grade", "variant-check": "grade", dig: "grade", "try-line": "grade", judge: "grade", compare: "grade", "part-recall": "grade",
+  enrich: "write", "enrich-check": "write", variant: "write", "key-points": "write", "leave-out": "write", "teach-line": "write",
   "ask-library": "ask", research: "ask",
 };
 
@@ -120,7 +120,7 @@ export function parseCodexModels(json: string): ModelOption[] {
 async function codexCatalog(args: string[], ms: number): Promise<ModelOption[] | null> {
   const bin = Bun.which("codex", { PATH: process.env.PATH ?? "" });
   if (!bin) return null;
-  const proc = Bun.spawn([bin, "debug", "models", ...args], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
+  const proc = Bun.spawn([bin, "debug", "models", ...args], { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "ignore" });
   const timer = setTimeout(() => proc.kill(), ms);
   const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
   clearTimeout(timer);

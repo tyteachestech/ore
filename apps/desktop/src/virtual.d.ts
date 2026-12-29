@@ -26,3 +26,8 @@ declare module "*.bcmap" {
   const url: string;
   export default url;
 }
+
+/** KaTeX's own words for a formula, shipped without types. Throws on what it has no words for (a matrix). */
+declare module "katex/contrib/render-a11y-string" {
+  export default function renderA11yString(tex: string): string;
+}

@@ -24,6 +24,13 @@ export function wayBack(screen: () => number) {
   let away = false;
   /** Where the last trip put him down: reading on is measured from here. */
   let landing = 0;
+  /** The trip is to look something up (a passage from a question, an exercise or search, a link in the text): his
+   *  reading place stays where it started until he reads on (month rehearsal). A section picked is where he goes to read. */
+  let look = false;
+  /** What he jumped to: where the page stood when he first moved on from it. */
+  let looked: number | null = null;
+  /** The page has told of the jump's own scroll: on a busy one that comes late, and is no move of his. */
+  let landed = true;
   let last = 0;
   let lastAt = -Infinity;
   /** The move under way: where it began, and whether it is a trip. */
@@ -41,14 +48,25 @@ export function wayBack(screen: () => number) {
     get going() {
       return from !== null;
     },
+    /** He is away only to look something up. */
+    get looking() {
+      return from !== null && look;
+    },
     /** Which way that place is from `top`. */
     dir: (top: number): "up" | "down" => ((from ?? 0) < top ? "up" : "down"),
-    /** Before the page jumps from `top`, at time `now` (ms). */
-    jump(top: number, now: number) {
+    /** Before the page jumps from `top`, at time `now` (ms). `toLook`: a jump to look something up. */
+    jump(top: number, now: number, toLook = false) {
       if (from === null) from = top;
+      look = toLook;
+      looked = null;
+      landed = false;
       last = landing = top;
       lastAt = now;
       move = { start: top, far: true };
+    },
+    /** A look-up inside the trip under way is over (the title renamed from down the page): what the trip was for before it. */
+    resume(toLook: boolean) {
+      look = toLook;
     },
     /** The page was put at `top` by something other than him (it opened at his place, the text reflowed, the
      *  voice it follows moved on): the scroll that follows is no move of his. `place`: where the place he left
@@ -56,6 +74,7 @@ export function wayBack(screen: () => number) {
     put(top: number, now: number, place?: number) {
       if (from !== null && place !== undefined) from = place;
       landing += top - last;
+      if (looked !== null) looked += top - last;
       last = top;
       lastAt = now;
       move = { start: top, far: move.far };
@@ -63,7 +82,8 @@ export function wayBack(screen: () => number) {
     },
     /** The page scrolled to `top`. */
     scroll(top: number, now: number) {
-      if (now - lastAt > GAP_MS) (move = { start: last, far: false }), (trail = []);
+      if (now - lastAt > GAP_MS) (looked ??= landed ? last : null), (move = { start: last, far: false }), (trail = []);
+      landed = true;
       if (!move.far) {
         if (!trail.length) trail = [[now, last]];
         while (trail.length > 1 && now - trail[0]![0] > FAST_MS) trail.shift();
@@ -75,19 +95,24 @@ export function wayBack(screen: () => number) {
       const h = screen();
       if (!move.far && Math.abs(top - move.start) >= FAR * h) {
         move.far = true;
-        if (from === null) from = move.start;
+        if (from === null) (from = move.start), (look = false);
       }
       if (from === null) return;
       if (move.far) landing = top;
       if (Math.abs(top - from) >= NEAR * h) away = true;
       if (!move.far && Math.abs(top - landing) > READ_ON * h) drop();
     },
+    /** He highlighted something at `top`: more than a screen from what he looked up, he is reading there now. */
+    marked(top: number) {
+      if (looked !== null && Math.abs(top - looked) > screen()) look = false;
+    },
     /** The scrolling stopped at `top`: back at the place, or a jump that went nowhere far (a highlight on the
      *  same screen), and there is nothing left to go back to. Passing the place mid-scroll keeps it. */
     settle(top: number) {
       if (from !== null && Math.abs(top - from) < NEAR * screen()) drop();
     },
-    /** He pressed the chip at `top`: the trip is over, and the scroll back starts no new one. */
+    /** He pressed the chip and the page is back at `top`: the trip is over, and word of that scroll starts no new one,
+     *  however late a busy page tells it. */
     take(top: number, now: number) {
       drop();
       last = top;

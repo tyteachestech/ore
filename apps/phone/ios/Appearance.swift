@@ -1,6 +1,5 @@
-// The reading page's Auto (D311). Ore's window is held dark (tauri.conf.json "theme"), so the
-// web view always sees Dark; the screen's own traits still say which mode the iPhone is in. And the status bar's
-// text follows the window's style, so a light reading page sets the window light while it shows, for a dark clock.
+// Auto (D311) and the status bar. The app's look sets the window's own style, for the clock, the keyboard and iOS's
+// sheets to match it, so the web view no longer sees which mode the iPhone is in: the screen's traits still say.
 import UIKit
 
 private func onMain<T>(_ f: () -> T) -> T { Thread.isMainThread ? f() : DispatchQueue.main.sync(execute: f) }

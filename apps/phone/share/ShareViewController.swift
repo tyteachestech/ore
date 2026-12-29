@@ -1,6 +1,6 @@
 // Ore's Share Extension: a link or page shared from Safari or any app becomes one inbox item,
 // `inbox/<ulid>.link.json` (packages/core/src/inbox.ts, D223, D227), in the App Group the app reads when
-// it opens, or directly in a legacy iCloud library. A file (a PDF from Files, a photo) goes to `inbox/<ulid>/<name>`
+// it opens. A file (a PDF from Files, a photo) goes to `inbox/<ulid>/<name>`
 // with `inbox/<ulid>.file.json` written after it. It is saved the moment the card appears; the card then offers his skills to file it under,
 // one tap each, under a preview of what was shared (its picture in its own wide shape, then its title and site: the title Safari
 // hands over at once, the picture when Apple's LinkPresentation has fetched it). Everything sits at the foot of the sheet iOS gives it,
@@ -12,7 +12,6 @@ import UIKit
 import UniformTypeIdentifiers
 
 let group = "group.com.tylerpoelking.ore"
-let cloudId = "iCloud.com.tylerpoelking.ore"
 
 func ulid() -> String {
   let a = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
@@ -33,33 +32,36 @@ func groupDir() -> URL? {
   #endif
 }
 
-/// `dots` is x, y, x, y… of the lit cells of its icon on the app's 16 grid, `color` its `#rrggbb`
-/// (apps/desktop/src/phone/share-skills.ts); an older app wrote neither.
+/// `icon` is its icon as a PNG in base64, 60 px, black on clear, `color` its `#rrggbb`
+/// in Dark mode and `light` in Light (apps/desktop/src/phone/share-skills.ts); an older app wrote fewer.
 struct Skill: Decodable {
   let id: String
   let name: String
-  let dots: [Int]?
+  let icon: String?
   let color: String?
+  let light: String?
 }
 
-/// A skill's icon as the app draws it: one round dot per cell, 0.38 of a cell in radius (dots.ts), at 20 pt.
-func dotIcon(_ dots: [Int], _ color: UIColor) -> UIImage {
-  let size: CGFloat = 20
-  let cell = size / 16
-  return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { ctx in
-    color.setFill()
-    var i = 0
-    while i + 1 < dots.count {
-      let x = (CGFloat(dots[i]) + 0.5) * cell, y = (CGFloat(dots[i + 1]) + 0.5) * cell, r = 0.38 * cell
-      ctx.cgContext.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
-      i += 2
-    }
-  }.withRenderingMode(.alwaysOriginal)
+/// A skill's icon as the app draws it, at 20 pt in this colour.
+func skillIcon(_ png: String, _ color: UIColor) -> UIImage? {
+  Data(base64Encoded: png).flatMap { UIImage(data: $0, scale: 3) }?.withTintColor(color, renderingMode: .alwaysOriginal)
 }
 
 func hexColor(_ hex: String?) -> UIColor? {
   guard let hex, hex.count == 7, hex.hasPrefix("#"), let v = UInt32(hex.dropFirst(), radix: 16) else { return nil }
   return UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+}
+
+/// The skill's colour, as the app shows it in Light mode and in Dark.
+func skillColor(_ skill: Skill) -> UIColor? {
+  guard let dark = hexColor(skill.color) else { return nil }
+  let light = hexColor(skill.light) ?? dark
+  return UIColor { $0.userInterfaceStyle == .light ? light : dark }
+}
+
+/// A grey that is one shade in Light mode and another in Dark, as the app's own (retro.css).
+private func grey(light: CGFloat, dark: CGFloat) -> UIColor {
+  UIColor { UIColor(white: $0.userInterfaceStyle == .light ? light : dark, alpha: 1) }
 }
 
 @objc(ShareViewController)
@@ -78,21 +80,23 @@ class ShareViewController: UIViewController {
   private var fetching: LPMetadataProvider?
   private let chips = UIStackView()
 
-  private let paper = UIColor(white: 0.93, alpha: 1)
-  private let muted = UIColor(white: 0.62, alpha: 1)
-  private let line = UIColor(white: 0.24, alpha: 1)
+  private let ground = grey(light: 1, dark: 0.11)
+  private let paper = grey(light: 0.1, dark: 0.95)
+  private let ink = grey(light: 1, dark: 0.07)
+  private let muted = grey(light: 0.37, dark: 0.69)
+  private let line = grey(light: 0.88, dark: 0.24)
 
   override func viewDidLoad() {
     super.viewDidLoad()
     // iOS shows a share extension in its own sheet, so a see-through view left the sheet's grey above the card
-    view.backgroundColor = UIColor(white: 0.11, alpha: 1)
+    view.backgroundColor = ground
     view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(outside(_:))))
     // A swipe down anywhere closes it, as Done does (the sheet's own swipe can spring back).
     let down = UISwipeGestureRecognizer(target: self, action: #selector(finish))
     down.direction = .down
     view.addGestureRecognizer(down)
 
-    card.backgroundColor = UIColor(white: 0.11, alpha: 1)
+    card.backgroundColor = ground
     card.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(card)
 
@@ -118,7 +122,7 @@ class ShareViewController: UIViewController {
     open.title = "Open"
     open.cornerStyle = .capsule
     open.baseBackgroundColor = paper
-    open.baseForegroundColor = UIColor(white: 0.07, alpha: 1)
+    open.baseForegroundColor = ink
     open.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
       var a = a
       a.font = .preferredFont(forTextStyle: .headline)
@@ -289,7 +293,7 @@ class ShareViewController: UIViewController {
   }
 
   private func inboxes() -> [URL] {
-    shareInboxes(group: groupDir()) { FileManager.default.url(forUbiquityContainerIdentifier: cloudId) }
+    shareInboxes(group: groupDir())
   }
 
   private func stamp() -> String {
@@ -392,10 +396,9 @@ class ShareViewController: UIViewController {
     conf.background.backgroundColor = on ? paper : .clear
     conf.background.strokeColor = on ? paper : line
     conf.background.strokeWidth = 1
-    let ink = UIColor(white: 0.07, alpha: 1)
     conf.baseForegroundColor = on ? ink : muted
     // Its icon in the skill's colour, as in the app's lists; in the chip's ink once picked, where a pastel would wash out.
-    if let dots = shown[b.tag].dots, !dots.isEmpty { conf.image = dotIcon(dots, on ? ink : hexColor(shown[b.tag].color) ?? muted) }
+    if let png = shown[b.tag].icon { conf.image = skillIcon(png, on ? ink : skillColor(shown[b.tag]) ?? muted) }
     b.configuration = conf
     if on { b.accessibilityTraits.insert(.selected) } else { b.accessibilityTraits.remove(.selected) }
   }

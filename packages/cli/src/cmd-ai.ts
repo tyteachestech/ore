@@ -260,12 +260,12 @@ export const aiCommands: Record<string, Command> = {
   },
 
   scope: {
-    usage: "<item> [--reached N] [--leave-out \"text\"]   a partway finish (D100): leaves out prequestions answered only past body offset N, and (AI) those his note rules out",
-    options: { reached: { type: "string" }, "leave-out": { type: "string" } },
+    usage: "<item> [--reached N] [--leave-out \"text\"] [--no-ai]   a partway finish (D100): leaves out prequestions answered only past body offset N, and (AI) those his note rules out; --no-ai saves the note without asking",
+    options: { reached: { type: "string" }, "leave-out": { type: "string" }, "no-ai": { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       const reached = int(f.reached, "reached");
-      const r = await scopeFinish(lib, need(ref, "<item>"), { reached, leaveOut: str(f["leave-out"]) });
+      const r = await scopeFinish(lib, need(ref, "<item>"), { reached, leaveOut: str(f["leave-out"]), ai: !f["no-ai"] });
       const text = r.prequestions.map((p, i) => `${i + 1}. ${p.skipped ? `(left out: ${p.skipped === "past" ? "past where you stopped" : "your note"}) ` : ""}${p.q}`).join("\n");
       return { data: r, text };
     },

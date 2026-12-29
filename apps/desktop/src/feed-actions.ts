@@ -1,8 +1,9 @@
-import { HUNG, writesLanded } from "./reads";
+import { HUNG } from "./reads";
+import { store as windowStore, type Store } from "./store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allOrNone, change, type Change } from "./change";
 import { ore, rereadLocal, type FeedData } from "./ore";
-import { count, errorText, singleFlight, useLibraryChanges, type Notify } from "./util";
+import { count, errorText, inQuotes, singleFlight, useLibraryChanges, type Notify } from "./util";
 
 type Io<T> = {
   notify: Notify;
@@ -95,26 +96,23 @@ export function muteFeedWord(feed: { url: string; title: string }, word: string,
 
 /** Keeps a read of the Feed from drawing over a mark made while it was out (read, Later): a read set off by closing
  *  a post answered after "Remove from Later" was shown and put the post back for good (real-use round 13, a row in findings.md).
- *  change() reports every write as soon as it shows, even Undo and a move still waiting its turn.
- *  A read waits for those writes and asks again if another came meanwhile. */
-export function feedReads(wait = HUNG) {
+ *  change() reports every write as soon as it shows, even Undo and a move still waiting its turn. Every write to the
+ *  Feed counts under `feed` in the window's store (store.ts), whichever screen made it (the Reader beside the Feed
+ *  keeps its post): a read waits for those writes, at most `wait`, and asks again if another came meanwhile. */
+export function feedReads(wait = HUNG, store: Store = windowStore) {
   let writeVersion = 0;
-  let writes: Promise<unknown> = Promise.resolve();
   let readVersion = 0;
   let haveCurrent = false;
-  /** A mark can join the queue while a previous one is still being saved. Check the tail after waiting, too. */
+  /** A mark can join the queue while a previous one is still being saved: the store's count is checked after waiting. */
   async function read<T>(fetch: (again: boolean) => Promise<T>, accept?: (value: T) => void, checking = false): Promise<T> {
     for (let again = false; ; again = true) {
-      let tail;
-      do {
-        tail = writes;
-        await writesLanded(tail, wait);
-      } while (tail !== writes);
-      const writesAtStart = writeVersion, readsAtStart = readVersion;
+      await store.landed(["feed"], wait);
+      const asked = store.reader().begin(["feed"]);
+      const readsAtStart = readVersion;
       const d = await fetch(again);
       // A library change can keep a post while a site check is out. Read the
       // downloaded posts against that library once more without checking the sites again.
-      if (writeVersion === writesAtStart && (!checking || readsAtStart === readVersion)) {
+      if (asked.lands() && (!checking || readsAtStart === readVersion)) {
         accept?.(d);
         return d;
       }
@@ -123,7 +121,7 @@ export function feedReads(wait = HUNG) {
   return {
     writing: (write: Promise<unknown>) => {
       writeVersion++;
-      writes = Promise.allSettled([writes, write]);
+      void store.writing(["feed"], write);
     },
     read,
     /** On opening, already downloaded posts can show before the check for newly kept sources.
@@ -132,8 +130,10 @@ export function feedReads(wait = HUNG) {
     async load(run: (...args: string[]) => Promise<FeedData | null>, show: (d: FeedData) => void, check?: () => Promise<FeedData>) {
       const id = check ? readVersion : ++readVersion;
       if (!check && id === 1 && !writeVersion) {
+        // Shown until the first current read lands, even when another read has started since (the library changed
+        // while the sites are checked): only that read's answer replaces them (F2235).
         void run("feed", "--cached").then((d) => {
-          if (!haveCurrent && !writeVersion && id === readVersion && d?.posts.length) show(d);
+          if (!haveCurrent && !writeVersion && d?.posts.length) show(d);
         }).catch(() => {});
       }
       let shown: FeedData | undefined;
@@ -213,6 +213,8 @@ export function useFeedRead(tick: number, notify: Notify, mac?: { teaching: () =
     }
   }), [reads]);
   const changes = useLibraryChanges();
+  // A write to the Feed from any screen (a post kept beside it) reads it again once saved.
+  useEffect(() => windowStore.follow("feed", () => void read()), [read]);
   useEffect(() => {
     let here = true;
     queueMicrotask(() => {
@@ -250,12 +252,15 @@ export function useFeedRead(tick: number, notify: Notify, mac?: { teaching: () =
 /** A post's day, as its row says it: calendar days where he is, so last night's post is Yesterday this morning (F988). */
 export const postDay = (iso?: string, now = Date.now()) => {
   if (!iso) return "";
-  const d = new Date(iso);
+  // Midnight in London is how a feed that gives only a day writes it (jvns.ca's "2026-07-17T00:00:00+00:00"): that
+  // day, not the evening before west of London (F2297).
+  const day0 = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.0+)?(?:Z|\+00:00))?$/.exec(iso);
+  const d = day0 ? new Date(Number(day0[1]), Number(day0[2]) - 1, Number(day0[3])) : new Date(iso);
   const day = (t: Date) => Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 86400_000;
   const days = day(new Date(now)) - day(d);
   if (days < 1) return "Today";
   if (days < 2) return "Yesterday";
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(d.getFullYear() !== new Date(now).getFullYear() && { year: "numeric" }) });
 };
 
 /** The posts a view lists. A post on Later is in Later only, read or not; `kept` are posts read while he is on the
@@ -269,7 +274,33 @@ export const feedGroups = (feeds: FeedInfo[], shown: FeedPost[]) => feeds.map((f
 /** Leaving a post opened from the Feed (`previews`: the previews open, by id, with their titles): kept as a source if
  *  he highlighted or wrote in it, and said so; else dropped. Its note's last save lands first: one that failed keeps
  *  the preview and its draft, and leaving again retries. True once it is closed. */
-export async function closeFeedPost(previews: Map<string, string>, id: string, io: { notify: Notify; run: (...args: string[]) => Promise<unknown>; settle: (id: string) => Promise<boolean>; /** It became a source: the lists read again. */ kept: () => void }): Promise<boolean> {
+export function closeFeedPost(...args: Parameters<typeof closeNow>): Promise<boolean> {
+  return going(args[1], closeNow(...args));
+}
+
+/** The posts being closed, by id. */
+const closing = new Map<string, Promise<unknown>>();
+function going<T>(id: string, close: Promise<T>): Promise<T> {
+  closing.set(id, close);
+  void close.finally(() => closing.get(id) === close && closing.delete(id));
+  return close;
+}
+
+/** Opens a post, again once its own close has landed if that was out: its files went from under the reader, and a
+ *  note in it had nowhere to save. */
+export async function openFeedPost<T extends { id: string }>(open: () => Promise<T>): Promise<T> {
+  const out = new Map(closing);
+  const post = await open();
+  const close = out.get(post.id) ?? closing.get(post.id);
+  return close ? close.then(open) : post;
+}
+
+/** A post that loaded after he had gone elsewhere goes, unless he has it open by another ask. */
+export function dropFeedPost(previews: Map<string, string>, id: string, run: (...args: string[]) => Promise<unknown>) {
+  if (!previews.has(id)) void going(id, run("feed", "close", id).catch(() => {}));
+}
+
+async function closeNow(previews: Map<string, string>, id: string, io: { notify: Notify; run: (...args: string[]) => Promise<unknown>; settle: (id: string) => Promise<boolean>; /** It became a source: the lists read again. */ kept: () => void }): Promise<boolean> {
   const title = previews.get(id);
   if (title === undefined) return false;
   previews.delete(id);
@@ -277,7 +308,7 @@ export async function closeFeedPost(previews: Map<string, string>, id: string, i
     if (!(await io.settle(id))) return previews.set(id, title), false;
     const r = (await io.run("feed", "close", id)) as { result: string };
     if (r.result === "kept") {
-      io.notify(`Kept “${title}” in your library`);
+      io.notify(`Kept ${inQuotes(title)} in your library`);
       io.kept();
     }
     return true;
@@ -303,10 +334,11 @@ export function unfollowFeed(f: FeedInfo, io: FeedsIo): Promise<boolean> {
     message: `Unfollowed ${f.title}`,
     show: (on) =>
       io.set((d) => {
-        if (on) return { ...d, feeds: d.feeds.filter((x) => x.url !== f.url), posts: d.posts.filter((p) => p.feed !== f.url) };
+        // What he kept for Later stays, as the library keeps it (D385).
+        if (on) return { ...d, feeds: d.feeds.filter((x) => x.url !== f.url), posts: d.posts.filter((p) => p.feed !== f.url || p.later) };
         if (d.feeds.some((x) => x.url === f.url)) return d;
         const at = before.feeds.findIndex((x) => x.url === f.url);
-        const posts = before.posts.flatMap((p) => (p.feed === f.url ? [p] : d.posts.filter((x) => x.url === p.url)));
+        const posts = before.posts.flatMap((p) => d.posts.find((x) => x.url === p.url) ?? (p.feed === f.url ? [p] : []));
         return { ...d, feeds: [...d.feeds.slice(0, at), f, ...d.feeds.slice(at)], posts: [...posts, ...d.posts.filter((p) => !posts.includes(p))] };
       }),
     write: async (on) => (on ? (was = (await io.run("feed", "unfollow", f.url)) as { feed: FeedInfo; at: number }) : was && io.run("feed", "restore", JSON.stringify(was.feed), "--at", String(was.at))),
@@ -356,9 +388,11 @@ export const feedProof = (f: FoundFeed) =>
   !f.posts ? "no posts yet" : `${count(f.posts, "post")}${f.newest ? `, newest ${postDay(f.newest).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}` : ""}`;
 
 /** What an empty Recent says, for the Mac and the iPhone: every post read (he can show them all), the posts kept
- *  as sources (real-use round 18: it said the feed had none), or no posts at all. Posts on Later are not Recent's. */
-export function emptyRecent(data: FeedData, show: FeedShow): "read" | "kept" | "none" {
+ *  as sources (real-use round 18: it said the feed had none), no posts at all, or nothing when a feed that couldn't
+ *  be reached may have some (its own line says so). Posts on Later are not Recent's. */
+export function emptyRecent(data: FeedData, show: FeedShow): "read" | "kept" | "unknown" | "none" {
   if (show === "unread" && data.posts.some((p) => !p.later)) return "read";
-  return data.kept && !data.posts.length ? "kept" : "none";
+  if (data.kept && !data.posts.length) return "kept";
+  return data.feeds.some((f) => f.error) ? "unknown" : "none";
 }
 export const EMPTY_RECENT = { kept: "No other posts in the last two weeks. The ones you kept are in your sources.", none: "No posts in the last two weeks." };

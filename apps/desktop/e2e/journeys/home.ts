@@ -1,10 +1,11 @@
 import { join } from "node:path";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { AGENTS, inLibrary, journey, LIB, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import { AGENTS, inLibrary, journey, LIB, openSource, ore, oreCalls, reveal, startReview, TESTING, textFile, until } from "../harness";
 
 journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
-  await page.addInitScript('window.__ORE_HOLD = { today: Array(8).fill("manual") }');
+  // A first launch: later ones open on the last numbers Home read, and the launch before this one may have read them.
+  await page.addInitScript('window.__ORE_HOLD = { today: Array(8).fill("manual") }; localStorage.removeItem("ore.today")');
   const home = page.locator(".home");
   const status = home.getByRole("status");
   try {
@@ -72,6 +73,9 @@ journey("Home: focus starts at Start review, returns there from a palette-opened
   let fallback;
   try {
     await page.reload();
+    // This launch opens on the last numbers it read, with Start review, until these land; the next one on these.
+    await start.waitFor({ state: "detached" });
+    await page.reload();
     await home.getByRole("button", { name: /Plan when you review|^After .* I review\.$/ }).waitFor();
     fallback = await focused();
   } finally {
@@ -92,6 +96,9 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
     await route.fulfill({ response, json: { ...(await response.json()), due: 1, skills: [{ skill: "missing-skill", due: 1 }] } });
   });
   try {
+    // Without the numbers saved last time (#918), which open Home on Start review: when that goes, focus lands on the
+    // first row (F401). Cleared as the page loads: cleared before it, a read still on its way saved them again (CI on #928).
+    await page.addInitScript('localStorage.removeItem("ore.today")');
     await page.reload();
     const plan = page.locator(".home").getByRole("button", { name: /Plan when you review|^After .* I review\.$/ });
     await until("the review plan has focus", () => plan.evaluate((el) => el === document.activeElement));
@@ -100,22 +107,33 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
   }
 }, "webkit");
 
-journey("Home: today's minutes are the big number, and the goal ring stands unframed beside Start review (D417)", async (page) => {
+journey("Home: the ring, today's minutes and Start review stand on one line, the ring unframed (D417, D467)", async (page) => {
   await page.locator(".home-goal .home-go").waitFor();
   const look = await page.evaluate(() => {
     const css = (sel: string) => getComputedStyle(document.querySelector(sel)!);
     const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
     const number = rect(".home-goal h1 .roll"), circle = rect(".home-goal .ring"), go = rect(".home-goal .home-go");
-    const gap = go.left - rect(".home-goal .goal-of").right;
+    const within = (r: DOMRect) => r.top >= circle.top && r.bottom <= circle.bottom;
     return {
       minutes: css(".home-goal h1 .roll").fontSize, unit: css(".home-goal .goal-of").fontSize, ring: css(".home-goal .ring").boxShadow,
-      centered: Math.abs(number.left + number.right - circle.left - circle.right) < 2,
-      beside: gap > 0 && gap <= 32 && go.top >= circle.top && go.bottom <= circle.bottom,
+      order: circle.right <= number.left && rect(".home-goal .goal-of").right < go.left, line: within(number) && within(go),
     };
   });
-  if (look.minutes !== "40px" || look.unit !== "15px") throw new Error(`goal number ${look.minutes}, unit ${look.unit}`);
+  if (look.minutes !== "24px" || look.unit !== "24px") throw new Error(`goal number ${look.minutes}, unit ${look.unit}`);
   if (look.ring !== "none") throw new Error(`goal ring framed: ${look.ring}`);
-  if (!look.centered || !look.beside) throw new Error(`Home's goal and button: ${JSON.stringify(look)}`);
+  if (!look.order || !look.line) throw new Error(`Home's goal and button: ${JSON.stringify(look)}`);
+});
+
+journey("Home: one column in the middle of the window, clear of the mole (D445)", async (page) => {
+  await page.locator(".home-read").first().waitFor();
+  await page.locator(".home-skill").first().waitFor();
+  const look = await page.evaluate(() => {
+    const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+    const main = rect(".home"), column = rect(".home-cols"), mole = document.querySelector(".tutor-bubble")?.getBoundingClientRect();
+    return { left: column.left - main.left, right: main.right - column.right, width: column.width, mole: mole ? mole.left - column.right : null };
+  });
+  if (Math.abs(look.left - look.right) > 2 || look.width > 720) throw new Error(`Home's column is not centred: ${JSON.stringify(look)}`);
+  if (look.mole !== null && look.mole < 0) throw new Error(`the mole sits on Home's column: ${JSON.stringify(look)}`);
 });
 
 journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible heading and a long plan fits (F1322, F1323)", async (page) => {
@@ -134,9 +152,8 @@ journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible h
   await page.reload();
   const goal = page.locator(".home-goal");
   const heading = goal.locator("h1");
-  await heading.waitFor();
-  const text = (await heading.innerText()).replace(/\s+/g, " ").trim();
-  if (text !== "9 of 10 min") throw new Error(`Home says "${text}", expected "9 of 10 min"`);
+  // Home opens on its last saved numbers, and the ones above replace them a moment later (#918).
+  await until('Home says "9 of 10 min"', async () => (await heading.innerText()).replace(/\s+/g, " ").trim() === "9 of 10 min");
   if (await goal.getByRole("img", { name: /minutes today$/ }).count()) throw new Error("The ring repeats the goal as a second accessible item");
   const plan = goal.locator("button.home-plan");
   if (await plan.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) throw new Error("Home cuts off a long daily plan");
@@ -204,6 +221,8 @@ journey("Home: every Continue reading picture sits in one wide box, a page from 
     // The title sits over the line, not beside it, and a long one still ends inside the row.
     const [t, m, r] = [await box("A very long title about", ".title"), await box("A very long title about", ".home-meta"), (await row("A very long title about").boundingBox())!];
     if (!(m.y >= t.y + t.height - 1 && t.x + t.width <= r.x + r.width - 24)) throw new Error("the detail line is not under the title, or a long title runs under the row's ⋯");
+    // With room on the line a course's name shows whole (month rehearsal, maker M2). The page is loaded again below.
+    if (await row("Building Effective Agents").locator(".home-meta > span").last().evaluate((el) => { el.textContent = "Poor design… and how to make it better"; return el.scrollWidth > el.clientWidth; })) throw new Error("a course's name is cut with room beside it");
     // In a narrow column what doesn't fit drops whole: nothing on the line is cut to a stub.
     await page.addStyleTag({ content: ".home-cont { max-width: 300px !important; flex: none !important; }" });
     const long = await box("A very long title about", ".title");
@@ -213,15 +232,15 @@ journey("Home: every Continue reading picture sits in one wide box, a page from 
       return [...el.children].filter((c) => { const b = c.getBoundingClientRect(); return b.top < line.bottom - 2 && b.right > line.right + 1; }).map((c) => c.textContent);
     });
     if (stub.length) throw new Error(`in a narrow column these run off the line instead of dropping: ${stub.join(", ")}`);
-    // A missing cover gives the title room even beside real artwork (F1501).
+    // A source with no picture keeps the picture's place, so every title starts in one column (D341, D447; month rehearsal, thinker M12).
     rmSync(files[2]!);
     await page.reload();
     const plain = "A very long title about";
     await row(plain).locator(".thumb.none").waitFor();
     const icon = await box(plain, ".thumb-at");
     const title = await box(plain, ".title");
-    if (!near(icon.width, 30) || !near((await box(TESTING, "img.thumb")).width, 96) || !near(title.x + 66, (await box(TESTING, ".title")).x)) {
-      throw new Error(`the missing cover takes ${icon.width}px beside a real one`);
+    if (!near(icon.width, 96) || !near(title.x, (await box(TESTING, ".title")).x)) {
+      throw new Error(`the title of a source with no picture starts at ${title.x}, not under the others`);
     }
   } finally {
     for (const f of files) rmSync(f, { force: true });
@@ -330,9 +349,12 @@ journey("Home: Back puts Home where it was scrolled, and focus on the row or til
 journey("Home: ⌘-click and ⇧-click pick Continue reading rows, ⋯ acts on them all, Esc clears; a row dragged onto a sidebar skill is filed there, as in the source lists (F9, F10)", async (page) => {
   await openSource(page, AGENTS);
   await openSource(page, TESTING);
+  // Opened again within ten minutes: the library keeps the first time (`markOpened`), this device the last.
+  await openSource(page, AGENTS);
   await page.getByRole("button", { name: /^Home/ }).click();
   const rows = page.locator(".home-read");
   await rows.nth(1).waitFor();
+  if (!(await rows.nth(0).innerText()).startsWith(AGENTS)) throw new Error(`first is not the source he just left: ${await rows.nth(0).innerText()}`);
   const picked = () => page.locator(".home-read.sel").count();
   await rows.nth(0).click({ modifiers: ["Meta"] });
   await rows.nth(1).click({ modifiers: ["Shift"] });
@@ -351,16 +373,21 @@ journey("Home: ⌘-click and ⇧-click pick Continue reading rows, ⋯ acts on t
   const ids = await targets.evaluateAll((els) => els.map((el) => el.getAttribute("data-drop-skill")!));
   const k = ids.findIndex((id) => !under.includes(id));
   if (k < 0) throw new Error(`no skill “${title}” isn't under`);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 480 });
   const from = (await rows.nth(0).locator(".thumb, .title").first().boundingBox())!;
   const to = (await targets.nth(k).boundingBox())!;
   await page.mouse.move(from.x + 4, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 40, from.y + from.height / 2, { steps: 4 });
   await page.locator(".row-ghost").waitFor();
+  // Home scrolls under the drag: the pointer, not the row, says where he is.
+  if (!(await page.locator(".home").evaluate((h) => ((h.scrollTop += 60), h.scrollTop)))) throw new Error("Home has nothing to scroll");
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await until("the skill under the pointer is lit", async () => (await targets.nth(k).getAttribute("class"))?.includes("drop-on") ?? false);
   await page.mouse.up();
   await page.getByText(`Filed “${title}” under ${names[k]}`).first().waitFor();
+  await page.setViewportSize(size);
   if (await page.locator(".doc-head").count()) throw new Error("the drop opened the source");
   // ⌘Z takes it back off the skill.
   const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
@@ -544,19 +571,22 @@ journey("Home: Done after meeting the goal keeps Continue reading still from its
       const frame = () => {
         const row = document.querySelector(".home-read");
         if (!document.querySelector(".review") && row) w.homeFrames.push(row.getBoundingClientRect().y);
-        if (!w.stopHomeFrames) requestAnimationFrame(frame);
+        if (!w.stopHomeFrames) setTimeout(frame, 10);
       };
-      requestAnimationFrame(frame);
+      // Sampled on a timer, not each frame: WebKit headless on CI ran one animation frame for a still Home and no more.
+      setTimeout(frame, 10);
     });
     await page.locator(".review-foot").getByRole("button", { name: "Done", exact: true }).click();
     await page.locator(".home-goal-text p").filter({ hasText: "Goal met" }).waitFor();
-    await page.waitForTimeout(250);
+    // Once Review has gone, then past the slowed refresh of Today (500 ms), which is what could move the rows.
+    await page.locator(".review").waitFor({ state: "detached" });
+    await page.waitForTimeout(800);
     const frames = await page.evaluate(() => {
       const w = window as unknown as { homeFrames: number[]; stopHomeFrames: boolean };
       w.stopHomeFrames = true;
       return w.homeFrames;
     });
-    if (frames.length < 2) throw new Error("no first and settled Home paints measured");
+    if (frames.length < 2) throw new Error(`no first and settled Home paints measured (${frames.length} frames; Continue reading rows: ${await page.locator(".home-read").count()}, hidden: ${await page.evaluate(() => document.hidden)})`);
     console.log(`      Continue reading first=${frames[0]}, settled=${frames.at(-1)}, range=${Math.max(...frames) - Math.min(...frames)}px (${frames.length} frames)`);
     if (Math.max(...frames) - Math.min(...frames) > 0.5) throw new Error(`Continue reading moved after Done: ${JSON.stringify(frames)}`);
     if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });
@@ -576,4 +606,100 @@ journey("Home: two Continue reading rows picked with ⌘ show the pick's bar, as
   await bar.getByRole("button", { name: "Mark done" }).waitFor();
   await page.keyboard.press("Escape");
   await bar.waitFor({ state: "detached" });
+});
+
+// F2296 (learning week, 2026-12-22): with every skill in no collection, Home's one Skills group was
+// cut by the two columns into two raised boxes, its heading alone on an empty box on the left. A box broken across
+// columns has a rect per column.
+journey("Home: one group of skills stays one raised box, its skills in two columns inside it", async (page) => {
+  const skills = await ore("skills") as { id: string; collection?: string }[];
+  try {
+    for (const s of skills) if (s.collection) await ore("skills", "set", s.id, "--collection", "");
+    await page.reload();
+    const box = page.locator(".home-skill-col > div");
+    await until("Home shows one group of skills", async () => await box.count() === 1 && await box.locator(".home-skill").count() > 2);
+    const rects = await box.evaluate((e) => e.getClientRects().length);
+    if (rects !== 1) throw new Error(`the Skills group is drawn as ${rects} boxes`);
+    const lefts = new Set(await box.locator(".home-skill").evaluateAll((tiles) => tiles.map((t) => Math.round(t.getBoundingClientRect().left))));
+    if (lefts.size !== 2) throw new Error(`the skills sit in ${lefts.size} columns, not two`);
+  } finally {
+    for (const s of skills) if (s.collection) await ore("skills", "set", s.id, "--collection", s.collection);
+  }
+});
+
+/** Five more skills in Life, each with a source, so Home's skills fill two columns of unequal groups (D445). */
+async function moreLifeSkills(page: Page) {
+  const names = ["Baking", "Cooking", "Gardening", "Running", "Sleep"];
+  const have = ((await ore("skills")) as { id: string; name: string }[]).map((s) => s.name);
+  for (const name of names) if (!have.includes(name)) await ore("skills", "add", name, "--collection", "Life");
+  const src = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === AGENTS)!;
+  await ore("edit", src.id, "--skills", [...new Set([...src.skills, ...names.map((n) => n.toLowerCase())])].join(","));
+  await page.reload();
+  await page.getByRole("button", { name: /^Home/ }).click();
+  await page.locator(".home-skill", { hasText: "Sleep" }).waitFor();
+}
+
+const skillTiles = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".home .home-skill")].map((t) => {
+    const r = t.getBoundingClientRect();
+    return { name: t.querySelector(".home-open")!.textContent!, left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+  }));
+
+// D445 sets Home's skills in two columns, a collection whole in one. In WebKit a collection's gap below it (a bottom
+// margin on a group that may not break) stopped the columns balancing: every collection stood in the left column
+// and the right half of Home was empty.
+journey("Home: skills in several collections fill both columns, none left empty (D445)", async (page) => {
+  await moreLifeSkills(page);
+  const tiles = await skillTiles(page);
+  if (new Set(tiles.map((t) => t.left)).size < 2) throw new Error(`Home's skills stand in one column: ${JSON.stringify(tiles)}`);
+  // The gap sits above each collection after the first, so a column's first one must still start level with the other's.
+  const tops = [...new Set(tiles.map((t) => t.left))].map((left) => Math.min(...tiles.filter((t) => t.left === left).map((t) => t.top)));
+  if (Math.max(...tops) - Math.min(...tops) > 1) throw new Error(`Home's two columns start at different heights: ${JSON.stringify(tops)}`);
+});
+
+// Month rehearsal, 2026-12-25: WebKit paints an element whose transform moves as if the columns weren't there, so
+// the swelling gem of a skill in the right column stood loose under the left one, its own place empty.
+// ↑↓ go to the nearest tile in the row above or below. In two columns whose collections end at different heights,
+// ↓ on a collection's last tile in the left column went to the right column's tile beside the gap, skipping the
+// left column's next collection, and ↑ from there did not come back.
+journey("Home: ↓ and ↑ stay in a skill tile's own column (D445)", async (page) => {
+  await moreLifeSkills(page);
+  const tiles = await skillTiles(page);
+  if (new Set(tiles.map((t) => t.left)).size < 2) throw new Error(`Home's skills stand in one column: ${JSON.stringify(tiles)}`);
+  const focused = () => page.evaluate(() => document.activeElement?.closest(".home-skill")?.querySelector(".home-open")?.textContent ?? null);
+  const wrong: string[] = [];
+  for (const [i, t] of tiles.entries()) {
+    for (const key of ["ArrowDown", "ArrowUp"] as const) {
+      const column = tiles.filter((o) => Math.abs(o.left - t.left) < 2 && (key === "ArrowDown" ? o.top > t.bottom - 1 : o.bottom < t.top + 1));
+      if (!column.length) continue;
+      const want = column.sort((a, b) => (key === "ArrowDown" ? a.top - b.top : b.top - a.top))[0]!.name;
+      await page.locator(".home .home-skill .home-open").nth(i).focus();
+      await page.keyboard.press(key);
+      const got = await focused();
+      if (got !== want) wrong.push(`${key} from ${t.name} went to ${got}, not ${want}`);
+    }
+  }
+  if (wrong.length) throw new Error(wrong.join("; "));
+});
+
+// Month rehearsal, 2026-12-26, course M11: it said "8 min left" over an empty progress line, as if he had stopped partway.
+journey("Home: a course's next lesson, not opened yet, says its whole length, with no reading line", async (page) => {
+  const { updateItemMeta } = (await import(join(import.meta.dir, "../../../../packages/core/src/items.ts"))) as { updateItemMeta: (lib: { root: string }, id: string, patch: (m: object) => object) => Promise<unknown> };
+  const made: string[] = [];
+  try {
+    for (const n of [1, 2]) {
+      const file = await textFile(`next-lesson-${n}.md`, `# Next lesson ${n}\n\n${"A lesson of some length, to be read through. ".repeat(100)}`);
+      const { id } = (await ore("add", file, "--no-enrich")) as { id: string };
+      made.push(id);
+      await updateItemMeta({ root: LIB }, id, (m) => ({ ...m, course: { id: "next-course", title: "Next course", part: n }, ...(n === 1 && { status: "done", opened_at: new Date().toISOString() }) }));
+    }
+    await page.reload();
+    const row = page.locator(".home-read").filter({ hasText: "Next lesson 2" });
+    await row.waitFor();
+    const left = await row.locator(".home-left").innerText();
+    if (!/^\d+ min$/.test(left)) throw new Error(`a lesson never opened says "${left}"`);
+    if (await row.locator(".thumb-line").count()) throw new Error("a lesson never opened has a reading line");
+  } finally {
+    for (const id of made) await ore("archive", id).catch(() => {});
+  }
 });

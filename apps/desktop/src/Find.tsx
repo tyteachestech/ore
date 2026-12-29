@@ -1,3 +1,4 @@
+import { plainDigits } from "../../../packages/core/src/small-digits";
 import { ArrowDown, ArrowUp, X } from "./icons";
 import { rectOf, reveal as layOut, slabOf } from "./slabs";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -10,8 +11,9 @@ import { OVER, paint, unpaint } from "./paint";
 
 const FOLD: Record<string, string> = { "’": "'", "‘": "'", "“": '"', "”": '"' };
 
-/** Case, curly quotes and whitespace folded one character for one, so offsets stay put. */
+/** Case, curly quotes, small digits (B₁₂) and whitespace folded one character for one, so offsets stay put. */
 export function fold(s: string): string {
+  s = plainDigits(s);
   // Whole-string lowercase when it keeps the length (almost always): a book folds in milliseconds,
   // where a callback per character took ~100 ms a keystroke.
   const lower = s.toLowerCase();
@@ -144,11 +146,14 @@ function scrollerOf(node: Node): HTMLElement | null {
   return null;
 }
 
-/** The part of a scroller he can see: below the pinned video player when there is one. */
-function viewOf(el: HTMLElement) {
+/** The part of a scroller a match can be seen in: below the pinned video player when there is one, and below the find
+ *  bar where the match would lie under it. */
+function viewOf(el: HTMLElement, match?: DOMRect) {
   const box = el.getBoundingClientRect();
   const pin = el.querySelector(".player-pin")?.getBoundingClientRect();
-  return { top: Math.max(box.top, pin && pin.bottom > box.top ? pin.bottom : box.top), bottom: box.bottom };
+  const bar = document.querySelector(".find-bar")?.getBoundingClientRect();
+  const over = bar && match && bar.bottom < box.bottom && bar.left < match.right && bar.right > match.left ? bar.bottom : box.top;
+  return { top: Math.max(box.top, pin && pin.bottom > box.top ? pin.bottom : box.top, over), bottom: box.bottom };
 }
 
 /** Brings a match into view a third of the way down, as the quiz's passages do (D55); left alone when already in view.
@@ -159,7 +164,7 @@ function reveal(r: Range) {
   if (!r.getBoundingClientRect().height) return;
   for (let el = scrollerOf(r.startContainer); el; el = scrollerOf(el)) {
     const rect = r.getBoundingClientRect();
-    const v = viewOf(el);
+    const v = viewOf(el, rect);
     if (rect.top >= v.top && rect.bottom <= v.bottom) continue;
     el.scrollTop += rect.top - (v.top + (v.bottom - v.top) / 3);
   }

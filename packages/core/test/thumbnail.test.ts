@@ -27,7 +27,21 @@ describe("thumbnails (D77)", () => {
     expect(pageImage("<head><meta content='https://cdn.x/t.png' name='twitter:image'></head>", base)).toBe("https://cdn.x/t.png");
     expect(pageImage('<head><link rel="apple-touch-icon" sizes="180x180" href="/icon.png"></head>', base)).toBe("https://example.com/icon.png");
     expect(pageImage('<head><link rel="icon" href="/favicon.ico"></head>', base)).toBeUndefined();
+    // PubMed Central's card is the library's notice, the same on every paper (food2 M26).
+    expect(pageImage('<head><meta name="og:image" content="https://cdn.ncbi.nlm.nih.gov/pmc/cms/images/pmc-card-share.jpg?_=0"></head>', base)).toBeUndefined();
     expect(pageImage('<head><meta property="og:image" content="data:image/png;base64,AAAA"></head>', base)).toBeUndefined();
+  });
+
+  test("a paper that names no picture has its first figure's, never the archive's logo", () => {
+    const icon = '<link rel="apple-touch-icon" href="/static/icon.png">';
+    const arxiv = (body: string) => `<html><head>${icon}</head><body><img src="/arxiv-logo.png"><article class="ltx_document">${body}</article></body></html>`;
+    const figure = '<figure class="ltx_table"><table></table></figure><figure class="ltx_figure"><img src="2612.00001v1/arch.svg"><img src="2612.00001v1/trend.png" class="ltx_graphics"></figure>';
+    for (const page of ["abs/2612.00001", "html/2612.00001v1", "pdf/2612.00001"]) expect(pageImage(arxiv(figure), `https://arxiv.org/${page}`)).toBe("https://arxiv.org/html/2612.00001v1/trend.png");
+    expect(pageImage(arxiv("<p>No figures.</p>"), "https://arxiv.org/abs/2612.00001")).toBeUndefined();
+    expect(pageImage(arxiv('<base href="/html/2612.00001v1/"><figure><img src="x1.png"></figure>'), "https://arxiv.org/html/2612.00001v1")).toBe("https://arxiv.org/html/2612.00001v1/x1.png");
+    expect(pageImage(arxiv('<figure><table></table></figure><footer><img src="/funder.png"></footer>'), "https://arxiv.org/html/2612.00001v1")).toBeUndefined();
+    const pmc = `<head><meta name="citation_title" content="Kites">${icon}</head><body><img src="/seal.png"><figure class="fig"><img class="graphic" src="https://cdn.ncbi.nlm.nih.gov/pmc/blobs/1/fig1.jpg"></figure></body>`;
+    expect(pageImage(pmc, "https://pmc.ncbi.nlm.nih.gov/articles/PMC1/")).toBe("https://cdn.ncbi.nlm.nih.gov/pmc/blobs/1/fig1.jpg");
   });
 
   test("epubCover: cover-image property, else <meta name=cover>, else an image named cover", () => {

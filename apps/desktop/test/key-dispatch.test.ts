@@ -22,7 +22,8 @@ function review(scope: Record<string, unknown> = {}) {
   return callback("Review", "keyRef.current = ", ";\n  useEffect", {
     paused: false, under: false, root: { current: surface }, document: { body: surface, querySelectorAll: () => [] },
     is, inTextField, reviewDigit, s: { busy: false }, phase: "checked", asking: false, end: null, quick: false,
-    card: { id: "A", kind: "card" }, shownAnswerAt: { current: Date.now() - 1000 }, lastKey: { current: "" }, suggested: 3, PHONE: false, passage: null,
+    card: { id: "A", kind: "card" }, shownAnswerAt: { current: Date.now() - 1000 }, lastKey: { current: "" }, suggested: 3, landing: { current: null }, PHONE: false, passage: null,
+    flushSync: (f: () => void) => f(), sureRef: { current: null },
     ...scope,
   });
 }

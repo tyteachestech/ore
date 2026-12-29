@@ -44,7 +44,7 @@ function Deck({ slide, failed }: { slide: number; failed: boolean }) {
   }, [shown, total, index, goToIndex]);
 
   if (failed || status === "error") return <p className="loading">This deck’s slides can’t be shown here. Open the original from ⋯ to see them.</p>;
-  if (!presentation) return <p className="loading"><Working stage="read" label="Opening the original…" /></p>;
+  if (!presentation) return <p className="loading"><Working label="Opening the original…" /></p>;
   return (
     <>
       {total > 1 && (

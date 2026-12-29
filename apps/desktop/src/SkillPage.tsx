@@ -1,44 +1,47 @@
-import { Archive, BookOpen, CaretRight, Check, ListBullets, Pickaxe, Plus, Question as QuestionIcon, SidebarRight, Target, X } from "./icons";
+import { SkillThenNow } from "./SkillThenNow";
+import { ArrowLeft, TryIcon, Archive, BookOpen, ListBullets, Pickaxe, Plus, Question as QuestionIcon, Target, X } from "./icons";
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
-import { ranked } from "./match";
 import { HeadSearch } from "./HeadSearch";
 import { ImportanceIcon, levelOf } from "./importance";
-import { PixelBook, PixelQuestion, PixelTry } from "./PixelIcon";
-import { HeadTab, HeadTabs, toOpenTab } from "./HeadTabs";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Grow } from "./Grow";
 import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
 import * as Popover from "@radix-ui/react-popover";
-import * as Tabs from "@radix-ui/react-tabs";
 import { focusFilter, hasIcon, IconPicker, SkillIcon } from "./IconPicker";
 import { is, isNotes, label, useKeymap, keepKeysIn } from "./keys";
-import { clickBelow, LinkedFrom, NoteBody, useNotes } from "./Notes";
+import { LinkedFrom, NoteBody, useNotes } from "./Notes";
 import { FindBar, onceFound } from "./Find";
 import { escTaken, Hint } from "./Hint";
-import { useLate, Working } from "./Working";
-import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
-import { DotRing } from "./Ring";
-import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
+import { MoreButton, useTapCloses, type MenuAction } from "./Menu";
+import { wordsFit } from "./fit-words";
+import { ProgressRing } from "./Ring";
+import { ShownCounts, ShownLine, shownShare } from "./Shown";
 import { change, valueChange } from "./change";
-import { addedAgain, importHistory } from "./import-actions";
-import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Question, type Research, type Skill, type SkillStats } from "./ore";
-import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits, useQuestions } from "./Questions";
+import { ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
+import { questionText, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
-import { Roll } from "./Roll";
-import { errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+import { focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
-import { Forge, Tools, TryingNow, TryPage, useTries, type Sub } from "./Forge";
-import { passageText } from "./text";
-import { ExerciseText } from "./ExerciseText";
-import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
+import { useTries, type Sub } from "./Forge";
+import { MINUTES, type Ten, type TenStep } from "./ten-minutes";
+import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
+import { store } from "./store";
+import { SkillDesk } from "./skill/SkillDesk";
+import { citesOf, plain } from "./skill/Margin";
+import { QuestionsView } from "./skill/QuestionsView";
+import { useSkillRecall } from "./skill/recall-run";
+import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu";
+import { toFirstRow } from "./skill/rows";
+import { Strip } from "./skill/Strip";
+import { TriesView } from "./skill/TriesView";
 
-type Props = {
+import { useDrawingFocus } from "./skill/useDrawingFocus";
+
+export type Props = {
   skill: Skill;
-  /** The list's title: which sources it shows (To read, Done, Archived). */
-  view: ReactNode;
   /** The Mac's page tabs beside Note (D437): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
-  sources?: { status: string; archived: boolean; go: (s: never, focusList?: boolean) => void; details: ReactNode };
+  sources?: { status: string; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: ReactNode };
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
   search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
   targets: LinkTarget[];
@@ -52,6 +55,8 @@ type Props = {
   onReview: (item: string) => void;
   /** Opens a source that answers, or may answer, a question (D75). */
   onOpenSource: (id: string) => void;
+  /** Opens a source at a passage (`q:start:end` and its words, as a citation does). */
+  onOpenAt?: (id: string, at: string) => void;
   /** After a source was added from a question's research, or a question was added. */
   onAdded: () => void;
   /** Opens the add-source panel, filing into this skill. */
@@ -67,7 +72,13 @@ type Props = {
   onFound: () => void;
   /** The skill's sources, in the view the title names. */
   children: ReactNode;
-  /** Where the page is (D322): itself, its Forge, or one try's page. */
+  /** The Mac's side column (D440): the sources to read, in the list's order (its first few are Read next), and how many are finished and archived. */
+  shelf?: { toread: Item[]; finished: number; archived: number };
+  /** The sources could not be read: the row of three says so. */
+  unread?: boolean;
+  /** Review only this skill's exercises (after a recall; the skill's menu has it too). */
+  onReviewSkill?: () => void;
+  /** Where the page is (D322): itself, its Tries, or one try's page. */
   sub: Sub;
   onSub: (s: Sub) => void;
   /** The iPhone (D438): the note is the page, under the title and his try; Sources,
@@ -81,7 +92,12 @@ type Props = {
 /** A skill's page (D46). On the Mac the note is the page (D437): one tab row, Note beside the
  *  lists of sources, over a single scroll; his try, his questions (D47) and the note's outline sit in a quiet side
  *  column he can hide. The iPhone keeps its one column, the note behind its own row. */
-export function SkillPage({ skill, view, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, phone, sub, onSub }: Props) {
+export function SkillPage(p: Props) {
+  // The Mac's page is its own (skill/SkillDesk.tsx): the note as spreads, its drawings at the page's width.
+  return p.phone ? <PhoneSkillPage {...p} phone={p.phone} /> : <SkillDesk {...p} />;
+}
+
+function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, unread, onReviewSkill, phone, sub, onSub }: Props & { phone: NonNullable<Props["phone"]> }) {
   const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -89,74 +105,26 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   const noteCol = useRef<HTMLDivElement>(null);
   const noteScroll = `ore.skillnote.scroll.${skill.id}`;
   const loaded = notes.text !== null;
-  // The Mac's page: the note, or one list of sources. Kept per skill.
-  const tabKey = `ore.skill-tab.${skill.id}`;
-  const [tab, setTabState] = useState<"read" | "note">(() => ((load(tabKey) ?? "note") === "note" ? "note" : "read"));
-  const setTab = (t: "read" | "note") => {
-    if (t === "note") save(tabKey, "note");
-    else if ((load(tabKey) ?? "note") === "note") save(tabKey, sources?.status ?? "toread");
-    // Measured now, while the old tab is still there: a scroll the page has not heard of yet (a jump just made, a slow
-    // machine) must still hold the column tall, or the short list lets the page fall to its top (F2177).
-    fitRail();
-    setTabState(t);
-  };
   /** True while the saved place is being put back: those scrolls aren't his. */
   const restoring = useRef(false);
   useEffect(() => {
     // On the iPhone the page is the note, and the screen scrolls it (D438).
-    const el = phone ? pageRef.current?.closest<HTMLElement>(".phone-page") : pageRef.current;
+    const el = pageRef.current?.closest<HTMLElement>(".phone-page");
     const want = Number(load(noteScroll) ?? 0);
     // A ⌘K match decides where the note is instead.
-    if (!loaded || !el || !(want > 0) || findInNote || (!phone && tab !== "note")) return;
-    // The editor lays out over a few frames: set it until the column is tall enough to hold it.
-    let n = 0;
-    let raf = 0;
-    const stop = () => void (restoring.current = false);
-    const put = () => {
-      el.scrollTop = want;
-      if (Math.abs(el.scrollTop - want) > 1 && ++n < 30) raf = requestAnimationFrame(put);
-      else raf = requestAnimationFrame(stop);
-    };
-    restoring.current = true;
-    // He scrolls first: his place wins.
-    el.addEventListener(phone ? "touchstart" : "wheel", () => (cancelAnimationFrame(raf), stop()), { once: true });
-    put();
-    return () => (cancelAnimationFrame(raf), stop());
+    if (!loaded || !el || !(want > 0) || findInNote) return;
+    return holdScroll(el, want, restoring, "touchstart");
   }, [loaded, noteScroll]);
   const editor = useRef<NoteEditorHandle>(null);
-  // The closed-book popup: the D41 warm-up, or the Dig at his goal (D325).
-  const [recalling, setRecalling] = useState<"warm" | "goal" | null>(null);
   // The iPhone's sheets: one open at a time, at its medium height first.
   const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(null);
   const [large, setLarge] = useState(false);
   const setSheet = (s: typeof sheet) => (setLarge(false), setSheetState(s));
   /** The sheet on screen: none while a screen it led to is over the page; back with Back, as he left it. */
-  const onTop = phone?.covered ? null : sheet;
-  // A session that ended by offering this skill's dig opens it here.
-  const digAsked = useDigAsked();
-  useEffect(() => {
-    if (!digAsked) return;
-    askDig(null);
-    if (digAsked === skill.id && skill.goal) setRecalling("goal");
-  }, [digAsked, skill.id, skill.goal]);
-  // The warm-up stays while he writes his first lines (it would vanish at the first keystroke, as if
-  // typing had closed something); it goes once a recall is saved, or on the next visit.
-  const [warmUp, setWarmUp] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (warmUp === null && notes.text !== null) setWarmUp(notes.text === "");
-  }, [warmUp, notes.text]);
-  const append = useCallback(
-    async (t: string, heading: string) => {
-      const ok = await notes.append(t, heading);
-      if (ok) setWarmUp(false);
-      return ok;
-    },
-    [notes],
-  );
-
+  const onTop = phone.covered ? null : sheet;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || recalling) return;
+      if (blocked || recall.busy) return;
       if (isNotes(e)) {
         e.preventDefault();
         editor.current?.focus();
@@ -173,7 +141,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   const [searching, setSearching] = useState(false);
   const stats = useStats(skill.id);
   const pageRef = useRef<HTMLDivElement>(null);
-  // A Forge or try he reopens the app on takes the keys. The same wrapper
+  // Tries, or a try, he reopens the app on takes the keys. The same wrapper
   // stays mounted when another device removes the plan under the caret.
   const subRef = useRef<HTMLDivElement>(null);
   const onSubPage = !!sub && (sub === "forge" || !!tries.ts);
@@ -184,263 +152,33 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   const [find, setFind] = useState({ open: false, query: "", focus: 0, note: false });
   useEffect(() => {
     if (!loaded || !findInNote) return;
-    // The match is in the note, whichever tab this skill was left on.
-    if (tab !== "note") return void setTab("note");
     const query = findInNote;
     return onceFound(() => noteCol.current?.querySelector<HTMLElement>(".skill-note"), query, () => {
       setFind((f) => ({ open: true, query, focus: f.focus + 1, note: true }));
       onFound();
     });
-  }, [loaded, findInNote, tab]);
-  const trying = (
-    <TryingNow
-      tries={tries}
-      onSub={onSub}
-      head={(action, actions, body) => (
-        <Fold id="tries" title="Trying now" icon={PixelTry} tone="apply" action={action} actions={actions}>
-          {body}
-        </Fold>
-      )}
-    />
-  );
-  const questions = <Questions skill={skill} onMatches={onMatches} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />;
-  const tabRead = useRef(false);
-  useEffect(() => {
-    if (!sources || tab !== "read") return;
-    const kept = load(tabKey);
-    if (!tabRead.current && (kept === "toread" || kept === "done") && kept !== sources.status) sources.go(kept as never, false);
-    else save(tabKey, sources.status);
-    tabRead.current = true;
-  }, [tab, sources?.status]);
-  // Back on the note, it is where he left it.
+  }, [loaded, findInNote]);
+  // His questions, one open over the note at a time (skill/QuestionsView.tsx).
+  const qs = useQuestions("skill", skill.id);
+  const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
+  const [question, setQuestion] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [asked, setAsked] = useState({ query: "", open: false });
+  const askSheet = (id: string | null, ask = false) => (setQuestion(id), setAsking(ask), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
+  const recalls = useRecalls(skill.id);
   useLayoutEffect(() => {
-    const el = phone ? null : pageRef.current;
-    if (!el) return;
-    const want = tab === "note" ? Number(load(noteScroll) ?? 0) : 0;
-    // A list starts at its top, under the tab row if that was stuck.
-    if (!(want > 0)) return void (el.scrollTop = Math.min(el.scrollTop, headH(el)));
-    let n = 0;
-    let raf = 0;
-    restoring.current = true;
-    const put = () => {
-      el.scrollTop = want;
-      if (Math.abs(el.scrollTop - want) > 1 && ++n < 30) raf = requestAnimationFrame(put);
-      else raf = requestAnimationFrame(() => void (restoring.current = false));
-    };
-    put();
-    return () => (cancelAnimationFrame(raf), void (restoring.current = false));
-  }, [tab]);
-  const cur = tab === "note" ? "note" : (sources?.status ?? "toread");
-  const pick = (v: string) => {
-    // A search belongs to the list it was typed over.
-    if (v !== cur) (search.set(""), setSearching(false));
-    if (v === "note") return void setTab("note");
-    save(tabKey, v);
-    fitRail(); // as in setTab (F2177)
-    setTabState("read");
-    if (v !== sources?.status) sources?.go(v as never, false);
-  };
-  const tabList: [string, string, string, "notes" | "go-toread" | "go-done" | undefined][] = [
-    ["note", "Note", "What you know, in your words", "notes"],
-    ["toread", "To read", "Sources to read", "go-toread"],
-    ["done", "Done", "Sources you finished", "go-done"],
-    ...(sources?.archived || sources?.status === "archived" ? [["archived", "Archived", "Archived sources", undefined] as [string, string, string, undefined]] : []),
-  ];
-  const tabs = sources && (
-    <Tabs.Root value={cur} onValueChange={pick}>
-      <Tabs.List className="side-tabs skill-tabs" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
-        {tabList.map(([id, name, hint, k]) => (
-          <span key={id} style={{ display: "contents" }} onFocusCapture={(e) => id !== cur && e.target instanceof HTMLElement && e.target.matches("[role=tab]") && pick(id)}>
-            <Hint text={hint} keys={k}>
-              <Tabs.Trigger value={id} tabIndex={id === cur ? 0 : -1}>{name}</Tabs.Trigger>
-            </Hint>
-          </span>
-        ))}
-      </Tabs.List>
-    </Tabs.Root>
-  );
-  // The side column needs room beside a readable note: under that it floats, opened by its toggle.
-  const [narrow, setNarrow] = useState(false);
-  useLayoutEffect(() => {
-    const el = pageRef.current;
-    if (phone || !el || typeof ResizeObserver === "undefined") return;
-    const fit = () => {
-      const now = el.clientWidth < 930;
-      if (now && railRef.current?.contains(document.activeElement)) railBtn.current?.focus();
-      setNarrow(now);
-      fitRail();
-    };
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    fit();
-    return () => ro.disconnect();
-  }, [onSubPage]);
-  /** The side column fills what the window shows under the header, and all of it once the header has scrolled away. */
-  const fitRail = () => {
-    const el = pageRef.current;
-    if (phone || !el) return;
-    const head = headH(el);
-    el.style.setProperty("--rail-h", `${Math.round(el.clientHeight - Math.max(6, head - el.scrollTop))}px`);
-    // Once the tab row is stuck it stays stuck, whatever tab or search makes the column shorter; back at the top, a short list has no empty scroll.
-    // The lists end on a whole row when they can't all show: the next row's first line fades as the sign of more.
-    const box = el.querySelector<HTMLElement>(".skill-rail .skill-rail-lists");
-    if (box && box.scrollTop === 0) {
-      box.style.maxHeight = "";
-      delete box.dataset.cut;
-      if (box.scrollHeight > box.clientHeight + 6) {
-        box.dataset.cut = "1";
-        const top = box.getBoundingClientRect().top;
-        const limit = box.getBoundingClientRect().bottom - 34;
-        const ends = [...box.querySelectorAll<HTMLElement>(".question, .try-now, p.quiet")].map((r) => r.getBoundingClientRect().bottom).filter((b) => b <= limit + 2);
-        if (ends.length) box.style.maxHeight = `${Math.round(Math.max(...ends) - top + 34)}px`;
-      }
-    }
-    // The outline too: whole rows, the next one fading.
-    const list = el.querySelector<HTMLElement>(".skill-part-list");
-    const row = list?.querySelector<HTMLElement>(".skill-part")?.offsetHeight ?? 0;
-    if (list && row) {
-      list.style.maxHeight = "";
-      if (list.scrollHeight > list.clientHeight + 6) list.style.maxHeight = `${Math.floor((list.clientHeight - 22) / row) * row + 22}px`;
-    }
-    if (el.scrollTop >= head - 1) el.style.setProperty("--col-min", `${el.clientHeight - 32}px`);
-    else if (el.scrollTop <= 0) el.style.setProperty("--col-min", "0px");
-  };
-  useLayoutEffect(fitRail);
-  /** The block at the top of the note and how far under the tab row it sits: kept there when the column's width changes (the side column hides, the window resizes). */
-  const anchor = useRef<{ el: HTMLElement; off: number } | null>(null);
-  const markAnchor = (el: HTMLElement) => {
-    const line = el.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0;
-    const first = [...el.querySelectorAll<HTMLElement>(".note-page .ProseMirror > *")].find((b) => b.getBoundingClientRect().bottom > line);
-    anchor.current = first && el.scrollTop > 0 ? { el: first, off: first.getBoundingClientRect().top - line } : null;
-  };
-  useLayoutEffect(() => {
-    const col = noteCol.current, page = pageRef.current;
-    if (phone || !col || !page || typeof ResizeObserver === "undefined") return;
-    let w = col.clientWidth;
-    const ro = new ResizeObserver(() => {
-      if (col.clientWidth === w) return;
-      w = col.clientWidth;
-      const a = anchor.current;
-      const line = page.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0;
-      if (a?.el.isConnected) page.scrollTop += a.el.getBoundingClientRect().top - line - a.off;
-      fitRail();
-    });
-    ro.observe(col);
-    return () => ro.disconnect();
-  }, [tab, loaded]);
-  /** What opened the floating panel from the keyboard: closing it goes back there. */
-  const opener = useRef<HTMLElement | null>(null);
-  const wantRail = useRef(false);
-  const [railPref, setRailPref] = useState(() => load("ore.skill-rail-shown") !== "0");
-  const [railPeek, setRailPeek] = useState(false);
-  const railShown = narrow ? railPeek : railPref;
-  const toggleRail = (byKey = false) => {
-    const open = narrow ? railPeek : railPref;
-    if (open && railRef.current?.contains(document.activeElement)) (opener.current?.isConnected ? opener.current : railBtn.current)?.focus({ preventScroll: true });
-    if (!open) opener.current = byKey && document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-    if (narrow) setRailPeek((v) => !v);
-    else (save("ore.skill-rail-shown", railPref ? "0" : "1"), setRailPref(!railPref));
-  };
-  useEffect(() => setRailPeek(false), [narrow]);
-  const railRef = useRef<HTMLElement>(null);
-  const railBtn = useRef<HTMLButtonElement>(null);
-  const floating = narrow && railPeek;
-  useEffect(() => {
-    if (!floating) return;
-    railRef.current?.querySelector<HTMLElement>("button, [tabindex='0']")?.focus({ preventScroll: true });
-    const close = () => (setRailPeek(false), (opener.current?.isConnected ? opener.current : railBtn.current)?.focus({ preventScroll: true }));
-    // One Esc closes it, also with a hint showing (a hint is not a layer he sees).
-    const key = (e: KeyboardEvent) => e.key === "Escape" && !escTaken(e) && (e.preventDefault(), close());
-    const inside = (t: EventTarget | null) => t instanceof Node && (railRef.current?.contains(t) || railBtn.current?.contains(t) || (t instanceof Element && !!t.closest("[data-radix-popper-content-wrapper], .hint, .popover")));
-    const down = (e: MouseEvent) => !inside(e.target) && setRailPeek(false);
-    const focus = (e: FocusEvent) => !inside(e.target) && setRailPeek(false);
-    window.addEventListener("focusin", focus);
-    window.addEventListener("keydown", key);
-    window.addEventListener("mousedown", down);
-    return () => (window.removeEventListener("keydown", key), window.removeEventListener("mousedown", down), window.removeEventListener("focusin", focus));
-  }, [floating]);
-  useEffect(() => {
-    if (phone) return;
-    const regions = () => [pageRef.current?.querySelector<HTMLElement>(".skill-tabs [aria-selected='true']"), pageRef.current?.querySelector<HTMLElement>(".skill-main [contenteditable='true'], .skill-main .list"), railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")].filter((x): x is HTMLElement => !!x);
-    const onKey = (e: KeyboardEvent) => {
-      if (blocked || recalling || onSubPage) return;
-      if (is(e, "go-toread")) pick("toread");
-      else if (is(e, "go-done")) pick("done");
-      else if (is(e, "side-panel")) (e.preventDefault(), e.stopPropagation(), toggleRail(true));
-      else if (e.key === "F6") {
-        e.preventDefault();
-        const rs = regions();
-        const el = document.activeElement as HTMLElement | null;
-        const at = el?.closest(".skill-rail") ? 2 : el?.closest(".skill-bar") ? 0 : el?.closest(".skill-main") ? 1 : -1;
-        // Narrow, the side panel is a region too: F6 past the main column opens it.
-        if (!railShown && ((at === 1 && !e.shiftKey) || (at === 0 && e.shiftKey))) return void ((wantRail.current = !narrow), toggleRail(true));
-        const to = rs[(at + (e.shiftKey ? rs.length - 1 : 1) + rs.length) % rs.length];
-        if (to?.isContentEditable) enterNote(to);
-        else to?.focus({ preventScroll: true });
-      } else if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && tab === "note" && (e.target as HTMLElement | null)?.closest?.(".skill-tabs")) {
-        // Tab from the tab row goes into the note, and the page stays where it is.
-        const ed = pageRef.current?.querySelector<HTMLElement>(".skill-main [contenteditable='true']");
-        if (ed) (e.preventDefault(), enterNote(ed));
-      } else if (isNotes(e) && tab !== "note") {
-        e.preventDefault();
-        e.stopPropagation();
-        setTab("note");
-        focusNote();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  });
-  useEffect(() => {
-    if (railShown && wantRail.current) railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")?.focus({ preventScroll: true });
-    wantRail.current = false;
-  }, [railShown]);
-  /** The caret into the note once its editor is drawn: on a tab just switched to Note it mounts a few frames later. */
-  const focusNote = () => {
-    let n = 0;
-    const go = () => {
-      const ed = pageRef.current?.querySelector<HTMLElement>(".note-page [contenteditable='true']");
-      if (ed && editor.current) editor.current.focus();
-      else if (++n < 120) requestAnimationFrame(go);
-    };
-    requestAnimationFrame(go);
-  };
-  /** Focus into the note by key: the editor would scroll to its caret, and the reading place is his. */
-  const enterNote = (ed: HTMLElement) => {
-    const page = pageRef.current;
-    const y = page?.scrollTop ?? 0;
-    restoring.current = true;
-    ed.focus({ preventScroll: true });
-    // The caret starts in the first block he can see, so the first arrow key moves from where he is reading.
-    const line = page?.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0;
-    const first = y > 0 ? [...ed.querySelectorAll<HTMLElement>(":scope > :is(p, h1, h2, h3, h4)")].find((b) => b.getBoundingClientRect().top >= line) : null;
-    if (first) window.getSelection()?.collapse(first, 0);
-    let n = 0;
-    const hold = () => {
-      if (page && page.scrollTop !== y) page.scrollTop = y;
-      if (++n < 4) requestAnimationFrame(hold);
-      else restoring.current = false;
-    };
-    hold();
-  };
+    if (!onMatches) return;
+    const m = new Map<string, string[]>();
+    for (const q of qs.qs ?? []) if (q.status === "open") for (const x of q.matches) m.set(x.item, [...(m.get(x.item) ?? []), questionText(q)]);
+    onMatches(m);
+  }, [qs.qs, onMatches]);
   const pinned = useRef(0);
   const [part, setPart] = useState(0);
-  // The current part stays in sight in a side column scrolled or too short to show it.
-  useEffect(() => {
-    const r = railRef.current;
-    const row = r?.querySelector<HTMLElement>(".skill-part[aria-current]");
-    const box = r?.querySelector<HTMLElement>(".skill-part-list");
-    if (!row || !box || box.matches(":hover")) return;
-    // Only the outline's own list moves: his try and questions stay where he put them.
-    const a = row.getBoundingClientRect(), b = box.getBoundingClientRect();
-    if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 28;
-    else if (a.top < b.top) box.scrollTop -= b.top - a.top + 28;
-  }, [part, railShown, narrow, tab]);
   const spy = (el: HTMLElement) => {
     if (pinned.current && Date.now() - pinned.current < 400) return;
     pinned.current = 0;
     const hs = [...el.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")];
-    const top = (el.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0) + 86;
+    const top = 86;
     let at = 0;
     hs.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) at = i; });
     // At the foot of the page the last parts can't scroll up to the line: the last one in sight is where he is.
@@ -448,7 +186,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     setPart(at);
   };
   useEffect(() => {
-    const el = phone ? pageRef.current?.closest<HTMLElement>(".phone-page") : null;
+    const el = pageRef.current?.closest<HTMLElement>(".phone-page");
     if (!el) return;
     const on = () => {
       spy(el);
@@ -456,45 +194,43 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     };
     el.addEventListener("scroll", on, { passive: true });
     return () => el.removeEventListener("scroll", on);
-  }, [!!phone, noteScroll]);
-  const parts = useMemo(() => (notes.text ?? "").split("\n").filter((l) => /^#{1,3} /.test(l)).map((l) => ({ depth: l.match(/^#+/)![0].length, text: l.replace(/^#+ /, "") })), [notes.text]);
+  }, [noteScroll]);
+  // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
+  const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
+  const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: p.heading })), [noteParts_]);
   const toPart = (i: number) => {
     pinned.current = Date.now();
     setPart(i);
-    if (narrow) (setRailPeek(false), railBtn.current?.focus());
-    if (i === 0 && !phone) pageRef.current?.scrollTo({ top: 0 });
-    else (phone ? pageRef.current : noteCol.current)?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")[i]?.scrollIntoView({ block: "start" });
+    pageRef.current?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")[i]?.scrollIntoView({ block: "start" });
   };
-  const partKeys = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
-    const all = [...(e.currentTarget.parentElement?.children ?? [])] as HTMLElement[];
-    const i = all.indexOf(e.currentTarget);
-    const to = e.key === "ArrowDown" ? all[i + 1] : e.key === "ArrowUp" ? all[i - 1] : e.key === "Home" ? all[0] : e.key === "End" ? all[all.length - 1] : undefined;
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
-    e.preventDefault();
-    to?.focus();
+  const cites = useMemo(() => citesOf(notes.text ?? "", noteParts_), [notes.text, noteParts_]);
+  const tenBtn = useRef<HTMLButtonElement>(null);
+  const recall = useSkillRecall({
+    skill, notes, parts: noteParts_, tries, blocked, readNext: shelf?.toread[0], notify, host: noteCol,
+    toPart, tenButton: () => tenBtn.current, onOpenSource, onOpenAt, onPassage: onQuestion, onReviewSkill,
+  });
+  const drawing = useDrawingFocus(noteCol, skill, noteParts_, notes.text ?? "", notify);
+  /** To these words in a part of the note, shown for a moment: where an answer went. */
+  const toLine = (i: number, words?: string) => {
+    const want = words && plain(words).slice(0, 40);
+    const at = want ? [...(noteCol.current?.querySelectorAll<HTMLElement>(".ProseMirror :is(li, p)") ?? [])].findLast((e) => plain(e.textContent ?? "").includes(want)) : undefined;
+    if (!at) return toPart(i);
+    at.scrollIntoView({ block: "center" });
+    at.animate?.([{ background: "color-mix(in srgb, var(--question-solid) 34%, transparent)" }, { background: "transparent" }], { duration: 1800, easing: "ease-out" });
   };
   const shown = tries.open;
-  // A try's page, or the Forge: also for a try that is gone (removed, or a link from before), once the tries are read.
+  // A try's page, or Tries: also for a try that is gone (removed, or a link from before), once the tries are read.
   if (onSubPage)
     return (
       <div className="skill-page sub" data-color={skill.color} ref={subRef} tabIndex={-1}>
-        {shown ? <TryPage key={shown.id} skill={skill} t={shown} tries={tries} onSub={onSub} onPassage={onQuestion} onReview={onReview} /> : <Forge skill={skill} tries={tries} onSub={onSub} />}
+        <TriesView one={!!shown} skill={skill} tries={tries} sub={sub} onSub={onSub as (s: Sub) => void} onPassage={onQuestion} onNotYet={() => onSub(null)} onReview={onReview} />
       </div>
     );
   return (
     <div
-      className={`skill-page${phone ? "" : " mac"}${!phone && (narrow || !railShown) ? " solo" : ""}`}
+      className="skill-page pocket"
       data-color={skill.color}
       ref={pageRef}
-      onScroll={phone ? undefined : (e) => {
-        const el = e.currentTarget;
-        if (e.target !== el) return;
-        fitRail();
-        if (tab !== "note") return;
-        spy(el);
-        markAnchor(el);
-        if (!restoring.current) save(noteScroll, String(Math.round(el.scrollTop)));
-      }}
     >
       {find.open && (
         <FindBar
@@ -510,17 +246,17 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             const note = find.note;
             setFind((f) => ({ ...f, open: false }));
             const page = pageRef.current;
-            const to = [note || (!phone && tab === "note") ? noteCol.current?.querySelector<HTMLElement>(".skill-note [contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
+            const to = [note ? noteCol.current?.querySelector<HTMLElement>(".skill-note [contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
             if (to) focusQuietly(to);
           }}
         />
       )}
       <header className="skill-hero">
-        <BadgePicker skill={skill} k={stats?.strength} onChanged={onSkillChanged} notify={notify} />
-        {/* The Mac lays the title and gems over the note's column; the iPhone keeps them children of the header. */}
-        <div className={phone ? "skill-head-phone" : "skill-head-main"}>
+        <BadgePicker skill={skill} k={stats?.shown} onChanged={onSkillChanged} notify={notify} />
+        {/* The Mac lays the title and measures over the note's column; the iPhone keeps them children of the header. */}
+        <div className="skill-head-phone">
         <div className="skill-title">
-          <div className="skill-name-row">
+          <div className="skill-name-row" ref={wordsFit}>
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
             {/* How much it matters (D173), Linear's priority bars; archived, the one thing to do is bring it back. */}
             {skill.archived ? (
@@ -531,34 +267,35 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             ) : (
               <MoreButton className="skill-importance" label={`Importance: ${levelOf(skill).label}`} hint={`Importance: ${levelOf(skill).label}`} icon={<ImportanceIcon skill={skill} />} actions={importance} align="start" />
             )}
+
           </div>
-          <Goal skill={skill} lastTry={lastGoalTry(notes.text)} onTry={() => setRecalling("goal")} onChanged={onSkillChanged} notify={notify} tools={<Tools tries={tries} onSub={onSub} />} />
+          <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         </div>
-        {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <Strength s={stats} color={skill.color} />}
+        <div className="pocket-lines">
+          {stats && <StrengthLine s={stats} />}
+        </div>
         </div>
       </header>
-      {!phone && (
-          <Hint text={railShown ? "Hide side panel" : "Show side panel: your try, questions and outline"} keys="side-panel" side="left">
-            <button ref={railBtn} className={`icon-btn skill-rail-toggle${floating ? " open" : ""}`} aria-label={railShown ? "Hide side panel" : "Show side panel"} aria-expanded={railShown} onClick={() => toggleRail()}>
-              <SidebarRight size={15} aria-hidden="true" />
-            </button>
-          </Hint>
-      )}
-
-      {phone ? (
-        <>
-          {trying}
+      <>
+          <Strip
+            toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}
+            onRead={onOpenSource} onReading={() => setSheet("sources")} onAdd={onAddSource} onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")}
+            onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
+          />
           {/* The note is the page (D438): read and written in place, as in Apple Notes. */}
           <section className="skill-note phone-skill-note" data-tone="note" ref={noteCol}>
-            {warmUp && (
+            <SkillThenNow pair={stats?.then_now} />
+            {recall.warmUp && (
               <div className="warm-up">
                 <b>What do you already know about {skill.name}?</b>
-                <button className="warm-start" onClick={() => setRecalling("warm")}>Start</button>
+                <button className="warm-start" onClick={() => recall.whole("warm")}>Start</button>
               </div>
             )}
             <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
             <LinkedFrom target={ref} onOpen={onOpen} />
+            {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={recall.start} last={(i) => cameWords(recalls.get(noteParts_[i]?.heading ?? ""))} />}
           </section>
+          {drawing}
           {phone.bar && parts.length > 1 && createPortal(
             <button className="phone-icon" aria-label="Contents" onClick={() => setSheet("contents")}>
               <ListBullets size={18} aria-hidden="true" />
@@ -567,13 +304,26 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
           )}
           {/* Liquid Glass's floating toolbar: what sits beside the note, one tap away. */}
           <nav className="phone-skill-tools" aria-label={`${skill.name} tools`}>
-            <button onClick={() => setSheet("sources")}><BookOpen size={20} aria-hidden="true" />Sources</button>
-            <button className="lav" onClick={() => setSheet("questions")}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
-            {skill.goal && <button onClick={() => setRecalling("goal")}><Pickaxe size={20} aria-hidden="true" />{digLeft(skill.id) ? "Continue Dig" : "Dig"}</button>}
+            <button onClick={() => setSheet("sources")}><BookOpen size={20} aria-hidden="true" />Reading</button>
+            <button onClick={() => askSheet(null)}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
+            <button onClick={() => onSub("forge")}><TryIcon size={20} aria-hidden="true" />Tries</button>
+            {!skill.archived && canRecall(skill, noteParts_, [], recall.onTen) && (
+              <RecallMenu
+                skill={skill} parts={noteParts_} drawings={[]} recalls={recalls} onPart={recall.start}
+                onWhole={skill.goal ? () => recall.whole("goal") : undefined} onTen={recall.onTen}
+                trigger={<button ref={tenBtn}><Pickaxe size={20} aria-hidden="true" />Recall</button>}
+              />
+            )}
           </nav>
+          {/* A recall, its recap or Ten minutes: a full sheet over the note, which stays out of sight until he compares (D441). */}
+          {recall.view && !phone.covered && (
+            <PhoneSheet className="phone-skill-sheet phone-recall-sheet" color={skill.color} label={recall.ten ? `Ten minutes on ${skill.name}` : `Recall in ${skill.name}`} title={recall.ten ? "Ten minutes" : skill.name} large onLarge={(l) => !l && recall.close()} onClose={recall.close}>
+              {recall.view}
+            </PhoneSheet>
+          )}
           {onTop === "sources" && (
-            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Sources" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={<>
-              <h2>Sources</h2>
+            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Reading" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={<>
+              <h2>Reading</h2>
               <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
               <button className="phone-icon" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={18} aria-hidden="true" /></button>
             </>}>
@@ -581,8 +331,19 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             </PhoneSheet>
           )}
           {onTop === "questions" && (
-            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Questions" large={large} onLarge={setLarge} onClose={() => setSheet(null)}>
-              <div className="skill-col side">{questions}</div>
+            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Questions" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={question ? (
+              <button className="skill-back" onClick={() => setQuestion(null)}><ArrowLeft size={18} aria-hidden="true" />Questions</button>
+            ) : <>
+              <h2>Questions</h2>
+              <HeadSearch label="Search questions" value={asked.query} onChange={(query) => setAsked((a) => ({ ...a, query }))} open={asked.open} setOpen={(open) => setAsked((a) => ({ ...a, open }))} onKeys={toFirstRow} />
+              <button className="phone-icon" aria-label="Ask a question" onClick={() => setAsking(true)}><Plus size={18} aria-hidden="true" /></button>
+            </>}>
+              <QuestionsView
+                one={!!question} query={asked.query} skill={skill} qs={qs} edits={edits} parts={noteParts_} cites={cites} noteText={notes.text ?? ""} append={notes.append} strike={notes.strike} notify={notify}
+                open={question} onOpen={(id) => (setQuestion(id), setLarge(true))} asking={asking} onAsking={setAsking}
+                onSource={(id, at) => (at?.startsWith("q:") ? (onOpenAt ?? onOpenSource)(id, at) : at ? onQuestion({ item: id, id: `ann:${at}` }) : onOpenSource(id))}
+                onPart={(i, words) => (setSheet(null), requestAnimationFrame(() => toLine(i, words)))} onReview={onReview} onAdded={onAdded}
+              />
             </PhoneSheet>
           )}
           {onTop === "contents" && (
@@ -596,84 +357,47 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
               </div>
             </PhoneSheet>
           )}
-        </>
-      ) : (
-        <div className={`skill-grid${railShown ? "" : " no-rail"}${narrow ? " narrow" : ""}`}>
-          <div className="skill-main">
-            <div className="skill-bar">
-              {tabs}
-              <span className="fold-fill" />
-              {tab === "read" && (
-                <>
-                  <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
-                  {sources?.details}
-                  <Hint text={`Add a source to ${skill.name}`} keys="add">
-                    <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
-                      <Plus size={14} weight="bold" aria-hidden="true" />
-                    </button>
-                  </Hint>
-                </>
-              )}
-            </div>
-            {tab === "read" ? (
-              <div className="skill-col side skill-sources" data-tone="read"><div className="fold-body">{children}</div></div>
-            ) : (
-              <div
-                className={`skill-col note-page${parts.length > 1 ? " long" : ""}`}
-                ref={noteCol}
-                onMouseDown={clickBelow(editor)}
-                onWheel={() => void (pinned.current = 0)}
-                onKeyDownCapture={(e) => {
-                  pinned.current = 0;
-                  // Esc leaves the note for its tab, once nothing of the editor's own is open to close first.
-                  if (e.key === "Escape" && !document.querySelector("[data-radix-popper-content-wrapper], .slash-menu"))
-                    requestAnimationFrame(() => pageRef.current?.querySelector<HTMLElement>(".skill-tabs [aria-selected='true']")?.focus({ preventScroll: true }));
-                }}
-              >
-                <section className="skill-card skill-note" data-tone="note" onMouseDown={clickBelow(editor)}>
-                  {warmUp && (
-                    <div className="warm-up">
-                      <b>What do you already know about {skill.name}?</b>
-                      <Hint text="Without looking. It becomes your note’s first draft, and recalling first makes it stick.">
-                        <button className="warm-start" onClick={() => setRecalling("warm")}>Start</button>
-                      </Hint>
-                    </div>
-                  )}
-                  <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
-                  <LinkedFrom target={ref} onOpen={onOpen} />
-                </section>
-              </div>
-            )}
-          </div>
-          {railShown && (
-            <aside className="skill-rail" ref={railRef} role={floating ? "dialog" : undefined} aria-label={`${skill.name} side panel`}>
-              <div className="skill-col side skill-rail-lists">
-                {trying}
-                {questions}
-              </div>
-              {tab === "note" && parts.length > 1 && (
-                <nav className="skill-card skill-parts" data-tone="note" aria-label="In this note">
-                  <h2 className="rail-label">In this note</h2>
-                  <div className="skill-part-list">
-                    {parts.map((h, i) => (
-                      <button key={i} className="skill-part" data-depth={h.depth} tabIndex={i === part ? 0 : -1} aria-current={i === part ? "location" : undefined} onClick={() => toPart(i)} onKeyDown={partKeys}>{h.text}</button>
-                    ))}
-                  </div>
-                </nav>
-              )}
-            </aside>
-          )}
-        </div>
-      )}
-      {recalling === "warm" && <SkillRecall skill={skill} blocked={blocked} append={append} notify={notify} onClose={() => setRecalling(null)} />}
-      {recalling === "goal" && skill.goal && <DigPopup skill={skill} blocked={blocked} append={append} notify={notify} onPassage={onQuestion} onClose={() => setRecalling(null)} />}
+      </>
+      {recall.popup}
     </div>
   );
 }
 
+/** Puts a page back at a saved place. The note's editor is made and laid out over some frames, a second or more on a
+ *  slow machine, so the place is set again each frame until the page is tall enough to hold it: given up after 30
+ *  frames, a slow machine left the note at the top it had while the editor was still empty (F2181).
+ *  The parts over the note load after it, and the browser's own scroll anchoring would move the place by their height, so
+ *  that is off until he moves.
+ *  His own scroll, key or click first ends it: his place wins. `restoring` is set meanwhile: those scrolls aren't his to save. */
+export function holdScroll(el: HTMLElement, want: number, restoring: { current: boolean }, his: "wheel" | "touchstart"): () => void {
+  const end = performance.now() + 3000;
+  let raf = 0;
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    restoring.current = false;
+  };
+  const mine = () => {
+    stop();
+    for (const t of [his, "keydown", "mousedown"]) el.removeEventListener(t, mine);
+    el.style.overflowAnchor = "";
+  };
+  el.style.overflowAnchor = "none";
+  const put = () => {
+    el.scrollTop = want;
+    if (Math.abs(el.scrollTop - want) > 1 && performance.now() < end) raf = requestAnimationFrame(put);
+    else raf = requestAnimationFrame(stop);
+  };
+  restoring.current = true;
+  for (const t of [his, "keydown", "mousedown"]) el.addEventListener(t, mine, { once: true });
+  put();
+  return mine;
+}
+
 /** The skill's badge opens the icon picker in place, as a Notion page icon does; picks save at once. */
-function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillStats["strength"]; onChanged: () => void; notify: Notify }) {
+export function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillStats["shown"]; onChanged: () => void; notify: Notify }) {
   const [open, setOpen] = useState(false);
+  useTapCloses(open, () => setOpen(false));
+  const badge = useRef<HTMLButtonElement>(null);
   // What each was last set to here: two picks in a row, the second before the first's re-read, undo to the first.
   const shown = useRef({ icon: skill.icon ?? "", color: skill.color ?? "" });
   useEffect(() => void (shown.current = { icon: skill.icon ?? "", color: skill.color ?? "" }), [skill.icon, skill.color]);
@@ -694,9 +418,8 @@ function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillS
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Hint text={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
         <Popover.Trigger asChild>
-          <button className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
-            {/* The icon wears the level's ring (D370): its container says how far the level is. */}
-            <DotRing size={64} share={k ? levelRing(k).share : 0} ghost={k ? levelRing(k).ghost : 0} />
+          <button ref={badge} className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
+            <ProgressRing size={72} share={shownShare(k)} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
           </button>
         </Popover.Trigger>
@@ -727,87 +450,53 @@ function initial(name: string): string {
   return [...new Intl.Segmenter().segment(name)][0]?.segment ?? "";
 }
 
-const FOLDS = "ore.skill-folds";
-function foldedIds(): string[] {
-  try {
-    const v: unknown = JSON.parse(load(FOLDS) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
 
-/** A section that folds to its header (Notion's toggle heading); folds are remembered for every skill. Its
- *  title is a folder tab, or with `menu` the tabs of its views; the caret at the far right folds it. `summary`
- *  stays in the header so a folded section still says what is in it. `actions`: its right-click menu (its
- *  create action), which unfolds it first, as its + does. */
-function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, action, actions = [], children }: { id: string; title: string; icon: typeof PixelBook; tone: string; summary?: ReactNode; summaryFolded?: boolean; menu?: ReactNode; action?: ReactNode; actions?: MenuAction[]; children: ReactNode }) {
-  // On the iPhone a section is a sheet's or the page's, always open (D438).
-  const [open, setOpen] = useState(() => PHONE || !foldedIds().includes(id));
-  const toggle = () => {
-    const next = !open;
-    setOpen(next);
-    const rest = foldedIds().filter((x) => x !== id);
-    save(FOLDS, JSON.stringify(next ? rest : [...rest, id]));
-  };
-  return (
-    // A section's right-click menu is the Mac's. On the iPhone its actions are the buttons in its head, and the
-    // menu library's own touch timer opened it over a held row's menu (F46).
-    <WithMenu actions={PHONE ? [] : actions.map((a) => ({ ...a, run: () => (open || toggle(), a.run()) }))}>
-    <section className="skill-card fold" data-tone={tone}>
-      <div className="card-head">
-        {/* Picking a view of a folded section opens it, or the pick would show nothing. */}
-        <span className="card-title" onClickCapture={() => menu && !open && toggle()}>{menu ?? <HeadTab icon={I} tone={tone}>{title}</HeadTab>}</span>
-        {summary && !(summaryFolded && open) ? <span className="fold-sum">{summary}</span> : <span className="fold-fill" />}
-        {/* Its + adds into the body, so a folded card opens first, or the new row would be hidden. */}
-        {action && <span className="fold-action" onClickCapture={() => !open && toggle()}>{action}</span>}
-        {/* At the far right, past the section's actions (D226, Tyler 2026-11-12): beside the tabs it read as one more view. */}
-        {!PHONE && <Hint text={open ? "Fold" : "Unfold"}>
-          <button className="fold-head caret-only" aria-expanded={open} aria-label={`${open ? "Fold" : "Unfold"} ${title}`} onClick={toggle}>
-            <CaretRight className="caret" size={10} weight="bold" aria-hidden="true" />
-          </button>
-        </Hint>}
-      </div>
-      {open && <div className="fold-body">{children}</div>}
-    </section>
-    </WithMenu>
-  );
-}
-
-
-
-/** `ore stats --skill`: the D23 numbers, strength and its growth line, read again when the library changes under the
- *  open page (an exercise retired in Review over it). */
-function useStats(skill: string): SkillStats | null {
+/** `ore stats --skill`: what he has shown in the skill, read again when the library changes under the
+ *  open page (an exercise retired in Review over it) and once a write to its `questions` or `tries` saved (store.ts): a read
+ *  crossed by one never lands. */
+export function useStats(skill: string): SkillStats | null {
   const [s, setS] = useState<SkillStats | null>(null);
+  const [again, setAgain] = useState(0);
   const changes = useLibraryChanges();
+  const reads = useRef(store.reader()).current;
+  useEffect(() => {
+    const off = ["questions", "tries"].map((key) => store.follow(key, () => setAgain((n) => n + 1)));
+    return () => off.forEach((f) => f());
+  }, []);
   useEffect(() => setS(null), [skill]);
   useEffect(() => {
     let live = true;
+    const read = reads.begin(["questions", "tries"]);
     ore<SkillStats[]>("stats", opt("skill", skill)).then(
-      (r) => live && setS(r[0] ?? null),
-      () => live && setS(null),
+      (r) => live && read.lands() && setS(r[0] ?? null),
+      () => live && read.lands() && setS(null),
     );
     return () => {
       live = false;
     };
-  }, [skill, changes]);
+  }, [skill, changes, again, reads]);
   return s;
 }
 
 /** His goal for the skill (D101), under its name in place of the why (D63): one thing he could show
- *  he can do. Click to write, Enter or clicking away saves (D211), Esc keeps what was there. Try it opens the
- *  closed-book recall with the goal as its prompt; each try is saved, dated, in the skill note. */
+ *  he can do. Click to write, Enter or clicking away saves (D211), Esc keeps what was there. Recall
+ *  has the Dig at it (D325). */
 /** A goal's longest (D102; core checks it on write). */
 const GOAL_MAX = 140;
 
-function Goal({ skill, lastTry, onTry, onChanged, notify, tools }: { skill: Skill; lastTry: string | null; onTry: () => void; onChanged: () => void; notify: Notify; tools: ReactNode }) {
+export function Goal({ skill, onChanged, notify }: { skill: Skill; onChanged: () => void; notify: Notify }) {
   const [draft, setDraft] = useState<string | null>(null);
   const goalRef = useRef<HTMLElement>(null);
   useFocusBack(draft !== null, goalRef);
   // The goal as last saved here, so a second edit before the first's re-read undoes to the first.
   const shownGoal = useRef(skill.goal ?? "");
   useEffect(() => void (shownGoal.current = skill.goal ?? ""), [skill.goal]);
+  // The goal as he saved it, shown at once until the library is read again: on a slow library the old goal stood
+  // there after Enter, and a click meant for the new one fell beside it (F2218).
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => setSaved((v) => (v === (skill.goal ?? "") ? null : v)), [skill.goal]);
+  useEffect(() => setSaved(null), [skill.id]);
+  const goal = saved ?? skill.goal ?? "";
   const save = async () => {
     const v = (draft ?? "").trim();
     setDraft(null);
@@ -820,7 +509,7 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools }: { skill: Skil
       kind: v ? "quiet" : "info",
       key: `skill ${skill.id}`,
       // One that fails leaves the goal as it was, so typing this goal again still saves it.
-      show: (value) => void (shownGoal.current = value),
+      show: (value) => void ((shownGoal.current = value), setSaved(value)),
       write: (value) => ore("skills", "set", skill.id, opt("goal", value)),
       settled: onChanged,
     }));
@@ -859,439 +548,126 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools }: { skill: Skil
     );
   return (
     <div className="skill-goal-row">
-      <Hint text={skill.goal ? "Edit your goal" : "A goal you could show gives this skill a target"}>
-        {/* A span, not a button: a button is always a box, and the goal's lines must wrap as text so Dig stays on its last word. */}
-        <span ref={goalRef} role="button" tabIndex={0} className={`skill-goal${skill.goal ? "" : " empty"}`} onClick={() => setDraft(skill.goal ?? "")} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setDraft(skill.goal ?? ""))}>
+      <Hint text={goal ? "Edit your goal" : "A goal you could show gives this skill a target"}>
+        {/* A span, not a button: a button is always a box, and the goal's lines must wrap as text. */}
+        <span ref={goalRef} role="button" tabIndex={0} className={`skill-goal${goal ? "" : " empty"}`} onClick={() => setDraft(goal)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setDraft(goal))}>
           <Target size={15} weight="bold" aria-hidden="true" />
-          <span>{skill.goal || "What could you show you can do?"}</span>
+          <span>{goal || "What could you show you can do?"}</span>
         </span>
       </Hint>
-      {skill.goal && "\u00a0"}
-      {skill.goal && (
-        <Hint text={lastTry ? `Do it from memory · last dig ${shortDate(lastTry)}` : "Do it from memory; the mole checks it against your key points"}>
-          <button className="pill-btn small" onClick={onTry}>
-            {/* One he left half done says so: nothing else told him his words were waiting (real-use round 16). */}
-            {digLeft(skill.id) ? "Continue Dig" : "Dig"}
-          </button>
-        </Hint>
-      )}
-      {tools}
     </div>
   );
 }
 
-/** How far the page scrolls before its tab row is at the top: the header's height. */
-function headH(page: HTMLElement): number {
-  const main = page.querySelector<HTMLElement>(".skill-main");
-  return main ? Math.round(main.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop) : 0;
-}
 
-const GOAL_TRY = /^## (?:Goal try|Dig), (\d{4}-\d{2}-\d{2})\s*$/gm;
-/** The date of his latest dig at the goal, from the skill note's "Dig, <date>" headings ("Goal try" before D325). */
-function lastGoalTry(text: string | null): string | null {
-  const all = [...(text ?? "").matchAll(GOAL_TRY)].map((m) => m[1]!).sort();
-  return all.at(-1) ?? null;
-}
-function shortDate(day: string): string {
-  return new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
 
-const EXPLAIN_SHOWN = 5;
 
-/** Strength (D62, D63): solid memories and the level they reached, the split into solid, growing and
- *  new, what he forgot to win back, the 12-week growth line, and the ideas he can now explain. */
-function Strength({ s, color }: { s: SkillStats; color?: string }) {
-  const k = s.strength;
-  const [all, setAll] = useState(false);
-  const [open, setOpen] = useState(false);
-  const p = levelProgress(k);
-  // One vocabulary with the header: the gem states, then cards not reviewed yet as empty slots.
-  const legend: [GemKind, number, string, string, { seam?: boolean; polished?: boolean }?][] = [
-    ["cut", k.polished ?? 0, GEM_WORD.polished, "Polished: cut, and passed as a remix", { polished: true }],
-    ["cut", k.mended ?? 0, GEM_WORD.mended, "Won back: cut, missed, and cut again", { seam: true }],
-    ["cut", k.solid - (k.polished ?? 0) - (k.mended ?? 0), GEM_WORD.cut, "Cut: you'd still recall these three weeks from now"],
-    ["ready", k.ready, GEM_WORD.ready, "Nearly cut: cut if you recall them at their next review"],
-    ["dull", k.win_back, GEM_WORD.dull, "Missed: cut once, then missed. Review to win them back"],
-    ["rough", k.growing - k.ready - k.win_back, GEM_WORD.rough, "Rough: reviewed, not near solid yet"],
-    ["empty", k.new, GEM_WORD.empty, "Not reviewed yet"],
-  ];
-  const shown = all ? k.explain : k.explain.slice(0, EXPLAIN_SHOWN);
+/** The note's headings, from a Contents button over the note (D440, as the iPhone's D438): the one he is in marked, a click goes there.
+ *  It took the place of the side column's "In this note". */
+/** Recall beside each heading of the note that has lines under it (D440): write that part from memory.
+ *  Laid over the editor, not in it, so the note's Markdown stays his: placed from the headings' own boxes and placed
+ *  again when the note grows, shrinks or reflows. */
+/** A heading's words as drawn: its Markdown marks and link targets off. */
+
+export function RecallMarks({ host, parts, onRecall, last }: { host: { current: HTMLElement | null }; parts: NotePart[]; onRecall: (i: number) => void; /** What came the last time, said after it. */ last?: (i: number) => string }) {
+  const [at, setAt] = useState<{ i: number; top: number; left: number }[]>([]);
+  useEffect(() => {
+    // The iPhone's note column is the note itself (D438).
+    const box = host.current?.matches(".skill-note") ? host.current : host.current?.querySelector<HTMLElement>(".skill-note");
+    if (!box) return;
+    let raf = 0;
+    const place = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const o = box.getBoundingClientRect();
+        // Each part is paired with the drawn heading of its name and level, in order: the editor draws headings the
+        // parts don't count (a toggle's, one in a quote) and a heading folded away has no box to sit beside.
+        let k = 0;
+        const next = [...box.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")].flatMap((h) => {
+          const depth = Number(h.tagName[1]);
+          const i = parts.findIndex((p, j) => j >= k && p.depth === depth && plain(p.heading) === plain(h.textContent ?? ""));
+          if (i < 0) return [];
+          k = i + 1;
+          const r = h.getBoundingClientRect();
+          if (!parts[i]!.lines.length || !r.width || !r.height) return [];
+          const words = document.createRange();
+          words.selectNodeContents(h);
+          // After the last line's words: a heading that wraps has its Recall at its end, in the room headings keep
+          // free at their right (F2185).
+          const lines = [...words.getClientRects()].filter((x) => x.width > 0);
+          const last = lines.filter((x) => x.bottom >= Math.max(...lines.map((y) => y.bottom)) - 2);
+          const end = Math.max(...last.map((x) => x.right), r.left);
+          const mid = last.length ? (last[0]!.top + last[0]!.bottom) / 2 : r.top + r.height / 2;
+          return [{ i, top: mid - o.top, left: Math.min(end - o.left + 12, o.width - 76) }];
+        });
+        setAt((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+      });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    const mo = new MutationObserver(place);
+    mo.observe(box, { subtree: true, childList: true, characterData: true });
+    return () => (cancelAnimationFrame(raf), ro.disconnect(), mo.disconnect());
+  }, [host, parts]);
   return (
-    // Strength is said once, in the header: the number, one line, the level meter. The split, growth and what
-    // he can now explain open from it (D62: reward what he remembers, never volume).
+    <>
+      {at.map(({ i, top, left }) => (
+        <Hint key={i} text={`Write “${parts[i]!.heading}” from memory, then compare`}>
+          <button className="part-recall-mark" data-part={i} style={{ top, left }} aria-label={`Recall ${parts[i]!.heading} from memory`} onMouseDown={(e) => e.stopPropagation()} onClick={() => onRecall(i)}>
+            Recall{last?.(i) && <small>{last(i)}</small>}
+          </button>
+        </Hint>
+      ))}
+    </>
+  );
+}
+
+export function Contents({ parts, part, onPick }: { parts: { depth: number; text: string }[]; part: number; onPick: (i: number) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      {/* D90: the gem being cut (a ring to the next level, the level on it), the count, and the near goal. Words only on hover. */}
-      <Hint text={gemHint(k, p.line)}>
+      <Hint text="Contents">
         <Popover.Trigger asChild>
-          <button className="hero-strength" aria-label={gemHint(k, p.line)}>
-            {/* The iPhone's header (D272): the rocks in the order they grow, walking into the level ring and the cut count. */}
-            <span className="strength-line" aria-hidden="true">
-              {([["rough", k.growing - k.ready - k.win_back], ["dull", k.win_back], ["ready", k.ready]] as const).map(([kind, n]) =>
-                n > 0 ? <span key={kind} className="strength-step"><Gem kind={kind} size={18} />{n}</span> : null,
-              )}
-              <span className="strength-end"><GemRing k={k} size={28} />{k.solid}</span>
-              <span className="strength-lv">Lv {k.level}</span>
-            </span>
-            <GemRing k={k} size={56} badge ring={false} />
-            <span className="strength-side">
-              <span className="strength-big"><Roll id={`solid:${s.skill}`} value={k.solid} /></span>
-              <NearGoal k={k} />
-            </span>
+          <button className="icon-btn skill-contents" aria-label="Contents">
+            <ListBullets size={15} aria-hidden="true" />
           </button>
         </Popover.Trigger>
       </Hint>
       <Popover.Portal>
         <Popover.Content
-          // The page's own keys take Esc before Radix sees it, so the breakdown closes itself (F114).
-          onKeyDown={(e) => { if (e.key === "Escape" && !escTaken(e.nativeEvent)) { e.preventDefault(); setOpen(false); } }}
-          aria-label="Gem breakdown" className="popover strength-pop" data-color={color} side="bottom" align="end" sideOffset={6} collisionPadding={12}>
-          <div className="strength">
-            <div className="strength-legend">
-              {legend.map(([kind, n, word, why, look]) =>
-                n > 0 ? (
-                  <Hint key={why} text={why}>
-                    <span role="img" aria-label={`${n} · ${why}`} tabIndex={0}>
-                      <Gem kind={kind} size={18} {...look} />
-                      {n.toLocaleString()} {word}
-                    </span>
-                  </Hint>
-                ) : null,
-              )}
-            </div>
-            {/* D197: the number that moves every session, while the cut count waits weeks. */}
-            {k.depth > 0 && (
-              <Hint text="How long these memories now last, added up">
-                <p className="strength-depth"><b>{depthText(k.depth)}</b> deep</p>
-              </Hint>
-            )}
-            <Growth points={s.growth} />
-            {k.explain.length > 0 && (
-              <div className="strength-explain">
-                <h3>You can now explain</h3>
-                <ul>
-                  {shown.map((e) => (
-                    <li key={e.id}><ExerciseText text={e.question} inline /></li>
-                  ))}
-                </ul>
-                {k.explain.length > EXPLAIN_SHOWN && (
-                  <button className="answered-toggle" aria-expanded={all} onClick={() => setAll(!all)}>
-                    {all ? "Show fewer" : `Show all ${k.explain.length}`}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
+          className="popover skill-contents-pop"
+          aria-label="Contents"
+          side="bottom"
+          align="start"
+          sideOffset={6}
+          collisionPadding={12}
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[aria-current]")?.focus();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !escTaken(e.nativeEvent)) return void (e.preventDefault(), setOpen(false));
+            const all = [...e.currentTarget.querySelectorAll<HTMLElement>(".skill-part")];
+            const i = all.indexOf(document.activeElement as HTMLElement);
+            const to = e.key === "ArrowDown" ? all[i + 1] : e.key === "ArrowUp" ? all[i - 1] : e.key === "Home" ? all[0] : e.key === "End" ? all.at(-1) : undefined;
+            if (to) (e.preventDefault(), to.focus());
+          }}
+        >
+          <nav aria-label="In this note">
+            {parts.map((h, i) => (
+              <button key={i} className="skill-part" data-depth={h.depth} aria-current={i === part ? "location" : undefined} onClick={() => (setOpen(false), onPick(i))}>{h.text}</button>
+            ))}
+          </nav>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );
 }
 
-/** Solid memories over the last 12 weeks: an area line with the latest point marked; nothing at
- *  all until two weeks differ, so a new skill shows no flat line (D23: no trend at small n). */
-function Growth({ points }: { points: SkillStats["growth"] }) {
-  if (points.length < 2 || new Set(points.map((p) => p.solid)).size < 2) return null;
-  const w = 300;
-  const h = 56;
-  const max = Math.max(...points.map((p) => p.solid), 1);
-  const xy = points.map((p, i) => [(i / (points.length - 1)) * (w - 4) + 2, h - 3 - (p.solid / max) * (h - 8)] as const);
-  const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  const [lx, ly] = xy.at(-1)!;
-  const first = points[0]!;
-  return (
-    <figure className="strength-growth">
-      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={`Solid memories over 12 weeks: ${first.solid} to ${points.at(-1)!.solid}`}>
-        <polygon points={`2,${h - 3} ${line} ${w - 2},${h - 3}`} className="area" />
-        <polyline points={line} className="stroke" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <span className="dot" style={{ left: `${(lx / w) * 100}%`, top: ly }} aria-hidden="true" />
-      <figcaption>
-        <span>12 weeks ago</span>
-        <span>Now</span>
-      </figcaption>
-    </figure>
-  );
-}
-
-/** Questions (D47, D75): his questions under this skill. Answer writes toward the answer in place;
- *  Begin research runs D17 research, and a source added from it is linked to the question. Nothing
- *  counts or badges them (D23). */
-function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify }: { skill: Skill; onMatches: Props["onMatches"]; onQuestion: (q: Question) => void; onOpenSource: (id: string) => void; onAdded: () => void; notify: Notify }) {
-  const { qs, setQs, failed: loadError, retrying, reload, retry, writing } = useQuestions("skill", skill.id);
-  const loading = !loadError && (qs === null || retrying);
-  const opening = useLate(loading, 300);
-  const [showAnswered, setShowAnswered] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const askRef = useRef<HTMLButtonElement>(null);
-  useFocusBack(asking, askRef);
-
-  useLayoutEffect(() => {
-    if (!onMatches) return;
-    const matches = new Map<string, string[]>();
-    for (const q of qs ?? []) if (q.status === "open") for (const x of q.matches) {
-      matches.set(x.item, [...(matches.get(x.item) ?? []), questionText(q)]);
-    }
-    onMatches(matches);
-  }, [qs, onMatches]);
-
-  const { setStatus, remove } = useQuestionEdits(setQs, notify, writing);
-
-  const [searching, setSearching] = useState(false);
-  const [query, setQuery] = useState("");
-  const find = query.trim();
-  /** Searched (D203): by the question first, then its source and what he has answered; answered ones show with the rest. */
-  const found = useMemo(() => (find ? ranked(qs ?? [], find, (q) => [questionText(q), q.item_title, ...q.answers.map((a) => a.text)]) : (qs ?? [])), [qs, find]);
-  const open = found.filter((q) => q.status !== "done");
-  const answered = found.filter((q) => q.status === "done");
-  /** The Answered tab is there once a question is answered; a search looks through both, so it shows one tab. */
-  const byStatus = answered.length > 0 && !find;
-  return (
-    <Fold
-      id="questions"
-      title="Questions"
-      icon={PixelQuestion}
-      tone="question"
-      summary={open.length && !find ? `${open.length} open` : null}
-      summaryFolded
-      menu={<HeadTabs label="Questions shown" tabs={byStatus ? QUESTION_TABS : QUESTION_TABS.slice(0, 1)} value={byStatus && showAnswered ? "answered" : "open"} onChange={(v) => setShowAnswered(v === "answered")} />}
-      actions={[{ id: "search", label: "Search questions", run: () => setSearching(true) }, { id: "ask", label: "Add a question", run: () => setAsking(true) }]}
-      action={<>
-        <HeadSearch
-          label="Search questions"
-          value={query}
-          onChange={setQuery}
-          open={searching}
-          setOpen={setSearching}
-          onKeys={(e) => {
-            if (e.key !== "ArrowDown" && e.key !== "Enter") return;
-            e.preventDefault();
-            e.currentTarget.closest(".skill-card")?.querySelector<HTMLElement>(".question-quote")?.focus();
-          }}
-        />
-        <Hint text="Add a question">
-          <button className="icon-btn" ref={askRef} aria-label="Add a question" onClick={() => setAsking(true)}>
-            <Plus size={14} weight="bold" aria-hidden="true" />
-          </button>
-        </Hint>
-      </>}
-    >
-      {asking && (
-        <AskQuestion
-          skills={[skill.id]}
-          notify={notify}
-          onDone={(added) => {
-            setAsking(false);
-            if (added) {
-              reload();
-              onAdded();
-            }
-          }}
-        />
-      )}
-      {loading && opening && <p className="quiet"><Working stage="read" label="Loading questions…" /></p>}
-      {loadError && <div className="empty-state err" role="alert">
-        <p>{loadError}</p>
-        <button className="pill-btn" onClick={retry}>Try again</button>
-      </div>}
-      {!retrying && !loadError && qs && !qs.length && !asking && !find && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
-      {!retrying && !loadError && qs && find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
-      {/* Open and Answered are the header's tabs (D226); a search looks through both. */}
-      {!(byStatus && showAnswered) && (showAll || find ? open : open.slice(0, QUESTION_CAP)).map((q) => (
-        <QuestionRow key={q.id} q={q} skill={skill} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} onStatus={setStatus} onRemove={remove} onChanged={reload} onWriting={writing} notify={notify} />
-      ))}
-      {!find && !(byStatus && showAnswered) && open.length > QUESTION_CAP && (
-        <button className="answered-toggle" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
-          {showAll ? "Show fewer" : `Show all ${open.length}`}
-        </button>
-      )}
-      {(find ? true : byStatus && showAnswered) &&
-        answered.map((q) => <QuestionRow key={q.id} q={q} skill={skill} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} onStatus={setStatus} onRemove={remove} onChanged={reload} onWriting={writing} notify={notify} />)}
-    </Fold>
-  );
-}
-
-const QUESTION_TABS: HeadTab<"open" | "answered">[] = [
-  { id: "open", label: "Questions", icon: PixelQuestion, tone: "question" },
-  { id: "answered", label: "Answered", icon: Check, tone: "question" },
-];
-
-/** Open questions shown before "Show all", so Sources stays in view below them. */
-const QUESTION_CAP = 5;
-
-/** ↑ ↓ move between the questions in this section, as in any list here; Enter or a click opens one. */
-function moveRow(e: ReactKeyboardEvent<HTMLButtonElement>) {
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  const rows = [...(e.currentTarget.closest(".fold-body")?.querySelectorAll<HTMLButtonElement>(".question-quote") ?? [])];
-  const next = rows[rows.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
-  e.preventDefault();
-  next?.focus();
-}
-
-function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, onRemove, onChanged, onWriting, notify }: {
-  q: Question;
-  skill: Skill;
-  onQuestion: (q: Question) => void;
-  onOpenSource: (id: string) => void;
-  onAdded: () => void;
-  onStatus: (q: Question, status: "open" | "done") => void;
-  onRemove: (q: Question) => void;
-  /** After his answer changed: the list reloads. */
-  onChanged: () => void;
-  onWriting: (write: Promise<unknown>) => void;
-  notify: Notify;
-}) {
-  const [found, setFound] = useState<Research["sources"] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [added, setAdded] = useState<string[]>([]);
-  /** Suggested sources being added now: each shows it is working, and a second click does nothing. */
-  const [adding, setAdding] = useState<string[]>([]);
-  const [answering, setAnswering] = useState(false);
-  const done = q.status === "done";
-  const own = typedQuestion(q);
-  // A typed question is his own text, kept as typed; a highlight's passage reads as the page shows it.
-  const exact = own ? q.exact.replace(/\s+/g, " ").trim() : passageText(q.exact);
-  // Sources that may answer it and that he hasn't written from yet (D75).
-  const credited = new Set(q.answers.map((c) => c.item));
-  const maybe = q.matches.filter((m) => !credited.has(m.item));
-
-  const research = async () => {
-    setBusy(true);
-    try {
-      setFound((await ore<Research>("research", q.id)).sources);
-    } catch (e) {
-      notify(errorText(e, "find sources"), "error");
-    }
-    setBusy(false);
-  };
-
-  // D17: one click adds one source, filed under this skill and linked to the question; never auto-added.
-  const add = async (url: string) => {
-    if (adding.includes(url)) return;
-    setAdding((a) => [...a, url]);
-    try {
-      const r = await ore<AddedSource>("add", url, opt("skill", skill.id), opt("for", q.id));
-      const show = (on: boolean) => setAdded((a) => on ? [...a, url] : a.filter((u) => u !== url));
-      const refresh = async () => { onAdded(); onChanged(); };
-      const { undo, redo } = importHistory([r], ore, refresh);
-      show(true);
-      // Keep the question linked. Only change the Add button once Undo or Redo has succeeded.
-      const message = r.kept ? addedAgain(r.title, r.filed ?? [], !!r.restored, [skill], [skill.id]) : `Added “${r.title}”`;
-      notify(message, "info", undo && (() => undo().then(() => show(false))), redo && (() => redo().then(() => show(true))));
-      await refresh();
-    } catch (e) {
-      notify(errorText(e), "error");
-    }
-    setAdding((a) => a.filter((u) => u !== url));
-  };
-
-  // The same actions as the hover buttons, in the ⋯ and right-click menus; delete last (AGENTS.md).
-  // The row is one Tab stop and the ⋯ the next (Linear): the hover buttons are only for the pointer.
-  const actions: MenuAction[] = [
-    ...(own ? [] : [{ id: "open", label: "Open passage", run: () => onQuestion(q) }]),
-    ...(maybe.length && !done ? [{ id: "lead", label: `Open “${maybe[0]!.title}”`, run: () => onOpenSource(maybe[0]!.item) }] : []),
-    ...(done ? [] : [
-      { id: "answer", label: "Answer…", run: () => setAnswering(true) },
-      { id: "research", label: "Begin research", run: () => void research() },
-    ]),
-    { id: "status", label: done ? "Reopen" : "Mark answered", run: () => onStatus(q, done ? "open" : "done") },
-    askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => onRemove(q) }, "Delete this question"),
-  ];
-
-  return (
-    <WithMenu actions={actions} hold>
-    <div className={`question${done ? " done" : ""}`}>
-      {/* D131: the question is the row; a circle at the left is Answered (Things), as a try's box is Tried. */}
-      <Hint text={done ? "Reopen" : "Mark answered"}>
-        <button className="q-check" tabIndex={-1} role="checkbox" aria-checked={done} aria-label={done ? "Reopen" : "Mark answered"} onClick={() => onStatus(q, done ? "open" : "done")}>
-          {done && <Check size={12} aria-hidden="true" />}
-        </button>
-      </Hint>
-      {own ? (
-        <button className="question-quote" data-find="" onKeyDown={moveRow} onClick={() => !done && setAnswering(!answering)} aria-expanded={answering}>
-          <span className="note">{exact}</span>
-        </button>
-      ) : (
-        // The passage it came from is in the hint and one click away; the row keeps to the question and its source.
-        <Hint text={q.note ? `“${exact}”` : "Open this passage"}>
-          <button className="question-quote" data-find="" onKeyDown={moveRow} onClick={() => onQuestion(q)}>
-            <span className={q.note ? "note" : "note passage"}>{q.note || exact}</span>
-            <span className="from">{q.item_title}</span>
-          </button>
-        </Hint>
-      )}
-      {!answering && q.answers.length > 0 && (
-        <ul className="question-answers">
-          {q.answers.map((c) => (
-            <li key={c.ts}>
-              {c.text}
-              {c.item && c.item_title && (
-                <>
-                  {" · "}
-                  <button className="question-src" onClick={() => onOpenSource(c.item!)}>{c.item_title}</button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {maybe.length > 0 && !done && (
-        // A purple dot at the right (F82: round, D184): a source that may answer it; the hint names them, a click opens the first.
-        <Hint text={<span className="hint-lines">{maybe.map((m) => <span key={m.item}>{m.quote ? "May answer it" : "To read"} · {m.title}</span>)}</span>} side="left">
-          <button className="q-lead" tabIndex={-1} aria-label={`Open ${maybe[0]!.title}, which may answer it`} onClick={() => onOpenSource(maybe[0]!.item)} />
-        </Hint>
-      )}
-      <div className="question-actions">
-        {!done && (
-          <>
-            <button tabIndex={-1} onClick={() => setAnswering(!answering)} aria-expanded={answering}>
-              Answer
-            </button>
-            <button tabIndex={-1} onClick={() => void research()} disabled={busy}>
-              {busy ? <Working stage="search" label="Finding sources…" /> : "Begin research"}
-            </button>
-          </>
-        )}
-        {done && <button tabIndex={-1} onClick={() => onStatus(q, "open")}>Reopen</button>}
-        <MoreButton label="Question actions" actions={actions} />
-      </div>
-      {answering && (
-        <AnswerBox
-          q={q}
-          notify={notify}
-          onClose={() => setAnswering(false)}
-          onRewrite={onChanged}
-          onWriting={onWriting}
-          onSaved={(saved, how) => {
-            if (how !== "contribution") setAnswering(false);
-            announce(q, saved, how, notify, onChanged);
-            onChanged();
-          }}
-        />
-      )}
-      {found && !found.length && <p className="quiet">No sources found for this question. Begin research again to try once more.</p>}
-      {found && found.length > 0 && (
-        <ul className="found">
-          {found.map((s) => (
-            <li key={s.url}>
-              <div>
-                <span className="title">{s.title}</span> <span className="sub">{s.site} · {s.type}</span>
-                <div className="why">{s.why}</div>
-              </div>
-              {adding.includes(s.url) ? (
-                <Working label="Adding…" slow="A long page or video takes a minute." />
-              ) : (
-                <button onClick={() => void add(s.url)} disabled={added.includes(s.url)}>
-                  {added.includes(s.url) ? "Added" : "Add"}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-    </WithMenu>
-  );
+/** What he has shown, shared by the Mac and iPhone. */
+export function StrengthLine({ s }: { s: SkillStats }) {
+  return <div className="skill-shown"><ShownCounts value={s.shown} /><ShownLine history={s.shown.history} /></div>;
 }
 
 // Kept past a quit, as a dig's and a try's words are: held in memory alone, a restart lost them (real-use round 9).
@@ -1300,7 +676,7 @@ const recallDrafts = kept<string>("ore.skill-recall-drafts", 30 * 24 * 3600_000)
 /** D41: a closed-book recall across what he has read, saved as the skill note's first draft. A popup
  *  over the page, which is blurred out of reading range while he writes (D34.4); Close, Esc or a click
  *  outside goes back (D34.5), and a click outside never drops text he has written. */
-function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocked: boolean; append: (t: string, heading: string) => Promise<boolean>; notify: Notify; onClose: () => void }) {
+export function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocked: boolean; append: (t: string, heading: string) => Promise<boolean>; onClose: () => void }) {
   const keys = useKeymap();
   const key = skill.id;
   // Esc or Close keeps what he wrote as a draft for this skill until it is saved (as the finish quiz does).
@@ -1318,7 +694,7 @@ function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocke
     const t = text.trim();
     if (!t || saving) return;
     setSaving(true);
-    if (await append(t, "Recall")) {
+    if (await append(t, skill.name)) {
       recallDrafts.delete(key);
       onClose();
     }
@@ -1366,5 +742,51 @@ function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocke
       </section>
     </div>
     </Trap>
+  );
+}
+
+/** Where Ten minutes is (D442): one segment per step with its planned minutes, the one he is on lit.
+ *  A segment takes him to that step, so any step can be skipped; Read is reached from the compare. Stop or Esc ends it. */
+/** Where a step sits in Ten minutes. The iPhone's strip is too narrow for its names and minutes: the step says its own. */
+export const tenStep = (ten: Ten, s: TenStep) => `Step ${ten.steps.indexOf(s) + 1} of ${ten.steps.length}${PHONE ? `, ${s === "try" ? "" : "about "}${MINUTES[s]} min` : ""}`;
+
+export function TenStrip({ skill, ten, at, onStep, onStop }: { skill: Skill; ten: Ten; at: TenStep; onStep: (s: TenStep) => void; onStop: () => void }) {
+  const name: Record<TenStep, string> = { recall: "Recall a part", read: "Read what you missed", try: "Your try", recap: "Recap" };
+  const here = ten.steps.indexOf(at);
+  useEffect(() => {
+    // Recall, its compare and the recap end it with their own Esc; the try's box marks its Esc as taken.
+    const onKey = (e: KeyboardEvent) => {
+      if (at !== "try" || e.key !== "Escape" || e.defaultPrevented || escTaken(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      onStop();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  return (
+    <div className="ten-strip">
+      <nav className="ten-segs" aria-label={`Ten minutes on ${skill.name}`} style={{ gridTemplateColumns: ten.steps.map((s) => `minmax(44px, ${MINUTES[s]}fr)`).join(" ") }}>
+        {ten.steps.map((s, i) => {
+          const body = (
+            <>
+              <span className="ln" />
+              <span className="lb">
+                {name[s]}
+                <em>{s === "recap" || s === "try" ? `${MINUTES[s]} min` : `about ${MINUTES[s]} min`}</em>
+              </span>
+            </>
+          );
+          const cls = `ten-seg${i === here ? " now" : i < here ? " done" : ""}`;
+          return s === "read" || i === here ? (
+            <span key={s} className={cls} aria-current={i === here ? "step" : undefined}>{body}</span>
+          ) : (
+            <button key={s} className={cls} onClick={() => onStep(s)} aria-label={`${i < here ? "Back to" : "Skip to"} ${name[s]}`}>{body}</button>
+          );
+        })}
+      </nav>
+      <Hint text={<>Stop the ten minutes; what you wrote is kept <kbd>Esc</kbd></>}>
+        <button className="btn ghost" onClick={onStop}>Stop</button>
+      </Hint>
+    </div>
   );
 }

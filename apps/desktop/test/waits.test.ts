@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 // The wait rule (apps/desktop/AGENTS.md, Interaction checklist): every wait on the AI or the network shows that
-// it is working at once, through <Working label=…> (or the Matrix it draws), never a blank or a
+// it is working at once, through <Working label=…> (or the Spinner it draws), never a blank or a
 // still line. Each slow `ore` call is listed here as the label its screen shows while it runs, or as
 // "background: <why>" when nothing waits on it ("Other.tsx: <label>" when another file draws it). A new slow call fails this test until it is listed.
 const WAITS: Record<string, string | string[]> = {
@@ -14,14 +14,14 @@ const WAITS: Record<string, string | string[]> = {
   "Finish.tsx check": "Checking your answer…",
   "Finish.tsx scope": "Leaving that out…",
   "Finish.tsx recall --feedback": "Reading your recall against the source…",
-  "Finish.tsx enrich": "background: cards are drafted after he leaves; a failure toasts its reason with Try again",
+  "drafting.ts enrich": "background: cards are drafted after he leaves; a failure toasts its reason with Try again",
   "Reader.tsx enrich": "Writing prequestions…",
   "Reader.tsx recall --feedback": "Reading your recall against the chapter…",
   "Explain.tsx explain": "Explaining…",
   "Explain.tsx research": "Finding sources…",
   "Comeback.tsx recap": "Reading your last pages…",
-  "SkillPage.tsx research": "Finding sources…",
-  "SkillPage.tsx add": "Adding…",
+  "skill/QuestionsView.tsx research": "Finding sources…",
+  "skill/QuestionsView.tsx add": "Adding…",
   "Tutor.tsx tutor": "Reading your sources…",
   "Ask.tsx ask": "background: the reply's own dots (ask-dots) stand in for the label, as ChatGPT's do",
   "App.tsx feed follow": "Add.tsx: Adding…",
@@ -42,13 +42,14 @@ const WAITS: Record<string, string | string[]> = {
   "Reader.tsx reimport": "toast: Reimporting",
   "Reader.tsx page-text": "Adding the page’s text…",
   "Dig.tsx dig": "The mole is reading",
+  "PartRecall.tsx recall-part": "Comparing with your note",
 };
 
 // AI calls (the mock bridge's list), the ones that go out to the network, and the long ones on the Mac itself (an
-// audiobook heard, a source imported again). Audited 2026-12-05 for the status rule (apps/desktop/CLAUDE.md, "Every
+// audiobook heard, a source imported again). Audited 2026-12-05 for the status rule (docs/guides/ui-checks.md, "Every
 // slow action shows its status"): `chat`, `snippet`, `match`, `variant`, `prequestion`, `tutor-card` and `diagram`
 // are local reads and writes that answer at once, so they are not listed.
-const SLOW = new Set(["enrich", "catch-up", "remix", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "recap", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig"]);
+const SLOW = new Set(["enrich", "catch-up", "remix", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "recap", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig", "recall-part"]);
 const SLOW_FEED = new Set(["follow", "open", "find", "--refresh"]);
 
 const src = join(import.meta.dir, "../src");
@@ -67,6 +68,7 @@ for (const path of files(src)) {
     else if (cmd === "sync" && sub === "local") key = "sync local";
     else if (cmd === "recall") key = `${sub ?? ""}${rest}`.includes("--feedback") ? "recall --feedback" : null;
     else if (cmd === "check") key = rest.includes('"covered"') ? null : "check"; // --covered stores his own marks
+    else if (cmd === "recall-part" && /"--list"|opt\("missed"|opt\("left-out"/.test(rest)) key = null; // reads what is kept, or searches: no AI
     else if (SLOW.has(cmd)) key = cmd;
     if (key) found.set(`${name} ${key}`, code);
   }
@@ -94,9 +96,9 @@ describe("waits show they are working", () => {
       const at = /^([\w/]+\.tsx): (.*)$/.exec(label);
       const code = at ? readFileSync(join(src, at[1]!), "utf8") : found.get(k);
       if (at) label = at[2]!;
-      // The spinner sits on the label itself (<Working label=…>), just before it (a badge's Matrix), or the label is
+      // The spinner sits on the label itself (<Working label=…>), just before it (a badge's Spinner), or the label is
       // a live status line (the Dig's mole, drawn thinking).
-      return !code || ![...code.matchAll(/<Working\b|<Matrix\b|role="status"/g)].some((m) => {
+      return !code || ![...code.matchAll(/<Working\b|<Spinner\b|role="status"/g)].some((m) => {
         const near = code.slice(m.index, m.index + 500);
         return near.includes(label);
       });

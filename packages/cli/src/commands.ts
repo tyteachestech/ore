@@ -1,4 +1,5 @@
 import { initLibrary } from "@ore/core/init";
+import { libraryRoot } from "@ore/core/library";
 import type { Command } from "./types.ts";
 import { itemCommands } from "./cmd-items.ts";
 import { studyCommands } from "./cmd-study.ts";
@@ -35,7 +36,11 @@ export const commands: Record<string, Command> = {
   init: {
     usage: "[path]                create library skeleton, AGENTS.md, skills.yaml, git init",
     async run([path]) {
-      const r = await initLibrary(path);
+      const putBack = (await import("@ore/core/sync/mac")).beforeInit(libraryRoot(path));
+      const r = await initLibrary(path).catch((e) => {
+        putBack?.();
+        throw e;
+      });
       const text = r.created.length
         ? `Library at ${r.root}\n${r.created.map((c) => `  created ${c}`).join("\n")}`
         : `Library at ${r.root} (already initialized)`;

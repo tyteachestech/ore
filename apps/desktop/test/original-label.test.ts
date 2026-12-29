@@ -23,7 +23,16 @@ test("a file kept on a storage host is named by the file, not the host's random 
 
 test("a source with no address is named by its kept file", () => {
   expect(label(undefined, "/Users/t/Ore/items/a/chapter-3.pdf")).toBe("chapter-3.pdf");
+  // Converting a plain file or a rich paste to Markdown can change its layout.
+  for (const name of ["source.txt", "source.html"]) {
+    expect(originalLabel({ type: "markdown", source_file: `/scratch/item/${name}` } as Item)).toBe(name);
+  }
   expect(label()).toBe(null);
+});
+
+test("a pasted text has no original to open, so nothing stands where a page has its address (month rehearsal, maker M26)", () => {
+  expect(originalLabel({ type: "markdown", source_file: "/Users/t/Ore/items/a/source.md" } as Item)).toBe(null);
+  expect(originalLabel({ type: "markdown", url: "https://example.com/notes.md", source_file: "/Users/t/Ore/items/a/source.md" } as Item)).toBe("example.com");
 });
 
 // Codex UX sweep 10: a course lesson's player said Open on YouTube and opened the lesson's page.

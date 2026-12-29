@@ -3,6 +3,7 @@ import "./phone/env";
 import { useDismissableLayerSurface } from "@radix-ui/react-dismissable-layer";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { StrictMode, useEffect } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { PHONE } from "./ore";
@@ -14,6 +15,7 @@ import { installGlide } from "./pill-glide";
 import { suppressPageMenu } from "./native-menu";
 import { typeWhereFocused } from "./typing";
 import { QuickQuiz } from "./QuickQuiz";
+import "./theme";
 import "./styles.css";
 import "./retro.css";
 
@@ -26,7 +28,7 @@ installGlide();
  *  taken, so it stays open, unless the click lands on a surface registered here (the whole page). */
 function PopoverSurface() {
   const surface = useDismissableLayerSurface();
-  useEffect(() => surface(document.body as HTMLElement as HTMLDivElement), [surface]);
+  useEffect(() => surface(document.body as HTMLDivElement), [surface]);
   return null;
 }
 
@@ -39,14 +41,20 @@ const startOver = () => {
   location.reload();
 };
 
-createRoot(document.getElementById("root")!).render(
+// The same page serves the quick quiz window (D76). Said on the page itself, for its see-through ground: asked of what the
+// page holds (`:has(.quick)`), it was worked out again as a long list's rows came in (F2399).
+const quiz = !PHONE && getCurrentWindow().label === "quiz";
+document.documentElement.classList.toggle("quiz-window", quiz);
+
+// Drawn with its effects run: left for later, the keys were listened for up to 0.4 s after the window showed, and the
+// first one he pressed was lost (F2443).
+flushSync(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <PopoverSurface />
     <HintProvider>
-      {/* The same page serves the quick quiz window (D76). */}
       <Boundary what="Ore" action={PHONE ? "Back to Today" : "Reload"} onBack={startOver}>
-        {PHONE ? <PhoneApp /> : getCurrentWindow().label === "quiz" ? <QuickQuiz /> : <App />}
+        {PHONE ? <PhoneApp /> : quiz ? <QuickQuiz /> : <App />}
       </Boundary>
     </HintProvider>
   </StrictMode>,
-);
+));

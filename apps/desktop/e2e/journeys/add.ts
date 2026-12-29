@@ -206,9 +206,14 @@ journey("add: a draft left with Esc comes back with the skills he picked for it 
   await field.fill("a thought to file under Learning");
   await box.locator(".add-skills button").first().click();
   await page.getByRole("option", { name: /Learning/ }).first().click();
-  await page.keyboard.press("Escape"); // the picker
   await box.locator(".add-skills").filter({ hasText: "Learning" }).waitFor();
-  await page.keyboard.press("Escape"); // the box
+  // The picker, then the box in the tick before focus is back in the field (F2451).
+  await page.evaluate(async () => {
+    const esc = () => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+    esc();
+    while (document.querySelector(".skill-picker")) await Promise.resolve();
+    esc();
+  });
   await box.waitFor({ state: "detached" });
   await page.keyboard.press("Meta+KeyN");
   await field.waitFor();
@@ -218,6 +223,14 @@ journey("add: a draft left with Esc comes back with the skills he picked for it 
     await field.fill("");
     await page.keyboard.press("Escape");
   }
+  // From a button too, and with its hint showing: one Esc closes both.
+  await page.keyboard.press("Meta+KeyN");
+  const file = box.getByRole("button", { name: "File", exact: true });
+  await file.focus();
+  await file.hover();
+  await page.locator(".hint", { hasText: "Choose a file" }).first().waitFor();
+  await page.keyboard.press("Escape");
+  await box.waitFor({ state: "detached" });
 });
 
 journey("add box: a feed's own link followed by ↵ at once follows it, without waiting for the preview", async (page) => {
@@ -456,4 +469,74 @@ journey("a file shared from the phone offers Undo when the Mac brings it in (F16
   await settled(page);
   const after = await ore("show", source.id) as { archived_at?: string; skills: string[] };
   if (!after.archived_at || after.skills.join() !== "ai") throw new Error("Undo did not restore the shared source's archive and filing");
+});
+
+// F2305 (learning week, 2026-12-22, both rehearsals): in the add box he types a skill's name, ↵, then
+// ↵ again to add. The picker stayed open on the same row, so the second ↵ unticked the skill (or, after Create, acted on
+// the top row), and the source went in without it. A skill found by typing in the add box is the one: the picker closes
+// and the keys go back to the field.
+journey("add box: a skill found by typing and picked with ↵ closes the picker, so the next ↵ adds the source with it", async (page) => {
+  const box = page.getByRole("dialog", { name: "Add a source", exact: true });
+  const field = box.getByLabel("Link, file path or text");
+  await page.keyboard.press("Meta+KeyN");
+  await field.fill("a thought to file under Teaching");
+  await box.locator(".add-skills button").first().click();
+  await page.getByPlaceholder("Find or create a skill…").waitFor();
+  await page.keyboard.type("Teach");
+  await page.getByRole("option", { name: /Teaching/, selected: true }).waitFor();
+  await page.keyboard.press("Enter");
+  await until("the keys are back in the field", () => field.evaluate((f) => f === document.activeElement));
+  await box.locator(".add-skills").filter({ hasText: "Teaching" }).waitFor();
+  const sent = page.waitForRequest((r) => /"add"|"inbox"/.test(r.postData() ?? "") && (r.postData() ?? "").includes("a thought to file under Teaching"));
+  await page.keyboard.press("Enter");
+  const body = (await sent).postData() ?? "";
+  if (!body.includes("teaching")) throw new Error(`the source went in without its skill: ${body}`);
+});
+
+// F2314: adding from inside a source filed under the skill picked in the sidebar started with no skill, so
+// every add from where he works needed Skill, type, ↵, Esc to file it there.
+journey("add: inside a source under the skill picked in the sidebar, Add starts with that skill (F2314)", async (page) => {
+  const sources = (await ore("ls")) as { id: string; title: string; skills: string[] }[];
+  const source = sources.find((s) => s.skills.includes("learning"))!;
+  await page.locator(".sidebar div.side-item .side-main").filter({ hasText: "Learning" }).first().click();
+  await toRead(page);
+  await page.locator(".skill-page .row").filter({ hasText: source.title }).first().click();
+  await page.locator(".doc-head").waitFor();
+  const box = page.getByRole("dialog", { name: "Add a source", exact: true });
+  await page.keyboard.press("Meta+KeyN");
+  await box.getByLabel("Link, file path or text").waitFor();
+  try {
+    await box.locator(".add-skills").filter({ hasText: "Learning" }).waitFor({ timeout: 3000 });
+  } finally {
+    await page.keyboard.press("Escape");
+  }
+  // The source itself archived, opened from the skill's Archived tab: the sidebar still shows its skill.
+  await ore("archive", source.id);
+  try {
+    await page.reload();
+    await page.locator(".sidebar div.side-item .side-main").filter({ hasText: "Learning" }).first().click();
+    await toRead(page);
+    await page.locator(".desk-reading-head").getByRole("tab", { name: "Archived" }).click();
+    await page.locator(".skill-page .row").filter({ hasText: source.title }).first().click();
+    await page.locator(".doc-head").waitFor();
+    await page.keyboard.press("Meta+KeyN");
+    await box.locator(".add-skills").filter({ hasText: "Learning" }).waitFor({ timeout: 3000 });
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("archive", source.id, "--undo");
+  }
+  // Its only skill archived: a new source filed there would bring the skill back (D173), so Add starts with none.
+  const only = sources.find((s) => s.skills.length === 1 && s.skills[0] !== "learning")!;
+  await ore("skills", "archive", only.skills[0]!);
+  try {
+    await page.reload();
+    await openSource(page, only.title);
+    await page.locator(".doc-head").waitFor();
+    await page.keyboard.press("Meta+KeyN");
+    await box.getByLabel("Link, file path or text").waitFor();
+    await box.locator(".add-dest").waitFor({ timeout: 3000 }); // the empty picker
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("skills", "archive", only.skills[0]!, "--undo");
+  }
 });

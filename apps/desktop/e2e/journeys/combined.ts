@@ -1,4 +1,4 @@
-import { journey, ore, TESTING, until } from "../harness";
+import { journey, ore, TESTING, until, skillTab, tryRow } from "../harness";
 
 journey("one passage: removing its question and then its try preserves the other marks, with Undo", async (page) => {
   const src = ((await ore("ls", "--skill", "learning")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
@@ -9,7 +9,8 @@ journey("one passage: removing its question and then its try preserves the other
   await ore("annotate", id, "--field=apply", "--note", plan);
   const has = async (cmd: string) => ((await ore(cmd)) as { id: string }[]).some((x) => x.id === id);
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  const question = page.getByText(ask, { exact: true }).first();
+  await skillTab(page, "Questions");
+  const question = page.locator(".desk-row[data-kind=question]", { hasText: ask });
   await question.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete question" }).click();
   await until("the question is gone", async () => !(await has("questions")));
@@ -17,14 +18,17 @@ journey("one passage: removing its question and then its try preserves the other
   await page.keyboard.press("Meta+z");
   await question.waitFor();
   await until("the question is back", () => has("questions"));
-  await page.getByRole("button", { name: "Forge" }).click();
-  const row = page.locator(".forge-row").filter({ hasText: plan });
+  await skillTab(page, "Tries");
+  const row = tryRow(page, plan);
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await until("the try is gone", async () => !(await has("tries")));
   if (!(await has("questions"))) throw new Error("Removing the try deleted its question");
   await page.keyboard.press("Meta+z");
+  // The file, not the row: on a slow machine the row has not left yet, and its undo is still to be written.
+  await until("Undo restores the three marks", async () => {
+    const { annotations } = await ore("show", src.id, "--annotations") as { annotations: { id: string; marks: string[] }[] };
+    return annotations.find((a) => a.id === id)?.marks.join() === "card,question,apply";
+  });
   await row.waitFor();
-  const { annotations } = await ore("show", src.id, "--annotations") as { annotations: { id: string; marks: string[] }[] };
-  if (annotations.find((a) => a.id === id)?.marks.join() !== "card,question,apply") throw new Error("Undo failed to restore the three marks");
 });

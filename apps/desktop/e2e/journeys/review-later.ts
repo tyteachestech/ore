@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit } from "../harness";
+import { atRest, ownClock, showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, ratingLanded, reveal, startReview, until, openQuiz, emit } from "../harness";
 
 /** The library's review log as it is on disk, every device's file: what Later must leave as it was. */
 const reviewLog = () => {
@@ -81,9 +81,8 @@ journey("review: Later puts the exercise off to the end of the session with noth
     await reveal(page);
     await page.getByRole("button", { name: "Later", exact: true }).click();
     await doneButton.waitFor();
-    // The memories kept stand under the ring, skill by skill: a reader's line names them all.
-    const kept = [...((await page.locator(".end-skills .sr-only").textContent()) ?? "").matchAll(/(\d+) kept/g)].reduce((n, m) => n + Number(m[1]), 0);
-    if (kept !== total - 1) throw new Error(`the end screen counts ${kept} kept for ${total - 1} rated`);
+    const recalled = await page.locator(".end-recall").innerText();
+    if (!recalled.startsWith(`Remembered ${total - 1} of ${total - 1}`) && !/^Explained [1-9]/.test(recalled)) throw new Error(`the end screen says “${recalled}” for ${total - 1} rated`);
     if (logged() !== total - 1) throw new Error(`${logged()} reviews logged for ${total - 1} rated`);
     const lines = reviewLog().slice(log.length).trim().split("\n").length;
     if (lines !== total - 1) throw new Error(`the review log gained ${lines} lines for ${total - 1} rated`);
@@ -239,7 +238,7 @@ journey("review: Later, then Retire on the next exercise: ⌘Z twice puts that o
   await page.keyboard.press("Shift+Meta+Backspace");
   await until("Retire moves on", async () => (await q.innerText()) !== second);
   await page.keyboard.press("Meta+z");
-  await page.locator(".toast", { hasText: "Exercise restored" }).waitFor();
+  await until("⌘Z brings back the one retired", async () => (await q.innerText()) === second);
   await page.keyboard.press("Meta+z");
   await until("the second ⌘Z brings back the one put off", async () => (await q.innerText()) === first, 4000);
   await page.keyboard.press("Escape");
@@ -253,7 +252,7 @@ journey("review: ⌘Z from the end screen after a Later doesn't count the time s
   const q = page.locator(".review-q");
   const good = page.getByRole("button", { name: "Good", exact: true });
   const doneButton = page.locator(".review-foot").getByRole("button", { name: "Done" });
-  await page.clock.install();
+  await ownClock(page);
   try {
     await startReview(page, /Learning/);
     const total = Number(await page.locator(".review").getAttribute("data-steps"));
@@ -270,6 +269,8 @@ journey("review: ⌘Z from the end screen after a Later doesn't count the time s
     await page.keyboard.press("Meta+z");
     await until("back on it", async () => !(await doneButton.isVisible()) && (await good.isVisible()));
     // The toast that says what ⌘Z took back stands above the ratings bar, not over it: a press on Good right away lands.
+    await page.locator(".toast").waitFor();
+    await atRest(page.locator(".toast")); // it slides up 12 px as it comes
     const gap = await page.evaluate(() => {
       const bar = document.querySelector(".review-bar")!.getBoundingClientRect();
       const toast = document.querySelector(".toast")?.getBoundingClientRect();
@@ -350,7 +351,9 @@ journey("review: the quick quiz during a review keeps its own session; the card 
   const q = page.locator(".review-q");
   await reveal(page);
   await page.getByRole("button", { name: "Good", exact: true }).click();
-  await until("the next card shows", async () => main.rated.length === 1 && (await q.count()) > 0);
+  await until("the rating is saved", async () => main.rated.length === 1);
+  await ratingLanded(page);
+  await q.waitFor();
   const quiz = await openQuiz();
   const inQuiz = oreCalls(quiz);
   try {
@@ -381,8 +384,12 @@ journey("review: the quick quiz during a review keeps its own session; the card 
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-journey("review: in the quick quiz Later puts the exercise off with nothing logged, ⌘Z brings it back, and putting off every one closes it (D192)", async () => {
+journey("review: in the quick quiz Later puts the exercise off with nothing logged, ⌘Z brings it back, and putting off every one closes it (D192)", async (page) => {
   const quiz = await openQuiz();
+  // Its window is see-through round the panel's corners; the app's own is not.
+  const ground = (p: typeof page) => p.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"));
+  if (String(await ground(quiz)) !== "true,true") throw new Error("the quick quiz window has a ground behind its panel");
+  if (String(await ground(page)) !== "false,false") throw new Error("the app's window is see-through");
   const calls = oreCalls(quiz);
   const log = reviewLog();
   // The quick quiz asks everything due (no skill picked here).

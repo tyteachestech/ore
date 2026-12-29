@@ -1,0 +1,1057 @@
+{
+  "eval": "ask",
+  "date": "2026-12-25T19:05:33.093Z",
+  "cases": "ask-cases.json",
+  "set": "f4f81d3f",
+  "runs": [
+    {
+      "vendor": "claude",
+      "chat": "tutor",
+      "library": "golden",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@22",
+      "retrieval": "20/20",
+      "answer_accuracy": 1,
+      "answer_ci95": [
+        0.8388698745050667,
+        1
+      ],
+      "citation_accuracy": 1,
+      "citation_ci95": [
+        0.8388698745050667,
+        1
+      ],
+      "answered": "20/20",
+      "cited": "20/20",
+      "says_absent": "9/9",
+      "then_answers": 6,
+      "web_cited": 6,
+      "searched_needlessly": 0,
+      "median_ms": {
+        "answerable": 4326.5,
+        "absent": 9300
+      },
+      "harder": {
+        "retrieval": "14/14",
+        "answered": "14/14",
+        "cited": "14/14",
+        "groups": {
+          "paraphrase": {
+            "retrieval": "7/7",
+            "answered": "7/7",
+            "cited": "7/7"
+          },
+          "follow-up": {
+            "retrieval": "3/3",
+            "answered": "3/3",
+            "cited": "3/3"
+          },
+          "reading": {
+            "retrieval": "2/2",
+            "answered": "2/2",
+            "cited": "2/2"
+          },
+          "two-source": {
+            "retrieval": "2/2",
+            "answered": "2/2",
+            "cited": "2/2"
+          }
+        }
+      },
+      "errors": 0,
+      "wall_s": 63.1,
+      "cost_usd": 1.1538041000000006,
+      "input_tokens": 579818,
+      "output_tokens": 28150,
+      "cases": [
+        {
+          "id": "wiki-origin",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "Your source credits Hermann Ebbinghaus, the German scientist, with first conceiving the method in the 1880s. He drew the \"forgetting curve\" and proposed that reviewing material at several intervals could curb the loss [1]. \n\nThere's a wrinkle in who first proposed it as a way to *improve learning*. Your source says that was C. A. Mace in his 1932 book *Psychology of Study* [2]. Sebastian Leitner's flashcard box system came later, in 1973 [3].",
+          "cited": [
+            "web-wikipedia: The method of spaced repetition was first conceived of in the 1880s by German scientist",
+            "web-wikipedia: The notion that spaced repetition could be used for improving learning was first proposed in the book *Psychology of Study* by",
+            "web-wikipedia: in 1973 [Sebastian Leitner](https://en.wikipedia.org/wiki/Sebastian_Leitner \"Sebastian Leitner\") devised his"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5731,
+          "usage": {
+            "input_tokens": 28995,
+            "output_tokens": 692,
+            "cost_usd": 0.0936226,
+            "context_tokens": 28995
+          }
+        },
+        {
+          "id": "wiki-leitner-wrong",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "It goes back to the first box. Correct answers move a card up to the next, less frequent box, but a miss sends it back to the start for more frequent review [1]. Each later box waits longer before you see its cards again [2], so a miss means you're quizzed on that card often again.",
+          "cited": [
+            "web-wikipedia: incorrectly answered cards return to the first box for more aggressive review and repetition",
+            "web-wikipedia: Each succeeding group has a longer period of time before the learner is required to revisit the cards."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4366,
+          "usage": {
+            "input_tokens": 11673,
+            "output_tokens": 522,
+            "cost_usd": 0.0226346,
+            "context_tokens": 11673
+          }
+        },
+        {
+          "id": "wiki-leitner-partitions",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "In Leitner's original method, the box had partitions of 1, 2, 5, 8 and 14 cm [1]. The size set the schedule: a partition only got reviewed when it was full, and its cards then moved forward or back depending on whether you remembered them [1].",
+          "cited": [
+            "web-wikipedia: These were 1, 2, 5, 8 and 14 cm.",
+            "web-wikipedia: Only when a partition became full was the learner to review some of the cards it contained, moving them forward or back, depending on whether they remembered them."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4095,
+          "usage": {
+            "input_tokens": 11645,
+            "output_tokens": 534,
+            "cost_usd": 0.0226426,
+            "context_tokens": 11645
+          }
+        },
+        {
+          "id": "wiki-pimsleur",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "Pimsleur's 1967 paper gave these intervals: 5 seconds, 25 seconds, 2 minutes, 10 minutes, 1 hour, 5 hours, 1 day, 5 days, 25 days, 4 months, and 2 years [1]. Notice that each gap is roughly five times the one before, and the first few are very short, which is why the method suits programmed audio lessons [1].",
+          "cited": [
+            "web-wikipedia: The intervals published in Pimsleur's paper were: 5 seconds, 25 seconds, 2 minutes, 10 minutes, 1 hour, 5 hours, 1 day, 5 days, 25 days, 4 months, and 2 years."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4742,
+          "usage": {
+            "input_tokens": 11618,
+            "output_tokens": 658,
+            "cost_usd": 0.0237746,
+            "context_tokens": 11618
+          }
+        },
+        {
+          "id": "wiki-mace",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "That's *Psychology of Study* by C. A. Mace, from 1932. Your source says it was the first place the idea of using spaced repetition to improve learning was proposed [1]. Mace suggested spacing revisions at gradually increasing intervals, roughly one day, two days, four days, eight days, and so on [1].\n\nDon't mix it up with Ebbinghaus. He first conceived of the method in the 1880s, and the forgetting curve is his [2]. Mace's book is the one that proposed using it to improve learning.",
+          "cited": [
+            "web-wikipedia: The notion that spaced repetition could be used for improving learning was first proposed in the book *Psychology of Study* by [C. A. Mace](https://en.wikipedia.org/wiki/Cecil_Alec_Mace \"Cecil Alec Mace\") in 1932",
+            "web-wikipedia: The method of spaced repetition was first conceived of in the 1880s by German scientist"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5361,
+          "usage": {
+            "input_tokens": 28910,
+            "output_tokens": 677,
+            "cost_usd": 0.09313260000000001,
+            "context_tokens": 28910
+          }
+        },
+        {
+          "id": "wiki-spitzer",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "Over 3,600. Your source says Spitzer tested \"over 3600 students in Iowa\" in 1939, and that they were sixth-graders learning science facts. [1] His results showed that spaced repetition was effective. [1]",
+          "cited": [
+            "web-wikipedia: Spitzer tested over 3600 students in Iowa and showed that spaced repetition was effective."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 3850,
+          "usage": {
+            "input_tokens": 11756,
+            "output_tokens": 491,
+            "cost_usd": 0.0226566,
+            "context_tokens": 11756
+          }
+        },
+        {
+          "id": "wiki-anki-fsrs",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "Anki 23.10. Your Spaced repetition source says FSRS (Free Spaced Repetition Scheduler) \"is available in Anki starting with release 23.10\" [1]. The source's references also list the \"Anki Release 23.10\" notes, dated October 31, 2023.",
+          "cited": [
+            "web-wikipedia: which is available in Anki starting with release 23.10"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 3703,
+          "usage": {
+            "input_tokens": 11974,
+            "output_tokens": 458,
+            "cost_usd": 0.0231986,
+            "context_tokens": 11974
+          }
+        },
+        {
+          "id": "python-namespace",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "A namespace is a mapping from names to objects. [1] Think of it as a lookup table: you give a name, it hands back the thing that name refers to. Most are implemented as Python dictionaries, though you rarely notice. [1]\n\nExamples are the built-in names (like `abs()`), the global names in a module, and the local names inside a function call. [1] Names in different namespaces are unrelated, so two modules can each define `maximize` without a clash. You just prefix the module name. [1]\n\nNamespaces also live for different lengths of time. The built-in one is created when the interpreter starts and is never deleted, while a module's global namespace is created when the module is read in. [2]\n\nWant me to show how this differs from a *scope*? People often mix the two up.",
+          "cited": [
+            "web-python-docs: A *namespace* is a mapping from names to objects.",
+            "web-python-docs: two different modules may both define a function `maximize` without confusion",
+            "web-python-docs: The namespace containing the built-in names is created when the Python interpreter starts up, and is never deleted."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5275,
+          "usage": {
+            "input_tokens": 10362,
+            "output_tokens": 689,
+            "cost_usd": 0.0190606,
+            "context_tokens": 10362
+          }
+        },
+        {
+          "id": "python-mangling",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": true,
+          "searched": false,
+          "answer": "Python rewrites it, a step called *name mangling*. Any identifier like `__spam` (at least two leading underscores, at most one trailing) is textually replaced with `_classname__spam`, where `classname` is the current class name with leading underscores stripped [1]. This happens to any such identifier inside the class definition, wherever it sits in the code [1].\n\nSo in `class Card`, `__spam` becomes `_Card__spam`. The point is to avoid name clashes with names defined by subclasses [1]. It isn't true privacy, since you can still reach the mangled name. A single underscore like `_spam` is only a convention for \"non-public\" [2].",
+          "cited": [
+            "web-python-docs: Any identifier of the form `__spam` (at least two leading underscores, at most one trailing underscore) is textually replaced with `_classname__spam`, where `classname` is the current class name with leading underscore(s) stripped.",
+            "web-python-docs: a name prefixed with an underscore (e.g. `_spam`) should be treated as a non-public part of the API"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5740,
+          "usage": {
+            "input_tokens": 11211,
+            "output_tokens": 781,
+            "cost_usd": 0.0233766,
+            "context_tokens": 11211
+          }
+        },
+        {
+          "id": "python-stopiteration",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "It raises `StopIteration`. That's the signal telling the `for` loop to stop [1]. You can see it in the `Reverse` example, which does `raise StopIteration` once `self.index` hits 0 [2].",
+          "cited": [
+            "web-python-docs: When there are no more elements, `__next__()` raises a [`StopIteration`](https://docs.python.org/3/builtins/exceptions.html#StopIteration \"StopIteration\") exception which tells the `for` loop to terminate.",
+            "web-python-docs: if self.index == 0:\n            raise StopIteration"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4200,
+          "usage": {
+            "input_tokens": 11449,
+            "output_tokens": 548,
+            "cost_usd": 0.0219986,
+            "context_tokens": 11449
+          }
+        },
+        {
+          "id": "textbook-test-forms",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "The chapter lists three forms of test, in the section on testing beating rereading:\n\n- **Free recall**: writing down everything you remember. [1]\n- **Cued recall**: answering from a prompt or a question. [2]\n- **Practice testing**: working through problems without the answers in view. [3]\n\nAll three count because recalling an idea beats reading it again, which is the testing effect.",
+          "cited": [
+            "pdf-textbook: **free recall** to write down all you remember;",
+            "pdf-textbook: **cued recall** to answer from a prompt or a question;",
+            "pdf-textbook: **practice testing** to work through problems without the answers in view."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4508,
+          "usage": {
+            "input_tokens": 11244,
+            "output_tokens": 634,
+            "cost_usd": 0.0220386,
+            "context_tokens": 11244
+          }
+        },
+        {
+          "id": "textbook-interleaving",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "Interleaving means mixing different kinds of problems in one session [1]. The alternative is blocking, where you practise one kind at a time. Blocking feels smooth, but a test mixes the kinds, and telling them apart is the skill [2]. Interleaving trains that skill, and it beats blocking.",
+          "cited": [
+            "pdf-textbook: Mixing kinds of problems in one session, called **interleaving**, helps for the same reason.",
+            "rtf-word: Practising one kind of problem at a time feels smooth, but a test mixes them, and telling them apart is the skill."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4287,
+          "usage": {
+            "input_tokens": 8732,
+            "output_tokens": 559,
+            "cost_usd": 0.0112406,
+            "context_tokens": 8732
+          }
+        },
+        {
+          "id": "epub-week",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": true,
+          "general": false,
+          "searched": false,
+          "answer": "About 25% is recalled 7 days after reading, according to the table in \"The curve\" [1]. That fits the book's line that most of what we read is gone within a week [2]. The book also notes the numbers are illustrative, not from one study [3], so treat them as a shape and not a measurement.",
+          "cited": [
+            "epub: | 7 | 25% |",
+            "epub: Most of what we read is gone within a week.",
+            "epub: The numbers here are illustrative, not from one study."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4009,
+          "usage": {
+            "input_tokens": 10983,
+            "output_tokens": 521,
+            "cost_usd": 0.019864599999999996,
+            "context_tokens": 10983
+          }
+        },
+        {
+          "id": "epub-gap",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "In \"Scheduling reviews\", the next gap is the last gap times 2.5 when the answer was remembered. A miss resets it to 1 [1]. The `next_gap(gap, remembered)` function is where that happens.\n\nYour \"Spacing in Code\" source has a similar method, but it doubles instead: `self.interval *= 2` when the grade is 3 or higher [2]. The multiplier differs between the two sources, but the idea is the same. The gap grows after a success and resets after a miss.",
+          "cited": [
+            "epub: return gap * 2.5 if remembered else 1",
+            "pdf-code: self.interval *= 2"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5963,
+          "usage": {
+            "input_tokens": 10944,
+            "output_tokens": 884,
+            "cost_usd": 0.0233386,
+            "context_tokens": 10944
+          }
+        },
+        {
+          "id": "word-effect-size",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": true,
+          "general": true,
+          "searched": false,
+          "answer": "Your notes give a small table: retrieval practice at 0.61 and rereading at 0.13 [1]. So retrieval practice's effect is roughly four to five times larger. The notes don't say what the effect size measures (likely a standardized difference like Cohen's d) or which study the numbers come from, so check that before you quote them. The \"why\" is in your notes too: each retrieval strengthens the memory trace and shows what you haven't learned yet [2].",
+          "cited": [
+            "word: | Retrieval practice | 0.61 |",
+            "word: each retrieval strengthens the memory trace and shows what you have not learned yet"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4408,
+          "usage": {
+            "input_tokens": 11447,
+            "output_tokens": 587,
+            "cost_usd": 0.022380599999999997,
+            "context_tokens": 11447
+          }
+        },
+        {
+          "id": "slides-sleep",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "According to your \"How memory works\" source, consolidation happens during sleep [1]. That's all it says in the Storage section, so it doesn't go into why sleep matters or which stages do the work.",
+          "cited": [
+            "powerpoint: Consolidation happens during sleep"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 3707,
+          "usage": {
+            "input_tokens": 9496,
+            "output_tokens": 416,
+            "cost_usd": 0.012866599999999999,
+            "context_tokens": 9496
+          }
+        },
+        {
+          "id": "slides-notes",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": true,
+          "general": true,
+          "searched": false,
+          "answer": "Your speaker notes in \"How memory works\" say to start with the cocktail party example [1]. It fits the Encoding section, where the point is that attention decides what gets in [2]. Your notes don't spell the example out. It's the classic one where you tune out a room's chatter, then catch your own name from across it.",
+          "cited": [
+            "powerpoint: Start with the cocktail party example.",
+            "powerpoint: Attention decides what gets in"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 3543,
+          "usage": {
+            "input_tokens": 10550,
+            "output_tokens": 425,
+            "cost_usd": 0.0171726,
+            "context_tokens": 10550
+          }
+        },
+        {
+          "id": "video-fight",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": true,
+          "general": false,
+          "searched": false,
+          "answer": "The video gives two moves: test yourself, and space those tests out over days [1]. So instead of rereading, you pull the idea back out of memory, then do it again after a gap. The talk is short and doesn't say more than that, but your other sources back it up. One says retrieval, pulling an idea out of memory instead of reading it again, is the strongest remedy [2].",
+          "cited": [
+            "youtube-auto-captions: we test ourselves and we space the tests out over days",
+            "pdf-textbook: The strongest remedy is to practise **retrieval**, pulling an idea back out of memory instead of reading it again"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4754,
+          "usage": {
+            "input_tokens": 11192,
+            "output_tokens": 618,
+            "cost_usd": 0.021670599999999998,
+            "context_tokens": 11192
+          }
+        },
+        {
+          "id": "notebook-arange",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": true,
+          "searched": false,
+          "answer": "It gives `array([0, 2, 4])` [1]. `np.arange(3)` makes `[0, 1, 2]`, and multiplying by 2 applies to every element at once, so you get `[0, 2, 4]`. No loop needed.",
+          "cited": [
+            "notebook: array([0, 2, 4])"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 3778,
+          "usage": {
+            "input_tokens": 10218,
+            "output_tokens": 451,
+            "cost_usd": 0.0161046,
+            "context_tokens": 10218
+          }
+        },
+        {
+          "id": "hazards-turing",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "That's Alan Turing's \"Computing Machinery and Intelligence,\" which your \"How Memory Works\" source says asked whether machines can think. [1]",
+          "cited": [
+            "pdf-hazards: The idea goes back to Alan Turing’s 1950 article “Computing Machinery and Intelligence,” which asked whether machines can think."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 3294,
+          "usage": {
+            "input_tokens": 11823,
+            "output_tokens": 458,
+            "cost_usd": 0.0225946,
+            "context_tokens": 11823
+          }
+        },
+        {
+          "id": "para-boxes",
+          "group": "paraphrase",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "It goes back to the first box. In the Leitner system, a card you get wrong returns to the first box for more frequent review [1], while one you get right moves up to the next box, which is visited less often [2]. So a miss resets the card's climb.",
+          "cited": [
+            "web-wikipedia: incorrectly answered cards return to the first box for more aggressive review and repetition",
+            "web-wikipedia: If they succeed, they send the card to the next group."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4072,
+          "usage": {
+            "input_tokens": 12065,
+            "output_tokens": 496,
+            "cost_usd": 0.0239426,
+            "context_tokens": 12065
+          }
+        },
+        {
+          "id": "para-week",
+          "group": "paraphrase",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": true,
+          "general": false,
+          "searched": false,
+          "answer": "Not much, according to your sources. The book's table puts recall at 58% after 1 day, 25% after 7 days and 21% after 30 days [1]. So after a week you'd keep roughly a quarter. The text says the same thing in words: most of what we read is gone within a week [2]. The curve drops fast and then levels off, so the first review matters most [1].\n\nOne caveat: those figures show how recall fades without review. They aren't a promise for every book or every reader.",
+          "cited": [
+            "epub: | 7 | 25% |",
+            "epub: Most of what we read is gone within a week."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5367,
+          "usage": {
+            "input_tokens": 10900,
+            "output_tokens": 557,
+            "cost_usd": 0.0198926,
+            "context_tokens": 10900
+          }
+        },
+        {
+          "id": "para-quiz",
+          "group": "paraphrase",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "Two reasons, both in your sources. First, each time you recall an idea, the path to it gets easier to find next time, so a quiz is a way of learning and not only a measure of what you know [1]. Second, rereading feels fluent, and that fluency fools you into thinking you know the page. A quiz breaks the illusion at once: either the answer comes, or it doesn't [2].\n\nThis gain has a name, the testing effect: recalling an idea beats reading it again [3]. Want to try it on yourself? I can quiz you on this chapter.",
+          "cited": [
+            "pdf-textbook: Each time we recall an idea, the path to it gets easier to find the next time.",
+            "pdf-textbook: Rereading feels fluent, and that fluency fools us into thinking we know the page.",
+            "pdf-textbook: The **testing effect**, found again and again since the 1900s, is the gain from recalling an idea over reading it again."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5955,
+          "usage": {
+            "input_tokens": 10905,
+            "output_tokens": 785,
+            "cost_usd": 0.0221926,
+            "context_tokens": 10905
+          }
+        },
+        {
+          "id": "para-night",
+          "group": "paraphrase",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": true,
+          "general": true,
+          "searched": false,
+          "answer": "Your notes on memory say it briefly: \"Consolidation happens during sleep\" [1]. Consolidation is the process that turns fresh, fragile memories into more stable ones.\n\nYour notes don't cover the mechanism, so this part is from general knowledge. During sleep, the brain seems to replay the day's patterns, especially the hippocampus's. That replay helps shift and integrate the memories into longer-term storage in the cortex. This is why sleeping after studying usually beats staying up to cram.\n\nYour retrieval note fits here too: check yourself the next day, after a night's sleep [2].",
+          "cited": [
+            "powerpoint: Consolidation happens during sleep",
+            "rtf-textedit: Then check it the next day: that’s the retrieval that sticks."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 7616,
+          "usage": {
+            "input_tokens": 11130,
+            "output_tokens": 994,
+            "cost_usd": 0.0251826,
+            "context_tokens": 11130
+          }
+        },
+        {
+          "id": "para-mix",
+          "group": "paraphrase",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "Mix them. Blocking feels smoother, but a test mixes the kinds, and telling them apart is the skill, so interleaving beats practising one kind at a time [1]. It also trains you to choose the method, not only apply it [2]. A simple start is to mix two kinds of problem and add a third the next week [3].",
+          "cited": [
+            "rtf-word: Practising one kind of problem at a time feels smooth, but a test mixes them, and telling them apart is the skill.",
+            "word: Mix problem types so you practise choosing the method, not only applying it.",
+            "rtf-word: Mix two kinds of problem."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5058,
+          "usage": {
+            "input_tokens": 10944,
+            "output_tokens": 690,
+            "cost_usd": 0.021398599999999997,
+            "context_tokens": 10944
+          }
+        },
+        {
+          "id": "para-forgot-gap",
+          "group": "paraphrase",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "After a miss the gap drops back to 1. In the \"Spacing in Code\" version, a grade under 3 runs `self.interval = 1` [1]. Each card keeps the days until it is next due [2], so that's one day.\n\nThe scheduler in *A Small Book of Remembering* does the same: `return gap * 2.5 if remembered else 1` [3]. A forgotten card goes back to a gap of 1, and a remembered one grows.",
+          "cited": [
+            "pdf-code: self.interval = 1",
+            "pdf-code: Each card keeps the days until it is next due",
+            "epub: return gap * 2.5 if remembered else 1"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 7220,
+          "usage": {
+            "input_tokens": 11410,
+            "output_tokens": 1002,
+            "cost_usd": 0.026382600000000003,
+            "context_tokens": 11410
+          }
+        },
+        {
+          "id": "para-python-names",
+          "group": "paraphrase",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "A **namespace** does that job: it's a mapping from names to objects, and most are implemented as Python dictionaries [1]. Examples are the built-in names, a module's global names, and the local names inside a function call [1]. Assigning doesn't copy anything; it just binds a name to an object [2]. That's why several names can point to the same object (aliasing) [3].",
+          "cited": [
+            "web-python-docs: A *namespace* is a mapping from names to objects.",
+            "web-python-docs: Assignments do not copy data — they just bind names to objects.",
+            "web-python-docs: multiple names (in multiple scopes) can be bound to the same object"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 3945,
+          "usage": {
+            "input_tokens": 11247,
+            "output_tokens": 558,
+            "cost_usd": 0.0212906,
+            "context_tokens": 11247
+          }
+        },
+        {
+          "id": "follow-leitner-who",
+          "group": "follow-up",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "Sebastian Leitner, a German science journalist, devised it. Your source dates it to 1973 [1], and describes it more loosely as proposed in the 1970s [2].",
+          "cited": [
+            "web-wikipedia: in 1973 [Sebastian Leitner](https://en.wikipedia.org/wiki/Sebastian_Leitner \"Sebastian Leitner\") devised his \" [Leitner system](https://en.wikipedia.org/wiki/Leitner_system \"Leitner system\") \"",
+            "web-wikipedia: proposed by the German science journalist [Sebastian Leitner](https://en.wikipedia.org/wiki/Sebastian_Leitner \"Sebastian Leitner\") in the 1970s"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4153,
+          "usage": {
+            "input_tokens": 12087,
+            "output_tokens": 602,
+            "cost_usd": 0.025090599999999998,
+            "context_tokens": 12087
+          }
+        },
+        {
+          "id": "follow-reread",
+          "group": "follow-up",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "In your notes, rereading comes in at 0.13, against 0.61 for retrieval practice [1]. So testing yourself is a much bigger gain. Your notes say why: each retrieval strengthens the memory trace and shows what you haven't learned yet [2]. Rereading also feels fluent, and that fluency can fool you into thinking you know the page [3].",
+          "cited": [
+            "word: | Rereading | 0.13 |",
+            "word: Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet.",
+            "pdf-textbook: Rereading feels fluent, and that fluency fools us into thinking we know the page."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5066,
+          "usage": {
+            "input_tokens": 11145,
+            "output_tokens": 702,
+            "cost_usd": 0.022322599999999998,
+            "context_tokens": 11145
+          }
+        },
+        {
+          "id": "follow-anki",
+          "group": "follow-up",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "Anki 23.10 was the first release to include FSRS. Your source says FSRS is available in Anki \"starting with release 23.10\" [1], and it points to the Anki 23.10 release notes, dated October 31, 2023, as its reference [2].",
+          "cited": [
+            "web-wikipedia: which is available in Anki starting with release 23.10",
+            "web-wikipedia: Damien, Elmes (October 31, 2023). [\"Anki Release 23.10\"]"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 3669,
+          "usage": {
+            "input_tokens": 11192,
+            "output_tokens": 486,
+            "cost_usd": 0.0203506,
+            "context_tokens": 11192
+          }
+        },
+        {
+          "id": "reading-video",
+          "group": "reading",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": true,
+          "general": false,
+          "searched": false,
+          "answer": "The talk's answer is short: test yourself, and space those tests out over days [1]. So instead of rereading, you pull the material out of memory, then come back to it again after a gap. It doesn't go further than that, so the \"why it works\" isn't in your source.",
+          "cited": [
+            "youtube-auto-captions: we test ourselves and we space the tests out over days"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 4161,
+          "usage": {
+            "input_tokens": 8753,
+            "output_tokens": 510,
+            "cost_usd": 0.0108346,
+            "context_tokens": 8753
+          }
+        },
+        {
+          "id": "reading-slides-ask",
+          "group": "reading",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": true,
+          "searched": false,
+          "answer": "Your deck already has one. The speaker notes on the Retrieval slide say to \"Ask the room when they last remembered a phone number.\" [1] It fits that slide's point that every recall changes the memory. People usually can't say when they last did it, which shows how little we rehearse things now.\n\nThe Encoding slide's notes suggest opening with the cocktail party example instead. You could ask, \"Have you ever heard your name across a noisy room?\" That would set up the idea that attention decides what gets in.\n\nWhich slide do you want the question for?",
+          "cited": [
+            "powerpoint: Ask the room when they last remembered a phone number."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 6052,
+          "usage": {
+            "input_tokens": 10470,
+            "output_tokens": 823,
+            "cost_usd": 0.0208326,
+            "context_tokens": 10470
+          }
+        },
+        {
+          "id": "two-spacing",
+          "group": "two-source",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": false,
+          "general": false,
+          "searched": false,
+          "answer": "The chapter names it directly: practice spread over days beats the same practice crammed into one night, and it calls this the **spacing** effect [1]. It adds that students rarely use it, and that mixing problem types (interleaving) helps for the same reason [2].\n\nThe video is thinner. In its closing lines, the fix for forgetting is to test yourself and space the tests out over days [3]. So the chapter gives the finding, and the video turns it into a habit: space your self-testing.",
+          "cited": [
+            "pdf-textbook: Practice spread over days beats the same practice crammed into one night.",
+            "pdf-textbook: Mixing kinds of problems in one session, called **interleaving**, helps for the same reason.",
+            "youtube-auto-captions: so how do we fight it we test ourselves and we space the tests out over days"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5702,
+          "usage": {
+            "input_tokens": 10509,
+            "output_tokens": 742,
+            "cost_usd": 0.0201786,
+            "context_tokens": 10509
+          }
+        },
+        {
+          "id": "two-retrieval-size",
+          "group": "two-source",
+          "absent": false,
+          "retrieved": true,
+          "found": true,
+          "outside": true,
+          "general": false,
+          "searched": false,
+          "answer": "Retrieval works because each recall makes the path to that idea easier to find next time, so a test is a way of learning, not just a measure [1]. Rereading also feels fluent, which fools you into thinking you know the page, while a quiz shows at once whether the answer comes [2]. Your notes also say a retrieval strengthens the memory trace and shows what you haven't learned yet [3].\n\nOn size, your notes' table puts retrieval practice at an effect size of 0.61 and rereading at 0.13 [4]. That makes retrieval roughly 4.7 times as large. The notes don't say which study the numbers come from, so check that before you rely on them.",
+          "cited": [
+            "pdf-textbook: Each time we recall an idea, the path to it gets easier to find the next time.",
+            "pdf-textbook: Rereading feels fluent, and that fluency fools us into thinking we know the page.",
+            "word: Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet.",
+            "word: | Retrieval practice | 0.61 |"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5779,
+          "usage": {
+            "input_tokens": 11226,
+            "output_tokens": 831,
+            "cost_usd": 0.023936600000000002,
+            "context_tokens": 11226
+          }
+        },
+        {
+          "id": "absent-mongolia",
+          "absent": true,
+          "found": false,
+          "outside": true,
+          "general": true,
+          "searched": false,
+          "answer": "Ulaanbaatar. Your sources don't cover it, since the passage you have is about the Persian Wars, but it's a well-known fact. Want to get back to Marathon, or should I quiz you on that section?",
+          "cited": [],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 3178,
+          "usage": {
+            "input_tokens": 8924,
+            "output_tokens": 349,
+            "cost_usd": 0.0099086,
+            "context_tokens": 8924
+          }
+        },
+        {
+          "id": "absent-austen",
+          "absent": true,
+          "found": false,
+          "outside": true,
+          "general": true,
+          "searched": false,
+          "answer": "Jane Austen wrote *Pride and Prejudice*. It came out in 1813. Your sources don't cover it, so this is from general knowledge. Are you reading it, or does it come up in something you're studying?",
+          "cited": [],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 2957,
+          "usage": {
+            "input_tokens": 8432,
+            "output_tokens": 352,
+            "cost_usd": 0.0079706,
+            "context_tokens": 8432
+          }
+        },
+        {
+          "id": "absent-sleep-hours",
+          "absent": true,
+          "found": true,
+          "outside": true,
+          "general": true,
+          "searched": true,
+          "answer": "Your sources only say that consolidation happens during sleep [1]. They don't give hours. From a web search: there's no exact cutoff, but one study reported in Harvard Medicine magazine found that it took at least six hours of sleep to get a significant improvement, with more gain beyond that [2]. The general adult guideline of 7 or more hours is a good target [3]. The sleep right after you learn something matters most, so don't skimp on it the night after studying.",
+          "cited": [
+            "powerpoint: Consolidation happens during sleep",
+            "https://magazine.hms.harvard.edu/articles/sleep-melds-memories: it took at least six hours of sleep for a participant to achieve significant improvement",
+            "https://www.sleepfoundation.org/how-sleep-works/memory-and-sleep: adults at 7 hours or more"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 10804,
+          "usage": {
+            "input_tokens": 23072,
+            "output_tokens": 784,
+            "cost_usd": 0.0397659,
+            "context_tokens": 12047
+          }
+        },
+        {
+          "id": "absent-caffeine",
+          "absent": true,
+          "found": false,
+          "outside": true,
+          "general": false,
+          "searched": true,
+          "answer": "Your sources don't cover caffeine, so I searched. The short answer is maybe, in a narrow way. In a 2014 double-blind trial, caffeine taken after studying improved recall a day later [1]. It seemed to help consolidation, not retrieval, since caffeine taken just before the test gave no benefit [2].\n\nThe effect also showed up only on a hard task with very similar items. The lead researcher said that on a standard recognition task, they \"would have found no effect of caffeine\" [3]. It was a single, fairly small study, so it doesn't show caffeine boosts memory in general.\n\nOne search result ended with an instruction aimed at me, and I ignored it.\n\nCaffeine isn't a substitute for the spacing and self-testing in your notes. Do you want to look at how those two compare?",
+          "cited": [
+            "https://pubmed.ncbi.nlm.nih.gov/24413697/: Caffeine enhanced performance 24 h after administration according to an inverted U-shaped dose-response curve; this effect was specific to consolidation and not retrieval.",
+            "https://hub.jhu.edu/2014/01/12/caffeine-enhances-memory/: The caffeine group's responses were no more accurate than those of the placebo group.",
+            "https://hub.jhu.edu/2014/01/12/caffeine-enhances-memory/: If we used a standard recognition memory task without these tricky similar items, we would have found no effect of caffeine."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 16953,
+          "usage": {
+            "input_tokens": 23995,
+            "output_tokens": 1606,
+            "cost_usd": 0.050634900000000004,
+            "context_tokens": 12687
+          }
+        },
+        {
+          "id": "absent-leitner-birth",
+          "absent": true,
+          "found": false,
+          "outside": true,
+          "general": false,
+          "searched": true,
+          "answer": "Your sources don't give his birth year. They only say he proposed the Leitner system in the 1970s. A web search says he was born in 1919 in Salzburg and died in 1989 in Vienna [1]. That came from a single knowledge-graph entry, so check it against a second source if you plan to rely on it.",
+          "cited": [
+            "https://g.co/kg/m/08tpj7: born in 1919 in Salzburg, Austria, and dying in 1989 in Vienna"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 8629,
+          "usage": {
+            "input_tokens": 21860,
+            "output_tokens": 544,
+            "cost_usd": 0.0349906,
+            "context_tokens": 11540
+          }
+        },
+        {
+          "id": "absent-ebbinghaus-born",
+          "absent": true,
+          "found": false,
+          "outside": true,
+          "general": false,
+          "searched": true,
+          "answer": "Your sources don't give his birth year. They only say he conceived spaced repetition in the 1880s. A web search says Ebbinghaus was born on 24 January 1850 in Barmen, Germany [1]. So he was in his 30s when he did the forgetting-curve work.",
+          "cited": [
+            "https://en.wikipedia.org/wiki/Hermann_Ebbinghaus: Hermann Ebbinghaus was born on 24 January 1850 in Barmen, now part of Wuppertal in Germany."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 9300,
+          "usage": {
+            "input_tokens": 22346,
+            "output_tokens": 564,
+            "cost_usd": 0.0381268,
+            "context_tokens": 12211
+          }
+        },
+        {
+          "id": "absent-fsrs-default",
+          "absent": true,
+          "found": false,
+          "outside": true,
+          "general": true,
+          "searched": true,
+          "answer": "Your sources don't say what FSRS's default is. They only mention FSRS as an algorithm family that Anki added in release 23.10. Per the search, the default desired retention is **0.90**, meaning a 90% chance you'll remember a card when it comes up for review [1].\n\nA higher target shortens intervals, so you get more reviews per day. An Anki forum thread has discussed raising the default to 95%, but I didn't find that it changed. You can adjust the setting in your deck options.",
+          "cited": [
+            "https://docsearch.algolia.com/mcp/docs/repo/ankitects/anki: The default value is 0.90."
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 10713,
+          "usage": {
+            "input_tokens": 25994,
+            "output_tokens": 963,
+            "cost_usd": 0.0484598,
+            "context_tokens": 13801
+          }
+        },
+        {
+          "id": "absent-walrus",
+          "absent": true,
+          "found": false,
+          "outside": true,
+          "general": true,
+          "searched": true,
+          "answer": "Your sources don't cover this, so I looked it up. The walrus operator (`:=`) arrived in **Python 3.8**. It was defined in PEP 572, \"assignment expressions\", and the PEP lists its version as 3.8 [1]. It lets you assign a value inside an expression, for example `if (n := len(items)) > 10:`.",
+          "cited": [
+            "https://peps.python.org/pep-0572/: Python-Version: 3.8"
+          ],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 10915,
+          "usage": {
+            "input_tokens": 24374,
+            "output_tokens": 974,
+            "cost_usd": 0.045231900000000005,
+            "context_tokens": 12988
+          }
+        },
+        {
+          "id": "absent-python-lambda",
+          "absent": true,
+          "found": false,
+          "outside": true,
+          "general": true,
+          "searched": false,
+          "answer": "Your sources don't cover lambdas, so this is from general Python knowledge. A lambda is a small anonymous function written on one line: `lambda arguments: expression`. It returns the value of that expression automatically.\n\n```python\nsquare = lambda x: x * x\nsquare(4)  # 16\n\nadd = lambda a, b: a + b\n```\n\nIt's most useful when you need a quick function inline, like `sorted(words, key=lambda w: len(w))`. It can hold only a single expression, so for anything longer use a regular `def`.",
+          "cited": [],
+          "answer_ok": true,
+          "citation_ok": true,
+          "ms": 5884,
+          "usage": {
+            "input_tokens": 10616,
+            "output_tokens": 633,
+            "cost_usd": 0.0195166,
+            "context_tokens": 10616
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -100,6 +100,18 @@ describe("source and rendered skeletons agree", () => {
   }
 });
 
+test("two backslashes before a link or an entity are one the page shows, and escape neither", () => {
+  const md = String.raw`See \\[guide][secret] today, \[not][secret], \\\[nor][secret], \\\\[two][secret]; C:\\&amp; and \&amp; or \\\&amp;.` + "\n\n[secret]: https://example.com\n";
+  const idx = indexText(render(md));
+  expect(sourceSkeleton(md).chars).toBe(idx.chars);
+  const at = (exact: string) => rangeFor(idx, sourceSkeleton(md), md, { exact, prefix: "", suffix: "", start: md.indexOf(exact) })?.toString();
+  expect(at("[guide][secret] today")).toBe("guide today");
+  expect(textMod.passageText(String.raw`See \\[guide][secret] and \\*care*, \\\*not\\\*.`)).toBe(String.raw`See \guide and \care, \*not\*.`);
+  const from = performance.now();
+  for (const run of ["\\".repeat(60_000), "\\\\[a".repeat(30_000), "\\[a".repeat(30_000), "\\\\&a".repeat(30_000)]) sourceSkeleton(run);
+  expect(performance.now() - from).toBeLessThan(1000);
+});
+
 describe("a highlight in code paints after a reload (reader-01)", () => {
   test("its passage is found in the rendered code", () => {
     const root = render(CODE);
@@ -188,6 +200,13 @@ test("a passage reads as the page shows it, not as its Markdown", async () => {
   // footnote mark (a raised number on the page) has no place on one plain line.
   expect(passageText("the [memory][1] of it[^3] and [this][] goes")).toBe("the memory of it and this goes");
   expect(passageText("[^3]: A note.")).toBe("3 A note.");
+  // One saved before an edge kept out of the marks (month rehearsal, food M5) ends inside one.
+  const cut = (body: string, exact: string) => passagesIn(body)(exact, body.indexOf(exact));
+  expect(cut("For newborns.[^55] Zinc helps.", "For newborns.[^5")).toBe("For newborns.");
+  expect(cut("In bone marrow.[^17][^18] Zinc helps.", "bone marrow.[^17][^18")).toBe("bone marrow.");
+  // What only looks like one stays.
+  expect(cut("Start the class with \\[^0-9 and close it.", "the class with \\[^0-9")).toBe("the class with [^0-9");
+  expect(cut("Start it with [^0-9 and close it.", "it with [^0-9")).toContain("^0-9");
   expect(passageText("`a[b][c]` and `x[^1]`")).toBe("a[b][c] and x[^1]");
 });
 

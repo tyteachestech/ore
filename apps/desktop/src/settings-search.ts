@@ -13,6 +13,7 @@ export type SettingItem = { title: string; section: SettingsSection; group?: str
 
 /** Every setting that can be found. `test/settings-search.test.ts` fails when a Row is missing from it. */
 export const SETTINGS: readonly SettingItem[] = [
+  { title: "Appearance", section: "general", terms: "theme light dark auto mode night look colour color" },
   { title: "Skill tags", section: "general", terms: "chips icons labels lists" },
   { title: "Library folder", section: "general", terms: "finder files path location where" },
   { title: "Sound effects", section: "general", group: "Sound", terms: "audio sounds mute quiet noise" },
@@ -28,6 +29,7 @@ export const SETTINGS: readonly SettingItem[] = [
   { title: "Reading page", section: "reading", terms: "theme light dark sepia paper background colour color" },
   { title: "Reading font", section: "reading", terms: "typeface serif sans" },
   { title: "Minutes a day", section: "review", group: "Daily goal", terms: "goal ring time daily session" },
+  { title: "Ask if a plan came up", section: "review", terms: "try check-in real use optional" },
   { title: "Weekdays only", section: "review", group: "Daily goal", terms: "weekends days" },
   { title: "New exercises a day", section: "review", group: "Daily goal", terms: "new limit cap" },
   { title: "When you review", section: "review", group: "Daily plan", terms: "plan habit routine" },
@@ -49,10 +51,9 @@ export const SETTINGS: readonly SettingItem[] = [
 
 /** The iPhone's Settings (phone/Settings.tsx): one page, so a result names only its group. */
 export const PHONE_SETTINGS: readonly SettingItem[] = [
-  ...SETTINGS.filter((s) => ["Minutes a day", "Weekdays only", "New exercises a day", "When you review", "Sound effects", "Mole’s voice", "Ore Cloud", "Ore Sync", "Sync status", "Note history"].includes(s.title)),
+  ...SETTINGS.filter((s) => ["Appearance", "Ask if a plan came up", "Minutes a day", "Weekdays only", "New exercises a day", "When you review", "Sound effects", "Mole’s voice", "Ore Cloud", "Ore Sync", "Sync status", "Note history"].includes(s.title)),
   { title: "Reminder", section: "review", group: "Daily plan", terms: "notification alert time remind" },
   { title: "Take a change back", section: "general", group: "Undo", terms: "undo redo shake swipe" },
-  { title: "Library", section: "general", group: "iCloud", terms: "icloud sync check now up to date mac" },
 ];
 
 /** The settings that match, best first; none for an empty search. A title is ranked as ⌘K ranks a name (`nameRank`,

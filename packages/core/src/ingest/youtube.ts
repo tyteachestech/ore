@@ -2,6 +2,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sourceFile, type Item } from "../items.ts";
+import { decodeCharacterReferences } from "../text-map.ts";
+import { scriptLanguage } from "./language.ts";
 
 export interface YoutubeDoc {
   title: string;
@@ -46,20 +48,45 @@ export function youtubeId(url: string | URL): string | null {
 
 type Cue = { start: number; end: number; lines: string[] };
 
-function cues(vtt: string): Cue[] {
+function cues(vtt: string, source: "file" | "download" = "file"): Cue[] {
   const out: Cue[] = [];
-  for (const block of vtt.replace(/\r\n/g, "\n").split(/\n\n+/)) {
+  // An HTML comment also ends in "-->". Only timestamps introduce spoken words. Some files write 00:05,000, as SRT does.
+  const time = (s: string) => /^\d+:[0-5]\d(?::[0-5]\d)?(?:[.,]\d+)?$/.test(s) ? seconds(s.replace(",", ".")) : NaN;
+  // Playing a saved file can still use its readable lines. A download may replace a whole transcript:
+  // one broken cue rejects the track so the page's own captions get their turn.
+  for (const block of vtt.replace(/\r\n?/g, "\n").split(/\n\n+/)) {
     const lines = block.split("\n");
     const timing = lines.findIndex((l) => l.includes("-->"));
-    if (timing === -1) continue;
+    if (timing === -1) {
+      if (source === "download" && block.trim() && !/^(?:WEBVTT|NOTE|STYLE|REGION)(?:\s|$)/.test(block.trim())) return [];
+      continue;
+    }
     const [from, to] = lines[timing]!.split("-->");
-    const start = seconds(from!.trim());
-    out.push({ start, end: Math.max(start, seconds(to!.trim().split(/\s/)[0]!)), lines: lines.slice(timing + 1) });
+    const marks = [from!.trim(), to!.trim().split(/\s/)[0]!];
+    let [start, end] = marks.map(time) as [number, number];
+    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+      if (source === "download") return [];
+      // A time that can't be read never takes the words with it: they go where the last ones were.
+      if (!marks.some((m) => /^[\d:.,]*\d[\d:.,]*$/.test(m))) continue;
+      if (!Number.isFinite(start)) start = out.at(-1)?.start ?? 0;
+      if (!Number.isFinite(end)) end = start;
+    }
+    const payload = lines.slice(timing + 1);
+    // YouTube uses a single space to roll a caption away. No payload at all can be a truncated download.
+    if (source === "download" && (end < start || !payload.some(Boolean) || block.indexOf("-->") !== block.lastIndexOf("-->"))) return [];
+    out.push({ start, end: Math.max(start, end), lines: payload });
   }
+  // After a pause YouTube starts a cue with a space before the next line of speech. A download
+  // ending there can lose the whole rest of the talk. Allow spacers between cues, never as the last one.
+  if (source === "download" && !out.at(-1)?.lines.some(visible)) return [];
   return out;
 }
 
 const clean = (raw: string) => decode(raw.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+
+// An encoded space (&#160;) or a direction mark can be all that arrived. Check what shows
+// without rewriting the saved caption text or changing the words used for playback.
+const visible = (line: string) => /[^\s\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(decodeCharacterReferences(clean(line)));
 
 export type Word = { t: number; w: string };
 
@@ -80,17 +107,18 @@ function taggedWords(raw: string, start: number): Word[] | null {
 // it tops a cue that goes on to new lines. The same words heard again later are speech and stay.
 // Each kept line carries its words' start times: inline times when the captions have them,
 // otherwise the cue's duration spread over its characters.
-function captionLines(vtt: string): { t: number; text: string; words: Word[] }[] {
+function captionLines(track: Cue[]): { t: number; text: string; words: Word[] }[] {
   const out: { t: number; text: string; words: Word[] }[] = [];
   let last = "";
   let lastEnd = -Infinity;
-  // A cue streamed captions send again at a segment's edge (TED's HLS): the same start and lines (deep import pass).
+  // A cue streamed captions send again at a segment's edge (TED's HLS): the same start and lines (deep import pass),
+  // and for a cue of one line the same end too, often after a cue that starts later.
   const sent = new Set<string>();
-  for (const cue of cues(vtt)) {
+  for (const cue of track) {
     const fresh: { raw: string; text: string }[] = [];
     const texts = cue.lines.map(clean);
-    const key = `${cue.start}\n${texts.join("\n")}`;
-    if (texts.length > 1 && sent.has(key)) continue;
+    const key = `${cue.start}${texts.length > 1 ? "" : `-${cue.end}`}\n${texts.join("\n")}`;
+    if (sent.has(key)) continue;
     sent.add(key);
     texts.forEach((text, i) => {
       const rolls = cue.start <= lastEnd + 1 || texts.slice(i + 1).some((t) => t && t !== text);
@@ -117,41 +145,103 @@ function captionLines(vtt: string): { t: number; text: string; words: Word[] }[]
   return out;
 }
 
-// VTT → de-duplicated lines with start times.
-export function vttLines(vtt: string): { t: number; text: string }[] {
-  return captionLines(vtt).map(({ t, text }) => ({ t, text }));
-}
-
 /** Every word of the transcript in body order (D49), with its start time in seconds, never decreasing. */
 export function vttWords(vtt: string): Word[] {
   let t = 0;
-  return captionLines(vtt).flatMap((l) => l.words.map((w) => ({ t: (t = Math.max(t, w.t)), w: w.w })));
+  return captionLines(cues(vtt)).flatMap((l) => l.words.map((w) => ({ t: (t = Math.max(t, w.t)), w: w.w })));
+}
+
+/** The words a track says, whatever their case and punctuation; each character where words have no space between them. */
+const spoken = (text: string) => decodeCharacterReferences(text).replace(/\p{Default_Ignorable_Code_Point}/gu, "").toLowerCase()
+  .match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]|[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+const spokenIn = (track: Cue[]) => spoken(captionLines(track).map((l) => l.text).join(" "));
+
+/** The most words in a row `part` leaves out of `all`, where it has none of its own. `cut`: its last word may be cut. */
+function leftOut(all: string[], part: string[], cut = false): number | undefined {
+  let at = 0, most = 0;
+  for (const [i, w] of part.entries()) {
+    const from = at;
+    while (at < all.length && !(all[at] === w || (cut && i === part.length - 1 && all[at]!.startsWith(w)))) at++;
+    if (at === all.length) return undefined;
+    most = Math.max(most, at++ - from);
+  }
+  return Math.max(most, all.length - at);
+}
+
+/** A download can stop between complete cues, or lose one in the middle. Compare the spoken words, so changes
+ *  to headers, timestamps, capitals or the way the captions roll don't hide what is missing. */
+export function cutsOffCaptions(saved: string | undefined, incoming: string): boolean {
+  if (!saved || saved === incoming) return false;
+  const old = cues(saved), next = cues(incoming);
+  const all = spokenIn(old), said = spokenIn(next);
+  if (all.join(" ") === said.join(" ")) return false;
+  // A word or two gone here and there is a tidied "um"; more in a row, or another last word, is a piece lost.
+  const gap = leftOut(all, said, true);
+  if (gap !== undefined && (gap > 2 || all.at(-1) !== said.at(-1))) return true;
+  // Half a repeated line looks like new speech. Compare the lines before deduplication
+  // too, without time tags, including one the download stopped in the middle of.
+  const lines = (track: Cue[]) => track.flatMap((c) => c.lines).map((l) => l.replace(/<[^>]*(?:>|$)/g, ""))
+    .join(" ").replace(/\s+/g, " ").trim().toLowerCase();
+  const full = lines(old), part = lines(next);
+  return full.startsWith(part) && (full !== part || /<[^>]*$/.test(incoming));
 }
 
 export type Chapter = { start_time: number; title: string };
 
+/** Whether a track stops inside its last cue: no words after its times, or its times cut short. */
+const stopsShort = (vtt: string) => {
+  const last = vtt.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split(/\n\n+/).at(-1)!.split("\n");
+  return last.at(-1)!.includes("-->") || /^[\d:.\s>-]+$/.test(last.at(-1)!) && !last.some((l) => l.includes("-->"));
+};
+
+/** A downloaded track's text. On a first add a cue that can't be read is passed over (a track that stops short is
+ *  refused); such a track never replaces a copy he has, which may hold more, and his highlights. Nor does `another`
+ *  track than the video's first, in another language or misheard, unless it has every word of his. */
+export function readCaptions(vtt: string, chapters: Chapter[] = [], saved = "", another = false): string | undefined {
+  const strict = vttToBody(vtt, chapters, "download"), whole = strict.trim() !== "";
+  // A video added on the iPhone has a track with no words until the Mac fills it in.
+  const usable = vttWords(saved).length ? (whole || saved === vtt) && !cutsOffCaptions(saved, vtt) && (!another || leftOut(spokenIn(cues(vtt)), spokenIn(cues(saved))) !== undefined)
+    : whole || (!stopsShort(vtt) && cues(vtt).some((c) => c.lines.some(visible)));
+  return usable ? (whole ? strict : vttToBody(vtt, chapters)) : undefined;
+}
+
 // Paragraphs of roughly 30–60 s, each opening with [mm:ss]. A video's chapters become headings, so
-// the reader's outline jumps through it; a paragraph never runs across one.
-export function vttToBody(vtt: string, chapters: Chapter[] = []): string {
-  const paras: string[] = [];
-  const next = [...chapters].sort((a, b) => a.start_time - b.start_time);
-  let start = -1;
-  let text = "";
-  for (const l of vttLines(vtt)) {
-    const elapsed = l.t - start;
-    const heading = next.length && next[0]!.start_time <= l.t + 0.5;
-    if (heading) {
-      if (text) paras.push(`${stamp(start)} ${text}`);
-      while (next.length && next[0]!.start_time <= l.t + 0.5) paras.push(`### ${next.shift()!.title.trim()}`);
-      start = l.t;
-      text = l.text;
-    } else if (start < 0 || elapsed >= 60 || (elapsed >= 30 && /[.!?♪]$/.test(text))) {
-      if (text) paras.push(`${stamp(start)} ${text}`);
-      start = l.t;
-      text = l.text;
-    } else text += " " + l.text;
+// the reader's outline jumps through it; a paragraph never runs across one. A caption's line ends where the
+// screen does, so both go where a sentence starts: a chapter to the start nearest its time, within 10 s. Captions
+// with no full stops (YouTube's automatic ones) are cut at a line.
+export function vttToBody(vtt: string, chapters: Chapter[] = [], source: "file" | "download" = "file"): string {
+  const words = captionLines(cues(vtt, source)).flatMap((l) => l.words.map((w, i) => ({ ...w, line: i === 0 })));
+  const starts = words.map((w, i) => i > 0 && (/[.!?♪]["'”’)\]]*$/.test(words[i - 1]!.w) && !/^\p{Ll}/u.test(w.w)));
+  if (starts.includes(true)) starts[0] = true;
+  const heads = new Map<number, string[]>();
+  let from = 0;
+  for (const c of [...chapters].sort((a, b) => a.start_time - b.start_time)) {
+    let at = words.findIndex((w) => w.line && c.start_time <= w.t + 0.5);
+    let off = 10;
+    words.forEach((w, i) => {
+      const away = Math.abs(w.t - c.start_time);
+      if (starts[i] && away < off) [at, off] = [i, away];
+    });
+    if (at < 0) continue;
+    from = Math.max(from, at);
+    heads.set(from, [...(heads.get(from) ?? []), `### ${c.title.trim()}`]);
   }
-  if (text) paras.push(`${stamp(start)} ${text}`);
+  const paras: string[] = [];
+  let start = 0;
+  let text: string[] = [];
+  const close = () => {
+    if (text.length) paras.push(`${stamp(start)} ${text.join(" ")}`);
+    text = [];
+  };
+  words.forEach((w, i) => {
+    const elapsed = w.t - start;
+    if (heads.has(i) || (elapsed >= 60 && w.line) || (elapsed >= 30 && starts[i])) close();
+    paras.push(...(heads.get(i) ?? []));
+    if (!text.length) start = w.t;
+    text.push(w.w);
+  });
+  close();
   return paras.join("\n\n") + "\n";
 }
 
@@ -173,20 +263,16 @@ interface Info {
  *  lecture's Spanish), people's before YouTube's automatic ones, then English translated by YouTube. A human track may carry more than its language
  *  ("en-GB", or "en-qlPKC2UN_YU" as MIT OpenCourseWare names its own). When yt-dlp names no language, the
  *  video's own is the one its automatic captions were made in ("es-orig"), else its only human track's. */
-export function pickTrack(info: Pick<Info, "language" | "subtitles" | "automatic_captions">): Track | undefined {
+export function pickTracks(info: Pick<Info, "language" | "subtitles" | "automatic_captions">): Track[] {
   const manual = info.subtitles ?? {};
   const auto = info.automatic_captions ?? {};
-  const langs = Object.keys(manual).filter((k) => k !== "live_chat");
+  const langs = Object.keys(manual).filter((k) => manual[k]!.some((t) => t.ext === "vtt"));
   const own = (info.language ?? Object.keys(auto).find((k) => k.endsWith("-orig"))?.slice(0, -5) ?? (langs.length === 1 ? langs[0] : undefined))?.split("-")[0];
   const of = (lang: string) => [...langs.filter((k) => k === lang), ...langs.filter((k) => k.startsWith(lang + "-"))].map((k) => manual[k]);
   // For a video in another language, YouTube's automatic "en" is a machine translation: last, after its own captions.
   const other = own && own !== "en" ? [...of(own), auto[`${own}-orig`], auto[own]] : [];
   const keys = [...of("en"), auto["en-orig"], ...other, auto["en"]];
-  for (const tracks of keys) {
-    const vtt = tracks?.find((t) => t.ext === "vtt");
-    if (vtt) return vtt;
-  }
-  return undefined;
+  return [...new Set(keys.flatMap((tracks) => tracks?.find((t) => t.ext === "vtt") ?? []))];
 }
 
 /** yt-dlp's path, looked up on the PATH as it is now (Bun.spawn alone sees the PATH the process began with). */
@@ -223,8 +309,12 @@ export async function owedVideo(url: string): Promise<Pick<YoutubeDoc, "title" |
 }
 
 export interface VideoOptions {
+  /** A reimport can try the page's captions when this copy stops early. */
+  savedCaptions?: string;
   /** Hear a video with no captions: download its sound and transcribe it on the Mac (D122). */
   listen?: boolean;
+  /** The same video's other address, read when the first can't be. */
+  or?: string;
   onProgress?: (done: number, label?: string) => void;
 }
 
@@ -233,15 +323,24 @@ export interface VideoOptions {
 export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promise<YoutubeDoc> {
   const bin = ytDlp();
   if (!bin) throw new Error("Videos need yt-dlp, which isn’t installed. Run `brew install yt-dlp` in Terminal, then try again.");
-  const info = JSON.parse(await ytdlpRun(bin, ["-J", "--skip-download", "--no-warnings", "--no-playlist", url])) as Info;
-  const track = pickTrack(info);
-  let vtt: string;
-  if (track) {
+  const read = (u: string) => ytdlpRun(bin, ["-J", "--skip-download", "--no-warnings", "--no-playlist", u]);
+  const info = JSON.parse(await read(url).catch((e) => (opts.or ? read(opts.or).catch(() => Promise.reject(e)) : Promise.reject(e)))) as Info;
+  const tracks = pickTracks(info), chapters = info.chapters ?? [];
+  let vtt = "", transcript: string | undefined;
+  for (const track of tracks) {
     const res = await fetch(track.url);
     if (!res.ok) throw new Error(`Couldn’t download the captions (HTTP ${res.status}). Try again in a minute.`);
     vtt = await captions(await res.text(), track.url);
-  } else if (opts.listen) vtt = await listen(bin, info.webpage_url ?? url, info.language ?? undefined, opts.onProgress);
-  else throw new Error("This video has no captions, so there’s no transcript to read. If you have one, paste it here instead.");
+    transcript = readCaptions(vtt, chapters, opts.savedCaptions, track !== tracks[0]);
+    if (transcript) break;
+  }
+  if (!tracks.length) {
+    if (!opts.listen) throw new Error("This video has no captions, so there’s no transcript to read. If you have one, paste it here instead.");
+    vtt = await listen(bin, info.webpage_url ?? url, info.language ?? scriptLanguage(info.title), opts.onProgress);
+    transcript = readCaptions(vtt, chapters, opts.savedCaptions);
+  }
+  // A 200 response can be an empty track or a sign-in page. The description alone is no transcript.
+  if (!transcript) throw new Error("The video’s transcript is empty or damaged. Try again later or paste the transcript instead.");
   const d = info.upload_date;
   return {
     title: info.title,
@@ -249,7 +348,7 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
     published: d ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : undefined,
     url: info.webpage_url ?? url,
     vtt,
-    body: vttToBody(vtt, info.chapters ?? []) + description(info.description),
+    body: transcript + description(info.description),
   };
 }
 
@@ -268,6 +367,8 @@ export function videoError(stderr: string): string {
   // anyone can watch: it passes with time, so it says that, not that the video is private.
   if (/not a bot/i.test(why)) return "YouTube is checking for bots and wouldn’t hand over that video just now. Try again in a few minutes; if it has a transcript, you can copy it and paste it here instead.";
   if (/logged[- ]in|log ?in|sign in|registered users|--cookies|account credentials|members[- ]only/i.test(why)) return "That video needs a sign-in to watch, so Ore can’t get it. If it has a transcript, copy it and paste it here instead.";
+  const shut = why.match(/^(?!\[youtube)\[.*Unable to download webpage.*HTTP Error (40[13])/i)?.[1];
+  if (shut) return `That video’s site wouldn’t let Ore in (HTTP ${shut}). If it plays in your browser and has a transcript, copy it and paste it here instead.`;
   return `Couldn’t get that video: ${why}. Check the link; if it plays in the browser, run \`brew upgrade yt-dlp\` and try again.`;
 }
 

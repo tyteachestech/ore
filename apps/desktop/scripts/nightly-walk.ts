@@ -35,7 +35,7 @@ export const MAC_WALK: { name: string; go: string }[] = [
       (await until("the Collected tab", () => seen('[role="tab"]', /Collected/))).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await until("the Collected panel", () => seen('aside.mynotes[aria-label="Collected"]'));`,
   },
-  { name: "skill", go: `await click(".sidebar .side-main", /^Learning/); await until("the skill's page", () => seen(".skill-hero"));` },
+  { name: "skill", go: `await click(".sidebar .side-main", /^Learning/); await until("the skill's page", () => seen(".desk-bar .skill-name"));` },
   {
     name: "review",
     go: `await click(".sidebar .side-main", /^Home/); await click(".home-today button", /^Start review/);

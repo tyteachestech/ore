@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { sourceLists } from "../src/source-rows";
-import { readGuard } from "../src/reads";
+import { createStore } from "../src/store";
 import { inOrder } from "../src/util";
 
 // SOAK-02: run the real App list/skill loaders and return-from-absence effect.
@@ -30,7 +30,7 @@ async function app() {
     useRef: <T>(current: T) => ({ current }),
     useCallback: <T>(fn: T) => fn,
     useEffect(fn: () => void | (() => void)) { const cleanup = fn(); if (cleanup) cleanups.push(cleanup); },
-    readGuard, document, Date: { now: () => now },
+    store: createStore(), document, Date: { now: () => now },
     addEventListener: (name: string, fn: () => void) => events.set(name, fn),
     removeEventListener: (name: string) => events.delete(name),
     setTimeout: (fn: () => void, delay = 0) => { timers.set(++timerId, { fn, delay }); return timerId; },

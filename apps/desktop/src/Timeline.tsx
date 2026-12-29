@@ -1,65 +1,79 @@
 import { useState } from "react";
+import { RATINGS } from "./DayLine";
 import { Hint } from "./Hint";
+import { heightOf, heightsOf, span, stepsOf, type Step } from "./memory";
 import { PHONE, type CardHistory } from "./ore";
 import { count } from "./util";
 
-const RATINGS = ["Again", "Hard", "Good", "Easy"] as const;
-const DAY = 86_400_000;
-
-/** Where each review and the next one sit on a line, 0 to 100, time to scale from the first review to
- *  `end` (the furthest any rating would put the next one, so the line holds still while the rating under
- *  the pointer moves the hollow dot along it) (D149). Two reviews a minute apart land on the same spot:
- *  that is the truth of it. */
-export function layout(reviews: { ts: string; rating: 1 | 2 | 3 | 4 }[], next: string, end = next): { dots: { x: number; rating: 1 | 2 | 3 | 4; ts: string }[]; nextX: number } {
-  const times = reviews.map((r) => Date.parse(r.ts));
-  const t0 = times[0] ?? Date.parse(next) - DAY;
-  const t1 = Math.max(Date.parse(end), Date.parse(next), t0 + DAY);
-  const x = (t: number) => Math.round(((t - t0) / (t1 - t0)) * 1000) / 10;
-  return { dots: reviews.map((r, i) => ({ x: x(times[i]!), rating: r.rating, ts: r.ts })), nextX: x(Date.parse(next)) };
-}
-
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-/** Midnight that starts the local day of `t`. */
-const dayStart = (t: number) => new Date(t).setHours(0, 0, 0, 0);
-/** "in 12 days", "tomorrow", "later today": by the days on his calendar, not 24-hour spans, so 09:00 tomorrow
- *  said at 22:55 is "tomorrow" (F182). */
-export function inWords(iso: string, now = Date.now()): string {
-  const days = Math.round((dayStart(Date.parse(iso)) - dayStart(now)) / DAY);
-  return days <= 0 ? "later today" : days === 1 ? "tomorrow" : days < 30 ? `in ${days} days` : days < 365 ? `in ${count(Math.round(days / 30), "month")}` : `in ${count(Math.round(days / 365), "year")}`;
+/** The last reviews that fit; an old exercise's first ones are the least of its story. */
+const SHOWN = 8;
+/** The row under an answer. It is never wider than an iPhone's column. */
+const HIGH = 56, WIDEST = 300;
+const log = (days: number) => Math.log1p(Math.max(0, days));
+
+/** Where the line stands at each review: up by `heightsOf`, and along by the days between, squeezed so an early week still
+ *  shows beside a late month. */
+function place(steps: readonly Step[], high: number) {
+  const tall = heightsOf(steps);
+  const wide = steps.map((s, i) => (i ? (high / 56) * (12 + 14 * log(s.gap)) : 0));
+  const k = Math.min(1, (WIDEST - 8) / (wide.reduce((n, w) => n + w, 0) || 1));
+  const up = (t: number) => high - 4 - t * (high - 8);
+  let x = 4;
+  const at = steps.map((_, i) => ({ x: (x += wide[i]! * k), y: up(tall[i]!) }));
+  // Between two reviews it slips a little, less the longer it has lasted (an estimate), then the recall lifts it.
+  const parts = at.slice(1).map((p, i) => {
+    const from = at[i]!, days = steps[i]!.held, slip = up(tall[i]! * (0.72 + 0.24 * Math.min(1, log(days) / log(60))));
+    const foot = p.x - Math.min(9, (p.x - from.x) * 0.45), low = steps[i + 1]!.rating === 1 ? Math.max(slip, p.y) : slip;
+    return `C${from.x + (foot - from.x) * 0.3} ${from.y + (slip - from.y) * 0.75} ${foot - (foot - from.x) * 0.3} ${slip} ${foot} ${slip}C${foot + 4} ${slip} ${p.x - 4} ${low === slip ? p.y : low} ${p.x} ${p.y}`;
+  });
+  return { at, parts, wide: x + 4, up: (held: number) => up(heightOf(held, steps)) };
 }
 
-/** A card's reviews on a line (D149): a dot per review in its rating's colour, the gaps between them
- *  to scale, and a hollow dot where the rating he is about to give puts the next one, said in words at
- *  the line's end. Hovering a dot names it. Nothing animates: he sees this on every card. */
-export function Timeline({ history, rating }: { history: CardHistory; rating: 1 | 2 | 3 | 4 }) {
-  const { dots, nextX } = layout(history.reviews, history.next[rating], history.next[4]);
-  // A touch has no hover: on the phone a tap on the line lists each review's rating and date under it (Codex UX sweep 9).
-  const [listed, setListed] = useState(false);
-  const said = dots.map((d) => `${RATINGS[d.rating - 1]} · ${day(d.ts)}`);
-  const line = (
-    <div className="timeline" role="img" aria-label={`${count(dots.length, "review")}; next ${inWords(history.next[rating])} if ${RATINGS[rating - 1]}`}>
-      {dots.map((d, i) => (
-        <Hint key={i} text={`${RATINGS[d.rating - 1]} · ${day(d.ts)}`} side="top">
-          <i className={`rate-${d.rating}`} style={{ left: `${d.x}%` }} />
-        </Hint>
-      ))}
-      <Hint text={`Next ${inWords(history.next[rating])} if ${RATINGS[rating - 1]} · ${day(history.next[rating])}`} side="top">
-        <i className={`next rate-${rating}`} style={{ left: `${nextX}%` }} />
-      </Hint>
-    </div>
+/** One exercise's memory as a line that builds up (D479): each recall lifts it, the slope after it is gentler each
+ *  time, and what he has built stays filled in under it. The dots are his reviews; the slopes are estimates. `fresh`: the
+ *  last rise is drawn in. `past`: the longest he held before he missed it, a mark the new rise passes. */
+export function MemoryLine({ steps, high = HIGH, fresh, past }: { steps: readonly Step[]; high?: number; fresh?: boolean; past?: number }) {
+  const { at, parts, wide, up } = place(steps, high);
+  const last = steps.at(-1)!, end = at.at(-1)!, mark = past ?? (last.held < last.best ? last.best : 0);
+  const start = `M${at[0]!.x} ${at[0]!.y}`, before = at.at(-2);
+  const drawn = fresh && before ? parts.slice(0, -1) : parts;
+  return (
+    <svg className="memory-line" width={wide} height={high} viewBox={`0 0 ${wide} ${high}`} data-fresh={fresh || undefined} data-back={past ? true : undefined} aria-hidden="true">
+      {parts.length > 0 && <path className="memory-fill" d={`${start}${parts.join("")}V${high}H${at[0]!.x}Z`} />}
+      {mark > 0 && <line className="memory-best" x1={at[0]!.x} x2={end.x} y1={up(mark)} y2={up(mark)} />}
+      {drawn.length > 0 && <path className="memory-path" d={start + drawn.join("")} />}
+      {fresh && before && <path className="memory-path" data-now="" pathLength={1} d={`M${before.x} ${before.y}${parts.at(-1)}`} />}
+      {at.map((p, i) => <circle key={i} className="memory-dot" data-missed={steps[i]!.rating === 1 || undefined} data-now={(i > 0 && i === at.length - 1) || undefined} cx={p.x} cy={p.y} r={high < HIGH ? 2.5 : 3} />)}
+    </svg>
   );
+}
+
+/** How an exercise has gone (D149): its memory line, each review named on hover. It shows the past only: what a rating would
+ *  win waits until he has rated (D246). Nothing animates: he sees this on every exercise. */
+export function Timeline({ history }: { history: CardHistory }) {
+  const steps = stepsOf(history.reviews).slice(-SHOWN);
+  // A touch has no hover: on the phone a tap on the row lists each review's rating and date under it (Codex UX sweep 9).
+  const [listed, setListed] = useState(false);
+  const said = steps.map((s) => `${s.day.map((r) => RATINGS[r.rating - 1]).join(", then ")} · ${day(s.ts)}${s.gap && s.rating > 1 ? ` · after ${span(s.gap)}` : ""}`);
+  const { at } = place(steps, HIGH);
+  const { best, held } = steps.at(-1)!;
+  // What he has proved, in words: the line has no scale of its own.
+  const proved = best ? <span className="timeline-held" aria-hidden="true">Held {span(best)}{held < best && " before"}</span> : null;
+  const label = `${count(history.reviews.length, "review")}${best ? `. Longest held: ${span(best)}` : ""}`;
+  const line = (
+    <span className="timeline" role="img" aria-label={label}>
+      <MemoryLine steps={steps} />
+      {!PHONE && at.map((p, i) => <Hint key={i} text={said[i]!} side="top"><i style={{ left: p.x, top: p.y }} /></Hint>)}
+    </span>
+  );
+  if (!PHONE) return <>{line}{proved}</>;
   return (
     <>
-    {PHONE && dots.length ? (
-      <button className="timeline-tap" aria-expanded={listed} aria-label={`${count(dots.length, "review")}; next ${inWords(history.next[rating])} if ${RATINGS[rating - 1]}. ${listed ? "Hide" : "Show"} each one's rating and date`} onClick={() => setListed((v) => !v)}>
-        {line}
+      <button className="timeline-tap" aria-expanded={listed} aria-label={`${label}. ${listed ? "Hide" : "Show"} each one's rating and date`} onClick={() => setListed((v) => !v)}>
+        {line}{proved}
       </button>
-    ) : (
-      line
-    )}
-    {/* What the hollow dot means, in words (F134): the line's own label says the same to VoiceOver. */}
-    <span className="timeline-next" aria-hidden="true">next {inWords(history.next[rating])}</span>
-    {listed && <p className="timeline-list">{said.join(", ")}</p>}
+      {listed && <p className="timeline-list">{said.join(", ")}</p>}
     </>
   );
 }

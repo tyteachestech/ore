@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test";
 import { wayBack } from "../src/way-back";
 
+test("a title renamed on the way (a look-up inside the trip) leaves the trip what it was", () => {
+  const w = wayBack(() => 800);
+  w.jump(0, 0); // a section he goes to read
+  w.jump(4000, 1000, true);
+  expect(w.looking).toBe(true);
+  w.resume(false);
+  expect([w.going, w.looking]).toEqual([true, false]);
+});
+
 // A screen 800 tall. `glide` is one move of the hand: scroll events a frame apart.
 const SCREEN = 800;
 function reader() {
@@ -31,8 +40,8 @@ function reader() {
       w.scroll(top, (now += 16));
     },
     /** A jump (a highlight, a section, a link): told first, then the page moves at once. */
-    jump(to: number) {
-      w.jump(top, now);
+    jump(to: number, look = false) {
+      w.jump(top, now, look);
       w.scroll((top = to), (now += 16));
     },
   };
@@ -126,8 +135,8 @@ test("pressing the chip ends the trip, and the scroll back does not start one", 
   r.read(1000);
   r.jump(20000);
   r.rest();
-  r.w.take(r.top, 1e9);
-  r.w.scroll(1000, 1e9 + 16);
+  r.w.take(1000, 1e9);
+  r.w.scroll(1000, 1e9 + 400); // told of it late, by a busy page
   expect(r.w.from).toBeNull();
 });
 
@@ -177,4 +186,73 @@ test("a slow steady scroll is reading however long it runs, and a flick out of i
   for (let i = 0; i < 30; i++) w.scroll((top += 80), (now += 16));
   expect(w.from).not.toBeNull();
   expect(Math.abs(w.from! - began)).toBeLessThan(SCREEN);
+});
+
+test("a jump to look something up is told from one to a section he picks, and ends when he reads on or is back", () => {
+  // A look, then a long flick to look around it: still a look.
+  const s = reader();
+  s.read(1200);
+  s.jump(9000, true);
+  s.rest();
+  s.glide(12000);
+  s.rest();
+  expect(s.w.looking).toBe(true);
+  // Reading on from there makes it his place; so does picking a section.
+  s.read(12000 + 3.5 * SCREEN);
+  expect(s.w.looking).toBe(false);
+  s.jump(1200, true);
+  expect(s.w.looking).toBe(true);
+  s.jump(5000);
+  expect(s.w.looking).toBe(false);
+  // A long scroll of his own is no look.
+  const t = reader();
+  t.glide(9000);
+  expect([t.w.going, t.w.looking]).toEqual([true, false]);
+});
+
+test("a highlight made after he scrolls on from what he looked up makes that his place, and one made on what he looked up doesn't", () => {
+  const s = reader();
+  s.read(1200);
+  s.jump(9000, true);
+  s.rest();
+  s.w.marked(s.top);
+  expect(s.w.looking).toBe(true);
+  s.glide(9300);
+  s.rest();
+  s.w.marked(s.top);
+  expect(s.w.looking).toBe(true);
+  // One quick scroll back up, past where he was, to the section he goes on with.
+  s.glide(4000);
+  s.rest();
+  expect(s.w.looking).toBe(true);
+  s.w.marked(s.top);
+  expect(s.w.looking).toBe(false);
+  // The way back stays offered.
+  expect(s.w.from).toBe(1200);
+});
+
+test("a highlight on what he looked up is still that when a busy page tells of the jump's scroll late", () => {
+  const s = reader();
+  s.read(1200);
+  s.w.jump(1200, 1e6, true);
+  s.w.scroll(9000, 1e6 + 400);
+  s.w.marked(9000);
+  expect(s.w.looking).toBe(true);
+  // Read on from there, it is his place as before.
+  s.w.scroll(9300, 1e6 + 2000);
+  s.w.scroll(10500, 1e6 + 4000);
+  s.w.marked(10500);
+  expect(s.w.looking).toBe(false);
+});
+
+test("a highlight on what he looked up is still that after the page reflowed under it", () => {
+  const s = reader();
+  s.read(1200);
+  s.jump(3000, true);
+  s.rest();
+  s.glide(3010);
+  s.rest();
+  s.w.put(5100, 1e6);
+  s.w.marked(5100);
+  expect(s.w.looking).toBe(true);
 });

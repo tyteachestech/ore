@@ -31,7 +31,7 @@ function PostRow({ post, withFeed, opening, menu, onOpen, onRead, onLater }: { p
           <span className="phone-title phone-lined">
             <span>{post.title}</span>
             {opening ? (
-              <small><Working label="Opening…" stage="read" /></small>
+              <small><Working label="Opening…" /></small>
             ) : (
               // A long feed name gives way; the day stays, since a feed is read by recency (as on the Mac's rows).
               (withFeed || day) && (
@@ -192,7 +192,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   return (
     <div className="phone-sources phone-feed" ref={page}>
       <div className="phone-list-head">
-        {checking && <Working label="Checking…" stage="search" />}
+        {checking && <Working label="Checking…" />}
         {/* In Later it stays, even with nothing left there: the way back to the other views, and where focus is. */}
         {(!!feeds.length || laterKept || view === "later") && <MoreButton label={`Feed view: ${viewName}`} className="phone-head-tool" icon={viewName} actions={viewMenu} />}
       </div>
@@ -200,11 +200,11 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
         <p className="phone-error" role="alert">
           {loadError}{" "}
           <button className="phone-back" aria-busy={trying} aria-label={trying && slowRetry ? "Trying again…" : undefined} onClick={() => void retryRead()}>
-            {trying && slowRetry ? <Working stage="read" label="Trying again…" /> : "Try again"}
+            {trying && slowRetry ? <Working label="Trying again…" /> : "Try again"}
           </button>
         </p>
       )}
-      {!data && !loadError && !checking && slowOpen && <p className="phone-empty"><Working stage="read" label="Opening your feeds…" /></p>}
+      {!data && !loadError && !checking && slowOpen && <p className="phone-empty"><Working label="Opening your feeds…" /></p>}
       {!data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
         <div className="phone-empty phone-feed-empty">
           <p>Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only one you highlight or write a note on is saved.</p>
@@ -219,7 +219,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
           {feeds.filter((f) => f.error).map(failed)}
           {shown.length ? (
             <ul>{shown.map((p) => row(p, true))}</ul>
-          ) : checking ? null : (
+          ) : checking || emptyRecent(data, show) === "unknown" ? null : (
             <p className="phone-empty">
               {emptyRecent(data, show) === "read" ? (
                 <>
@@ -241,7 +241,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
               <h2 tabIndex={0}>{g.feed.title}</h2>
             </WithMenu>
             {g.feed.error && failed(g.feed)}
-            {g.posts.length ? <ul>{g.posts.map((p) => row(p, false))}</ul> : <p className="quiet phone-feed-none">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</p>}
+            {g.posts.length ? <ul>{g.posts.map((p) => row(p, false))}</ul> : g.feed.error ? null : <p className="quiet phone-feed-none">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</p>}
           </section>
         ))
       )}

@@ -2,8 +2,8 @@
 // runs inside the app. The screens call `ore(...args)` exactly as on the Mac (D30); only this
 // module differs. node:fs, node:path, node:os, node:util and bun:sqlite are swapped for the phone
 // versions in vite.config.ts.
-import { sha256 } from "@noble/hashes/sha2";
-import { bytesToHex } from "@noble/hashes/utils";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import { parseArgs } from "@pkgjs/parseargs";
 import * as YAML from "yaml";
 import { parseHeader } from "./headers";
@@ -13,12 +13,12 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { deliverPendingShares, libraryDir, setLibraryRoot } from "./tauri-core";
 import { syncProblem } from "../sync-said";
 import { forgetPush, registerPush, syncNow } from "./sync";
-import { existsSync, folderKey, fresh, landed, load, mkdirSync, mount, mountDisk, mountingDisk, openingFeed, openingSkills, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync, wrote } from "./fs";
+import { existsSync, folderKey, fresh, landed, load, mkdirSync, mount, mountDisk, mountingDisk, openingFeed, openingSkills, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, writeFileSync, wrote } from "./fs";
 import { paths } from "../../../../packages/core/src/library";
 import { openStore, stored } from "./device-store";
 import { ready, restoreIndex, snapshotIndex } from "./sqlite";
 import { iterableStreams } from "./streams";
-import { shareList } from "./share-skills";
+import { sendList } from "./share-skills";
 import { setFilling } from "../Filling";
 import { callsAi } from "../ai-commands";
 
@@ -103,7 +103,7 @@ if (isTauri()) {
 
 /** The share card files a link under a skill with one tap: it shows these, in the sidebar's order. */
 export const shareSkills = (skills: { id: string; name: string; icon?: string; color?: string }[]) =>
-  void (isTauri() && invoke("share_skills", { json: JSON.stringify(shareList(skills)) }).catch(() => false));
+  void (isTauri() && sendList(skills, (list) => invoke("share_skills", { json: JSON.stringify(list) })).catch(() => false));
 
 /** The inbox item the share card's Open asked to see (lib.rs `share_open`), once. */
 export const shareOpen = () => (isTauri() ? invoke<string | null>("share_open").catch(() => null) : Promise.resolve(null));
@@ -172,10 +172,10 @@ function boot() {
   booted ??= (async () => {
     if (isTauri()) {
       const folder = await libraryDir();
-      if (!folder) throw new Error("Choose a library to open first.");
-      const { root, local } = folder;
+      if (!folder) throw new Error("Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore.");
+      const { root } = folder;
       syncing = folder.syncing;
-      if (!root) throw new Error(local ? "Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
+      if (!root) throw new Error("Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore.");
       // Images in an article opened during launch already need the real folder.
       setLibraryRoot(ROOT, root);
       const [commands] = await Promise.all([prepareIndex(folder).commands, mountDisk(ROOT, root, invoke, folder, folder.firstScan())]);
@@ -189,14 +189,14 @@ function boot() {
       void listen<[string, number, number]>("download-progress", (e) => downloaded?.(...e.payload));
       return commands;
     } else {
-      const text = await (await fetch("/library.json")).text();
+      const text = await (await fetch(new URL("library.json", document.baseURI))).text();
       const snap = JSON.parse(text) as Record<string, string | null>;
       await mount(Object.fromEntries(Object.entries(snap).map(([p, t]) => [`${ROOT}/${p}`, t])), bytesToHex(sha256(new TextEncoder().encode(text))));
       await ready(wasmUrl);
     }
     return await import("ore-commands");
   })();
-  // A failed start (iCloud Drive off) tries again on the next command, once he has turned it on.
+  // A failed start (a locked iPhone) tries again on the next command.
   booted.catch(() => (booted = null));
   return booted;
 }
@@ -280,7 +280,7 @@ export const rereadLocal = async () => {
   await exclusive(() => rescan({ retryFailed: true }));
 };
 
-/** Reads in what changed on the Mac (through Ore Sync, or iCloud) since; true if anything did. */
+/** Reads in what changed on the Mac (through Ore Sync) since; true if anything did. */
 export const pull = () =>
   booted
     ? booted
@@ -386,8 +386,9 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
     return out;
   } finally {
     // Delay the answer, even a refusal, outside the exclusive write (a user can leave before it lands).
-    const slow = import.meta.env.DEV && (globalThis as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW?.[args[0]!];
-    if (slow) await new Promise((ok) => setTimeout(ok, slow));
+    // By some ms, or until a promise a test holds is kept.
+    const slow = import.meta.env.DEV && (globalThis as { __ORE_SLOW?: Record<string, number | Promise<void>> }).__ORE_SLOW?.[args[0]!];
+    if (slow) await (typeof slow === "number" ? new Promise((ok) => setTimeout(ok, slow)) : slow);
     // What this command wrote is in the folder before it answers, a refusal too (fs.ts `landed`).
     await landed(mark);
     void saved().finally(() => w.__ORE_PENDING!--);
@@ -403,7 +404,7 @@ async function command<T>({ commands, errorLine, importOnPhone, refreshOnPhone }
   if (fail) throw new Error(fail);
   // Before the library has come down, say so, never "run ore init" (the Mac's library is the one).
   if (isTauri() && !existsSync(`${ROOT}/skills.yaml`))
-    throw new Error(syncing ? syncProblem() || "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : syncState().local ? "The library on this iPhone is incomplete. Turn on Ore Sync in Settings to finish bringing it in." : "Your library is on its way from iCloud. It shows here once your Mac has uploaded it.");
+    throw new Error(syncing ? syncProblem() || "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : "The library on this iPhone is incomplete. Turn on Ore Sync in Settings to finish bringing it in.");
   const cmd = commands[name ?? ""];
   if (!cmd) throw new Error(`unknown command "${name}"`);
   // Said plainly up front instead of failing on a missing prompt file. Storing a recall or his own key-point marks needs no AI.

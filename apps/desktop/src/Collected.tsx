@@ -1,13 +1,13 @@
-import { hasMark, markText } from "../../../packages/core/src/marks";
-import { CaretRight, Plus, Stack } from "./icons";
+import { hasMark, markText, triedText } from "../../../packages/core/src/marks";
 import { keepKeysIn } from "./keys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Hint } from "./Hint";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
-import { still } from "./SideCursor";
-import { PixelKeep, PixelQuestion, PixelGem, PixelTry } from "./PixelIcon";
+import { still } from "./still";
+import { KeepIcon, AskIcon, KeyPointIcon, TryIcon, CaretRight, Plus, Stack } from "./icons";
 import { INTENTS, PHONE, type Annotation, type Intent } from "./ore";
-import { passagesIn } from "./text";
+import { codeIn, passagesIn } from "./text";
+import { Formulas } from "./ExerciseText";
 import { rankScore } from "./match";
 import { focusQuietly, load, save } from "./util";
 import { QuestionsPanel, type QuestionsProps } from "./Questions";
@@ -16,7 +16,7 @@ import { headingAt, sourceHeadings } from "./source-headings";
 // D118: one highlight; a key point (`card` in the files) is a highlight he marked to come back, and the AI
 // plans the cards from all of them: the day after a sitting while he is still reading (D180), and at the finish.
 export const LABEL: Record<Intent, string> = { keep: "Highlight", card: "Key point", question: "Question", apply: "Try it" };
-export const ICON: Record<Intent, typeof PixelKeep> = { keep: PixelKeep, card: PixelGem, question: PixelQuestion, apply: PixelTry };
+export const ICON: Record<Intent, typeof KeepIcon> = { keep: KeepIcon, card: KeyPointIcon, question: AskIcon, apply: TryIcon };
 /** What each mark means, said on hover where he picks it. */
 export const MEANS: Record<Intent, string> = {
   keep: "Exercises are planned from your highlights the next day",
@@ -118,7 +118,7 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
           { transform: `translate(${x0 + (x1 - x0) * 0.4}px, ${Math.min(y0, y1) - 40 - i * 4}px) scale(1)`, opacity: 1, offset: 0.4 },
           { transform: `translate(${x1}px, ${y1}px) scale(0.6)`, opacity: 0.9 },
         ],
-        { duration: 800, delay: i * 60, easing: "cubic-bezier(.5,0,.3,1)", fill: "backwards" },
+        { duration: 800, delay: i * 60, easing: "cubic-bezier(.5,0,.3,1)", fill: "both" }, // held where it lands: let go, it stood in the corner of the window until removed
       ).finished.finally(() => dot.remove());
     }
   }, [flown]);
@@ -133,14 +133,15 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
     return (
       <div className="collected" role="group" aria-label="Collected in this source">
         <button
-          key={pop ? `all-${pop.n}` : "all"}
+          key={!PHONE && pop ? `all-${pop.n}` : "all"}
           ref={(el) => INTENTS.forEach((i) => void (el ? chips.current.set(i, el) : chips.current.delete(i)))}
           className={`collected-chip all${pop ? " pop" : ""}`}
           aria-label={`${total} collected`}
           onClick={() => onOpen()}
         >
-          {pop && <span className="plus" aria-hidden="true">+1</span>}
-          {PHONE && <Stack size={16} aria-hidden="true" />}
+          {/* On the phone only the icon pops. Keep the tap target through the whole animation. */}
+          {pop && <span key={`plus-${pop.n}`} className="plus" aria-hidden="true">+1</span>}
+          {PHONE && <Stack key={pop?.n} size={16} aria-hidden="true" />}
           {total ? `Collected ${total}` : "Collected"}
         </button>
       </div>
@@ -201,9 +202,12 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   onKind: (kind: Intent | null) => void;
   fit: Fit;
 }) {
-  const headings = useMemo(() => PHONE ? [] : sourceHeadings(body), [body]);
-  const read = useMemo(() => passagesIn(body), [body]);
+  const headings = useMemo(() => PHONE ? [] : sourceHeadings(body, true), [body]);
+  const read = useMemo(() => passagesIn(body, true), [body]);
   const passage = (a: Annotation) => read(a.exact, a.anchor?.start ?? a.start);
+  const code = useMemo(() => codeIn(body), [body]);
+  /** A highlight of nothing but code reads as it does on the page: its letters, its lines. */
+  const isCode = (a: Annotation) => code(a.exact, a.anchor?.start ?? a.start);
   const questionProps = { ...questions, annotations: anns, filter, read };
   const [shut, setShut] = useState<Set<string>>(() => new Set((load("ore.collected.shut") ?? "keep").split(",").filter(Boolean)));
   const setOpen = (g: string, open: boolean) => {
@@ -226,6 +230,15 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   const of = (i: Intent) => sorted.filter((a) => hasMark(a, i) && matches(a, i));
 
   const box = useRef<HTMLDivElement>(null);
+  // After a type is picked or cleared, the first row of the list as drawn takes focus, once that list is drawn: a
+  // frame that came first focused a row the filter then took away, and focus fell to the page (F2234).
+  const focusFirst = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusFirst.current) return;
+    focusFirst.current = false;
+    const first = box.current?.querySelector<HTMLElement>(COLLECTED_ROW);
+    (first ?? box.current?.querySelector<HTMLElement>(".cp-tools button"))?.focus();
+  }, [kind]);
   // After Enter or Esc give the keys back to +, or to Clear if the type filter replaced it.
   const addDone = (line: string) => {
     onAdding(false);
@@ -247,7 +260,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     }
   };
 
-  const head = (g: string, label: string, Glyph: typeof PixelKeep, extra?: ReactNode) => (
+  const head = (g: string, label: string, Glyph: typeof KeepIcon, extra?: ReactNode) => (
     <h3 className={`cp-head ${g}`}>
       <button className="cp-toggle" aria-expanded={!isShut(g)} onClick={() => setOpen(g, shut.has(g))}>
         <CaretRight className="cp-caret" size={10} weight="bold" aria-hidden="true" />
@@ -258,16 +271,20 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     </h3>
   );
   const row = (i: "keep" | "card" | "apply") => (a: Annotation) => {
-    const text = i === "apply" ? markText(a, "apply") : i === "card" || a.point ? markText(a, "keep") : "";
+    const words = i === "apply" ? triedText(a) : markText(a, "keep").trim();
+    const text = a.point ? words : "";
+    // A highlight, whatever its marks, is its passage, with what he wrote on it under it (D64).
+    const note = text ? "" : words;
     const t = timeOf?.(a);
     const Glyph = ICON[i];
     return (
       <WithMenu key={`${i}-${a.id}`} hold actions={actions ? () => actions(a) : []}>
         <div className="cp-line">
-          <button className={`cp-row${a.point ? " point" : ""}`} onClick={() => onJump(a.id)}>
+          <button className={`cp-row${a.point ? " point" : ""}${note ? " noted" : ""}`} onClick={() => onJump(a.id)}>
             {!PHONE && <Glyph size={20} className={`cp-symbol ${i}`} aria-label={LABEL[i]} />}
-            <span className="cp-text">{text || passage(a)}</span>
+            <span className="cp-text">{text || (isCode(a) ? <code>{a.exact}</code> : <Formulas text={passage(a)} />)}</span>
             {t && <span className="cp-time">{t}</span>}
+            {note && <span className="cp-note">{note}</span>}
           </button>
           {actions && !PHONE && <MoreButton label="Highlight actions" actions={() => actions(a)} />}
         </div>
@@ -290,7 +307,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
           } else if (matches(a, i)) rows.push(row(i)(a));
         }
         if (!rows.length) continue;
-        const head = headingAt(headings, a.anchor?.start ?? a.start);
+        const head = headingAt(headings, a.anchor?.start ?? a.start, body);
         const key = head?.start ?? -1;
         const section = sections.get(key) ?? { title: head?.title, rows: [] };
         section.rows.push(...rows);
@@ -298,17 +315,14 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
       }
       return [...sections].map(([key, { title, rows }]) => (
         <section className="cp-section" key={key}>
-          {title && <h3>{title}</h3>}
+          {title && <h3><Formulas text={title} /></h3>}
           {rows}
         </section>
       ));
     };
     const filterBy = (next: Intent | null) => {
+      focusFirst.current = true;
       onKind(next);
-      requestAnimationFrame(() => {
-        const first = box.current?.querySelector<HTMLElement>(COLLECTED_ROW);
-        (first ?? box.current?.querySelector<HTMLElement>(".cp-tools button"))?.focus();
-      });
     };
     // A source may have only answered questions. Those marks still count, but
     // the next visit lists open questions only and needs the empty state.
@@ -363,7 +377,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
         {head(
           "card",
           "Key points",
-          PixelGem,
+          KeyPointIcon,
           <Hint text="A key point of your own, from this spot" keys="card" side="left">
             <button className="icon-btn" aria-label="Add a key point" onClick={() => onAdding(true)}>
               <Plus size={12} weight="bold" aria-hidden="true" />
@@ -386,7 +400,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
         {head(
           "question",
           "Questions",
-          PixelQuestion,
+          AskIcon,
           <Hint text="Ask a question" side="left">
             <button className="icon-btn" aria-label="Ask a question" onClick={() => (shut.has("question") && setOpen("question", true), onAsk())}>
               <Plus size={12} weight="bold" aria-hidden="true" />
@@ -397,13 +411,13 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
       </section>
       {tries.length > 0 && (
         <section>
-          {head("apply", "To try", PixelTry)}
+          {head("apply", "To try", TryIcon)}
           {!isShut("apply") && tries.map(row("apply"))}
         </section>
       )}
       {keeps.length > 0 && (
         <section>
-          {head("keep", "Highlights", PixelKeep, isShut("keep") ? <span className="cp-count">{keeps.length}</span> : null)}
+          {head("keep", "Highlights", KeepIcon, isShut("keep") ? <span className="cp-count">{keeps.length}</span> : null)}
           {!isShut("keep") && keeps.map(row("keep"))}
         </section>
       )}

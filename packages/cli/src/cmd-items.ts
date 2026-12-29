@@ -4,6 +4,7 @@ import { NO_SKILL } from "@ore/core/no-skill";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
 import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
 import {
+  missedPassages, PartMarks, readPartRecalls, recallPart,
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
   checkItemSkills, ImportFilingSchema,
@@ -23,9 +24,10 @@ import {
   hasPageText,
   undoPageText,
   redoPageText,
-  enrichLogs, markEnrichSkipped, type Item, type Library,
+  allAsked, enrichLogs, listCards, markEnrichSkipped, needsExercises, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
-  addCourse, type CourseAdded, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
+  addCourse, type CourseAdded, courseLessons, isCourseUrl, isPlaylistUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
+  readPlaces, savePlace, type Place,
   appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, libraryRoot, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
   type AnchoredAnnotation, type Annotation, type AnnotationPatch, type PlanInput,
 } from "@ore/core";
@@ -35,13 +37,13 @@ import type { Command } from "./types.ts";
  *  post now kept, which wasn't yet), and every PDF's pages once the optional reader is installed (D125, D346). */
 function afterAdd(lib: Library, item: Awaited<ReturnType<typeof addSource>>, noEnrich: boolean): string {
   const kept = !!item.kept;
-  const enrich = noEnrich || (kept && !item.fromFeed) ? "skipped" : startEnrich(lib, item.meta.id);
+  const enrich = noEnrich || (kept && !item.fromFeed) ? "skipped" : startEnrich(lib, [item.meta.id]);
   if (noEnrich && !kept) markEnrichSkipped(lib, item.meta.id);
   if (!kept && item.meta.type === "pdf" && paddlePath()) startTables(lib, item.meta.id);
   return enrich;
 }
-import { fromBase64, int, need, oneOf, progress, readStdin, str, strs, table } from "./util.ts";
-import { startEnrich, startEnrichMany, startTables } from "./background.ts";
+import { fromBase64, int, need, oneOf, place, progress, readStdin, str, strs, table } from "./util.ts";
+import { startCatchUp, startEnrich, startTables } from "./background.ts";
 import { canFill, fillOwed, importedSource, importQueued, moveQueuedRetry, queueFile, queueLink, queuedLinks, removeQueuedLink, restoreQueuedLink } from "@ore/core";
 
 const INTENTS = Intent.options;
@@ -49,6 +51,15 @@ const INTENTS = Intent.options;
 /** `enrich_error`: why background enrich failed, for a source it never enriched (the reader shows it at once);
  *  `enrich_skipped`: it was added with no enrich on its way, so nothing is writing its prequestions. */
 const enrichFailure = (logs: ReturnType<typeof enrichLogs>, i: Pick<Item, "meta">) => (i.meta.enriched_at ? {} : logs(i.meta.id));
+/** Why a finished source's exercises weren't drafted, while some are still missing. */
+function undrafted(lib: Library, logs: ReturnType<typeof enrichLogs>, row: SourceRow): { undrafted?: string } {
+  const { id, status } = row.meta;
+  const why = status === "done" && !row.unavailable ? logs(id).enrich_error : undefined;
+  if (!why) return {};
+  // An opening question may be covered by an exercise from another source in the skill.
+  const cards = row.meta.prequestions?.some(p => p.asked_by) ? listCards(lib) : listCards(lib, id);
+  return needsExercises(row, cards) ? { undrafted: why } : {};
+}
 
 const originalView = (item: Item) => {
   const original_view = originalViewFile(item);
@@ -92,7 +103,7 @@ export type AddedCourse = ReturnType<typeof addedCourse>;
 /** His first highlight or note line in a Feed post keeps it as a source, and starts its enrich. */
 async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
   if (!item.meta.preview || !(await keepPreview(lib, item.meta.id))) return false;
-  startEnrich(lib, item.meta.id);
+  startEnrich(lib, [item.meta.id]);
   return true;
 }
 
@@ -132,12 +143,12 @@ async function importedInbox(lib: Library, owe: boolean) {
     // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
     // add refuses one, which the phone says the Mac does (Codex UX sweep 8). The phone (--owe) can't.
     // A playlist only: an Academy lesson's own link stays one source, as the phone adds it.
-    if (!owe && isCourseUrl(url) && /youtube\.com\/playlist\?/i.test(url)) {
+    if (!owe && isPlaylistUrl(url)) {
       const c = await addCourse(lib, await planCourse(url), { skills });
       const missing = c.failed[0];
       const retry = missing && `Lesson ${missing.part}${c.failed.length > 1 ? ` and ${c.failed.length - 1} more` : ""} failed. ${missing.error} Ore will retry the missing lessons.`;
       if (retry && !c.added.length && !c.filled.length && !c.filings.length && !c.restored.length) throw new Error(retry);
-      const enrich = startEnrichMany(lib, c.added.map((i) => i.meta.id));
+      const enrich = startEnrich(lib, c.added.map((i) => i.meta.id));
       const first = c.added[0] ?? courseLessons(lib, c.course.id)[0];
       return { ...addedCourse(lib, c, enrich), ...(retry && { retry }), id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
     }
@@ -148,18 +159,19 @@ async function importedInbox(lib: Library, owe: boolean) {
   // What a phone added with a part owed (a video's transcript) is filled here, then enriched.
   // --owe (the iPhone): an episode is in at once, and the app fills it after, showing how far it is.
   const filled = owe ? [] : (await fillOwed(lib)).map((i) => ({ id: i.meta.id, title: i.meta.title }));
-  for (const i of filled) startEnrich(lib, i.id);
+  for (const i of filled) startEnrich(lib, [i.id]);
   return { ...r, filled };
 }
 export type InboxImports = Awaited<ReturnType<typeof importedInbox>>;
 
 /** `ore ls`: one source as a list row. */
-const listedJson = (logs: ReturnType<typeof enrichLogs>, row: SourceRow) => ({
-  ...row.meta, ...row.details, dir: row.dir, ...enrichFailure(logs, row),
+const listedJson = (lib: Library, logs: ReturnType<typeof enrichLogs>, row: SourceRow) => ({
+  ...row.meta, ...row.details, dir: row.dir, ...enrichFailure(logs, row), ...undrafted(lib, logs, row),
   ...(row.unavailable && { unavailable: row.unavailable }),
 });
 export type ListedSource = ReturnType<typeof listedJson>;
-const sourceList = (items: ListedSource[], unavailable: string[]) => ({ items, unavailable });
+/** `places`: where he stopped in each source, on whichever device he read it last (places.ts); the app keeps its own copy. */
+const sourceList = (items: ListedSource[], unavailable: string[], places: Place[] = []) => ({ items, unavailable, places });
 export type SourceList = ReturnType<typeof sourceList>;
 
 /** `ore show`: one source with its text and highlights, as the reader opens it. */
@@ -171,6 +183,7 @@ const shownJson = async (lib: Library, item: Item, annotations: AnchoredAnnotati
   ...(item.meta.type !== "youtube" && !item.meta.video && { audio: audioOf(item, lib) ?? undefined }),
   ...(hasPageText(item) && { page_text: true }),
   ...(canReimport(item) && { reimport: true }),
+  ...(item.meta.prequestions?.some((p) => p.asked_by) && allAsked(item, listCards(lib)) && { all_asked: true }),
   ...(item.meta.owed?.length && { fills_here: await canFill(item) }),
 });
 export type ShownSource = Awaited<ReturnType<typeof shownJson>>;
@@ -183,10 +196,11 @@ const brief = (a: { id: string; exact: string; intent: string }) => ({ id: a.id,
 
 export const itemCommands: Record<string, Command> = {
   excerpt: {
-    usage: "<path>…                      opening words for up to eight sources (paths from ls); skips unavailable ones",
-    async run(files) {
+    usage: "<path>… [--near <line>]     opening words for up to eight sources (paths from ls); skips unavailable ones; --near: a line `search` gave for the source, for the paragraph it is from",
+    options: { near: { type: "string" } },
+    async run(files, f) {
       const lib = openLibrary();
-      const data = files.slice(0, 8).flatMap((path) => sourceExcerpt(lib, path) ?? []);
+      const data = files.slice(0, 8).flatMap((path) => sourceExcerpt(lib, path, str(f.near)) ?? []);
       return { data, text: data.map((e) => e.text).join("\n") };
     },
   },
@@ -200,7 +214,7 @@ export const itemCommands: Record<string, Command> = {
         const plan = await planCourse(need(input, "<url>"));
         const r = await addCourse(lib, plan, { skills: strs(f.skill), onLesson: (done, of, t) => progress(done, of, plan.title, `Adding lesson ${done + 1} of ${of}: ${t}`) });
         // One background run enriches the lessons in course order, so the AI isn't asked 14 things at once.
-        const enrich = f["no-enrich"] ? "skipped" : startEnrichMany(lib, r.added.map((i) => i.meta.id));
+        const enrich = f["no-enrich"] ? "skipped" : startEnrich(lib, r.added.map((i) => i.meta.id));
         if (f["no-enrich"]) for (const i of r.added) markEnrichSkipped(lib, i.meta.id);
         const data = addedCourse(lib, r, enrich);
         const { lessons, filled } = data;
@@ -208,7 +222,8 @@ export const itemCommands: Record<string, Command> = {
         return {
           data,
           text: [`Added ${lessons.length} lesson${lessons.length === 1 ? "" : "s"} of ${r.course.title} (${r.course.id})${r.kept ? `; ${r.kept} already here` : ""}${filled.length ? `; added the page text to ${filled.length}` : ""}`, ...(failed.length ? ["Failed (run the same command again to retry just these):", ...failed] : [])].join("\n"),
-          exitCode: r.failed.length && !lessons.length && !filled.length && !r.restored.length && !r.filings.length ? 1 : 0,
+          // The app reads the answer only from a run that ends well: the reasons are in it.
+          exitCode: !f.json && r.failed.length && !lessons.length && !filled.length && !r.restored.length && !r.filings.length ? 1 : 0,
         };
       }
       // Transcribing audio takes minutes: it reports how far it has got (the app shows it on the add bar).
@@ -263,6 +278,7 @@ export const itemCommands: Record<string, Command> = {
       }
       if (f.import) {
         const r = await importedInbox(lib, !!f.owe);
+        startCatchUp(lib); // the app asks this as it opens, on whatever screen: one that opened on a skill all week drafted nothing
         const { filled } = r;
         // Every link failing for a new reason is a failure (the links stay for a retry); some failing is reported, not
         // fatal. A retry failing for the same reason exits 0, or the Mac, which imports each time it comes to the front,
@@ -290,7 +306,7 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       if (sub === "preview") {
         const url = need(ref, "<url>");
-        if (!isCourseUrl(url)) throw new Error("That link isn’t a course Ore can read (a Claude Academy course or a YouTube playlist).");
+        if (!isCourseUrl(url)) throw new Error("That link isn’t a course Ore can read (a Claude Academy course, or a YouTube or TED playlist).");
         const plan = await planCourse(url);
         return { data: plan, text: [`${plan.title} · ${plan.lessons.length} lessons`, ...plan.lessons.map((l, i) => `  ${i + 1}. ${l.title}${l.video ? " (video)" : ""}`)].join("\n") };
       }
@@ -307,11 +323,8 @@ export const itemCommands: Record<string, Command> = {
           : await renameCourse(lib, id, str(f.title) ?? "");
         return { data: out(lessons), text: `${lessons[0]!.meta.course!.title}: ${lessons.length} lessons under ${lessons[0]!.meta.skills.join(", ") || "no skill"}` };
       }
-      if (sub === "archive") {
-        const changed = await setCourseArchived(lib, id, !f.undo, f.lessons === undefined ? undefined : strs(f.lessons));
-        return { data: { course: id, changed: changed.length, lessons: changed }, text: `${f.undo ? "Restored" : "Archived"} ${changed.length} lessons` };
-      }
-      throw new Error("give preview, set, archive or lessons");
+      const changed = await setCourseArchived(lib, id, !f.undo, f.lessons === undefined ? undefined : strs(f.lessons));
+      return { data: { course: id, changed: changed.length, lessons: changed }, text: `${f.undo ? "Restored" : "Archived"} ${changed.length} lessons` };
     },
   },
 
@@ -327,7 +340,7 @@ export const itemCommands: Record<string, Command> = {
       const { item, annotation } = await addSnippet(lib, {
         text, url: str(f.url), app: str(f.app), intent: oneOf(f.intent, INTENTS, "intent"), note: str(f.note), skills: strs(f.skill),
       });
-      const enrich = f["no-enrich"] ? "skipped" : startEnrich(lib, item.meta.id);
+      const enrich = f["no-enrich"] ? "skipped" : startEnrich(lib, [item.meta.id]);
       if (f["no-enrich"]) markEnrichSkipped(lib, item.meta.id);
       return {
         data: { id: item.meta.id, title: item.meta.title, path: relative(lib.root, item.docPath), annotation, enrich },
@@ -353,13 +366,13 @@ export const itemCommands: Record<string, Command> = {
       const items = listed.filter((i) =>
         (f.all || f.ids !== undefined || !!i.meta.archived_at === !!f.archived) && (!status || i.meta.status === status) &&
         (!f.skill || i.meta.skills.includes(f.skill as string)) && (!f.topic || i.meta.topics.includes(f.topic as string)),
-      ).map((i) => listedJson(logs, i));
+      ).map((i) => listedJson(lib, logs, i));
       const text = items.length
         ? table(items.map((i) => [i.id, i.status, i.type, i.enriched_at ? "enriched" : "-", i.title]))
         : f.archived ? "No archived sources." : f.ids !== undefined || status || f.skill || f.topic ? "No sources match."
           : listed.length ? "No sources outside the archive. `ore ls --archived` lists them."
           : "No sources yet. Add one with `ore add <url|path>`.";
-      return { data: f.all ? sourceList(items, unavailable) : items, text: f.all && unavailable.length ? [text, ...unavailable].join("\n") : text };
+      return { data: f.all ? sourceList(items, unavailable, f.cached ? [] : readPlaces(lib)) : items, text: f.all && unavailable.length ? [text, ...unavailable].join("\n") : text };
     },
   },
 
@@ -502,7 +515,7 @@ export const itemCommands: Record<string, Command> = {
     async run([ref], f) {
       const lib = openLibrary();
       const { question, item } = await answerQuestion(lib, need(ref, "<question>"), { text: str(f.text), item: str(f.item), quote: str(f.quote), done: !!f.done, card: !!f.card, remove: str(f.remove), edit: str(f.edit) });
-      const enrich = f.card ? startEnrich(lib, item.meta.id) : "skipped";
+      const enrich = f.card ? startEnrich(lib, [item.meta.id]) : "skipped";
       const view = markView(question, "question");
       return { data: { ...view, enrich }, text: `Question ${question.id}: ${view.status === "done" ? "answered" : "open"}, ${question.answers?.length ?? 0} contribution(s)${f.card ? `; card draft ${enrich}` : ""}` };
     },
@@ -548,8 +561,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   try: {
-    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--if-fields <json>] [--if-version <version>] [--pick | --undo-pick <undoPick>] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
-    options: { "if-fields": { type: "string" }, "if-version": { type: "string" }, "undo-pick": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
+    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--if-fields <json>] [--pick | --undo-pick <undoPick>] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
+    options: { "if-fields": { type: "string" }, "undo-pick": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.skill !== undefined) {
@@ -565,24 +578,24 @@ export const itemCommands: Record<string, Command> = {
         try { ifFields = JSON.parse(str(f["if-fields"]) ?? ""); }
         catch { throw new Error("--if-fields needs the previous plan lines as JSON."); }
       }
-      const saved = await planTry(lib, need(ref, "<try>"), { ifFields, ifVersion: str(f["if-version"]), plan: str(f.plan), when: str(f.when), obstacle: str(f.if), pick: !!f.pick, undoPick: str(f["undo-pick"]) });
+      const saved = await planTry(lib, need(ref, "<try>"), { ifFields, plan: str(f.plan), when: str(f.when), obstacle: str(f.if), pick: !!f.pick, undoPick: str(f["undo-pick"]) });
       const { tried } = saved;
       return { data: savedTry(saved), text: `Try ${tried.id}: ${f.pick ? "trying now" : f["undo-pick"] ? "choice undone" : "plan saved"} · used ${useCount(tried)}×` };
     },
   },
 
   tried: {
-    usage: '<try> [--text "<how it went>"] [--next "<plan>" | --again] [--undo] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
-    options: { text: { type: "string" }, next: { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, line: { type: "boolean" } },
+    usage: '<try> [--text "<how it went>"] [--next "<plan>" [--if-plan "<the plan it replaces>"] | --again] [--at <ts>] [--undo] | <try> --last <its ts> [--text "<its words>"] [--next "<plan>"] [--mine] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --at: when a use saved again was first saved; --last changes the use saved last instead of adding one (--mine: that use makes the try his); --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
+    options: { text: { type: "string" }, next: { type: "string" }, "if-plan": { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, at: { type: "string" }, last: { type: "string" }, mine: { type: "boolean" }, line: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.line) {
-        if (f.text !== undefined || f.next !== undefined || f.again || f.undo) throw new Error("--line goes alone");
+        if (f.text !== undefined || f.next !== undefined || f.again || f.undo || f.last !== undefined) throw new Error("--line goes alone");
         const r = await tryLine(lib, need(ref, "<try>"));
         return { data: r, text: `${r.line.text}\n(${r.line.ai.vendor} ${r.line.ai.model} ${r.line.ai.prompt_version})` };
       }
-      const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), again: !!f.again, undo: !!f.undo });
-      const enrich = card ? startEnrich(lib, item.meta.id) : "skipped";
+      const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), ifPlan: str(f["if-plan"]), again: !!f.again, undo: !!f.undo, last: str(f.last), at: str(f.at), mine: !!f.mine });
+      const enrich = card ? startEnrich(lib, [item.meta.id]) : "skipped";
       const view = tryView(item, tried);
       return { data: { ...view, enrich }, text: `Try ${tried.id}: ${view.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };
     },
@@ -621,7 +634,29 @@ export const itemCommands: Record<string, Command> = {
         const d = await endDig(lib, id, st.last.id);
         return { data: d, text: line(d) };
       }
-      return { data: st, text: [`${st.goal ?? "(no goal)"}`, `${st.ideas} ideas · ${st.ready ? "ready to dig" : "resting"}`, ...(st.last ? [`last dig ${st.last.at.slice(0, 10)}: ${line(st.last)}`] : [])].join("\n") };
+      return { data: st, text: [st.goal ?? "(no goal)", `${st.ideas} ideas · ${st.ready ? "ready to dig" : "resting"}`, ...(st.last ? [`last dig ${st.last.at.slice(0, 10)}: ${line(st.last)}`] : [])].join("\n") };
+    },
+  },
+
+  "recall-part": {
+    usage: '<skill> --part "<heading>" [--at <n>] --text "<the part from memory>" | <skill> --list   one part of the skill note written from memory (D440): the AI (job grade) marks which of the part\'s lines came and at most two central ones left out; kept in the skill\'s part-recalls.json with the lines as they stood. --at: the part\'s place among the note\'s headings (levels 1 to 3, from 1), for two parts of one name. --list: the part recalls kept. --missed "<line>": where the skill\'s own sources say a line he left out (its best passage, or none; a search, no AI). --left-out \'<JSON list of lines>\': the lines he marked left out himself, in the part\'s words ([] for none, or {"lines":["A","A"],"left_out":[2]} for the second of two equal lines in the part as shown), kept as marked with no AI (the iPhone). Never a grade, never due',
+    options: { part: { type: "string" }, at: { type: "string" }, text: { type: "string" }, list: { type: "boolean" }, missed: { type: "string" }, "left-out": { type: "string" } },
+    async run([skill], f) {
+      const lib = openLibrary();
+      const id = need(skill, "<skill>");
+      if (f.missed !== undefined) {
+        const ps = missedPassages(lib, id, need(str(f.missed), "--missed"));
+        return { data: ps, text: ps.map((p) => `${p.title}: ${p.text}`).join("\n\n") || "None of its sources says this." };
+      }
+      if (f.list) {
+        const all = readPartRecalls(lib, id);
+        return { data: all, text: all.map((r) => `${r.at.slice(0, 10)} ${r.part}: ${r.came.length} of ${r.lines.length} came`).join("\n") || "No part recalled yet." };
+      }
+      const marked = str(f["left-out"]);
+      const mine = marked === undefined ? undefined : PartMarks.safeParse(JSON.parse(marked));
+      if (mine && !mine.success) throw new Error("--left-out takes a JSON list of the part's lines");
+      const r = await recallPart(lib, id, need(f.part as string | undefined, "--part"), need(f.text as string | undefined, "--text"), place(f.at), mine?.data);
+      return { data: r, text: [`${r.came.length} of ${r.lines.length} lines came`, ...r.left_out.map((n) => `Left out: ${r.lines[n - 1]}`)].join("\n") };
     },
   },
 
@@ -636,8 +671,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   notes: {
-    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" --heading "<h>" | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
-    options: { stdin: { type: "boolean" }, skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, heading: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
+    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" --heading "<h>" [--at <n>] | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present; --at: at the end of the note\'s n-th heading of levels 1 to 3, which must have that name), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
+    options: { stdin: { type: "boolean" }, skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, heading: { type: "string" }, at: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       const skill = str(f.skill);
@@ -653,7 +688,7 @@ export const itemCommands: Record<string, Command> = {
           throw new Error(want);
         }
         if (typeof sent?.set !== "string" || (sent.base !== undefined && typeof sent.base !== "string")) throw new Error(want);
-        [f.set, f.base] = [sent.set, sent.base as string | undefined];
+        [f.set, f.base] = [sent.set, sent.base];
       }
       if ([f.set, f.append, f.attach].filter((v) => v !== undefined).length > 1) throw new Error("give at most one of --set, --append or --attach");
       if ((f.heading !== undefined) !== (f.append !== undefined)) throw new Error("--append and --heading go together");
@@ -665,7 +700,7 @@ export const itemCommands: Record<string, Command> = {
       }
       const r0 =
         f.set !== undefined ? await setNotes(lib, note, str(f.set) ?? "", f.base === undefined ? undefined : (str(f.base) ?? ""))
-        : f.append !== undefined ? await appendNote(lib, note, str(f.append) ?? "", str(f.heading) ?? "")
+        : f.append !== undefined ? await appendNote(lib, note, str(f.append) ?? "", str(f.heading) ?? "", undefined, place(f.at))
         : getNotes(lib, note);
       // A line in a Feed post's note keeps the post (an emptied note doesn't).
       const kept = typeof note === "string" && (f.set !== undefined || f.append !== undefined) && r0.text.trim() !== "" && (await keptFromFeed(lib, findItem(lib, note)));
@@ -751,6 +786,20 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       const meta = await markOpened(lib, findItem(lib, need(ref, "<item>")).meta.id);
       return { data: meta, text: `${meta.title}: opened` };
+    },
+  },
+
+  place: {
+    usage: '<item id> --pos <0 to 1> --moved <time> [--at "<passage>"] [--talk "<passage>"] [--stopped <offset>] [--read <offset>]   where he stopped in it on this device, so his other one opens it there (the app\'s; `ore ls --all` gives the latest of each)',
+    options: { pos: { type: "string" }, moved: { type: "string" }, at: { type: "string" }, talk: { type: "string" }, stopped: { type: "string" }, read: { type: "string" } },
+    async run([ref], f) {
+      const id = need(ref, "<item id>"), pos = Number(f.pos), moved = Date.parse(str(f.moved) ?? "");
+      if (!(pos >= 0)) throw new Error("--pos takes a number from 0 to 1");
+      if (Number.isNaN(moved)) throw new Error("--moved takes a time (ISO 8601)");
+      const at = str(f.at), talk = str(f.talk), stopped = f.stopped === undefined ? 0 : int(f.stopped, "stopped"), read = f.read === undefined ? 0 : int(f.read, "read");
+      const saved: Place = { id, at: new Date(moved).toISOString(), pos: Math.min(1, pos), ...(at && { place: at }), ...(talk && { talk }), ...(stopped && { stopped }), ...(read && { read }) };
+      await savePlace(openLibrary(), saved);
+      return { data: saved, text: `${id}: ${Math.round(saved.pos * 100)}%` };
     },
   },
 
@@ -962,17 +1011,17 @@ export const itemCommands: Record<string, Command> = {
     usage: "<item> accept|dismiss|undo <json>   accept creates the skill enrich suggested (if new, Light: P3; an archived one comes back) and files the item, its cards and topics under it; undo takes back an accept (its `undo`) or a dismiss ({\"suggestion\":…})",
     async run([ref, action, json]) {
       const lib = openLibrary();
-      need(ref, "<item>");
+      const id = need(ref, "<item>");
       const a = need(oneOf(action, ["accept", "dismiss", "undo"] as const, "<action>"), "accept|dismiss|undo");
       if (a === "undo") {
-        const meta = await undoSuggestedSkill(lib, need(ref, "<item>"), JSON.parse(need(json, "<json>")));
+        const meta = await undoSuggestedSkill(lib, id, JSON.parse(need(json, "<json>")));
         return { data: meta, text: `${meta.title}: suggests ${meta.suggested_skill!.name} again` };
       }
       if (a === "dismiss") {
-        const meta = await dismissSuggestedSkill(lib, need(ref, "<item>"));
+        const meta = await dismissSuggestedSkill(lib, id);
         return { data: meta, text: `${meta.title}: suggestion dismissed` };
       }
-      const r = await acceptSuggestedSkill(lib, need(ref, "<item>"));
+      const r = await acceptSuggestedSkill(lib, id);
       return { data: r, text: `${r.created ? "Created" : "Using"} skill ${r.skill.name} (${r.skill.id}); ${r.item.title} filed under it` };
     },
   },

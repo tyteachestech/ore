@@ -1,3 +1,5 @@
+import { explanationPair, explanationQuestion, recalledFirst } from "./then-now.ts";
+import { returnAfter } from "./return.ts";
 import { visibleWords } from "./marks.ts";
 import { dirname, join } from "node:path";
 import { annotationRevs } from "./annotations.ts";
@@ -8,19 +10,19 @@ import { itemDirs, type AiStamp } from "./items.ts";
 import { localDay, nowIso } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
+import { returnFirst, addNew, orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
 import { findVariant } from "./remix.ts";
-import { appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
+import { appendLateGrade, appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
 import { emptyState, loadParams, merged, nextState, replay, retrievability, zoneOf } from "./scheduler.ts";
 import { NO_SKILL } from "./no-skill.ts";
 import { openSessionId, openSessionIds, readSessions, type SessionReceipt } from "./sessions.ts";
 import { archivedOnly, cardPriority, unfiled, desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
 import { retentionMetric } from "./stats.ts";
-import { gemPast, growth, mergedReviews, SOLID_DAYS, strength } from "./today.ts";
+import { gemPast, shown, shownTries, mergedReviews, SOLID_DAYS, strength } from "./today.ts";
 
 export interface ReviewInput {
   rating: 1 | 2 | 3 | 4;
-  confidence: number;
+  confidence?: number;
   answer?: string;
   ai_rating?: number;
   /** Who suggested `ai_rating` (the stamp `ore grade` returned): all AI output records it. */
@@ -120,18 +122,33 @@ export async function undoReview(lib: Library, cardRef: string, ts: string, now 
     const card = findCard(lib, cardRef);
     const own = readReviews(lib).filter((r) => r.card === card.meta.id);
     const since = own.filter((r) => r.ts > ts && Date.parse(r.ts) <= now.getTime());
-    let at = own.filter((r) => r.ts === ts);
-    // In his words: the app shows this after "Couldn't undo “Rating”" (a log restored from the history drops ratings).
-    if (!at.length) throw new Error("that rating is no longer in the library");
+    const of = lineAt(lib, own, ts);
     if (since.length) throw new Error("it was rated again after that");
-    // Another device rated it in the same millisecond, offline (Codex deep scan 3): the one taken back is the one
-    // given here, in this device's own log, and the other stands.
-    if (at.length > 1) {
-      const mine = new Set(readJsonl<Review>(deviceLog(paths.reviewLog(lib, new Date(ts)))).map((r) => JSON.stringify(r)));
-      at = at.filter((r) => mine.has(JSON.stringify(r)));
-      if (at.length !== 1) throw new Error(`${card.meta.id} has two reviews at ${ts} from other devices; neither was given here`);
-    }
-    appendUndo(lib, { ts: nowIso(now), card: card.meta.id, undo: ts, of: lineId(at[0]!) });
+    appendUndo(lib, { ts: nowIso(now), card: card.meta.id, undo: ts, of });
+  });
+}
+
+/** The line of the rating given here at `ts`, of one card's reviews. */
+function lineAt(lib: Library, own: Review[], ts: string): string {
+  let at = own.filter((r) => r.ts === ts).map(lineId);
+  // In his words: the app shows this after "Couldn't undo “Rating”" (a log restored from the history drops ratings).
+  if (!at.length) throw new Error("that rating is no longer in the library");
+  // Another device rated it in the same millisecond, offline (Codex deep scan 3): the one meant is the one
+  // given here, in this device's own log, and the other stands.
+  if (at.length > 1) {
+    const mine = new Set(readJsonl<Review>(deviceLog(paths.reviewLog(lib, new Date(ts)))).map(lineId));
+    at = at.filter((l) => mine.has(l));
+    if (at.length !== 1) throw new Error(`${own[0]!.card} has two reviews at ${ts} from other devices; neither was given here`);
+  }
+  return at[0]!;
+}
+
+/** The AI's rating of an answer he rated before the check landed (D237): kept with that rating, which stays his (D21). */
+export async function gradeReview(lib: Library, cardRef: string, ts: string, ai_rating: number, ai: AiStamp): Promise<void> {
+  return withLock(paths.lock(lib), () => {
+    const card = findCard(lib, cardRef).meta.id;
+    const grade = lineAt(lib, readReviews(lib).filter((r) => r.card === card), ts);
+    appendLateGrade(lib, { ts: nowIso(new Date()), card, grade, ai_rating, ai });
   });
 }
 
@@ -180,17 +197,18 @@ const RECENT_MS = 7 * 864e5;
 // Home needs the same exercises as Review, including today's choice of drafts, but no
 // recall predictions or ordering. Keep the original rows so Home can reuse them for strength.
 export function selectDue(index: LibraryIndex, now: Date, reviews: Review[], receipts: SessionReceipt[], opts: QueueOptions = {}) {
-  return selectDueFrom(dueInputs(index, now, reviews, receipts), opts);
+  return selectDueFrom(dueInputs(index, now, reviews, receipts, opts.start), opts);
 }
 
-function dueInputs(index: LibraryIndex, now: Date, reviews: Review[], receipts: SessionReceipt[]) {
+function dueInputs(index: LibraryIndex, now: Date, reviews: Review[], receipts: SessionReceipt[], start = false) {
   const lib = index.lib;
   const file = loadSkills(lib);
   const items = new Map(index.items().map((i) => [i.id, i]));
   const today = localDay(now);
   // Relearn passes are owed for misses today, or since an open session began if that was earlier (a
-  // session running past midnight, even while the quick quiz has one open too).
-  const openIds = new Set(openSessionIds(lib, receipts));
+  // session running past midnight, even while the quick quiz has one open too). A session's first fetch runs beside
+  // its `session start`, which drops one ⌘Q left open: which of the two lands first must not change the queue.
+  const openIds = new Set(start ? [] : openSessionIds(lib, receipts));
   const began = receipts.find((s) => s.type === "start" && openIds.has(s.id))?.ts;
   const ownToday = new Map<string, Review[]>();
   for (const r of reviews) {
@@ -200,7 +218,7 @@ function dueInputs(index: LibraryIndex, now: Date, reviews: Review[], receipts: 
     else ownToday.set(r.card, [r]);
   }
   return {
-    now, today, ownToday, items, cards: index.cards(), skills: file.skills,
+    returning: !!returnAfter(reviews, receipts, now), now, today, ownToday, items, cards: index.cards(), skills: file.skills,
     settings: reviewSettings(lib, file), newToday: firstSeenToday(reviews, today),
   };
 }
@@ -225,7 +243,9 @@ export function selectDueFrom(inputs: ReturnType<typeof dueInputs>, opts: QueueO
     // later one today: the session ending as the goal closes (D65), or Esc then ⌘R, doesn't drop it.
     const own = ownToday.get(c.id);
     const relearn = own?.length === 1 && own[0]!.rating === 1;
-    const ready = !c.fsrs || Date.parse(c.fsrs.due) <= now.getTime();
+    // Due from the start of its day (D60): at the minute he last rated it, tonight's exercises undid a morning that counted.
+    // Never on the day he rated it: a day on from 0:15 is 23:15 the same date when the clocks go back.
+    const ready = !c.fsrs || (localDay(c.fsrs.due) <= today && !(c.fsrs.last_review && localDay(c.fsrs.last_review) === today));
     if (opts.early ? ready || relearn : !ready && !relearn) continue;
     if (relearn) retries.push(c);
     else if (c.fsrs) due.push(c);
@@ -252,10 +272,6 @@ export function sessionQueue(lib: Library, now: Date) {
     const { due, retries, drafts, items } = selectDue(index, now, reviews, readSessions(lib));
     return { caughtUp: !due.length && !retries.length && !drafts.length, items };
   });
-}
-
-export function isCaughtUp(lib: Library, now: Date): boolean {
-  return sessionQueue(lib, now).caughtUp;
 }
 
 // Order the selected exercises, opening on a likely recall (D176), spacing likely
@@ -292,16 +308,19 @@ export function orderedDue(selected: ReturnType<typeof selectDue>, reviews: Revi
   const mine = [...ownToday.values()].flat().sort((a, b) => a.ts.localeCompare(b.ts));
   let missed = 0;
   while (missed < mine.length && mine[mine.length - 1 - missed]!.rating === 1) missed++;
-  const live = pace(opts.start ? winFirst(ordered) : ordered, missed);
+  // After a break the easy opening goes first, on its own; everything after it is ordered as on any day.
+  const opening = opts.start && selected.returning ? returnFirst(ordered) : [];
+  const live = opening.length ? pace(ordered.filter((e) => !opening.includes(e))) : pace(opts.start ? winFirst(ordered) : ordered, missed);
   // New exercises get every fifth place while due exercises last (D144).
   const out: QueueEntry[] = [];
-  let next = 0;
+  const fresh = drafts.map((c) => entry(c));
   for (const e of live) {
     out.push(e);
-    if (out.length % NEW_EVERY === NEW_EVERY - 1 && next < drafts.length) out.push(entry(drafts[next++]!));
+    if (out.length % NEW_EVERY === NEW_EVERY - 1 && fresh.length) addNew(out, fresh);
   }
-  while (next < drafts.length) out.push(entry(drafts[next++]!));
-  return retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
+  while (fresh.length) addNew(out, fresh);
+  const queue = retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
+  return [...opening, ...queue];
 }
 
 export interface SkillStats {
@@ -334,19 +353,22 @@ export function libraryStats(lib: Library, open?: LibraryIndex): { skills: Skill
   return { skills: s.skills, total: s.total! };
 }
 
-/** One skill's row, or none for an id that isn't a skill (`ore stats --skill`, which a skill page reads each time it
- *  opens): only its own exercises, reviews and sources' highlight logs are read, not every skill's and the total. */
-export const skillStats = (lib: Library, skill: string, open?: LibraryIndex): SkillStats | undefined => stats(lib, open, skill).skills[0];
-
-/** All three parts of a skill page come from the same read, including ratings made just before it opened. */
+/** One skill's row with its review statistics and cumulative proofs, or none for an id that isn't a skill (`ore stats --skill`, which a
+ *  skill page reads each time it opens): all from one read, ratings made just before it opened included, and only its
+ *  own exercises, reviews and sources' highlight logs, not every skill's and the total. */
 export function skillReport(lib: Library, skill: string, now = new Date(), open?: LibraryIndex) {
-  const { skills: [row], cards, reviews, w, peak } = stats(lib, open, skill);
-  if (!row) return;
-  return {
-    ...row,
-    strength: strength(cards, reviews, skill, w, now, peak),
-    growth: growth(cards, reviews, skill, now),
-  };
+  return withIndex(lib, open, (index) => {
+    const { skills: [row], cards, reviews, w, peak } = stats(lib, index, skill);
+    if (!row) return;
+    const ids = new Set(cards.map((c) => c.id));
+    const mine = reviews.filter((r) => ids.has(r.card) && Date.parse(r.ts) <= +now);
+    return {
+      ...row,
+      strength: strength(cards, reviews, skill, w, now, peak),
+      then_now: explanationPair(mine, (r) => explanationQuestion(lib, r), recalledFirst(mine)),
+      shown: shown(cards, reviews, skill, shownTries(index, skill).get(skill)),
+    };
+  });
 }
 
 function stats(lib: Library, open: LibraryIndex | undefined, only?: string) {
@@ -403,9 +425,22 @@ function stats(lib: Library, open: LibraryIndex | undefined, only?: string) {
 export type CardGem = { kind: "empty" | "rough" | "ready" | "cut" | "dull"; seam?: boolean; polished?: boolean };
 type Rating = 1 | 2 | 3 | 4;
 
+/** The longest gap, in whole days, between two reviews of one card where the second was a pass; 0 with none. */
+function longestRecalled(lib: Library): number {
+  const seen = new Map<string, number>();
+  let longest = 0;
+  for (const r of readReviews(lib)) {
+    const at = Date.parse(r.ts), last = seen.get(r.card);
+    if (last !== undefined && r.rating > 1) longest = Math.max(longest, at - last);
+    seen.set(r.card, at);
+  }
+  return Math.floor(longest / 864e5);
+}
+
 /** A card's reviews, where each rating would put the next one (D149), and its gem: as it is now and as each
- *  rating would leave it, with the days of memory (FSRS stability) that rating adds. */
-export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
+ *  rating would leave it, with the days of memory (FSRS stability) that rating adds. `longest_days`: the longest gap he
+ *  has recalled any exercise across, so review can tell his longest yet (D462). `applied`: he has solved it as a new case. */
+export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; longest_days: number; applied: boolean; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
   const card = typeof cardRef === "string" ? findCard(lib, cardRef) : cardRef;
   const { retention, w, prior, before, at } = stateBefore(lib, card, now);
   const after = (rating: Rating) => nextState(before, at, rating, retention, w, zoneOf(now));
@@ -433,6 +468,8 @@ export function cardHistory(lib: Library, cardRef: string | Card, now = new Date
   };
   return {
     reviews: prior.map((r) => ({ ts: r.ts, rating: r.rating as Rating })),
+    longest_days: longestRecalled(lib),
+    applied: past.applied,
     next: { 1: after(1).due, 2: after(2).due, 3: after(3).due, 4: after(4).due },
     gem: { ...today(), after: { 1: then(1), 2: then(2), 3: then(3), 4: then(4) } },
   };

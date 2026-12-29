@@ -18,5 +18,5 @@ test("labels and rows carry no line", () => {
 });
 
 test("a line that does a job stays", () => {
-  for (const sel of [".settings-row + .settings-row", ".list-bar", ".panel-input"]) expect([sel, LINE.test(rules(sel))]).toEqual([sel, true]);
+  for (const sel of [".settings-row + .settings-row", ".panel-input"]) expect([sel, LINE.test(rules(sel))]).toEqual([sel, true]);
 });

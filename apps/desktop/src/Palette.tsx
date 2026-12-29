@@ -1,12 +1,15 @@
 import { more } from "./more";
-import { matchSpans, nameRank, RANK, rankScore } from "./match";
+import { fold as foldWords, matchSpans, nameRank, RANK, rankScore } from "./match";
 import { CaretRight, Folder, GraduationCap, X } from "./icons";
 import { Command } from "cmdk";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { SkillIcon } from "./IconPicker";
 import { isOther } from "../../../packages/core/src/collection-name";
 import { LABEL } from "./Collected";
 import { courseThumb, landing, lessonsOf, nextLesson, ore, opt, PHONE, rereadLocal, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
+import { Formulas } from "./ExerciseText";
+import { aiMath } from "./math-md";
+import { cellsOnLine, FORMULA } from "./text";
 import { Thumb } from "./Thumb";
 import { stampBefore } from "./transcript";
 import { kindLabel, kindOf } from "./filters";
@@ -52,6 +55,8 @@ type Props = {
    *  collection has no page of its own, so the sidebar is where it is). */
   onCollection?: (collection: string, rename: boolean) => void;
   onClose: () => void;
+  /** The search a row was picked from: this one opens on it again, for Back from the source (the phone). */
+  left?: RefObject<{ q: string; unfolded: Set<string> } | null>;
   /** The Search button in a peeked sidebar can disappear while the palette is open. */
   giveBack?: () => HTMLElement | null;
   /** Over Review (controls-08): leaves it as Esc does before an action runs, as if he had closed it first. */
@@ -59,24 +64,35 @@ type Props = {
 };
 
 type Source = Pick<Item, "id" | "title" | "type" | "thumbnail">;
-/** A name with the words he typed marked in it, so he sees why it came up (Obsidian's search). */
+/** A line with each of its formulas (`FORMULA`) held as one character, so the line is matched and cut as words are,
+ *  and none is cut through. `put` marks them again; a piece is then drawn by `Formulas`. */
+function holdFormulas(text: string) {
+  const tex: string[] = [];
+  const line = text.replace(FORMULA, (m) => String.fromCharCode(0xe800 + tex.push(m) - 1));
+  return { line, put: (s: string) => (tex.length ? s.replace(/[\ue800-\uefff]/g, (c) => tex[c.charCodeAt(0) - 0xe800] ?? c) : s) };
+}
+
+/** A name with the words he typed marked in it, so he sees why it came up (Obsidian's search); a passage's formulas are drawn. */
 const Marked = ({ text, query }: { text: string; query: string }) => {
-  const spans = query ? matchSpans(text, query) : [];
-  if (!spans.length) return <>{text}</>;
+  const { line, put } = holdFormulas(text);
+  const drawn = (key: number, s: string) => <Formulas key={key} text={put(s)} />;
   const out: ReactNode[] = [];
   let from = 0;
-  for (const [a, b] of spans) {
-    out.push(text.slice(from, a), <mark key={a}>{text.slice(a, b)}</mark>);
+  for (const [a, b] of query ? matchSpans(line, query) : []) {
+    out.push(drawn(-a - 1, line.slice(from, a)), <mark key={a}>{line.slice(a, b)}</mark>);
     from = b;
   }
-  out.push(text.slice(from));
+  out.push(drawn(-line.length - 1, line.slice(from)));
   return <>{out}</>;
 };
+/** A row's name: one box in the row, on one line. Loose words and marks in the row's flex are boxes of their own, each
+ *  set apart by its gap (a name read as split round the letters he typed), and a long one wrapped out of the row. */
+const Name = ({ children }: { children: ReactNode }) => <span className="palette-title" dir="auto">{children}</span>;
 /** A source row: its picture (D77), as in every list of sources, then its title. */
 const sourceLabel = (i: Source, query = "") => (
   <>
     <Thumb item={i} />
-    <span className="palette-title" dir="auto"><Marked text={i.title} query={query} /></span>
+    <Name><Marked text={i.title} query={query} /></Name>
   </>
 );
 
@@ -96,34 +112,38 @@ function excerptOf(item: Item | undefined, words: string) {
   return { time, text };
 }
 
-/** The Mac asks for its selected source, the phone for its eight title matches at most. Reuse
- *  the current rows as he narrows the query. Reading the list again gives new Item objects. */
-function useExcerpts(shown: Item[] | null) {
+/** The Mac asks for its selected source (`near`: the line its match in the text showed), the phone for its eight title
+ *  matches at most. Reuse the current rows as he narrows the query. Reading the list again gives new Item objects. */
+function useExcerpts(shown: Item[] | null, near?: string) {
   const [read, setRead] = useState(() => new Map<Item, SourceExcerpt | null>());
+  const line = useRef(near); // the one `read` is for: a new line reads again, the last passage standing until it lands
   useEffect(() => {
-    const missing = shown?.filter((i) => !read.has(i));
+    const missing = shown?.filter((i) => !read.has(i) || line.current !== near);
     if (!shown || !missing?.length) return;
     let live = true;
     const show = (rows: SourceExcerpt[]) => {
-      if (live) setRead(new Map(shown.map((i) => [i, read.get(i) ?? rows?.find((r) => r.id === i.id) ?? null])));
+      if (!live) return;
+      line.current = near;
+      setRead(new Map(shown.map((i) => [i, (missing.includes(i) ? rows?.find((r) => r.id === i.id) : read.get(i)) ?? null])));
     };
     // Skip any rows the pointer passes over within a frame. A missing passage never takes
     // the title or its action away, and a late answer can't paint the next choice.
     const frame = requestAnimationFrame(() => {
-      ore<SourceExcerpt[]>("excerpt", ...missing.map((i) => i.path)).then(show, () => show([]));
+      ore<SourceExcerpt[]>("excerpt", ...missing.map((i) => i.path), ...(near ? [opt("near", near)] : [])).then(show, () => show([]));
     });
     return () => {
       live = false;
       cancelAnimationFrame(frame);
     };
-  }, [shown, read]);
+  }, [shown, read, near]);
   return read;
 }
 
 const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
 /** A phone result has room for one sentence. Lead with the match if it is in the opening paragraph. */
 function phoneSourceLabel(item: Item, query: string, skills: SkillNames, passage: SourceExcerpt | null | undefined) {
-  const { text, time } = excerptOf(item, passage?.text ?? "");
+  const { text: read, time } = excerptOf(item, passage?.text ?? "");
+  const { line: text, put } = holdFormulas(read);
   const at = matchSpans(text, query)[0]?.[0] ?? 0;
   const sentence = sentences.segment(text).containing(at);
   let line = sentence?.segment.trim() ?? "";
@@ -136,26 +156,35 @@ function phoneSourceLabel(item: Item, query: string, skills: SkillNames, passage
     <>
       <Thumb item={item} format={kindOf(item)} iconSize={16} />
       <span className="palette-result">
-        <span className="palette-title" dir="auto"><Marked text={item.title} query={query} /></span>
-        {line && <span className="palette-passage" dir="auto"><Marked text={line} query={query} /></span>}
+        <Name><Marked text={item.title} query={query} /></Name>
+        {line && <span className="palette-passage" dir="auto"><Marked text={put(line)} query={query} /></span>}
         {detail && <span className="palette-detail">{detail}</span>}
       </span>
     </>
   );
 }
 
-/** The field, arrows and Enter never wait on a preview. */
-function SourcePreview({ item, skills }: { item: Item; skills: SkillNames }) {
+/** An exercise's row: its question, then the words found in its answer, which alone don't say which exercise it is. */
+export const exerciseLine = (question: string, found: string) =>
+  bare(question).includes(bare(found)) ? found : `${question} ${found}`;
+/** Without the brackets and … a search puts in, which a question may hold too. */
+const bare = (s: string) => s.replace(/[[\]…]/g, "").replace(/\s+/g, " ").trim();
+
+/** The field, arrows and Enter never wait on a preview. A match (`hit`) previews the passage it is in; one in his own
+ *  highlight, note or exercise is its words. */
+function SourcePreview({ item, skills, hit, query }: { item: Item; skills: SkillNames; hit?: Hit; query: string }) {
   const shown = useMemo(() => [item], [item]);
-  const passage = useExcerpts(shown).get(item);
+  const own = hit?.what && hit.snippet;
+  const read = useExcerpts(own ? null : shown, hit?.snippet).get(item);
+  const passage = own ? { text: own } : read;
   const waiting = useLate(passage === undefined, 400);
   const { text, time } = excerptOf(item, passage?.text ?? "");
   return (
     <aside className="palette-preview" aria-label="Source preview">
       <div className="preview-meta">{[kindLabel(kindOf(item)), skillNames(item, skills).join(", "), time?.padStart(5, "0")].filter(Boolean).join("  ·  ")}</div>
-      {passage ? <div className="preview-text" dir="auto">{text}</div>
+      {passage ? <div className="preview-text" dir="auto">{own ? snippet(own, query) : <Marked text={text} query={query} />}</div>
         : passage === null ? "Preview unavailable"
-        : waiting && <Working label="Loading preview…" stage="read" />}
+        : waiting && <Working label="Loading preview…" />}
     </aside>
   );
 }
@@ -172,7 +201,7 @@ const taskOf = (id: string): typeof TASKS[number] => {
   if (["review", "review-skill", "tutor", "tutor-new"].includes(id)) return "Practice";
   if (["add", "file", "add-tab", "feed-check"].includes(id)) return "Capture";
   if (id.startsWith("go-") || ["home", "all", "back"].includes(id)) return "Go to";
-  if (["ambience", "ambience-stop", "sidebar", "settings", "shortcuts", "bigger", "smaller", "size-default"].includes(id) || /^(chips|width|page|font|spacing|detail):/.test(id)) return "Preferences";
+  if (["ambience", "ambience-stop", "sidebar", "settings", "shortcuts", "bigger", "smaller", "size-default"].includes(id) || /^(theme|chips|width|page|font|spacing|detail):/.test(id)) return "Preferences";
   if (id.startsWith("skill-") || ["new-skill", "edit-skill", "delete-skill", "new-collection", "filter"].includes(id)) return "Organize";
   return "This source";
 };
@@ -207,13 +236,13 @@ export function orderGroups<R>(groups: { heading: string; rows: R[]; scores: num
   return runs;
 }
 /** A match in the text: `what` names a match that isn't in the source's own text; `at` is where it lands (Reader's `jumpTo`). */
-type Hit = { key: string; item?: string; skill?: string; title: string; what?: string; at?: string; snippet?: string };
+type Hit = { key: string; item?: string; skill?: string; title: string; what?: string; at?: string; snippet?: string; matches?: number };
 /** A naming step, Raycast-style: the input names the thing, ↵ makes it, Esc goes back. */
 type Page = { kind: "skill"; collection: string } | { kind: "collection" } | { kind: "source"; id: string; title: string };
 /** The source a row stands for, if it is one: a title match, a recent one, or a match in its text. */
 const sourceOf = (value: string, hits: Hit[]) => (value.startsWith("source ") ? value.slice(7) : hits.find((h) => h.key === value)?.item);
 
-/** Matches in the text, a list per source (or skill note), in the order the first of each came: the phone lists a
+/** Matches in the text, a list per source (or skill note), in the order the first of each came: ⌘K lists a
  *  source once with how many places match, its other matches folded under it (Obsidian's search), so a long title
  *  isn't repeated for every key point that holds the words (Tyler 2026-12-09). */
 export function bySource<H extends Pick<Hit, "key" | "item" | "skill">>(hits: H[]): H[][] {
@@ -226,6 +255,8 @@ export function bySource<H extends Pick<Hit, "key" | "item" | "skill">>(hits: H[
 }
 
 const TITLES = 8;
+/** Text that ends in a script read right to left, where → is the key back into the word. */
+const RTL_END = /[\p{sc=Arabic}\p{sc=Hebrew}\p{sc=Syriac}\p{sc=Thaana}\p{sc=Nko}][^\p{L}]*$/u;
 
 const titledIn = (listed: Pick<Item, "id" | "title">[], query: string) => listed.filter((i) => nameRank(i.title, query) > 0).map((i) => i.id);
 
@@ -238,8 +269,8 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, giveBack, leave }: Props) {
-  const [q, setQ] = useState("");
+export function Palette({ actions, recent, items, loading, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
+  const [q, setQ] = useState(left?.current?.q ?? "");
   const [page, setPage] = useState<Page | null>(null);
   const query = q.trim();
   const link = !page && onLink ? linkOf(q) : null;
@@ -276,8 +307,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const hits = matches ?? [];
   /** The sources listed by title for what is typed. */
   const titled = useRef<string[]>([]);
-  /** The sources whose other matches in the text he unfolded (phone). */
-  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  /** The sources whose other matches in the text he unfolded. */
+  const [unfolded, setUnfolded] = useState<Set<string>>(left?.current?.unfolded ?? new Set());
   // A phone tap opens a result directly. Only draw the keyboard selection once he uses the arrows.
   const [arrowing, setArrowing] = useState(false);
   // Each search starts folded: one unfolded for other words is no reason to open it now.
@@ -302,36 +333,42 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const sheet = useRef<HTMLDivElement>(null);
   useSwipeDown(sheet, onClose, PHONE);
 
+  /** One row per match, each landing on its own place: the words in the text, a highlight's popup,
+   *  the words in a source note or a skill note. */
+  const toHits = (rows: SearchHit[]): Hit[] => {
+    const out: Hit[] = [];
+    for (const r of rows) {
+      if (r.kind === "skill-notes") {
+        out.push({ key: `skill notes ${r.ref}`, skill: r.ref, title: names.get(r.ref) ?? r.title, what: "Skill note", snippet: r.snippet });
+        continue;
+      }
+      const item = r.item ?? (r.kind === "item" ? r.ref : undefined);
+      if (!item) continue;
+      const intent = r.kind === "annotation" ? r.title.split(":")[0]?.split(",").map((key) => LABEL[key as Intent] ?? "Highlight").join(" · ") : undefined;
+      out.push({
+        key: `text ${r.kind} ${r.ref}`,
+        item,
+        title: byId.get(item)?.title ?? r.title,
+        what: intent ? intent : r.kind === "notes" ? "Source note" : r.kind === "card" ? "Exercise" : undefined,
+        at: landing(r, query),
+        // An exercise's formulas are written as an AI writes them, `$x$`.
+        snippet: r.kind === "card" ? aiMath(exerciseLine(r.title, r.snippet)) : r.snippet,
+        matches: r.matches,
+      });
+    }
+    return out;
+  };
+
   useEffect(() => {
     if (page || query.length < 2) return;
     let live = true;
     const t = setTimeout(() => {
       // The Mac leaves out the sources it lists by title in the search itself: taken out of the 20 that came back,
       // theirs could be all of them and "In the text" came up empty.
-      ore<SearchHit[]>("search", opt("query", query), "--limit", PHONE ? "500" : "20", ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
+      ore<SearchHit[]>("search", opt("query", query), ...(PHONE ? ["--limit", "500"] : ["--fold"]), ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
         (rows) => {
           if (!live) return;
-          // One row per match, each landing on its own place: the words in the text, a highlight's popup,
-          // the words in a source note or a skill note.
-          const out: Hit[] = [];
-          for (const r of rows) {
-            if (r.kind === "skill-notes") {
-              out.push({ key: `skill notes ${r.ref}`, skill: r.ref, title: names.get(r.ref) ?? r.title, what: "Skill note", snippet: r.snippet });
-              continue;
-            }
-            const item = r.item ?? (r.kind === "item" ? r.ref : undefined);
-            if (!item) continue;
-            const intent = r.kind === "annotation" ? r.title.split(":")[0]?.split(",").map((key) => LABEL[key as Intent] ?? "Highlight").join(" · ") : undefined;
-            out.push({
-              key: `text ${r.kind} ${r.ref}`,
-              item,
-              title: byId.get(item)?.title ?? r.title,
-              what: intent ? intent : r.kind === "notes" ? "Source note" : r.kind === "card" ? "Exercise" : undefined,
-              at: landing(r, query),
-              snippet: r.snippet,
-            });
-          }
-          setMatches(out);
+          setMatches(toHits(rows));
           setError(null);
         },
         (e) => {
@@ -410,7 +447,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
 
   // The palette ranks rows itself: search hits arrive after the query changes, and cmdk's own
   // sort (which reorders DOM nodes on each keystroke) misses groups that mount later.
-  const group = (heading: string, rows: Row[], fixed?: number, max = Infinity) => rankGroup(heading, rows, query, fixed, max);
+  const group = (heading: string, rows: Row[], fixed?: number) => rankGroup(heading, rows, query, fixed);
   /** A match in the text as a row; `under` is one folded under its source's row: no picture or title again. */
   const hitRow = (h: Hit, under = false): Row => {
     const item = h.item ? byId.get(h.item) : undefined;
@@ -423,8 +460,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           {h.item && !under && <Thumb item={item ?? { type: "article", thumbnail: undefined }} format={PHONE && item ? kindOf(item) : undefined} />}
           <span className={`palette-hit${under ? " under" : ""}`}>
             {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
-            {!under && <span className="title"><Marked text={h.title} query={query} />{!PHONE && h.what && ` · ${h.what.toLowerCase()}`}</span>}
-            {text && <span className="sub" dir="auto">{snippet(text, query)}</span>}
+            {!under && <span className="title"><span><Marked text={h.title} query={query} /></span>{!PHONE && h.what && <span className="what">{` · ${h.what.toLowerCase()}`}</span>}</span>}
+            {text && <span className="sub" dir="auto">{under && !PHONE && h.what && <bdi>{h.what} · </bdi>}{snippet(text, query)}</span>}
             {detail && <span className="palette-detail">{detail}</span>}
           </span>
         </>
@@ -432,6 +469,32 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       run: h.skill ? () => onSkillNote(h.skill!, query) : () => onOpen(h.item!, h.at),
     };
   };
+
+  // The Mac's search answers with each source's best match and how many it has (a book's own highlights hid every
+  // other source, F1294); the phone's holds them all. The phone's SQLite has no bm25 (phone/sqlite.ts), so its hits come last touched first.
+  const inText = bySource(textHits(PHONE ? [...hits].sort((a, b) => (touchedAt.get(b.item ?? "") ?? "").localeCompare(touchedAt.get(a.item ?? "") ?? "")) : hits, listed, query));
+  const placesOf = (l: Hit[]) => l[0]!.matches ?? l.length;
+  const fold = async (l: Hit[]) => {
+    const id = l[0]!.item!;
+    if (unfolded.has(id)) return setUnfolded(new Set([...unfolded].filter((x) => x !== id)));
+    if (l.length < placesOf(l)) {
+      try {
+        const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id)));
+        if (inputRef.current?.value !== q) return;
+        // Null: he changed the words and back meanwhile, so a new search is on its way.
+        setMatches((m) => m && [...m, ...others.filter((o) => !m.some((h) => h.key === o.key))]);
+        setError(null);
+      } catch (e) {
+        if (inputRef.current?.value === q) setError(`Couldn’t search the text: ${errorText(e)}`);
+        return;
+      }
+    }
+    setUnfolded((u) => new Set([...u, id]));
+  };
+  // The first match he opened comes into view: under the list's last row nothing seemed to happen.
+  useEffect(() => {
+    if (!PHONE && unfolded.size) sheet.current?.querySelector('[cmdk-item][data-selected="true"] + [cmdk-item]:has(.under)')?.scrollIntoView({ block: "nearest" });
+  }, [unfolded]);
 
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
@@ -453,8 +516,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             scores: [1],
             rows: [
               page.kind === "collection"
-                ? { value: "create", label: exists ? <>Add a skill to “{exists}”</> : <>Create collection “{query}”</>, run: () => open({ kind: "skill", collection: other ? "" : exists || query }) }
-                : { value: "create", label: <>Create skill “{query}”{page.collection && <span className="sub">in {page.collection}</span>}</>, run: () => void create(query) },
+                ? { value: "create", label: <Name>{exists ? <>Add a skill to “{exists}”</> : <>Create collection “{query}”</>}</Name>, run: () => open({ kind: "skill", collection: other ? "" : exists || query }) }
+                : { value: "create", label: <><Name>Create skill “{query}”</Name>{page.collection && <span className="sub">in {page.collection}</span>}</>, run: () => void create(query) },
             ],
           },
         ]
@@ -482,7 +545,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           label: (
             <>
               {thumb ? <Thumb item={thumb} /> : <span className="thumb none" aria-hidden="true"><GraduationCap size={12} /></span>}
-              <span className="palette-title" dir="auto"><Marked text={row.course.title} query={query} /></span>
+              <Name><Marked text={row.course.title} query={query} /></Name>
             </>
           ),
           extra: <span className="sub course-of">course</span>,
@@ -505,7 +568,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         return r.kind === "open" && have
           ? { value: `source ${have.id}`, label: PHONE ? phoneSourceLabel(have, query, names, excerpts.get(have)) : sourceLabel(have), run: () => onOpen(have.id) }
           : r.kind === "follow"
-            ? { value: "link follow", label: <>Follow {r.feed?.title ?? siteOf(link!)}</>, extra: r.feed && <span className="sub">{feedProof(r.feed)}</span>, run: () => onLink!.follow(link!) }
+            ? { value: "link follow", label: <Name>Follow {r.feed?.title ?? siteOf(link!)}</Name>, extra: r.feed && <span className="sub">{feedProof(r.feed)}</span>, run: () => onLink!.follow(link!) }
             : { value: "link add", label: "Add as a source", run: () => onLink!.add(link!) };
       }), 10),
       group("Recent", query ? [] : recent.map((r) => ({ value: `source ${r.id}`, label: sourceLabel(r), run: () => onOpen(r.id) })), 9),
@@ -521,7 +584,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           label: (
             <>
               <SkillIcon icon={s.icon} color={s.color} dot className="palette-icon" />
-              <Marked text={s.name} query={query} />
+              <Name><Marked text={s.name} query={query} /></Name>
             </>
           ),
           extra: skill === s.id && <span className="sub">current</span>,
@@ -532,45 +595,45 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       ...(query ? [group("Actions", commands.map(commandRow))] : PHONE ? [] : TASKS.map((task) => group(task, commands.filter((a) => taskOf(a.id) === task).map(commandRow)))),
       // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
       group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
-        { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
-        { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <>Rename collection “{c}”…</>, run: () => onCollection(c, true) },
+        { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" /><Name>{c}</Name></>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
+        { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <Name>Rename collection “{c}”…</Name>, run: () => onCollection(c, true) },
       ]) : []),
       // Matches in the text (body, highlights, cards, notes) come last, under their own heading,
       // so a title match is never pushed down by a word deep in a long source.
       group(
         "In the text",
-        // The phone's SQLite has no bm25 (phone/sqlite.ts), so its hits come last touched first.
-        PHONE
-          ? bySource(textHits([...hits].sort((a, b) => (touchedAt.get(b.item ?? "") ?? "").localeCompare(touchedAt.get(a.item ?? "") ?? "")), listed, query)).flatMap(([h, ...more]): Row[] => {
-              if (!more.length) return [hitRow(h!)];
-              const open = unfolded.has(h!.item!);
-              return [
-                {
-                  ...hitRow(h!),
-                  // How many places match, and the way to see the others (Obsidian's count and chevron).
-                  extra: (
-                    <button
-                      className={`palette-more${open ? " open" : ""}`}
-                      aria-expanded={open}
-                      aria-label={`${more.length + 1} matches${open ? "" : ", show all"}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setUnfolded((u) => (u.has(h!.item!) ? new Set([...u].filter((x) => x !== h!.item)) : new Set([...u, h!.item!])));
-                      }}
-                    >
-                      {more.length + 1}
-                      <CaretRight size={12} aria-hidden="true" />
-                    </button>
-                  ),
-                },
-                ...(open ? more.map((m) => ({ ...hitRow(m, true), value: m.key })) : []),
-              ];
-            })
-          : textHits(hits, listed, query).map((h) => hitRow(h)),
+        inText.flatMap((l): Row[] => {
+          const [h, ...more] = l;
+          if (placesOf(l) < 2) return [hitRow(h!)];
+          const open = unfolded.has(h!.item!);
+          return [
+            {
+              ...hitRow(h!),
+              // How many places match, and the way to see the others (Obsidian's count and chevron).
+              extra: (
+                <button
+                  className={`palette-more${open ? " open" : ""}`}
+                  aria-expanded={open}
+                  aria-label={`${placesOf(l)} matches${open ? "" : ", show all"}`}
+                  // The Mac's caret stays in the field, so the arrows and his next word still go to it.
+                  onMouseDown={(e) => !PHONE && e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void fold(l);
+                  }}
+                >
+                  {placesOf(l)}
+                  <CaretRight size={12} aria-hidden="true" />
+                </button>
+              ),
+            },
+            ...(open ? more.map((m) => hitRow(m, true)) : []),
+          ];
+        }),
         0.5,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
-      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching || searchError) || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
+      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching || searchError) || asksQuestion(query)) ? [{ value: "ask", label: <Name>Ask your library: “{query}”</Name>, run: () => onAsk(query) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
     ];
   }
   groups = orderGroups(groups);
@@ -591,6 +654,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const selected = groups.some((g) => g.rows.some((r) => r.value === picked)) ? picked : first;
 
   const run = async (f: () => void) => {
+    if (left) left.current = { q, unfolded };
     onClose();
     await leave?.();
     f();
@@ -599,10 +663,13 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const pick = (r: Row) => (page?.kind !== "source" && (r.value === "create" || /^New (skill|collection)…$/.test(r.value)) ? r.run() : run(r.run));
   /** The source under the highlight, when its row has an action page to step into. */
   const stepInto = !page && sourceActions ? byId.get(sourceOf(selected, hits) ?? "") : undefined;
+  /** The matches of the source under the highlight, when there are others to show or fold. */
+  const matching = page ? undefined : inText.find((l) => placesOf(l) > 1 && l[0]!.key === selected);
+  const matchesOpen = !!matching && unfolded.has(matching[0]!.item!);
   const checking = retrying || (!!error && searching);
   const retryButton = (
     <button ref={retryRef} className="pill-btn" disabled={checking} aria-keyshortcuts={PHONE ? undefined : "Shift+Tab"} aria-label={checking ? "Checking…" : undefined} onClick={retry}>
-      {checking ? <Working stage="read" label="Checking…" /> : <>Try again{stepInto && <kbd aria-hidden="true">⇧Tab</kbd>}</>}
+      {checking ? <Working label="Checking…" /> : <>Try again{stepInto && <kbd aria-hidden="true">⇧Tab</kbd>}</>}
     </button>
   );
   const quick = groups.flatMap((g) => g.rows).slice(0, 9);
@@ -645,6 +712,10 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             e.stopPropagation();
             setNumbers(false);
             pick(n);
+          } else if (!PHONE && matching && e.key === "ArrowRight" && !e.repeat && !e.nativeEvent.isComposing && e.keyCode !== 229 && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && inputRef.current!.selectionStart === q.length && !RTL_END.test(q)) {
+            // Once the caret is past his last word, where → does nothing else. ← stays the caret's, to go back into it.
+            e.preventDefault();
+            void fold(matching);
           } else if (e.key === "Tab" && (!searchError || (!PHONE && !e.altKey && !e.metaKey && !e.ctrlKey))) {
             // Tab on a source always opens its actions (D302). ⇧Tab reaches Try again,
             // as does Tab with no source. WebKit skips buttons unless we focus them.
@@ -708,7 +779,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           )}
         </div>
         <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
-          {!searchError && (!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
+          {/* Before a word is typed an empty list has nothing to miss: "No matches" over an empty library said he had searched (F2292). */}
+          {!searchError && (!page || page.kind === "source") && (query || loading || searching) && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
           {groups.map((g, i) => (
             // Its heading and which showing of it this is, so a group keeps its items while groups move.
             <Command.Group key={`${g.heading} ${groups.slice(0, i).filter((h) => h.heading === g.heading).length}`} heading={g.heading || undefined}>
@@ -725,7 +797,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           ))}
         </Command.List>
         {PHONE && searchError && <div className="phone-error"><p role="alert">{searchError}</p>{retryButton}</div>}
-        {!PHONE && query && stepInto && <SourcePreview key={stepInto.id + stepInto.text_sha256} item={stepInto} skills={names} />}
+        {!PHONE && query && stepInto && <SourcePreview key={selected + stepInto.text_sha256} item={stepInto} skills={names} hit={hits.find((h) => h.key === selected)} query={query} />}
         <div className="panel-foot">
           {page && error && <span className="err">{error}</span>}
           {!PHONE && searchError && <><span className="err" role="alert">{searchError}</span>{retryButton}</>}
@@ -744,6 +816,11 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                 {groups.some((g) => g.rows.length > 0) && (
                   <span>
                     <kbd>↵</kbd> {/^(source |course |text |skill notes |Go to skill|All sources)/.test(selected) ? "Open" : selected === "ask" ? "Ask" : "Run"}
+                  </span>
+                )}
+                {!PHONE && matching && (
+                  <span>
+                    <kbd>→</kbd> {matchesOpen ? "Fold" : "More matches"}
                   </span>
                 )}
                 {stepInto && (
@@ -833,26 +910,47 @@ const LINK = new RegExp(String.raw`!?\[` + LABEL_AND_ADDRESS, "g");
 const CUT_LINK = new RegExp("^" + LABEL_AND_ADDRESS);
 
 /** One line of a search snippet: FTS5 brackets the matched words; a bracket around anything else is the
- *  source's own and stays, but a link or image reads as its words. The marks Markdown adds around the words are taken out. */
+ *  source's own and stays, but a link or image reads as its words. The marks Markdown adds around the words are taken out,
+ *  a formula is drawn (one the line's edge cuts goes), and a table's bars are dots. */
 export function snippet(text: string, query: string): ReactNode {
-  const terms = query.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
-  const isHit = (s: string) => !s.includes("[") && terms.some((t) => s.toLowerCase().startsWith(t));
+  const terms = foldWords(query).match(/[\p{L}\p{N}_]+/gu) ?? [];
+  const isHit = (s: string) => !s.includes("[") && terms.some((t) => foldWords(s).startsWith(t));
   // What the source's Markdown adds around the words is not why it matched (F380): page markers
   // and other comments (whole, or a page marker cut by the snippet's edge; an arrow in his own words stays), heading and quote marks, code fences, bold and
   // code ticks, a link's brackets and address (whole, or cut by either edge), and the \\ before a mark that is the word's own.
-  const line = text
+  const table = /^\s*\||(?<!\|)\|\s*$|\|\s+\|/m.test(text);
+  const { line: held, put } = holdFormulas(wholeFormulasIn(text, (s) => s.replace(/\[([^[\]]+)\]/g, (m, w: string) => (isHit(w) ? w : m))));
+  const line = (table ? cellsOnLine(held) : held)
     .replace(/<!--.*?-->|^[\w ]{0,12}-->|<!--[^>]*$/gs, " ")
     // The search's own brackets hold one matched word ("[softmax](x)"); a link's label holds them inside its own.
     .replace(LINK, (m, label: string) => (isHit(label) ? m : label))
     .replace(CUT_LINK, "$1")
     .replace(/^…?[^\s()]*\/[^\s()]*\.[^\s()]*\)/, "…")
+    // Footnote marks, and what a cut left of one; then the stars of italics, on one side of a word (a star between two is the words' own).
+    .replace(/\s*\[\^[^[\]\s…]*(?:\]|(?=…$))|(?<=^…)\d+\]/g, "")
     .replace(/```[\w-]*|`|\*\*/g, "")
-    .replace(/^[ \t]*(?:#{1,6}|>)[ \t]+/gm, "")
+    .replace(/(?<=^|[\s(…"“])\*(?=[\p{L}\p{N}[])|(?<=[\p{L}\p{N}\].,!?])\*(?=$|[\s).,;:!?…"”])/gu, "")
+    .replace(/^(…?)[ \t]*(?:#{1,6}|>|[*+-] \[[ xX]\])(?:[ \t]+|(?=…?$))/gm, "$1")
     .replace(/\s+/g, " ")
-    .replace(/^[#>*\-\s]+/, "")
-    .replace(/\\([*_#>~])/g, "$1");
-  const parts = line.split(/\[([^[\]]+)\]/);
+    .replace(/^[#>*\-\s]+/, "");
+  // A mark the import escaped is the word's own, and an escaped bracket is never the search's.
+  const own = (s: string) => put(s.replace(/\\([!-/:-@[-`{-~])/g, "$1"));
+  const parts = line.split(/(?<!\\)\[([^[\]]+)(?<!\\)\]/);
   return parts.map((p, i) =>
-    i % 2 === 0 ? p : isHit(p) ? <mark key={i}>{p}</mark> : `[${p}]`,
+    i % 2 === 0 ? <Formulas key={i} text={own(p)} /> : isHit(p) ? <mark key={i}>{own(p)}</mark> : own(`[${p}]`),
   );
+}
+
+/** A line's `$$` formulas as `Formulas` draws them, `tex` putting right what is inside (it takes the search's brackets
+ *  off a match). One the line's edge cuts has half its TeX, so it goes, or stays as words when it holds the match: at
+ *  the end when the last `$$` stays open, at the start when words follow the first and either one is left over or what
+ *  stands before it reads as cut TeX, or a space or a stop at their edge says they are the prose between two formulas. */
+function wholeFormulasIn(text: string, tex: (s: string) => string): string {
+  const parts = text.split("$$");
+  const words = (s: string) => /\p{L}{2}.* .*\p{L}{2}/su.test(s);
+  const left = (s: string) => (tex(s) === s ? "…" : s);
+  const [before, after] = parts as [string, string?];
+  if (after && !after.includes("\\") && words(after) && (parts.length % 2 === 0 || (before.startsWith("…") && (/[\\{}^]/.test(before) || !words(before) || /^[.,;:)]*\s|\s$/.test(after))))) parts.splice(0, 2, left(before) + after);
+  if (parts.length % 2 === 0) parts.splice(-2, 2, parts.at(-2) + left(parts.at(-1)!));
+  return parts.map((s, i) => (i % 2 ? `\u0002${tex(s)}\u0003` : s)).join("");
 }

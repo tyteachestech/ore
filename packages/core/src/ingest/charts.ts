@@ -94,6 +94,12 @@ async function draw(spec: Spec, lite: boolean): Promise<string> {
   }
 }
 
+/** A Vega-Lite spec as an SVG to save beside its source; null when it can't be drawn or is too big to keep. */
+export async function chartAsset(spec: Spec): Promise<Asset | null> {
+  const data = await draw(spec, true).then((svg) => new TextEncoder().encode(svg)).catch(() => null);
+  return data && data.length <= MAX_IMAGE ? { name: assetName(data, "svg"), data } : null;
+}
+
 /** Draws each Vega chart in the page in place: an `<img>` of its saved SVG where its div was, or CHART_LOST.
  *  Returns the SVGs, to save beside the source. */
 export async function drawCharts(doc: Document, html: string): Promise<Asset[]> {

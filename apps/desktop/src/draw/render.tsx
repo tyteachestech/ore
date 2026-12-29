@@ -1,19 +1,22 @@
 // Draws a scene as SVG (D103): crisp lines in the Terminal look, the same markup for the editor, the
-// note preview and a copy as SVG or PNG. Colours are stored in Excalidraw's light palette and shown on
-// the dark page the way Excalidraw's dark theme shows them, with black as the app's paper white.
+// note preview and a copy as SVG or PNG. Colours are stored in Excalidraw's light palette: a light
+// page shows them as they are, a dark one the way Excalidraw's dark theme does, with black as the app's white text.
 import { memo, type ReactNode } from "react";
 import { absPoints, centre, frame, isLinear, lineHeightOf, MONO, type El, type Els, type Pt } from "./model";
 
+/** The page under a drawing, light and dark (retro.css --bg). */
+export const GROUND = "light-dark(#ffffff, #131315)";
 // The four colour presets show in the app's own palette (--c-red, --c-green, --c-blue, --c-orange as retro.css sets
 // them), so a red label in a diagram is the red of a note's red text beside it (Tyler, 2026-11-11). The file keeps
 // Excalidraw's values.
+const paper = new Map([["#1e1e1e", "#18181b"], ["#e03131", "#d9453d"], ["#2f9e44", "#12915f"], ["#1971c2", "#2a7de1"], ["#f08c00", "#dd6a1f"]]);
 const ink = new Map<string, string>([
-  ["#1e1e1e", "#f2f1ec"], ["#000000", "#f2f1ec"], ["#ffffff", "#141413"],
-  ["#e03131", "#fd7a74"], ["#2f9e44", "#21e3ac"], ["#1971c2", "#2fb3fd"], ["#f08c00", "#fd8a16"],
+  ["#1e1e1e", "#f3f3f5"], ["#000000", "#f3f3f5"], ["#ffffff", "#131315"],
+  ["#e03131", "#f0655c"], ["#2f9e44", "#2fb883"], ["#1971c2", "#4c9bf5"], ["#f08c00", "#f0873c"],
 ]);
 
 /** Excalidraw's dark theme (invert 93%, hue-rotate 180°), in code so exports and previews match. */
-export function dark(c: string): string {
+function dark(c: string): string {
   if (!c || c === "transparent") return "transparent";
   const hit = ink.get(c.toLowerCase());
   if (hit) return hit;
@@ -31,26 +34,29 @@ export function dark(c: string): string {
   return out;
 }
 
+/** The colour as the page it lands on shows it: the app's light or dark, or the reading page's own. */
+export const onPage = (c: string) => (!c || c === "transparent" ? "transparent" : `light-dark(${paper.get(c.toLowerCase()) ?? c}, ${dark(c)})`);
+
 export const fontOf = (family?: number) => (family === MONO || family === 8 ? `"Geist Mono", ui-monospace, Menlo, monospace` : `Geist, -apple-system, "SF Pro Text", sans-serif`);
 
 const dash = (e: El) => (e.strokeStyle === "dashed" ? `${e.strokeWidth * 4} ${e.strokeWidth * 3}` : e.strokeStyle === "dotted" ? `${e.strokeWidth} ${e.strokeWidth * 2.5}` : undefined);
 
 /** The pixel dither that stands in for Excalidraw's hatching: a 2×2 checker in the fill colour. */
 const ditherId = (c: string) => `dither-${c.replace(/[^a-z0-9]/gi, "")}`;
-const fillOf = (e: El, map: (c: string) => string) => {
+const fillOf = (e: El) => {
   if (e.backgroundColor === "transparent") return "none";
-  return e.fillStyle === "solid" ? map(e.backgroundColor) : `url(#${ditherId(e.backgroundColor)})`;
+  return e.fillStyle === "solid" ? onPage(e.backgroundColor) : `url(#${ditherId(e.backgroundColor)})`;
 };
 
-export function Defs({ els, map = dark }: { els: Els; map?: (c: string) => string }) {
+export function Defs({ els }: { els: Els }) {
   const colours = [...new Set(els.filter((e) => e.backgroundColor !== "transparent" && e.fillStyle !== "solid").map((e) => e.backgroundColor))];
   if (!colours.length) return null;
   return (
     <defs>
       {colours.map((c) => (
         <pattern key={c} id={ditherId(c)} width={4} height={4} patternUnits="userSpaceOnUse">
-          <rect width={2} height={2} fill={map(c)} />
-          <rect x={2} y={2} width={2} height={2} fill={map(c)} />
+          <rect width={2} height={2} fill={onPage(c)} />
+          <rect x={2} y={2} width={2} height={2} fill={onPage(c)} />
         </pattern>
       ))}
     </defs>
@@ -97,16 +103,16 @@ function head(kind: string | null | undefined, tip: Pt, from: Pt, w: number, col
   return <path d={`M${p[0]} ${p[1]} L${tip[0]} ${tip[1]} L${q[0]} ${q[1]}`} fill="none" stroke={colour} strokeWidth={w} strokeLinecap="square" strokeLinejoin="miter" />;
 }
 
-type Props = { e: El; map?: (c: string) => string; container?: El | undefined; files?: Record<string, { dataURL?: string }> };
+type Props = { e: El; container?: El | undefined; files?: Record<string, { dataURL?: string }> };
 
 /** One element. Memoized on the element object, so a drag re-renders only what moved. */
-export const Element = memo(function Element({ e, map = dark, container, files }: Props) {
-  const stroke = map(e.strokeColor);
+export const Element = memo(function Element({ e, container, files }: Props) {
+  const stroke = onPage(e.strokeColor);
   const op = e.opacity < 100 ? e.opacity / 100 : undefined;
   const f = frame(e);
   const [cx, cy] = centre(e);
   const turn = e.angle ? `rotate(${(e.angle * 180) / Math.PI} ${cx} ${cy})` : undefined;
-  const common = { stroke, strokeWidth: e.strokeWidth, strokeDasharray: dash(e), fill: fillOf(e, map), opacity: op };
+  const common = { stroke, strokeWidth: e.strokeWidth, strokeDasharray: dash(e), fill: fillOf(e), opacity: op };
   if (e.type === "rectangle") {
     const r = e.roundness ? Math.min(32, Math.min(f.w, f.h) * 0.25) : 0;
     return <rect x={f.x} y={f.y} width={f.w} height={f.h} rx={r} transform={turn} {...common} />;
@@ -123,7 +129,7 @@ export const Element = memo(function Element({ e, map = dark, container, files }
     const n = pts.length;
     return (
       <g opacity={op}>
-        <path d={d} fill={e.type === "line" && n > 2 && pts[0]![0] === pts[n - 1]![0] && pts[0]![1] === pts[n - 1]![1] ? fillOf(e, map) : "none"} stroke={stroke} strokeWidth={e.strokeWidth} strokeDasharray={dash(e)} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={d} fill={e.type === "line" && n > 2 && pts[0]![0] === pts[n - 1]![0] && pts[0]![1] === pts[n - 1]![1] ? fillOf(e) : "none"} stroke={stroke} strokeWidth={e.strokeWidth} strokeDasharray={dash(e)} strokeLinejoin="round" strokeLinecap="round" />
         {n > 1 && head(e.endArrowhead, pts[n - 1]!, pts[n - 2]!, e.strokeWidth, stroke)}
         {n > 1 && head(e.startArrowhead, pts[0]!, pts[1]!, e.strokeWidth, stroke)}
       </g>
@@ -137,7 +143,7 @@ export const Element = memo(function Element({ e, map = dark, container, files }
     const anchor = e.textAlign === "center" ? "middle" : e.textAlign === "right" ? "end" : "start";
     const tx = e.textAlign === "center" ? f.x + f.w / 2 : e.textAlign === "right" ? f.x + f.w : f.x;
     // A label on an arrow masks the line under it, as on paper.
-    const mask = container && isLinear(container) ? <rect x={f.x - 4} y={f.y - 1} width={f.w + 8} height={f.h + 2} fill="var(--draw-ground, #141413)" /> : null;
+    const mask = container && isLinear(container) ? <rect x={f.x - 4} y={f.y - 1} width={f.w + 8} height={f.h + 2} fill="var(--draw-ground)" /> : null;
     return (
       <g transform={turn} opacity={op}>
         {mask}
@@ -154,12 +160,12 @@ export const Element = memo(function Element({ e, map = dark, container, files }
   return <rect x={f.x} y={f.y} width={f.w} height={f.h} fill="none" stroke={stroke} strokeDasharray="2 4" />;
 });
 
-/** Every element, back to front. `hidden` leaves some out (text being edited, a drag drawn elsewhere). */
-export function Elements({ els, hidden, map, files }: { els: Els; hidden?: Set<string>; map?: (c: string) => string; files?: Record<string, { dataURL?: string }> }) {
+/** Every element, back to front. */
+export function Elements({ els, files }: { els: Els; files?: Record<string, { dataURL?: string }> }) {
   const byId = new Map(els.map((e) => [e.id, e]));
   return (
     <>
-      {els.map((e) => (hidden?.has(e.id) ? null : <Element key={e.id} e={e} map={map} container={e.containerId ? byId.get(e.containerId) : undefined} files={files} />))}
+      {els.map((e) => <Element key={e.id} e={e} container={e.containerId ? byId.get(e.containerId) : undefined} files={files} />)}
     </>
   );
 }

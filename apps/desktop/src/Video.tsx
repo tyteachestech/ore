@@ -5,6 +5,7 @@ import * as Popover from "@radix-ui/react-popover";
 import * as Slider from "@radix-ui/react-slider";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { Hint } from "./Hint";
+import { useTapCloses } from "./Menu";
 import { Working } from "./Working";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { load, save } from "./util";
@@ -307,6 +308,8 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
    *  itself is paused while it loads. */
   const coming = useRef<{ to: number; play: boolean } | null>(null);
   const again = useRef<(() => boolean) | null>(null);
+  /** His last press was Pause. */
+  const stopped = useRef(false);
   useEffect(() => {
     if (!file) return;
     moved.current = false;
@@ -327,7 +330,12 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     const last = () => !line.current || n >= line.current.files.length - 1;
     // Only once the file is read: before then currentTime is 0, not where he stopped.
     let loaded = false;
-    now.current = () => (coming.current ? coming.current.to : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
+    // Where a move is going, until the player's word that it landed (F2263): a second L before then counts from there,
+    // not from a clock the player has not moved yet, or has moved to the wrong place.
+    let aim: number | null = null;
+    // When he asked for a move while another was under way; null for one alone, and once it has been asked for again.
+    let asked: number | null = null;
+    now.current = () => (coming.current ? coming.current.to : aim !== null ? aim : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
     const persist = () => loaded && save(posKey, String(resumeAt(now.current!(), total(), a.ended && last())));
     // A file that never comes (a stalled disk or address, a part not yet synced) says so after a video's wait,
     // with Try again (Codex sweep 5).
@@ -338,6 +346,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     };
     const part = (k: number, to: number, play: boolean) => {
       n = k;
+      aim = null;
       coming.current = { to, play };
       a.src = url(line.current!.files[k]!.file);
       a.load();
@@ -348,7 +357,11 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       const to = Math.max(0, all ? Math.min(t, all.length) : Math.min(t, a.duration || t));
       setElapsed(Math.floor(to));
       if (all && (coming.current || partAt(all, to) !== n)) part(partAt(all, to), to, coming.current ? coming.current.play : !a.paused);
-      else a.currentTime = to - off();
+      else {
+        asked = aim !== null ? performance.now() : null;
+        a.currentTime = to - off();
+        aim = a.seeking ? to : null; // Before the file is read nothing moves yet, and no word comes.
+      }
       if (!look && (all || a.duration)) save(posKey, String(resumeAt(to, total(), false)));
     };
     const on: Record<string, () => void> = {
@@ -356,14 +369,27 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         setDuration(total());
         const local = coming.current ? coming.current.to - off() : from && !moved.current ? from - off() : 0;
         const play = coming.current?.play;
-        if (local > 0 && local < a.duration) a.currentTime = local;
+        if (local > 0 && local < a.duration) (a.currentTime = local), (aim = a.seeking ? local + off() : null);
         coming.current = null;
         loaded = true;
         setReady(true);
         setError(null); // A late file or a seek back to a readable part replaces the failed one.
         if (play) void a.play().catch(() => setPlaying(false));
       },
-      play: () => (setPlaying(true), setStarted(true), setEnded(false)),
+      // The move has landed: the player's own clock is right again, also for a move made some other way. While another
+      // is under way, this is the word of the one before it, come late. Skips pressed quickly can lose
+      // the last: WebKit says it landed, at the place of the one before. It is asked for once more.
+      seeked: () => {
+        if (a.seeking || aim === null) return;
+        const past = a.currentTime + off() - aim;
+        const played = a.paused || asked === null ? 0 : ((performance.now() - asked) / 1000) * a.playbackRate;
+        if (asked === null || (past >= -1 && past <= 1 + played)) return void (aim = null);
+        asked = null;
+        a.currentTime = aim - off();
+      },
+      // A pause while the sound is still starting is undone by WebKit, which hears late that it plays: pause it again.
+      // Every play he asks for comes through `press`; one the system makes itself (after a call) follows no Pause of his.
+      play: () => (stopped.current ? a.pause() : (setPlaying(true), setStarted(true), setEnded(false))),
       // Not between a book's parts (a file that plays out says it paused, then that it ended): the next one is on
       // its way, and the player never says it stopped.
       pause: () => !coming.current && !(a.ended && !last()) && (setPlaying(false), persist()),
@@ -406,10 +432,13 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
   const time = useCallback(() => now.current?.() ?? start, [start]);
   const press = (on: (was: boolean) => boolean) => {
     const c = coming.current;
-    if (c) return void ((c.play = on(c.play)), setPlaying(c.play));
     const a = el.current;
-    if (a && on(!a.paused) && again.current?.()) return;
-    if (a) on(!a.paused) ? void a.play().catch(() => {}) : a.pause();
+    if (!a) return;
+    const play = on(c ? c.play : !a.paused);
+    stopped.current = !play;
+    if (c) return void ((c.play = play), setPlaying(play));
+    if (play && again.current?.()) return;
+    play ? void a.play().catch(() => {}) : a.pause();
   };
   const play = useCallback(() => press(() => true), []);
   const toggle = useCallback(() => press((was) => !was), []);
@@ -540,6 +569,23 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
   const canSeek = total > 0 && (player.ready || (player.multipart && player.error !== null));
   // Said only once the wait is long enough to see, so a file read at once never flashes it.
   const loading = useAfter(audio && off && player.error === null, 500);
+  // Loading and retry text can wrap above the controls. Leave that extra room
+  // for the phone's toasts and the end of the transcript until the message clears.
+  const message = PHONE && audio && (loading || player.error !== null);
+  useLayoutEffect(() => {
+    if (!message) return;
+    const pin = box.current?.closest<HTMLElement>(".player-pin");
+    const app = pin?.closest<HTMLElement>(".phone-app");
+    if (!pin || !app) return;
+    const measure = () => app.style.setProperty("--audio-bar", `${pin.offsetHeight + 4}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(pin);
+    return () => {
+      observer.disconnect();
+      app.style.removeProperty("--audio-bar");
+    };
+  }, [message]);
   return (
     <div className={`player${audio ? " audio" : ""}`} ref={box} style={size.fit && !audio ? { width: size.fit.width, marginLeft: size.fit.left } : undefined}>
       {audio ? (
@@ -555,7 +601,7 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
             <button onClick={player.retry}>Try again</button>
           </div>
         ) : (
-          loading && <div className="video-error"><Working stage="read" label={book ? "Loading the audiobook…" : "Loading the recording…"} /></div>
+          loading && <div className="video-error"><Working label={book ? "Loading the audiobook…" : "Loading the recording…"} /></div>
         )
       ) : (
       <div className="video-frame">
@@ -679,8 +725,10 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
 export function Speed({ rate, onRate }: { rate: number; onRate: (r: number) => void }) {
   /** A drag snaps to the presets; the arrow keys step freely. */
   const dragging = useRef(false);
+  const [open, setOpen] = useState(false);
+  useTapCloses(open, () => setOpen(false));
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Hint text="Playback speed" keys={["slower", "faster"]} side="top">
         <Popover.Trigger asChild>
           <button className="ctl rate" aria-label={`Playback speed ${rateLabel(rate)}`}>

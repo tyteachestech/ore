@@ -4,12 +4,14 @@ import type { Library } from "../library.ts";
 import { findVariant } from "../remix.ts";
 import { runAgent } from "./adapter.ts";
 
+// In the order it is written: each point judged on his words first, then what is missing, the rating and the
+// feedback, so the feedback can't ask for a point already marked Got (F2310).
 export const GradeOutput = z.strictObject({
-  rating: z.number().int().min(1).max(4),
-  gaps: z.array(z.string()),
-  feedback: z.string(),
-  covered: z.array(z.boolean()), // one per rubric point, in order (D59); empty without a rubric
   evidence: z.array(z.string()), // one per rubric point: his words that state it, "" when not covered (D141)
+  covered: z.array(z.boolean()), // one per rubric point, in order (D59); empty without a rubric
+  gaps: z.array(z.string()),
+  rating: z.number().int().min(1).max(4),
+  feedback: z.string(),
 });
 
 /** Folds case, curly quotes and runs of whitespace, keeping a map back to the original offsets. */

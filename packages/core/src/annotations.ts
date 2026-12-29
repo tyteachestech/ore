@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
@@ -6,7 +6,7 @@ import { appendJsonl, deviceLog, latestRevs, localStat, logFiles, readJsonl, rea
 import { isUlid, nowIso, ulid } from "./ids.ts";
 import { AiStamp, findItem, itemFolders, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
-import { anchor, locate, quoteSelector, type Anchor } from "./anchoring.ts";
+import { anchor, locate, quoteSelector, wordAnchor, type Anchor } from "./anchoring.ts";
 
 export const Intent = z.enum(["keep", "card", "question", "apply"]);
 export type Intent = z.infer<typeof Intent>;
@@ -54,6 +54,8 @@ export const AnnotationSchema = z.object({
   // somewhere new) and the mole's one line on how it went (`line`, AI: never a grade).
   uses: z.array(z.object({ ts: z.string(), plan: z.string().optional(), reflection: z.string().optional(), when: z.string().optional(), line: TryLine.optional() })).optional(),
   line: TryLine.optional(), // Apply intent: the mole's line on `reflection`, the round not yet closed
+  // Apply intent, done: the plan its closing use was made under, where he has changed the plan since.
+  used_under: z.object({ plan: z.string().optional(), when: z.string().optional() }).optional(),
   // Apply intent (D322): the plan's cue ("When…", the note is what he'll do then), what might get in the
   // way and what he'll do about it, and a ULID from when he last picked it as the one he is trying now (the latest wins).
   when: z.string().optional(),
@@ -77,6 +79,9 @@ function fromResearch(intent: unknown) {
 /** A source's highlight log, read across devices (`annotations.jsonl` and `annotations.<device>.jsonl`). */
 export const annotationsPath = (dir: string) => join(dir, "annotations.jsonl");
 export { waitingForHighlights };
+
+/** Whether a source's highlight log names a mark at all, read without parsing it: most sources hold no try. */
+export const logNames = (dir: string, mark: MarkField | Intent) => logFiles(annotationsPath(dir)).some((f) => readFileSync(f, "utf8").includes(`"${mark}"`));
 
 /** Every revision of every highlight in the source folder `dir`, deleted ones included. */
 export function annotationRevs(dir: string): Annotation[] {
@@ -120,7 +125,7 @@ function append(item: Item, a: Annotation) {
 }
 
 // Latest rev of each live annotation (deleted ones omitted).
-export function readAnnotations(item: Item, latest = latestRevs(annotationRevs(item.dir))): Annotation[] {
+export function readAnnotations(item: Pick<Item, "dir">, latest = latestRevs(annotationRevs(item.dir))): Annotation[] {
   return latest.filter((a) => a.status !== "deleted").sort((a, b) => a.start - b.start);
 }
 
@@ -185,11 +190,14 @@ export function addHighlight(item: Item, input: HighlightInput, lib?: Library): 
 /** The sentence of `body` around offset `at`: a "Card here" anchors to it (`point`), so it sits where he was. */
 export function sentenceAt(body: string, at: number): { start: number; end: number } {
   const i = Math.max(0, Math.min(at, body.length - 1));
+  // A full stop with a space after it, a closing quote or mark between them or not: the one in "3.5" or a link's address ends nothing.
+  const ended = () => /[.!?]["'”’)\]*_]*$/.test(body.slice(Math.max(0, start - 8), start - 1));
   let start = i;
-  while (start > 0 && !/[\n]/.test(body[start - 1]!) && !(/[.!?]/.test(body[start - 2] ?? "") && body[start - 1] === " ")) start--;
-  let end = i;
-  while (end < body.length && body[end] !== "\n" && !(/[.!?]/.test(body[end]!) && /\s|$/.test(body[end + 1] ?? ""))) end++;
-  if (end < body.length && body[end] !== "\n") end++;
+  while (start > 0 && body[start - 1] !== "\n" && !(body[start - 1] === " " && ended())) start--;
+  const stop = /[.!?]["'”’)\]*_]*(?=\s|$)|\n/g;
+  stop.lastIndex = i;
+  const hit = stop.exec(body);
+  const end = !hit ? body.length : hit[0] === "\n" ? hit.index : stop.lastIndex;
   // A transcript paragraph opens with its [mm:ss]; the anchor is the words, not the stamp.
   const lead = /^\[\d+(?::\d+){1,2}\]\s*/.exec(body.slice(start, end));
   if (lead) start += lead[0].length;
@@ -272,7 +280,7 @@ export function isQuestionOnly(item: Item, latest?: Annotation[]): boolean {
   return all.length > 0 && all.every((a) => onlyQuestion(a) || (a.point && marksOf(a).length === 1 && hasMark(a, "apply") && !markText(a, "keep")));
 }
 
-export type AnnotationPatch = Partial<Pick<Annotation, "marks" | "note" | "questionText" | "questionStatus" | "plan" | "tryStatus" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "done_at" | "line">>;
+export type AnnotationPatch = Partial<Pick<Annotation, "marks" | "note" | "questionText" | "questionStatus" | "plan" | "tryStatus" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "done_at" | "line" | "used_under">>;
 
 // Edits never rewrite history: they append the same id with rev + 1.
 export function reviseAnnotation(item: Item, current: Annotation, patch: AnnotationPatch, field?: MarkField): Annotation {
@@ -321,19 +329,14 @@ export function highlightMove(item: Item, current: Annotation, exact: string, st
   return quoteSelector(item.body, span.start, span.end);
 }
 
-export function moveHighlight(item: Item, current: Annotation, exact: string, start?: number): Annotation {
-  const patch = highlightMove(item, current, exact, start);
-  return patch ? reviseAnnotation(item, current, patch) : current;
-}
-
 export interface AnchoredAnnotation extends Annotation {
   anchor: Anchor | null;
 }
 
 // Re-anchor every annotation against the current body. Cheap when the body
 // hash is unchanged (position check succeeds).
-export function anchorAnnotations(item: Item): AnchoredAnnotation[] {
-  return readAnnotations(item).map((a) => ({ ...a, anchor: anchor(item.body, a) }));
+export function anchorAnnotations(item: Item, byWords?: ReturnType<typeof wordAnchor>): AnchoredAnnotation[] {
+  return readAnnotations(item).map((a) => ({ ...a, anchor: anchor(item.body, a, byWords) }));
 }
 
 export interface ReanchorReport {
@@ -353,11 +356,11 @@ export async function reanchorItem(lib: Library, item: Item): Promise<ReanchorRe
 }
 
 /** The annotation part of reanchoring, for a source rewrite already holding the library lock.
- * The caller records the new body hash with its metadata before releasing that lock. */
-export function reanchorAnnotations(item: Item): ReanchorReport {
+ * The caller records the new body hash with its metadata before releasing that lock. `was` is the text it replaced. */
+export function reanchorAnnotations(item: Item, was = ""): ReanchorReport {
   const report: ReanchorReport = { item: item.meta.id, hashChanged: sha256(item.body) !== item.meta.text_sha256, moved: [], orphaned: [] };
   if (!report.hashChanged) return report;
-  for (const a of anchorAnnotations(item)) {
+  for (const a of anchorAnnotations(item, wordAnchor(item.body, was))) {
     if (!a.anchor) report.orphaned.push(a.id);
     else {
       const { anchor: found, ...current } = a;

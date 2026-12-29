@@ -10,7 +10,7 @@ const decoded = (s: string) => {
   }
 };
 
-/** Where a source came from: its web address, else the file kept at capture (source.epub, …). */
+/** Where a source came from: its web address, else the file kept at capture (source.epub, …). A plain paste is already on the page. Its saved Markdown shows nothing more. */
 export function originalLabel(item: Item): string | null {
   if (item.url) {
     try {
@@ -22,6 +22,7 @@ export function originalLabel(item: Item): string | null {
       return item.url;
     }
   }
+  if (item.type === "markdown" && item.source_file?.endsWith(".md")) return null;
   // The file's own name ("chapter-3.pdf"), as Finder shows it, not "Original PDF".
   return item.source_file?.split("/").pop() ?? null;
 }
@@ -44,14 +45,21 @@ export const pathOf = (item: Pick<Item, "dir" | "source_file">) => item.source_f
 /** Shows the source's folder in Finder with its original file selected. */
 export const revealInFinder = (item: Item) => revealItemInDir(item.source_file ?? item.dir);
 
+const MONTHS = "janfebmaraprmayjunjulaugsepoctnovdec";
+/** A month in words, with the day beside it: "21 February", "Feb. 21st"; never the hour after it. */
+const IN_WORDS = /(?:\b(\d\d?)(?:st|nd|rd|th)?[ -])?\b(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)(?:uary|ruary|ch|il|e|y|ust|tember|ember|ober)?\b\.?(?:[ -](\d\d?)(?:st|nd|rd|th)?\b(?!:))?/i;
+
 /** The published date under a source's title, as Reeder and Matter show it ("Dec 19, 2024"); a bare year
- *  stays a year, and anything unreadable shows nothing rather than a wrong date. */
+ *  stays a year, one in words ("21 February 2022", a journal's PDF) is read as it says, without its time and zone, and anything unreadable shows nothing rather than a wrong date. */
 export function pubDate(s: string | undefined): string | null {
   if (!s) return null;
   if (/^\d{4}$/.test(s)) return s;
-  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(s);
-  if (!m) return null;
-  const d = new Date(Date.UTC(+m[1]!, +m[2]! - 1, m[3] ? +m[3] : 1));
-  if (isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", ...(m[3] ? { day: "numeric" } : {}) });
+  const iso = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(s);
+  const said = IN_WORDS.exec(s);
+  const year = iso ? iso[1] : /\b(?:1[5-9]|20)\d\d\b/.exec(s)?.[0];
+  const month = iso ? +iso[2]! - 1 : said ? MONTHS.indexOf(said[2]!.slice(0, 3).toLowerCase()) / 3 : -1;
+  const day = iso ? iso[3] : (said?.[1] ?? said?.[3]);
+  const d = new Date(Number(year), month, +(day ?? 1));
+  if (d.getMonth() !== month) return null; // no year, no month, or a day it doesn't have
+  return d.toLocaleDateString("en-US", { year: "numeric", month: "short", ...(day ? { day: "numeric" } : {}) });
 }

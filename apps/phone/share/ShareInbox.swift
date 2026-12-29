@@ -13,14 +13,10 @@ func writeShare(_ item: [String: Any], to file: URL, editing: Bool = false) -> B
   return renamex_np(tmp.path, file.path, UInt32(editing ? RENAME_SWAP : RENAME_EXCL)) == 0
 }
 
-/// Only an explicit choice from the app permits a direct iCloud save. Before its first launch,
-/// or while changing folders, the app can still collect the share in the App Group.
-func shareInboxes(group: URL?, cloud: () -> URL?) -> [URL] {
+/// A share waits in the App Group's inbox; the app moves it into its library (D435: never iCloud).
+func shareInboxes(group: URL?) -> [URL] {
   guard let group else { return [] }
-  let local = group.appendingPathComponent("inbox", isDirectory: true)
-  guard (try? String(contentsOf: group.appendingPathComponent("library-mode"), encoding: .utf8)) == "icloud",
-        let cloud = cloud() else { return [local] }
-  return [cloud.appendingPathComponent("Documents/inbox", isDirectory: true), local]
+  return [group.appendingPathComponent("inbox", isDirectory: true)]
 }
 
 /// The provider removes its file when the callback returns. Copy whole, without loading it into memory.

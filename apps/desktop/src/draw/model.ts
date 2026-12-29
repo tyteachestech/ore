@@ -291,7 +291,7 @@ const toward = (p: Pt, q: Pt, d: number): Pt => {
 };
 
 /** The middle of a polyline by length, where its label sits. */
-function midpoint(pts: Pt[]): Pt {
+export function midpoint(pts: Pt[]): Pt {
   if (pts.length < 2) return pts[0] ?? [0, 0];
   const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i]![0], p[1] - pts[i]![1]));
   let half = lens.reduce((a, b) => a + b, 0) / 2;
@@ -346,7 +346,7 @@ export function toScene(els: Els, prev: Scene | null): Scene {
     version: 2,
     source: "ore",
     elements: synced.map((e) => compact({ ...e, boundElements: bound.get(e.id) ?? null })),
-    appState: { ...((prev?.appState as object) ?? {}), viewBackgroundColor: "#ffffff" },
+    appState: { ...(prev?.appState ?? {}), viewBackgroundColor: "#ffffff" },
     files: Object.fromEntries(Object.entries(files).filter(([k]) => used.has(k))),
   };
 }
@@ -720,9 +720,11 @@ export function minLabelWidth(els: Els, c: El): number {
   return word + PAD * 4;
 }
 
-/** Resizes one element by dragging a handle to `p` (scene). `keep` holds the aspect ratio, `fromCentre`
- *  grows both ways, `minW` stops the width short of it (a label's longest word). */
-export function resize(e: El, start: El, h: Handle, p: Pt, keep: boolean, fromCentre: boolean, minW = 0): El {
+/** Resizes one element by dragging a handle to `p` (scene). `shift` holds a shape's aspect ratio and lets go of an
+ *  image's, and text always keeps its own. `fromCentre` grows both ways, `minW` stops the width short of it (a label's
+ *  longest word). */
+export function resize(e: El, start: El, h: Handle, p: Pt, shift: boolean, fromCentre: boolean, minW = 0): El {
+  const keep = start.type === "image" ? !shift : shift || start.type === "text";
   const f = frame(start);
   const c: Pt = [f.x + f.w / 2, f.y + f.h / 2];
   const [lx, ly] = rot(p, c, -start.angle);
@@ -874,12 +876,12 @@ export function snapBox(b: Box, others: Box[], tol: number, grid: number | null)
   if (gy) for (const [from, to] of gy.spans) guides.push({ axis: "x", at: moved.x + moved.w / 2, from, to, gap: true });
   const near = (v: number, w: number) => Math.abs(v - w) < 0.5;
   if (bx) {
-    const hit = others.filter((o) => [o.x, o.x + o.w / 2, o.x + o.w].some((v) => near(v, bx!.at)));
+    const hit = others.filter((o) => [o.x, o.x + o.w / 2, o.x + o.w].some((v) => near(v, bx.at)));
     const ys2 = [moved.y, moved.y + moved.h, ...hit.flatMap((o) => [o.y, o.y + o.h])];
     guides.push({ axis: "x", at: bx.at, from: Math.min(...ys2), to: Math.max(...ys2) });
   }
   if (by) {
-    const hit = others.filter((o) => [o.y, o.y + o.h / 2, o.y + o.h].some((v) => near(v, by!.at)));
+    const hit = others.filter((o) => [o.y, o.y + o.h / 2, o.y + o.h].some((v) => near(v, by.at)));
     const xs2 = [moved.x, moved.x + moved.w, ...hit.flatMap((o) => [o.x, o.x + o.w])];
     guides.push({ axis: "y", at: by.at, from: Math.min(...xs2), to: Math.max(...xs2) });
   }
@@ -952,8 +954,8 @@ export function setText(els: Els, id: string, value: string): El[] {
 }
 
 /** A bound arrow from `a` to `b`. */
-export function connect(els: Els, a: El, b: El, style: Style, elbowed = false): El {
-  const arrow = linear("arrow", [centre(a), centre(b)], { ...style, elbowed, startArrowhead: null, endArrowhead: style.endArrowhead ?? "arrow" });
+export function connect(els: Els, a: El, b: El, style: Style): El {
+  const arrow = linear("arrow", [centre(a), centre(b)], { ...style, elbowed: false, startArrowhead: null, endArrowhead: style.endArrowhead ?? "arrow" });
   return route({ ...arrow, startBinding: { elementId: a.id, focus: 0, gap: GAP }, endBinding: { elementId: b.id, focus: 0, gap: GAP } }, byId([...els, a, b]));
 }
 
@@ -965,7 +967,7 @@ export function flowDir(els: Els, node: El): Dir {
   const into = els.find((e) => e.type === "arrow" && e.endBinding?.elementId === node.id && e.startBinding);
   const from = into && els.find((e) => e.id === into.startBinding!.elementId);
   if (!from) return "right";
-  const fp = into!.startBinding!.fixedPoint;
+  const fp = into.startBinding!.fixedPoint;
   if (fp) return fp[1] === 1 ? "down" : fp[1] === 0 ? "up" : fp[0] === 0 ? "left" : "right";
   // the axis the two boxes are apart on, so a row of siblings below a node reads as "down"
   const [a, b] = [bounds(from), bounds(node)];
@@ -993,15 +995,11 @@ export function addChild(els: Els, parent: El, dir: Dir, style: Style): { els: E
     if (vx) y += h + 24;
     else x += w + 24;
   }
-  const node: El = {
-    ...shape(kind, { x, y, w, h }, { ...style, strokeColor: parent.strokeColor, backgroundColor: isShape(parent) ? parent.backgroundColor : style.backgroundColor, fillStyle: parent.fillStyle, strokeWidth: isShape(parent) ? parent.strokeWidth : style.strokeWidth, strokeStyle: isShape(parent) ? parent.strokeStyle : "solid", roundness: isShape(parent) ? parent.roundness : style.roundness }),
-    groupIds: [],
-  };
+  const node = shape(kind, { x, y, w, h }, { ...style, strokeColor: parent.strokeColor, backgroundColor: isShape(parent) ? parent.backgroundColor : style.backgroundColor, fillStyle: parent.fillStyle, strokeWidth: isShape(parent) ? parent.strokeWidth : style.strokeWidth, strokeStyle: isShape(parent) ? parent.strokeStyle : "solid", roundness: isShape(parent) ? parent.roundness : style.roundness });
   // the link leaves from the side the children grow on, so links to a row of children never cross a sibling
-  const [fx, fy] = VEC[dir];
   const port = (sx: number, sy: number): [number, number] => [0.5 + sx / 2, 0.5 + sy / 2];
   const plain = connect(els, parent, node, style);
-  const arrow = route({ ...plain, startBinding: { ...plain.startBinding!, fixedPoint: port(fx, fy) }, endBinding: { ...plain.endBinding!, fixedPoint: port(-fx, -fy) } }, byId([...els, node]));
+  const arrow = route({ ...plain, startBinding: { ...plain.startBinding!, fixedPoint: port(vx, vy) }, endBinding: { ...plain.endBinding!, fixedPoint: port(-vx, -vy) } }, byId([...els, node]));
   return { els: [...els, node, arrow], node, arrow };
 }
 
@@ -1055,7 +1053,8 @@ type Edge = { from: string; to: string; label: string };
 
 /** Parses lines of `A -> B`, `A -causes-> B`, chains (`A -> B -> C`) and indented outlines (a line
  *  indented under another is its child), the text form of a concept map. A name in `(…)` is an
- *  ellipse and in `{…}` a diamond, as in Mermaid. */
+ *  ellipse and in `{…}` a diamond, as in Mermaid. A label starts at the last ` -` before its arrow: a suffix
+ *  (`Plural -ler -before-> Case -de`) is part of the name. */
 export function parseMap(src: string): { nodes: string[]; edges: Edge[]; kinds: Map<string, "ellipse" | "diamond"> } {
   const nodes: string[] = [];
   const key = new Map<string, string>();
@@ -1079,7 +1078,7 @@ export function parseMap(src: string): { nodes: string[]; edges: Edge[]; kinds: 
   for (const line of src.split("\n")) {
     if (!line.trim()) continue;
     const indent = line.match(/^\s*/)![0].replace(/\t/g, "  ").length;
-    const parts = line.trim().split(/\s+-(?:([^>]+?)-)?>\s+|\s*->\s*/);
+    const parts = line.trim().split(/\s+-(?:((?:(?!\s-)[^>])+?)-)?>\s+|\s*->\s*/);
     // split() with a capture group interleaves labels: [node, label, node, label, node…]
     const names: (string | null)[] = [];
     const labels: string[] = [];
@@ -1292,7 +1291,7 @@ export function tidy(els: Els, ids: Set<string> = new Set()): El[] {
         if (move) break;
       }
       if (!move || !move.dy) break;
-      out = out.map((v) => (move!.ids.has(v.id) ? { ...v, y: v.y + move!.dy } : v));
+      out = out.map((v) => (move.ids.has(v.id) ? { ...v, y: v.y + move.dy } : v));
     }
     top = boundsOf(comp.map((n) => out.find((v) => v.id === n)!))!.y + boundsOf(comp.map((n) => out.find((v) => v.id === n)!))!.h + 64;
   }

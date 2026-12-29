@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Rating } from "ts-fsrs";
-import { emptyState, nextState, replay } from "../src/scheduler.ts";
+import { emptyState, merged, nextState, replay } from "../src/scheduler.ts";
 import { retentionMetric } from "../src/stats.ts";
 import type { FsrsState, Review } from "../src/reviews.ts";
 
@@ -46,6 +46,29 @@ describe("review-log replay", () => {
   });
 });
 
+// What the counts of solid memories read (`merged`) and what the schedule reads (`replay`) are one history.
+describe("two devices' logs, merged", () => {
+  // Rated on the Mac, then on each device without the other's reviews: each saved states that miss some.
+  const mac = log("A", [{ day: 0, rating: 3 }, { day: 3, rating: 3 }, { day: 30, rating: 1 }]);
+  const phone = log("A", [{ day: 10, rating: 3 }, { day: 40, rating: 3 }]);
+
+  test("every review reads the state the schedule replays to there, in whatever order the logs sit", () => {
+    const all = [...phone, ...mac];
+    const read = merged(all, () => 0.9);
+    const inOrder = [...all].sort((a, b) => a.ts.localeCompare(b.ts));
+    expect(read.map((r) => r.ts)).toEqual(inOrder.map((r) => r.ts));
+    read.forEach((r, i) => {
+      expect(r.state_after).toEqual(replay(inOrder.slice(0, i + 1), 0.9)!);
+      if (i) expect(r.state_before).toEqual(read[i - 1]!.state_after);
+    });
+  });
+
+  test("a review keeps the states it saved while they still follow, also after the skill's importance changed, or once its exercise is gone", () => {
+    expect(merged(mac, () => 0.8)).toEqual(mac);
+    expect(merged([...mac, ...phone], () => undefined).map((r) => r.state_after)).toEqual([...mac, ...phone].sort((a, b) => a.ts.localeCompare(b.ts)).map((r) => r.state_after));
+  });
+});
+
 describe("retention metric (Anki-adapted)", () => {
   test("excludes first ratings, relearn re-asks and early reviews; partial counts as fail", () => {
     const reviews = [
@@ -68,6 +91,26 @@ describe("retention metric (Anki-adapted)", () => {
   });
 });
 
+test("weights fitted to his own reviews (ore optimize) set the next date, and the index replays to the same one", async () => {
+  const { tempLibrary } = await import("./helpers.ts");
+  const { addSnippet } = await import("../src/ingest/index.ts");
+  const { writeNewCard } = await import("../src/cards.ts");
+  const { paths } = await import("../src/library.ts");
+  const { dueQueue, recordReview } = await import("../src/study.ts");
+  const { writeFileSync } = await import("node:fs");
+  const { default_w } = await import("ts-fsrs");
+  const lib = await tempLibrary();
+  const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
+  const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] }).meta.id;
+  const w = default_w.map((x, i) => (i === 2 ? x * 4 : x)); // he remembers what he got right the first time far longer
+  writeFileSync(paths.fsrsParams(lib), JSON.stringify({ w }));
+  const now = new Date(T0);
+  const { state_after } = await recordReview(lib, card, { rating: 3, confidence: 2, now });
+  expect(state_after.stability).toBeCloseTo(w[2]!, 5);
+  expect(dueQueue(lib, new Date(Date.parse(state_after.due) - 2 * DAY))).toEqual([]);
+  expect(dueQueue(lib, new Date(state_after.due)).map((e) => e.due)).toEqual([state_after.due]);
+});
+
 describe("card history (D149)", async () => {
   const { tempLibrary } = await import("./helpers.ts");
   const { addSnippet } = await import("../src/ingest/index.ts");
@@ -85,6 +128,19 @@ describe("card history (D149)", async () => {
     expect(d[1]).toBeLessThanOrEqual(d[2]!);
     expect(d[2]).toBeLessThan(d[3]!);
     for (const t of d) expect(t).toBeGreaterThan(T0);
+  });
+
+  test("the longest gap he has recalled anything across comes with the history, whatever exercise it was on; a miss is no recall (D462)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing strengthens memory." });
+    const make = () => writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "q", answer: "a", rubric: [] });
+    const [x, y] = [make(), make()];
+    const at = (d: number) => new Date(T0 + d * DAY);
+    expect(cardHistory(lib, y.meta.id, at(0)).longest_days).toBe(0);
+    await recordReview(lib, x.meta.id, { rating: 3, confidence: 2, now: at(0) });
+    await recordReview(lib, x.meta.id, { rating: 3, confidence: 2, now: at(9) });
+    await recordReview(lib, x.meta.id, { rating: 1, confidence: 2, now: at(60) });
+    expect(cardHistory(lib, y.meta.id, at(61)).longest_days).toBe(9);
   });
 
   test("after reviews, the log's dates and ratings come back oldest first and the next gap is from the last review", async () => {

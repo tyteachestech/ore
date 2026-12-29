@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
-import { closeFeedPost, emptyRecent, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
+import { closeFeedPost, dropFeedPost, emptyRecent, openFeedPost, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
 import { History } from "../src/history";
+import { createStore } from "../src/store";
+import { touches } from "../../../packages/cli/src/answers";
+import { wakes } from "../src/ore";
 import type { Notify } from "../src/util";
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -255,6 +258,30 @@ test("leaving a post he highlighted keeps it and says so; one he left untouched 
   }
 });
 
+test("a post opened again while its own close is out opens once that close has landed (F2429)", async () => {
+  const { notify } = steps();
+  const calls: string[] = [];
+  let land = () => {};
+  const run = (...args: string[]) => (calls.push(args.join(" ")), args[1] === "close" ? new Promise((ok) => (land = () => ok({ result: "dropped" }))) : Promise.resolve());
+  const closed = closeFeedPost(new Map([["01A", "A post"]]), "01A", { notify, settle: async () => true, kept: () => {}, run });
+  const open = (id: string) => openFeedPost(async () => (calls.push(`open ${id}`), { id }));
+  const opened = open("01A");
+  expect(await open("01B")).toEqual({ id: "01B" }); // another post waits for nothing
+  await Bun.sleep(1);
+  calls.length = 0;
+  land();
+  expect([await closed, await opened]).toEqual([true, { id: "01A" }]);
+  expect(calls).toEqual(["open 01A"]); // again, after the close
+});
+
+test("a post that loads late, after he has it open by a second ask, is left open (F2429)", async () => {
+  const calls: string[] = [];
+  const run = async (...args: string[]) => calls.push(args.join(" "));
+  dropFeedPost(new Map([["01A", "A post"]]), "01A", run);
+  dropFeedPost(new Map(), "01B", run);
+  expect(calls).toEqual(["feed close 01B"]);
+});
+
 test("leaving a post whose note has not saved keeps its preview for the next leave; a source that is no preview is left alone", async () => {
   const { notify } = steps();
   const previews = new Map([["01A", "A post"]]);
@@ -319,6 +346,15 @@ test("Unfollow takes the feed and its posts off the screen, and Undo puts both b
   expect(f.calls[1]!.slice(0, 2)).toEqual(["feed", "restore"]);
 });
 
+test("Unfollow leaves what he kept for Later on the screen, and Undo after a new read shows each post once (F2455)", async () => {
+  const f = feedScreen({ feeds: [info("f1")], posts: [post("a"), post("b", { later: true })], kept: 0 });
+  await unfollowFeed(f.data().feeds[0]!, f.io);
+  expect(f.data().posts.map((p) => p.url)).toEqual(["b"]);
+  f.io.set((d) => ({ ...d, posts: d.posts.map((p) => ({ ...p })) })); // the read that follows the save
+  f.h.undo(); await tick();
+  expect(f.data().posts.map((p) => p.url)).toEqual(["a", "b"]);
+});
+
 // F1757
 for (const held of ["library", "refresh"]) test(`a late Feed read keeps the order saved from cached posts (${held})`, async () => {
   const { notify, h } = steps();
@@ -375,6 +411,30 @@ test("a post's day counts calendar days, not 24-hour spans (F988)", () => {
   expect(postDay(at(28, 22), now.getTime())).not.toMatch(/Today|Yesterday/);
 });
 
+test("a post from another year says which (F2898)", () => {
+  const now = new Date(2027, 9, 25, 8, 0).getTime();
+  expect(postDay("2026-12-22T15:00:00.000Z", now)).toContain("2026");
+  expect(postDay("2027-02-22T15:00:00.000Z", now)).not.toContain("2027");
+});
+
+// A feed that gives only a day writes it as midnight in London ("2026-07-17T00:00:00+00:00", jvns.ca): that is the
+// day itself, not the evening before in California, where the Feed said Jul 16 over a post the Reader dated Jul 17
+// (F2297, learning week).
+test("a post dated a day at midnight UTC shows that day west of London", () => {
+  const was = process.env.TZ;
+  process.env.TZ = "America/Los_Angeles";
+  try {
+    const now = new Date(2026, 11, 28, 8, 0).getTime(); // Dec 28, 08:00 in California
+    expect(postDay("2026-07-17T00:00:00.000Z", now)).toBe(new Date(2026, 6, 17).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+    expect(postDay("2026-12-28T00:00:00.000Z", now)).toBe("Today");
+    expect(postDay("2026-12-27T00:00:00.000Z", now)).toBe("Yesterday");
+    // A real time still counts where he is: 06:00 in London is the night before here.
+    expect(postDay("2026-12-28T06:00:00.000Z", now)).toBe("Yesterday");
+  } finally {
+    process.env.TZ = was;
+  }
+});
+
 test("a read of the Feed that left before a mark never draws over it: it is asked again once the mark is written (real-use round 13)", async () => {
   // The Later journey failed once in CI: a read set off by closing a post answered after "Remove from Later" was
   // shown, and put the post back on Later for good.
@@ -410,6 +470,8 @@ test("an empty Recent says where the posts went: read, kept as sources, or none;
   expect(emptyRecent({ feeds: [], posts: [post()], kept: 1 }, "unread")).toBe("read");
   // One kept and the rest on Later: his posts are not all in his sources, and Show all would show nothing.
   expect(emptyRecent({ feeds: [], posts: [post({ later: true })], kept: 1 }, "unread")).toBe("none");
+  // A feed it couldn't reach, on a train: it can't know there are none, and the feed's own line says why.
+  expect(emptyRecent({ feeds: [{ url: "https://a.example/feed", title: "A", skills: [], error: "Couldn’t reach a.example" } as unknown as FeedInfo], posts: [], kept: 0 }, "all")).toBe("unknown");
 });
 
 function pendingFeed<T>() {
@@ -439,6 +501,27 @@ test("a delayed saved Feed never replaces current posts or a mark and an empty c
     await pending;
     expect(shown).toEqual(when === "first" ? ["saved", "current"] : ["current"]);
   }
+});
+
+// F2235
+test("saved posts still show when a second read starts before they come back, while the check is out", async () => {
+  const reads = feedReads();
+  const stored = pendingFeed<FeedData | null>();
+  const disk = pendingFeed<FeedData>();
+  const shown: string[] = [];
+  const draw = (d: FeedData) => shown.push(d.posts[0]?.title ?? "empty");
+  const run = (...args: string[]) => args.includes("--cached") ? stored.promise : disk.promise;
+  const first = reads.load(run, draw);
+  await tick();
+  // The library changed (an import landed): the Feed reads again, and both reads wait on the same slow check.
+  const second = reads.load(run, draw);
+  await tick();
+  stored.resolve(issue("saved"));
+  await tick();
+  expect(shown).toEqual(["saved"]);
+  disk.resolve(issue("current"));
+  await Promise.all([first, second]);
+  expect(shown.at(-1)).toBe("current");
 });
 
 test("a late Feed read or failure cannot replace the newer check or a newer local read", async () => {
@@ -498,7 +581,7 @@ test("a delayed Feed check cannot bring back a post kept during the check", asyn
 
 // F2170
 test("a save that never answers holds the Feed's next read only so long, then the read goes ahead; one that answers is still waited for", async () => {
-  const reads = feedReads(30);
+  const reads = feedReads(30, createStore());
   reads.writing(new Promise(() => {}));
   const order: string[] = [];
   let answer!: () => void;
@@ -507,4 +590,54 @@ test("a save that never answers holds the Feed's next read only so long, then th
   answer();
   expect(await Promise.race([read, new Promise((r) => setTimeout(() => r("held"), 1000))])).toBe("posts");
   expect(order).toEqual(["saved", "read"]);
+});
+
+test("a Feed read out while a post is kept from the Reader beside it is asked again once that saved; one opened meanwhile waits for it", async () => {
+  // Feed's split view: the post open in the Reader beside the list is kept as a source (`feed keep`, import-actions.ts).
+  const store = createStore();
+  const reads = feedReads(undefined, store);
+  const disk = { preview: true };
+  const fetches: (() => void)[] = [];
+  const fetch = () => new Promise<{ preview: boolean }>((r) => { const seen = { ...disk }; fetches.push(() => r(seen)); });
+  const reading = reads.read(fetch);
+  await tick();
+  let land!: () => void;
+  const keep = ["feed", "keep", "p1", "--if-doc", "v1"];
+  expect(wakes(touches(keep))).toBe(false);
+  void store.writing(touches(keep), new Promise<void>((r) => (land = () => ((disk.preview = false), r()))));
+  fetches[0]!();
+  await tick();
+  expect(fetches).toHaveLength(1);
+  // A read the Feed starts while the keep still saves waits for it.
+  const second = feedReads(undefined, store).read(fetch);
+  await tick();
+  expect(fetches).toHaveLength(1);
+  land();
+  await tick();
+  await tick();
+  expect(fetches).toHaveLength(3);
+  fetches[1]!();
+  fetches[2]!();
+  expect(await reading).toEqual({ preview: false });
+  expect(await second).toEqual({ preview: false });
+});
+
+test("every Feed write a screen makes counts on the Feed's key; reads and a check of the sites count nothing", () => {
+  for (const sub of ["unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep"]) expect([sub, touches(["feed", sub, "x"])]).toEqual([sub, ["feed"]]);
+  for (const args of [["feed"], ["feed", "--cached"], ["feed", "--refresh"], ["feed", "find", "https://a.example"], ["feed", "follow", "https://a.example"], ["feed", "import", "a.opml"]]) expect(touches(args)).toEqual([]);
+});
+
+test("a Feed read out when a highlight beside it kept the post is asked again: the Reader says the Feed changed", async () => {
+  const store = createStore();
+  const reads = feedReads(undefined, store);
+  const fetches: ((v: string) => void)[] = [];
+  const reading = reads.read(() => new Promise<string>((r) => fetches.push(r)));
+  await tick();
+  void store.writing(["feed"], Promise.resolve()); // Reader.tsx markKept
+  await tick();
+  fetches[0]!("preview");
+  await tick();
+  expect(fetches).toHaveLength(2);
+  fetches[1]!("kept");
+  expect(await reading).toBe("kept");
 });

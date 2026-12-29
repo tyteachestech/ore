@@ -12,7 +12,7 @@ import { tempLibrary } from "./helpers.ts";
 // the same, so a date read as UTC passed every test and failed him after 4 PM in California, or around midnight
 // (F172, F184, F365, F373, F585, F597, F908, and the CI flakes F398, F619, F802). These tests set the zone and the
 // clock themselves, on both sides of midnight and across the DST changes, so they say the same thing at any hour.
-// The CI job `test-tz` runs the whole suite again in a zone far from UTC.
+// CI's test job runs the whole suite again in a zone far from UTC.
 
 /** Zones where the local day and the UTC day differ for most of the day, one with a half hour and one with DST. */
 const ZONES = ["America/Los_Angeles", "Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata", "Pacific/Chatham", "Europe/London"];

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { addHighlight } from "../src/annotations.ts";
 import { notesPath, skillNotesPath } from "../src/notes.ts";
 import { addSkill } from "../src/skills.ts";
+import { BACK_START, FRONT_END } from "../src/ingest/front-matter.ts";
 import { askLibrary, NOT_FOUND, queryTerms, retrieve, splitPassages } from "../src/ai/ask.ts";
 import { createItem, findItem, setItemArchived } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -138,6 +139,17 @@ The Leitner system was proposed by Sebastian Leitner, who wrote about the Leitne
     expect(ps[1]!.text).toStartWith("A new paragraph");
   });
 
+  test("F2364: a search never gives a book's front or back matter (praise, also by), and an article that quotes the marks keeps all its text", async () => {
+    const lib = await tempLibrary();
+    const text = "Good strategy names the challenge and concentrates effort on it.";
+    const body = `# Praise for the book\n\n"Good strategy at last," says a reviewer.\n\n${FRONT_END}\n\n${text}\n\n${BACK_START}\n\n## Also by the author\n\nGood strategy, the workbook.\n`;
+    const book = await createItem(lib, { type: "epub", title: "Rumelt", body });
+    const at = findItem(lib, book.meta.id).body.indexOf(text);
+    expect(retrieve(lib, "good strategy")).toMatchObject([{ heading: "", text, start: at, end: at + text.length }]);
+    const article = await createItem(lib, { type: "article", title: "Ore's format", body });
+    expect(retrieve(lib, "good strategy", 14, article.meta.id).map((p) => p.heading).sort()).toEqual(["Also by the author", "Praise for the book"]);
+  });
+
   test("finds the passages that hold the question's words, best first; unrelated sources stay out", async () => {
     const { lib, a } = await library();
     const hits = retrieve(lib, "What happens to a missed card in the Leitner boxes?");
@@ -242,7 +254,7 @@ describe("Ask your library: his own notes (F1009)", () => {
     fakeClaude([{ found: true, answer: "In the hallway drawer [1].", citations: [{ passage: "P1", quote: "the copper compass lives in the hallway drawer" }] }]);
     const r = await askLibrary(lib, "Where is my copper compass?");
     expect(r.citations[0]).toMatchObject({ item: a.meta.id, from: "note", text: "the copper compass lives in the hallway drawer" });
-    expect(sent()[0]!.passages[0]).toMatchObject({ source: "Flashcard boxes", heading: "Your note" });
+    expect(sent()[0]!.passages[0]).toMatchObject({ source: "Flashcard boxes", heading: "Your note", what: "his own note, not the source's text" });
   });
 
   test("a note is still found when a much-highlighted source shares a word with the question (real-use round 5)", async () => {
@@ -260,4 +272,16 @@ describe("Ask your library: his own notes (F1009)", () => {
     writeFileSync(skillNotesPath(lib, skill.id), "Knots to practise: the bowline before the sheepshank.\n");
     expect(retrieve(lib, "which knots should I practise, bowline?")[0]).toMatchObject({ item: "", title: "Seafaring", heading: "Your note", from: "skill", ref: skill.id });
   });
+});
+
+// F1417: Hindi writes most vowels as marks inside a word (अंतराल, पुनरावृत्ति); split at every mark, a question kept
+// only one-letter scraps and two-letter pieces of other words.
+test("F1417: a question in Hindi looks up its whole words and finds the passage that answers it", async () => {
+  expect(queryTerms("अंतराल पुनरावृत्ति क्या है?")).toEqual(["अंतराल", "पुनरावृत्ति", "क्या", "है"]);
+  const lib = await tempLibrary();
+  await createItem(lib, { type: "markdown", title: "याद रखना", body: "## अंतराल\n\nअंतराल पुनरावृत्ति में हम दिनों के अंतर पर दोहराते हैं।\n\n## नींद\n\nनींद याददाश्त को पक्का करती है।" });
+  expect(retrieve(lib, "अंतराल पुनरावृत्ति क्या है?")[0]!.heading).toBe("अंतराल");
+  // One letter typed two ways is one word: \u0958 in the question, \u0915\u093c in the source.
+  await createItem(lib, { type: "markdown", title: "इमारतें", body: "## नदी\n\nनदी बहती है।\n\n## \u0915\u093cिला\n\n\u0915\u093cिला पहाड़ पर है।" });
+  expect(retrieve(lib, "\u0958िला?")[0]?.text).toContain("\u0915\u093cिला पहाड़");
 });

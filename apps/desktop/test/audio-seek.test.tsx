@@ -272,3 +272,109 @@ test("an owed episode's file that hasn't loaded says its transcript is on its wa
   expect(said(true)).toContain("Its transcript is on its way.");
   expect(said(false)).toContain("Its transcript is below.");
 });
+
+// F2263: a player whose move is still under way can answer with the time it has not left yet (seen on Linux
+// WebKit on CI). L pressed twice quickly then went on 30 s, not 60: the second press counted from the old time.
+test("a second skip while the first move is still under way counts from where the first is going (F2263)", () => {
+  /** A player that keeps answering with its old time until its move lands. */
+  class SlowAudio extends FakeAudio {
+    seeking = false;
+    private at = 0;
+    private to = 0;
+    constructor(src: string) {
+      super(src);
+      Object.defineProperty(this, "currentTime", { get: () => this.at, set: (t: number) => ((this.to = t), (this.seeking = true)) });
+    }
+    land(at = this.to, told = true) {
+      this.at = at;
+      this.seeking = false;
+      if (told) this.dispatchEvent(new Event("seeked"));
+    }
+  }
+  (globalThis as Record<string, unknown>).Audio = SlowAudio;
+  try {
+    let player: ReturnType<typeof useAudio> | undefined;
+    const App = () => ((player = useAudio("data:audio/mpeg;base64,", "slow")), null);
+    const root = createRoot(document.createElement("div"));
+    act(() => root.render(<App />));
+    const a = FakeAudio.last as SlowAudio;
+    act(() => a.loaded(600));
+    act(() => player!.skip(30));
+    act(() => player!.skip(30));
+    act(() => a.land());
+    expect(a.currentTime).toBe(60);
+    expect(player!.time()).toBe(60);
+    // The word that a move has landed can come after the next move began: it is not that one's (seen on a busy machine: J at the
+    // end of a minute went back to 0:15, not 0:45).
+    act(() => player!.skip(30));
+    act(() => void a.dispatchEvent(new Event("seeked")));
+    act(() => player!.skip(-15));
+    act(() => a.land());
+    expect(player!.time()).toBe(75);
+    // Skips pressed quickly can lose the last one: the player says it landed, at the place of the one before (WebKit, 1 of
+    // 120 tries on a busy machine; L after J J J went on from 0:15). It is asked for again, once.
+    act(() => player!.skip(-60));
+    act(() => player!.skip(30));
+    act(() => a.land(15));
+    expect([a.seeking, player!.time()]).toEqual([true, 45]);
+    act(() => a.land());
+    expect(a.currentTime).toBe(45);
+    // Once: a second wrong landing stands.
+    act(() => player!.skip(-60));
+    act(() => player!.skip(30));
+    act(() => a.land(15));
+    act(() => a.land(15));
+    expect([a.seeking, player!.time()]).toEqual([false, 15]);
+    // A press between the wrong landing and the word of it counts from where he asked to be, as every press does.
+    act(() => player!.skip(-60));
+    act(() => player!.skip(30));
+    a.land(0, false);
+    act(() => player!.skip(30));
+    act(() => a.land());
+    expect(player!.time()).toBe(60);
+    // A lone move that lands short (the end of what has arrived) stands: only overlapping ones lose the last.
+    act(() => player!.seek(590));
+    act(() => a.land(560));
+    expect([a.seeking, player!.time()]).toEqual([false, 560]);
+    act(() => root.unmount());
+    // A skip while it is still on its way to his saved place counts from there.
+    localStorage.setItem("ore.video.slow-saved", "300");
+    const Saved = () => ((player = useAudio("data:audio/mpeg;base64,", "slow-saved")), null);
+    const saved = createRoot(document.createElement("div"));
+    act(() => saved.render(<Saved />));
+    const b = FakeAudio.last as SlowAudio;
+    act(() => b.loaded(600));
+    act(() => player!.skip(30));
+    act(() => b.land(300));
+    expect([b.seeking, player!.time()]).toEqual([true, 330]);
+    act(() => saved.unmount());
+  } finally {
+    (globalThis as Record<string, unknown>).Audio = FakeAudio;
+  }
+});
+
+// Space just after a stamp's click: the recording was still starting, and the player's late word that it plays started it
+// again after the pause, so it went on talking (WebKit, 3 of 40 tries; F1022's journey on CI, 2026-12-26).
+test("a recording he pauses while it is still starting stays paused, and plays again when he asks (F2440)", () => {
+  let player: ReturnType<typeof useAudio> | undefined;
+  const App = () => ((player = useAudio("data:audio/mpeg;base64,", "undone")), null);
+  const root = createRoot(document.createElement("div"));
+  act(() => root.render(<App />));
+  const a = FakeAudio.last;
+  const says = (what: string, paused: boolean) => act(() => ((a.paused = paused), void a.dispatchEvent(new Event(what))));
+  act(() => a.loaded(600));
+  act(() => player!.play());
+  says("play", false);
+  act(() => player!.toggle());
+  says("pause", true);
+  says("play", false); // The engine's own, nobody's press.
+  expect([a.paused, player!.playing]).toEqual([true, false]);
+  act(() => player!.toggle());
+  says("play", false);
+  expect([a.paused, player!.playing]).toEqual([false, true]);
+  // The iPhone stops it for a call and starts it again after: he never paused it, so it plays on.
+  says("pause", true);
+  says("play", false);
+  expect([a.paused, player!.playing]).toEqual([false, true]);
+  act(() => root.unmount());
+});

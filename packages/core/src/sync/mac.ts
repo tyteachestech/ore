@@ -3,14 +3,14 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { libraryRoot, type Library } from "../library.ts";
-import { withLock } from "../lock.ts";
+import { Locked, withLock } from "../lock.ts";
 import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, type Result, type State } from "./client.ts";
 import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypto.ts";
 import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
 import { listenLive, type Had } from "./live.ts";
 import { restorable, restore } from "./restore.ts";
-import { adopt, copyLocal, linkedFolder, retire } from "./local.ts";
+import { copyLocal, linkedFolder, settle } from "./local.ts";
 
 // Ore Sync on the Mac (docs/design/ore-sync.md): the library key, this Mac's sync state and the Ore Cloud session,
 // all beside the app's own data, outside the library (which may still sit in iCloud Drive), in files only he can
@@ -37,9 +37,7 @@ async function exclusive<T>(run: () => T | Promise<T>): Promise<T> {
   try {
     return await withLock(path, run, 250);
   } catch (e) {
-    if (e instanceof Error && e.message.startsWith(`library is locked (${path})`)) {
-      throw new Error("Ore Sync is busy. Wait for the current sync or copy to finish, then try again.");
-    }
+    if (e instanceof Locked && e.path === path) throw new Error("Ore Sync is busy. Wait for the current sync or copy to finish, then try again.");
     throw e;
   }
 }
@@ -72,10 +70,7 @@ function checkLibrary(root: string) {
 function requireLocal(root: string) {
   const folder = linkedFolder(root, receipt());
   if (folder === "icloud") throw new Error("First copy and verify your iCloud library on this Mac. Choose Copy and switch in Settings or run ore sync local --confirm.");
-  if (folder === "local") {
-    retire(realpathSync(root)); // a Mac moved before the mark existed gets it at its next sync
-    adopt(root, receipt()); // and its library's id, which a restore keeps (F2166)
-  }
+  if (folder === "local") settle(root, receipt());
   // ORE_LIBRARY can also point straight at iCloud or through a second link.
   const path = existsSync(root) ? realpathSync(root) : resolve(root);
   if (path.startsWith(join(homedir(), "Library/Mobile Documents") + "/")) throw new Error("This library is in iCloud Drive. Use the ~/Ore link to copy and verify it before turning on Ore Sync.");
@@ -92,7 +87,13 @@ export function showCode(root = libraryRoot()): string {
 }
 
 /** On only for the library it was turned on for (`root`, the library `ore` is pointed at). */
-export const syncStatus = (root = libraryRoot()): SyncStatus => ({ on: !!read(KEY) && mine(root), signedIn: !!read(SESSION), folder: linkedFolder(root, receipt()) });
+export function syncStatus(root = libraryRoot()): SyncStatus {
+  const on = !!read(KEY) && mine(root);
+  let folder: SyncStatus["folder"];
+  // A library that can't be verified stops a sync that is on. With it off there is none: turning it on says it.
+  try { folder = linkedFolder(root, receipt()); } catch (e) { if (on) throw e; }
+  return { on, signedIn: !!read(SESSION), folder };
+}
 
 export function moveLocal(root = libraryRoot()) {
   return exclusive(() => {
@@ -206,6 +207,7 @@ async function transfer(lib: Library, go: typeof fetch): Promise<Result> {
   // A stale process must never follow a replacement link into someone else's library (F1644).
   // Pin all file work to the physical folder and check our authority again at each round trip and checkpoint.
   const root = realpathSync(lib.root);
+  if (linkedFolder(lib.root, receipt()) === "local") settle(lib.root, receipt());
   const current = () => {
     if (realpathSync(lib.root) !== root || showCode(lib.root) !== code || read(SESSION) !== session) {
       throw new Error("Your library or account changed during sync. Check the active library, then try again.");
@@ -241,6 +243,26 @@ export function syncedTo(root: string): Had {
   } catch {
     return { seq: 0 };
   }
+}
+
+/** Asked before `ore init` makes a library at `root`. One that synced from there and is gone was moved, or its disk or
+ *  iCloud folder isn't there yet: an empty one in its place passes for the same library, and the next sync deletes on
+ *  every device what it doesn't hold (F2372). With Ore Sync off he may start again there; the history goes, so turning
+ *  it on brings the synced files into the new library. Returns what puts it back when the library couldn't be made. */
+export function beforeInit(root: string): (() => void) | undefined {
+  const path = join(home(), STATE);
+  if (existsSync(join(root, "skills.yaml")) || !existsSync(path)) return;
+  const history = readFileSync(path, "utf8");
+  try {
+    const { library, state } = JSON.parse(history) as { library: string; state: State };
+    // A first sync that stopped part way has files and no place in the log yet.
+    if (library !== root || !(state.seq || Object.keys(state.files).length)) return;
+  } catch {
+    return; // unreadable: the next sync says so and stops
+  }
+  if (read(KEY)) throw new Error(`Your library isn’t at ${root}, and Ore Sync is on for it. If the folder was moved, put it back there. If it is on another disk, connect the disk. Then try again.`);
+  rmSync(path);
+  return () => writeAtomic(path, history);
 }
 
 /** Ore Sync's live line for this Mac (live.ts): `news` when another device has written past what this Mac has.

@@ -9,3 +9,5 @@ All new text is written for Ore, except the public-domain Japanese sentence alre
 - `bom-notebook.ipynb`: the existing Ore `numpy.ipynb` fixture with a UTF-8 byte-order mark prepended.
 
 The notes relationship variant must read identically to `deck.pptx`, whose full document is already guarded by `golden/powerpoint.md`. Encoding variants change only the kept bytes, not the normalized document contract.
+
+`charts.xlsx` (`../make-sheet-charts.py`) is a potter's two sheets written for Ore: a bar, a pie, a scatter and a radar chart, and a small drawn picture. LibreOffice saved it, so each chart carries the values it draws, as Excel's do.

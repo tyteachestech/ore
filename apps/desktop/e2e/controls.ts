@@ -21,6 +21,8 @@
 //   silent wait   a press started a call that is still out two seconds later, and nothing in view says Ore is working
 //                 (Nielsen's first heuristic, visibility of system status; Apple's HIG on progress indicators: Tyler
 //                 2026-12-05, after an audiobook heard for 20 minutes showed its wait only at the top of the book)
+//   hard cut      a menu or a list to pick from hides rows under its foot and fades nothing there, so it reads as
+//                 the whole list (D281: `ref={more}`, more.ts)
 //
 // Not seen from here, and why: safe areas and the real keyboard (a browser has neither: the iPhone simulator),
 // what the Mac's own WebKit paints (a blur, F914), speed (bench).
@@ -53,13 +55,15 @@ export function sweep(phone: boolean) {
     if (!found.has(key)) found.set(key, `${key}: ${what}`);
   };
   // Only what is still running: an entrance that ended and holds its last frame (fill: both) is at rest.
-  const moving = (el: Element | null) => { for (let a = el; a; a = a.parentElement) if (a.getAnimations().some((x) => x.playState === "running")) return true; return false; };
+  // Nor one the scroll drives (a table's faded edge): it "runs" for good, and hid every button in a table from here.
+  const moving = (el: Element | null) => { for (let a = el; a; a = a.parentElement) if (a.getAnimations().some((x) => x.playState === "running" && x.timeline === document.timeline)) return true; return false; };
   // Drawn, live and his to press now: not hidden, not switched off, not under a layer that has taken the screen.
   const live = (el: Element) => {
     const h = el as HTMLElement;
     if (!h.getClientRects().length || (h as HTMLButtonElement).disabled || h.getAttribute("aria-disabled") === "true") return false;
     // Inside a closed layer, not a closed layer's own trigger: Radix marks a button whose tooltip or menu is shut "closed" too.
-    if (h.closest('[aria-hidden="true"], [inert]') || h.parentElement?.closest('[data-state="closed"]')) return false;
+    // And a source's page and tables, which a right-click menu opens from: their buttons are in no layer.
+    if (h.closest('[aria-hidden="true"], [inert]') || (!h.matches(".doc button") && h.parentElement?.closest('[data-state="closed"]'))) return false;
     const s = getComputedStyle(h);
     return s.visibility !== "hidden" && s.pointerEvents !== "none";
   };
@@ -229,16 +233,29 @@ export function sweep(phone: boolean) {
       // On top where it is drawn: text under a sheet, or clipped away, is not text he is reading.
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (at && !(at === el || el.contains(at) || at.contains(el)) && getComputedStyle(el).pointerEvents !== "none") continue;
-      const bg = ground(el);
-      if (!bg) continue;
-      const fg = ink(s.color);
-      const o = opacity(el, true);
-      const drawn = compositeOver([fg[0], fg[1], fg[2], fg[3] * o], bg);
-      const px = parseFloat(s.fontSize);
-      const need = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5;
-      const got = ratio(drawn, bg);
-      if (got < need) add("low contrast", el, `${got.toFixed(2)}:1, under ${need}:1 (${s.color}${o < 1 ? ` at ${o.toFixed(2)} opacity` : ""} on rgb(${bg.map(Math.round).join(", ")}), ${px} px)`);
+      const low = faint(el);
+      // It may be a fade that WebKit no longer lists as running: a popover's pop-in seen at 0.74 (F2217), a picked
+      // button's fill half way to its new colour. A finding only if still faint once any fade has had time to end,
+      // as `stillCut` waits.
+      if (low && !dim.has(el)) dim.set(el, later(400).then(() => {
+        dim.delete(el);
+        const again = el.isConnected && el.getClientRects().length && opacity(el) >= 0.05 ? faint(el) : null; // a fade out has gone
+        if (again) add("low contrast", el, again.why);
+      }));
     }
+  };
+  const dim = new Map<Element, Promise<void>>();
+  const faint = (el: Element) => {
+    const s = getComputedStyle(el);
+    const bg = ground(el);
+    if (!bg) return null;
+    const fg = ink(s.color);
+    const o = opacity(el, true);
+    const drawn = compositeOver([fg[0], fg[1], fg[2], fg[3] * o], bg);
+    const px = parseFloat(s.fontSize);
+    const need = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5;
+    const got = ratio(drawn, bg);
+    return got < need ? { why: `${got.toFixed(2)}:1, under ${need}:1 (${s.color}${o < 1 ? ` at ${o.toFixed(2)} opacity` : ""} on rgb(${bg.map(Math.round).join(", ")}), ${px} px)` } : null;
   };
   // Cut in height, or run out of the control they are in: a button whose words no longer fit (F100).
   const cutText = (el: Element) => {
@@ -278,7 +295,8 @@ export function sweep(phone: boolean) {
     if (!el || el === document.body || !el.matches(CONTROLS) || !live(el) || moving(el)) return;
     let shown = false;
     try { shown = el.matches(":focus-visible"); } catch { /* an engine without it */ }
-    if (!shown) return;
+    // The iPhone rings nothing until a key is pressed: focus a screen handed on is VoiceOver's to show (styles.css).
+    if (!shown || document.documentElement.matches(".phone:not([data-keys])")) return;
     // A field's caret is its mark.
     if (el.matches("input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']), textarea, [contenteditable='true']")) return;
     // A row of a menu or a list he arrows through is lit as the row he is on (Radix, cmdk), not ringed.
@@ -299,8 +317,17 @@ export function sweep(phone: boolean) {
     add("no ring", el, "it holds the keyboard's focus and nothing is drawn for it");
   };
 
+  // Asked of the list that scrolls itself: whether it has the strip that fades, not whether it shows now (a scroll moves it).
+  const hardCut = () => {
+    for (const el of document.querySelectorAll('[role="menu"], [role="listbox"], [cmdk-list]')) {
+      if (el.scrollHeight - el.clientHeight < 2 || !el.clientHeight || !/auto|scroll/.test(getComputedStyle(el).overflowY) || el.closest('[data-state="closed"], [inert]')) continue;
+      if (getComputedStyle(el, "::after").position !== "sticky") add("hard cut", el, `it hides ${el.scrollHeight - el.clientHeight} px of rows under its foot, and nothing says so`);
+    }
+  };
+
   const look = () => {
     contrast();
+    hardCut();
     // A journey that narrows the window (setViewportSize) can be looked at in the moment WebKit has the new
     // innerWidth and the old layout: on a bare page with one full-width block, 1 shrink in 40 read 320, with the
     // page still laid out (clientWidth) and scrolling 390 wide (F1349). A page that really scrolls
@@ -309,7 +336,8 @@ export function sweep(phone: boolean) {
     for (const el of document.querySelectorAll(CONTROLS)) {
       if (!live(el) || moving(el)) continue;
       // A note's own controls sit in its text but are not text: a toggle's arrow is a button to tap (real-use round 9).
-      const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select, .toggle-caret");
+      // Nor is a button Ore puts in a source: a table's Cover this column was 22 pt (F2849).
+      const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select, .toggle-caret, .doc button");
       if (!inText && el.closest('[role="menu"], [role="listbox"], [role="dialog"], .phone-app, .app') && !named(el)) add("no name", el, "nothing for VoiceOver to read out");
       if (!phone) continue;
       const { b, v, whole, edge } = seen(el);
@@ -326,7 +354,7 @@ export function sweep(phone: boolean) {
       const t = touch(el);
       if (!t || (t[0] >= 43 && t[1] >= 43) || (edge && t[0] >= 43)) continue;
       const top = over(el);
-      if (top && passing(top, el)) continue;
+      if (top && (passing(top, el) || moving(top))) continue; // or on its way in: a fold's pages slide out from under their row
       add("small tap", el, `it answers a touch over ${t[0]}×${t[1]} pt, under 44×44 (drawn ${Math.round(b.width)}×${Math.round(b.height)}${top ? `, under ${label(top)}` : ""})`);
     }
   };
@@ -391,8 +419,8 @@ export function sweep(phone: boolean) {
 
   // A press whose call is still out two seconds on (the rule is a second; two keeps a slow CI machine's ordinary
   // calls out of it), with nothing in view that says so: a toast, a working line, a bar, a busy or a switched-off control.
-  // A toast counts only while it is a long step's (its spinner, the Matrix): a done one's words are no wait.
-  const STATUS = '[role="status"], [role="progressbar"], [aria-busy="true"], .matrix';
+  // A toast counts only while it is a long step's (its Spinner): a done one's words are no wait.
+  const STATUS = '[role="status"], [role="progressbar"], [aria-busy="true"], .waiting';
   // The commands that can take long (the AI, the network, work on the Mac): apps/desktop/test/waits.test.ts's SLOW and
   // feed, less the waits that list marks background (`models`) and `dig`, whose read and slow ask can't be told apart
   // from here (its ask's status is checked there). A write that is quick in use but held by a journey is not a wait.
@@ -423,7 +451,10 @@ export function sweep(phone: boolean) {
       if (!started.length) return;
       setTimeout(() => {
         const now = out();
-        const still = started.filter(([n]) => now.has(n));
+        // Finish finds the key points while he writes what he remembers (D56): nothing waits on them yet, and the steps
+        // that do say so. Whether he had pressed on within two seconds only told how fast the machine was.
+        const writing = [...document.querySelectorAll("section.quiz textarea")].some(inView);
+        const still = started.filter(([n, c]) => now.has(n) && !(writing && c.startsWith("key-points ")));
         if (!still.length || (el.isConnected && (el as HTMLButtonElement).disabled)) return;
         if (![...document.querySelectorAll(STATUS)].some(inView)) add("silent wait", el, `“ore ${still[0]![1]}” was still out two seconds after the press, and nothing in view said Ore was working`);
       }, 1500);
@@ -441,7 +472,7 @@ export function sweep(phone: boolean) {
     look();
     ring();
     keyRing();
-    await Promise.all(cut.values());
+    await Promise.all([...cut.values(), ...dim.values()]);
     return [...found.values()];
   };
 }

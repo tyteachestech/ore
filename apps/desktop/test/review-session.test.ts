@@ -1,7 +1,7 @@
 import { History } from "../src/history";
 import { expect, setSystemTime, test } from "bun:test";
-import fc from "fast-check";
-import type { CardFull, ReviewEntry, SessionEnd, Today } from "../src/ore";
+import * as fc from "fast-check";
+import type { CardFull, Grade, ReviewEntry, SessionEnd, Today } from "../src/ore";
 import type { Forget } from "../src/util";
 
 // A review session (review-session.ts) through what the screen calls, with no screen: when one rating becomes the
@@ -100,6 +100,85 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.ids()).toEqual(["b", "c"]);
   expect([t.s.done, t.s.reviewed, t.s.canUndo, t.s.busy]).toEqual([1, 1, true, false]);
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
+});
+
+// The rating lands on its day for a moment (DayLine): the exercise after it waits for that, what he rated never does.
+test("a rating is saved as it is pressed, in its session, while it is still seen to land; closing then loses nothing", async () => {
+  const t = await open();
+  let down!: () => void;
+  const rated = t.s.rate({ card: card("a"), rating: 3, answer: "", grade: null, inHead: false, noteSeen: true, landed: new Promise<void>((ok) => void (down = ok)) });
+  await tick();
+  expect(t.wrote("review a")[0]).toContain("--session=S1");
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  t.s.leave();
+  down();
+  await rated;
+  expect(t.wrote("review a")).toHaveLength(1);
+});
+
+// F2306: a rating pressed while the check is still out was logged with no grade, so AI agreement never saw it.
+test("a grade that lands after the rating is added to it, after Review closed too; one given again carries it", async () => {
+  const t = await open();
+  let land!: (g: Grade) => void;
+  const late = new Promise<Grade>((ok) => void (land = ok));
+  await t.s.rate({ card: card("a"), rating: 3, answer: "mine", grade: null, late, inHead: false, noteSeen: true });
+  expect(t.wrote("review a")).toHaveLength(1);
+  expect(t.wrote("review a")[0]).not.toContain("--ai-rating");
+  t.s.leave();
+  t.stop();
+  land({ rating: 2, ai: { vendor: "claude", model: "m", prompt_version: "grade@5" } } as Grade);
+  await tick();
+  expect(t.wrote("review a")[1]).toBe("review a --grade=t1 --ai-rating=2 --ai-by=claude m grade@5");
+  await t.steps[0]!.undo!();
+  await t.steps[0]!.redo!();
+  expect(t.wrote("review a").at(-1)).toContain("--rating=3 --answer=mine");
+  expect(t.wrote("review a").at(-1)).toContain("--ai-rating=2 --ai-by=claude m grade@5");
+});
+
+// F2428: the button counts every exercise due, so it never opens a source with none left.
+test("Keep going stays on the source he reviewed while it has exercises left, then opens all that is due", async () => {
+  for (const left of [["b"], []]) {
+    const t = await open({ queue: [due("a"), ...left.map((id) => due(id))] });
+    t.s.source = "01S";
+    await t.rate("a");
+    if (left.length) await t.s.finish();
+    for (let i = 0; i < 9 && !t.s.end; i++) await tick();
+    expect(t.s.end?.again).toEqual({ pick: null, source: left.length ? "01S" : undefined });
+  }
+});
+
+test("Keep going after leaving a source's early practice opens what is due, not that source again (F2428)", async () => {
+  const t = await open({ queue: [] });
+  t.s.source = "01S";
+  t.s.queue = [due("a"), due("b")];
+  Object.assign(t.s, { practising: true });
+  await t.rate("a");
+  await t.s.finish();
+  expect(t.s.end?.again).toEqual({ pick: null, source: undefined });
+});
+
+// F2424: how sure is his to say; one he never picked is never written as Think so.
+test("a rating with no confidence picked writes none, and one picked is written", async () => {
+  const t = await open();
+  await t.rate("a");
+  expect(t.wrote("review a")[0]).not.toContain("--confidence");
+  await t.s.rate({ card: card("b"), rating: 3, conf: 3, answer: "", grade: null, inHead: false, noteSeen: true });
+  expect(t.wrote("review b")[0]).toContain("--confidence=3");
+});
+
+test("the longest gap recalled counts the ratings that stand: one taken back takes its own with it, given again or not taken back after all it counts", async () => {
+  const t = await open();
+  const gap = (id: string, days: number) => t.s.rate({ card: card(id), rating: 3, answer: "", grade: null, inHead: false, noteSeen: true, gap: days });
+  await gap("a", 40);
+  await gap("b", 53);
+  expect(t.s.longestGap).toBe(53);
+  await t.steps[1]!.undo!();
+  expect(t.s.longestGap).toBe(40);
+  await t.steps[1]!.redo!();
+  expect(t.s.longestGap).toBe(53);
+  t.route(async () => { throw new Error("the library is locked"); });
+  await expect(t.steps[1]!.undo!() as Promise<unknown>).rejects.toThrow(/locked/);
+  expect(t.s.longestGap).toBe(53);
 });
 
 // F2075
@@ -203,6 +282,43 @@ test("a practice miss keeps its single retry when the scheduler returns it as a 
   await t.rate("a", 1);
   expect(t.ids()).toEqual([]);
   stop();
+});
+
+test("an exercise rated on another device leaves the session, in practice too; the one he has started stays in front", async () => {
+  const t = await open({ begin: false, slow: ["due"] });
+  t.s.source = "I";
+  const stop = t.s.begin();
+  await tick();
+  t.waiting[0]!.land([]);
+  await tick();
+  t.waiting[1]!.land([due("a"), due("b"), due("c")]);
+  await tick();
+  t.s.practise();
+  const available = t.s.availableExercises();
+  t.waiting[2]!.land([]);
+  await tick();
+  const later = "2026-11-29T00:00:00Z"; // a and b were rated on the iPhone
+  t.waiting[3]!.land([due("a", { due: later }), due("b", { due: later }), due("c")]);
+  const left = await available;
+  expect(left).toEqual(new Set(["c"]));
+  t.s.stillDue(left, true, true);
+  expect(t.ids()).toEqual(["a", "c"]);
+  t.s.stillDue(left, true, false);
+  expect(t.ids()).toEqual(["c"]);
+  stop();
+});
+
+test("a goal and a limit on new exercises changed while a session is open count from then on; the exercise on screen stays", async () => {
+  const fresh = (id: string) => due(id, { due: undefined });
+  const t = await open({ queue: [fresh("a"), fresh("b"), due("c"), due("miss", { due: undefined, relearn: true }), fresh("d")], today: today({ active_ms: 300_000 }) });
+  expect(t.s.start).toMatchObject({ goal_ms: 600_000, met: false });
+  const saved = today({ goal_minutes: 5, goal_ms: 300_000, active_ms: 300_000 });
+  t.route((args, canned) => Promise.resolve(args[0] === "today" ? saved : args[0] === "due" ? [due("c"), fresh("d")] : canned()));
+  t.s.settingsChanged();
+  await tick();
+  expect(t.s.start).toMatchObject({ goal_minutes: 5, goal_ms: 300_000, met: true });
+  expect(t.ids()).toEqual(["a", "c", "miss", "d"]);
+  t.stop();
 });
 
 test("a rating given before the session has started waits for it, so it never goes in unnamed", async () => {
@@ -442,7 +558,46 @@ test("closed before the session began: it ends at once, by its id, when it has",
   t.s.leave();
   t.waiting[0]!.land();
   await tick();
-  expect(t.calls).toEqual(["session start", "session end S1"]);
+  expect(t.calls).toEqual(["session start", "due --review --start --with-today --with-first", "session end S1"]);
+  expect(t.ids()).toBeNull();
+});
+
+test("the queue is asked for beside the session's start, and shown only once the session has its id", async () => {
+  const t = await open({ slow: ["session"] });
+  expect(t.calls).toEqual(["session start", "due --review --start --with-today --with-first"]);
+  expect(t.ids()).toBeNull();
+  t.waiting[0]!.land();
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  // A queue that fails to load says so, and Try again keeps the one session.
+  const broken = await open({ slow: ["due"] });
+  broken.waiting[0]!.fail("Library busy");
+  await tick();
+  expect(broken.s.error).toBe("Library busy");
+  broken.s.begin();
+  broken.waiting[1]!.land();
+  await tick();
+  expect([broken.ids(), broken.wrote("session start").length]).toEqual([["a", "b", "c"], 1]);
+});
+
+// F1837
+test("a session opens on the queue What to review asked for, and asks itself for any other", async () => {
+  const { askAhead } = await import("../src/ahead");
+  const { openingArgs, pickArgs } = await import("../src/review-session");
+  const w = g.window;
+  g.window = { __TAURI_INTERNALS__: { invoke: async () => ({ queue: [due("ahead")], today: today() }) } };
+  try {
+    askAhead(...openingArgs(pickArgs(null)));
+    const t = await open();
+    await tick();
+    expect(t.calls).toEqual(["session start"]);
+    expect(t.ids()).toEqual(["ahead"]);
+    askAhead(...openingArgs(pickArgs(["writing"])));
+    expect((await open()).ids()).toEqual(["a", "b", "c"]);
+    expect((await open()).wrote("due")).toHaveLength(1);
+  } finally {
+    g.window = w;
+  }
 });
 
 test("left before rating anything: it closes with no end screen, and with nothing due it says why", async () => {
@@ -525,9 +680,28 @@ test("an exercise retired since stays out when an older rating is taken back", a
   expect(t.steps.map((x) => x.name)).toEqual(["Rating", "Exercise retired"]);
   await t.steps[0]!.undo!();
   expect(t.ids()).toEqual(["a", "c"]);
-  // Restored, it comes back in a later review, not into this session.
   await t.steps[1]!.undo!();
   expect(t.wrote("card restore")).toEqual(["card restore b --state=live"]);
+});
+
+test("Undo of a retired or deleted exercise puts it in front of him again as he had it, from the end screen too, and Redo takes it out", async () => {
+  const t = await open({ queue: [due("a"), due("b")] });
+  await t.rate("a");
+  t.on("b", "half an answer");
+  expect(await t.s.retire({ id: "b", state: "draft" }, true)).toBe(true);
+  expect(t.ids()).toEqual([]);
+  await tick();
+  expect(t.s.end).not.toBeNull();
+  await t.steps[1]!.undo!();
+  expect(t.s.end).toBeNull();
+  expect(t.wrote("session reopen")).toEqual(["session reopen S1"]);
+  expect(t.ids()).toEqual(["b"]);
+  expect(t.s.takeRestored("b")).toBe("half an answer");
+  expect(t.said).toEqual([]);
+  const redone = t.steps[1]!.redo!();
+  expect(t.s.busy).toBe(true); // nothing else is retired or rated until it is out
+  await redone;
+  expect(t.ids()).toEqual([]);
 });
 
 test("the day's goal closing is said once and the session goes on; taking that rating back opens it again", async () => {
@@ -1073,7 +1247,7 @@ test("RATING_GONE matches both of core's words for a rating Undo that can never 
   const { RATING_GONE } = await import("../src/review-session");
   const core = await Bun.file(new URL("../../../packages/core/src/study.ts", import.meta.url)).text();
   const said = [...core.slice(core.indexOf("export async function undoReview")).matchAll(/throw new Error\("([^"]+)"\)/g)].slice(0, 2).map((m) => m[1]!);
-  expect(said).toEqual(["that rating is no longer in the library", "it was rated again after that"]);
+  expect(said.sort()).toEqual(["it was rated again after that", "that rating is no longer in the library"]);
   for (const s of said) expect(RATING_GONE.test(s)).toBe(true);
 });
 
@@ -1093,7 +1267,7 @@ test("Review this source on a finished source with no exercises offers to draft 
   fail = false;
   t.offered.at(-1)!();
   for (let i = 0; i < 6; i++) await tick();
-  expect(t.said.at(-1)).toBe("Exercises for “DNS” drafted. They start tomorrow.");
+  expect(t.said.at(-1)).toBe("Exercises for “DNS” drafted.");
   stop();
   // Not finished yet: the advice, as before.
   const u = await open({ begin: false, queue: [], shown: { title: "DNS", status: "toread" } });
@@ -1101,6 +1275,21 @@ test("Review this source on a finished source with no exercises offers to draft 
   u.s.begin();
   for (let i = 0; i < 6; i++) await tick();
   expect(u.said).toEqual(["This source has no exercises yet. Mark Key points in it and Finish it: they start the next day."]);
+});
+
+test("a finished source whose questions his exercises already ask says so, on the Mac and the iPhone", async () => {
+  // Nothing failed, and there is nothing to draft. The iPhone promised exercises after a Finish he had done.
+  const v = await open({ begin: false, queue: [], shown: { title: "DNS", status: "done", all_asked: true } });
+  v.s.source = "K";
+  v.s.begin();
+  for (let i = 0; i < 6; i++) await tick();
+  expect(v.said).toEqual(["“DNS” needs no new exercises: ones you have already ask its questions."]);
+  // The iPhone's build is another program: the same test there.
+  if (process.env.VITE_PHONE === "1") return;
+  const p = Bun.spawn([process.execPath, "test", import.meta.path, "-t", "on the Mac and the iPhone"], { env: { ...process.env, VITE_PHONE: "1" }, stdout: "ignore", stderr: "pipe" });
+  const said = await new Response(p.stderr).text();
+  expect(await p.exited, said).toBe(0);
+  expect(said).toContain("1 pass");
 });
 
 // Found by the test below (2026-12-04), its shortest failing order: held presses go to the history one after the
@@ -1291,4 +1480,10 @@ for (let from = 0; from < orders; from += 300) test("in any order of presses and
     }),
     { numRuns: Math.min(300, orders - from) },
   );
+});
+
+test("an empty return selection never names the backlog in the other skills", async () => {
+  const { nothingDue } = await import("../src/review-session");
+  expect(nothingDue(today({ returning: true, due: 900 }), ["one"])).toBe("Nothing is due in the skills you picked today. Exercises are ready in the others.");
+  expect(nothingDue(today({ returning: false, due: 900 }), ["one"])).toContain("900 exercises wait");
 });

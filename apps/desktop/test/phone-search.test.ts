@@ -20,7 +20,7 @@ beforeAll(async () => {
   index = new LibraryIndex(db as unknown as LibraryIndex["db"], { root: "phone-search-test" });
   db.exec(statement(/create table meta[^;]*;/));
   db.exec(statement(/create virtual table fts using fts5\([^)]*\);/));
-  db.exec(statement(/create table items\([^;]*;/));
+  db.exec(statement(/create table sources\([^;]*;/));
   db.exec(statement(/create table cards\([^;]*;/));
   const add = "insert into fts (kind, ref, item, title, body) values (?, ?, ?, ?, ?)";
   db.run(add, ["item", "d", "d", "Study tips", "Spaced repetition helps."]);
@@ -35,7 +35,7 @@ const search = (q: string) => index.search(q);
 // F1826
 test("iPhone search excludes the contents of unsaved previews and archived sources", () => {
   for (const [id, archived, preview] of [["open", 0, 0], ["saved", 1, 0], ["preview", 0, 1]] as const) {
-    index.db.run("insert into items (id, archived, preview) values (?, ?, ?)", [id, archived, preview]);
+    index.db.run("insert into sources (path, id, indexed, archived, preview) values (?, ?, 1, ?, ?)", [id, id, archived, preview]);
     index.db.run("insert into fts (kind, ref, item, title, body) values ('notes', ?, ?, 'Notes', 'Metacognition')", [id, id]);
   }
   expect(search("Metacognition").map((hit) => hit.item)).toEqual(["open"]);
@@ -43,6 +43,20 @@ test("iPhone search excludes the contents of unsaved previews and archived sourc
 
 test("an exact title comes before an earlier body match on the phone", () => {
   expect(index.search("spaced repetition", 1).map((h) => h.ref)).toEqual(["a"]);
+});
+
+test("opening a result doesn't put another of its source's matches first: the text leads, then what he marked in turn (month rehearsal, thinker M20)", () => {
+  const add = (kind: string, ref: string) => index.db.run("insert into fts (kind, ref, item, title, body) values (?, ?, 'mill', 'On Liberty', 'An infallible judge')", [kind, ref]);
+  add("item", "mill");
+  add("card", "k2");
+  add("card", "k1");
+  const refs = () => search("infallib").map((h) => h.ref);
+  const before = refs();
+  // Opened, the source is written, and its row in the index is made again.
+  index.db.run("delete from fts where ref = 'mill'");
+  add("item", "mill");
+  expect(refs()).toEqual(before);
+  expect(before).toEqual(["mill", "k1", "k2"]);
 });
 
 test("finds a word in a source's text, marked in its snippet", () => {
@@ -124,4 +138,13 @@ test("a phone index rebuild prepares each batch write once and releases it even 
   } finally {
     prepare.mockRestore();
   }
+});
+
+test("a hyphenated word is one word on the phone too, and a highlight's snippet is its own words, not Ore's label", () => {
+  const add = "insert into fts (kind, ref, item, title, body) values (?, ?, ?, ?, ?)";
+  index.db.run(add, ["annotation", "h1", "a", "card: Self-consistency", "Voting over samples is self-consistency at work."]);
+  index.db.run(add, ["item", "sr", "sr", "Agents", "Speech helps self-regulation. Consistency matters."]);
+  const hits = search("self-consistency");
+  expect(hits.map((h) => h.ref)).toEqual(["h1"]);
+  expect(hits[0]!.snippet.replace(/[[\]]/g, "")).toBe("Voting over samples is self-consistency at work.");
 });

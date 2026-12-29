@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { Away, Changed } from "@ore/core/sync/client";
 import { folderFiles } from "@ore/core/sync/folder";
 import { initLibrary } from "@ore/core/init";
+import { TYLER_SKILLS } from "@ore/core/skills";
 import { openIndex, openLibrary, readReviews, replay } from "@ore/core";
 import type { Sync } from "../src/handler.ts";
 import { library, syncRoute, type Blobs, type Library } from "../src/library.ts";
@@ -50,7 +51,7 @@ async function mac(device = "mac") {
   const user = realpathSync(mkdtempSync(join(tmpdir(), "ore-sync-test-")));
   homes.push(user);
   const root = join(user, "Ore");
-  await initLibrary(root);
+  await initLibrary(root, TYLER_SKILLS);
   const home = join(user, "app");
   mkdirSync(home);
   writeFileSync(join(home, "cloud-session"), session);
@@ -182,12 +183,16 @@ test("ore sync says what's wrong in words: off, or not signed in", async () => {
 test("a file the app wrote while sync was merging it is left for the next sync, never overwritten", async () => {
   const root = mkdtempSync(join(tmpdir(), "ore-sync-folder-"));
   homes.push(root);
-  await initLibrary(root);
+  await initLibrary(root, TYLER_SKILLS);
   const files = folderFiles(openLibrary(root));
   writeFileSync(join(root, "n.md"), "his newest");
   await expect(files.write("n.md", new TextEncoder().encode("merged"), new TextEncoder().encode("older"))).rejects.toBeInstanceOf(Changed);
   expect(readFileSync(join(root, "n.md"), "utf8")).toBe("his newest");
   await expect(files.remove("n.md", null)).rejects.toBeInstanceOf(Changed);
+  // A change of the same length is a change too.
+  await expect(files.write("n.md", new TextEncoder().encode("merged"), new TextEncoder().encode("his oldest"))).rejects.toBeInstanceOf(Changed);
+  await expect(files.remove("n.md", new TextEncoder().encode("his oldest"))).rejects.toBeInstanceOf(Changed);
+  expect(readFileSync(join(root, "n.md"), "utf8")).toBe("his newest");
   await expect(files.write("../escape.md", new Uint8Array(1), null)).rejects.toThrow(/outside the library/);
   await expect(files.write(".ore/x", new Uint8Array(1), null)).rejects.toThrow(/outside the library/);
   expect((await files.list()).some((p) => /^(\.ore|\.git|\.index)\//.test(p))).toBe(false);
@@ -196,13 +201,23 @@ test("a file the app wrote while sync was merging it is left for the next sync, 
 test("a file iCloud took off the Mac's disk is still listed, and reading it waits for iCloud to bring it back", async () => {
   const root = mkdtempSync(join(tmpdir(), "ore-sync-folder-"));
   homes.push(root);
-  await initLibrary(root);
+  await initLibrary(root, TYLER_SKILLS);
   const files = folderFiles(openLibrary(root));
   mkdirSync(join(root, "items"), { recursive: true });
   writeFileSync(join(root, "items/n.md"), "his note");
   renameSync(join(root, "items/n.md"), join(root, "items/.n.md.icloud"));
   expect(await files.list()).toContain("items/n.md");
   await expect(files.read("items/n.md")).rejects.toBeInstanceOf(Away);
+});
+
+test("a write cut off midway (a power cut) leaves no file on the other devices", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ore-sync-folder-"));
+  homes.push(root);
+  await initLibrary(root, TYLER_SKILLS);
+  mkdirSync(join(root, "items"), { recursive: true });
+  writeFileSync(join(root, "items/n.md"), "his note");
+  writeFileSync(join(root, "items/.n.md.4242.1798300000000.tmp"), "his no");
+  expect((await folderFiles(openLibrary(root)).list()).filter((p) => p.startsWith("items/"))).toEqual(["items/n.md"]);
 });
 
 // F1645
@@ -295,7 +310,7 @@ test("Ore Sync syncs only the library it was turned on for: a scratch library (a
   // Another library with the same key and session: ORE_LIBRARY pointing elsewhere, as a test run does.
   const other = mkdtempSync(join(tmpdir(), "ore-sync-scratch-"));
   homes.push(other);
-  await initLibrary(other);
+  await initLibrary(other, TYLER_SKILLS);
   const run = (...args: string[]) =>
     Bun.spawn(["bun", join(import.meta.dir, "../../cli/src/ore.ts"), ...args, "--json"], {
       env: { ...process.env, ORE_LIBRARY: other, ORE_SYNC_HOME: a.home, ORE_CLOUD_URL: `http://127.0.0.1:${server.port}`, ORE_NO_ENRICH: "1" },
@@ -344,6 +359,17 @@ test("unreadable sync history on Mac stays intact and explains the pause (F1304)
   writeFileSync(state, "{");
   await expect(a.ore("sync", "history")).rejects.toThrow(/Couldn’t read sync history.*paused/);
   expect(readFileSync(state, "utf8")).toBe("{");
+});
+
+// Followed here, another library's history says every file it lists was deleted.
+test("a sync history of another library is refused, not followed, and stays as it was", async () => {
+  const a = await mac();
+  await a.ore("sync", "on");
+  const state = join(a.home, "sync-state.json");
+  const other = JSON.stringify({ library: "/elsewhere/Ore", state: { seq: 3, files: {} } });
+  writeFileSync(state, other);
+  await expect(a.ore("sync")).rejects.toThrow(/belongs to another library/);
+  expect(readFileSync(state, "utf8")).toBe(other);
 });
 
 // Offline (a lid opened on a train), the Mac's toast read "Ore Sync couldn’t sync: getaddrinfo ENOTFOUND
@@ -529,3 +555,69 @@ test("ore sync restore lists what a sync deleted or replaced and brings it back 
   expect(readFileSync(b.file("items/2026/lesson/notes.md"), "utf8")).toBe("first");
   expect(await a.ore("sync", "restore", "--deleted")).toEqual({ restored: [] });
 });
+
+test("a synced library that was moved, or whose disk isn't there, is never replaced by an empty one whose sync deletes it everywhere (F2372)", async () => {
+  const a = await mac();
+  const b = await mac("other");
+  const { code } = await a.ore("sync", "on");
+  mkdirSync(a.file("items/lesson"));
+  writeFileSync(a.file("items/lesson/notes.md"), "my lesson");
+  await a.ore("sync");
+  await b.ore("sync", "join", code);
+  await b.ore("sync");
+  const notes = () => [a, b].map((m) => existsSync(m.file("items/lesson/notes.md")) && readFileSync(m.file("items/lesson/notes.md"), "utf8"));
+  const away = a.root + "-moved";
+  renameSync(a.root, away);
+  // What the app does when it opens and finds no library, then its next sync.
+  const opens = async () => {
+    await expect(a.ore("init")).rejects.toThrow(/Your library isn’t at .*Ore Sync is on/);
+    await expect(a.ore("sync")).rejects.toThrow(/no library/);
+  };
+  await opens();
+  expect(existsSync(a.root)).toBe(false);
+  // ~/Ore links to a folder on a disk that isn't connected, or in iCloud Drive before it is there.
+  symlinkSync(join(a.home, "disk"), a.root);
+  await opens();
+  // The folder is there and nothing is in it yet.
+  mkdirSync(join(a.home, "disk"));
+  await opens();
+  rmSync(a.root);
+  renameSync(away, a.root);
+  await a.ore("init");
+  await a.ore("sync");
+  await b.ore("sync");
+  expect(notes()).toEqual(["my lesson", "my lesson"]);
+
+  // The same after a first sync that stopped part way: files came, with no place in the log yet.
+  const state = join(a.home, "sync-state.json");
+  const whole = readFileSync(state, "utf8");
+  const part = JSON.parse(whole);
+  part.state.seq = 0;
+  writeFileSync(state, JSON.stringify(part));
+  renameSync(a.root, away);
+  await opens();
+  renameSync(away, a.root);
+  writeFileSync(state, whole);
+
+  // With Ore Sync off he may start again at the same place. Turned on later, the synced library comes back into it.
+  await a.ore("sync", "off");
+  // A library that couldn't be made (its disk is away) leaves the sync history as it was.
+  writeFileSync(a.file("items/lesson/notes.md"), "my lesson, and more");
+  renameSync(a.root, away);
+  writeFileSync(a.root, "");
+  await expect(a.ore("init")).rejects.toThrow();
+  rmSync(a.root);
+  renameSync(away, a.root);
+  await a.ore("sync", "on");
+  await a.ore("sync");
+  await b.ore("sync");
+  expect(notes()).toEqual(["my lesson, and more", "my lesson, and more"]);
+
+  await a.ore("sync", "off");
+  renameSync(a.root, away);
+  await a.ore("init");
+  await a.ore("sync", "on");
+  await a.ore("sync");
+  await b.ore("sync");
+  expect(notes()).toEqual(["my lesson, and more", "my lesson, and more"]);
+}, 60_000);

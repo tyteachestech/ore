@@ -76,30 +76,18 @@ journey("review sounds: showing the answer ticks and a rating shines, ⌘Z is si
   } finally {
     await sounds(true);
   }
-  // The mole has a switch of his own (D330): off, his pop is silent and the sound effects still play.
-  const play = (id: string) => page.evaluate(async (id) => ((await import("/src/sfx.ts" as string)) as { sfx: (id: string) => void }).sfx(id), id);
-  const voice = async (on: boolean) => {
+  // The mole has a switch of his own (D330), kept apart from the effects': what each silences is sfx.test.ts's.
+  const kept = () => page.evaluate(() => [localStorage.getItem("ore.voice"), localStorage.getItem("ore.sounds")].join(" "));
+  for (const on of [false, true]) {
     await page.keyboard.press("Meta+Comma");
-    const sw = page.getByRole("switch", { name: "Mole’s voice" });
-    if (((await sw.getAttribute("aria-checked")) === "true") !== on) await sw.click();
-    await until(`Mole’s voice is ${on ? "on" : "off"}`, async () => ((await sw.getAttribute("aria-checked")) === "true") === on);
+    await page.getByRole("switch", { name: "Mole’s voice" }).click();
+    await until(`Mole’s voice is kept ${on ? "on" : "off"}, Sound effects on`, async () => (await kept()) === `${on ? "on" : "off"} on`);
     await page.keyboard.press("Escape");
     await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
-  };
-  await voice(false);
-  try {
-    await play("pop");
-    await play("cheer");
-    await play("done");
-    if ((await heard()) !== "tap right done") throw new Error(`with Mole’s voice off: “${await heard()}”`);
-  } finally {
-    await voice(true);
   }
-  await play("cheer");
-  if ((await heard()) !== "tap right done cheer") throw new Error(`with Mole’s voice on: “${await heard()}”`);
 });
 
-journey("review: at a session's end the cart tips its ore into the ring and leaves, the mole comes up after, and Reduce Motion skips it (D190)", async (page) => {
+journey("review: a session's end places what came back on the days ahead, then the mole speaks; Reduce Motion shows it all at once (D467)", async (page) => {
   const doneButton = page.locator(".review-foot").getByRole("button", { name: "Done" });
   const q = page.locator(".review-q");
   const finish = async () => {
@@ -131,44 +119,50 @@ journey("review: at a session's end the cart tips its ore into the ring and leav
     await page.locator(".review").waitFor({ state: "detached" });
   };
   await page.evaluate(() => ((window as { __ORE_SFX?: string[] }).__ORE_SFX = []));
-  const endSounds = () => page.evaluate(() => (window as { __ORE_SFX?: string[] }).__ORE_SFX!.filter((x) => ["cart", "done", "pop"].includes(x)).join(" "));
+  const sounds = () => page.evaluate(() => (window as { __ORE_SFX?: string[] }).__ORE_SFX!.filter((x) => x === "done").length);
+  const look = () => page.evaluate(() => ({
+    dots: document.querySelectorAll(".review-end .ahead .day-dot").length,
+    waits: !!document.querySelector(".end-mole[data-waits]"),
+    lit: Number(document.querySelector(".review-end .progress-ring .on")?.getAttribute("stroke-dashoffset") ?? 1),
+    wide: document.querySelector(".review-body")!.scrollWidth - document.querySelector(".review-body")!.clientWidth,
+  }));
   await finish();
-  // The cart plays only with something to tip (a ring dot this session lit, or a gem it cut).
-  // Whether this library has that depends on the journeys before it, so that the cart mounts at all is
-  // checked in test/end-screen.test.tsx; here it is checked in a real browser when it does play.
-  const first = await page.evaluate(() => ({ cart: !!document.querySelector(".cart-tip .cart"), mole: !!document.querySelector(".review-mole .mole"), on: document.querySelectorAll(".review-end .end-ring > .ring .dot-ring .on").length }));
-  if (first.cart) {
-    if (first.mole) throw new Error("the mole is up while the cart is still on the rail");
-    // Its layer never widens the page or takes a click: Done is still his.
-    const layer = await page.evaluate(() => ({ events: getComputedStyle(document.querySelector(".cart-tip")!).pointerEvents, scroll: document.querySelector(".review-body")!.scrollWidth - document.querySelector(".review-body")!.clientWidth }));
-    if (layer.events !== "none" || layer.scroll > 0) throw new Error(`the cart's layer is in the way: ${JSON.stringify(layer)}`);
-    await until("the cart has gone", async () => (await page.locator(".cart-tip").count()) === 0, 8000);
-  }
-  const after = await page.evaluate(() => ({ mole: !!document.querySelector(".review-mole .mole"), on: document.querySelectorAll(".review-end .end-ring > .ring .dot-ring .on").length, waiting: document.querySelectorAll(".review-cut > span[data-wait]").length, ore: document.querySelectorAll(".cart-ore").length }));
-  if (!after.mole || after.waiting || after.ore || after.on < first.on) throw new Error(`the end screen didn't settle: ${JSON.stringify({ first, after })}`);
-  // Its sounds (D277): the cart's roll if it came, the jingle as the ring fills, the mole's pop as he comes up.
-  // A timeout says what was heard: without it a red run could not say which sound was missing (F958).
-  // The cart can come and go before the first look above on a slow machine (F958: heard "cart done pop" with the mole
-  // already up and no cart left): when its roll was heard, it came.
-  const order = async () => {
-    const heard = await endSounds();
-    return heard === "cart done pop" || (!first.cart && heard === "done pop");
-  };
-  await until("the end screen's sounds played in order", order).catch(async (e: Error) => {
-    throw new Error(`${e.message}: heard “${await endSounds()}”, ${JSON.stringify({ first, after })}`);
-  });
+  await until("the mole speaks last", async () => !(await look()).waits, 8000);
+  const after = await look();
+  if (!after.dots || after.lit >= 1 || after.wide > 0) throw new Error(`the end screen didn't settle: ${JSON.stringify(after)}`);
+  if ((await sounds()) !== 1) throw new Error(`the end's jingle played ${await sounds()} times`);
   await back();
-  // Reduce Motion: the same screen, at once, with no cart.
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Set back whatever happens, or every journey after a failure here would run with Reduce Motion on.
-  const still = await (async () => {
+  // A day most of the session comes back on, and a skill with no colour and a longer name that cut nine gems.
+  const path = /\/ore$/, skill = "self-regulation-motivation";
+  await page.route(path, async (route) => {
+    const args = route.request().postDataJSON().args as string[];
+    if (args[0] !== "session" || args[1] !== "end") return route.fallback();
+    const response = await route.fetch(), ended = await response.json();
+    const due = new Date(Date.now() + 15 * 86_400_000).toISOString();
+    await route.fulfill({ response, json: { ...ended, ahead: Array(13).fill({ due, skill }), explained: 9, applied: 0 } });
+  });
+  try {
     await finish();
-    return page.evaluate(() => ({ cart: !!document.querySelector(".cart-tip"), mole: !!document.querySelector(".review-mole .mole"), on: document.querySelectorAll(".review-end .end-ring > .ring .dot-ring .on").length }));
-  })().finally(() => page.emulateMedia({ reducedMotion: null }));
-  // A second session only adds minutes, so the ring is at least as full.
-  if (still.cart || !still.mole || still.on < after.on) throw new Error(`Reduce Motion: ${JSON.stringify({ still, after })}`);
-  // He is just there, so nothing pops: only the jingle.
-  if (!(await endSounds()).endsWith("pop done")) throw new Error(`Reduce Motion's end screen played: ${await endSounds()}`);
+    // Month rehearsal, maker M13, M14 and M29.
+    const drawn = await page.evaluate(() => {
+      const green = getComputedStyle(document.querySelector(".review")!).getPropertyValue("--skill").trim();
+      return {
+        summary: document.querySelector(".end-recall")?.textContent,
+        places: new Set([...document.querySelectorAll(".ahead .day-dot")].map((d) => d.getAttribute("cy"))).size,
+        green: [".ahead .day-dot"].filter((q) => getComputedStyle(document.querySelector(q)!).getPropertyValue("--skill").trim() === green),
+      };
+    });
+    if (!drawn.summary?.startsWith("Explained 9.") || drawn.places !== 13 || drawn.green.length) throw new Error(`the end of a big session in a skill without a colour: ${JSON.stringify(drawn)}`);
+    const still = await look();
+    if (still.waits || !still.dots) throw new Error(`Reduce Motion: ${JSON.stringify(still)}`);
+    // The ring lights a frame after the screen is up (Ring.tsx), and a second session only adds minutes (F2395).
+    await until("the ring is lit at least as far", async () => (await look()).lit <= after.lit);
+  } finally {
+    await page.unroute(path);
+    await page.emulateMedia({ reducedMotion: null });
+  }
   await back();
 });
 
@@ -251,22 +245,18 @@ journey("review: when the day's goal closes the mole says so and the session goe
     await until("the next exercise again", async () => (await q.innerText()) !== first);
     // The note leaves with the next rating, and the session is still going.
     const second = await q.innerText();
+    const stands = async () => (await note.boundingBox())!.y;
+    const top = await stands();
     await reveal(page);
+    // It keeps to the top as he compares: with the answer shown it moved to the foot, over the last key point.
+    if (Math.abs((await stands()) - top) > 10) throw new Error(`the goal's note moved from ${top} to ${await stands()} as the answer came`);
     await good.click();
     await until("the exercise after", async () => (await q.innerText()) !== second);
     if (await note.count()) throw new Error("the goal's note outlived the next rating");
     if (await page.locator(".review-end").count()) throw new Error("the session ended after the goal");
     await page.keyboard.press("Escape");
     await page.locator(".review-end").waitFor();
-    await page.locator(".review-end .ring.glint").waitFor();
-    const moving = await page.locator(".review-end .ring.glint circle").first().evaluate(el => {
-      const s = getComputedStyle(el); return { name: s.animationName, repeats: s.animationIterationCount };
-    });
-    if (moving.name !== "glint" || moving.repeats !== "1") throw new Error(`D257: the earned ring must glint once: ${JSON.stringify(moving)}`);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const movingStill = await page.locator(".review-end .glint circle").evaluateAll(els => els.filter(el => getComputedStyle(el).animationName !== "none").length);
-    if (movingStill) throw new Error(`D257: ${movingStill} dots animate under Reduce Motion`);
-    if ((await page.locator(".end-emblem").evaluate(el => getComputedStyle(el, "::after").animationName)) !== "none") throw new Error("D257: the field glints under Reduce Motion");
+    await page.locator(".review-end .ring.met").waitFor();
   } finally {
     await page.keyboard.press("Enter").catch(() => {});
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
@@ -274,17 +264,13 @@ journey("review: when the day's goal closes the mole says so and the session goe
     await ore("goal", "--minutes", String(was.goal_minutes));
     await page.emulateMedia({ reducedMotion: "no-preference" });
   }
-  const home = page.locator(".home-goal .ring");
-  await home.waitFor();
-  if ((await home.getAttribute("class"))?.includes("glint")) throw new Error("D257: Home replayed the earned glint");
-  if ((await home.locator("circle").first().evaluate(el => getComputedStyle(el).animationName)) === "glint") throw new Error("D257: Home's dots replay the glint");
 });
 
 journey("review: a session whose receipt carries then and now shows the question with his answer then over his answer today (D248)", async (page) => {
   const log = oreCalls(page);
-  // The receipt's then and now needs a typed miss three weeks old, which no journey can make: the rule is
+  // The receipt's then and now needs a written explanation six months old, which no journey can make: the rule is
   // core's (today.test.ts). Here the receipt is given one, to see it on the end screen.
-  const then_now = { card: "x", question: "Why does retrieval practice beat rereading?", then_ts: new Date(Date.now() - 29 * 864e5).toISOString(), then: "not sure", now: "Pulling it out of memory strengthens it" };
+  const then_now = { card: "x", question: "Why does retrieval practice beat rereading?", then_ts: new Date(Date.now() - 190 * 864e5).toISOString(), then: "not sure", now: "Pulling it out of memory strengthens it" };
   await page.route(/\/ore$/, async (route) => {
     const args = ((JSON.parse(route.request().postData() ?? "{}") as { args?: string[] }).args ?? []);
     if (!(args[0] === "session" && args[1] === "end")) return route.fallback();
@@ -305,7 +291,7 @@ journey("review: a session whose receipt carries then and now shows the question
     await page.keyboard.press("Enter");
     await box.getByRole("button", { name: "Hide answers" }).waitFor();
     const text = await box.innerText();
-    for (const want of [then_now.question, "4 weeks ago", then_now.then, "Today", then_now.now]) if (!text.includes(want)) throw new Error(`then and now lacks ${JSON.stringify(want)}: ${JSON.stringify(text)}`);
+    for (const want of [then_now.question, "6 months ago", then_now.then, "Today", then_now.now]) if (!text.includes(want)) throw new Error(`then and now lacks ${JSON.stringify(want)}: ${JSON.stringify(text)}`);
     await page.keyboard.press("Enter");
     await compare.waitFor();
     await page.getByRole("button", { name: "Done", exact: true }).click();
@@ -338,7 +324,7 @@ journey("review: nothing counts the session up top (D246), and a miss still adds
     await reveal(page);
     await page.getByRole("button", { name: "Again", exact: true }).click();
     await until("the miss adds its retry", async () => (await page.locator(".review").getAttribute("data-steps")) === "31");
-    if (await page.locator(".review-head [role=progressbar], .review-head .dot-bar, .review-head .quiz-steps").count()) throw new Error("Review's header still counts the session");
+    if (await page.locator(".review-head [role=progressbar], .review-head .progress-bar, .review-head .quiz-steps").count()) throw new Error("Review's header still counts the session");
   } finally {
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
