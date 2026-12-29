@@ -1,7 +1,7 @@
 // Never let these tests talk to launchd, GitHub or a phone.
 import { afterAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { copyFileSync, symlinkSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, symlinkSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pass } from "../scripts/auto-update";
@@ -104,6 +104,17 @@ test("automatic installs: over a build of unknown age only master's newest goes 
   is.red = [];
   await go();
   expect(did).toContain(`promote ${is.docs[0]}`);
+});
+
+test("automatic installs: the last three can be undone, older ones make room, and one made by hand is never removed", async () => {
+  const { is, releases, go } = mac();
+  const [b, c, d, e] = ["b", "c", "d", "e"].map((x) => x.repeat(40)) as [string, string, string, string];
+  for (const sha of [b, c, d, e]) {
+    is.newer = [sha];
+    mkdirSync(join(releases, sha)); // what app:promote leaves
+    expect(await go()).toContain("installed");
+  }
+  expect(readdirSync(releases).sort()).toEqual(["a".repeat(40), c, d, e]);
 });
 
 test("automatic installs: Ore stays closed if it was closed", async () => {

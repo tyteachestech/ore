@@ -17,9 +17,11 @@ const APP_ID = "com.tylerpoelking.ore";
 const AWAY_S = 180;
 /** A version that failed twice waits for the next merge, instead of closing Ore every five minutes. */
 const TRIES = 2;
+/** How many of its own installs can be undone. Each keeps the app it replaced, about 134 MB, and it installs every day. */
+const KEEP = 3;
 
 export type Machine = { repo: string; cache: string; applications: string; releases: string; run: Run; sleep: (ms: number) => Promise<void> };
-type Memory = { said?: string; failed?: { sha: string; times: number } };
+type Memory = { said?: string; kept?: string[]; failed?: { sha: string; times: number } };
 
 /** What the Mac app is built from. A merge of docs or tests alone installs nothing, and has no bench run to go by. */
 const APP = ["apps/desktop", "packages/core", "packages/cli", "package.json", "bun.lock", ":!apps/desktop/test", ":!apps/desktop/e2e", ":!packages/*/test"];
@@ -103,6 +105,10 @@ export async function pass(m: Machine): Promise<string> {
   if (untouched(run) < AWAY_S) return "waiting: the Mac is in use";
   try {
     await install(sha, m);
+    // Only its own: an install made by hand keeps its way back until he says otherwise.
+    const kept = [...(memory.kept ?? []).filter((c) => c !== sha), sha];
+    for (const old of kept.splice(0, kept.length - KEEP)) rmSync(join(m.releases, old), { recursive: true, force: true });
+    writeFileSync(file, JSON.stringify({ ...memory, kept }));
     return `installed ${short}`;
   } catch (e) {
     // He came back while it ran, and may have opened Ore: that says nothing about the build.

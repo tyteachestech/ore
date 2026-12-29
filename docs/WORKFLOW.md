@@ -40,6 +40,7 @@ A merge updates the source checkout. The everyday Mac app follows by itself once
 ## Promote, roll back, publish
 - **The Mac follows master.** A launchd job (`apps/desktop/scripts/auto-update.ts`) looks every 5 minutes. When a merge has changed the app, it takes the newest green commit that holds the change. Once the Mac is unlocked with its display on, untouched for 3 minutes, quiet and playing nothing, it closes Ore, runs `app:promote` and opens Ore again.
   - `bun run auto-update status` says what the last pass did or waits for; the log is `~/Library/Caches/ore/auto-update.log`. `install` turns it on, `uninstall` off.
+  - Its last 3 installs can be undone; it removes the older copies it made (134 MB each), never one from an install by hand.
   - `app:rollback` pauses it. Fix master first, then `bun run auto-update install`.
 - **Promote the Mac build by hand.** From a clean `~/Developer/ore` on master, on an idle Mac with the display unlocked, run `bun run app:promote "$(git rev-parse HEAD)"`. Quit Ore and keep the Nightly window visible and uncovered while it measures. `--check` verifies without installing.
   - It takes any commit of master whose full `test.yml` and `bench.yml` runs there are green, unless the installed build is newer. A merge whose test run was cancelled for a newer one can't be installed: take the next one that is green. Merges can go on meanwhile.
