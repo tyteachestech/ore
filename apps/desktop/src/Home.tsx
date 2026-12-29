@@ -113,7 +113,7 @@ export function EmptyStart({ onAdd, children }: { onAdd?: () => void; children: 
   );
 }
 
-export function Home({ onAdd, items, empty, skills, skillsLoading = false, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, sourceMenu, onRename, onCopy, onRetry, onDragSkill, onDropOnSkill }: {
+export function Home({ onAdd, items, empty, skills, skillsLoading = false, itemsReady = true, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, sourceMenu, onRename, onCopy, onRetry, onDragSkill, onDropOnSkill }: {
   items: Item[];
   /** The library has no sources yet (loaded, not loading): Home says how to add the first. */
   empty?: boolean;
@@ -121,6 +121,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   onAdd?: () => void;
   skills: Skill[];
   skillsLoading?: boolean;
+  /** `items` is this launch's whole list, not none yet or last time's. */
+  itemsReady?: boolean;
   /** Changes whenever Home should reload today's numbers (after a review). */
   reload: number;
   /** Review or a sheet is open over Home: its keys are theirs, even while focus is still on the page. */
@@ -247,15 +249,17 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   const now = Date.now();
   const open = useOpenThings(reload);
   const kept = loadPath(day);
+  // Last time's skills will do: a read of them that fails never leaves him with nothing to read.
+  const ready = !!open && itemsReady && (!skillsLoading || skills.length > 0);
   const { path, kept: keep } = todaysPath({
-    items, skills, kept, readTo, movedAt, now, questions: open?.questions ?? [], tries: open?.tries ?? [], ready: !!open && !skillsLoading,
+    items, skills, kept, readTo, movedAt, now, questions: open?.questions ?? [], tries: open?.tries ?? [], ready,
     // An archived skill's sources wait off Home too (D173).
     reading: continueReading(items, now).filter((i) => !archivedOnly(i.skills, skills)),
   });
   const read = path.read?.item;
   const chose = JSON.stringify(keep);
-  // Only a whole choice is kept: one made before his questions were read would leave them out all day.
-  useEffect(() => { if (open && !skillsLoading) savePath(JSON.parse(chose)); }, [chose, open, skillsLoading]);
+  // Only a whole choice is kept: one made before his sources or questions were read would lose this morning's.
+  useEffect(() => { if (ready) savePath(JSON.parse(chose)); }, [chose, ready]);
   const actionsFor = (i: Item) => (sourceMenu ? withRename(sourceMenu(i), i) : []);
   // A row drags onto a sidebar skill to file it there, as in the lists (F10).
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 6 } }));
@@ -418,7 +422,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
                   </Hint>
                   {!reviewed && (
                     <Hint text="A short review: it ends by itself after about two minutes">
-                      <button className="settings-btn home-quiet" onClick={() => onReview(null, true, first?.id)}>2 minutes</button>
+                      <button className="settings-btn home-quiet" onClick={() => onReview(chosen, true, first?.id)}>2 minutes</button>
                     </Hint>
                   )}
                   {asksWhat(today, choices) && <button className="home-quiet bare" onClick={() => setPicking(true)}>Choose skills</button>}

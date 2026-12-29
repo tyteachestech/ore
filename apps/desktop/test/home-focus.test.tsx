@@ -8,6 +8,31 @@ import { rememberToday, ReviewPick } from "../src/ReviewPick";
 import { questionToSettle } from "../src/home-path";
 import type { Item, Question, Skill, Today } from "../src/ore";
 
+const caughtUp = () => ({
+  goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 0, skills: [], week: [], unreadable: [],
+} as unknown as Today);
+
+// First in the file: a later one starts from the questions the last one read.
+test("this morning's path outlives a launch where the sources land last, and questions that can't be read leave the reading", () => withRoot(async (w, slot, root) => {
+  const item = { id: "source", title: "Story spine", status: "reading", type: "article", words: 300, skills: [] } as unknown as Item;
+  const today = caughtUp();
+  rememberToday(today);
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
+    if (args[0] === "questions" || args[0] === "tries") throw new Error("can't be read");
+    return today;
+  } } });
+  const render = (items: Item[], ready: boolean) => act(async () => root.render(<TooltipProvider>
+    <Home items={items} itemsReady={ready} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
+  </TooltipProvider>));
+  await render([item], true);
+  expect(slot.querySelector(".home-read .home-title")?.textContent).toBe(item.title);
+  const kept = localStorage.getItem("ore.path");
+  expect(JSON.parse(kept!).read).toBe(item.id);
+  await act(async () => root.render(null));
+  await render([], false);
+  expect(localStorage.getItem("ore.path")).toBe(kept);
+}));
+
 test("Home returns focus to a clicked source and falls back after skills load", () => withRoot(async (w, slot, root) => {
   const item = { id: "source", title: "Retrieval practice", status: "reading", type: "article", words: 300, skills: [] } as unknown as Item;
   let today = {
@@ -33,10 +58,6 @@ test("Home returns focus to a clicked source and falls back after skills load", 
   await act(async () => { slot.querySelector<HTMLButtonElement>("button")!.click(); });
   expect(document.activeElement?.textContent).toBe(item.title);
 }));
-
-const caughtUp = () => ({
-  goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 0, skills: [], week: [], unreadable: [],
-} as unknown as Today);
 
 const skill = (id: string, name: string, more = {}) => ({ id, name, ...more }) as Skill;
 const ask = (id: string, item: string, more = {}) => ({ id, item, text: `Question ${id}`, ts: "2026-12-01T00:00:00Z", status: "open", answers: [], matches: [], ...more }) as unknown as Question;

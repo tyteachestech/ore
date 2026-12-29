@@ -59,6 +59,17 @@ test("what he reads on in instead becomes the day's reading; one he read before,
   expect(run({ ...moved(now + 60_000), items: [{ ...a, status: "done" } as Item, b, c], reading: [b] }).path.read).toMatchObject({ item: { id: "a" }, done: true });
 });
 
+test("what he read today in another source counts from where he began the day, and one he read to its end closes the step", () => {
+  const long = source("b", { words: 23_000 });
+  const at = (x: number, more = {}) => ({ items: [a, { ...long, ...more } as Item], reading: [a, long], readTo: (id: string) => (id === "b" ? x : 0) });
+  const { kept } = run(at(0.1));
+  expect(kept).toMatchObject({ read: "a", from: { b: 0.1 } });
+  const later = { kept, movedAt: (id: string) => (id === "b" ? new Date(now + 60_000).toISOString() : "") };
+  expect(run({ ...at(0.12), ...later }).path.read).toMatchObject({ item: { id: "b" }, done: false });
+  expect(run({ ...at(0.4), ...later }).path.read).toMatchObject({ item: { id: "b" }, done: true });
+  expect(run({ ...at(0.12, { status: "done" }), ...later, reading: [a] }).path.read).toMatchObject({ item: { id: "b" }, done: true });
+});
+
 test("a step whose source, question or plan is gone gets another; before they are read, only what was chosen shows", () => {
   const kept = { day, read: "a", ask: "gone", plan: "gone" };
   const lists = { questions: [ask("q")], tries: [plan("t")] };

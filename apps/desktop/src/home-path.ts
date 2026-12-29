@@ -7,7 +7,9 @@ import { load, save } from "./util";
 // chosen once a day and kept, so a step he has done stands closed until tomorrow and nothing takes its place. Only the
 // reading follows him: what he reads on in instead of it becomes the day's reading.
 
-type Kept = { day: string; read?: string; from?: number; at?: string; ask?: string; plan?: string };
+/** `from`: where each source he had begun stood when the day's path was chosen, so what he reads today counts whichever
+ *  source it is in. `at`: when the reading was chosen. */
+type Kept = { day: string; read?: string; from?: Record<string, number>; at?: string; ask?: string; plan?: string };
 export type Path = {
   read?: { item: Item; done: boolean };
   /** `fed`: today's reading may answer it. */
@@ -86,17 +88,17 @@ export function todaysPath({ items, reading, skills, questions, tries, kept, rea
   const may = (i: Item) => !!ask && ask.q.matches.some((m) => m.item === i.id) && !ask.q.answers.some((a) => a.item === i.id);
   const waits = (i: Item) => i.status !== "done" && !i.archived_at;
   const open = reading.filter(waits);
-  const read = (i: Item, from: number) => i.status === "done" || (readTo(i.id) - from) * lengthOf(i) >= SITTING_MIN;
+  const from = kept.from ?? Object.fromEntries(items.filter((i) => waits(i) && readTo(i.id) > 0).map((i) => [i.id, readTo(i.id)]));
+  const read = (i: Item) => i.status === "done" || (readTo(i.id) - (from[i.id] ?? 0)) * lengthOf(i) >= SITTING_MIN;
   const chosen = items.find((i) => i.id === kept.read && !i.archived_at);
-  // Opened only to check something is not read on in, and a reading he has done stays.
-  const instead = chosen && !read(chosen, kept.from ?? 0)
-    ? open.filter((i) => movedAt(i.id) > (kept.at ?? "")).sort((a, b) => movedAt(b.id).localeCompare(movedAt(a.id)))[0] : undefined;
+  // Opened only to check something is not read on in, and a reading he has done stays. One he read to its end counts too.
+  const instead = chosen && !read(chosen)
+    ? items.filter((i) => !i.archived_at && !i.preview && movedAt(i.id) > (kept.at ?? "")).sort((a, b) => movedAt(b.id).localeCompare(movedAt(a.id)))[0] : undefined;
   const item = instead ?? chosen
     ?? (ready ? open.find(may) ?? open.find((i) => i.status === "reading" && readTo(i.id) >= NEARLY) ?? open[0] ?? items.find((i) => waits(i) && may(i)) : undefined);
   if (item) {
     const same = item.id === kept.read;
-    const from = same ? kept.from ?? 0 : readTo(item.id);
-    path.read = { item, done: read(item, from) };
+    path.read = { item, done: read(item) };
     Object.assign(next, { read: item.id, from, at: same ? kept.at : new Date(now).toISOString() });
   }
   if (ask) {

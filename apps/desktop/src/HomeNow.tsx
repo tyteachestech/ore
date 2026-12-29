@@ -44,7 +44,7 @@ export function useOpening(today: Today | null, pick: string[] | null, paused: b
 /** As last read, so Back finds the step he left from. */
 let lastOpen: { questions: Question[]; tries: Try[] } | null = null;
 
-/** His questions and the plan he is trying in each skill, for today's path. Null until they are read, and when they can't be. */
+/** His questions and the plan he is trying in each skill, for today's path. Null until they are read. */
 export function useOpenThings(reload: number): { questions: Question[]; tries: Try[] } | null {
   const changes = useLibraryChanges();
   const [open, setOpen] = useState(lastOpen);
@@ -52,14 +52,18 @@ export function useOpenThings(reload: number): { questions: Question[]; tries: T
     let live = true;
     const list = <T,>(v: T[]) => (Array.isArray(v) ? v : []);
     const load = async () => {
-      const [questions, tries] = await Promise.all([ore<Question[]>("questions"), ore<Try[]>("tries", "--now")]).then(([q, t]) => [list(q), list(t)] as const);
+      // One that can't be read keeps what he saw, and never holds the rest of the path back: these steps are an offer,
+      // and each has its own page to say what went wrong.
+      const [questions, tries] = await Promise.all([
+        ore<Question[]>("questions").then(list, () => lastOpen?.questions ?? []),
+        ore<Try[]>("tries", "--now").then(list, () => lastOpen?.tries ?? []),
+      ]);
       // The plan chosen this morning is his for good now, or another took its place: today's path still shows it.
       const kept = loadPath(localDay(new Date())).plan;
-      const more = kept && !tries.some((t) => t.id === kept) ? list(await ore<Try[]>("tries")).filter((t) => t.id === kept) : [];
+      const more = kept && !tries.some((t) => t.id === kept) ? (await ore<Try[]>("tries").then(list, () => [])).filter((t) => t.id === kept) : [];
       if (live) setOpen((lastOpen = { questions, tries: [...tries, ...more] }));
     };
-    // A read that fails leaves what he saw: these steps are an offer, and each has its own page to say what went wrong.
-    load().catch(() => {});
+    void load();
     return () => { live = false; };
   }, [changes, reload]);
   return open;

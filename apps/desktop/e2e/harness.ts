@@ -504,7 +504,7 @@ export async function readToday(page: Page, title: string) {
   // As the page goes, so nothing Home still has to draw writes its own choice over it.
   await Promise.all([page.waitForEvent("load"), page.evaluate((id) => {
     const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    addEventListener("pagehide", () => localStorage.setItem("ore.path", JSON.stringify({ day, read: id, from: Number(localStorage.getItem(`ore.pos.${id}`)) || 0, at: d.toISOString() })));
+    addEventListener("pagehide", () => localStorage.setItem("ore.path", JSON.stringify({ day, read: id, from: { [id]: Number(localStorage.getItem(`ore.pos.${id}`)) || 0 }, at: d.toISOString() })));
     location.reload();
   }, id)]);
   await page.locator(".home-read .home-title").filter({ hasText: title }).waitFor();

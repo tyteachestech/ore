@@ -1383,6 +1383,7 @@ function LibraryApp() {
                 empty={items?.length === 0 && !waiting.length}
                 skills={skills}
                 skillsLoading={!skillsKnown}
+                itemsReady={!!items}
                 reload={tick}
                 onReview={(pick, short, first, straight) => setReviewing({ pick, short, first, straight, run: 0 })}
                 onOpenSource={(id) => open(id)}
