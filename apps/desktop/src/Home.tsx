@@ -10,7 +10,7 @@ import { lastRead, lessonsOf, nextLesson, ore, PHONE, rereadLocal, type Item, ty
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { ThumbLine, minutes, minutesText, Ring } from "./Ring";
-import { asksWhat, knowsDue, lastToday, loadPick, pickerSkills, stillDue, rememberToday, ReviewPick } from "./ReviewPick";
+import { asksWhat, knowsDue, lastToday, pickerSkills, pickLeft, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly, SkillChips, SkillPicker } from "./Skills";
 import { Thumb, thumbSrc } from "./Thumb";
 import { siteOf } from "./details";
@@ -211,8 +211,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, reloa
   const choices = pickerSkills(today, skills, skillsLoading);
   const canStart = !!today && today.due > 0 && knowsDue(today, choices);
   /** The skills he picked earlier today still stand. */
-  const ready = choices.map((s) => s.id).join();
-  const chosen = useMemo(() => stillDue(loadPick(), ready.split(",")), [today, picking, reload, ready]);
+  const left = JSON.stringify(pickLeft(today, choices));
+  const chosen = useMemo<string[] | null>(() => JSON.parse(left), [left]);
   const first = useOpening(canStart ? today : null, chosen, blocked, reload);
   const firstSkill = skills.find((s) => s.id === first?.skill);
   const start = useCallback((straight = false) => onReview(chosen, false, first?.id, straight), [onReview, chosen, first]);

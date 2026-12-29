@@ -70,6 +70,9 @@ export const dueSkills = (today: Today, skills: Skill[]) => [
   ...(today.no_skill_due > 0 ? [{ skill: { id: NO_SKILL, name: "No skill", color: "gray" } as Skill, due: today.no_skill_due }] : []),
 ];
 
+/** His pick from earlier today, down to the skills that still have something due ("No skill" is one of them). */
+export const pickLeft = (today: Today | null, skills: Skill[]) => today && stillDue(loadPick(), dueSkills(today, skills).map((r) => r.skill.id));
+
 /** Whether Start review asks what to review (D80): when there is a choice, and while what is due is from before he
  *  quit, as another skill may be due by now. With one skill due, it just starts. */
 export const asksWhat = (today: Today, skills: Skill[]) => (!read && today.due > 0) || dueSkills(today, skills).length > 1;
@@ -92,7 +95,7 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
   const ids = rows.map((r) => r.skill.id);
   // Null is every row, also one that fresh numbers bring while he looks (a skill due since last night's numbers).
   const [ticked, setTicked] = useState<Set<string> | null>(() => {
-    const prev = stillDue(loadPick(), ids);
+    const prev = pickLeft(today, skills);
     return prev && new Set(prev);
   });
   const on = ticked ?? new Set(ids);

@@ -1,6 +1,8 @@
 import { expect, setSystemTime, test } from "bun:test";
+import { localDay } from "../../../packages/core/src/ids";
+import { NO_SKILL } from "../../../packages/core/src/no-skill";
 import type { Skill, Today } from "../src/ore";
-import { dueSkills, knowsDue, pickerSkills, stillDue } from "../src/ReviewPick";
+import { dueSkills, knowsDue, pickerSkills, pickLeft, stillDue } from "../src/ReviewPick";
 
 test("the picker prefers the queue’s labels over last launch, then honors an arriving archive or deletion", () => {
   const today = {
@@ -86,4 +88,22 @@ test("Home starts on the skills he picked that still have something due, and on 
   expect(stillDue(["a", "b"], ["b", "c"])).toEqual(["b"]);
   expect(stillDue(["a"], ["b", "c"])).toBeNull();
   expect(stillDue(null, ["b"])).toBeNull();
+});
+
+test("a skill he finished leaves the pick, and No skill stays in it", () => {
+  const g = globalThis as { localStorage?: unknown };
+  const before = g.localStorage;
+  const skills = [{ id: "writing", name: "W" }, { id: "design", name: "D" }] as Skill[];
+  const now = (writing: number, none: number) => ({ skills: [{ skill: "writing", due: writing }, { skill: "design", due: 3 }], no_skill_due: none }) as Today;
+  const pick = (ids: string[]) => { g.localStorage = { getItem: () => JSON.stringify({ day: localDay(new Date()), skills: ids }), setItem() {}, removeItem() {} }; };
+  try {
+    pick(["writing"]);
+    expect(pickLeft(now(2, 0), skills)).toEqual(["writing"]);
+    expect(pickLeft(now(0, 0), skills)).toBeNull(); // done with it: Start review is not an empty session
+    pick([NO_SKILL]);
+    expect(pickLeft(now(2, 4), skills)).toEqual([NO_SKILL]);
+    expect(pickLeft(null, skills)).toBeNull();
+  } finally {
+    g.localStorage = before;
+  }
 });
