@@ -575,7 +575,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   const loaded = notes.text !== null;
   /** True until the saved place is put back: scrolls before then (the panel changing what it holds) aren't his. */
   const restoring = useRef(true);
-  const under = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -588,7 +588,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   // under his press (F-new-recall-dismiss-press-moved).
   useLayoutEffect(() => {
     restoring.current = true;
-    under.current!.dataset.settling = "";
+    mark.current!.dataset.settling = "";
   }, [notes.version, key]);
   useEffect(() => {
     const el = scroller.current;
@@ -599,7 +599,7 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
     let raf = 0;
     const stop = () => {
       restoring.current = false;
-      delete under.current?.dataset.settling;
+      delete mark.current?.dataset.settling;
     };
     const drawn = () => !notes.text?.trim() || !!el.querySelector(".ProseMirror")?.textContent;
     const put = () => {
@@ -623,8 +623,10 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   }, [loaded, key, scroller, notes.version]);
   return (
     <>
+      {/* First, not round the feedback: the highlight popup measures the panel's last child to stay off his words. */}
+      <i ref={mark} hidden />
       <NoteBody notes={notes} editorRef={editorRef} targets={targets} onOpen={onOpen} place={`item:${id}`} label="Source note" placeholder="The big idea, and what it connects to… / for blocks, [[ to link." />
-      <div ref={under} className="under-note">{tail}</div>
+      {tail}
       <LinkedFrom target={target} onOpen={onOpen} />
     </>
   );

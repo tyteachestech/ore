@@ -1401,8 +1401,7 @@ body.resizing iframe { pointer-events: none; }
 /* Recall this chapter is a 44 pt tap on the phone. */
 .phone .chap-sign { min-height: 44px; }
 /* Feedback on a chapter recall, under the note (D34.3: after his attempt). */
-.under-note { display: contents; }
-.under-note[data-settling] .chapter-fb:not([data-asked]) { visibility: hidden; }
+[data-settling] ~ :is(.chapter-fb, * .chapter-fb):not([data-asked]) { visibility: hidden; }
 .chapter-fb { margin: 18px 0 8px; padding-top: 12px; font-size: 13px; line-height: 1.55; color: var(--text-read); }
 .chapter-fb .quiz-kicker { margin: 0 0 6px; display: flex; align-items: center; }
 .chapter-fb .quiz-kicker button { margin-left: auto; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 4px; color: var(--faint); }

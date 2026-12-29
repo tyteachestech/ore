@@ -1270,6 +1270,8 @@ journey("sidebar: its edge drags to resize between a min and a max, Esc puts it 
   await settle("widened again, it comes back to the width he chose", 360);
   // The strip leaves the title bar (the window drags there) and the sidebar's scrollbar to them.
   const hit = (x: number, y: number) => page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest(".side-divider, .titlebar, .sidebar")?.className ?? "", [x, y]);
+  // `settle` takes the last 2 px of the glide as there; the strip is under 358 until it stops.
+  await atRest(side);
   if (!(await hit(360, 10)).includes("titlebar")) throw new Error(`the title bar over the sidebar's edge is covered by: ${await hit(360, 10)}`);
   if (!(await hit(358, 300)).includes("sidebar")) throw new Error(`the sidebar's scrollbar is covered by: ${await hit(358, 300)}`);
   // Dragged past its max, the pointer keeps the resize cursor over the content, and no text gets selected.
