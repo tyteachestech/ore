@@ -299,8 +299,8 @@ export interface Device {
 }
 
 /** Files held back in this pull must not be sent back as edits or deletes. `seen` are the files that were here as this
- *  sync began, or came in it. */
-const held = new WeakMap<Result, { ids: Set<string>; seen: Set<string>; problem?: string }>();
+ *  sync began, or came in it; `late` that some of them have gone since. */
+const held = new WeakMap<Result, { ids: Set<string>; seen: Set<string>; late?: boolean; problem?: string }>();
 const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set(), seen: new Set() }).get(result)!;
 
 /** What the server took is saved this long after, even while the next call stalls: an app closed part way would
@@ -313,6 +313,18 @@ const ROUNDS = 5;
 
 /** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
 export async function sync(device: Device): Promise<Result> {
+  const first = await pass(device);
+  if (!held.get(first)?.late) return first;
+  // Files went while it ran: from its start, a second pass can tell an emptied folder from a delete.
+  const { conflicts, replaced } = first;
+  if (conflicts.length || replaced) device.state.unsaid = { conflicts, ...(replaced && { replaced }) };
+  const second = await pass({ ...device, emptied: undefined });
+  second.changed += first.changed;
+  if (held.get(second)?.late) second.pending = true;
+  return second;
+}
+
+async function pass(device: Device): Promise<Result> {
   const result: Result = { conflicts: [], changed: 0 };
   // A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
   // mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so it
@@ -597,9 +609,17 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
   // He chose to delete it everywhere: also as another device has changed it since. Not when that delete went through
   // unsaved (its answer lost, or the app shut down), and someone brought the file back after it: the version after the one he deleted is then no edit.
   if (was?.lost === "drop" && !local && theirs) {
-    const landed = entry.version > was.version + 1
-      && !(await d.remote.versions?.().catch(() => []))?.some((v) => v.id === entry.id && v.version === was!.version + 1);
-    if (!landed) return ((d.state.files[entry.id] = { ...next, lost: "drop" }), true);
+    const old = entry.version > was.version + 1 && (await d.remote.versions?.().catch((e) => {
+      if (e instanceof SyncError && e.status === 404) return undefined; // a server from before it listed them
+      if (e instanceof SyncError && e.status >= 500) return null;
+      throw e;
+    }));
+    if (old === null) {
+      result.pending = true;
+      heldBack(result).ids.add(entry.id);
+      return false;
+    }
+    if (old === false || old?.some((v) => v.id === entry.id && v.version === was!.version + 1)) return ((d.state.files[entry.id] = { ...next, lost: "drop" }), true);
   }
   // The words this device last synced, sent again (below, or by another device): no news to what changed here since.
   // Gone from here, his delete stands against the very next version. After more, the file was perhaps deleted and put
@@ -682,9 +702,9 @@ async function put(d: Device, path: string, bytes: Uint8Array | null, before: Ui
 async function push(d: Device, result: Result, saveSoon: () => void): Promise<boolean> {
   const here = new Map<string, string>();
   for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
-  // What went while this sync ran waits for the next one, which can tell an emptied folder from a delete.
-  const { seen } = heldBack(result);
-  const gone = Object.entries(d.state.files).filter(([id, f]) => wasHere(f) && !here.has(id) && (!seen.has(f.path) || f.lost === "drop")).map(([id]) => id);
+  const missing = Object.entries(d.state.files).filter(([id, f]) => wasHere(f) && !here.has(id));
+  const gone = missing.filter(([, f]) => !heldBack(result).seen.has(f.path) || f.lost === "drop").map(([id]) => id);
+  heldBack(result).late = gone.length < missing.length;
   let again = false;
   // The more often a send failed, the later it goes: failing again (a big file on a slow line), it holds back nothing else.
   const late = (id: string) => d.state.files[id]?.unsure?.length ?? 0;

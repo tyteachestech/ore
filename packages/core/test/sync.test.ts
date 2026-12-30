@@ -2431,23 +2431,31 @@ describe("a library that lost its files", () => {
       expect(mac.text()["cards/c0.md"]).toBe("brought back\n");
     });
 
-    test("a folder emptied again as Put back ends is asked about by the next sync", async () => {
+    test("a folder emptied again as Put back ends is asked about at once", async () => {
       const { server, mac, lose, back } = await emptiedMac();
       await sync(mac.d);
-      await sync({ ...mac.d, emptied: back, progress: (done, of) => { if (done === of) lose(); } });
+      const { emptied } = await sync({ ...mac.d, emptied: back, progress: (done, of) => { if (done === of) lose(); } });
       expect(deletes(server)).toBe(0);
-      expect((await sync(mac.d)).emptied).toEqual([{ folder: "cards", count: 12 }]);
+      expect(emptied).toEqual([{ folder: "cards", count: 12 }]);
     });
 
-    test("exercises and a review log that go while a sync is under way are asked about by the next, never sent as deletes", async () => {
+    test("exercises and a review log that go while a sync is under way are asked about at its end, never sent as deletes", async () => {
       const { server, mac, start, lose } = await emptiedMac();
       for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
       await sync(mac.d);
       const slow: Remote = { ...server.remote, changes: async (since) => (lose(), server.remote.changes(since)) };
-      await sync({ ...mac.d, remote: slow });
+      expect((await sync({ ...mac.d, remote: slow })).emptied).toEqual([{ folder: "cards", count: 12 }]);
       expect(deletes(server)).toBe(0);
-      expect((await sync(mac.d)).emptied).toEqual([{ folder: "cards", count: 12 }]);
-      expect(deletes(server)).toBe(0);
+    });
+
+    test("one exercise he deletes while a sync is under way goes with that sync", async () => {
+      const { server, mac, start } = await emptiedMac();
+      for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
+      await sync(mac.d);
+      const slow: Remote = { ...server.remote, changes: async (since) => (mac.map.delete("cards/c0.md"), server.remote.changes(since)) };
+      const { pending } = await sync({ ...mac.d, remote: slow });
+      expect(pending).toBeUndefined();
+      expect(deletes(server)).toBe(1);
     });
 
     test("Delete everywhere that never reached the server also takes what another device edited twice since", async () => {
@@ -2463,6 +2471,10 @@ describe("a library that lost its files", () => {
         for (let i = 0; i < 12; i++) phone.map.set(`cards/c${i}.md`, enc.encode(text));
         await sync(phone.d);
       }
+      // The server can't say now what became of them: they wait, and are not brought back.
+      const mute: Remote = { ...server.remote, versions: async () => { throw new SyncError("busy", 500); } };
+      expect((await sync({ ...mac.d, remote: mute })).pending).toBe(true);
+      expect([...mac.map.keys()].filter((p) => p.startsWith("cards/"))).toEqual([]);
       await sync(mac.d);
       expect([...mac.map.keys()].filter((p) => p.startsWith("cards/"))).toEqual([]);
       expect(deletes(server)).toBe(12);
