@@ -135,13 +135,27 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
   // A pending edit remembers what it replaced. Retrying it must not put an older
   // answer over a newer one (or resurrect a draft cleared in the other window).
   const mine = new Map<string, Stamped<V> | undefined>();
+  // When a draft was cleared, beside the drafts: words typed after that in the other window are a new draft, though
+  // the row they were typed over is gone.
+  const goneKey = `${key}.gone`;
+  const cleared = new Map<string, number>();
+  const gone = (): Record<string, number> => {
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem(goneKey) ?? "{}");
+      return v && typeof v === "object" ? (v as Record<string, number>) : {};
+    } catch {
+      return {};
+    }
+  };
   let later = 0;
   const merge = () => {
     const now = read();
     if (!now) return null;
+    const at = mine.size ? gone() : {};
     for (const [id, base] of mine) {
       const own = m.get(id), other = now.get(id);
-      if (JSON.stringify(other) !== JSON.stringify(base) && (!other || !own || other.at >= own.at)) {
+      const since = !other && !!own && own.at > (at[id] ?? Infinity);
+      if (!since && JSON.stringify(other) !== JSON.stringify(base) && (!other || !own || other.at >= own.at)) {
         mine.delete(id);
         continue;
       }
@@ -158,9 +172,16 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
     m = now;
     if (!mine.size) return;
     for (const [id, e] of now) if (!fresh(e)) now.delete(id);
+    // First, so the other window knows when as it hears of the change. On its own: with no room left for it, the
+    // shorter list of drafts is what makes room.
+    try {
+      const at = Object.entries({ ...gone(), ...Object.fromEntries([...cleared].filter(([id]) => mine.has(id) && !m.has(id))) }).filter(([, t]) => Date.now() - t <= DRAFT_MS);
+      if (at.length || localStorage.getItem(goneKey)) localStorage.setItem(goneKey, JSON.stringify(Object.fromEntries(at)));
+    } catch { /* the other window may bring one back; none is lost */ }
     try {
       localStorage.setItem(key, JSON.stringify([...now]));
       mine.clear();
+      cleared.clear();
     } catch {
       // Stay dirty for the next change, background or quit.
     }
@@ -172,7 +193,7 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
   const change = (id: string, entry?: Stamped<V>) => {
     if (!mine.has(id)) mine.set(id, m.get(id));
     if (entry) m.set(id, entry);
-    else m.delete(id);
+    else (m.delete(id), cleared.set(id, Date.now()));
     clearTimeout(later);
     later = window.setTimeout(flush, 300);
   };

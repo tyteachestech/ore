@@ -7,21 +7,22 @@ import { digLeft } from "../Dig";
 import { useTapCloses } from "../Menu";
 import { ore, type PartRecall as Recalled, type Skill } from "../ore";
 import { store } from "../store";
+import { latestRecalls } from "../ten-minutes";
 import { useLibraryChanges } from "../util";
 import { DIG, type NotePart } from "../../../../packages/core/src/note-parts";
 import { day, lastDrawn } from "./drawn";
 import { plain } from "./Margin";
 
-/** The latest recall of each part, by its name; null until read. */
-export function useRecalls(skill: string): Map<string, Recalled> | null {
-  const [m, setM] = useState<Map<string, Recalled> | null>(null);
+/** The skill's part recalls (`latestRecalls` gives each part's own); null until read. */
+export function useRecalls(skill: string): Recalled[] | null {
+  const [m, setM] = useState<Recalled[] | null>(null);
   const changes = useLibraryChanges();
   // A part he has just recalled counts at once: the page under it shows how fresh each is.
   const [again, setAgain] = useState(0);
   useEffect(() => store.follow("recalls", () => setAgain((n) => n + 1)), []);
   useEffect(() => {
     let live = true;
-    ore<Recalled[]>("recall-part", skill, "--list").then((r) => live && setM(new Map([...r].sort((a, b) => a.at.localeCompare(b.at)).map((x) => [x.part, x]))), () => live && setM((had) => had ?? new Map()));
+    ore<Recalled[]>("recall-part", skill, "--list").then((r) => live && setM(r), () => live && setM((had) => had ?? []));
     return () => void (live = false);
   }, [skill, changes, again]);
   return m;
@@ -40,7 +41,7 @@ export function RecallMenu({ skill, parts, drawings, recalls, onPart, onDrawing,
   skill: Skill;
   parts: NotePart[];
   drawings: { name: string; title: string }[];
-  recalls: Map<string, Recalled> | null;
+  recalls: Recalled[] | null;
   onPart: (i: number) => void;
   onDrawing?: (name: string) => void;
   /** The iPhone's own button for it, on its toolbar. */
@@ -49,6 +50,7 @@ export function RecallMenu({ skill, parts, drawings, recalls, onPart, onDrawing,
   onTen?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const last = open ? latestRecalls(parts, recalls ?? []) : [];
   useTapCloses(open, () => setOpen(false));
   // It starts once the menu has gone and its button has the focus back, so what opens gives the focus back there too.
   const picked = useRef<(() => void) | null>(null);
@@ -73,7 +75,7 @@ export function RecallMenu({ skill, parts, drawings, recalls, onPart, onDrawing,
           }}
         >
           {parts.map((p, i) => p.lines.length > 0 && (
-            <button key={i} onClick={pick(() => onPart(i))}><span>{plain(p.heading)}</span><small>{cameWords(recalls?.get(p.heading))}</small></button>
+            <button key={i} onClick={pick(() => onPart(i))}><span>{plain(p.heading)}</span><small>{cameWords(last[i])}</small></button>
           ))}
           {drawings.length > 0 && parts.some((p) => p.lines.length > 0) && <hr />}
           {drawings.map((d) => {

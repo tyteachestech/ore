@@ -3,14 +3,14 @@ import { describe, expect, test } from "bun:test";
 import type { Item, PartRecall } from "../src/ore";
 import { leadOf, nearestThatWay, partsToRecall, readOn } from "../src/skill/skill-next";
 
-const item = (id: string, status = "unread", opened_at?: string) => ({ id, status, opened_at }) as unknown as Item;
+const item = (id: string, status = "unread", opened_at?: string) => ({ id, status, opened_at, captured_at: "2026-11-01" }) as unknown as Item;
 const part = (heading: string, lines = ["a line"]) => ({ heading, depth: 2, lines });
-const said = (...xs: [string, string][]) => new Map(xs.map(([p, at]) => [p, { part: p, at, came: [] } as unknown as PartRecall]));
+const said = (...xs: [string, string][]) => xs.map(([p, at]) => ({ part: p, at, came: [], lines: ["a line"] }) as unknown as PartRecall);
 const NOW = Date.parse("2026-12-30T12:00:00Z");
 
 describe("the one thing to do first", () => {
   const first = { id: "c1", question: "Why?" };
-  const worth = partsToRecall([part("Gaps")], new Map(), NOW).worth;
+  const worth = partsToRecall([part("Gaps")], [], NOW).worth;
   const lead = (x: Partial<Parameters<typeof leadOf>[0]>) => leadOf({ first: null, toread: [], failed: false, ...x });
   test("what is due, before anything else", () => expect(lead({ first, toread: [item("a", "reading")], worth })).toEqual({ kind: "review", first }));
   test("then the source he is in, before his note", () => expect(lead({ toread: [item("b"), item("a", "reading")], worth })).toMatchObject({ kind: "read", item: { id: "a" } }));
@@ -21,6 +21,16 @@ describe("the one thing to do first", () => {
     expect(lead({ failed: true })).toEqual({ kind: "failed" });
   });
   test("the source he was in last, of several", () => expect(readOn([item("a", "reading", "2026-12-01"), item("b", "reading", "2026-12-20")])?.id).toBe("b"));
+  test("moved on in on the other device counts, as Home counts it", () => {
+    const g = globalThis as Record<string, unknown>, had = Object.getOwnPropertyDescriptor(g, "localStorage");
+    Object.defineProperty(g, "localStorage", { configurable: true, value: { getItem: (k: string) => (k === "ore.moved.a" ? "2026-12-29" : null) } });
+    try {
+      expect(readOn([item("a", "reading", "2026-12-01"), item("b", "reading", "2026-12-20")])?.id).toBe("a");
+    } finally {
+      if (had) Object.defineProperty(g, "localStorage", had);
+      else delete g.localStorage;
+    }
+  });
 });
 
 describe("the parts to say from memory", () => {

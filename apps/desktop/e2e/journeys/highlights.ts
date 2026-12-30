@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { AGENTS, answered, askFieldIsPlain, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, unhold, until } from "../harness";
+import { AGENTS, answered, askFieldIsPlain, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, unhold, until, awayAndBack } from "../harness";
 
 journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async (page) => {
   await openSource(page, TESTING);
@@ -590,6 +590,53 @@ journey("highlight: a triple click keeps the paragraph as one step, so one ⌘Z 
   await page.waitForTimeout(800); // the undo's writes are back
   const left = await kept();
   if (left.some((t) => t.includes("Rereading"))) throw new Error(`one ⌘Z left ${JSON.stringify(left)}`);
+});
+
+journey("highlight: a drag over words highlighted on another screen covers both, and ⌘Z leaves the other screen's where it was", async (page) => {
+  await openSource(page, TESTING);
+  const kept = () => page.evaluate(() => [...(CSS.highlights.get("hl-keep") ?? [])].map((r) => r.toString()));
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  await page.waitForTimeout(300);
+  const theirs = (await ore("highlight", id, "--exact", "the text feels familiar", "--intent", "keep")) as { id: string };
+  try {
+    if ((await kept()).some((t) => t.includes("the text feels"))) throw new Error("this screen knows the highlight already, so this proves nothing");
+    await select(page, "feels familiar, and familiarity");
+    await page.getByRole("dialog", { name: "Highlight" }).waitFor();
+    await until("both passages are painted as one", async () => (await kept()).includes("the text feels familiar, and familiarity"));
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Meta+z");
+    await until("the first passage alone is painted", async () => (await kept()).includes("the text feels familiar") && !(await kept()).some((t) => t.includes("and familiarity")));
+  } finally {
+    await settled(page);
+    await ore("annotate", theirs.id, "--status", "deleted");
+  }
+});
+
+journey("highlight: one grown again on another screen while a drag over it saves is painted over all its words", async (page) => {
+  await openSource(page, TESTING);
+  const kept = () => page.evaluate(() => [...(CSS.highlights.get("hl-keep") ?? [])].map((r) => r.toString()));
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  const theirs = (await ore("highlight", id, "--exact", "the text feels", "--intent", "keep")) as { id: string };
+  const now = async () => ((await ore("show", id)) as { annotations: { id: string; exact: string }[] }).annotations.find((a) => a.id === theirs.id)?.exact;
+  const slow = (s: Record<string, number>) => page.evaluate((s) => void ((window as unknown as { __ORE_SLOW: object }).__ORE_SLOW = s), s);
+  try {
+    await slow({ highlight: 30_000 });
+    await select(page, "feels familiar");
+    await until("the drag is in the library, its answer still out", async () => (await now()) === "the text feels familiar");
+    await ore("annotate", theirs.id, "--exact", "the text feels familiar, and familiarity");
+    await awayAndBack(page);
+    await until("this screen has read the longer passage", async () => (await kept()).includes("the text feels familiar, and familiarity"));
+    await slow({});
+    await release(page, "highlight");
+    await settled(page);
+    const painted = await kept();
+    if (!painted.includes("the text feels familiar, and familiarity")) throw new Error(`painted ${JSON.stringify(painted)}`);
+  } finally {
+    await slow({});
+    await release(page, "highlight");
+    await settled(page);
+    await ore("annotate", theirs.id, "--status", "deleted");
+  }
 });
 
 journey("highlight: one the core can't place says what to do, not “text not found in item <id>”", async (page) => {

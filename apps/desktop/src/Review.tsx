@@ -780,7 +780,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
 
   const pickSure = (n: number) => {
     setConf(n);
-    if (card) drafts.keep(card, answer, n);
+    if (card) drafts.sure(card, answer, n);
   };
 
   // A later check-in has no session to finish. Release the old handler on unmount.
@@ -956,7 +956,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       ) : (
         <>
           <div className="quiz-label" id="review-sure">How sure are you?</div>
-          <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), drafts.keep(card, answer)) : pickSure(n))} />
+          <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), drafts.sure(card, answer)) : pickSure(n))} />
         </>
       )}
       <div className="review-foot">

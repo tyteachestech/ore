@@ -966,7 +966,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             ranges.current.delete(id);
             setPopup((cur) => (cur?.id === id ? null : cur));
           },
-          on: () => void (range && ranges.current.set(id, range)),
+          on: (moved) => void (range && !moved && ranges.current.set(id, range)), // moved: found again from its words
         };
       },
       unsaved: unsavedNotes,
@@ -2717,7 +2717,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         keptFromFeed(ann);
         if (fresh.current === tmp) fresh.current = ann.id;
         const r = ranges.current.get(tmp);
-        const old = ranges.current.get(ann.id);
+        // Grown or moved on another screen since this one drew it, it is where the library had it.
+        const drawn = annOf(ann.id);
+        const newer = drawn && drawn.rev > ann.rev && rangeOfAnn(drawn);
+        if (newer) { // read again since the save, it keeps the place it has now; Undo's is found from its words
+          ranges.current.delete(tmp);
+          ranges.current.set(ann.id, newer);
+          moveRange = () => (ranges.current.delete(ann.id), setRepaint((n) => n + 1));
+          return;
+        }
+        const old = (was && !(drawn?.exact === was.exact && drawn.start === was.start) && rangeOfAnn(was)) || ranges.current.get(ann.id);
         ranges.current.delete(tmp);
         if (r) ranges.current.set(ann.id, r);
         // The passage was already highlighted (`was`): the core gave that highlight back, so the popup edits it.
@@ -2869,6 +2878,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return done;
   }
 
+
+  /** Where a highlight this screen hasn't drawn yet sits on the page: one made or grown on another screen since. */
+  const rangeOfAnn = (a: Annotation) => (idx.current && src && doc?.body !== undefined ? rangeFor(idx.current, src, doc.body, { ...a, start: a.anchor?.start ?? a.start }) : null);
 
   function moveBetween(id: string, from: Range, to: Range) {
     return (on: boolean) => {
@@ -3136,14 +3148,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!id && lookup?.ann) id = await realId(lookup.ann);
       if (id) {
         const was = annOf(id);
+        let had: Annotation | undefined; // what the write replaced, which another screen may have changed since this one read it
         setAnns((l) => l.map((a) => (id && isAnn(a, id) ? withMarkText(withMarks(a, [...marksOf(a), "question"]), "question", question) : a)));
         try {
-          await annotate(id, "--mark", "question", "--enabled", "true", "--field", "question", opt("note", question));
+          ({ had } = await annotate<Annotation>(id, "--mark", "question", "--enabled", "true", "--field", "question", opt("note", question)));
         } catch (e) {
           // Not saved: the highlight keeps what it was.
           // One entry: either id can match a stand-in and its saved copy, and only one is this highlight on screen.
           if (was) setAnns((l) => { const i = l.findIndex((a) => id && isAnn(a, id)); return i < 0 ? l : l.map((a, k) => (k === i ? { ...was, id: a.id } : a)); });
           throw e;
+        }
+        const from = had && markText(had, "question"), added = !!had && !hasMark(had, "question");
+        if (had && from !== undefined && (added || from !== question)) {
+          const s = hl.spanStep(id, had, had, undefined, added ? "question" : undefined, from !== question ? { from, to: question } : undefined);
+          p.notify("Question saved", "quiet", s.remove, s.bring);
         }
         return id;
       }
@@ -3153,14 +3171,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const q = sourceQuote(src, doc.body, index, range);
       const args = ["highlight", p.id, opt("exact", q?.exact ?? range.toString().trim()), "--intent", "question", opt("note", question)];
       if (q) args.push("--start", String(q.start));
-      let ann = await ore<Annotation>(...args);
+      const { had, ...made } = await ore<Annotation>(...args);
+      let ann: Annotation = made;
       keptFromFeed(ann);
       // The passage was already highlighted: the core gave that one back, so it becomes the question.
       if (!hasMark(ann, "question") || markText(ann, "question") !== question) ann = await annotate<Annotation>(ann.id, "--mark", "question", "--enabled", "true", "--field", "question", opt("note", question));
-      ranges.current.set(ann.id, range);
+      delete ann.had;
+      const to = (had && rangeOfAnn(ann)) ?? range;
+      ranges.current.set(ann.id, to);
       setAnns((l) => [...l.filter((a) => a.id !== ann.id), ann]);
       setLookup((cur) => cur && cur.range === range ? { ...cur, ann: ann.id } : cur);
-      const s = hl.step(ann.id);
+      if (!had) {
+        const s = hl.step(ann.id);
+        p.notify("Question added", "quiet", s.remove, s.bring);
+        return ann.id;
+      }
+      // On a passage highlighted before, Undo takes back the question and the words it took in, never the highlight.
+      const from = markText(had, "question"), added = !hasMark(had, "question"), old = rangeOfAnn(had);
+      const grew = had.start !== ann.start || had.exact !== ann.exact;
+      if (!grew && !added && from === question) return ann.id; // asked already: nothing to take back
+      const s = hl.spanStep(ann.id, had, ann, old ? moveBetween(ann.id, old, to) : undefined, added ? "question" : undefined, from !== question ? { from, to: question } : undefined);
       p.notify("Question added", "quiet", s.remove, s.bring);
       return ann.id;
     } catch (e) {

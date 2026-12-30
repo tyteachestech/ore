@@ -862,3 +862,22 @@ test("Review checks the selected skills in one read, even when No skill and a sh
   expect((await now("ai", "unknown")).code).not.toBe(0);
   expect((await ore(lib, ["tries", "--skill=learning"])).data).toHaveLength(2);
 });
+
+test("highlight and annotate say how the passage stood before, as another screen left it, and nothing for a new one", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall improves memory." });
+  const drag = ["highlight", item.meta.id, "--exact", "Recall improves", "--intent", "keep"];
+  const made = (await ore(lib, drag)).data;
+  expect(made.had).toBeUndefined();
+  await ore(lib, ["annotate", made.id, "--note", "Written elsewhere", "--mark", "card", "--enabled", "true"]);
+  const again = (await ore(lib, ["highlight", item.meta.id, "--exact", "improves memory.", "--intent", "keep"])).data;
+  expect(again).toMatchObject({ id: made.id, exact: "Recall improves memory.", had: { exact: "Recall improves", note: "Written elsewhere", marks: ["card"] } });
+  // A step that may only take back its own words is refused once they are others, and writes nothing.
+  const refused = await ore(lib, ["annotate", made.id, "--mark", "card", "--enabled", "false", "--field", "keep", "--note=", "--if-note=Mine"]);
+  expect(refused.data).toMatchObject({ stands: true, note: "Written elsewhere" });
+  expect(findAnnotation(lib, made.id).annotation).toMatchObject({ note: "Written elsewhere", marks: ["card"] });
+  const gone = (await ore(lib, ["annotate", made.id, "--status", "deleted"])).data;
+  expect(gone.had).toMatchObject({ status: "open", note: "Written elsewhere" });
+  // It is the answer's alone, never written to the log.
+  expect(findAnnotation(lib, made.id).annotation).not.toHaveProperty("had");
+});

@@ -28,6 +28,7 @@ import { dropHeld, hold, useHeld } from "../PartRecall";
 import { keepListScroll } from "../list-scroll";
 import { useSkillRecall } from "./recall-run";
 import { cameWords, canRecall, RecallMenu, useRecalls } from "./RecallMenu";
+import { latestRecalls } from "../ten-minutes";
 import { questionOpened, wantedQuestion } from "./open-question";
 import { SkillHome, useSkillOpening } from "./SkillHome";
 import { TriesView, tryActions } from "./TriesView";
@@ -57,6 +58,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const drawings = useMemo(() => [...text.matchAll(/!\[([^\]]*)\]\([^)]*?([a-z0-9-]+)\.excalidraw\)/g)].map((m) => ({ title: m[1]!.replace(/\|\d+x\d+$/, "") || m[2]!, name: m[2]! })), [text]);
   const stats = useStats(skill.id);
   const recalls = useRecalls(skill.id);
+  const lastOf = useMemo(() => latestRecalls(parts, recalls ?? []), [parts, recalls]);
   const qs = useQuestions("skill", skill.id);
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
 
@@ -360,7 +362,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
               <SkillThenNow pair={stats?.then_now} />
               <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={empty ? "Start writing. Type / for blocks and drawings." : "Type / for blocks, [[ to link."} />
               <LinkedFrom target={ref} onOpen={onOpen} />
-              {!skill.archived && <RecallMarks host={sheet} parts={parts} onRecall={recall.start} last={(i) => cameWords(recalls?.get(parts[i]?.heading ?? ""))} />}
+              {!skill.archived && <RecallMarks host={sheet} parts={parts} onRecall={recall.start} last={(i) => cameWords(lastOf[i])} />}
               <Margin host={sheet} parts={parts} text={text} tries={tries.ts ?? NONE} questions={qs.qs ?? NONE} onSource={onOpenSource} onTry={openTry} onQuestion={openQuestion} />
             </section>
           </div>

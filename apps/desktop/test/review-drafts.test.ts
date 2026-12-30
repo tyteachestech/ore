@@ -12,7 +12,7 @@ g.document = w.document;
 g.localStorage = w.localStorage;
 g.addEventListener = w.addEventListener.bind(w);
 const { reviewDrafts }: typeof import("../src/review-drafts") = await import("../src/review-drafts");
-const { kept }: typeof import("../src/util") = await import("../src/util?review-drafts-test" as string);
+const { kept, flushKept }: typeof import("../src/util") = await import("../src/util?review-drafts-test" as string);
 
 let n = 0;
 /** Two windows' views of the same stored drafts. */
@@ -80,4 +80,58 @@ test("a draft typed for another wording of the exercise is dropped as it opens",
   review.keep(card, "an answer to the old words");
   expect(review.open({ ...card, question: "What does spacing do?" })).toBeUndefined();
   expect(review.open(card)).toBeUndefined();
+});
+
+test("how sure he is, set in a window he hasn't typed in, leaves the words typed in the other one", () => {
+  const [review, quiz] = windows();
+  review.open(card);
+  quiz.keep(card, "typed in the quiz");
+  review.sure(card, "", 2);
+  expect(quiz.answers(card).active).toMatchObject({ text: "typed in the quiz", conf: 2 });
+  // Emptied there, the words still on screen here are his answer.
+  review.keep(card, "abc");
+  quiz.open(card);
+  quiz.keep(card, "");
+  review.sure(card, "abc", 2);
+  expect(review.answers(card).active).toMatchObject({ text: "abc", conf: 2 });
+  review.open(card);
+  quiz.keep(card, "typed in the quiz");
+  // Nor does rating what this window shows take them.
+  review.clear(card.id);
+  expect(quiz.answers(card).active?.text).toBe("typed in the quiz");
+});
+
+test("how sure he is of one wording never takes in, or takes away, an answer typed to another wording in the other window", () => {
+  const [review, quiz] = windows();
+  const other = { ...card, variant: "v1", question: "The same thing, asked another way?" };
+  review.open(card);
+  quiz.keep(other, "an answer to the other wording");
+  review.sure(card, "", 2);
+  expect(quiz.answers(other).active?.text).toBe("an answer to the other wording");
+  expect(review.answers(card).active).toBeUndefined();
+  review.sure(card, "his own words", 2);
+  expect(review.answers(card).active).toMatchObject({ text: "his own words", conf: 2 });
+});
+
+test("words typed in one window just after the other rated that exercise stay, and a draft typed before it goes", async () => {
+  // Two pages, each with its own copy of what is stored.
+  const key = `t.review-drafts.pages`;
+  const pages = [reviewDrafts(kept<never>(key)), reviewDrafts(kept<never>(key))] as const;
+  const [main, quiz] = pages;
+  main.keep(card, "the rated answer");
+  await flushKept();
+  w.dispatchEvent(Object.assign(new w.Event("storage"), { key }));
+  quiz.open(card);
+  main.clear(card.id);
+  await Bun.sleep(3);
+  quiz.keep(card, "typed right after");
+  await flushKept(); // the clearing first, then the words
+  w.dispatchEvent(Object.assign(new w.Event("storage"), { key }));
+  expect(reviewDrafts(kept<never>(key)).answers(card).active?.text).toBe("typed right after");
+  quiz.keep(card, "typed before the rating");
+  main.open(card);
+  await Bun.sleep(3);
+  main.delete(card.id);
+  await flushKept();
+  expect(reviewDrafts(kept<never>(key)).answers(card).active).toBeUndefined();
 });

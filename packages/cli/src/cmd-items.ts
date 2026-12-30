@@ -28,7 +28,7 @@ import {
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
   addCourse, type CourseAdded, courseLessons, isCourseUrl, isPlaylistUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
   readPlaces, savePlace, type Place,
-  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, libraryRoot, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
+  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, libraryRoot, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, readAnnotations, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
   type AnchoredAnnotation, type Annotation, type AnnotationPatch, type PlanInput,
 } from "@ore/core";
 import type { Command } from "./types.ts";
@@ -188,8 +188,9 @@ const shownJson = async (lib: Library, item: Item, annotations: AnchoredAnnotati
 });
 export type ShownSource = Awaited<ReturnType<typeof shownJson>>;
 
-/** `ore highlight`: the highlight as written; `kept_from_feed` when it kept a Feed post as a source. */
-export type Highlighted = Annotation & { kept_from_feed?: true };
+/** `ore highlight`, `ore annotate`: the highlight as written; `had`, as it stood in the library just before (none for a
+ *  new one), which is what an Undo goes back to; `kept_from_feed` when it kept a Feed post as a source. */
+export type Highlighted = Annotation & { kept_from_feed?: true; had?: Annotation };
 
 /** A highlight or question as a reimport reports it. */
 const brief = (a: { id: string; exact: string; intent: string }) => ({ id: a.id, exact: a.exact, intent: a.intent });
@@ -417,9 +418,10 @@ export const itemCommands: Record<string, Command> = {
     options: { exact: { type: "string" }, intent: { type: "string" }, note: { type: "string" }, start: { type: "string" }, at: { type: "string" }, "looked-up": { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
-      const { item, a } = await withLock(paths.lock(lib), () => {
+      const { item, a, had } = await withLock(paths.lock(lib), () => {
         const item = findItem(lib, need(ref, "<item>"));
         const at = int(f.at, "at");
+        const before = readAnnotations(item);
         const a = at !== undefined
           ? addPoint(item, { at, note: need(str(f.note), "--note"), intent: oneOf(f.intent ?? "card", ["card", "question"] as const, "intent")! })
           : addHighlight(item, {
@@ -429,18 +431,18 @@ export const itemCommands: Record<string, Command> = {
             start: int(f.start, "start"),
             looked_up: f["looked-up"] === true,
           }, lib);
-        return { item, a };
+        return { item, a, had: before.find((x) => x.id === a.id) };
       });
       const kept = await keptFromFeed(lib, item);
-      return { data: { ...a, ...(kept ? { kept_from_feed: true } : {}) }, text: `Highlight ${a.id} (${marksOf(a).join(", ") || "keep"}) at ${a.start}-${a.end}${kept ? "\nKept from the Feed as a source" : ""}` };
+      return { data: { ...a, ...(had && { had }), ...(kept ? { kept_from_feed: true } : {}) }, text: `Highlight ${a.id} (${marksOf(a).join(", ") || "keep"}) at ${a.start}-${a.end}${kept ? "\nKept from the Feed as a source" : ""}` };
     },
   },
 
   annotate: {
-    usage: '<annotation> [--mark card|question|apply --enabled true|false | --marks=card,question,apply | --intent i] [--field keep|question|apply] [--note n [--note-was w]] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   toggle one mark or set all (--marks= clears); --field selects the note, question or plan for text and completion; deleted removes that question or plan, or the whole highlight without --field; --note-was keeps a concurrent edit above the new words',
+    usage: '<annotation> [--mark card|question|apply --enabled true|false | --marks=card,question,apply | --intent i] [--field keep|question|apply] [--note n [--note-was w | --if-note w]] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   toggle one mark or set all (--marks= clears); --field selects the note, question or plan for text and completion; deleted removes that question or plan, or the whole highlight without --field; --note-was keeps a concurrent edit above the new words, --if-note writes nothing when those words are not the ones there, and gives back the highlight as it is, `stands` on it',
     options: {
       mark: { type: "string" }, enabled: { type: "string" }, marks: { type: "string" }, field: { type: "string" },
-      note: { type: "string" }, "note-was": { type: "string" }, intent: { type: "string" }, status: { type: "string" },
+      note: { type: "string" }, "note-was": { type: "string" }, "if-note": { type: "string" }, intent: { type: "string" }, status: { type: "string" },
       exact: { type: "string" }, start: { type: "string" }, "looked-up": { type: "boolean" },
     },
     async run([ref], f) {
@@ -465,6 +467,7 @@ export const itemCommands: Record<string, Command> = {
         if (f.note !== undefined) {
           const target = field ?? patch.intent ?? (annotation.marks || patch.marks ? "keep" : annotation.intent);
           const note = (str(f.note) ?? "").trim(), stored = markText(annotation, target === "card" ? "keep" : target).trim();
+          if (f["if-note"] !== undefined && stored !== (str(f["if-note"]) ?? "").trim()) return { data: { ...annotation, stands: true }, text: `Annotation ${annotation.id} rev ${annotation.rev}\nIts words were changed since, so nothing was written` };
           merged = f["note-was"] !== undefined && !!stored && stored !== (str(f["note-was"]) ?? "").trim() && stored !== note;
           patch.note = (merged ? (note ? `${stored}\n\n${note}` : stored) : note) || undefined;
         }
@@ -476,7 +479,7 @@ export const itemCommands: Record<string, Command> = {
           throw new Error("nothing to change (--note, --mark, --marks, --intent, --status, --exact or --looked-up)");
         }
         const next = reviseAnnotation(item, annotation, patch, field);
-        return { data: merged ? { ...next, merged } : next, text: `Annotation ${next.id} rev ${next.rev}${merged ? "\nThe note had changed since: both are kept" : ""}` };
+        return { data: { ...next, had: annotation, ...(merged && { merged }) }, text: `Annotation ${next.id} rev ${next.rev}${merged ? "\nThe note had changed since: both are kept" : ""}` };
       });
     },
   },
