@@ -2461,7 +2461,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return marginPlace(line, {
       left: Math.max(left, panel.left + 8), right: panel.right - 8,
       top: Math.max(top, panel.top + 8, side.lastElementChild.getBoundingClientRect().bottom + 16),
-      bottom: Math.min(bottom, panel.bottom - 76), // the tutor button
+      bottom: Math.min(bottom, panel.bottom - 76), // the radio's button
     }, size);
   }
 

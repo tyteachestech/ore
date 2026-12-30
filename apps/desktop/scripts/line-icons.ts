@@ -22,6 +22,8 @@ const LINE: Record<string, string> = {
   CaretDown: "down_line",
   CaretLeft: "left_line",
   CaretRight: "right_line",
+  CaretsRight: "arrows_right_line",
+  At: "at_line",
   CaretUp: "up_line",
   CaretUpDown: "selector_vertical_line",
   ChatCircleDots: "chat_3_line",

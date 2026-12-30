@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Locator, type Page } from "playwright";
-import { AGENTS, BRIDGE, FIXTURES, journey, LIB, openSource, ore, reveal, select, settled, startReview, TESTING, unchip, until } from "../harness";
+import { AGENTS, BRIDGE, FIXTURES, journey, LIB, openSource, ore, reveal, select, settled, startReview, TESTING, unchip, until, chatMode, addToMessage } from "../harness";
 
 // Quiz me starts Review for exactly the requested skills, independent of other flags (F1838).
 function quizRequest(page: Page, ...skills: string[]) {
@@ -14,12 +14,12 @@ function quizRequest(page: Page, ...skills: string[]) {
   });
 }
 
-journey("tutor mole: it sits at the bottom right on every screen, pages keep room to scroll clear of it, and a quiz panel hides it (D160, D168)", async (page) => {
+journey("tutor mole: it sits at the bottom left on every screen, a quiz panel's too, and pages keep room to scroll clear of it (D-new-notion-ai-mole)", async (page) => {
   const button = page.getByRole("button", { name: "Open the tutor" });
   const vp = page.viewportSize()!;
   const check = async (where: string, scroller: string) => {
     const b = (await button.boundingBox())!;
-    if (Math.abs(vp.width - (b.x + b.width) - 16) > 1 || Math.abs(vp.height - (b.y + b.height) - 16) > 1) throw new Error(`${where}: the mole is not 16px in from the bottom right corner (${b.x}, ${b.y})`);
+    if (Math.abs(b.x - 16) > 1 || Math.abs(vp.height - (b.y + b.height) - 16) > 1) throw new Error(`${where}: the mole is not 16px in from the bottom left corner (${b.x}, ${b.y})`);
     // The last line of what scrolls under it can come up above it.
     const room = await page.locator(scroller).first().evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
     if (room < vp.height - b.y) throw new Error(`${where}: ${scroller} keeps ${room}px at its foot, less than the mole's ${vp.height - b.y}px`);
@@ -32,9 +32,10 @@ journey("tutor mole: it sits at the bottom right on every screen, pages keep roo
   await check("reader", ".mynotes-text");
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.locator("section.quiz").waitFor();
-  await until("the quiz panel's corner is its own", async () => !(await button.isVisible()));
+  await check("Finish", ".sidebar");
+  const [radio, quiz] = [(await page.locator(".radio-orb").boundingBox())!, (await page.locator("section.quiz").boundingBox())!];
+  if (radio.x + radio.width > quiz.x) throw new Error("the quiz panel covers the radio");
   await page.keyboard.press("Escape");
-  await button.waitFor();
 });
 
 journey("tutor mole: the mouse landing on him gets a friendly move that ends, the next one is another, and focus alone gets none (D320)", async (page) => {
@@ -69,7 +70,7 @@ journey("tutor mole: the mouse landing on him gets a friendly move that ends, th
   await button.click();
   const field = page.getByLabel("Message the tutor");
   await field.fill("Why");
-  const perched = page.locator(".tutor-mole .mole");
+  const perched = page.locator(".tutor .mole").first();
   await perched.click();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await until("Reduce Motion ends the tap without freezing the face", async () => await perched.getAttribute("data-mood") === "idle");
@@ -157,6 +158,8 @@ journey("tutor: words he selects in the source ride with his next message as a v
   const chip = tutor.locator(".tutor-chip", { has: page.getByRole("button", { name: "Leave the selected words out" }) });
   await field.waitFor();
   if (await chip.count()) throw new Error("a quote with nothing selected");
+  await chatMode(page, "Sidebar"); // floating, it stands over the start of the lines he selects
+  await until("the page is still", async () => (await page.locator("html[data-morph]").count()) === 0);
   // A few words that sit in one run of text, from the nth paragraph long enough to have them.
   const wordsOf = (n: number) => page.evaluate((n) => {
     const runs = [...document.querySelectorAll(".doc p")].flatMap((p) => [...p.childNodes].filter((c) => c.nodeType === 3 && c.textContent!.trim().split(/\s+/).length > 8).slice(0, 1));
@@ -197,6 +200,7 @@ journey("tutor: words he selects in the source ride with his next message as a v
   await field.fill("And then?");
   await page.keyboard.press("Enter");
   if (/--selected=/.test((await next).postData() ?? "")) throw new Error("the selected words went again with the next message");
+  await chatMode(page, "Floating");
 });
 
 // F2298 (learning week, 2026-12-22): ⌘J took the passage he had picked; the tutor's button,
@@ -265,12 +269,12 @@ journey("tutor: ⌘J opens it over the source it sees, a reply shows its sources
   // It floats by default; docked, it takes the side panel's place, and the panel comes back when it closes.
   const side = page.locator(".mynotes");
   await side.waitFor();
-  await tutor.getByRole("button", { name: "Dock to the side" }).click();
+  await chatMode(page, "Sidebar");
   await until("docked, the side panel steps aside", async () => (await side.count()) === 0);
   await page.keyboard.press("Meta+j");
   await side.waitFor();
   await page.keyboard.press("Meta+j");
-  await tutor.getByRole("button", { name: "Float over the page" }).click();
+  await chatMode(page, "Floating");
   await side.waitFor();
   await page.keyboard.press("Escape");
 });
@@ -579,8 +583,8 @@ journey("tutor draft: a half-written message and its @ mention survive closing a
   await list.getByRole("option", { name: new RegExp(AGENTS) }).waitFor();
   // Hold the slide open: an @ result above the moving field stays clickable in either direction.
   const slow = await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
-  for (const [name, letter] of [["Dock to the side", "e"], ["Float over the page", "n"]] as const) {
-    await tutor.getByRole("button", { name }).click();
+  for (const [name, letter] of [["Sidebar", "e"], ["Floating", "n"]] as const) {
+    await chatMode(page, name);
     const visible = await list.evaluate(list => {
       const r = list.getBoundingClientRect();
       return !!list.closest("[data-fitting]") && list.contains(document.elementFromPoint(r.left + 24, r.top + 16));
@@ -688,6 +692,7 @@ journey("tutor skill page: opened on a skill's page it is scoped to that skill, 
     // A skill with no sources has nothing to search: no chip, nothing scoped.
     await skillPage(/^Distributed/);
     await page.keyboard.press("Meta+j");
+    await chatMode(page, "Sidebar"); // floating, it stands over the sidebar's skills
     if (await fresh.isEnabled()) await fresh.click(); // an earlier journey's thread
     if (skillsIn(await send("Hi")).length) throw new Error("a skill with no sources was sent");
     if (await chips.count()) throw new Error(`a skill with no sources shows a chip: ${await chips.allTextContents()}`);
@@ -696,7 +701,7 @@ journey("tutor skill page: opened on a skill's page it is scoped to that skill, 
     if ((await chips.count()) !== 1) throw new Error(`want one chip, the skill's: ${await chips.allTextContents()}`);
     // Quiz me with no @ in effect takes the page's skill.
     const quiz = quizRequest(page, "learning");
-    await tutor.getByRole("button", { name: "Quiz me" }).click();
+    await addToMessage(page, /^Quiz me/);
     await quiz;
     await page.locator(".review").waitFor();
     await page.keyboard.press("Escape");
@@ -739,6 +744,7 @@ journey("tutor skill page: opened on a skill's page it is scoped to that skill, 
     if (await chips.locator(".skill-icon").count()) throw new Error("a skill chip shows beside the open source");
     if (!(await send("Why?")).some((a) => a.startsWith("--item="))) throw new Error("the open source was not sent");
   } finally {
+    await chatMode(page, "Floating").catch(() => {});
     await page.unroute(/\/ore$/);
   }
   await page.keyboard.press("Escape");
@@ -798,7 +804,7 @@ journey("tutor stop and copy: the send button stops a reply (⌘. too), words wr
     await page.keyboard.press("Meta+.");
     await tutor.getByText("Stopped", { exact: true }).waitFor();
     await tutor.getByText("Half a thought", { exact: true }).waitFor();
-    const mood = await tutor.locator(".tutor-mole .mole").getAttribute("data-mood");
+    const mood = await tutor.locator(".tutor-name .mole").getAttribute("data-mood");
     if (mood !== "idle") throw new Error(`the miner replayed a previous reply after Stop: ${mood}`);
     // Saved with who wrote it, as a whole reply is (F186).
     await until("the stopped reply is saved with its AI stamp", async () => {
@@ -843,12 +849,11 @@ journey("tutor attach: the paperclip attaches an image and a text file as chips,
     if (await fresh.isEnabled()) await fresh.click();
     // The starters are rows, each with its icon.
     if ((await tutor.locator(".tutor-starters .menu-item svg").count()) !== 3) throw new Error("each starter row should lead with an icon");
-    const attach = tutor.getByRole("button", { name: "Attach a file" });
     await pick([join(FIXTURES, "book.epub")]);
-    await attach.click();
+    await addToMessage(page, /^Attach/);
     await page.locator(".toast").getByText("the tutor can't read a .epub file").waitFor();
     await pick([join(FIXTURES, "screenshot.png"), notes]);
-    await attach.click();
+    await addToMessage(page, /^Attach/);
     await tutor.locator(".tutor-chip", { hasText: "screenshot.png" }).waitFor();
     await tutor.locator(".tutor-chip", { hasText: "notes.txt" }).waitFor();
     await unchip(tutor, "Remove “notes.txt”");
@@ -896,8 +901,9 @@ journey("tutor pending: closing mid-reply asks once; a new chat keeps its own re
   await field.fill("First question");
   await page.keyboard.press("Enter");
   await tutor.getByText("Reading your sources…").waitFor();
-  // D186: one mole by the field, and the newest bubble is the one with the tail.
-  await tutor.locator(".tutor-mole .mole").waitFor();
+  // One mole, by the chat's name, once there is a conversation.
+  await tutor.locator(".tutor-name .mole").waitFor();
+  if ((await tutor.locator(".mole").count()) !== 1) throw new Error("the chat should show one mole");
   if ((await tutor.locator(".ask-ai.newest").count()) !== 1) throw new Error("the chat should mark exactly one newest reply");
   await page.keyboard.press("Escape");
   await until("Esc closes it", async () => (await tutor.count()) === 0);
@@ -1389,9 +1395,8 @@ journey("tutor Show me: a half-written reply and its @ mention stay in the box w
 journey("tutor Quiz me: opens Review on the due cards of the source's skills, and Esc comes back", async (page) => {
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
-  const tutor = page.getByRole("complementary", { name: "Tutor" });
   const sent = quizRequest(page, "learning", "teaching");
-  await tutor.getByRole("button", { name: "Quiz me" }).click();
+  await addToMessage(page, /^Quiz me/);
   await sent;
   await page.locator(".review").waitFor();
   await page.keyboard.press("Escape");
@@ -1561,7 +1566,7 @@ journey("tutor versions: Try another reply keeps the first under ‹ 1 / 2 ›, 
   await pager.getByText("2 / 2").waitFor();
   await pager.getByRole("button", { name: "Previous version" }).click();
   await pager.getByText("1 / 2").waitFor();
-  if (await tutor.locator(".tutor-mole .mole").getAttribute("data-mood") !== "idle") throw new Error("a previous version got the new reply's reaction");
+  if (await tutor.locator(".tutor-name .mole").getAttribute("data-mood") !== "idle") throw new Error("a previous version got the new reply's reaction");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   if (!(await pager.getByRole("button", { name: "Previous version" }).isDisabled())) throw new Error("Previous is live on the first version");
   // Edit: his message in a field, Esc leaves it, Enter sends the new words as a third version.
@@ -2047,7 +2052,7 @@ journey("tutor: a message waiting on a reply stays with its chat when he leaves 
     await page.locator(".tutor-chats [cmdk-item]", { hasText: "Beta question" }).first().click();
     await tutor.getByText("Reply to Beta question").waitFor();
     if (await waiting.count()) throw new Error("the waiting message followed him into another chat");
-    if (await tutor.locator(".tutor-mole .mole").getAttribute("data-mood") !== "idle") throw new Error("switching chats celebrated the old reply again");
+    if (await tutor.locator(".tutor-name .mole").getAttribute("data-mood") !== "idle") throw new Error("switching chats celebrated the old reply again");
     release!();
     await until("the waiting message is asked once its reply lands", async () => asked.includes("Alpha follow-up"), 6000);
     await until("it is saved in its own chat, with its reply", async () => {

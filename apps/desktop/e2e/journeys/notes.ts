@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, editorAwake, FIXTURES, journey, loaded, noteSaved, openSource, ore, hold, isHeld, unhold, select, TESTING, until } from "../harness";
+import { AGENTS, editorAwake, FIXTURES, journey, loaded, noteSaved, openSource, ore, hold, isHeld, unhold, select, TESTING, until, chatMode } from "../harness";
 
 journey("notebook: a cell's output is folded until he opens it, a click or Enter shows it, and a highlight on the text around it still lands (D199)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "numpy.ipynb"), "--no-enrich")) as { id: string };
@@ -641,12 +641,12 @@ journey("source note: Collected, the docked tutor and another source each come b
   await back("after Collected");
   await page.keyboard.press("Meta+j");
   const tutor = page.getByRole("complementary", { name: "Tutor" });
-  await tutor.getByRole("button", { name: "Dock to the side" }).click();
+  await chatMode(page, "Sidebar");
   await until("docked, the side panel steps aside", async () => (await side.count()) === 0);
   await page.keyboard.press("Meta+j");
   await back("after the docked tutor");
   await page.keyboard.press("Meta+j");
-  await tutor.getByRole("button", { name: "Float over the page" }).click();
+  await chatMode(page, "Floating");
   await page.getByRole("textbox", { name: "Message the tutor" }).focus();
   await page.keyboard.press("Escape");
   await until("the tutor closes", async () => (await tutor.count()) === 0);
