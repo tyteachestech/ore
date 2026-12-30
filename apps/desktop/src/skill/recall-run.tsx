@@ -47,7 +47,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   const [run, setRun] = useHeld<RecallRun>(`${skill.id} run`, newRun);
   const [recap, setRecap] = useHeld(`${skill.id} recap`, false);
   /** Ten minutes on this skill, while it runs (D442), and whether its recall is at Read what you missed. */
-  const [ten, setTen] = useHeld<Ten | null>(`${skill.id} ten`, null);
+  const [planned, setTen] = useHeld<Ten | null>(`${skill.id} ten`, null);
   const [reading, setReading] = useState(false);
   /** Bumped when the strip goes back to Recall: the recall starts again from its field, not where it was. */
   const [round, setRound] = useState(0);
@@ -78,7 +78,15 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   /** He is done with part `i`: what it showed goes (a recall started there again starts fresh). */
   const leavePart = (i: number) => dropHeld(`${skill.id} ${i} `);
   /** Whatever was on ends, and a new run starts. */
-  const fresh = () => (dropHeld(`${skill.id} `), setPartAt(null), setRecap(false), setRun(newRun()), onStart?.());
+  const fresh = () => {
+    dropHeld(`${skill.id} `);
+    setTen(null);
+    setReading(false);
+    setPartAt(null);
+    setRecap(false);
+    setRun(newRun());
+    onStart?.();
+  };
   const start = (i: number) => (fresh(), setPartAt(i));
   /** On the overview: the part itself, else the thing to do next. */
   const homeSpot = (i?: number) => (i === undefined ? null : home?.current?.querySelector<HTMLElement>(`.sh-part[data-part="${i}"]`)) ?? home?.current?.querySelector<HTMLElement>(".sh-ask");
@@ -105,6 +113,10 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
   const nowTry = tries.ts?.find((t) => t.active);
   /** Its try is asked about only if not asked today (Review's check-in) and not just written up (F2301). */
   const asksPlans = useAsksPlans(), askTry = useAskable(nowTry) && asksPlans;
+  // Review may have asked while he recalled the note. Keep an open form when it marks itself asked.
+  const ten = planned && planned.at !== "try" && !askTry
+    ? { ...planned, steps: planned.steps.filter(s => s !== "try") }
+    : planned;
   // Asked here, so Review's check-in leaves it for today.
   useEffect(() => void (ten?.at === "try" && nowTry && markAsked(nowTry.id)), [ten?.at, nowTry?.id]);
   /** Once run on this visit, the button stays where Stop puts focus back, even when its try was just asked (F2255). */
@@ -137,6 +149,7 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
     tenButton()?.focus();
   }, [ten]);
   const tenTo = (at: TenStep) => {
+    if (at === "try" && (!asksPlans || !nowTry || !askable(nowTry))) at = "recap";
     if (ten?.part != null && at !== "read") leavePart(ten.part);
     setReading(false);
     if (at === "recall") setRound((r) => r + 1);
@@ -191,10 +204,13 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, 
             skip="Not yet"
             onSkip={() => { markHabit(nowTry.id, { notYet: new Date().toISOString() }); tenTo("recap"); }}
             onward="Next: the recap"
-            onSave={async (text, mine, next) => {
-              const ok = await tries.did(nowTry, text, mine, next);
-              if (ok) setRun((r) => ({ ...r, tried: text }));
-              return ok;
+            onSave={(text, mine, next) => {
+              const use = Symbol();
+              return tries.did(nowTry, text, mine, next, on => setRun(r => {
+                // Undo only this use. Redo only over the same recap it originally changed.
+                if (r.use !== (on ? run.use : use)) return r;
+                return { ...r, use: on ? use : run.use, tried: on ? text : run.tried };
+              }));
             }}
             onClose={() => tenTo("recap")}
             onEscape={stopTen}

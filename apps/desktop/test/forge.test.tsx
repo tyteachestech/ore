@@ -516,3 +516,147 @@ test("in Review, going on still starts the review when a redo cleared the draft 
   await act(async () => root.unmount());
   at.remove();
 });
+
+// Ten minutes shares the active try, the asked-today record and the window's Undo history with Review.
+async function guided() {
+  const { useSkillRecall } = await import("../src/skill/recall-run");
+  const id = crypto.randomUUID();
+  const plan = { id, item: "book", note: "Ask first", status: "open", active: true, point: true };
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
+    if (args[0] === "tries") return { tries: [plan], warning: null };
+    if (args[0] === "settings") return { review: { ask_plans: true } };
+    if (args[0] === "tried") return plan;
+    return [];
+  } } });
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  let recall!: ReturnType<typeof useSkillRecall>, history!: ReturnType<typeof useToast>;
+  function Page() {
+    history = useToast();
+    const tries = useTries(id, history.notify);
+    recall = useSkillRecall({
+      skill: { id, name: "Learning" } as Skill, notes: { text: "Note" } as never,
+      parts: ["Retrieval", "Counterexamples"].map(heading => ({ heading, depth: 2, lines: ["A line"] })),
+      tries, blocked: false, notify: history.notify, host: { current: host }, toPart() {}, tenButton: () => null,
+      onOpenSource() {}, onPassage() {},
+    });
+    return <TooltipProvider>{recall.view}</TooltipProvider>;
+  }
+  await act(async () => root.render(<Page />));
+  await act(async () => recall.onTen!());
+  return { id, host, get recall() { return recall; }, get history() { return history; },
+    click: (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click()),
+    close: () => act(async () => { root.unmount(); host.remove(); }) };
+}
+
+test("Ten minutes drops a pending try when Review asks it during recall", async () => {
+  const { markAsked } = await import("../src/try-asked");
+  const g = await guided();
+  try {
+    expect(g.host.textContent).toContain("Your try");
+    await act(async () => markAsked(g.id));
+    expect(g.host.textContent).not.toContain("Your try");
+    expect(g.host.querySelectorAll(".ten-seg")).toHaveLength(3);
+    await g.click('[aria-label="Skip to Recap"]');
+    expect(g.host.textContent).toContain("Ten minutes done");
+  } finally { await g.close(); }
+});
+
+test("choosing a note section replaces Ten minutes even while its page stays mounted", async () => {
+  const g = await guided();
+  try {
+    expect(g.host.textContent).toContain("Retrieval");
+    await act(async () => g.recall.start(1));
+    expect(g.host.textContent).toContain("Counterexamples");
+    expect(g.host.querySelector(".ten-strip")).toBeNull();
+    await act(async () => g.recall.close());
+    expect(g.recall.view).toBeNull();
+  } finally { await g.close(); }
+});
+
+test("the recap follows Undo and Redo of its own use, even without a reflection", async () => {
+  const g = await guided();
+  try {
+    await g.click('[aria-label="Skip to Your try"]');
+    await g.click(".try-did-actions button");
+    const recap = () => g.host.querySelector(".recap-did")?.textContent;
+    expect(recap()).toContain("Logged a use");
+    await act(async () => g.history.undo());
+    expect(recap()).not.toContain("Logged a use");
+    await act(async () => g.history.redo());
+    expect(recap()).toContain("Logged a use");
+    await act(async () => g.recall.onTen!());
+    await g.click('[aria-label="Skip to Recap"]');
+    await act(async () => g.history.undo());
+    await act(async () => g.history.redo());
+    expect(recap()).not.toContain("Logged a use");
+  } finally { await g.close(); }
+});
+
+async function checkIn(uses: { ts: string; reflection?: string }[], save = Promise.resolve()) {
+  const previousEvent = g.CustomEvent;
+  g.CustomEvent = w.CustomEvent; // Radix dispatches its focus events on this window.
+  const { ReviewCheckIn } = await import("../src/ReviewCheckIn");
+  const { TryMoment, clearTryMoment } = await import("../src/TryMoment");
+  const plan = { id: crypto.randomUUID(), note: "Pause before answering", point: true, ts: "2020-01-01", status: "open", uses };
+  localStorage.removeItem("ore.try-checkin");
+  let writes = 0;
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
+    if (args[0] === "settings") return { review: { ask_plans: true } };
+    if (args[0] === "tries") return [plan];
+    if (args[0] === "tried") {
+      await save;
+      writes++;
+      plan.uses.push({ ts: new Date().toISOString() });
+      return plan;
+    }
+    return [];
+  } } });
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  function Page() {
+    const { notify } = useToast();
+    return <TooltipProvider><ReviewCheckIn pick={null} skills={[]} notify={notify} onClose={() => {}}>First exercise</ReviewCheckIn><TryMoment /></TooltipProvider>;
+  }
+  await act(async () => root.render(<Page />));
+  return { host, get writes() { return writes; },
+    click: (label: string) => act(async () => [...host.querySelectorAll("button")].find(b => b.textContent === label)!.click()),
+    close: () => act(async () => { root.unmount(); clearTryMoment(plan.id); host.remove(); g.CustomEvent = previousEvent; }) };
+}
+
+test("Review shows the last nonblank reflection once before Yes and once while reflecting", async () => {
+  const q = await checkIn([{ ts: "2020-02-01", reflection: "They had time to think." }, { ts: "2020-03-01", reflection: "  " }]);
+  try {
+    const prior = () => [...q.host.querySelectorAll(".try-last")].map(p => p.textContent);
+    expect(q.host.textContent).toContain("Did it come up?");
+    expect(prior()).toEqual(["Last time They had time to think."]);
+    expect(q.writes).toBe(0);
+    await q.click("Yes, I used it");
+    expect(q.writes).toBe(1);
+    expect(prior()).toEqual(["Last time They had time to think."]);
+  } finally { await q.close(); }
+});
+
+test("a first use saved after leaving the check-in stays saved without a gem over the exercise", async () => {
+  const held = Promise.withResolvers<void>();
+  const q = await checkIn([], held.promise);
+  try {
+    expect(q.host.querySelector(".try-last")).toBeNull();
+    await q.click("Yes, I used it");
+    await q.click("Not yet");
+    expect(q.host.textContent).toBe("First exercise");
+    await act(async () => held.resolve());
+    expect(q.writes).toBe(1);
+    expect(q.host.querySelector(".try-moment")?.textContent).toBeUndefined();
+  } finally { await q.close(); }
+});
+
+test("a first use saved on the check-in earns its gem until Start review", async () => {
+  const q = await checkIn([]);
+  try {
+    await q.click("Yes, I used it");
+    expect(q.host.querySelector(".try-moment")?.textContent).toContain("Your first real use");
+    await q.click("Start review");
+    expect(q.host.textContent).toBe("First exercise");
+  } finally { await q.close(); }
+});

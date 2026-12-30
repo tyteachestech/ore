@@ -1631,3 +1631,61 @@ test("the Undo button stays while an undo saves, when its step is off the histor
   await undoing;
   expect([t.s.busy, t.s.canUndo]).toEqual([false, false]);
 });
+
+for (const quick of [false, true]) test(`midnight drops yesterday's prefetched rating dates (${quick ? "quick quiz" : "Review"})`, async () => {
+  try {
+    const { t } = await late(undefined, quick);
+    t.s.loadAhead("b");
+    setSystemTime(new Date(2026, 0, 6, 0, 1));
+    t.s.dayChanged();
+    t.on("a");
+    t.s.later();
+    expect(t.s.takeAhead("b")).toBeUndefined();
+  } finally { setSystemTime(); }
+});
+
+test("a new day's forecast belongs only to the same turn, including after undoing Later", async () => {
+  try {
+    setSystemTime(new Date(2026, 2, 7, 23, 59));
+    const first = { ...card("a"), history: { next: { 1: "yesterday's forecast" } } } as CardFull;
+    const t = await open({ first, slow: ["card"] });
+    const a = (await t.s.takeAhead("a"))!;
+    expect(t.s.forecast(a)?.next[1]).toBe("yesterday's forecast");
+    setSystemTime(new Date(2026, 2, 8, 9, 0));
+    t.s.dayChanged();
+    const stale = t.s.refreshForecast(a);
+    expect(t.s.forecast(a)).toBeUndefined();
+    t.on("a", "typed and checked");
+    t.s.later();
+    await t.steps.at(-1)!.undo!();
+    expect(t.s.takeRestored("a")).toBe("typed and checked");
+    const fresh = t.s.refreshForecast(a);
+    t.waiting[1]!.land({ ...a, history: { next: { 1: "tomorrow" } } });
+    await fresh;
+    t.waiting[0]!.land({ ...a, history: { next: { 1: "stale" } } });
+    await stale;
+    expect(t.s.forecast(a)?.next[1]).toBe("tomorrow");
+    expect(t.wrote("card show a --review")).toHaveLength(2);
+  } finally { setSystemTime(); }
+});
+
+test("an edit or the original after Bad version keeps the forecast from the command's starting day", async () => {
+  const t = await open();
+  const saved = { ...card("a"), answer: "Corrected", history: { next: { 1: "tomorrow" } } } as CardFull;
+  try {
+    setSystemTime(new Date(2026, 2, 7, 23, 59));
+    const edited = await t.s.load("a", async () => saved);
+    expect(t.s.forecast(edited)).toEqual(saved.history);
+    await t.s.refreshForecast(edited);
+    expect(t.wrote("card show")).toHaveLength(0);
+
+    const reply = Promise.withResolvers<CardFull>();
+    const pending = t.s.load("a", () => reply.promise);
+    setSystemTime(new Date(2026, 2, 8, 0, 1));
+    reply.resolve({ ...saved });
+    const original = await pending;
+    expect(t.s.forecast(original)).toBeUndefined();
+    await t.s.refreshForecast(original);
+    expect(t.wrote("card show a --review")).toHaveLength(1);
+  } finally { setSystemTime(); }
+});

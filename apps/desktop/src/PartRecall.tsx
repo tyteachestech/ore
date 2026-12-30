@@ -13,8 +13,14 @@ import { ExerciseText, Formulas } from "./ExerciseText";
 import { Working } from "./Working";
 
 /** What one run of recalls did, part after part, for the recap at its end. */
-export type RecallRun = { recalled: string[]; missed: string[]; read: { line: string; title: string }[]; added: string[]; /** How his try went, in Ten minutes. */ tried?: string };
-export const newRun = (): RecallRun => ({ recalled: [], missed: [], read: [], added: [] });
+export type RecallRun = {
+  recalled: string[]; missed: string[]; read: { line: string; title: string }[]; added: string[];
+  /** Each run and each use has its own identity, even with identical reflections. */
+  use: symbol;
+  /** How his try went in Ten minutes. Empty for a use with no reflection, absent for no use. */
+  tried?: string;
+};
+export const newRun = (): RecallRun => ({ recalled: [], missed: [], read: [], added: [], use: Symbol() });
 
 /** A recall in progress outlives its page: a passage opened in the Reader and Back return to it as he left it. In
  *  memory only, by skill; the page drops it when he leaves the recall himself. */

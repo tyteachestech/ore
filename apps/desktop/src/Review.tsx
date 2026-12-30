@@ -280,6 +280,9 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   // Midnight with an exercise open: the quick quiz's ring starts the new day at once, not at the next rating.
   const day = useDay();
   useEffect(() => s.dayChanged(), [day]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (card) void s.refreshForecast(card);
+  }, [card, day, s, s.turn]);
 
   // A setting changed while the session is open: its goal and the day's new-exercise limit follow the saved ones.
   const changes = useLibraryChanges();
@@ -630,7 +633,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       // Consume the second click of the same press, even when it reached us late.
       if ((click?.detail ?? 0) > 1 || Date.now() - guardAt.current < GUARD_MS) return click?.preventDefault();
     }
-    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { remix: !!card.variant });
+    const after = momentFor(s.forecast(card), rating as 1 | 2 | 3 | 4, { remix: !!card.variant });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
       card, rating, conf, answer, grade: grade ?? read, late: card.kind === "prompt" && !marks ? checking.current?.then((g) => (checks.fits(g, card.rubric.length) ? g : null)) : null, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
@@ -684,7 +687,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
       dropAhead();
       try {
         await ore("variant", "reject", id, variant);
-        const original = await ore<CardFull>("card", "show", id);
+        const original = await loadCard(id, () => ore<CardFull>("card", "show", id));
         reset();
         setCard(original);
         s.clock();
@@ -722,7 +725,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
     ];
     if (!changed.length) return;
     dropAhead();
-    const saved = await ore<CardFull>("card", "set", c.id, ...changed, ...(ai !== undefined ? [opt("ai", JSON.stringify(ai))] : []), ...variantOpt(c));
+    const saved = await loadCard(c.id, () => ore<CardFull>("card", "set", c.id, ...changed, ...(ai !== undefined ? [opt("ai", JSON.stringify(ai))] : []), ...variantOpt(c)));
     const s = now.current;
     setCard((cur) => (cur?.id === c.id ? saved : cur));
     // New key points: the AI's grade was for the old ones, so it goes (and one still on its way). A point
@@ -922,7 +925,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
   // shown, on the Mac and the iPhone (D364, F887): nothing that loads above them, the passage first, can move them.
   const rateRow = phase === "checked" && card && entry && !end && (
     <>
-      <RateLine key={card.id} next={card.history?.next ?? null} at={landed ?? preview ?? suggested ?? 3} landed={landed} color={skillOf(entry.skills[0] ?? "").color} onAim={setPreview} onPick={rate}>
+      <RateLine key={card.id} next={s.forecast(card)?.next ?? null} at={landed ?? preview ?? suggested ?? 3} landed={landed} color={skillOf(entry.skills[0] ?? "").color} onAim={setPreview} onPick={rate}>
         {(place) => RATINGS.map((r, i) => (
           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
             <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-on={i + 1 === (landed ?? preview ?? suggested ?? 3) || undefined} data-armed={guard === i + 1 || undefined} disabled={busy} style={place(i)} onClick={(e) => rate(i + 1, !e.detail, e)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPreview(i + 1)}>

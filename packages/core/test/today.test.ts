@@ -1155,3 +1155,22 @@ test("what follows the easy opening after a break is still paced: at most two li
   expect(ids.slice(0, 8).every((id) => id.startsWith("good"))).toBe(true);
   expect(ids.slice(8, 26).map((id) => id[0]).join("")).toBe("hhg".repeat(6));
 });
+
+test("Home and Review exclude archived-only drafts from tomorrow's count until unarchived", async () => {
+  const { lib, item } = await library(1);
+  await archiveSkill(lib, "learning", true);
+  const now = T();
+  expect(today(lib, now)).toMatchObject({ exercises: 1, due: 0, new_waiting: 0 });
+  const explicit = reviewOpening(lib, now, { item: item.meta.id, newLimit: false });
+  expect(explicit.queue).toHaveLength(1);
+  expect(explicit.today?.new_waiting).toBe(0);
+  for (const skills of [[], ["learning", "teaching"]]) {
+    writeNewCard(lib, { kind: "card", item: item.meta.id, skills, topics: [], content_type: "fact", question: `Q ${skills.length}?`, answer: "A", rubric: [] });
+  }
+  await setReviewSettings(lib, { new_per_day: 0 });
+  expect(today(lib, now)).toMatchObject({ exercises: 3, due: 0, new_waiting: 2 });
+  await setReviewSettings(lib, { new_per_day: 1 });
+  expect(today(lib, now)).toMatchObject({ due: 1, new_waiting: 1 });
+  await archiveSkill(lib, "learning", false);
+  expect(today(lib, now)).toMatchObject({ due: 1, new_waiting: 2 });
+});

@@ -5,7 +5,7 @@ import { loadPath } from "./home-path";
 import type { ReviewSettings } from "../../../packages/cli/src/answers";
 import { ore, PHONE, type Try } from "./ore";
 import { pickArgs } from "./review-session";
-import { kept, load, save, useLibraryChanges } from "./util";
+import { kept, load, save, useDay, useLibraryChanges } from "./util";
 
 /** "Did you try it?" is asked about one try at most once a day, wherever it comes up (Review's check-in, D324, or
  *  Ten minutes' Your try, D442), and not in the days after he wrote how it went (F2301: in the learning-week
@@ -77,6 +77,7 @@ export function useAsksPlans(): boolean {
 
 /** `askable`, drawn again when a question is asked anywhere in the app. */
 export function useAskable(t: Pick<Try, "id" | "uses" | "done_at"> | undefined): boolean {
+  useDay();
   useSyncExternalStore(listen, () => version);
   return !!t && askable(t);
 }

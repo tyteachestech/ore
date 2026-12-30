@@ -93,3 +93,16 @@ test("the first time he solves one as a new case says so instead (D66)", () => {
   expect(line([[70, 3], [38, 3]], 2, { remix: true })).toBe("held: +7 days");
   expect(line([[70, 3], [38, 3]], 3, { remix: true, applied: true })).toBe("held: +5 weeks");
 });
+
+test("successive recoveries stay above the miss even when it falls outside the memory line", () => {
+  for (const rating of [2, 3] as const) {
+    const steps = stepsOf(h([[130, 3], [40, 3], [4, 1], [3, 3], [0, rating]]).reviews);
+    const miss = heightsOf(steps)[2]!;
+    for (const length of [8, 4, 2]) {
+      const [first, second] = heightsOf(steps.slice(-length)).slice(-2);
+      expect(first).toBeCloseTo(miss + 0.08);
+      expect(second).toBe(first);
+    }
+    expect(steps.at(-1)).toMatchObject({ held: 3, best: 90 });
+  }
+});

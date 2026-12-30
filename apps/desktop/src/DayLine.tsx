@@ -121,10 +121,12 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
   useEffect(() => {
     let x = to.current.x, v = 0, lift = 0, frame = 0, last = 0;
     const dot = () => svg.current?.querySelector<SVGCircleElement>(".day-dot");
-    const draw = (t: number) => {
+    const draw = (t?: number) => {
       const s = to.current, el = svg.current;
       if (!el) return;
-      const down = s.landed ? Math.min(1, (t - s.landed) / 120) : 0, wave = s.landed ? (t - s.landed) / (LAND_MS + 120) : -1;
+      // No frame time under Reduce Motion: land at once, without a wave.
+      const elapsed = s.landed && t !== undefined ? Math.max(0, t - s.landed) : 0;
+      const down = s.landed && t === undefined ? 1 : Math.min(1, elapsed / 120), wave = elapsed / (LAND_MS + 120);
       dot()?.setAttribute("cx", x.toFixed(2));
       dot()?.setAttribute("cy", String(BASE + 10 * (1 - (1 - down) ** 3)));
       dot()?.setAttribute("r", String(5 - 2 * down));
@@ -142,7 +144,12 @@ export function RateLine({ next, at, landed, color, onAim, onPick, children }: {
       else frame = requestAnimationFrame(step);
     };
     run.current = () => {
-      if (still()) return (x = to.current.x), (v = 0), (lift = 0), draw(0);
+      if (still()) {
+        cancelAnimationFrame(frame);
+        frame = last = v = lift = 0;
+        x = to.current.x;
+        return draw();
+      }
       if (!frame) frame = requestAnimationFrame(step);
     };
     draw(0);

@@ -300,6 +300,7 @@ export class ReviewSession<S> {
     // `session start`, not after it: this read waited a whole command for a write it doesn't use.
     // What to review may have asked already.
     const args = pickArgs(this.pick, this.source);
+    const opened = localDay();
     const opening = orAhead<ReviewOpening>(run, openingArgs(args, quick), started);
     dropAhead();
     opening.catch(() => {});
@@ -336,6 +337,7 @@ export class ReviewSession<S> {
         if (asked > 0) q.unshift(...q.splice(asked, 1));
         // The first question can travel with the queue. Only its own head
         // can consume it, once, just like the following questions.
+        if (first) this.forecasts.set(first, { day: opened, history: first.history });
         this.ahead = first && first.id === q[0]?.id ? { id: first.id, card: Promise.resolve(first), armed: true } : null;
         this.setQueue(q);
       } catch (e) {
@@ -422,9 +424,11 @@ export class ReviewSession<S> {
   }
   private dayTurned = () => !!this.before && localDay() !== this.beforeDay;
 
-  /** Midnight with an exercise open: the quick quiz's ring starts the new day at once, not at the next rating. */
+  /** Midnight with an exercise open: drop yesterday's preview and restart the quick quiz's ring. */
   dayChanged() {
-    if (this.dayTurned()) void this.run<Today>("today").then((t) => this.dayTurned() && this.newDay(t, Math.min(this.turnedMs, t.active_ms)), () => {});
+    if (!this.dayTurned()) return;
+    this.dropAhead();
+    void this.run<Today>("today").then((t) => this.dayTurned() && this.newDay(t, Math.min(this.turnedMs, t.active_ms)), () => {});
   }
 
   /** A setting changed while the session is open (paused on a source, Settings, then back): the goal it counts
@@ -504,9 +508,28 @@ export class ReviewSession<S> {
 
   // The exercise on screen: its card and its clock.
 
-  load = async (id: string) => {
-    const card = await this.run<CardFull>("card", "show", id, "--review");
+  // A restored answer can outlive the day its dates were computed for. Keep the original card (including
+  // its review count for the rated-elsewhere check) and refresh just the forecast, without taking focus.
+  private forecasts = new WeakMap<CardFull, { day: string; history: CardFull["history"] }>();
+  forecast(card: CardFull) {
+    const read = this.forecasts.get(card);
+    return read?.day === localDay() ? read.history : undefined;
+  }
+  async refreshForecast(card: CardFull) {
+    const day = localDay(), turn = this.turn;
+    if (this.forecasts.get(card)?.day === day || card.id !== this.queue?.[0]?.id) return;
+    const fresh = await this.load(card.id).catch(() => null);
+    if (!fresh || this.turn !== turn || localDay() !== day) return;
+    this.forecasts.set(card, { day, history: fresh.history });
+    this.changed();
+  }
+  // An edit and the original after Bad version also return a full exercise, with dates
+  // for the day the command started. Use those before asking for the same history again.
+  load = async (id: string, request?: () => Promise<CardFull>) => {
+    const day = localDay();
+    const card = await (request ? request() : this.run<CardFull>("card", "show", id, "--review"));
     if (card.id !== id) throw new Error("This exercise changed. Close Review and start again.");
+    if (card.history) this.forecasts.set(card, { day, history: card.history });
     return card;
   };
   dropAhead = () => void (this.ahead = null);
