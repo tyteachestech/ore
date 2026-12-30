@@ -280,8 +280,8 @@ export class ReviewSession<S> {
     const args = pickArgs(this.pick, this.source);
     const opening = orAhead<ReviewOpening>(run, openingArgs(args, quick), started);
     dropAhead();
-    // He may answer Home's question here and quit: the next launch doesn't open on it.
-    keepOpening(null);
+    // He may answer Home's question here and quit: neither Home nor the next launch opens on it.
+    keepOpening(undefined);
     opening.catch(() => {});
     void (async () => {
       try {

@@ -37,7 +37,10 @@ export const dropAhead = () => asked.clear();
  *  it on the iPhone, and Start review waits for it. `at`: when Home first asked it. */
 export type Opening = { id: string; question: string; skill?: string; at: number };
 const KEPT = "ore.today-first";
-export const keepOpening = (o: Opening | null | undefined) => save(KEPT, o ? JSON.stringify(o) : "");
+/** Undefined until one is read, null with nothing to ask. */
+let last: Opening | null | undefined;
+export const keepOpening = (o: Opening | null | undefined) => (save(KEPT, o ? JSON.stringify(o) : ""), void (last = o));
+export const lastOpening = () => (last === undefined ? (last = keptOpening()) : last);
 export function keptOpening(): Opening | undefined {
   try {
     const o = JSON.parse(load(KEPT) || "null") as Opening | null;

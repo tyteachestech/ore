@@ -24,21 +24,28 @@ journey("phone: Today's buttons come with its question, so none moves under a fi
   // The question was read after the buttons were drawn: one of three lines pushed Start review to where Choose skills was.
   await page.setViewportSize({ width: 375, height: 667 });
   await page.addInitScript(() => {
-    localStorage.removeItem("ore.today-first"); // as on a first launch, with no question kept
-    const tops = ((window as unknown as { __TOPS: number[] }).__TOPS = []) as number[];
+    const seen = ((window as unknown as { __SEEN: [number, number][] }).__SEEN = []) as [number, number][];
     const look = () => {
       const go = document.querySelector<HTMLElement>(".home-go");
-      if (go?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) tops.push(go.getBoundingClientRect().top);
+      if (go?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) seen.push([performance.now(), go.getBoundingClientRect().top]);
       requestAnimationFrame(look);
     };
     look();
   });
-  await page.reload();
-  await page.locator(".home-ask").waitFor();
-  await page.locator(".home-go").waitFor();
-  await atRest(page.locator(".home-go"));
-  const tops = await page.evaluate(() => [...new Set((window as unknown as { __TOPS: number[] }).__TOPS)]);
-  if (tops.length !== 1) throw new Error(`Start review was seen at ${tops.join(", then ")} pt from the top`);
+  const seen = () => page.evaluate(() => (window as unknown as { __SEEN: [number, number][] }).__SEEN);
+  const words = await page.locator(".home-ask").innerText();
+  // A first launch, with no question kept; then one kept that he has answered on the Mac since.
+  for (const kept of ["", JSON.stringify({ id: "c_gone", question: "A question of many words. ".repeat(6), at: Date.now() })]) {
+    await page.evaluate((k) => localStorage.setItem("ore.today-first", k), kept);
+    await page.reload();
+    await until("Home asks the question that is next", async () => (await page.locator(".home-ask").allInnerTexts())[0] === words);
+    await atRest(page.locator(".home-go"));
+    const at = await seen();
+    const tops = [...new Set(at.map(([, top]) => top))];
+    if (!kept && tops.length !== 1) throw new Error(`Start review was seen at ${tops.join(", then ")} pt from the top`);
+    if (kept && tops.length !== 2) throw new Error(`Start review was seen at ${tops.join(", then ")} pt: want the kept question's place, then the next one's`);
+    for (const [i, [ms, top]] of at.entries()) if (i && top !== at[i - 1]![1] && ms - at[i - 1]![0] < 250) throw new Error(`Start review jumped from ${at[i - 1]![1]} to ${top} pt in ${Math.round(ms - at[i - 1]![0])} ms`);
+  }
 }, "phone");
 
 journey("phone: Ore opens again on the question it closed with, so Start review is there before the queue is read", async (page) => {

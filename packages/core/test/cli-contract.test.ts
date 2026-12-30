@@ -90,6 +90,13 @@ describe("the CLI as an agent drives it", () => {
     expect(JSON.parse(other.out)).toEqual({ today: start.today, queue: [] });
     const limited = await ore(lib.root, ["due", "--review", "--with-today", "--limit", "0", "--json"]);
     expect(JSON.parse(limited.out)).toEqual({ today: start.today, queue: [] });
+    // One missed a moment ago waits its turn, whoever asks for it.
+    const missed = await ore(lib.root, ["review", last.id, "--rating", "1", "--json"]);
+    expect(missed.err).toBe("");
+    const after = async (...more: string[]) => JSON.parse((await ore(lib.root, [...args, "--review", "--with-today", "--with-first", ...more])).out).queue as { id: string; relearn: boolean }[];
+    const order = await after();
+    expect(order.find((e) => e.id === last.id)?.relearn).toBe(true);
+    expect((await after("--open-on", last.id)).map((e) => e.id)).toEqual(order.map((e) => e.id));
     const invalid = await ore(lib.root, ["due", "--with-today", "--json"]);
     expect(invalid.code).toBe(1);
     expect(invalid.err).toContain("--review --json");

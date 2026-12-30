@@ -51,7 +51,7 @@ test("the question Home asks is kept through a quit for two days, and its read s
     setSystemTime(new Date(2026, 11, 26, 8));
     expect(keptOpening()).toBeUndefined();
     setSystemTime(new Date(2026, 11, 24, 8));
-    keepOpening(null);
+    keepOpening(undefined);
     expect(keptOpening()).toBeUndefined();
     for (const [k] of kept) kept.set(k, "{");
     expect(keptOpening()).toBeUndefined();
