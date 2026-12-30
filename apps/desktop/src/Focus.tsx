@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { rectOf } from "./slabs";
+import { firstBelow, rectOf, slabsIn } from "./slabs";
 
 // Keyboard highlighting (Readwise Reader): a focus that steps through the text one block at a time.
 // The blocks are the rendered Markdown's innermost text blocks; nothing here touches that DOM.
@@ -10,6 +10,21 @@ const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, td, th";
  *  those on the page (not a book's folded front matter). */
 export function blocksOf(doc: HTMLElement): HTMLElement[] {
   return [...doc.querySelectorAll<HTMLElement>(BLOCKS)].filter((el) => !el.querySelector(BLOCKS) && !!el.textContent?.trim() && !el.closest("[hidden]"));
+}
+
+/** Where he stopped reading. Start at the slab crossing the bottom of the view, not the end of the book. */
+export function lastBlockBefore(doc: HTMLElement, edge: number): HTMLElement | undefined {
+  const last = (root: HTMLElement) => blocksOf(root).findLast((b) => rectOf(b).top < edge);
+  const slabs = slabsIn(doc);
+  // A transcript or expanded front/back matter can have its own blocks outside the slabs.
+  if (slabs.length < 2 || [...doc.children].some((el) =>
+    !el.matches(".slab, [hidden]") && !el.querySelector(":scope > .front-body[hidden]"))) return last(doc);
+  let i = firstBelow(slabs, edge);
+  if (!slabs[i] || slabs[i]!.getBoundingClientRect().top > edge) return last(doc);
+  for (; i >= 0; i--) {
+    const block = last(slabs[i]!);
+    if (block) return block;
+  }
 }
 
 /** The block where the focus starts: the first one reaching past a third of the way down the view. */

@@ -110,7 +110,7 @@ export const isParked = (s: Element) => parked(s);
 export const drawn = (s: HTMLElement) => full(s);
 
 /** The first of `all` that ends below `y` (slabs run down the page in order), or their count. */
-function firstBelow(all: HTMLElement[], y: number): number {
+export function firstBelow(all: HTMLElement[], y: number): number {
   let lo = 0, hi = all.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
