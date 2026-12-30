@@ -269,6 +269,8 @@ journey("review: ⌘Z from the end screen after a Later doesn't count the time s
     await page.clock.fastForward("03:00"); // on the end screen
     await page.keyboard.press("Meta+z");
     await until("back on it", async () => !(await doneButton.isVisible()) && (await good.isVisible()));
+    // What an earlier rating showed ended with the session: it once came back over this exercise.
+    if (await page.locator(".review-moment").count()) throw new Error("an earlier rating's chip came back with the session");
     // The toast that says what ⌘Z took back stands above the ratings bar, not over it: a press on Good right away lands.
     await page.locator(".toast").waitFor();
     await atRest(page.locator(".toast")); // it slides up 12 px as it comes

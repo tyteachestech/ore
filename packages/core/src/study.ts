@@ -13,7 +13,8 @@ import { withLock } from "./lock.ts";
 import { returnFirst, addNew, orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
 import { findVariant } from "./remix.ts";
 import { appendLateGrade, appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
-import { emptyState, loadParams, merged, nextState, replay, retrievability, zoneOf } from "./scheduler.ts";
+import { emptyState, loadParams, merged, nextState, replay, retrievability, scheduler, zoneOf } from "./scheduler.ts";
+import { strongDays } from "./strong.ts";
 import { NO_SKILL } from "./no-skill.ts";
 import { openSessionId, openSessionIds, readSessions, type SessionReceipt } from "./sessions.ts";
 import { archivedOnly, cardPriority, unfiled, desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
@@ -425,22 +426,11 @@ function stats(lib: Library, open: LibraryIndex | undefined, only?: string) {
 export type CardGem = { kind: "empty" | "rough" | "ready" | "cut" | "dull"; seam?: boolean; polished?: boolean };
 type Rating = 1 | 2 | 3 | 4;
 
-/** The longest gap, in whole days, between two reviews of one card where the second was a pass; 0 with none. */
-function longestRecalled(lib: Library): number {
-  const seen = new Map<string, number>();
-  let longest = 0;
-  for (const r of readReviews(lib)) {
-    const at = Date.parse(r.ts), last = seen.get(r.card);
-    if (last !== undefined && r.rating > 1) longest = Math.max(longest, at - last);
-    seen.set(r.card, at);
-  }
-  return Math.floor(longest / 864e5);
-}
-
 /** A card's reviews, where each rating would put the next one (D149), and its gem: as it is now and as each
- *  rating would leave it, with the days of memory (FSRS stability) that rating adds. `longest_days`: the longest gap he
- *  has recalled any exercise across, so review can tell his longest yet (D462). `applied`: he has solved it as a new case. */
-export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; longest_days: number; applied: boolean; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
+ *  rating would leave it, with the days of memory (FSRS stability) that rating adds. `strong`: the days it stays strong
+ *  (strong.ts) after each review, and after each rating given now; `decay`: the shape of its forgetting curve.
+ *  `applied`: he has solved it as a new case. */
+export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating; strong: number }[]; next: Record<Rating, string>; strong: Record<Rating, number>; decay: number; applied: boolean; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
   const card = typeof cardRef === "string" ? findCard(lib, cardRef) : cardRef;
   const { retention, w, prior, before, at } = stateBefore(lib, card, now);
   const after = (rating: Rating) => nextState(before, at, rating, retention, w, zoneOf(now));
@@ -448,7 +438,10 @@ export function cardHistory(lib: Library, cardRef: string | Card, now = new Date
   const was = prior.length ? before.stability : 0;
   // Its past by the one rule (`gemPast`), read from the log; where it stands now is the schedule's own state.
   // The two can differ after the schedule is re-fitted, so "missed since" needs both to say it isn't solid.
-  const past = gemPast(merged(prior, () => retention, w));
+  const log = merged(prior, () => retention, w);
+  const past = gemPast(log);
+  const decay = -scheduler(retention, w).parameters.w[20]!;
+  const strong = (rating: Rating) => strongDays(after(rating).stability, decay);
   const polished = past.applied || undefined;
   const near = (state: FsrsState, when: Date) => solid(nextState(state, when, 3, retention, w, zoneOf(when)).stability);
   // The rim is gold once it has fallen and been cut again; a first miss has none yet.
@@ -467,8 +460,10 @@ export function cardHistory(lib: Library, cardRef: string | Card, now = new Date
     return { kind: near(a, new Date(a.due)) ? ("ready" as const) : ("rough" as const), days };
   };
   return {
-    reviews: prior.map((r) => ({ ts: r.ts, rating: r.rating as Rating })),
-    longest_days: longestRecalled(lib),
+    // The last one by the schedule's own state, which the next rating starts from.
+    reviews: log.map((r, i) => ({ ts: r.ts, rating: r.rating as Rating, strong: strongDays(i === log.length - 1 ? was : r.state_after.stability, decay) })),
+    strong: { 1: strong(1), 2: strong(2), 3: strong(3), 4: strong(4) },
+    decay,
     applied: past.applied,
     next: { 1: after(1).due, 2: after(2).due, 3: after(3).due, 4: after(4).due },
     gem: { ...today(), after: { 1: then(1), 2: then(2), 3: then(3), 4: then(4) } },

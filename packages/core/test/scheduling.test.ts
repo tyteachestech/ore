@@ -130,19 +130,6 @@ describe("card history (D149)", async () => {
     for (const t of d) expect(t).toBeGreaterThan(T0);
   });
 
-  test("the longest gap he has recalled anything across comes with the history, whatever exercise it was on; a miss is no recall (D462)", async () => {
-    const lib = await tempLibrary();
-    const { item } = await addSnippet(lib, { text: "Spacing strengthens memory." });
-    const make = () => writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "q", answer: "a", rubric: [] });
-    const [x, y] = [make(), make()];
-    const at = (d: number) => new Date(T0 + d * DAY);
-    expect(cardHistory(lib, y.meta.id, at(0)).longest_days).toBe(0);
-    await recordReview(lib, x.meta.id, { rating: 3, confidence: 2, now: at(0) });
-    await recordReview(lib, x.meta.id, { rating: 3, confidence: 2, now: at(9) });
-    await recordReview(lib, x.meta.id, { rating: 1, confidence: 2, now: at(60) });
-    expect(cardHistory(lib, y.meta.id, at(61)).longest_days).toBe(9);
-  });
-
   test("after reviews, the log's dates and ratings come back oldest first and the next gap is from the last review", async () => {
     await recordReview(lib, card.meta.id, { rating: 3, confidence: 2, now: new Date(T0) });
     await recordReview(lib, card.meta.id, { rating: 1, confidence: 2, now: new Date(T0 + 3 * DAY) });
@@ -151,6 +138,30 @@ describe("card history (D149)", async () => {
     expect(h.reviews.map((r) => r.rating)).toEqual([3, 1, 3]);
     expect(h.reviews.map((r) => Date.parse(r.ts))).toEqual([T0, T0 + 3 * DAY, T0 + 4 * DAY]);
     expect(Date.parse(h.next[3])).toBeGreaterThan(T0 + 10 * DAY);
+  });
+
+  test("how long it stays strong comes with each review and each rating on offer: longer with every recall, short after a miss, and the curve is the schedule's own (D479)", async () => {
+    const { chanceAfter, STRONG } = await import("../src/strong.ts");
+    const { retrievability } = await import("../src/scheduler.ts");
+    const { readReviews } = await import("../src/reviews.ts");
+    const c = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "q2", answer: "a", rubric: [] });
+    const history = (at: number) => cardHistory(lib, c.meta.id, new Date(at));
+    let at = T0;
+    for (const rating of [3, 3, 3, 1] as const) {
+      const offered = history(at).strong[rating];
+      await recordReview(lib, c.meta.id, { rating, confidence: 2, now: new Date(at) });
+      // What the rating was going to give is what the review then holds.
+      expect(history(at).reviews.at(-1)!.strong).toBeCloseTo(offered, 4);
+      at += Math.round(offered) * DAY;
+    }
+    const h = history(at), days = h.reviews.map((r) => r.strong);
+    expect(days[1]!).toBeGreaterThan(days[0]! * 2);
+    expect(days[2]!).toBeGreaterThan(days[1]! * 2);
+    expect(days[3]!).toBeLessThan(days[2]!);
+    expect(h.strong[1]).toBeLessThan(h.strong[3]);
+    expect(chanceAfter(days[2]!, days[2]!, h.decay)).toBeCloseTo(STRONG, 6);
+    const state = readReviews(lib).filter((r) => r.card === c.meta.id)[2]!.state_after;
+    for (const d of [1, 10, 40, 400]) expect(chanceAfter(d, days[2]!, h.decay)).toBeCloseTo(retrievability(state, new Date(Date.parse(state.last_review!) + d * DAY), 0.9), 3);
   });
 
   test("its gem (D236): empty before a review, a rock while it grows, cut at three weeks of memory, loose when missed, and a gold rim once won back", async () => {
