@@ -113,12 +113,17 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const loaded = notes.text !== null;
   /** True while the saved place is being put back: those scrolls aren't his. */
   const restoring = useRef(false);
+  /** The note is on screen at its own place: until then, where it is scrolled isn't his to save. */
+  const placed = useRef(false);
   useEffect(() => {
+    if (!onNote) placed.current = false;
+    if (!onNote || !loaded) return;
+    placed.current = true;
     // The screen scrolls the note (D438).
     const el = pageRef.current?.closest<HTMLElement>(".phone-page");
     const want = Number(load(noteScroll) ?? 0);
     // A ⌘K match, or a part he pressed, decides where the note is instead.
-    if (!onNote || !loaded || !el || !(want > 0) || findInNote || going.current) return;
+    if (!el || !(want > 0) || findInNote || going.current) return;
     return holdScroll(el, want, restoring, "touchstart");
   }, [onNote, loaded, noteScroll]);
   const editor = useRef<NoteEditorHandle>(null);
@@ -174,6 +179,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   const [asked, setAsked] = useState({ query: "", open: false });
   const askSheet = (id: string | null, ask = false) => (setQuestion(id), setAsking(ask), setAsked({ query: "", open: false }), setSheetState("questions"), setLarge(id !== null));
   const recalls = useRecalls(skill.id);
+  const [since] = useState(() => Date.now());
   useLayoutEffect(() => {
     if (!onMatches) return;
     const m = new Map<string, string[]>();
@@ -199,7 +205,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     const on = () => {
       if (!onNote) return void (sub || (homeAt.current = el.scrollTop));
       spy(el);
-      if (!restoring.current) save(noteScroll, String(Math.round(el.scrollTop)));
+      if (placed.current && !restoring.current) save(noteScroll, String(Math.round(el.scrollTop)));
     };
     el.addEventListener("scroll", on, { passive: true });
     return () => el.removeEventListener("scroll", on);
@@ -207,9 +213,9 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   /** Where the overview was scrolled, for Back from the note or a try; each of those opens at its top. */
   const homeAt = useRef(0);
   useLayoutEffect(() => {
-    const el = pageRef.current?.closest<HTMLElement>(".phone-page");
+    const el = (pageRef.current ?? subRef.current)?.closest<HTMLElement>(".phone-page");
     if (el) el.scrollTop = sub ? 0 : homeAt.current;
-  }, [onNote, !sub]);
+  }, [sub]);
   // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
   const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
   const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: p.heading })), [noteParts_]);
@@ -221,7 +227,8 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     onSub("note");
     const end = performance.now() + 3000;
     const wait = () => {
-      if (!editor.current && performance.now() < end) return void requestAnimationFrame(wait);
+      const drawn = editor.current && (noteParts_.length ? headings()?.length : true);
+      if (!drawn && performance.now() < end) return void requestAnimationFrame(wait);
       then();
       going.current = false;
     };
@@ -310,7 +317,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
       <>
           {!onNote ? (
             <SkillHome
-              skill={skill} first={first} toread={shelf?.toread} past={shelf ? shelf.finished + shelf.archived : 0} questions={qs.qs} tries={tries.ts} parts={loaded ? noteParts_ : null} recalls={recalls} blocked={blocked}
+              skill={skill} first={first} toread={shelf?.toread} past={shelf ? shelf.finished + shelf.archived : 0} questions={qs.qs} tries={tries.ts} parts={loaded ? noteParts_ : null} written={!!notes.text?.trim()} since={since} recalls={recalls} blocked={blocked}
               failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed, note: !!notes.error }}
               onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => setSheet("sources")} onAdd={onAddSource}
               onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")} onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}

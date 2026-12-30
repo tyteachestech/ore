@@ -441,6 +441,64 @@ journey("skill page Ten minutes (D442): in the Recall menu, never the opening; a
   }
 });
 
+journey("skill overview: a cover's keys act on that source alone; Reading and Questions opened by the keys take them; a note of one part just recalled isn't asked for again, one with no heading still opens, and a Linked from row opens the note it quotes", async (page) => {
+  const read = async (skill: string) => ((await ore("notes", "--skill", skill)) as { text: string }).text;
+  const was = await read("learning"), habits = await read("habits");
+  const copied = () => page.evaluate(() => (window as unknown as { copied: string[] }).copied);
+  try {
+    await ore("notes", "--skill", "learning", "--set", "Said with no heading over it.");
+    await ore("notes", "--skill", "habits", "--set", `${habits}\n\nThe quoted line, from [Learning](ore:skill/learning).`);
+    await page.reload();
+    await LEARNING(page).click();
+    // ⌥⌘C on a cover: that source's path, once. The hidden list's first row took the same press.
+    const cover = page.locator("button.sh-cover").nth(1);
+    await cover.focus();
+    await page.evaluate(() => {
+      const w = window as unknown as { copied: string[] };
+      w.copied = [];
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => void w.copied.push(t) } });
+    });
+    const id = await cover.getAttribute("data-id");
+    await page.keyboard.press("Alt+Meta+KeyC");
+    await until("the cover's path is copied", async () => (await copied()).length > 0);
+    await page.waitForTimeout(200);
+    const paths = await copied();
+    if (paths.length !== 1 || !paths[0]!.includes(id!)) throw new Error(`copied ${JSON.stringify(paths)}, not only ${id}`);
+
+    for (const [name, to] of [["Reading", ".list"], ["Questions", ".desk-pane"]] as const) {
+      await page.locator(`.sh-name[data-to="${name}"]`).focus();
+      await page.keyboard.press("Enter");
+      await until(`${name} has the keys`, () => page.evaluate((to) => !!document.activeElement?.closest(to), to));
+      await page.keyboard.press("Escape");
+      await until("Esc is back on the overview", async () => (await view(page)) === "home");
+    }
+
+    await page.locator(".sh-note").getByRole("button", { name: "Open your note" }).click();
+    await until("the note opens", async () => (await view(page)) === "note");
+    await page.locator(".linked-from .backlink", { hasText: "The quoted line" }).click();
+    await until("the row opens the note it quotes", async () => (await page.locator("h1.skill-name").innerText()).includes("Habits") && (await view(page)) === "note");
+
+    // One part, recalled on this visit through the recall view, which takes the overview's place.
+    await ore("notes", "--skill", "learning", "--set", "## Retrieval\n\nPulling an answer out of memory changes the memory.\n");
+    await page.reload();
+    await LEARNING(page).click();
+    const part = page.locator(".sh-part");
+    await page.locator(".sh-part[data-next]").waitFor();
+    await part.click();
+    await page.getByRole("textbox", { name: "Retrieval" }).waitFor();
+    await ore("recall-part", "learning", "--part", "Retrieval", "--text", "Pulling it out.", "--left-out", JSON.stringify({ lines: ["Pulling an answer out of memory changes the memory."], left_out: [] }));
+    await page.keyboard.type("Pulling it out of memory is what makes it stick.");
+    await page.keyboard.press("Meta+Enter");
+    await page.getByRole("button", { name: "End with a recap" }).click();
+    await page.getByRole("button", { name: "Back to the overview" }).click();
+    await until("it is filled in", () => part.evaluate((e) => Number(getComputedStyle(e).getPropertyValue("--ink")) > 0.9));
+    if (await page.locator(".sh-part[data-next]").count()) throw new Error("the part he just recalled is asked for again");
+  } finally {
+    await ore("notes", "--skill", "learning", "--set", was);
+    await ore("notes", "--skill", "habits", "--set", habits);
+  }
+});
+
 journey("skill page at its worst: an empty skill says what each part is for; words that never break stay in their boxes, on the overview, in the lists and the recall", async (page) => {
   const empty = (await ore("skills", "add", "Worst Case Skill")) as { id: string };
   const long = "Retrieval" + "practice".repeat(30);

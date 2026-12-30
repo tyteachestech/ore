@@ -1078,6 +1078,37 @@ journey("phone: a skill's note lists the notes that link to it under Linked from
   await until("Back is on the skill's page, with no search over it", async () => (await page.locator(".phone-skill").count()) === 1 && (await page.locator(".phone-source").count()) === 0 && (await search.count()) === 0, 3000);
 }, "phone");
 
+journey("phone: from a skill's overview, Tries opens at its top and a part of the note at that part; Back is where the overview was", async (page) => {
+  const words = (n: number) => `## Part ${n}\n\n${`Line of part ${n}. `.repeat(60)}\n`;
+  const cli = (...args: string[]) => $`bun ${join(import.meta.dir, "../../../../packages/cli/src/ore.ts")} notes --skill learning ${args} --json`.env({ ...process.env, ORE_LIBRARY: PHONE_LIB }).text();
+  const was = (JSON.parse(await cli()) as { text: string }).text;
+  await cli("--set", [1, 2, 3, 4, 5, 6].map(words).join("\n"));
+  try {
+    await page.reload();
+    await phoneTab(page, "Skills");
+    await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+    await page.locator(".phone-skill .sh-part").nth(4).waitFor();
+    await slid(page);
+    const at = () => page.locator(".phone-skill").evaluate((e) => (e.closest(".phone-page") ?? e.querySelector(".phone-page") ?? e).scrollTop);
+    const down = async () => {
+      await page.locator(".phone-skill .sh-note").scrollIntoViewIfNeeded();
+      await until("the overview is scrolled down", async () => (await at()) > 100);
+      return at();
+    };
+    const from = await down();
+    await page.locator('.sh-name[data-to="Tries"]').evaluate((e) => (e as HTMLElement).click());
+    await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
+    if ((await at()) !== 0) throw new Error(`Tries opened ${await at()}px down`);
+    await tap(page, page.locator(".phone-full .phone-back").first());
+    await until("Back is where the overview was", async () => Math.abs((await at()) - from) < 4);
+    await hold(page, page.locator(".sh-part").nth(4));
+    await tap(page, page.getByRole("menuitem", { name: "Open in the note" }));
+    await until("the note is at that part", () => page.locator(".note-editor h2").nth(4).evaluate((h) => Math.abs(h.getBoundingClientRect().top - 90) < 80));
+  } finally {
+    await cli("--set", was);
+  }
+}, "phone");
+
 journey("phone: a part's notes sit under one shut Notes row a finger can hit; a tap on a mark shows its note where he reads (D386)", async (page) => {
   await phoneWith(page, async () => {
     const file = await textFile("noted.md", NOTED_TEXT);

@@ -62,6 +62,10 @@ export type SkillHomeProps = {
   tries: Try[] | null;
   /** The note's parts, null until it is read. */
   parts: NotePart[] | null;
+  /** The note has words, under a heading or not. */
+  written: boolean;
+  /** When he opened the skill: a part recalled since is not asked for again. */
+  since: number;
   recalls: Map<string, PartRecall> | null;
   /** What could not be read: said here, and its own page has the way to try again. */
   failed: { sources: boolean; tries: boolean; questions: boolean; note: boolean };
@@ -104,7 +108,8 @@ const Head = ({ name, Mark, onAll, onNew, newLabel, children }: { name: string; 
 );
 /** A kind of thing he has none of yet: how to start one. */
 const First = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => <button className="sh-first" onClick={onClick}><Plus size={14} weight="bold" aria-hidden="true" />{children}</button>;
-const Broken = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => <button className="sh-first" onClick={onClick}>{children}</button>;
+/** What is there but can't show here: its own page has it. */
+const Go = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => <button className="sh-first" onClick={onClick}>{children}</button>;
 /** A press anywhere on a thing opens it, but for its own buttons. */
 const besides = (go: () => void) => (e: { target: EventTarget }) => void ((e.target as Element).closest("button") || go());
 
@@ -133,7 +138,7 @@ function Trying({ tries, failed, onTry, onTries, menus }: Pick<SkillHomeProps, "
             </div>
           </div>
         </WithMenu>
-      ) : failed ? <Broken onClick={onTries}>Your tries didn’t load</Broken> : tries && <First onClick={onTries}>{tries.length ? "Pick what to try next" : "Plan something to try"}</First>}
+      ) : failed ? <Go onClick={onTries}>Your tries didn’t load</Go> : tries && <First onClick={onTries}>{tries.length ? "Pick what to try next" : "Plan something to try"}</First>}
     </section>
   );
 }
@@ -171,7 +176,7 @@ function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus
             </WithMenu>
           ))}
         </div>
-      ) : failed ? <Broken onClick={onReading}>Your sources didn’t load</Broken> : reads && <First onClick={onAdd}>Add something to read</First>}
+      ) : failed ? <Go onClick={onReading}>Your sources didn’t load</Go> : reads && <First onClick={onAdd}>Add something to read</First>}
     </section>
   );
 }
@@ -198,7 +203,7 @@ function Asking({ questions, failed, onRead, onQuestion, onQuestions, onAsk, men
           </WithMenu>
         );
       })}
-      {!qs.length && (failed ? <Broken onClick={onQuestions}>Your questions didn’t load</Broken> : questions && <First onClick={onAsk}>Ask a question</First>)}
+      {!qs.length && (failed ? <Go onClick={onQuestions}>Your questions didn’t load</Go> : questions && <First onClick={onAsk}>Ask a question</First>)}
     </section>
   );
 }
@@ -207,7 +212,7 @@ const DAY = 24 * 3600_000;
 /** How dark a part's words are drawn: full on the day he said them from memory, faint 45 days on, none if he never has. A guess. */
 const ink = (r?: PartRecall) => (r ? Math.max(0.35, 1 - (Date.now() - Date.parse(r.at)) / (45 * DAY)) : 0);
 /** The note as its page, each part's words hidden: the heading is the question, and the colour is how fresh it is. */
-function NotePage({ parts, next, ready, failed, onNote, onPart, onRecall, onWrite, recallMenu }: Pick<SkillHomeProps, "onNote" | "onPart" | "onRecall" | "onWrite" | "recallMenu"> & { parts: Part[]; /** The part whose Recall shows without a hover. */ next?: number; ready: boolean; failed: boolean }) {
+function NotePage({ parts, written, next, ready, failed, onNote, onPart, onRecall, onWrite, recallMenu }: Pick<SkillHomeProps, "written" | "onNote" | "onPart" | "onRecall" | "onWrite" | "recallMenu"> & { parts: Part[]; /** The part whose Recall shows without a hover. */ next?: number; ready: boolean; failed: boolean }) {
   return (
     <section className="sh-note" aria-label="Note">
       <Head name="Note" Mark={NoteIcon} onAll={onNote}>{recallMenu}</Head>
@@ -230,7 +235,7 @@ function NotePage({ parts, next, ready, failed, onNote, onPart, onRecall, onWrit
             );
           })}
         </div>
-      ) : failed ? <Broken onClick={onNote}>Your note didn’t load</Broken> : ready && <First onClick={onWrite}>Write what you know</First>}
+      ) : failed ? <Go onClick={onNote}>Your note didn’t load</Go> : ready && (written ? <Go onClick={onNote}>Open your note</Go> : <First onClick={onWrite}>Write what you know</First>)}
     </section>
   );
 }
@@ -247,9 +252,8 @@ function moveOn(e: KeyboardEvent<HTMLElement>) {
 
 export function SkillHome(d: SkillHomeProps) {
   const { skill, failed } = d;
-  const [opened] = useState(() => Date.now());
   const toread = d.toread ?? [];
-  const { shown, worth } = partsToRecall(d.parts ?? [], d.recalls ?? new Map(), opened);
+  const { shown, worth } = partsToRecall(d.parts ?? [], d.recalls ?? new Map(), d.since);
   // The large one waits for all it is chosen from: a second choice under his pointer is worse than a moment of none.
   const ready = d.first !== undefined && (!!d.toread || failed.sources) && (!!d.parts || failed.note) && !!d.recalls;
   const late = useLate(!ready, 300);

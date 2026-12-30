@@ -1005,7 +1005,7 @@ function LibraryApp() {
     ],
     [skills, items],
   );
-  // What a link names opens over the note it was tapped in. A skill's note is its page, so Back from the source
+  // What a link names opens over the note it was tapped in. A skill's page stays under it, so Back from the source
   // is back on it (F1001); from a source's note, Back comes back to that note; a Linked from row (`note`) opens the note it quotes.
   const openLink = (t: Omit<LinkTarget, "title">, note = false) => {
     const from = noting && openId && openId !== t.id ? openId : null;
@@ -1021,7 +1021,10 @@ function LibraryApp() {
       backToSourceNote.current = from ? { source: from, skill: t.id } : null;
       setOpenId(null);
       setSkill(t.id);
-      // A Linked from row quoting a skill's note opens that skill: its page is the note (Codex UX sweep 9).
+      // A Linked from row quoting a skill's note opens that note (Codex UX sweep 9); from a source's note, Back is that note.
+      subOf.current = t.id;
+      setDirectPlan(note && from ? "note" : null);
+      setSkillSub(note ? "note" : null);
     }
   };
   /** Back from a source: to the note a link left (on its note, nothing of this source's left over), else out. Back
@@ -1563,7 +1566,7 @@ function LibraryApp() {
       {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
       {skill && skillOf && (
         <Screen className="phone-full" onBack={skillBack} stay={viaForge}>
-          <Back label={skillSub === "forge" || skillSub === "note" ? skillOf.name : viaForge ? "Tries" : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={viaForge} onClick={skillBack}>
+          <Back label={viaForge ? (skillSub === "forge" || skillSub === "note" ? skillOf.name : "Tries") : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={viaForge} onClick={skillBack}>
             {/* The note's Contents goes here (SkillPage puts it in this slot). */}
             <span className="phone-bar-tools" ref={setSkillBar} />
           </Back>

@@ -31,6 +31,8 @@ export function useHeld<T>(key: string, init: T | (() => T), settle: (held: T) =
     },
   ];
 }
+/** Sets one before what shows it opens. */
+export const hold = (key: string, v: unknown) => void open.set(key, v);
 export const dropHeld = (prefix: string) => [...open.keys()].forEach((k) => k.startsWith(prefix) && open.delete(k));
 
 /** What he has written of a part and not compared yet, by skill and part: Esc or Note keeps it (as the warm-up does). */
