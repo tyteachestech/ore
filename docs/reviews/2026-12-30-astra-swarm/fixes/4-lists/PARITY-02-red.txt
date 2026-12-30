@@ -1,0 +1,21 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-review.test.ts:
+35 |     const start = draw();
+36 |     expect(start.Reader).toBeUndefined();
+37 |     start.Review.onOpenSource("passage");
+38 |     const reading = draw();
+39 |     expect(reading.Reader.id).toBe("passage");
+40 |     expect(reading.Review).toMatchObject({ key: 3, paused: true });
+                                ^
+error: expect(received).toMatchObject(expected)
+
+Matcher error: received value must be a non-null object
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/phone-review.test.ts:40:28)
+(fail) Open in source pauses the same phone Review through linked sources and Back restores its launch destination [0.59ms]
+
+ 0 pass
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [764.00ms]

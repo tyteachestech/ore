@@ -1,0 +1,85 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/menu-focus.test.ts:
+(pass) focus after a menu closes > every onCloseAutoFocus is listed with where focus goes [0.10ms]
+(pass) focus after a menu closes > the list holds only handlers still in the app, each once [0.04ms]
+
+apps/desktop/test/try-progress.test.ts:
+(pass) only the first saved use earns a gem moment [0.06ms]
+(pass) three uses since Not yet offer the habit once, never on a finished try [0.09ms]
+
+apps/desktop/test/menu-listen.test.ts:
+(pass) a window hears only its own menu clicks, so the hidden quick quiz never sends the main window's back to it [1.40ms]
+
+apps/desktop/test/skill-parts.test.ts:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) a comment in a code block starts no part: a drawing opens beside its own part's words, and each source is under its part [0.71ms]
+(pass) a try's plan keeps one When, typed again or not [0.03ms]
+
+apps/desktop/test/exercise-menu.test.ts:
+(pass) Edit exercises asks before deleting a phone draft and retires live or Mac rows directly [0.14ms]
+(pass) an exercise row uses the phone hold menu and keeps tap to edit [0.04ms]
+
+apps/desktop/test/menu-place.test.ts:
+(pass) menu at the caret stays inside the window (Notion's / menu) > room below: just under the caret, as tall as it is [0.05ms]
+(pass) menu at the caret stays inside the window (Notion's / menu) > no room below: above the caret, its bottom just over the line [0.02ms]
+(pass) menu at the caret stays inside the window (Notion's / menu) > neither side fits: the roomier side, height capped to the room so the list scrolls [0.02ms]
+(pass) menu at the caret stays inside the window (Notion's / menu) > never past the right edge, nor the left
+(pass) menu at the caret stays inside the window (Notion's / menu) > a caret scrolled out of the window: the menu still fits inside it [0.01ms]
+(pass) menu at the caret stays inside the window (Notion's / menu) > as the list narrows it stays on the side it opened on while it fits there [0.01ms]
+(pass) the menu shows only while its line does > a line inside the panel shows it [0.01ms]
+(pass) the menu shows only while its line does > a line scrolled above or below the panel hides it, even while it is still inside the window
+(pass) the menu shows only while its line does > a line cut in half by the panel's edge counts by its middle
+
+apps/desktop/test/try-remove.test.ts:
+(pass) Remove from a try's row asks first only for a standalone phone plan [0.24ms]
+(pass) Remove from a try's detail asks first only for a standalone phone plan [0.05ms]
+
+packages/core/test/annotations.test.ts:
+(pass) annotations > highlight writes W3C-style selectors; annotate appends a rev [39.00ms]
+(pass) annotations > re-anchoring after doc.md edits: moved, fuzzy, orphaned; hash updated [55.02ms]
+(pass) annotations > a deleted highlight is hidden from reads, anchoring, search and doctor [42.36ms]
+(pass) annotations > older Research highlights read as questions (D91) [38.53ms]
+(pass) questions (D47) > lists Question highlights by skill, open before answered [16.10ms]
+(pass) questions (D47) > a question-only snippet stays under Questions, out of the source lists [14.06ms]
+(pass) questions (D47) > a question snippet stays out of the source lists after its question is deleted [13.71ms]
+(pass) questions (D47) > highlighting an already highlighted passage gives back that highlight [13.62ms]
+(pass) questions (D47) > marking a question to try keeps both marks on a single passage, even when its edge grows [16.34ms]
+(pass) questions (D47) > selecting past a highlight's edge grows that highlight instead of stacking a second [14.30ms]
+(pass) questions (D47) > two highlights that only touch stay two, read in the order of the text [13.92ms]
+(pass) questions (D47) > an answered question deleted and brought back is still answered; one taken off a passage leaves its highlight [16.75ms]
+(pass) questions (D47) > a highlight is never written into another source's file, nor into a copy of its source's folder [16.50ms]
+(pass) questions (D47) > moving a highlight's edges keeps its id, type and note, and re-anchors [14.90ms]
+(pass) questions (D47) > each device appends to its own highlight log; the latest rev wins across them [25.22ms]
+(pass) Card here: a card from a typed line > sentenceAt gives the sentence around an offset, without a transcript stamp [0.18ms]
+(pass) Card here: a card from a typed line > addPoint anchors his line at the sentence where he was, marked point; it re-anchors like any highlight [13.70ms]
+(pass) a snippet shared with a try or containing a separate note stays readable as a source [15.08ms]
+(pass) an older phone saving only the fields it knows cannot erase the other marks or their completion [14.33ms]
+(pass) removing a list entry preserves other marks on a typed point, even after the list went stale [14.10ms]
+(pass) a stale completion can neither restore a deleted question nor complete an absent mark [14.62ms]
+
+packages/core/test/tries.test.ts:
+(pass) tries: Apply highlights checked off with how it went (D127) > listed under the source's skills, to try first; checking off records how it went [20.96ms]
+(pass) tries: Apply highlights checked off with how it went (D127) > only a try checked off with a reflection waits for a card; Undo puts it back and drops the reflection [18.70ms]
+(pass) tries: Apply highlights checked off with how it went (D127) > a highlight of another type is not a try [15.26ms]
+(pass) tries: Apply highlights checked off with how it went (D127) > Next time I'll… closes the round and opens the try again with the new plan; one highlight per idea (D148) [20.42ms]
+(pass) tries: rounds without a write-up, and one card per idea (D148) > Next time I'll… written over a plan that was changed elsewhere since is refused, and nothing is written [16.09ms]
+(pass) tries: rounds without a write-up, and one card per idea (D148) > Next time I'll… with nothing on how it went keeps the round with its plan only, and no card waits; one step back makes it tried as it was [18.65ms]
+(pass) tries: rounds without a write-up, and one card per idea (D148) > an idea gets one card however many rounds it goes: a second write-up after the card is drafted asks for no other [17.68ms]
+(pass) the Forge: one try at a time, a plan with its cue, tries with no passage (D322) > Undo restores just the pick it changed and leaves newer edits and picks alone [20.46ms]
+(pass) the Forge: one try at a time, a plan with its cue, tries with no passage (D322) > one open try of a skill is active: the first he marked, then the one he picked last; a try that is his can't be picked [17.73ms]
+(pass) the Forge: one try at a time, a plan with its cue, tries with no passage (D322) > a plan is When, I'll and If; an empty field clears it; the passage's section comes with the try [18.04ms]
+(pass) the Forge: one try at a time, a plan with its cue, tries with no passage (D322) > uses count the rounds he closed and the last one once it is his [18.66ms]
+(pass) the Forge: one try at a time, a plan with its cue, tries with no passage (D322) > a try typed in the Forge has no passage, is listed in its skill and stays out of the source lists [17.21ms]
+(pass) the rest of the apply loop: each use keeps its moment, and what he is trying now across skills (D324) > a round closed with Again keeps the moment it was used in, so a new cue for the next use leaves the record as it was [19.57ms]
+(pass) the rest of the apply loop: each use keeps its moment, and what he is trying now across skills (D324) > trying now lists each skill's one active try, once, and none for a skill whose tries are all his [16.96ms]
+(pass) a plan edit compares only the lines it changes after taking the write lock [77.13ms]
+(pass) a rehearsal cannot rewrite a plan completed elsewhere even when its words still match [18.18ms]
+(pass) Trying now links a shared plan to a visible skill and a typed plan directly to its Forge [31.47ms]
+(pass) a saved use can become part of how he works and reopen without inventing another use [23.37ms]
+(pass) the use saved last takes his words, a next plan or makes the try his, without adding a use or losing the plan he follows [32.13ms]
+
+ 60 pass
+ 0 fail
+ 282 expect() calls
+Ran 60 tests across 9 files. [1322.00ms]

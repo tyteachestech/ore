@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/shown-dismiss.test.tsx:
+27 |   const reading = host.querySelector<HTMLElement>("#reading")!;
+28 |   const trigger = host.querySelector<HTMLElement>(".shown-count")!;
+29 |   await tap(trigger);
+30 |   expect(trigger.getAttribute("aria-expanded")).toBe("true");
+31 |   await tap(reading);
+32 |   expect(opened).toBe(0);
+                      ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/shown-dismiss.test.tsx:32:18)
+      at async withRoot (~/Developer/ore-swarm-fix-4/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) a tap dismissing Explained does not open Reading, and the next tap does [13.13ms]
+
+ 0 pass
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [190.00ms]

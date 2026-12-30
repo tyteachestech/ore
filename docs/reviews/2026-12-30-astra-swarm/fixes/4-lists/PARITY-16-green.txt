@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/folds.test.ts:
+(pass) a toggle he closed is closed when the note opens again, and open once he opens it [4.72ms]
+(pass) of two toggles with one title, the one he closed is the closed one when the note opens again (F1170) [2.10ms]
+(pass) a closed toggle moved below one with its title stays the closed one, and after the note opens again (real-use round 16) [3.37ms]
+(pass) folds are kept per note: closing one in a note leaves another note's toggle of that title open [1.52ms]
+
+apps/desktop/test/skill-contents.test.ts:
+(pass) Contents and Recall skip quoted headings with the same name, retaining missing and repeated part positions [1.72ms]
+(pass) phone Contents waits for the chosen heading and tracks its part after a quotation [0.72ms]
+
+apps/desktop/test/return-recall.test.tsx:
+(pass) return receipt reserves Still there for five answers and at least half recalled [2.54ms]
+
+apps/desktop/test/skill-parts.test.ts:
+(pass) a comment in a code block starts no part: a drawing opens beside its own part's words, and each source is under its part [0.32ms]
+(pass) a try's plan keeps one When, typed again or not [0.04ms]
+
+ 9 pass
+ 0 fail
+ 27 expect() calls
+Ran 9 tests across 4 files. [251.00ms]

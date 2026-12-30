@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/exercise-menu.test.ts:
+(pass) Edit exercises asks before deleting a phone draft and retires live or Mac rows directly [0.13ms]
+31 | });
+32 | 
+33 | // phone-drag.test.ts covers the hold timer and cancellation. Check which row opts in here.
+34 | test("an exercise row uses the phone hold menu and keeps tap to edit", () => {
+35 |   const row = sheet.match(/<WithMenu ([^\n]+)>\s*<button className="exercise-row" (.*)>/)!;
+36 |   expect(row[1]).toMatch(/\bhold\b/);
+                      ^
+error: expect(received).toMatch(expected)
+
+Expected substring or pattern: /\bhold\b/
+Received: "actions={() => actions(c)}"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/exercise-menu.test.ts:36:18)
+(fail) an exercise row uses the phone hold menu and keeps tap to edit [0.15ms]
+
+ 1 pass
+ 1 fail
+ 14 expect() calls
+Ran 2 tests across 1 file. [26.00ms]

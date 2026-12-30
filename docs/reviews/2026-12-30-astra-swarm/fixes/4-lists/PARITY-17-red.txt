@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-review.test.ts:
+(pass) Open in source pauses the same phone Review through linked sources and Back restores its launch destination [0.54ms]
+66 |   session.Screen.onBack();
+67 |   draw();
+68 |   expect(reads()).toBe(0);
+69 |   saved.resolve();
+70 |   await saved.promise;
+71 |   expect(reads()).toBe(1);
+                       ^
+error: expect(received).toBe(expected)
+
+Expected: 1
+Received: 0
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/phone-review.test.ts:71:19)
+(fail) the phone refreshes an open skill after a swipe and its pending rating, and after Undo or Redo [0.43ms]
+
+ 1 pass
+ 1 fail
+ 17 expect() calls
+Ran 2 tests across 1 file. [28.00ms]

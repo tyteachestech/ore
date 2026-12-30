@@ -1,0 +1,48 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/shown-dismiss.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) a tap dismissing Explained does not open Reading, and the next tap does [12.88ms]
+
+apps/desktop/test/end-screen.test.tsx:
+(pass) the end looks ahead: the minutes run up to today's, each exercise lands on the day it comes back, then the mole speaks [18.99ms]
+(pass) under Reduce Motion the whole ending stands at once, Done holding the keys [3.51ms]
+(pass) the end asks for the plan he is on from memory, shows the real one beside what he said, and asks once in a few days [9.21ms]
+(pass) a plan he never scrolled to is asked for again at the next end [5.96ms]
+(pass) an empty Enter on the plan is Done, and a held one is nothing [2.70ms]
+(pass) what he recalled is said as it was: all of it, one, none, and a day caught up short of its goal [8.88ms]
+(pass) a minute not yet passed is under one, a day with no goal counts minutes alone, and past midnight they are the new day's [7.14ms]
+(pass) the quick quiz has no mole: it says a rare thing in plain words, and nothing on an ordinary day [1.46ms]
+(pass) the mole's room is held, unseen, until he speaks, with the exercise his line names under it [6.58ms]
+(pass) what the mole says at a session's end (D243): one line, the rarest true thing or his verdict, and only what the numbers say [0.34ms]
+(pass) then and now keeps the milestone and hides both answers until asked (D248) [3.95ms]
+(pass) D252: a caught-up session still names the new exercises held until tomorrow  [1.77ms]
+(pass) the end screen has no try line, even with a try open [1.42ms]
+(pass) what he missed today: a quiet count beside Done opens each missed question with its answer, and Back returns [5.71ms]
+(pass) the skill shows optional use only once earned [1.57ms]
+
+apps/desktop/test/menu-focus.test.ts:
+(pass) focus after a menu closes > every onCloseAutoFocus is listed with where focus goes [0.07ms]
+(pass) focus after a menu closes > the list holds only handlers still in the app, each once [0.03ms]
+
+apps/desktop/test/native-interaction.test.ts:
+(pass) Feed’s Try again reopens a phone file after automatic reads stop [133.68ms]
+(pass) Questions retry reopens a stalled highlight log on the phone (F1803) [249.91ms]
+(pass) Questions retry reopens a stalled source note without replacing another skill [608.16ms]
+(pass) Search cancels on a second finger or backgrounding, then accepts the next pull [106.18ms]
+(pass) a source row keeps its swipe after its long-press menu mounts [110.27ms]
+(pass) an iPhone action sheet keeps focus through steps and survives an interrupted pull [113.78ms]
+(pass) an interrupted Sections pull restores its previous height and scroll [2126.87ms]
+(pass) Reduce Motion settles the swipe at lift with one haptic per threshold crossing [108.34ms]
+(pass) a new swipe keeps control during spring back without losing a committed action [569.92ms]
+(pass) Mac sheets recover a lost ⌥Tab at the first or last reachable control [107.45ms]
+
+apps/desktop/test/shown.test.ts:
+(pass) a session names proofs and otherwise remembers the whole first-attempt count [0.04ms]
+(pass) history needs two dates and shares MemoryLine drawing styles [2.36ms]
+(pass) a month of proof keeps its line and its ends, with room between the dots [0.40ms]
+
+ 31 pass
+ 0 fail
+ 136 expect() calls
+Ran 31 tests across 5 files. [4.60s]

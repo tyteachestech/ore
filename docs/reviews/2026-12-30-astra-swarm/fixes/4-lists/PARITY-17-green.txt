@@ -1,0 +1,119 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/store.test.ts:
+(pass) the lists and a write from another screen > a list read begun before the rename saved never lands its old title [3.23ms]
+(pass) the lists and a write from another screen > a write to one row, once the lists are current, reads that row [2.59ms]
+(pass) the lists and a write from another screen > a write that failed reads nothing again [1.33ms]
+(pass) the lists and a write from another screen > a write to another screen's answer leaves the lists alone [1.30ms]
+(pass) the store's rule > a read waits for none of another row's writes [0.03ms]
+(pass) the store's rule > an Undo pressed while its action saved: one read, after both [2.54ms]
+(pass) the lists' own changes > an Undo that fails after its archive saved reads the row again; a first write that fails reads nothing [4.40ms]
+(pass) a write out a moment holds a read back; only one out past HUNG lets it go [3.94ms]
+(pass) a first read waits for writes asked meanwhile, but never past HUNG from when it began [74.18ms]
+(pass) a source read begun during a queued skill Undo cannot put the removed skill back [0.14ms]
+
+apps/desktop/test/skills-reads.test.ts:
+(pass) a sidebar skills read crossed by a skill's goal saved on its page never lands, and the sidebar reads again once it saved [4.31ms]
+(pass) every skill write counts under `skills`; reading them counts nothing [0.05ms]
+
+apps/desktop/test/skill-next.test.ts:
+(pass) the one thing to do first > what is due, before anything else [0.05ms]
+(pass) the one thing to do first > then the source he is in, before his note [0.02ms]
+(pass) the one thing to do first > then the note, before a source he has not started
+(pass) the one thing to do first > then the top of his list
+(pass) the one thing to do first > an empty skill asks for a source, one that didn't load says so
+(pass) the one thing to do first > the source he was in last, of several [0.25ms]
+(pass) the parts to say from memory > never recalled first, then the longest ago; a bare heading is none [0.07ms]
+(pass) the parts to say from memory > six at most, the ones that need it, in the note's own order [0.10ms]
+(pass) the parts to say from memory > one recalled on this visit stays where he pressed it, and the next is another [0.03ms]
+(pass) the parts to say from memory > all of them recalled on this visit: nothing is asked again [0.01ms]
+(pass) the arrow keys go to the nearest thing that way > 0 ArrowRight [0.05ms]
+(pass) the arrow keys go to the nearest thing that way > 0 ArrowDown
+(pass) the arrow keys go to the nearest thing that way > 2 ArrowRight
+(pass) the arrow keys go to the nearest thing that way > 3 ArrowRight
+(pass) the arrow keys go to the nearest thing that way > 4 ArrowUp
+(pass) the arrow keys go to the nearest thing that way > 1 ArrowLeft
+(pass) the arrow keys go to the nearest thing that way > none that way, or no arrow [0.01ms]
+
+apps/desktop/test/phone-review.test.ts:
+(pass) Open in source pauses the same phone Review through linked sources and Back restores its launch destination [0.57ms]
+(pass) the phone refreshes an open skill after a swipe and its pending rating, and after Undo or Redo [0.17ms]
+
+apps/desktop/test/review-session.test.ts:
+(pass) it starts a session, reads today and what is due, and names the session in every rating [3.35ms]
+(pass) a session opens on the exercise Home asked, wherever it stood; one no longer due changes nothing [2.62ms]
+(pass) a rating is saved as it is pressed, in its session, while it is still seen to land; closing then loses nothing [2.71ms]
+(pass) a grade that lands after the rating is added to it, after Review closed too; one given again carries it [2.75ms]
+(pass) Keep going stays on the source he reviewed while it has exercises left, then opens all that is due [4.23ms]
+(pass) Keep going after leaving a source's early practice opens what is due, not that source again (F2428) [1.32ms]
+(pass) a rating with no confidence picked writes none, and one picked is written [1.37ms]
+(pass) a session uses only the first exercise returned for this queue, once [6.52ms]
+(pass) a replaced exercise cannot be shown under the ID in the queue [1.36ms]
+(pass) a failed lookup for early reviews still says nothing from the source is due [5.10ms]
+(pass) one skill with nothing due offers Practise anyway, as a source does; a pick of several does not (real-use round 13) [10.18ms]
+(pass) practice reads the same source and skill filters before and after it starts [6.51ms]
+(pass) a practice miss keeps its single retry when the scheduler returns it as a future review [6.56ms]
+(pass) an exercise rated on another device leaves the session, in practice too; the one he has started stays in front [6.45ms]
+(pass) a goal and a limit on new exercises changed while a session is open count from then on; the exercise on screen stays [2.64ms]
+(pass) a rating given before the session has started waits for it, so it never goes in unnamed [2.62ms]
+(pass) a second press while a rating saves does nothing: one review is written, one step moves on [3.85ms]
+(pass) a rating that fails to save says why and leaves the exercise, the count and the time as they were [5.14ms]
+(pass) an exercise retired or deleted elsewhere while it was on screen (an agent, the iPhone) leaves the session when rated: no raw error, no exercise that can't be rated [5.19ms]
+(pass) a miss comes back a few exercises on, and its second answer is one more step [1.41ms]
+(pass) ⌘Z takes the newest rating back and shows that exercise again; ⇧⌘Z gives the same rating again [1.49ms]
+(pass) ⌘Z on a rating brings the exercise back as he answered it (his words, the check), to rate again; one only revealed comes back unanswered [1.39ms]
+(pass) a ⌘Z pressed while a rating saves waits, and goes to the history once it has [5.08ms]
+(pass) ⌘Z then ⇧⌘Z pressed while a save is out go to the history in that order [5.08ms]
+(pass) the last rating ends the session on the end screen, and ⌘Z there opens it again on that exercise [2.51ms]
+(pass) a session whose ending fails to save says his ratings are kept and offers Try again, which ends the same session (real-use round 13) [3.88ms]
+(pass) while a session's end is being saved it says it is finishing, and no longer once it has (real-use round 13) [3.72ms]
+(pass) Leave or Esc while a rating saves waits for the save, then ends the session once: the press is not lost (F1012) [10.23ms]
+(pass) closed mid-save (a click away from the quick quiz): the session ends by its id, the rating still lands, and its ⌘Z then only changes the log [7.71ms]
+(pass) closed before the session began: it ends at once, by its id, when it has [2.59ms]
+(pass) the queue is asked for beside the session's start, and shown only once the session has its id [6.90ms]
+(pass) a session opens on the queue What to review asked for, and asks itself for any other [5.51ms]
+(pass) left before rating anything: it closes with no end screen, and with nothing due it says why [6.38ms]
+(pass) Later puts the exercise at the end and records nothing; ⌘Z brings it back as he had it, its clock going on [1.48ms]
+(pass) Later on every exercise left ends the session with them still due; ⌘Z opens it again on the last [2.64ms]
+(pass) a Later whose exercise has left the session leaves the history, and the press goes on to the step before [2.42ms]
+(pass) Move on leaves the exercise in front with no rating; not while a rating is out, and not once another is in front [1.38ms]
+(pass) an exercise retired since stays out when an older rating is taken back [1.61ms]
+(pass) Undo of a retired or deleted exercise puts it in front of him again as he had it, from the end screen too, and Redo takes it out [2.67ms]
+(pass) the day's goal closing is said once and the session goes on; taking that rating back opens it again [1.38ms]
+(pass) the rating that closed the goal, taken back and given again (⇧⌘Z), closes it again: said in Review, the quick quiz ends (real-use round 17) [5.18ms]
+(pass) a goal that closes on a miss gets one likely recall first (D177); the quick quiz ends at its goal [3.87ms]
+(pass) the rating that ends a session never shows the next exercise first: the quick quiz at its goal, two minutes at their end (F997) [3.90ms]
+(pass) a queue held by the rating that ended the session is dropped when that rating is taken back: the next rating's own queue shows, its miss coming back [3.89ms]
+(pass) Leave pressed while a rating saves is let go when that save fails: the exercise stays, to rate again [3.85ms]
+(pass) a two-minute session ends itself at the rating that passes two minutes, after one likely recall if that was a miss (D365) [13.10ms]
+(pass) one write at a time on the exercise on screen: an edit holds a rating off until it has saved [1.42ms]
+(pass) the next exercise loads ahead and is used only when a rating or a Later moved on to it [1.35ms]
+(pass) an exercise ⌘Z brings back is a new showing, even when the screen never drew the one between [6.34ms]
+(pass) a rating's undo that arrives while another rating saves is refused, not counted as done [6.36ms]
+(pass) two Undos held during review saving can both be redone in the same session [15.35ms]
+(pass) end-screen Undo stays removed when reopening fails and can be redone after recovery [6.69ms]
+(pass) a session that can't be opened again after an end-screen Undo still takes his next rating, in no session (F618) [5.23ms]
+(pass) time in a source opened from Review is reading, not review: two minutes there add nothing to the exercise's clock (F996) [1.39ms]
+(pass) time with Ore out of sight is not review time: an hour in the background adds nothing to the exercise's clock (F730) [1.52ms]
+(pass) ⌘Z from the end screen after a Later doesn't count the time spent there: the exercise's clock goes on from the Later (D192, F916) [2.73ms]
+(pass) a session across midnight counts only the new day's minutes toward its goal: 4 before and 6 after never meet a goal of 10 (F184) [4.22ms]
+(pass) a review left after midnight with no rating since shows the new day's minutes in its end ring, and the quick quiz's ring starts the new day at midnight (F365) [3.91ms]
+(pass) ratings after midnight whose day could not be read still count as this session's on the end ring (F373, review of #443) [1.39ms]
+(pass) Review this source on a source with no exercises says it has none and what makes them, not that none are due (real-use round 5) [0.05ms]
+(pass) Review this source while its exercises are still being drafted says so, not that nothing is due (F734) [6.34ms]
+(pass) F660: closing during a successful rating leaves an accurate stored receipt [68.69ms]
+(pass) F660: closing during a failed rating leaves an accurate stored receipt [18.32ms]
+(pass) RATING_GONE matches both of core's words for a rating Undo that can never apply [0.29ms]
+(pass) Review this source on a finished source with no exercises offers to draft them, and says how that went (real-use round 12) [33.04ms]
+(pass) a finished source whose questions his exercises already ask says so, on the Mac and the iPhone [135.75ms]
+(pass) ⌘Z, ⌘Z, ⇧⌘Z held while a rating saves: Later is put off again by ⇧⌘Z, and no rating goes in behind the session's back (F1219) [9.03ms]
+(pass) ⌘Z, ⇧⌘Z, ⌘Z held while the session ends: each waits for the one before, none is refused (F1220) [83.98ms]
+(pass) Later given again (⇧⌘Z) keeps the exercise as the step held it while another is still drawn, and as it is now once it is drawn [2.88ms]
+(pass) in any order of presses and saves, the session and the log agree once all is still [1553.30ms]
+(pass) an empty return selection never names the backlog in the other skills [0.18ms]
+(pass) the end asks for no plan once he has turned those questions off [5.66ms]
+
+ 103 pass
+ 0 fail
+ 1888 expect() calls
+Ran 103 tests across 5 files. [2.39s]

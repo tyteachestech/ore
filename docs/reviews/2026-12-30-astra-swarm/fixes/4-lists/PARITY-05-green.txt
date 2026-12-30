@@ -1,0 +1,37 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/change.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) the change shows at once and ⌘Z during its save takes it back, the inverse written after it [17.52ms]
+(pass) a change whose save fails goes back, says why and leaves nothing to undo [3.18ms]
+(pass) a change whose save fails takes down the toast that said it was done, and reads nothing again [2.83ms]
+(pass) ⌘Z pressed before a save that then fails writes no inverse [3.16ms]
+(pass) an undo whose save fails shows the change again and can be tried again [3.81ms]
+(pass) two changes to one thing are written in the order he made them [1.70ms]
+(pass) every write is told to `out` as it is asked for, so a list read begun before it never lands over it [0.93ms]
+(pass) ⌘Z then ⇧⌘Z before a save that then fails leaves the change off the screen [2.56ms]
+(pass) a change of several writes that fails part-way writes back the ones that landed [0.16ms]
+(pass) field edits skip failed predecessors across controls and keep later fields on screen [8.09ms]
+(pass) Undo held before a dependent field save uses its corrected inverse even if both saves fail [5.26ms]
+(pass) field Undo follows a successful predecessor and an idle field accepts freshly loaded values [8.83ms]
+(pass) a long step's toast: a quieter line under its words and the bar under both, gone once it turns into its result [2.21ms]
+(pass) a toast given new words while it sinks away stays up with them [1.68ms]
+
+apps/desktop/test/exercise-text.test.tsx:
+(pass) an exercise's math, code and source images are drawn; plain text stays as it was [17.79ms]
+(pass) every place an exercise's question or answer is shown draws it with ExerciseText [0.94ms]
+(pass) Review draws an exercise's key points and the grader's feedback with ExerciseText [0.17ms]
+(pass) text in an exercise that looks like a tag shows as typed [1.27ms]
+(pass) in a one-line spot an exercise is one line: blocks joined by a space, code and formulas inline [2.05ms]
+(pass) an image with no source folder to load from shows its alt text [0.54ms]
+(pass) an exercise is said with its formulas in words, never as TeX [3.39ms]
+(pass) a highlight's passage on one line draws its formulas [1.58ms]
+(pass) a numbered equation is drawn with its number in a line of text too, not as red code [3.07ms]
+
+apps/desktop/test/exercise-menu.test.ts:
+(pass) Edit exercises asks before deleting a phone draft and retires live or Mac rows directly [0.10ms]
+
+ 24 pass
+ 0 fail
+ 118 expect() calls
+Ran 24 tests across 3 files. [320.00ms]

@@ -1,0 +1,46 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/skill-contents.test.ts:
+ 7 | const box = new Window().document.createElement("div") as unknown as HTMLElement;
+ 8 | 
+ 9 | test("Contents and Recall skip quoted headings with the same name, retaining missing and repeated part positions", () => {
+10 |   const parts = noteParts("## First\n\n> ## Two\n\n```\n## Two\n```\n\n## Missing\n\n## **Two**\n\n### Two\n\n## Two");
+11 |   box.innerHTML = '<div class="note-editor"><h2 id="first">First</h2><blockquote><h2>Two</h2></blockquote><h2 id="a"><strong>Two</strong></h2><h3 id="b">Two</h3><h2 id="c">Two</h2></div>';
+12 |   expect(headingsOf(box, parts).map(h => h?.id)).toEqual(["first", undefined, "a", "b", "c"]);
+                                                      ^
+error: expect(received).toEqual(expected)
+
+  [
+    "first",
+    undefined,
++   "",
++   undefined,
+    "a",
+-   "b",
+-   "c",
+  ]
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/skill-contents.test.ts:12:50)
+(fail) Contents and Recall skip quoted headings with the same name, retaining missing and repeated part positions [2.72ms]
+28 |   `));
+29 |   box.innerHTML = '<div class="note-editor"><h2>First</h2><blockquote><h2>Quoted</h2></blockquote></div>';
+30 |   const view = draw(box, noteParts("## First\n\n> ## Quoted\n\n## **Second**"), headingsOf, plain, (i: number) => part = i, (f: () => void) => frames.push(f));
+31 |   view.toPart(1);
+32 |   frames.shift()!();
+33 |   expect(view.going.current).toBe(true); // still suppress saved-scroll restoration
+                                  ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/skill-contents.test.ts:33:30)
+(fail) phone Contents waits for the chosen heading and tracks its part after a quotation [0.68ms]
+
+ 0 pass
+ 2 fail
+ 2 expect() calls
+Ran 2 tests across 1 file. [212.00ms]

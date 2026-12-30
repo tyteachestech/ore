@@ -1,0 +1,126 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/kbbar-outdent.test.ts:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+27 |         const v = ctx.get(editorViewCtx);
+28 |         v.state.doc.descendants((n, p) => {
+29 |           if (n.text === "Keep") v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, p + 2)));
+30 |         });
+31 |         const tr = barAction(v.state, "outdent");
+32 |         expect(!!tr).toBe(!!after);
+                          ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:32:22)
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:26:14)
+(fail) phone Outdent lifts one level only: - Keep [15.37ms]
+27 |         const v = ctx.get(editorViewCtx);
+28 |         v.state.doc.descendants((n, p) => {
+29 |           if (n.text === "Keep") v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, p + 2)));
+30 |         });
+31 |         const tr = barAction(v.state, "outdent");
+32 |         expect(!!tr).toBe(!!after);
+                          ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:32:22)
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:26:14)
+(fail) phone Outdent lifts one level only: 1. Keep [2.67ms]
+27 |         const v = ctx.get(editorViewCtx);
+28 |         v.state.doc.descendants((n, p) => {
+29 |           if (n.text === "Keep") v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, p + 2)));
+30 |         });
+31 |         const tr = barAction(v.state, "outdent");
+32 |         expect(!!tr).toBe(!!after);
+                          ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:32:22)
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:26:14)
+(fail) phone Outdent lifts one level only: - [x] Keep [2.20ms]
+27 |         const v = ctx.get(editorViewCtx);
+28 |         v.state.doc.descendants((n, p) => {
+29 |           if (n.text === "Keep") v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, p + 2)));
+30 |         });
+31 |         const tr = barAction(v.state, "outdent");
+32 |         expect(!!tr).toBe(!!after);
+                          ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:32:22)
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:26:14)
+(fail) phone Outdent lifts one level only: > - Keep [2.00ms]
+27 |         const v = ctx.get(editorViewCtx);
+28 |         v.state.doc.descendants((n, p) => {
+29 |           if (n.text === "Keep") v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, p + 2)));
+30 |         });
+31 |         const tr = barAction(v.state, "outdent");
+32 |         expect(!!tr).toBe(!!after);
+                          ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:32:22)
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:26:14)
+(fail) phone Outdent lifts one level only: <details><summary>T</summary>  - Keep  </details> [2.83ms]
+28 |         v.state.doc.descendants((n, p) => {
+29 |           if (n.text === "Keep") v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, p + 2)));
+30 |         });
+31 |         const tr = barAction(v.state, "outdent");
+32 |         expect(!!tr).toBe(!!after);
+33 |         expect(barState(v.state)).toMatchObject({ outdent: !!after });
+                                       ^
+error: expect(received).toMatchObject(expected)
+
+  {
+-   "outdent": true,
++   "inList": true,
++   "on": "todo",
+  }
+
+- Expected  - 1
++ Received  + 2
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:33:35)
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:26:14)
+(fail) phone Outdent lifts one level only: - Parent   - [x] Keep [3.43ms]
+28 |         v.state.doc.descendants((n, p) => {
+29 |           if (n.text === "Keep") v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, p + 2)));
+30 |         });
+31 |         const tr = barAction(v.state, "outdent");
+32 |         expect(!!tr).toBe(!!after);
+33 |         expect(barState(v.state)).toMatchObject({ outdent: !!after });
+                                       ^
+error: expect(received).toMatchObject(expected)
+
+  {
+-   "outdent": true,
++   "inList": true,
++   "on": "text",
+  }
+
+- Expected  - 1
++ Received  + 2
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:33:35)
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/kbbar-outdent.test.ts:26:14)
+(fail) phone Outdent lifts one level only: - Parent    Keep [1.75ms]
+
+ 0 pass
+ 7 fail
+ 9 expect() calls
+Ran 7 tests across 1 file. [204.00ms]

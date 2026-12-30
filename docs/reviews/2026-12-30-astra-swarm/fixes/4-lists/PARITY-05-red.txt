@@ -1,0 +1,30 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/exercise-menu.test.ts:
+16 |     const card = { id: "B", state };
+17 |     const removed: unknown[] = [];
+18 |     const action: MenuAction = draw(phone, (c: unknown) => removed.push(c), card);
+19 |     action.run();
+20 |     if (phone && state === "draft") {
+21 |       expect(removed).toEqual([]);
+                           ^
+error: expect(received).toEqual(expected)
+
+- []
++ [
++   {
++     "id": "B",
++     "state": "draft",
++   },
++ ]
+
+- Expected  - 1
++ Received  + 6
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/exercise-menu.test.ts:21:23)
+(fail) Edit exercises asks before deleting a phone draft and retires live or Mac rows directly [0.23ms]
+
+ 0 pass
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [37.00ms]

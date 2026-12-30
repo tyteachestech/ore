@@ -1,0 +1,54 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/try-remove.test.ts:
+19 |       const events: unknown[] = [];
+20 |       const tries = { remove: async (t: unknown) => { events.push(t); return ok; } };
+21 |       const a: MenuAction = actions(phone, tries, plan, (s: string) => events.push(s))[index];
+22 |       a.run();
+23 |       if (phone && point) {
+24 |         expect(events).toEqual([]);
+                            ^
+error: expect(received).toEqual(expected)
+
+- []
++ [
++   {
++     "id": "a",
++     "note": "Draw the tree",
++     "point": true,
++   },
++ ]
+
+- Expected  - 1
++ Received  + 7
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/try-remove.test.ts:24:24)
+(fail) Remove from a try's row asks first only for a standalone phone plan [0.90ms]
+19 |       const events: unknown[] = [];
+20 |       const tries = { remove: async (t: unknown) => { events.push(t); return ok; } };
+21 |       const a: MenuAction = actions(phone, tries, plan, (s: string) => events.push(s))[index];
+22 |       a.run();
+23 |       if (phone && point) {
+24 |         expect(events).toEqual([]);
+                            ^
+error: expect(received).toEqual(expected)
+
+- []
++ [
++   {
++     "id": "a",
++     "note": "Draw the tree",
++     "point": true,
++   },
++ ]
+
+- Expected  - 1
++ Received  + 7
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/try-remove.test.ts:24:24)
+(fail) Remove from a try's detail asks first only for a standalone phone plan [0.21ms]
+
+ 0 pass
+ 2 fail
+ 2 expect() calls
+Ran 2 tests across 1 file. [104.00ms]

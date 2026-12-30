@@ -1,0 +1,28 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/native-menu.test.ts:
+(pass) the Mac's menu stays in fields, selected text and the reader's text, nowhere else [4.95ms]
+
+apps/desktop/test/menu-focus.test.ts:
+(pass) focus after a menu closes > every onCloseAutoFocus is listed with where focus goes [0.07ms]
+(pass) focus after a menu closes > the list holds only handlers still in the app, each once [0.03ms]
+
+apps/desktop/test/phone-drag.test.ts:
+(pass) a still touch holds at 500 ms, not before [564.81ms]
+(pass) sliding after the hold doesn't swipe the row under the menu [562.21ms]
+(pass) a swipe that has locked never becomes a hold, even paused at exactly 10 pt [562.13ms]
+(pass) a tap ends the hold [562.66ms]
+(pass) a second finger cancels a hold [560.18ms]
+(pass) a touch the system cancels never commits [0.08ms]
+(pass) a second finger cancels an active swipe, even if it lands outside the row [0.08ms]
+(pass) a missing touchcancel cannot leave a row armed for a new touch or a stale hold [0.04ms]
+(pass) backgrounding mid-swipe rolls back even without WebKit sending touchcancel [0.07ms]
+
+apps/desktop/test/exercise-menu.test.ts:
+(pass) Edit exercises asks before deleting a phone draft and retires live or Mac rows directly [0.15ms]
+(pass) an exercise row uses the phone hold menu and keeps tap to edit [0.04ms]
+
+ 14 pass
+ 0 fail
+ 45 expect() calls
+Ran 14 tests across 4 files. [2.94s]
