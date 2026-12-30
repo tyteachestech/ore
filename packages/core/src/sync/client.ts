@@ -152,7 +152,7 @@ export interface State {
   /** Previous synced notes seen here. Only references, never a second copy of the text. */
   notes?: NoteVersion[];
   lastComplete?: number;
-  /** What a sync cut off had still to say: the next one says it. */
+  /** What this sync has to say, kept until it ends: cut off, the next one says it. */
   unsaid?: Pick<Result, "conflicts" | "replaced">;
   files: Record<string, SyncedFile & {
     /** Before replacing a file, record which version the merged bytes will include. */
@@ -298,9 +298,10 @@ export interface Device {
   progress?: (done: number, of: number) => Promise<void> | void;
 }
 
-/** Files held back in this pull must not be sent back as edits or deletes. */
-const held = new WeakMap<Result, { ids: Set<string>; problem?: string }>();
-const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set() }).get(result)!;
+/** Files held back in this pull must not be sent back as edits or deletes. `seen` are the files that were here as this
+ *  sync began, or came in it. */
+const held = new WeakMap<Result, { ids: Set<string>; seen: Set<string>; problem?: string }>();
+const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set(), seen: new Set() }).get(result)!;
 
 /** What the server took is saved this long after, even while the next call stalls: an app closed part way would
  *  forget it, and the next sync would double a line he added or bring back a file he deleted. Not after every file,
@@ -318,10 +319,11 @@ export async function sync(device: Device): Promise<Result> {
   // stops here, before a pull can write into it and make it look alive. Every library has skills.yaml and nothing
   // in Ore removes it; `ore init` writes only top-level files, so a fresh folder holds none of the rest.
   let files = Object.values(device.state.files).filter(wasHere);
+  const listed = new Set(await device.files.list());
+  heldBack(result).seen = new Set(listed);
   const inFolders = files.filter((f) => f.path.includes("/") && f.lost !== "back" && f.lost !== "drop");
   const settings = files.find((f) => f.path === SETTINGS);
   if (settings || inFolders.length >= MANY || device.emptied) {
-    const listed = new Set(await device.files.list());
     if (settings && !listed.has(SETTINGS)) throw new Error(LIBRARY_GONE);
     // Whether a file is as it synced: undefined for one that can't be read now.
     const same = async (f: SyncedFile, path = f.path) => {
@@ -419,8 +421,7 @@ export async function sync(device: Device): Promise<Result> {
     }, SAVE_AFTER);
   };
   try {
-    Object.assign(result, device.state.unsaid);
-    delete device.state.unsaid;
+    Object.assign(result, (device.state.unsaid ??= { conflicts: [] }));
     for (let round = 0; round < ROUNDS; round++) {
       await pull(device, result, saveSoon);
       // The next upload can replace the server's only current pointer to the other note. Keep it locally
@@ -430,11 +431,9 @@ export async function sync(device: Device): Promise<Result> {
       if (!again) break;
       if (round === ROUNDS - 1) result.pending = true;
     }
-  } catch (e) {
-    const { conflicts, replaced } = result;
-    if (conflicts.length || replaced) device.state.unsaid = { conflicts, ...(replaced && { replaced }) };
-    throw e;
+    delete device.state.unsaid;
   } finally {
+    if (device.state.unsaid && !device.state.unsaid.conflicts.length && !device.state.unsaid.replaced) delete device.state.unsaid;
     over = true;
     clearTimeout(timer);
   }
@@ -595,10 +594,10 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
     accept(pending.next, pending.conflict);
     if (pending.next.version === entry.version) return true;
   }
-  // He chose to delete it everywhere: also as another device has changed it since. Not when that delete went through, its
-  // answer lost, and someone brought the file back after it: the version after the one he deleted is then no edit.
+  // He chose to delete it everywhere: also as another device has changed it since. Not when that delete went through
+  // unsaved (its answer lost, or the app shut down), and someone brought the file back after it: the version after the one he deleted is then no edit.
   if (was?.lost === "drop" && !local && theirs) {
-    const landed = was.unsure?.includes(null) && entry.version > was.version + 1
+    const landed = entry.version > was.version + 1
       && !(await d.remote.versions?.().catch(() => []))?.some((v) => v.id === entry.id && v.version === was!.version + 1);
     if (!landed) return ((d.state.files[entry.id] = { ...next, lost: "drop" }), true);
   }
@@ -651,7 +650,7 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
       return false;
     }
     accept(next, merged.conflict);
-    if (stale) (result.replaced ??= []).push(path);
+    if (stale) (result.replaced ??= (d.state.unsaid ??= { conflicts: [] }).replaced ??= []).push(path);
   } else {
     if (localHash !== theirHash && !(await put(d, path, bytes, local, result))) return false;
     accept(next);
@@ -672,6 +671,7 @@ async function put(d: Device, path: string, bytes: Uint8Array | null, before: Ui
     }
     throw e;
   }
+  if (bytes) heldBack(result).seen.add(path);
   result.changed++;
   return true;
 }
@@ -682,7 +682,9 @@ async function put(d: Device, path: string, bytes: Uint8Array | null, before: Ui
 async function push(d: Device, result: Result, saveSoon: () => void): Promise<boolean> {
   const here = new Map<string, string>();
   for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
-  const gone = Object.entries(d.state.files).filter(([id, f]) => wasHere(f) && !here.has(id)).map(([id]) => id);
+  // What went while this sync ran waits for the next one, which can tell an emptied folder from a delete.
+  const { seen } = heldBack(result);
+  const gone = Object.entries(d.state.files).filter(([id, f]) => wasHere(f) && !here.has(id) && (!seen.has(f.path) || f.lost === "drop")).map(([id]) => id);
   let again = false;
   // The more often a send failed, the later it goes: failing again (a big file on a slow line), it holds back nothing else.
   const late = (id: string) => d.state.files[id]?.unsure?.length ?? 0;

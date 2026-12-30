@@ -2412,6 +2412,44 @@ describe("a library that lost its files", () => {
       expect([...phone.map.keys()].filter((p) => p.startsWith("cards/"))).toEqual([path!]);
     });
 
+    test("Delete everywhere that went through, the app shut down before it was saved, never deletes again what was brought back since", async () => {
+      const { server, mac, start, lose, back } = await emptiedMac();
+      for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
+      await sync(mac.d);
+      const phone = await second(server, mac);
+      lose();
+      await sync(mac.d);
+      let saved = "";
+      await sync({ ...mac.d, emptied: { folders: back.folders }, checkpoint: () => void (saved ||= JSON.stringify(mac.d.state)) });
+      mac.d.state = JSON.parse(saved);
+      await sync(phone.d);
+      phone.map.set("cards/c0.md", enc.encode("brought back\n"));
+      await sync(phone.d);
+      await sync(mac.d);
+      await sync(phone.d);
+      expect(phone.text()["cards/c0.md"]).toBe("brought back\n");
+      expect(mac.text()["cards/c0.md"]).toBe("brought back\n");
+    });
+
+    test("a folder emptied again as Put back ends is asked about by the next sync", async () => {
+      const { server, mac, lose, back } = await emptiedMac();
+      await sync(mac.d);
+      await sync({ ...mac.d, emptied: back, progress: (done, of) => { if (done === of) lose(); } });
+      expect(deletes(server)).toBe(0);
+      expect((await sync(mac.d)).emptied).toEqual([{ folder: "cards", count: 12 }]);
+    });
+
+    test("exercises and a review log that go while a sync is under way are asked about by the next, never sent as deletes", async () => {
+      const { server, mac, start, lose } = await emptiedMac();
+      for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
+      await sync(mac.d);
+      const slow: Remote = { ...server.remote, changes: async (since) => (lose(), server.remote.changes(since)) };
+      await sync({ ...mac.d, remote: slow });
+      expect(deletes(server)).toBe(0);
+      expect((await sync(mac.d)).emptied).toEqual([{ folder: "cards", count: 12 }]);
+      expect(deletes(server)).toBe(0);
+    });
+
     test("Delete everywhere that never reached the server also takes what another device edited twice since", async () => {
       const { server, mac, start, lose, back } = await emptiedMac();
       for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
@@ -2473,19 +2511,21 @@ describe("a library that lost its files", () => {
       expect(deletes(server)).toBe(0);
     });
 
-    test("a copy set aside before a sync was cut off is still said by the next one", async () => {
-      const { server, mac, start, lose, back } = await emptiedMac();
+    test("a copy set aside before the app was shut down is still said by the next sync", async () => {
+      const { mac, start, lose, back } = await emptiedMac();
       for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
       await sync(mac.d);
       lose();
       await sync(mac.d);
       mac.map.set("cards/c0.md", enc.encode("another\n"));
-      const cut: Remote = { ...server.remote, blob: async (id) => {
-        if (mac.kept.size) throw new Error("offline");
-        return server.remote.blob(id);
-      } };
-      await expect(sync({ ...mac.d, remote: cut, emptied: back })).rejects.toThrow("offline");
-      mac.d.state = JSON.parse(JSON.stringify(mac.d.state));
+      // Only what was saved along the way is left.
+      let saved = "";
+      const progress = () => {
+        if (saved) throw new Error("shut down");
+        if (mac.kept.size) saved = JSON.stringify(mac.d.state);
+      };
+      await expect(sync({ ...mac.d, emptied: back, progress })).rejects.toThrow("shut down");
+      mac.d.state = JSON.parse(saved);
       expect((await sync(mac.d)).replaced).toEqual(["cards/c0.md"]);
       expect((await sync(mac.d)).replaced).toBeUndefined();
     });
