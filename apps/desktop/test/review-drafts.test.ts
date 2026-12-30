@@ -88,6 +88,14 @@ test("how sure he is, set in a window he hasn't typed in, leaves the words typed
   quiz.keep(card, "typed in the quiz");
   review.sure(card, "", 2);
   expect(quiz.answers(card).active).toMatchObject({ text: "typed in the quiz", conf: 2 });
+  // Emptied there, the words still on screen here are his answer.
+  review.keep(card, "abc");
+  quiz.open(card);
+  quiz.keep(card, "");
+  review.sure(card, "abc", 2);
+  expect(review.answers(card).active).toMatchObject({ text: "abc", conf: 2 });
+  review.open(card);
+  quiz.keep(card, "typed in the quiz");
   // Nor does rating what this window shows take them.
   review.clear(card.id);
   expect(quiz.answers(card).active?.text).toBe("typed in the quiz");

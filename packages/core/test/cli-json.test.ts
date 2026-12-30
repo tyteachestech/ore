@@ -872,6 +872,10 @@ test("highlight and annotate say how the passage stood before, as another screen
   await ore(lib, ["annotate", made.id, "--note", "Written elsewhere", "--mark", "card", "--enabled", "true"]);
   const again = (await ore(lib, ["highlight", item.meta.id, "--exact", "improves memory.", "--intent", "keep"])).data;
   expect(again).toMatchObject({ id: made.id, exact: "Recall improves memory.", had: { exact: "Recall improves", note: "Written elsewhere", marks: ["card"] } });
+  // A step that may only take back its own words is refused once they are others, and writes nothing.
+  const refused = await ore(lib, ["annotate", made.id, "--mark", "card", "--enabled", "false", "--field", "keep", "--note=", "--if-note=Mine"]);
+  expect(refused.code).not.toBe(0);
+  expect(findAnnotation(lib, made.id).annotation).toMatchObject({ note: "Written elsewhere", marks: ["card"] });
   const gone = (await ore(lib, ["annotate", made.id, "--status", "deleted"])).data;
   expect(gone.had).toMatchObject({ status: "open", note: "Written elsewhere" });
   // It is the answer's alone, never written to the log.

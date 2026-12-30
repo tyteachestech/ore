@@ -59,7 +59,7 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
       const now = draft?.asked === askedOf(c) ? draft.text : undefined;
       if (draft?.text.trim() && now === undefined && !text.trim()) return; // an answer to another wording outlives a rating of how sure
       const was = seen.get(c.id);
-      this.keep(c, now !== undefined && now !== was ? now : text, conf);
+      this.keep(c, now?.trim() && now !== was ? now : text, conf);
       seen.set(c.id, was);
     },
     /** Its answer is rated. Other words typed since in the other window are another answer, and stay: for a

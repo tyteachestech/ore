@@ -1,4 +1,4 @@
-import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type Mark } from "../../../packages/core/src/marks";
+import { MARKS, NOTE_CHANGED, hasMark, marksOf, markText, withMarks, withMarkText, type Mark } from "../../../packages/core/src/marks";
 import { Stale } from "./history";
 import { opt, whileOut, type Annotation, type Intent } from "./ore";
 import { errorText, inOrder, wakeOnLanding, type Notify } from "./util";
@@ -337,15 +337,12 @@ export function highlights(io: {
       const { start, exact } = on ? to : from;
       const args = resized ? [opt("exact", exact), "--start", String(start)] : [];
       if (added) args.push("--mark", added, "--enabled", String(on));
-      if (asked) args.push("--field", "question", opt("note", on ? asked.to : asked.from), opt("note-was", on ? asked.from : asked.to));
-      const r = await annotate<Annotation & { merged?: boolean }>(id, ...args).catch((e) => { show(!on); throw e; });
-      if (!asked || !r?.merged || !r.had) return;
-      // Reworded on another screen, which this one hadn't read: that question stands, so the step puts it back.
-      const { had } = r, theirs = markText(had, "question");
-      await annotate(id, opt("exact", had.exact), "--start", String(had.start), "--mark", "question", "--enabled", String(hasMark(had, "question")), "--field", "question", opt("note", theirs));
-      show(!on);
-      set((l) => l.map((a) => (a.id === id ? withMarkText(a, "question", theirs) : a)));
-      throw new Stale("Left as it is: the question was changed since");
+      if (asked) args.push("--field", "question", opt("note", on ? asked.to : asked.from), opt("if-note", on ? asked.from : asked.to));
+      return annotate(id, ...args).catch((e) => {
+        show(!on);
+        // Reworded on another screen, which this one hadn't read: that question stands.
+        throw asked && errorText(e).includes(NOTE_CHANGED) ? new Stale("Left as it is: the question was changed since") : e;
+      });
     };
     return { remove: () => go(false), bring: () => go(true) };
   }
@@ -404,7 +401,8 @@ export function highlights(io: {
           const row = list.find((a) => a.id === tmp);
           // A type or note he gave the stand-in meanwhile is being written to the one already there: shown on it too.
           // One read again since the save is newer than its answer.
-          const base = shown && shown.rev > ann.rev ? shown : shown && busy.has(ann.id) ? { ...shown, exact: ann.exact, prefix: ann.prefix, suffix: ann.suffix, start: ann.start, end: ann.end, rev: ann.rev } : ann;
+          const base = shown && shown.rev > ann.rev ? shown : shown && busy.has(ann.id) ? { ...shown, exact: ann.exact, prefix: ann.prefix, suffix: ann.suffix, start: ann.start, end: ann.end, rev: ann.rev }
+            : { ...ann, ...(shown?.anchor && shown.exact === ann.exact && shown.start === ann.start && { anchor: shown.anchor }) }; // where the passage is now: the save says only where it was
           const next = row ? pendingEdits(base, draft, row) : base;
           set((l) => (shown ? l.filter((a) => a.id !== tmp) : l).map((a) => a.id === (shown ? ann.id : tmp) ? next : a));
           if (!was) steps.set(ann.id, forget);

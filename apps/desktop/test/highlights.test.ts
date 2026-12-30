@@ -1,3 +1,4 @@
+import { NOTE_CHANGED } from "../../../packages/core/src/marks";
 import { afterEach, expect, test } from "bun:test";
 import { highlights, marksAfter, tintOf } from "../src/highlights";
 import type { Annotation } from "../src/ore";
@@ -834,11 +835,11 @@ test("a question asked on a passage already highlighted is one step: its words, 
   const moved: boolean[] = [];
   const s = t.hl.spanStep("a", had, now, (on) => moved.push(on), "question", { from: "Before?", to: "Why?" });
   const back = s.remove();
-  (await t.last("annotate a --exact=a --start 0 --mark question --enabled false --field question --note=Before? --note-was=Why?")).ok();
+  (await t.last("annotate a --exact=a --start 0 --mark question --enabled false --field question --note=Before? --if-note=Why?")).ok();
   await back;
   expect(t.hl.find("a")).toMatchObject({ marks: ["card"], exact: "a", questionText: "Before?" });
   const again = s.bring();
-  (await t.last("annotate a --exact=a b --start 0 --mark question --enabled true --field question --note=Why? --note-was=Before?")).ok();
+  (await t.last("annotate a --exact=a b --start 0 --mark question --enabled true --field question --note=Why? --if-note=Before?")).ok();
   await again;
   expect(moved).toEqual([false, true]);
   // Reworded since: the step says so and changes nothing.
@@ -849,14 +850,11 @@ test("a question asked on a passage already highlighted is one step: its words, 
 
 test("Undo of a question reworded on another screen, not read here yet, leaves it as it is there", async () => {
   const had = ann("a", { marks: [] } as Partial<Annotation>), now = ann("a", { marks: ["question"], questionText: "Why?" } as Partial<Annotation>);
-  const theirs = ann("a", { marks: ["question"], questionText: "Why does it rise?" } as Partial<Annotation>);
   const t = open([now]);
   const back = t.hl.spanStep("a", had, now, undefined, "question", { from: "", to: "Why?" }).remove();
-  (await t.last("annotate a --mark question --enabled false --field question --note= --note-was=Why?")).ok({ ...theirs, marks: [], merged: true, had: theirs });
-  await tick();
-  (await t.last("annotate a --exact=a --start 0 --mark question --enabled true --field question --note=Why does it rise?")).ok(theirs);
-  await expect(back).rejects.toThrow("changed since");
-  expect(t.hl.find("a")).toMatchObject({ marks: ["question"], questionText: "Why does it rise?" });
+  (await t.last("annotate a --mark question --enabled false --field question --note= --if-note=Why?")).fail(`ore: ${NOTE_CHANGED}`);
+  await expect(back).rejects.toThrow("Left as it is");
+  expect(t.hl.find("a")).toMatchObject({ marks: ["question"], questionText: "Why?" });
 });
 
 test("a highlight grown on another screen before it was removed here comes back where it was there", async () => {
@@ -869,4 +867,13 @@ test("a highlight grown on another screen before it was removed here comes back 
   await undo;
   expect(t.hl.find("a")).toMatchObject({ exact: "a b" });
   expect(t.page).toEqual(["off a", "on a elsewhere"]);
+});
+
+test("a passage marked again keeps where it is now, though the save says where it was", async () => {
+  const anchor = { start: 40, end: 41 };
+  const t = open([ann("a", { anchor } as Partial<Annotation>)]);
+  const { save } = making(t);
+  save.ok(ann("a", { rev: 2, had: ann("a") }));
+  await tick();
+  expect(t.hl.find("a")).toMatchObject({ rev: 2, anchor });
 });
