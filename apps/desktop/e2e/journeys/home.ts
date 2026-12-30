@@ -164,6 +164,14 @@ journey("Home: at launch the buttons stand where they will before the sources ar
     const put = (l: List) => l.map((i) => ({ ...i, status: "archived" }));
     (window as unknown as { __ORE_EDIT: object }).__ORE_EDIT = { ls: (a: List | { items: List } | null) => (Array.isArray(a) ? put(a) : a && { ...a, items: put(a.items) }) };
   });
+  // None that could be read: the path doesn't wait at the side of an empty column.
+  await page.evaluate(() => localStorage.setItem("ore.today-beside", "1"));
+  await page.addInitScript('if (sessionStorage.unread) window.__ORE_FAIL = { "ls --all": "The library is busy." }, window.__ORE_HOLD = {}');
+  await page.evaluate(() => (sessionStorage.unread = "1"));
+  await page.reload();
+  await page.locator(".home-ask").waitFor();
+  await until("with no source read the path stands alone", async () => !(await page.locator(".home-cols[data-beside]").count()));
+  await page.evaluate(() => (sessionStorage.unread = ""));
   await launch(true); // the first launch without any learns it
   const alone = await launch(true);
   if (await jump.count()) throw new Error("a source stands beside the path, so this proves nothing");

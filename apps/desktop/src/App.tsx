@@ -2537,6 +2537,7 @@ export function App() {
             skillsLoading={skillsLoading}
             // Read, though one file in it may be damaged: that one's error never holds back the rest of today.
             itemsReady={sourcesReady}
+            itemsFailed={!!listError}
             reload={homeTick}
             blocked={overlay}
             onReview={(pick, short, first, straight) => startReview(pick, undefined, short, first, straight)}
