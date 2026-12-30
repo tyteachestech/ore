@@ -38,7 +38,8 @@ export const marksAfter = (a: Annotation, intent: Intent, on: boolean): Mark[] =
 /** Apply only what changed during the first save. A selection that extends an older passage
  *  inherits its other marks, writing and history even if he typed before its id came back. */
 function pendingEdits(saved: Annotation, draft: Annotation, row: Annotation) {
-  let a = saved;
+  const resized = draft.start !== row.start || draft.exact !== row.exact;
+  let a = resized ? { ...saved, exact: row.exact, start: row.start, end: row.end } : saved;
   for (const mark of MARKS) {
     if (hasMark(draft, mark) || hasMark(row, mark)) a = marked(a, mark, hasMark(row, mark));
   }
@@ -90,7 +91,7 @@ export function highlights(io: {
 
   const idOf = (id: string) => saved.get(id) ?? id;
   let editNumber = 0;
-  type Edit = Mark | `text:${Field}`;
+  type Edit = "span" | Mark | `text:${Field}`;
   const edits = new Map<string, Partial<Record<Edit, number>>>();
   const editing = (id: string, field: Edit) => {
     const n = ++editNumber;
@@ -351,6 +352,25 @@ export function highlights(io: {
 
   return {
     spanStep,
+    /** Reserve the visible move before even waiting for a stand-in's id. History waits for the write. */
+    async resize(id: string, from: Pick<Annotation, "exact" | "start">, to: typeof from, moved?: (on: boolean) => void) {
+      const current = editing(id, "span");
+      const show = ({ exact, start }: typeof from) =>
+        set((l) => l.map((a) => same(a.id, id) ? { ...a, exact, start, end: start + exact.length } : a));
+      show(to);
+      const wake = wakeOnLanding();
+      const write = track(realId(id).then((rid) => annotateWaking(wake, rid, [opt("exact", to.exact), "--start", String(to.start)])));
+      const step = () => spanStep(idOf(id), from, to, moved);
+      const forget = io.notify("Moved the highlight’s edge", "quiet", () => step().remove(), () => step().bring());
+      forget.hold(write);
+      try {
+        await write;
+      } catch (e) {
+        forget();
+        if (current()) show(from);
+        throw e;
+      }
+    },
     /** The highlights on screen. */
     list: () => list,
     set,

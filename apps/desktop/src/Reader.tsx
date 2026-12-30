@@ -979,11 +979,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const [sure, setSure] = useState<string | null>(null);
   const pickedId = popup?.id ?? null;
   useEffect(() => setSure(null), [pickedId]);
+  const pickedWords = hl.find(pickedId)?.exact.replace(/\s+/g, " ").trim() || null;
   useEffect(() => {
-    p.onPicked?.(pickedId ? annOf(pickedId)?.exact.replace(/\s+/g, " ").trim() || null : null);
+    p.onPicked?.(pickedWords);
     return () => p.onPicked?.(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickedId]);
+  }, [pickedId, pickedWords]);
   const [zoom, setZoom] = useState<Zoomed | null>(null);
   const zoomed = useRef(false);
   zoomed.current = !!zoom;
@@ -2884,9 +2885,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   function moveBetween(id: string, from: Range, to: Range) {
     return (on: boolean) => {
-      ranges.current.set(id, on ? to : from);
+      ranges.current.set(idOf(id), on ? to : from);
       setRepaint((n) => n + 1);
-      setPopup((cur) => (cur?.id === id ? null : cur));
+      setPopup((cur) => (sameId(cur?.id, id) ? null : cur));
     };
   }
 
@@ -2911,22 +2912,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // the edge back, and the highlight is untouched again.
     const wasFresh = sameId(fresh.current, id);
     if (wasFresh) fresh.current = null;
-    let rid: string | undefined;
     ranges.current.set(id, range);
-    setAnns((l) => l.map((x) => (isAnn(x, id) ? { ...x, exact: q.exact, start: q.start, end: q.start + q.exact.length } : x)));
     setRepaint((n) => n + 1);
     openPopup(id, range);
     try {
-      rid = await realId(id);
-      await annotate(rid, opt("exact", q.exact), "--start", String(q.start));
-      const s = hl.spanStep(rid, from, to, moveBetween(rid, from.range, to.range));
-      p.notify("Moved the highlight’s edge", "quiet", s.remove, s.bring);
+      await hl.resize(id, from, to, moveBetween(id, from.range, to.range));
     } catch (e) {
-      ranges.current.set(id, was);
-      setAnns((l) => l.map((x) => (isAnn(x, id) ? { ...x, exact: from.exact, start: from.start, end: from.start + from.exact.length } : x)));
-      setRepaint((n) => n + 1);
-      setPopup((cur) => (cur?.id === id ? { ...cur, ...popupAt(was) } : cur));
-      if (wasFresh && fresh.current === null) fresh.current = rid ?? id;
+      const rid = idOf(id);
+      if (ranges.current.get(rid) === range) {
+        ranges.current.set(rid, was);
+        setRepaint((n) => n + 1);
+        setPopup((cur) => (cur && sameId(cur.id, id) ? { ...cur, ...popupAt(was) } : cur));
+        if (wasFresh && fresh.current === null) fresh.current = rid;
+      }
       p.notify(placeError(e), "error");
     }
   }

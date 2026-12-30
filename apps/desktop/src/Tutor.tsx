@@ -25,7 +25,8 @@ import { SkillIcon } from "./IconPicker";
 import { Grow } from "./Grow";
 import { escTaken, Hint, onlyMoved, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
-import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type SkillColor } from "./ore";
+import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type AppendedNote, type SkillColor } from "./ore";
+import { Stale } from "./history";
 import { is, type KeyId } from "./keys";
 import { errorText, focusQuietly, kept, load, type Notify } from "./util";
 import { readingAt, readingNear } from "./Outline";
@@ -452,17 +453,22 @@ export function useTutorChat(notify: Notify) {
     const lines = text.trim().split(/\n+/).map((l) => `> ${l.trim()}`).join("\n>\n");
     const written = () => window.dispatchEvent(new CustomEvent("ore:note-written", { detail: item }));
     try {
-      const before = (await ore<{ text: string }>("notes", item)).text;
-      const after = (await ore<{ text: string }>("notes", item, opt("append", lines), opt("heading", "From the tutor"))).text;
+      // Only the append itself knows what the note held when it took the lock, also on Redo.
+      const append = () => ore<AppendedNote>("notes", item, opt("append", lines), opt("heading", "From the tutor"));
+      let change = await whileOut(append());
       written();
-      if (after === before) return notify("Already in your note", "info");
+      if (!change.added) return notify("Already in your note", "info");
       notify(
         "Added to your note",
         "info",
         // A failed write puts the step back and says why (history.ts).
         // On stdin, as every note save: a long note's text is past what arguments hold (F929).
-        () => oreWith(JSON.stringify({ set: before, base: after }), "notes", item, "--stdin").then(written),
-        () => ore("notes", item, opt("append", lines), opt("heading", "From the tutor")).then(written),
+        () => oreWith(JSON.stringify({ set: change.before, base: change.text }), "notes", item, "--stdin").then(written),
+        async () => {
+          change = await append();
+          written();
+          if (!change.added) throw new Stale("Already in your note");
+        },
       );
     } catch (e) {
       notify(errorText(e, "add that to your note"), "error");
@@ -724,21 +730,23 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
   const { width, dragging, divider } = useSideWidth("ore.tutorwidth", 380, 300);
 
   /** `typed`: the message is what is in the box, so the box empties; a starter or Show me leaves his draft. */
-  const send = (text: string, typed = false) => {
+  const send = (text: string, from: "typed" | "starter" | "reply" = "reply") => {
+    const typed = from === "typed";
     const message = text.trim();
     // A file still being copied in goes with this message, so sending waits for it.
     // While a reply is being written, what he types waits and goes when it lands; a starter or a chip does not queue.
     if (!message || (busy && !typed) || chat.attaching) return;
     const pointed = mentions.filter((m, i) => message.includes(`@${m.name}`) && mentions.findIndex((x) => x.kind === m.kind && x.id === m.id) === i);
     force.current = true; // what he sends, and its reply, he wants to see
-    // What he attached goes with the message he typed, not with a starter or a chip's canned one.
-    const turn = { message, ...(selected && typed ? { selected } : {}), ...(context ? { item: context.id, title: context.title, ...(readingAt() ? { at: readingAt(), near: +readingNear().toFixed(3) } : {}), ...(Number(load(`ore.read.${context.id}`)) ? { readTo: Number(load(`ore.read.${context.id}`)) } : {}) } : {}), ...(pointed.length ? { mentions: pointed } : {}), ...(typed && files.length ? { files } : {}) };
+    // A reading starter asks about the selection too. Files belong to the typed draft alone.
+    const passage = from !== "reply" && selected;
+    const turn = { message, ...(passage ? { selected: passage } : {}), ...(context ? { item: context.id, title: context.title, ...(readingAt() ? { at: readingAt(), near: +readingNear().toFixed(3) } : {}), ...(Number(load(`ore.read.${context.id}`)) ? { readTo: Number(load(`ore.read.${context.id}`)) } : {}) } : {}), ...(pointed.length ? { mentions: pointed } : {}), ...(typed && files.length ? { files } : {}) };
     if (busy) {
       chat.queue(turn, scope ? [scope] : []);
       requestAnimationFrame(toEnd);
     } else chat.ask(turn, scope ? [scope] : []);
     if (typed) setDraft((d) => ({ input: "", mentions: [], ...(d.queued ? { queued: d.queued } : {}) }));
-    if (typed && selected) setHeld(null), setLeft(selected);
+    if (passage) setHeld(null), setLeft(passage);
     setAt(null);
     field.current?.focus();
   };
@@ -908,10 +916,10 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       className={`tutor${docked ? "" : " float"}${dragging ? " dragging" : ""}`}
       aria-label="Tutor"
       style={docked ? { width } : undefined}
-      // A press in the message box clears the source's selection before its click lands: the words are held first,
+      // A press in the message box or on a starter clears the source's selection before its click lands: the words are held first,
       // so the quote's × is still there to be clicked, and what it leaves out stays out (F983).
       // A press elsewhere (a reply's text, a menu) leaves them unheld, as before.
-      onPointerDownCapture={(e) => selection && (e.target as Element).closest(".ask-input") && hold()}
+      onPointerDownCapture={(e) => selection && (e.target as Element).closest(".ask-input, .tutor-starters button") && hold()}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         // An Esc something in the tutor took (a citation's list, a menu) ends here too: it went on to the source
@@ -957,7 +965,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
           <div className="tutor-starters">
             <Greeting>{mole(36)}</Greeting>
             {(context ? STARTERS_READING : STARTERS).map(([s, Glyph]) => (
-              <button key={s} className="menu-item" onClick={() => send(s)}><Glyph size={14} aria-hidden="true" />{s}</button>
+              <button key={s} className="menu-item" onClick={() => send(s, "starter")}><Glyph size={14} aria-hidden="true" />{s}</button>
             ))}
           </div>
         )}
@@ -1229,7 +1237,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 }
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  send(input, true);
+                  send(input, "typed");
                 }
                 // ↑ in the empty field edits his last message (Slack, Claude).
                 if (e.key === "ArrowUp" && !input && !files.length && !busy && lastTurn) {
@@ -1250,7 +1258,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
             </Hint>
           ) : (
             <Hint text={input.trim() || !caseAnswer ? <>Send <kbd>↵</kbd></> : <>Send case answers <kbd>↵</kbd> in Case B</>} side="top">
-              <button className="ask-send" aria-label="Send" disabled={!(input.trim() || caseAnswer) || chat.attaching} onClick={() => input.trim() ? send(input, true) : sendCases()}>
+              <button className="ask-send" aria-label="Send" disabled={!(input.trim() || caseAnswer) || chat.attaching} onClick={() => input.trim() ? send(input, "typed") : sendCases()}>
                 <ArrowUp size={14} aria-hidden="true" />
               </button>
             </Hint>

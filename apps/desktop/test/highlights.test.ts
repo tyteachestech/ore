@@ -877,3 +877,41 @@ test("a passage marked again keeps where it is now, though the save says where i
   await tick();
   expect(t.hl.find("a")).toMatchObject({ rev: 2, anchor });
 });
+
+test("Undo during a resize waits for the edge, keeps the note and redoes just the edge", async () => {
+  const a = ann("a", { exact: "one two", end: 7, note: "mine" });
+  const t = open([a]);
+  const moved: boolean[] = [];
+  const save = t.hl.resize(a.id, a, { start: 0, exact: "one" }, (on) => moved.push(on));
+  const edge = t.steps.at(-1)!;
+  expect(edge.message).toBe("Moved the highlight’s edge");
+  expect(edge.held).toBeDefined();
+  const undo = edge.held!.then(edge.undo!);
+  (await t.last("annotate a --exact=one --start 0")).ok();
+  await save;
+  (await t.last("annotate a --exact=one two --start 0")).ok();
+  await undo;
+  expect(t.hl.find("a")).toMatchObject({ exact: "one two", note: "mine" });
+  const redo = edge.redo!();
+  (await t.last("annotate a --exact=one --start 0")).ok();
+  await redo;
+  expect(t.hl.find("a")).toMatchObject({ exact: "one", note: "mine" });
+  expect(moved).toEqual([false, true]);
+});
+
+test("two quick edge moves wait for the real id and a failed second move restores the first", async () => {
+  const t = open();
+  const { save } = making(t);
+  const first = { start: 0, exact: "one" };
+  const one = t.hl.resize("pending-1", ann("pending-1"), first);
+  const two = t.hl.resize("pending-1", first, { start: 0, exact: "one two" });
+  expect(t.steps.length).toBe(3);
+  save.ok(ann("real"));
+  (await t.last("annotate real --exact=one --start 0")).ok();
+  await one;
+  expect(t.hl.find("real")?.exact).toBe("one two");
+  (await t.last("annotate real --exact=one two --start 0")).fail("offline");
+  await expect(two).rejects.toThrow("offline");
+  expect(t.hl.find("real")?.exact).toBe("one");
+  expect(t.steps[2]!.forgotten).toBe(true);
+});

@@ -170,7 +170,7 @@ export async function setNotes(lib: Library, ref: NoteRef, text: string, base?: 
   });
 }
 
-export async function appendNote(lib: Library, ref: NoteRef, text: string, heading?: string, grows?: string, part?: number): Promise<NotesResult & { added: boolean }> {
+export async function appendNote(lib: Library, ref: NoteRef, text: string, heading?: string, grows?: string, part?: number): Promise<NotesResult & { added: boolean; before: string }> {
   if (!text.trim()) throw new Error("note text is empty");
   // An agent may pass the heading as Markdown ("## Recall"); it is written as one.
   heading = heading?.trim().replace(/^#+\s*/, "");
@@ -181,7 +181,7 @@ export async function appendNote(lib: Library, ref: NoteRef, text: string, headi
     const next = appendNoteText(current, text, heading, grows, part);
     if (next !== current) writeAtomic(f.path, next);
     marked(lib, f);
-    return { ...result(lib, f, next), added: next !== current };
+    return { ...result(lib, f, next), added: next !== current, before: current };
   });
 }
 

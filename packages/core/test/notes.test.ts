@@ -245,3 +245,17 @@ test("`ore notes --stdin` saves a note too long for the command line, merged fro
   expect(await p.exited).toBe(0);
   expect(getNotes(lib, item.meta.id).text).toBe(long);
 });
+
+test("Undo a tutor quote keeps the line saved before the append, also after Redo", async () => {
+  const { lib, id } = await setup();
+  const quote = () => appendNote(lib, id, "> Withhold the notes.", "From the tutor");
+  for (const line of ["My control.", "My control.\n\nA second thought.\n"]) {
+    await setNotes(lib, id, line);
+    const added = await quote();
+    expect(added.before).toBe(line);
+    expect(added.added).toBe(true);
+    expect(await quote()).toMatchObject({ added: false, before: added.text, text: added.text });
+    await setNotes(lib, id, added.before, added.text);
+    expect(getNotes(lib, id).text).toBe(line);
+  }
+});

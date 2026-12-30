@@ -64,7 +64,11 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
 
   const [tab, setTab] = useHeld<Exclude<View, "tries">>(`tab ${skill.id}`, "home");
   const first = useSkillOpening(skill, blocked);
-  const view: View = sub ? "tries" : tab, home = view === "home";
+  // Show from Add overrides a remembered Note, including when this page is already mounted.
+  const view: View = sources?.reveal ? "read" : sub ? "tries" : tab, home = view === "home";
+  useLayoutEffect(() => {
+    if (sources?.reveal) setTab("read");
+  }, [sources?.reveal]);
   const [question, setQuestion] = useHeld<string | null>(`question ${skill.id}`, null);
   const [asking, setAsking] = useState(false);
   const [since] = useState(() => Date.now());
