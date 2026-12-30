@@ -206,6 +206,9 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const chosen = useMemo<string[] | null>(() => JSON.parse(still), [still]);
   const first = useOpening(canStart ? today : null, chosen, blocked, reload);
   const firstSkill = skills.find((s) => s.id === first?.skill);
+  /** The question is still being read, and one of four lines pushes down what is under it: until it stands, the Mac
+   *  shows nothing there to point at (F-new-home-late-question). ↵ starts all the same. The iPhone shows its buttons at once. */
+  const asking = !PHONE && canStart && first === undefined;
   const start = useCallback((straight = false) => onReview(chosen, false, first?.id, straight), [onReview, chosen, first]);
 
   // ↵ does the step he is on (D58) unless focus is on something that takes Enter itself.
@@ -338,6 +341,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
     const row = backTo.current && root.current?.querySelector<HTMLElement>(`${backTo.current} .home-open`);
     // Wait for the skills before deciding where to land when Today already knows review is due.
     if (!row && today?.due && !canStart && skillsLoading && !error) return;
+    if (!row && asking) return; // its button can't take focus until it shows
     // The step he is on, else the first one he can move through with the arrows (F401).
     const el = row || root.current?.querySelector<HTMLElement>(".home-go") || root.current?.querySelector<HTMLElement>(".home-open") || root.current?.querySelector<HTMLElement>("button:not([disabled]), a[href]");
     if (el) {
@@ -417,7 +421,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
               )}
               <Sub what={!reviewed && firstSkill && <SkillSaid skill={firstSkill} />} time={PHONE && minutesDone} />
               {canStart && (
-                <div className="home-acts">
+                <div className="home-acts" style={asking ? { visibility: "hidden" } : undefined}>
                   {/* The due count stays in the hint (D65.4). Past the goal, or on a day off, it is there and leads nowhere. */}
                   <Hint text={today.returning ? "Start review" : `Start review · ${today.due} due, about ${Math.max(1, minutes(today.estimate_ms))} min in all`} keys="review">
                     <button className={reviewed ? "settings-btn home-quiet" : "pill-btn home-go"} onClick={() => start()}>Start review</button>
@@ -498,7 +502,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       </section>
       )}
       {/* After the whole path, so a step that comes in never moves it from under the pointer. */}
-      {today && open && itemsReady && <Unreadable list={today.unreadable} />}
+      {today && open && itemsReady && !asking && <Unreadable list={today.unreadable} />}
       {picking && today && (
         <ReviewPick
           today={today}

@@ -1110,12 +1110,14 @@ journey("⌘K: Tab on a source steps into what can be done with it, typing narro
   // Both titles contain “Testing Effect”. Use the article's first words so it leads even on a
   // fresh library where the lecture was touched more recently. ↓ previews it without a second query.
   const preview = page.getByRole("complementary", { name: "Source preview" });
-  await preview.getByText("Text · Learning, Teaching").waitFor();
+  // The kind, each skill's pill, and a recording's time.
+  const facts = async () => (await preview.locator(".preview-meta > span:not(.chips), .preview-meta .chip-name").allTextContents()).join();
+  await until("the kind and both skills", async () => (await facts()) === "Text,Learning,Teaching");
   await preview.getByText(/^Retrieval practice is the act/).waitFor();
   await page.keyboard.press("ArrowDown");
   await page.locator("[cmdk-item][data-selected=true]").filter({ hasText: "Lecture 4" }).waitFor();
   await preview.getByText(/Today we look at why testing yourself/).waitFor();
-  if (!await preview.getByText("Audio · Learning · 00:00", { exact: true }).count()) throw new Error("The transcript needs its recording time beside the skill");
+  if ((await facts()) !== "Audio,Learning,00:00") throw new Error("The transcript needs its recording time beside the skill");
   if (await input.inputValue() !== "The Testing") throw new Error("Previewing the lecture lost the query");
   await page.keyboard.press("ArrowUp");
   await preview.getByText(/^Retrieval practice is the act/).waitFor();

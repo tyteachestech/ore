@@ -377,8 +377,11 @@ img.thumb { filter: brightness(0.86); }
 .chip .icon { vertical-align: 0; line-height: 1; }
 :root[data-chips="icon"] .chip:has(> .icon.glyph) .chip-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* A skill named in a line of words (SkillSaid): its icon a little taller than the line's capitals, the name in the line's own type. Inline, so VoiceOver reads the line as one. */
-.skill-said > .icon { margin-right: 0.3em; }
-.skill-said > .skill-icon.glyph { width: 1.15em; height: 1.15em; vertical-align: -0.2em; -webkit-mask-size: contain; mask-size: contain; }
+/* The icon never takes the tap: a grey dot is see-through, so it stands above a row's own touch area. */
+.skill-said > .icon { margin-right: 0.3em; pointer-events: none; }
+/* 16, as in a chip, and 20 in a heading; its middle on the middle of the capitals. */
+.skill-said > .skill-icon.glyph { --s: calc(16px * var(--type, 1)); width: var(--s); height: var(--s); vertical-align: calc(0.36em - var(--s) / 2); -webkit-mask-size: contain; mask-size: contain; }
+h2 > .skill-said > .skill-icon.glyph { --s: calc(20px * var(--type, 1)); }
 /* Among a source's other facts (the byline, search's preview) a skill is a pill on a tint of its colour: it is the one
    of them that is a place, and the byline's opens its picker. Lists keep the bare chip: a pill on every row is a column of boxes. */
 .chip.pill { height: 22px; padding: 0 8px 0 6px; border-radius: 999px; color: var(--text); background: color-mix(in srgb, var(--skill, var(--muted)) 13%, transparent); }

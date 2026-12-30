@@ -30,7 +30,7 @@ journey("Home: a failed Skills read keeps Today's choices for Choose skills and 
   await page.locator(".toast").filter({ hasText: "Skills are downloading." }).waitFor();
   await page.locator(".home-path").waitFor();
   const start = page.getByRole("button", { name: "Choose skills" });
-  const available = await start.isVisible();
+  const available = await start.waitFor().then(() => true, () => false); // it shows once the question stands
   const pick = page.getByRole("dialog", { name: "What to review" });
   await page.keyboard.press("Meta+r");
   await until("⌘R offered a choice or began Review", async () => await pick.isVisible() || await page.locator(".review").isVisible());
@@ -161,6 +161,30 @@ journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible h
   // iOS also repeated the heading label on both pieces of visible text.
   const accessible = await heading.ariaSnapshot();
   if (accessible !== '- heading "9 of 10 minutes today" [level=1]') throw new Error(`Expected one spoken goal, got ${accessible}`);
+});
+
+journey("Home: a question of four lines, read late, moves no button from under the pointer (F-new-home-late-question)", async (page) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/ore$/, async (route) => {
+    const { args } = route.request().postDataJSON() as { args: string[] };
+    if (args[0] !== "due" || !args.includes("--review")) return route.fallback();
+    await held;
+    const response = await route.fetch();
+    const json = await response.json();
+    await route.fulfill({ response, json: { ...json, first: { ...json.first, question: "Why does testing yourself help you remember more than reading the same page again? ".repeat(4) } } });
+  });
+  await page.reload();
+  await page.locator(".home-title.waits").waitFor({ state: "attached" });
+  await page.locator(".home-read").waitFor();
+  const go = page.getByRole("button", { name: "Start review" });
+  const before = (await go.isVisible()) ? await go.boundingBox() : null;
+  release();
+  await page.locator(".home-ask").waitFor();
+  await go.waitFor();
+  const after = await go.boundingBox();
+  if (before && Math.abs(before.y - after!.y) > 1) throw new Error(`Start review moved ${after!.y - before.y} px when the question came in`);
+  await until("focus on Start review", () => page.evaluate(() => document.activeElement?.matches(".home-go") ?? false));
 });
 
 journey("Home: a source whose doc.md can't be read gets one quiet line that shows it in Finder; gone, the line goes (files-10)", async (page) => {
