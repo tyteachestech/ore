@@ -1,6 +1,6 @@
 # Astra swarm: fixing (read this first)
 
-Fix the findings in `codex-in/batch.md`. Each was hunted by one agent and kept by another. This worktree is yours alone. Read `CLAUDE.md`, `apps/desktop/AGENTS.md` for anything on screen, `docs/agents/modules.md` and `docs/reviews/2026-12-30-astra-swarm/README.md` first. Claude reviews every line before it merges, so make each change easy to judge.
+Fix the findings in `codex-in/batch.md`. Each was hunted by one agent and kept by another. This worktree is yours alone. Read `CLAUDE.md`, `apps/desktop/AGENTS.md` for anything on screen, `docs/agents/modules.md` and `codex-in/README.md` first. Claude reviews every line before it merges, so make each change easy to judge.
 
 For each finding, in order:
 1. See its proof fail. If it passes, or the fix would change a decision, a file format, sync, sign-in, FSRS or an AI prompt, skip it and say why.

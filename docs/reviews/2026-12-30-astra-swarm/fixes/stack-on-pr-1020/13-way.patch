@@ -1,0 +1,588 @@
+diff --git a/apps/desktop/src/Palette.tsx b/apps/desktop/src/Palette.tsx
+index 5384135f1..e5f222e7c 100644
+--- a/apps/desktop/src/Palette.tsx
++++ b/apps/desktop/src/Palette.tsx
+@@ -33,7 +33,9 @@ type Props = {
+   items: Item[];
+   /** The sources are not in yet (just launched): a title he typed can't be matched, so Enter must not fall to Ask (F993). */
+   loading?: boolean;
+-  /** Titles and the passage search can fail independently. */
++  /** The phone reads skills separately from titles and the passage search. */
++  loadingSkills?: boolean;
++  skillError?: string | null;
+   sourceError?: string | null;
+   retrySources: () => Promise<void>;
+   skills: Skill[];
+@@ -276,7 +278,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
+ 
+ /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
+  *  (`ore search`, SQLite FTS5) in their own group below. */
+-export function Palette({ actions, recent, items, loading, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
++export function Palette({ actions, recent, items, loading, loadingSkills, skillError, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
+   const [q, setQ] = useState(left?.current?.q ?? "");
+   const pasted = useRef<string | null>(null);
+   const [page, setPage] = useState<Page | null>(null);
+@@ -330,7 +332,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+   const [error, setError] = useState<string | null>(null);
+   const [retrying, setRetrying] = useState(false);
+   const [searchAttempt, setSearchAttempt] = useState(0);
+-  const searchError = !page && [sourceError, error].filter(Boolean).join(" ");
++  const listError = [sourceError, query && skillError && `Couldn’t load skills. ${skillError}`].filter(Boolean).join(" ");
++  const searchError = !page && [listError, error].filter(Boolean).join(" ");
+   const [busy, setBusy] = useState(false);
+   /** ⌘ held: the first nine rows show ⌘1–⌘9 and that key runs the row (Raycast). Set only by a ⌘ press
+    *  after the palette opened, so the ⌘ still held from ⌘K does not flash the numbers. */
+@@ -406,7 +409,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+     inputRef.current?.focus();
+     setRetrying(true);
+     try {
+-      await rereadLocal();
++      // A list retry requests its own refresh and waits for skills too.
++      await rereadLocal({ lists: !listError });
+       // The field stays editable while the phone checks for downloads.
+       // A new query already has its own read and must keep its results.
+       if (error && inputRef.current?.value === q) {
+@@ -417,7 +421,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+           setSearchAttempt(n => n + 1);
+         }
+       }
+-      if (sourceError) await retrySources();
++      if (listError) await retrySources();
+     } catch (e) {
+       if (inputRef.current?.value === q) setError(errorText(e));
+     } finally {
+@@ -688,6 +692,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+     </button>
+   );
+   const quick = groups.flatMap((g) => g.rows).slice(0, 9);
++  // Recent doesn't search skills. With no rows yet, keep the sources wait until titles arrive.
++  const waitingSkills = !page && !!query && loadingSkills && (!loading || quick.length > 0);
+ 
+   useEffect(() => {
+     const up = (e: KeyboardEvent) => e.key === "Meta" && setNumbers(false);
+@@ -803,7 +809,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+         </div>
+         <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
+           {/* Before a word is typed an empty list has nothing to miss: "No matches" over an empty library said he had searched (F2292). */}
+-          {!searchError && (!page || page.kind === "source") && (query || loading || searching) && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
++          {!searchError && !waitingSkills && (!page || page.kind === "source") && (query || loading || searching) && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
+           {groups.map((g, i) => {
+             const rows = g.rows.map((r) => {
+               const i = numbers ? quick.indexOf(r) : -1;
+@@ -822,7 +828,11 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
+             );
+           })}
+         </Command.List>
+-        {PHONE && searchError && <div className="phone-error"><p role="alert">{searchError}</p>{retryButton}</div>}
++        {PHONE && (searchError || waitingSkills) && (
++          <div className={searchError ? "phone-error" : "phone-empty"}>
++            {searchError ? <><p role="alert">{searchError}</p>{retryButton}</> : <Working label="Loading skills…" />}
++          </div>
++        )}
+         {!PHONE && query && stepInto && <SourcePreview key={selected + stepInto.text_sha256} item={stepInto} skills={skillById} hit={hits.find((h) => h.key === selected)} query={query} />}
+         <div className="panel-foot">
+           {page && error && <span className="err">{error}</span>}
+diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
+index 82a800e49..2d0c581be 100644
+--- a/apps/desktop/src/phone/PhoneApp.tsx
++++ b/apps/desktop/src/phone/PhoneApp.tsx
+@@ -147,6 +147,8 @@ function Screen({ onBack, onForward, stay, className, children, covered, locked,
+   useHorizontalDrag(ref, {
+     accept: (t) => {
+       if (locked || leaving.current) return false;
++      // Grab owns the pointer even when the highlight starts inside the Back swipe's 24 pt.
++      if (t.target instanceof Element && t.target.closest(".grab-edge")) return false;
+       const pages = onForward ? ref.current?.querySelector<HTMLElement>(".reader") : null;
+       const noting = !!pages?.classList.contains("noting");
+       if (t.clientX <= 24) edge.current = "left";
+@@ -213,11 +215,11 @@ const TAB_NAMES: Record<TabId, string> = { today: "Today", feed: "Feed", sources
+ 
+ /** The four tabs share a scroller. A list pushed over one gets its own. Each keeps its place
+  *  through a tab change and across a relaunch. Pulling on Feed refreshes, elsewhere it searches. */
+-function LibraryPage({ tab, onPull, children }: { tab: TabId; onPull: () => void; children: ReactNode }) {
++function LibraryPage({ tab, part, onPull, children }: { tab: TabId; part?: Place["part"]; onPull: () => void; children: ReactNode }) {
+   const main = useRef<HTMLElement>(null);
+   const cue = useRef<HTMLDivElement>(null);
+   usePullToSearch(main, cue, onPull);
+-  useKeptScroll(main, `phone:${tab}`);
++  useKeptScroll(main, tab === "sources" ? `phone:sources:${part}` : `phone:${tab}`);
+   return (
+     <>
+       <div className="phone-pull" ref={cue} aria-hidden="true">
+@@ -236,7 +238,7 @@ function focusDestination() {
+ }
+ 
+ /** Where he was, so a relaunch comes back to it, as Apple's apps do. */
+-type Place = { tab: TabId; skill: string | null; /** The skill's Tries, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean; paused?: { before: string | null; exercise: string } } | null };
++type Place = { tab: TabId; part?: "toread" | "done"; skill: string | null; /** The skill's Tries, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean; paused?: { before: string | null; exercise: string } } | null };
+ export const PLACE = "ore-phone-place";
+ function loadPlace(): Place {
+   try {
+@@ -582,6 +584,7 @@ export function PhoneApp() {
+ function LibraryApp() {
+   const [start] = useState(loadPlace);
+   const [tab, setTab] = useState<TabId>(start.tab);
++  const [part, setPart] = useState<"toread" | "done">(start.part === "done" ? "done" : "toread");
+   const rootTab = tab === "archive" ? "sources" : tab === "loose" ? "skills" : tab;
+   const child = tab === "archive" || tab === "loose" ? tab : null;
+   /** Feed posts open as previews; leaving one keeps it if he highlighted or wrote in it, else drops it (as on the Mac). */
+@@ -650,20 +653,31 @@ function LibraryApp() {
+   // A plan opened from Today has no Tries or skill page behind it.
+   const [directPlan, setDirectPlan] = useState<Sub>(null);
+   const subOf = useRef(skill);
++  const skillNotes = useRef<{ id: string; direct: Sub }[]>([]);
+   useEffect(() => {
+     if (subOf.current !== skill) {
++      skillNotes.current = [];
+       setDirectPlan(null);
+       setSkillSub(null);
+     }
+     subOf.current = skill;
+   }, [skill]);
+   const viaForge = !!skillSub && skillSub !== directPlan;
++  const stayInSkill = viaForge || skillNotes.current.length > 0;
+   const [skillFind, setSkillFind] = useState<{ id: string; query: string } | null>(null);
+   if (skillFind && skillFind.id !== skill) setSkillFind(null);
+   const skillBack = () => {
+     setSkillFind(null);
+     if (viaForge) return setSkillSub(skillSub === "forge" || skillSub === "note" ? null : "forge");
+     const from = backToSourceNote.current;
++    const previous = skillNotes.current.pop();
++    if (previous) {
++      if (from) from.skill = previous.id;
++      subOf.current = previous.id;
++      setSkill(previous.id);
++      setDirectPlan(previous.direct);
++      return setSkillSub("note");
++    }
+     backToSourceNote.current = null;
+     if (from && from.skill === skill) {
+       setSkill(null);
+@@ -726,9 +740,9 @@ function LibraryApp() {
+ 
+   useEffect(() => {
+     try {
+-      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewOver ? null : reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short, paused: openId ? reviewing.paused : undefined } } satisfies Place));
++      localStorage.setItem(PLACE, JSON.stringify({ tab, part: tab === "sources" || tab === "archive" ? part : undefined, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewOver ? null : reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short, paused: openId ? reviewing.paused : undefined } } satisfies Place));
+     } catch {}
+-  }, [tab, skill, skillSub, course, settings, openId, noting, side, finishing, recorded, reviewing, reviewOver]);
++  }, [tab, part, skill, skillSub, course, settings, openId, noting, side, finishing, recorded, reviewing, reviewOver]);
+   /** The Mac's changes have come in: every screen reads again, and the reminders follow a goal met there. */
+   const pulled = () => {
+     setTick((t) => t + 1);
+@@ -1061,7 +1075,19 @@ function LibraryApp() {
+   );
+   // What a link names opens over the note it was tapped in. A skill's page stays under it, so Back from the source
+   // is back on it (F1001); from a source's note, Back comes back to that note; a Linked from row (`note`) opens the note it quotes.
++  const pendingLink = useRef<{ id: string; note: boolean; at: number } | null>(null);
+   const openLink = (t: Omit<LinkTarget, "title">, note = false) => {
++    pendingLink.current = null;
++    if (t.kind === "skill") {
++      if (!skillsKnown && !skillError) {
++        pendingLink.current = { id: t.id, note, at: destination.current };
++        return;
++      }
++      if (!skillsKnown || !skills.some((s) => s.id === t.id)) {
++        notify(skillError || "That skill is no longer in your library. Edit the link to point somewhere else, or remove it.", "error");
++        return;
++      }
++    }
+     const from = noting && openId && openId !== t.id ? openId : null;
+     setNoting(false);
+     if (t.kind === "item") {
+@@ -1072,17 +1098,31 @@ function LibraryApp() {
+       if (note) (setSide("note"), setNoting(true));
+     } else {
+       backTo.current = [];
+-      // One skill's note to the next: Back still leads to the passage while Review waits under it.
+-      const passage = from ?? (linkedNow.current ? backToSourceNote.current?.source : undefined);
+-      backToSourceNote.current = passage ? { source: passage, skill: t.id } : null;
++      if (!openId && skill && skillSub === "note") {
++        if (skill !== t.id) skillNotes.current.push({ id: skill, direct: directPlan });
++        // Keep a passage's Review paused through further links.
++        if (backToSourceNote.current) backToSourceNote.current.skill = t.id;
++      } else {
++        skillNotes.current = [];
++        // Back still leads to the passage while Review waits under it.
++        const passage = from ?? (linkedNow.current ? backToSourceNote.current?.source : undefined);
++        backToSourceNote.current = passage ? { source: passage, skill: t.id } : null;
++      }
+       setOpenId(null);
+       setSkill(t.id);
+       // A Linked from row quoting a skill's note opens that note (Codex UX sweep 9); from a source's note, Back is that note.
+       subOf.current = t.id;
+-      setDirectPlan(note && from ? "note" : null);
++      setDirectPlan(note && (from || skillNotes.current.length) ? "note" : null);
+       setSkillSub(note ? "note" : null);
+     }
+   };
++  // A native preview is not proof a skill exists. Follow only if still on the linking note.
++  useEffect(() => {
++    const link = pendingLink.current;
++    if (!link) return;
++    if (link.at !== destination.current || (openId && !noting)) pendingLink.current = null;
++    else if (skillsKnown || skillError) openLink({ kind: "skill", id: link.id }, link.note);
++  });
+   /** Back from a source: to the note a link left (on its note, nothing of this source's left over), else out. Back
+    *  to a note is a step inside the source's screen (`stay`): it stays, the earlier source in place of this one. */
+   const backFromSource = () => {
+@@ -1372,7 +1412,6 @@ function LibraryApp() {
+     ) : null;
+ 
+   /** Sources as its filters leave it. */
+-  const [part, setPart] = useState<"toread" | "done">("toread");
+   const shownItems = useMemo(() => (items && filters.length ? items.filter((i) => passes(i, filters)) : items), [items, filters]);
+   const skillOf = skills.find((s) => s.id === skill);
+   const courseOf = course ? lessonsOf(items ?? [], course) : [];
+@@ -1458,6 +1497,9 @@ function LibraryApp() {
+   const pickBar = picking && (!review || paused) && !reader && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />;
+   const pushed = !!(skillOf || courseOf.length || settings || review || reader);
+   const covered = !!child || pushed;
++  // Tries uses the skill's own screen. Only a layer above it takes focus and shortcuts away.
++  const skillCovered = !!(reader || (review && !linkedSkill) || courseOf.length || settings ||
++    adding || exercisesOf || searching || following || editingSkill || (asking && asking !== "loading"));
+   comingShown.current = (rootTab === "today" || rootTab === "sources") && !covered && !openId && !adding && !searching && !following;
+   // Only the page in front can announce the read.
+   const [checking, setChecking] = useState(false);
+@@ -1513,7 +1555,7 @@ function LibraryApp() {
+             )}
+             {add}
+           </header>
+-          <LibraryPage tab={rootTab} onPull={rootTab === "feed" ? () => feedRefresh.current?.() : search}>
++          <LibraryPage tab={rootTab} part={part} onPull={rootTab === "feed" ? () => feedRefresh.current?.() : search}>
+             {!child && !skillOf && readStatus}
+             {/* A share's Open lands here: what is still downloading or being heard shows where he is looking. */}
+             {rootTab === "today" && waiting.length > 0 && (
+@@ -1627,7 +1669,12 @@ function LibraryApp() {
+                     {!!items?.length && (
+                       <div className="seg phone-which" role="group" aria-label="Sources shown">
+                         {([["toread", "To read"], ["done", "Done"]] as const).map(([id, label]) => (
+-                          <button key={id} className="seg-item" data-state={part === id ? "on" : "off"} aria-pressed={part === id} onClick={() => (setPart(id), setPicking((p) => p && []))}>{label}</button>
++                          <button key={id} className="seg-item" data-state={part === id ? "on" : "off"} aria-pressed={part === id} onClick={() => {
++                            // A tap leaves the destination of a pending Add. A bulk move following its rows doesn't.
++                            if (part !== id) destination.current++;
++                            setPart(id);
++                            setPicking((p) => p && []);
++                          }}>{label}</button>
+                         ))}
+                       </div>
+                     )}
+@@ -1700,8 +1747,8 @@ function LibraryApp() {
+       {linkedSkill && review}
+       {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
+       {skill && skillOf && (
+-        <Screen className="phone-full" onBack={skillBack} toTabs={backToSourceNote.current?.skill !== skill} stay={viaForge}>
+-          <Back label={viaForge ? (skillSub === "forge" || skillSub === "note" ? skillOf.name : "Tries") : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={viaForge} onClick={skillBack}>
++        <Screen className="phone-full" onBack={skillBack} toTabs={backToSourceNote.current?.skill !== skill} stay={stayInSkill} covered={skillCovered}>
++          <Back label={viaForge ? (skillSub === "forge" || skillSub === "note" ? skillOf.name : "Tries") : stayInSkill || backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} title={skillSub ? undefined : skillOf.name} mark={<SkillIcon icon={skillOf.icon} color={skillOf.color} dot className="palette-icon" />} stay={stayInSkill} onClick={skillBack}>
+             {/* The note's Contents goes here (SkillPage puts it in this slot). */}
+             <span className="phone-bar-tools" ref={setSkillBar} />
+           </Back>
+@@ -1712,7 +1759,7 @@ function LibraryApp() {
+               onReview={(item) => startReview({ pick: null, source: item })}
+               search={{ value: skillQuery, set: setSkillQuery, keys: () => {} }}
+               targets={targets}
+-              blocked={false}
++              blocked={skillCovered}
+               onOpen={openLink}
+               onQuestion={(q) => open(q.item, q.id)}
+               onOpenSource={(id) => open(id)}
+@@ -1734,7 +1781,7 @@ function LibraryApp() {
+               onFound={() => setSkillFind(null)}
+               sub={skillSub}
+               onSub={(sub) => { if (sub !== "note") setSkillFind(null); setDirectPlan(null); setSkillSub(sub); }}
+-              phone={{ bar: skillBar, onCloseReading: () => setPicking(null), covered: !!(openId || adding || exercisesOf || course || (reviewing && !paused) || settings || (skillSub && skillSub !== "note")) }}
++              phone={{ bar: skillBar, onCloseReading: () => setPicking(null), covered: skillCovered || !!(skillSub && skillSub !== "note") }}
+             >
+               {(() => {
+                 const { hits } = readingSearch;
+@@ -1819,7 +1866,9 @@ function LibraryApp() {
+           items={items ?? []}
+           loading={!confirmed && !sourceError}
+           sourceError={sourceError}
+-          retrySources={refresh}
++          loadingSkills={!skillsKnown && !skillError}
++          skillError={skillError}
++          retrySources={() => refresh(undefined, { retry: true })}
+           skills={skills}
+           skill={null}
+           onSkill={(id) => setSkill(id)}
+diff --git a/apps/desktop/src/phone/drag.ts b/apps/desktop/src/phone/drag.ts
+index f5101e6bd..ca7bab38e 100644
+--- a/apps/desktop/src/phone/drag.ts
++++ b/apps/desktop/src/phone/drag.ts
+@@ -1,7 +1,7 @@
+ // One touch on the phone is a tap, a hold or a swipe: decided here, once, so the three never overlap.
+ 
+ export type Drag = {
+-  accept: (t: { clientX: number; clientY: number }) => boolean;
++  accept: (t: Touch) => boolean;
+   begin?: (dx: number) => boolean | void;
+   move: (dx: number) => void;
+   end: (dx: number, flick: number, cancelled: boolean) => void;
+diff --git a/apps/desktop/src/skill/SkillHome.tsx b/apps/desktop/src/skill/SkillHome.tsx
+index 0bcc7c4a4..efe011008 100644
+--- a/apps/desktop/src/skill/SkillHome.tsx
++++ b/apps/desktop/src/skill/SkillHome.tsx
+@@ -18,7 +18,7 @@ import { openingArgs, pickArgs } from "../review-session";
+ import { SkillDrops, useSkillDrag, type SkillDrop } from "../SkillDrops";
+ import { store } from "../store";
+ import { TitleField } from "../TitleField";
+-import { useLibraryChanges } from "../util";
++import { useDay, useLibraryChanges } from "../util";
+ import { useLate, Working } from "../Working";
+ import type { NotePart } from "../../../../packages/core/src/note-parts";
+ import { day } from "./drawn";
+@@ -35,12 +35,13 @@ import "./skill-home.css";
+ export function useSkillOpening(skill: Skill, blocked: boolean): Opening | null | undefined {
+   const [first, set] = useState<Opening | null | undefined>();
+   const changes = useLibraryChanges();
++  const today = useDay();
+   const [again, setAgain] = useState(0);
+   useEffect(() => {
+     const off = ["today", "reviews"].map((key) => store.follow(key, () => setAgain((n) => n + 1)));
+     return () => off.forEach((f) => f());
+   }, []);
+-  const now = `${skill.id} ${changes} ${again}`;
++  const now = `${skill.id} ${today} ${changes} ${again}`;
+   const read = useRef("");
+   useEffect(() => {
+     if (blocked || read.current === now) return;
+diff --git a/apps/desktop/src/styles.css b/apps/desktop/src/styles.css
+index 81eb49981..332975598 100644
+--- a/apps/desktop/src/styles.css
++++ b/apps/desktop/src/styles.css
+@@ -3647,6 +3647,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
+ .phone .phone-page.phone-skill { scroll-padding-bottom: 96px; }
+ .phone body:has(.kb-bar) .phone-page.phone-skill { padding-bottom: calc(40px + var(--kb-bar-inset)); scroll-padding-bottom: calc(8px + var(--kb-bar-inset)); }
+ .phone body:has(.kb-bar) .phone-skill .note-menu { --note-menu-lift: var(--kb-bar-inset); }
++.phone body:has(.kb-bar) .toasts { bottom: calc(var(--kb-bar-inset) + 12px); }
+ .phone body:has(.kb-bar) .phone-skill-tools { display: none; }
+ /* A skill's page on the phone (D228): the Mac's page in one column, its note a row that opens the note's screen. */
+ .phone :is(.phone-skill, .phone-skill-sheet) { padding: 8px 20px 40px; }
+diff --git a/apps/desktop/test/fixtures/phone-navigation.tsx b/apps/desktop/test/fixtures/phone-navigation.tsx
+new file mode 100644
+index 000000000..f08d2608d
+--- /dev/null
++++ b/apps/desktop/test/fixtures/phone-navigation.tsx
+@@ -0,0 +1,195 @@
++import { mock, setSystemTime } from "bun:test";
++import { strict as assert } from "node:assert";
++import { Window } from "happy-dom";
++import { act, type ComponentProps } from "react";
++import type { SkillPage } from "../../src/SkillPage";
++import type { AddLink } from "../../src/phone/AddLink";
++import type { AddedSource } from "../../src/ore";
++
++const w = new Window({ width: 390, height: 844 });
++w.document.write("<!doctype html><html><body></body></html>");
++for (const k of ["window", "document", "HTMLElement", "HTMLInputElement", "Node", "Element", "NodeFilter", "MutationObserver", "ResizeObserver", "getComputedStyle", "navigator", "CustomEvent", "Event", "CSS", "localStorage", "requestAnimationFrame", "cancelAnimationFrame", "dispatchEvent", "addEventListener", "removeEventListener"]) {
++  const v = (w as unknown as Record<string, unknown>)[k];
++  (globalThis as Record<string, unknown>)[k] = typeof v === "function" && /^[a-z]/.test(k) ? v.bind(w) : v;
++}
++Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, innerWidth: 390, innerHeight: 844, matchMedia: () => w.matchMedia("all") });
++const item = { id: "a", title: "Botany guide", type: "article", skills: ["botany"], status: "reading", captured_at: "2026-01-01" };
++const skills = [
++  { id: "botany", name: "Botany", priority: "P1" },
++  { id: "trees", name: "Trees", priority: "P2" },
++  { id: "fruit", name: "Fruit", priority: "P2", archived: true },
++];
++let listing: Promise<void> | undefined;
++const firstSkills = Promise.withResolvers<void>();
++const retrySkills = Promise.withResolvers<void>();
++let reads = 0;
++mock.module("../../src/phone/core", () => ({
++  shareOpen: async () => null, shareSkills() {}, fill: async () => {}, rereadLocal: async () => {},
++  run: async ([cmd]: string[]) => {
++    if (cmd === "due") return { first: new Date().getDate() === 15 ? { id: "q", question: "Why?" } : null };
++    if (cmd === "ls") {
++      await listing;
++      return { items: [item], unavailable: [] };
++    }
++    if (cmd === "skills") {
++      if (process.argv[2] === "20") await (++reads === 1 ? firstSkills : retrySkills).promise;
++      return skills;
++    }
++    return [];
++  },
++}));
++let page!: ComponentProps<typeof SkillPage>;
++mock.module("../../src/SkillPage", () => ({ SkillPage: (props: typeof page) => {
++  page = props;
++  return <button onClick={() => props.onOpenSource(item.id)}>Read</button>;
++} }));
++mock.module("../../src/Reader", () => ({ Reader: () => <div className="reader" /> }));
++mock.module("../../src/phone/AddLink", () => ({
++  WaitingLinks: () => null, macOnly() {}, retryMessage() {},
++  AddLink: ({ onAdded, onClose }: ComponentProps<typeof AddLink>) =>
++    <button className="submit" onClick={() => { onAdded({ id: "new", title: "New text" } as AddedSource, true); onClose(); }}>Add</button>,
++}));
++const { createRoot } = await import("react-dom/client");
++const { HintProvider } = await import("../../src/Hint");
++const { PhoneApp, PLACE } = await import("../../src/phone/PhoneApp");
++const root = createRoot(document.body.appendChild(document.createElement("div")));
++const click = (selector: string) => act(async () => document.querySelector<HTMLButtonElement>(selector)!.click());
++
++try {
++  const sources = ["18", "19", "20"].includes(process.argv[2]!);
++  localStorage.setItem(PLACE, JSON.stringify(sources ? { tab: "sources" } : { tab: "skills", skill: "botany" }));
++  await act(async () => root.render(<HintProvider><PhoneApp /></HintProvider>));
++  if (process.argv[2] === "07") {
++    const screen = document.querySelector(".phone-skill")!.closest(".phone-full")!;
++    await click(".phone-skill button");
++    assert.ok(document.querySelector(".phone-source"));
++    assert.equal(page.blocked, true, "the skill must ignore window shortcuts behind the Reader");
++    assert.ok(screen.hasAttribute("inert"));
++    assert.equal(screen.getAttribute("aria-hidden"), "true");
++    await click(".phone-source .phone-back");
++    assert.equal(page.blocked, false);
++    assert.ok(!screen.hasAttribute("inert") && !screen.hasAttribute("aria-hidden"));
++  }
++  if (process.argv[2] === "17") {
++    const link = (id: string) => act(async () => page.onOpen({ kind: "skill", id }));
++    const note = () => act(async () => page.onSub("note"));
++    const back = () => click(".phone-full .phone-back");
++    const place = () => JSON.parse(localStorage.getItem(PLACE)!);
++    await note();
++    await link("trees");
++    assert.equal(page.skill.id, "trees");
++    await note();
++    await link("fruit");
++    assert.equal(page.skill.id, "fruit");
++    await back();
++    assert.deepEqual([place().skill, place().skillSub], ["trees", "note"]);
++    await back(); // Trees overview
++    await back();
++    assert.deepEqual([place().skill, place().skillSub], ["botany", "note"]);
++    await link("deleted");
++    assert.deepEqual([place().skill, place().skillSub], ["botany", "note"]);
++    assert.match(document.body.textContent!, /skill is no longer in your library/i);
++  }
++  if (process.argv[2] === "13") {
++    const { useSkillOpening } = await import("../../src/skill/SkillHome");
++    function Lead() {
++      const first = useSkillOpening(page.skill, false);
++      return <output>{first === undefined ? "Loading" : first?.question ?? "Read"}</output>;
++    }
++    setSystemTime(new Date(2027, 0, 14, 23));
++    await act(async () => root.render(<Lead />));
++    assert.equal(document.querySelector("output")!.textContent, "Read");
++    setSystemTime(new Date(2027, 0, 15, 8));
++    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
++    assert.equal(document.querySelector("output")!.textContent, "Why?");
++  }
++  if (process.argv[2] === "18") {
++    const held = Promise.withResolvers<void>();
++    listing = held.promise;
++    await click(".phone-add");
++    await click(".submit");
++    await click(".phone-which button:last-child");
++    await click(".phone-which button:first-child");
++    await act(async () => held.resolve());
++    assert.match(document.body.textContent!, /Added “New text”/);
++    assert.ok(!document.querySelector(".phone-source"), "the late import opened over Sources");
++    await click(".phone-add");
++    await click(".submit");
++    assert.ok(document.querySelector(".phone-source"), "staying in place still opens the added text");
++  }
++  if (process.argv[2] === "19") {
++    const selected = () => document.querySelector(".phone-which [aria-pressed=true]")!.textContent;
++    const scroll = (y: number) => {
++      const list = document.querySelector("main")!;
++      list.scrollTop = y;
++      list.dispatchEvent(new Event("scroll"));
++      window.dispatchEvent(new Event("pagehide"));
++    };
++    assert.equal(selected(), "To read");
++    scroll(230);
++    await click(".phone-which button:last-child");
++    scroll(1080);
++    await act(async () => root.render(null));
++    await act(async () => root.render(<HintProvider><PhoneApp /></HintProvider>));
++    assert.equal(selected(), "Done");
++    assert.equal(document.querySelector("main")!.scrollTop, 1080);
++    await click(".phone-which button:first-child");
++    assert.equal(document.querySelector("main")!.scrollTop, 230);
++    await act(async () => root.render(null));
++    localStorage.setItem(PLACE, JSON.stringify({ tab: "sources", part: "other", done: true }));
++    await act(async () => root.render(<HintProvider><PhoneApp /></HintProvider>));
++    assert.equal(selected(), "To read");
++  }
++  if (process.argv[2] === "20") {
++    await click('.phone-tabs [aria-label="Search"]');
++    const search = document.querySelector('[role="dialog"]')!;
++    const input = search.querySelector<HTMLInputElement>("[cmdk-input]")!;
++    assert.doesNotMatch(search.textContent!, /Loading skills/); // Recent
++    await act(async () => {
++      Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value")!.set!.call(input, "Botany");
++      input.dispatchEvent(new Event("input", { bubbles: true }));
++    });
++    assert.match(search.textContent!, /Botany guide/);
++    assert.match(search.textContent!, /Loading skills/);
++    await act(async () => firstSkills.reject(new Error("Skills unavailable")));
++    assert.match(search.querySelector('[role="alert"]')!.textContent!, /Skills unavailable/);
++    assert.match(search.textContent!, /Botany guide/);
++    await click(".overlay .phone-error button");
++    assert.equal(reads, 2);
++    assert.ok(search.querySelector(".phone-error button:disabled"));
++    await act(async () => retrySkills.resolve());
++    assert.equal(search.querySelector("[cmdk-item]")!.getAttribute("data-value"), "Go to skill: Botany");
++    assert.equal(search.querySelector(".phone-error"), null);
++    assert.equal(document.activeElement, input);
++    assert.equal(input.value, "Botany");
++  }
++  if (process.argv[2] === "24") {
++    await click(".phone-skill button");
++    const reader = document.querySelector<HTMLElement>(".reader")!;
++    const swipe = async (target: Element, x: number, dx: number) => {
++      await act(async () => {
++        for (const [type, at] of [["touchstart", x], ["touchmove", x + dx], ["touchend", null]] as const) {
++          target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
++            touches: at === null ? [] : [{ clientX: at, clientY: 130, target }],
++          }));
++        }
++      });
++    };
++    const handle = reader.appendChild(document.createElement("div"));
++    handle.className = "grab-edge start";
++    await swipe(handle, 24, 185);
++    assert.ok(reader.isConnected, "moving the start handle went Back");
++    handle.className = "grab-edge end";
++    await swipe(handle, 370, -185);
++    assert.ok(!reader.classList.contains("noting"));
++    await swipe(reader, 370, -185);
++    assert.ok(reader.classList.contains("noting"));
++    await swipe(reader, 24, 185);
++    assert.ok(reader.isConnected && !reader.classList.contains("noting"));
++    await swipe(reader, 24, 185);
++    assert.ok(!reader.isConnected);
++  }
++} finally {
++  await act(async () => root.unmount());
++  await w.happyDOM.abort();
++}
+diff --git a/apps/desktop/test/phone-navigation.test.ts b/apps/desktop/test/phone-navigation.test.ts
+new file mode 100644
+index 000000000..692e2fadc
+--- /dev/null
++++ b/apps/desktop/test/phone-navigation.test.ts
+@@ -0,0 +1,19 @@
++import { expect, test } from "bun:test";
++import { join } from "node:path";
++
++// As in native-interaction.test.ts, isolate the phone build and its in-page library from Mac tests.
++for (const [id, name] of [
++  ["07", "the Reader takes focus and shortcuts away from the skill until Back"],
++  ["17", "Back retraces skill note links and a missing skill leaves the note open"],
++  ["13", "a skill left open overnight offers the newly due question"],
++  ["18", "a late Add respects a switch to Done even after switching back"],
++  ["19", "Sources reopens Done at its own offset and defaults old places to To read"],
++  ["20", "Search keeps sources visible through a skills wait, failure and one retry"],
++  ["24", "highlight handles keep their drags while either screen edge still navigates"],
++] as const) test(`PHONE-${id} ${name}`, async () => {
++  const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/phone-navigation.tsx"), id], {
++    env: { ...process.env, VITE_PHONE: "1" }, stdout: "pipe", stderr: "pipe",
++  });
++  const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
++  expect({ code, output: code ? out + err : "" }).toEqual({ code: 0, output: "" });
++});

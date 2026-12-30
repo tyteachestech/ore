@@ -1,0 +1,890 @@
+diff --git a/apps/desktop/src/Notes.tsx b/apps/desktop/src/Notes.tsx
+index b2aa33698..e923f9443 100644
+--- a/apps/desktop/src/Notes.tsx
++++ b/apps/desktop/src/Notes.tsx
+@@ -35,7 +35,9 @@ type MyNotes = {
+   flush: () => Promise<boolean>;
+   /** `ore notes --append` under `heading`, or before the first one with none given (`at`: the note's part of that place, from 0, D441); resolves
+    *  false when it failed (already reported). */
+-  append: (text: string, heading?: string, at?: number, /** Part of a larger change, whose own step takes it back (`strike`): resolves true only when this put it there, so a line he already had stays. */ stepless?: boolean) => Promise<boolean>;
++  append: (text: string, heading?: string, at?: number,
++    /** Part of a larger change, whose own step takes it back (`strike`): resolves true only when this put it there. */
++    stepless?: boolean, written?: (on: boolean) => void) => Promise<boolean>;
+   /** Takes one whole line back out, if it still stands as it was written; nothing if he has changed it since. */
+   strike: (line: string) => Promise<void>;
+   /** Picks an image and copies it into images/ beside the note; its relative path, or null. */
+@@ -211,7 +213,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
+   );
+ 
+   const append = useCallback(
+-    async (t: string, heading?: string, at?: number, stepless = false) => {
++    async (t: string, heading?: string, at?: number, stepless = false, written?: (on: boolean) => void) => {
+       // An append returns the file's text; over a draft that isn't on disk it would replace his words.
+       if (!(await flush())) return false;
+       const mine = saved.current;
+@@ -228,7 +230,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
+         // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
+         const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
+         // Only when the text it was added to is known is it a step: an undo from a guess would take more than it added.
+-        if (before === undefined) return (await add(), true);
++        if (before === undefined) return (await add(), written?.(true), true);
+         // His typing before it is a step of its own, under this one: so it goes on first, and stays (it is saved)
+         // if the append then fails.
+         checkpoint(key, before);
+@@ -237,7 +239,11 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
+         return await change(notify, {
+           message: heading ? `Added “${heading}” to the note` : "Added to the note",
+           kind: "quiet",
+-          write: async (on) => (after === undefined ? void (after = (await add()).text) : put(key, on ? after : before, on ? before : after)()),
++          write: async (on) => {
++            if (after === undefined) after = (await add()).text;
++            else await put(key, on ? after : before, on ? before : after)();
++            written?.(on);
++          },
+         });
+       } catch (e) {
+         notify(errorText(e), "error");
+diff --git a/apps/desktop/src/PartRecall.tsx b/apps/desktop/src/PartRecall.tsx
+index 2e3e9b279..5ea4fbc7d 100644
+--- a/apps/desktop/src/PartRecall.tsx
++++ b/apps/desktop/src/PartRecall.tsx
+@@ -14,27 +14,35 @@ import { Working } from "./Working";
+ 
+ /** What one run of recalls did, part after part, for the recap at its end. */
+ export type RecallRun = {
+-  recalled: string[]; missed: string[]; read: { line: string; title: string }[]; added: string[];
++  recalled: string[]; missed: string[]; read: { line: string; title: string }[];
++  added: { attempt: string; part: string }[];
+   /** Each run and each use has its own identity, even with identical reflections. */
++  id: symbol;
+   use: symbol;
+   /** How his try went in Ten minutes. Empty for a use with no reflection, absent for no use. */
+   tried?: string;
+ };
+-export const newRun = (): RecallRun => ({ recalled: [], missed: [], read: [], added: [], use: Symbol() });
++export const newRun = (): RecallRun => ({ recalled: [], missed: [], read: [], added: [], id: Symbol(), use: Symbol() });
+ 
+ /** A recall in progress outlives its page: a passage opened in the Reader and Back return to it as he left it. In
+  *  memory only, by skill; the page drops it when he leaves the recall himself. */
+ const open = new Map<string, unknown>();
++// Undo may still hold the setter from before a trip to the Reader. Redraw the current page.
++const mounted = new Map<string, (next: unknown) => void>();
+ export function useHeld<T>(key: string, init: T | (() => T), settle: (held: T) => T = (v) => v): [T, (v: T | ((was: T) => T)) => void] {
+   // A wait he left (a compare, a search, an add) can't be picked up again: it comes back as the step before it.
+   const [v, setV] = useState<T>(() => (open.has(key) ? settle(open.get(key) as T) : typeof init === "function" ? (init as () => T)() : init));
++  useLayoutEffect(() => {
++    mounted.set(key, (next) => setV(next as T));
++    return () => void mounted.delete(key);
++  }, [key]);
+   return [
+     v,
+     (n) => {
+       // A step that lands late is added to what is held now, not to what was there when it began.
+       const next = typeof n === "function" ? (n as (was: T) => T)(open.has(key) ? (open.get(key) as T) : v) : n;
+       open.set(key, next);
+-      setV(next);
++      mounted.get(key)?.(next);
+     },
+   ];
+ }
+@@ -50,7 +58,7 @@ const backSaid = (overview?: boolean) => (overview ? "Back to the overview" : "B
+ /** One part of the skill note written from memory, then compared with the note (D440). It takes the
+  *  page: the note and the list stay out of sight until he compares, since a glance at them is the answer. The AI marks
+  *  which lines came and at most two central ones he left out; never a grade (D21), never an exercise. */
+-export function PartRecall({ skill, part: heading, lines: current, at, next, blocked, add, onRun, onOpenAt, onNext, onRecap, onClose, ten, overview }: {
++export function PartRecall({ skill, part: heading, lines: current, at, next, blocked, add, added, onRun, onOpenAt, onNext, onRecap, onClose, ten, overview }: {
+   skill: Skill;
+   part: string;
+   /** The part's lines as the note has them now: on the iPhone, where no AI runs, he marks what he left out among them. */
+@@ -62,7 +70,8 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
+   /** The next part with lines under it, for "Next: recall …"; none at the note's last. */
+   next?: string;
+   /** Puts his wording at the end of the part in the note; false when it failed (already said). */
+-  add: (text: string, part: string, at: number) => Promise<boolean>;
++  add: (r: Recalled) => Promise<boolean>;
++  added?: RecallRun["added"];
+   /** How a step is added to this run. */
+   onRun: (step: (r: RecallRun) => RecallRun) => void;
+   /** Opens a source in the Reader at a passage (`q:start:end` and its words). */
+@@ -88,7 +97,8 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
+     else drafts.delete(key);
+   };
+   const [state, setState] = useHeld<{ at: "write" } | { at: "comparing" } | { at: "failed"; why: string } | { at: "mark"; lines: string[]; out: number[]; why?: string; saving?: boolean } | { at: "compared"; r: Recalled } | { at: "read"; r: Recalled; found: { line: string; p?: Passage }[] | null; why?: string }>(`${key} state`, { at: "write" }, (h) => (h.at === "comparing" ? { at: "write" } : h.at === "mark" ? { ...h, saving: false } : h.at === "read" && !h.found ? { at: "compared", r: h.r } : h));
+-  const [added, setAdded] = useHeld<"no" | "adding" | "yes">(`${key} added`, "no", (h) => (h === "adding" ? "no" : h));
++  const [adding, setAdding] = useState(false);
++  const inNote = (state.at === "compared" || state.at === "read") && added?.some(a => a.attempt === state.r.id);
+   const field = useRef<HTMLTextAreaElement>(null);
+   const after = useRef<HTMLButtonElement>(null);
+   useFocusWhileMounted(field);
+@@ -104,19 +114,24 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
+     after.current?.closest(".part-recall")?.querySelector("h2")?.scrollIntoView({ block: "nearest" });
+   }, [shown]);
+ 
++  const compared = (r: Recalled, submitted: number | undefined) => {
++    // The save can outlive the sheet. A later draft, even of the same words, is another attempt.
++    if (drafts.at(key) === submitted && drafts.get(key) === text) drafts.delete(key);
++    if (!live.current) return;
++    onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
++    setState({ at: "compared", r });
++  };
+   const compare = async () => {
+     const t = text.trim();
+     if (!t || state.at === "comparing") return;
+     // The iPhone runs no AI (D78.3): he marks what he left out himself, as Review has him mark what he got.
+     if (PHONE) return setState({ at: "mark", lines, out: [] });
+     setState({ at: "comparing" });
++    const submitted = drafts.at(key);
+     try {
+       const r = await ore<Recalled | null>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", t));
+-      if (!live.current) return;
+       if (!r) throw new Error("The AI didn’t answer. Try again in a moment.");
+-      drafts.delete(key);
+-      onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
+-      setState({ at: "compared", r });
++      compared(r, submitted);
+     } catch (e) {
+       if (live.current) setState({ at: "failed", why: errorText(e) });
+     }
+@@ -129,13 +144,11 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
+     saving.current = true;
+     const { out } = state;
+     setState({ ...state, saving: true });
++    const submitted = drafts.at(key);
+     try {
+       const marks = { lines: state.lines, left_out: out.map((i) => i + 1) };
+       const r = await ore<Recalled>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", text.trim()), opt("left-out", JSON.stringify(marks)));
+-      if (!live.current) return;
+-      drafts.delete(key);
+-      onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
+-      setState({ at: "compared", r });
++      compared(r, submitted);
+     } catch (e) {
+       if (live.current) {
+         const same = lines.length === state.lines.length && lines.every((l, i) => l === state.lines[i]);
+@@ -146,12 +159,11 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
+     }
+   };
+   const addMine = async () => {
+-    if (added !== "no" || (state.at !== "compared" && state.at !== "read")) return;
+-    setAdded("adding");
+-    const ok = await add(state.r.text, part, at);
++    if (adding || inNote || (state.at !== "compared" && state.at !== "read")) return;
++    setAdding(true);
++    const ok = await add(state.r);
+     if (!live.current) return;
+-    setAdded(ok ? "yes" : "no");
+-    if (ok) onRun((run) => ({ ...run, added: [...run.added, part] }));
++    setAdding(false);
+     // The pressed button goes disabled and would drop his focus to the page.
+     if (ok) requestAnimationFrame(() => after.current?.focus());
+   };
+@@ -202,8 +214,8 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
+     </div>
+   );
+   const addButton = (state.at === "compared" || state.at === "read") && (
+-    <button className="btn" onClick={() => void addMine()} disabled={added !== "no"}>
+-      {added === "yes" ? "Added to the note" : added === "adding" ? "Adding…" : "Add my wording to the note"}
++    <button className="btn" onClick={() => void addMine()} disabled={adding || inNote}>
++      {inNote ? "Added to the note" : adding ? "Adding…" : "Add my wording to the note"}
+     </button>
+   );
+   // Each step's way on: the next part, or the recap once there is none.
+@@ -404,7 +416,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
+     ...(run.recalled.length ? [`Recalled ${list([...new Set(run.recalled)])} from memory, then compared with your note`] : ten ? [] : ["Nothing recalled this time. Your note is as you left it."]),
+     ...[...new Set(run.missed)].slice(0, 3).map((l) => `Left out: “${l}”`),
+     ...[...new Set(run.read.map((r) => r.title))].map((t) => `Read about it in “${t}”`),
+-    ...(run.added.length ? [`Added your wording to ${list([...new Set(run.added)])}`] : []),
++    ...(run.added.length ? [`Added your wording to ${list([...new Set(run.added.map(a => a.part))])}`] : []),
+     ...(run.tried !== undefined ? [run.tried ? `Your try: “${run.tried}”` : "Logged a use of your try"] : []),
+   ];
+   if (!did.length) did.push("Nothing done this time. Your note is as you left it.");
+diff --git a/apps/desktop/src/Reader.tsx b/apps/desktop/src/Reader.tsx
+index e889ed673..ce5eec957 100644
+--- a/apps/desktop/src/Reader.tsx
++++ b/apps/desktop/src/Reader.tsx
+@@ -5059,9 +5059,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
+                         if (!id.startsWith("pending-")) unsavedNotes.set(draftKey(id, field), { note, was: popup.was[field] });
+                       }}
+                       onKeyDown={(e) => {
++                        // The input method owns this key, including WebKit's final Return after compositionend.
++                        if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
+                         if (numbered(e.nativeEvent)) e.preventDefault();
+-                        else if (e.key === " " && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && bulletOnSpace(e.currentTarget)) e.preventDefault();
+-                        else if (e.key === "Enter" && e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && breakList(e.currentTarget)) e.preventDefault();
++                        else if (e.key === " " && !e.metaKey && !e.altKey && !e.ctrlKey && bulletOnSpace(e.currentTarget)) e.preventDefault();
++                        else if (e.key === "Enter" && e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && breakList(e.currentTarget)) e.preventDefault();
+                       }}
+                       placeholder={PLACEHOLDER[field === "keep" && selected && hasMark(selected, "card") ? "card" : field]}
+                     />
+diff --git a/apps/desktop/src/Review.tsx b/apps/desktop/src/Review.tsx
+index f620cc4ef..fd4ef609e 100644
+--- a/apps/desktop/src/Review.tsx
++++ b/apps/desktop/src/Review.tsx
+@@ -359,10 +359,11 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+       (c) => {
+         if (!live) return;
+         setCard(c);
+-        const draft = drafts.open(c);
++        const lastRating = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts)));
++        const draft = drafts.open(c, cueSource(c), lastRating);
+         const checked = checkedKept.get(c.id);
+         // Rated since it was kept (on the phone, by ⇧⌘Z), or its answer or key points edited: it is asked afresh.
+-        const ratedSince = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts))) > (checkedKept.at(c.id) ?? 0);
++        const ratedSince = lastRating > (checkedKept.at(c.id) ?? 0);
+         const reopened = !shownThisRun.has(c.id);
+         shownThisRun.add(c.id);
+         if (checked && reopened && checked.asked === checkedOf(c) && !ratedSince) {
+@@ -372,6 +373,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+         if (checked) checkedKept.delete(c.id);
+         setAnswer(draft?.text ?? "");
+         setConf(draft?.conf);
++        setCued(draft?.cue?.level ?? 0);
+         // A second try he left is still his one second try when the exercise comes back.
+         if (draft?.firstTry) {
+           setTried(true);
+@@ -545,6 +547,11 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+   );
+   /** An exercise with something to hint from (D358): an Explain's first key point, a Fact's answer. */
+   const hints = card ? cueLevels(cueSource(card)) : 0;
++  const hint = () => {
++    if (!card || cued >= hints) return;
++    drafts.hint(card, cueSource(card), cued + 1);
++    setCued(cued + 1);
++  };
+   const earlier = card && phase === "answer" && !tried && !answer.trim() ? drafts.answers(card).earlier : undefined;
+   const earlierLine = card && earlier && (
+     <div className="review-draft">
+@@ -553,7 +560,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+         const asked = askedOf(card);
+         const { active, at } = drafts.answers(card);
+         const before = { ...active, text: "", conf, asked, earlier };
+-        const restored = { text: earlier.text, conf: earlier.conf, asked };
++        const restored = { text: earlier.text, conf: earlier.conf, asked, cue: active?.cue };
+         const showingAnswer = () => {
+           const current = now.current;
+           return root.current && current.phase === "answer" && current.card?.id === card.id && askedOf(current.card) === asked;
+@@ -589,7 +596,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
+   const hintButton = cued < hints && (
+     <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
+-      <button className="quiz-ghost" onClick={() => setCued(cued + 1)}>
++      <button className="quiz-ghost" onClick={hint}>
+         {cued ? "More" : "Hint"}
+       </button>
+     </Hint>
+@@ -869,7 +876,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+       if (is(e, "hint") && hints > 0) {
+         e.preventDefault();
+         // A held ⌘' gives one hint, never both at once.
+-        if (!e.repeat && cued < hints) setCued(cued + 1);
++        if (!e.repeat) hint();
+       } else if (is(e, "no-idea")) {
+         e.preventDefault();
+         void check(!tried, tried);
+diff --git a/apps/desktop/src/Settings.tsx b/apps/desktop/src/Settings.tsx
+index 8ab64b9ce..ab083eb1e 100644
+--- a/apps/desktop/src/Settings.tsx
++++ b/apps/desktop/src/Settings.tsx
+@@ -1211,6 +1211,7 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string)
+             commit();
+           }}
+           onKeyDown={(e) => {
++            if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
+             if (e.key === "Enter") {
+               e.preventDefault();
+               commit();
+diff --git a/apps/desktop/src/SkillPage.tsx b/apps/desktop/src/SkillPage.tsx
+index 7b3106faa..b61d2a874 100644
+--- a/apps/desktop/src/SkillPage.tsx
++++ b/apps/desktop/src/SkillPage.tsx
+@@ -253,6 +253,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
+   const cites = useMemo(() => citesOf(notes.text ?? "", noteParts_), [notes.text, noteParts_]);
+   const tenBtn = useRef<HTMLButtonElement>(null);
+   const recall = useSkillRecall({
++    place: phone.covered ? "covered" : sheet ?? sub,
+     skill, notes, parts: noteParts_, tries, blocked, readNext: shelf?.toread[0], notify, host: noteCol, home: onNote ? undefined : pageRef,
+     toPart, tenButton: () => tenBtn.current, onOpenSource, onOpenAt, onPassage: onQuestion, onReviewSkill,
+   });
+diff --git a/apps/desktop/src/Skills.tsx b/apps/desktop/src/Skills.tsx
+index e020fddcb..73daf43c6 100644
+--- a/apps/desktop/src/Skills.tsx
++++ b/apps/desktop/src/Skills.tsx
+@@ -354,6 +354,7 @@ export function SkillName({ skill, as: Tag = "h1", editing = false, inputRef, co
+         }}
+         onKeyDown={(e) => {
+           keepKeysIn(e); // ⌘Z still reaches the app history
++          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+           if (e.key !== "Enter" && e.key !== "Escape") return;
+           e.preventDefault(); // or the Enter would also click the name button that takes focus
+           if (e.key === "Enter" && !saving) void save().then((ok) => ok && onEnter?.());
+diff --git a/apps/desktop/src/phone/PhoneSheet.tsx b/apps/desktop/src/phone/PhoneSheet.tsx
+index 5302df307..d6c667b65 100644
+--- a/apps/desktop/src/phone/PhoneSheet.tsx
++++ b/apps/desktop/src/phone/PhoneSheet.tsx
+@@ -1,4 +1,4 @@
+-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
++import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+ import { X } from "../icons";
+ import { letDown, sheetLayer } from "./sheet";
+ import { Trap } from "../Trap";
+@@ -29,15 +29,19 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
+   };
+   const done = useRef({ shut, onLarge, large });
+   done.current = { shut, onLarge, large };
+-  // Focus in, the page behind out of reach; back to the opener when it closes.
++  // By the layout effect a child's autoFocus may already have taken the keys.
++  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+   useLayoutEffect(() => {
+-    const opener = document.activeElement as HTMLElement | null;
+     const root = document.getElementById("root");
+     if (root) root.inert = true;
+-    box.current?.focus({ preventScroll: true });
++    if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true });
++    return () => { if (root) root.inert = false; };
++  }, []);
++  useEffect(() => {
++    const panel = box.current;
+     return () => {
+-      if (root) root.inert = false;
+-      // Back to what opened it. A screen it led to (a source, Add) mounts after this and takes the focus from here.
++      // Only once the panel is gone (StrictMode replays effects), unless a screen it led to took focus.
++      if (panel?.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
+       if (opener?.isConnected) opener.focus({ preventScroll: true });
+       // WebKit can still count the page as inert in the same moment, and the focus stays on the sheet as it goes:
+       // once more a frame later, unless a screen it led to took it (F2291).
+@@ -45,7 +49,7 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
+         if (opener.isConnected && (!document.activeElement || document.activeElement === document.body)) opener.focus({ preventScroll: true });
+       });
+     };
+-  }, []);
++  }, [opener]);
+   useEffect(() => {
+     const key = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && (e.preventDefault(), done.current.shut());
+     window.addEventListener("keydown", key);
+diff --git a/apps/desktop/src/phone/Settings.tsx b/apps/desktop/src/phone/Settings.tsx
+index 150687566..e363ef5af 100644
+--- a/apps/desktop/src/phone/Settings.tsx
++++ b/apps/desktop/src/phone/Settings.tsx
+@@ -9,7 +9,7 @@ import { AppearanceRow, CloudAccount, goalOptions, Group, newOptions, PlanField,
+ import { setSounds, setVoice, useSounds, useVoice } from "../sfx";
+ import { change, valueChange } from "../change";
+ import { ore, opt } from "../ore";
+-import { errorText, inOrder, type Notify } from "../util";
++import { errorText, inOrder, useLibraryChanges, type Notify } from "../util";
+ import { useLate, Working } from "../Working";
+ import { allowReminders, planReminders } from "./reminder";
+ 
+@@ -74,6 +74,7 @@ export function PhoneSettings({ reload, notify, switching }: { switching: boolea
+   const now = useRef(review);
+   now.current = review;
+   const [tries, setTries] = useState(0);
++  const changes = useLibraryChanges("steps"); // Undo and Redo can belong to a previous visit.
+   const slow = useLate(!review && !error, 500);
+   useEffect(() => {
+     let live = true;
+@@ -85,7 +86,7 @@ export function PhoneSettings({ reload, notify, switching }: { switching: boolea
+       (e) => { if (live && now.current === before) setError(errorText(e)); },
+     );
+     return () => { live = false; };
+-  }, [reload, tries]);
++  }, [reload, tries, changes]);
+ 
+   /** At once, put back if the write fails; on the history so Undo takes it back. */
+   const set = <K extends Key>(key: K, value: Review[K]): Promise<boolean> => {
+diff --git a/apps/desktop/src/review-drafts.ts b/apps/desktop/src/review-drafts.ts
+index 061a20d66..4d0064794 100644
+--- a/apps/desktop/src/review-drafts.ts
++++ b/apps/desktop/src/review-drafts.ts
+@@ -3,7 +3,7 @@ import { DRAFT_MS, kept } from "./util";
+ 
+ type EarlierAnswer = { text: string; conf?: number; at: number };
+ /** `firstTry`: what a Fact's first Check missed with, while its second try is open (D372). `later`: put off with Later (D192). */
+-type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer; firstTry?: string; later?: boolean };
++type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer; firstTry?: string; later?: boolean; cue?: { source: string; level: number } };
+ // A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
+ export const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
+ /** A draft belongs to the exact question he saw, including its remixed version (D66). */
+@@ -40,18 +40,30 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
+       if (draft) store.set(id, { ...draft, later: on || undefined }, store.at(id));
+     },
+     /** The exercise he broke off in the middle of today, the last one: a session opens on it. */
+-    newest: () => store.rows().findLast(([, d, at]) => d.text.trim() && !d.later && Date.now() - at <= DRAFT_MS)?.[0],
++    newest: () => store.rows().findLast(([, d, at]) => (d.text.trim() || d.cue) && !d.later && Date.now() - at <= DRAFT_MS)?.[0],
+     /** The exercise comes on screen: its draft, unless it was typed for another question. */
+-    open(c: Asked) {
++    open(c: Asked, source?: string, lastRating = 0) {
+       const saved = store.get(c.id);
+       if (saved && saved.asked !== askedOf(c)) store.delete(c.id);
+       see(c.id);
+-      return answers(c).active;
++      const { active, at } = answers(c);
++      if (!active?.cue || (active.cue.source === source && lastRating <= at!)) return active;
++      // A rating elsewhere or an edited answer ends the hint, even if he keeps typing.
++      const fresh = { ...active, cue: undefined };
++      store.set(c.id, fresh, at);
++      return fresh;
++    },
++    /** A hint can be his first action. Don't claim words typed in the other window as ours. */
++    hint(c: Asked, source: string, level: number) {
++      const saved = store.get(c.id);
++      if (saved && saved.asked !== askedOf(c)) return;
++      const { active, earlier } = answers(c);
++      store.set(c.id, { text: "", asked: askedOf(c), ...active, earlier, later: undefined, cue: { source, level } });
+     },
+     // Typing a fresh answer keeps the set-aside one available. Only a fresh draft carries time.
+     keep(c: Asked, text: string, conf?: number, firstTry?: string) {
+       const { active, earlier } = answers(c);
+-      set(c.id, { text, conf, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier, firstTry: firstTry ?? active?.firstTry });
++      set(c.id, { text, conf, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier, firstTry: firstTry ?? active?.firstTry, cue: active?.cue });
+     },
+     /** How sure he is, set beside the words of his answer. Ones typed since in the other window, to the same question, stay. */
+     sure(c: Asked, text: string, conf?: number) {
+@@ -67,7 +79,7 @@ export function reviewDrafts(store = kept<AnswerDraft>("ore.review-drafts", ANSW
+     clear(id: string) {
+       const draft = store.get(id);
+       if (!draft?.text.trim() || draft.text === seen.get(id)) store.delete(id);
+-      else store.set(id, { ...draft, firstTry: undefined, elapsedMs: undefined }, store.at(id));
++      else store.set(id, { ...draft, firstTry: undefined, elapsedMs: undefined, cue: undefined }, store.at(id));
+     },
+     delete: store.delete,
+   };
+diff --git a/apps/desktop/src/skill/SkillDesk.tsx b/apps/desktop/src/skill/SkillDesk.tsx
+index 7b5ee6d7d..60cc83d6a 100644
+--- a/apps/desktop/src/skill/SkillDesk.tsx
++++ b/apps/desktop/src/skill/SkillDesk.tsx
+@@ -233,6 +233,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
+   /** Where the recall that is on was started: it takes that page's place, and waits there if he goes to another. */
+   const [recallOn, setRecallOn] = useHeld<"home" | "note">(`recall on ${skill.id}`, "note");
+   const recall = useSkillRecall({
++    place: opened ? "drawing" : view,
+     skill, notes, parts, tries, blocked, readNext: shelf?.toread[0], notify, host: sheet, home: recallOn === "home" ? page : undefined, toPart, onStart: () => (setRecallOn(home ? "home" : "note"), home || show("note")), onNote: toNote,
+     tenButton: () => page.current?.querySelector<HTMLElement>(".desk-recall") ?? null, onOpenSource, onOpenAt: openAt, onPassage: onQuestion, onReviewSkill,
+   });
+diff --git a/apps/desktop/src/skill/recall-run.tsx b/apps/desktop/src/skill/recall-run.tsx
+index 00552f0f7..a8abc015e 100644
+--- a/apps/desktop/src/skill/recall-run.tsx
++++ b/apps/desktop/src/skill/recall-run.tsx
+@@ -1,7 +1,7 @@
+ import { markHabit } from "../try-progress";
+ // What takes the note's place on a skill's page, Mac and iPhone (D440, D442): writing one part of the note from memory,
+ // the recap after it, and Ten minutes. The page says where it is drawn; the steps, and where focus goes after them, are here.
+-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
++import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+ import { askDig, DigPopup, digResult, useDigAsked } from "../Dig";
+ import { Formulas } from "../ExerciseText";
+ import { Did, planOf, TryLine, whenSaid, type Tries } from "../Forge";
+@@ -15,12 +15,14 @@ import { askable, markAsked, resting, useAskable, useAsksPlans } from "../try-as
+ import type { Notify } from "../util";
+ import type { noteParts } from "../../../../packages/core/src/note-parts";
+ 
+-export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext, notify, host, home, toPart, onStart, onNote, tenButton, onOpenSource, onOpenAt, onPassage, onReviewSkill }: {
++export function useSkillRecall({ skill, notes, parts, tries, blocked, place, readNext, notify, host, home, toPart, onStart, onNote, tenButton, onOpenSource, onOpenAt, onPassage, onReviewSkill }: {
+   skill: Skill;
+   notes: ReturnType<typeof useNotes>;
+   parts: ReturnType<typeof noteParts>;
+   tries: Tries;
+   blocked: boolean;
++  /** The skill page or sheet he is on while Ten minutes is picking a part. */
++  place?: string | null;
+   readNext?: Item;
+   notify: Notify;
+   /** The note, where each part's Recall is. */
+@@ -77,8 +79,12 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext,
+   const nextPart = (i: number) => parts.findIndex((p, j) => j > i && p.lines.length > 0);
+   /** He is done with part `i`: what it showed goes (a recall started there again starts fresh). */
+   const leavePart = (i: number) => dropHeld(`${skill.id} ${i} `);
++  // Leaving, even briefly, cancels a pending start. A running session still survives a trip to the Reader.
++  const launch = useRef(0);
++  useLayoutEffect(() => () => { launch.current++; }, [skill.id, place, blocked, recalling]);
+   /** Whatever was on ends, and a new run starts. */
+   const fresh = () => {
++    launch.current++;
+     dropHeld(`${skill.id} `);
+     setTen(null);
+     setReading(false);
+@@ -131,7 +137,9 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext,
+   const canTen = !skill.archived && (pickPart(parts, []) !== null || askTry || !!ten || tenRan);
+   /** Starts Ten minutes on the part he has gone longest without recalling. */
+   const startTen = async () => {
++    const request = ++launch.current;
+     const recalls = await ore<Recalled[]>("recall-part", skill.id, "--list").catch(() => []);
++    if (request !== launch.current) return;
+     const plan = planTen(pickPart(parts, recalls), !!nowTry && asksPlans && askable(nowTry)); // read now: asked since the last draw
+     if (!plan) return notify("Nothing for Ten minutes yet: your try was asked about lately, and the note has no part to recall.", "info");
+     setTenRan(true);
+@@ -172,7 +180,14 @@ export function useSkillRecall({ skill, notes, parts, tries, blocked, readNext,
+   });
+   const recallOf = (i: number) => ({
+     skill, part: parts[i]!.heading, lines: parts[i]!.lines, at: i, blocked, overview: !!home,
+-    add: (t: string, h: string, at?: number) => notes.append(t, h, at),
++    added: run.added,
++    add: (r: Recalled) => {
++      // Two parts can share a heading. Take back only this append, and only in this run.
++      const step = { attempt: r.id, part: r.part };
++      return notes.append(r.text, r.part, i, false, on => setRun(current => current.id !== run.id ? current : {
++        ...current, added: on ? [...current.added, step] : current.added.filter(a => a !== step),
++      }));
++    },
+     onRun: setRun, onOpenAt: openAt,
+   });
+   const closeRecap = () => {
+diff --git a/apps/desktop/src/util.ts b/apps/desktop/src/util.ts
+index a99ead08b..c2afea4b4 100644
+--- a/apps/desktop/src/util.ts
++++ b/apps/desktop/src/util.ts
+@@ -427,11 +427,11 @@ export const focusPicked = (e: FocusEvent<HTMLElement>) => {
+  *  reload never lands over an edit he makes right after. */
+ let clock = 0;
+ const made = new WeakMap<object, number>();
+-const screens = new Map<() => void, number>();
++const screens = new Map<(step?: object) => void, number>();
+ export const stepMade = (step: object) => void made.set(step, ++clock);
+ export const stepLanded = (step: object) => {
+   const at = made.get(step) ?? 0;
+-  for (const [wake, since] of screens) if (since > at) wake();
++  for (const [wake, since] of screens) if (since > at) wake(step);
+ };
+ /** A write he starts now that lands later (a highlight, its type or note): call it at his action, before any wait,
+  *  and pass it the write; screens opened from that moment read again once it lands, as after a step. */
+@@ -484,14 +484,15 @@ export function useDay(): string {
+   return day;
+ }
+ 
+-/** Changes when a step made before this screen opened lands: a dependency of the effect that loads its data. */
+-export function useLibraryChanges(): number {
++/** Changes when a step made before this screen opened lands. "steps" leaves out general refreshes,
++ *  including the screen's own writes, when it already shows those and receives reloads separately. */
++export function useLibraryChanges(which: "all" | "steps" = "all"): number {
+   const [n, setN] = useState(0);
+   useEffect(() => {
+-    const wake = () => setN((x) => x + 1);
++    const wake = (step?: object) => { if (step || which === "all") setN((x) => x + 1); };
+     screens.set(wake, ++clock);
+     return () => void screens.delete(wake);
+-  }, []);
++  }, [which]);
+   return n;
+ }
+ 
+diff --git a/apps/desktop/test/key-dispatch.test.ts b/apps/desktop/test/key-dispatch.test.ts
+index f077c2a84..e782aa3e4 100644
+--- a/apps/desktop/test/key-dispatch.test.ts
++++ b/apps/desktop/test/key-dispatch.test.ts
+@@ -181,3 +181,33 @@ describe("KEYS-05 Review accepts keypad confidence and ratings", () => {
+     expect(confidence).toBe(0);
+   });
+ });
++
++for (const [file, field] of [
++  ["Settings", "After what do you review?"],
++  ["Skills", "Rename ${skill.name}"],
++  ["Reader", "data-field={field}"],
++] as const) {
++  test(`${file} leaves composing Enter and Escape in the field, including WebKit's final 229`, () => {
++    const calls: string[] = [];
++    const on = callback(file, "onKeyDown={", "}}\n", {
++      keepKeysIn, numbered: () => false, saving: false,
++      save: async () => { calls.push("save"); }, commit: () => calls.push("commit"),
++      settled: { current: false }, done: () => calls.push("blur"),
++    }, field);
++    for (const key of ["Enter", "Escape"]) {
++      for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
++        let bubbled = true;
++        const e = event(key, { ...composition, stopPropagation: () => { bubbled = false; } });
++        on(e);
++        expect(e.defaultPrevented).toBe(false);
++        expect(bubbled).toBe(false);
++        expect(calls).toEqual([]);
++      }
++    }
++    const enter = event("Enter");
++    on(enter);
++    // Reader's window handler closes the popup on an ordinary Enter.
++    expect(enter.defaultPrevented).toBe(file !== "Reader");
++    expect(calls).toEqual(file === "Settings" ? ["commit", "blur"] : file === "Skills" ? ["save"] : []);
++  });
++}
+diff --git a/apps/desktop/test/part-recall-drafts.test.tsx b/apps/desktop/test/part-recall-drafts.test.tsx
+new file mode 100644
+index 000000000..7ea4bf5dc
+--- /dev/null
++++ b/apps/desktop/test/part-recall-drafts.test.tsx
+@@ -0,0 +1,49 @@
++import { TooltipProvider } from "@radix-ui/react-tooltip";
++import { expect, test } from "bun:test";
++import { act } from "react";
++import { dropHeld, PartRecall } from "../src/PartRecall";
++import type { Skill } from "../src/ore";
++import { withRoot } from "./fixtures/root";
++
++for (const outcome of ["saved", "failed", "retyped"] as const) {
++  test(`closing Recall while comparing clears only the submitted draft on success (${outcome})`, () => withRoot(async (w, slot, root) => {
++    const reply = Promise.withResolvers<unknown>();
++    const skill = { id: outcome, name: "Teaching" } as Skill;
++    const text = "  Practice retrieval. ";
++    let submitted = false;
++    Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
++      if (args[0] !== "recall-part") return;
++      submitted = true;
++      return reply.promise;
++    } } });
++    const show = () => act(async () => root.render(<TooltipProvider><PartRecall
++      skill={skill} at={0} part="Retrieval" lines={["Try a quiz."]} blocked={false}
++      add={async () => false} onRun={() => {}} onOpenAt={() => {}} onNext={() => {}} onRecap={() => {}} onClose={() => {}}
++    /></TooltipProvider>));
++    const leave = () => act(async () => {
++      root.render(null);
++      dropHeld(`${skill.id} `);
++    });
++    const field = () => slot.querySelector("textarea")!;
++    const type = (value: string) => act(async () => {
++      field().focus();
++      Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(field(), value);
++      field().dispatchEvent(new Event("input", { bubbles: true }));
++      field().dispatchEvent(new w.KeyboardEvent("keyup", { bubbles: true }) as unknown as Event);
++    });
++    await show();
++    await type(text);
++    await act(async () => slot.querySelector<HTMLButtonElement>(".pill-btn")!.click());
++    expect(submitted).toBe(true);
++    await leave();
++    if (outcome === "retyped") {
++      await show();
++      await type("Again");
++      await type(text);
++      await leave();
++    }
++    await act(async () => outcome === "failed" ? reply.reject("Offline") : reply.resolve({ text: text.trim(), left_out: [] }));
++    await show();
++    expect(field().value).toBe(outcome === "saved" ? "" : text);
++  }));
++}
+diff --git a/apps/desktop/test/phone-settings.test.tsx b/apps/desktop/test/phone-settings.test.tsx
+index 969928789..1f62af115 100644
+--- a/apps/desktop/test/phone-settings.test.tsx
++++ b/apps/desktop/test/phone-settings.test.tsx
+@@ -41,3 +41,31 @@ test("a late phone Settings read cannot replace a newer goal edit (PARITY-21)",
+   await act(async () => late.resolve(saved(10)));
+   expect(minutes.querySelector('[data-state="on"]')?.textContent).toBe("20");
+ }));
++
++test("reopened phone Settings follows Undo and Redo of a goal set before it opened", () => withRoot(async (w, slot, root) => {
++  const { PhoneSettings } = await import("../src/phone/Settings");
++  let minutes = 10;
++  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args?: string[] } = {}) => {
++    if (args?.[0] === "settings") return saved(minutes);
++    if (args?.[0] === "goal") minutes = Number(args[1]?.split("=")[1]);
++    return false;
++  } } });
++  const { useToast } = await import("../src/Toast");
++  let history!: ReturnType<typeof useToast>;
++  function Page({ visit }: { visit: number }) {
++    history = useToast();
++    return <TooltipProvider><PhoneSettings key={visit} reload={0} notify={history.notify} switching={false} /></TooltipProvider>;
++  }
++  const open = (visit: number) => act(async () => root.render(<Page visit={visit} />));
++  const goal = () => slot.querySelector('[aria-label="Minutes a day"]')!;
++  const selected = () => goal().querySelector('[data-state="on"]')?.textContent;
++  await open(1);
++  await act(async () => [...goal().querySelectorAll("button")].find(b => b.textContent === "5")!.click());
++  await open(2);
++  expect(selected()).toBe("5");
++  await act(async () => history.undo());
++  expect(minutes).toBe(10);
++  expect(selected()).toBe("10");
++  await act(async () => history.redo());
++  expect(selected()).toBe("5");
++}));
+diff --git a/apps/desktop/test/phone-sheet.test.tsx b/apps/desktop/test/phone-sheet.test.tsx
+new file mode 100644
+index 000000000..2750c7d34
+--- /dev/null
++++ b/apps/desktop/test/phone-sheet.test.tsx
+@@ -0,0 +1,25 @@
++import { expect, test } from "bun:test";
++import { act, StrictMode } from "react";
++import { withRoot } from "./fixtures/root";
++
++for (const ask of [true, false]) {
++  test(`phone sheet ${ask ? "keeps the new question focused" : "takes focus without an autofocus field"} and returns focus to its opener`, () => withRoot(async (_, slot, root) => {
++    const { PhoneSheet } = await import("../src/phone/PhoneSheet");
++    const page = document.body.appendChild(document.createElement("div"));
++    page.id = "root";
++    const opener = page.appendChild(document.createElement("button"));
++    opener.focus();
++    await act(async () => root.render(
++      <StrictMode><PhoneSheet label="Questions" large={false} onLarge={() => {}} onClose={() => {}}>
++        {ask && <input autoFocus aria-label="New question" />}
++      </PhoneSheet></StrictMode>,
++    ));
++    expect(page.inert).toBe(true);
++    expect(document.activeElement?.getAttribute("aria-label")).toBe(ask ? "New question" : "Questions");
++    await act(async () => root.render(null));
++    expect(page.inert).toBe(false);
++    expect(document.activeElement === opener).toBe(true);
++    expect(slot.children).toHaveLength(0);
++    await Bun.sleep(5); // Radix dispatches its unmount event in the next task.
++  }));
++}
+diff --git a/apps/desktop/test/recall-start.test.tsx b/apps/desktop/test/recall-start.test.tsx
+new file mode 100644
+index 000000000..5588d70af
+--- /dev/null
++++ b/apps/desktop/test/recall-start.test.tsx
+@@ -0,0 +1,36 @@
++import { expect, test } from "bun:test";
++import { act } from "react";
++import type { Skill } from "../src/ore";
++import { withRoot } from "./fixtures/root";
++import { quiet } from "./fixtures/stub";
++
++for (const move of ["Questions", "another recall", "leave"]) {
++  test(`Ten minutes waiting for history cannot take over after choosing ${move}`, () => withRoot(async (w, slot, root) => {
++    const { useSkillRecall } = await import("../src/skill/recall-run");
++    const history = Promise.withResolvers<never[]>();
++    Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) =>
++      args[0] === "recall-part" ? history.promise : {} } });
++    let recall!: ReturnType<typeof useSkillRecall>;
++    let starts = 0;
++    function Page({ place }: { place: string }) {
++      recall = useSkillRecall({
++        skill: { id: move, name: "Teaching" } as Skill, place,
++        notes: { text: "Note" } as never, tries: { ts: [] } as never,
++        parts: [{ heading: "Retrieval", depth: 2, lines: ["A quiz"] }],
++        blocked: false, notify: quiet, host: { current: slot }, toPart() {}, tenButton: () => null,
++        onOpenSource() {}, onPassage() {}, onStart() { starts++; },
++      });
++      return null;
++    }
++    await act(async () => root.render(<Page place="overview" />));
++    await act(async () => recall.onTen!());
++    expect(starts).toBe(0);
++    await act(async () => {
++      if (move === "another recall") recall.start(0);
++      else root.render(move === "leave" ? null : <Page place={move} />);
++    });
++    await act(async () => history.resolve([]));
++    expect(starts).toBe(move === "another recall" ? 1 : 0);
++    expect(recall.ten).toBe(false);
++  }));
++}
+diff --git a/apps/desktop/test/recall-undo.test.tsx b/apps/desktop/test/recall-undo.test.tsx
+new file mode 100644
+index 000000000..6c44cda12
+--- /dev/null
++++ b/apps/desktop/test/recall-undo.test.tsx
+@@ -0,0 +1,67 @@
++import { TooltipProvider } from "@radix-ui/react-tooltip";
++import { expect, test } from "bun:test";
++import { act } from "react";
++import type { Skill } from "../src/ore";
++import type { Notify } from "../src/util";
++import { withRoot } from "./fixtures/root";
++import { forget } from "./fixtures/stub";
++
++test("Recall follows its wording through a Reader trip, failed Undo, Undo and Redo, only in its own run", () => withRoot(async (w, slot, root) => {
++  const { useSkillRecall } = await import("../src/skill/recall-run");
++  const { hold } = await import("../src/PartRecall");
++  const { useNotes } = await import("../src/Notes");
++  const skill = { id: "wording", name: "Teaching" } as Skill;
++  const part = "Retrieval", lines = ["Quiz first."], text = "Ask before explaining.";
++  let file = "## Retrieval\n\nQuiz first.", fail = false;
++  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args, stdin }: { args: string[]; stdin?: string }) => {
++    if (args[0] !== "notes") return [];
++    if (stdin) {
++      if (fail) throw "Disk full";
++      file = JSON.parse(stdin).set;
++    }
++    if (args.includes(`--append=${text}`)) file += "\n\n" + text;
++    return { text: file, dir: "/lib", added: true };
++  } } });
++  let undo!: () => Promise<unknown>, redo!: () => Promise<unknown>;
++  const notify: Notify = (name, _, back, again) => {
++    if (name.startsWith("Added")) [undo, redo] = [back!, again!];
++    return forget();
++  };
++  let recall!: ReturnType<typeof useSkillRecall>;
++  function Page() {
++    const notes = useNotes({ skill: skill.id }, notify);
++    recall = useSkillRecall({
++      skill, notes, parts: [{ heading: part, depth: 2, lines }], tries: { ts: [] } as never,
++      blocked: false, notify, host: { current: slot }, toPart() {}, tenButton: () => null, onOpenSource() {}, onPassage() {},
++    });
++    return <TooltipProvider>{recall.view}</TooltipProvider>;
++  }
++  const start = () => act(async () => {
++    recall.start(0);
++    hold("wording 0 Retrieval state", { at: "compared", r: { id: "attempt", part, text, lines, left_out: [] } });
++  });
++  const add = () => slot.querySelector<HTMLButtonElement>(".part-acts .btn")!;
++  await act(async () => root.render(<Page />));
++  await start();
++  await act(async () => add().click());
++  expect(file).toContain(text);
++  expect(add().disabled).toBe(true);
++  await act(async () => root.render(null));
++  await act(async () => root.render(<Page />));
++  fail = true;
++  await act(async () => { await expect(undo()).rejects.toBeDefined(); });
++  expect(add().disabled).toBe(true);
++  fail = false;
++  await act(async () => { await undo(); });
++  expect(file).not.toContain(text);
++  expect(add().disabled).toBe(false);
++  await act(async () => { await redo(); });
++  expect(add().disabled).toBe(true);
++  await act(async () => slot.querySelector<HTMLButtonElement>(".part-acts .pill-btn")!.click());
++  expect(slot.textContent).toContain("Added your wording to Retrieval");
++  await act(async () => { await undo(); });
++  expect(slot.textContent).not.toContain("Added your wording");
++  await start();
++  await act(async () => { await redo(); });
++  expect(add().disabled).toBe(false);
++}));
+diff --git a/apps/desktop/test/review-drafts.test.ts b/apps/desktop/test/review-drafts.test.ts
+index 635100b1a..5af21a979 100644
+--- a/apps/desktop/test/review-drafts.test.ts
++++ b/apps/desktop/test/review-drafts.test.ts
+@@ -135,3 +135,42 @@ test("words typed in one window just after the other rated that exercise stay, a
+   await flushKept();
+   expect(reviewDrafts(kept<never>(key)).answers(card).active).toBeUndefined();
+ });
++
++test("Hint and More stay with an unfinished attempt, even before typing, through confidence, retry and Later", () => {
++  const [review, quiz] = windows();
++  const source = "Effortful retrieval";
++  review.hint(card, source, 1);
++  expect(quiz.open(card, source)?.cue?.level).toBe(1);
++  quiz.keep(card, "practice");
++  quiz.hint(card, source, 2);
++  quiz.sure(card, "practice", 1);
++  quiz.keep(card, "practice", 1, "practice");
++  quiz.putOff(card.id, true);
++  expect(review.open(card, source)).toMatchObject({ text: "practice", firstTry: "practice", conf: 1, cue: { level: 2 } });
++  expect(review.open(card, "A different answer")?.cue).toBeUndefined();
++  review.clear(card.id);
++  expect(quiz.open(card, source)).toBeUndefined();
++});
++
++test("a hint leaves newer quiz words alone and does not follow them into a new attempt", () => {
++  const [review, quiz] = windows();
++  review.open(card);
++  quiz.keep(card, "newer words");
++  review.hint(card, "retrieval", 1);
++  review.clear(card.id);
++  expect(quiz.open(card, "retrieval")?.text).toBe("newer words");
++  expect(quiz.open(card, "retrieval")?.cue).toBeUndefined();
++});
++
++test("a later rating or changed hint source retires the cue without renewing the words", () => {
++  const [review, quiz] = windows();
++  const at = Date.now() - 1000;
++  for (const source of ["retrieval", "a different answer"]) {
++    review.set(card.id, { asked: "\n" + card.question, text: "my draft", cue: { source: "retrieval", level: 1 } }, at);
++    const rated = source === "retrieval" ? at + 1 : at - 1;
++    expect(quiz.open(card, source, rated)?.cue).toBeUndefined();
++    expect(review.answers(card).at).toBe(at);
++    expect(review.open(card, "retrieval")?.text).toBe("my draft");
++    expect(review.answers(card).active?.cue).toBeUndefined();
++  }
++});

@@ -1,0 +1,528 @@
+diff --git a/apps/desktop/src/Feed.tsx b/apps/desktop/src/Feed.tsx
+index b4328f58b..30d892ac3 100644
+--- a/apps/desktop/src/Feed.tsx
++++ b/apps/desktop/src/Feed.tsx
+@@ -180,7 +180,9 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
+   // a muted word) is never drawn over by a read that left before it. It stops when the run is over or the time is
+   // up. No AI, no lines, nothing said: the hint just isn't there.
+   const linesTimer = useRef(0);
++  const mounted = useRef(false);
+   function awaitLines() {
++    if (!mounted.current) return; // An opening read or refresh can finish after the Feed closes.
+     let left = TEACH_POLLS;
+     clearInterval(linesTimer.current);
+     linesTimer.current = window.setInterval(async () => {
+@@ -192,7 +194,13 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
+       if (--left <= 0 || (d && !d.teaching)) clearInterval(linesTimer.current);
+     }, TEACH_POLL_MS);
+   }
+-  useEffect(() => () => clearInterval(linesTimer.current), []);
++  useEffect(() => {
++    mounted.current = true;
++    return () => {
++      mounted.current = false;
++      clearInterval(linesTimer.current);
++    };
++  }, []);
+   // Not when it mounts beside a post already open (back with ⌘[): the post keeps the keys.
+   useEffect(() => void (!reading && listRef.current?.focus({ preventScroll: true })), []);
+ 
+diff --git a/apps/desktop/src/editor/NoteEditor.tsx b/apps/desktop/src/editor/NoteEditor.tsx
+index 1dd936cd3..af6a4159f 100644
+--- a/apps/desktop/src/editor/NoteEditor.tsx
++++ b/apps/desktop/src/editor/NoteEditor.tsx
+@@ -1514,6 +1514,7 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
+   const draw = () =>
+     Promise.all([import("../Diagram"), ore<Diagram>("diagram", ...live.current.p.noteArgs, name)])
+       .then(([m, d]) => {
++        if (gone) return null; // A reopened note may already have read a newer drawing under this key.
+         lastRead.set(key, d);
+         if (d.scene?.elements.length && desk()) return (fit = fitter(m, d.scene)), fit();
+         return d.scene && d.scene.elements.length ? m.preview(d.scene) : null;
+diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
+index 2d0c581be..83f116ee9 100644
+--- a/apps/desktop/src/phone/PhoneApp.tsx
++++ b/apps/desktop/src/phone/PhoneApp.tsx
+@@ -41,7 +41,7 @@ import { TitleField } from "../TitleField";
+ import { skillMenu } from "./skill-menu";
+ import { Exercises } from "../Exercises";
+ import { manyImportanceActions, sourceImportanceActions } from "../importance";
+-import { courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
++import { PHONE, courseThumb, fillOwed, inListOrder, inTab, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, type Today, touched, whileOut } from "../ore";
+ import { Reader } from "../Reader";
+ import { Review } from "../Review";
+ import { Thumb } from "../Thumb";
+@@ -54,7 +54,7 @@ import { motionMs } from "../glide";
+ import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeOpenScreens, wakeScreens, type Notify } from "../util";
+ 
+ // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
+-followAppearance();
++if (PHONE) followAppearance();
+ 
+ /** How far left the screen underneath sits while another covers it, as a share of its width (iOS's push). */
+ const UNDER = -30;
+@@ -66,7 +66,7 @@ function slideOptions() {
+ }
+ // Read the fixed tokens before a push changes the list to inert. A style read during the push
+ // makes WebKit lay out the whole list before the Reader can ask for its text.
+-addEventListener("pointerdown", () => (touchSlide = slideOptions()), { capture: true, once: true });
++if (PHONE) addEventListener("pointerdown", () => (touchSlide = slideOptions()), { capture: true, once: true });
+ /** One slide on the motion tokens (DESIGN.md "Motion": what slides in). Nothing under Reduce Motion. */
+ function slide(el: Element | null | undefined, from: string, to: string) {
+   if (!el?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+diff --git a/apps/desktop/test/appearance-start.test.ts b/apps/desktop/test/appearance-start.test.ts
+new file mode 100644
+index 000000000..fc02a2ed0
+--- /dev/null
++++ b/apps/desktop/test/appearance-start.test.ts
+@@ -0,0 +1,16 @@
++import { expect, test } from "bun:test";
++import { readFileSync } from "node:fs";
++
++// main.tsx imports PhoneApp on both platforms. Run its startup statements on each.
++test("only the phone starts appearance polling and listens for the first touch", () => {
++  const source = readFileSync(new URL("../src/phone/PhoneApp.tsx", import.meta.url), "utf8");
++  const startup = source.slice(0, source.indexOf("function slide(")).replace(/^import .*;$/gm, "");
++  const run = new Function("PHONE", "followAppearance", "addEventListener", new Bun.Transpiler({ loader: "tsx" }).transformSync(startup));
++  const start = (phone: boolean) => {
++    const calls: string[] = [];
++    run(phone, () => calls.push("appearance"), (event: string) => calls.push(event));
++    return calls;
++  };
++  expect(start(true)).toEqual(["appearance", "pointerdown"]);
++  expect(start(false)).toEqual([]);
++});
+diff --git a/apps/desktop/test/diagram-read.test.tsx b/apps/desktop/test/diagram-read.test.tsx
+new file mode 100644
+index 000000000..3048e84a9
+--- /dev/null
++++ b/apps/desktop/test/diagram-read.test.tsx
+@@ -0,0 +1,58 @@
++import { expect, test } from "bun:test";
++import { act } from "react";
++import { withRoot } from "./fixtures/root";
++import { quiet } from "./fixtures/stub";
++
++for (const early of [false, true]) {
++  test(early ? "a press while the new drawing loads waits for its own read" : "a closed note's late read cannot replace the drawing its preview opens", () =>
++    withRoot(async (w, host, root) => {
++      const { NoteEditor, DIAGRAM_OPEN } = await import("../src/editor/NoteEditor");
++      await import("../src/Diagram"); // Only the file read should still be pending.
++      host.className = "skill-page desk";
++      const reads: ((label: string) => void)[] = [];
++      Object.assign(window, { __TAURI_INTERNALS__: {
++        invoke: () => new Promise((resolve) => reads.push((text) => resolve({
++          rev: text, scene: { elements: [{ id: "label", type: "text", text, width: 77, height: 25, fontSize: 20 }] },
++        }))),
++      } });
++      const show = async (key: string) => {
++        await act(async () => root.render(<NoteEditor key={key} text="![Map](diagrams/map.excalidraw)"
++          dir="/skills/learning" noteArgs={["--skill", "learning"]} label="Note" placeholder="" targets={[]}
++          onChange={() => {}} onOpen={() => {}} onAttach={async () => null} notify={quiet} />));
++        await Bun.sleep(0);
++        expect(reads).toHaveLength(1);
++        return reads.shift()!;
++      };
++      const opened: string[] = [];
++      const record = (e: Event) => opened.push((e as CustomEvent).detail.scene.elements[0].text);
++      window.addEventListener(DIAGRAM_OPEN, record);
++      // Milkdown dispatches its setup events on the same window that listens for them.
++      const dispatch = globalThis.dispatchEvent;
++      Object.assign(globalThis, { dispatchEvent: w.dispatchEvent.bind(w) });
++      try {
++        const old = await show("old");
++        const fresh = await show("fresh");
++        const drawing = host.querySelector<HTMLElement>(".note-diagram")!;
++        if (!early) fresh("Current");
++        await Bun.sleep(0);
++        old("Earlier");
++        await Bun.sleep(0);
++        if (early) drawing.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter" }) as unknown as Event);
++        else drawing.click();
++        if (early) {
++          expect(opened).toEqual([]);
++          fresh("Current");
++          await Bun.sleep(0);
++        }
++        expect(drawing.textContent).toContain("Current");
++        expect(opened).toEqual(["Current"]);
++        window.dispatchEvent(new CustomEvent("ore:diagram-saved", { detail: "/skills/learning/map" }));
++        reads.shift()!("Saved");
++        await Bun.sleep(0);
++        drawing.dispatchEvent(new w.KeyboardEvent("keydown", { key: " " }) as unknown as Event);
++        expect(opened).toEqual(["Current", "Saved"]);
++      } finally {
++        globalThis.dispatchEvent = dispatch;
++      }
++    }));
++}
+diff --git a/apps/desktop/test/feed-poll.test.tsx b/apps/desktop/test/feed-poll.test.tsx
+new file mode 100644
+index 000000000..551a0dc7b
+--- /dev/null
++++ b/apps/desktop/test/feed-poll.test.tsx
+@@ -0,0 +1,58 @@
++import { expect, test } from "bun:test";
++import { act, StrictMode } from "react";
++import { withRoot } from "./fixtures/root";
++import { quiet } from "./fixtures/stub";
++
++for (const refresh of [false, true]) test(`a late Feed ${refresh ? "refresh" : "opening"} cannot start polling after close, but a new visit can`, () =>
++  withRoot(async (w, _, root) => {
++    const { Feed, useFirstFollow } = await import("../src/Feed");
++    const { HintProvider } = await import("../src/Hint");
++    const checkOut = { current: null as (() => void) | null };
++    function Visit() {
++      const follow = useFirstFollow(async () => null, quiet, true);
++      return <StrictMode><HintProvider><Feed skills={[]} tick={0} blocked={false} reading="post" follow={follow}
++        onOpen={() => {}} onFollow={() => {}} onCreateSkill={async () => undefined} notify={quiet} checkOut={checkOut} /></HintProvider></StrictMode>;
++    }
++    const calls: string[] = [];
++    const held = Promise.withResolvers<void>();
++    let teaching = false;
++    Object.assign(w, { __TAURI_INTERNALS__: {
++      async invoke(_: string, { args }: { args: string[] }) {
++        const key = args.join(" ");
++        if (key === "feed --cached") return null;
++        calls.push(key);
++        if (key === (refresh ? "feed --refresh" : "feed")) await held.promise;
++        return { posts: [], feeds: [], teaching };
++      },
++    } });
++    let next = 0;
++    const timers = new Map<number, () => Promise<void>>();
++    const clear = globalThis.clearInterval;
++    Object.assign(w, { setInterval(fn: () => Promise<void>, ms: number) {
++      expect(ms).toBe(10_000);
++      timers.set(++next, fn);
++      return next;
++    } });
++    Object.assign(globalThis, { clearInterval: (id: number) => { if (!timers.delete(id)) clear(id); } });
++    try {
++      await act(async () => root.render(<Visit />));
++      if (refresh) await act(async () => checkOut.current!());
++      expect(calls.at(-1)).toBe(refresh ? "feed --refresh" : "feed");
++      await act(async () => root.render(null));
++      teaching = true;
++      await act(async () => held.resolve());
++      expect(timers.size).toBe(0);
++
++      await act(async () => root.render(<Visit />));
++      expect(timers.size).toBe(1);
++      const before = calls.length;
++      for (let i = 0; i < 13 && timers.size; i++) {
++        if (!refresh && i === 2) teaching = false;
++        await act(async () => { for (const tick of timers.values()) await tick(); });
++      }
++      expect(calls.length - before).toBe(refresh ? 12 : 3);
++      expect(timers.size).toBe(0);
++    } finally {
++      globalThis.clearInterval = clear;
++    }
++  }));
+diff --git a/packages/cli/src/cmd-study.ts b/packages/cli/src/cmd-study.ts
+index 7aca6d626..4d1c4394e 100644
+--- a/packages/cli/src/cmd-study.ts
++++ b/packages/cli/src/cmd-study.ts
+@@ -1,7 +1,7 @@
+ import { readFileSync } from "node:fs";
+ import { relative } from "node:path";
+ import {
+-  checkAiModel, bestFirst, prequestionEvidence,
++  checkAiModel, bestFirst, prequestionEvidence, openForReview,
+   AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixPending, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionAhead, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
+   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, gradeReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type SearchHit, type Variant,
+ } from "@ore/core";
+@@ -126,7 +126,7 @@ export const studyCommands: Record<string, Command> = {
+         try { return findItem(lib, ref).meta.id; }
+         catch (e) { if (listCards(lib).some((c) => c.meta.item === ref.toUpperCase())) return ref.toUpperCase(); throw e; }
+       })();
+-      const cards = listCards(lib).filter(
++      const cards = listCards(lib, item, { readOnly: true }).filter(
+         (c) => (!state || stateOf(c) === state) && (!item || c.meta.item === item) && (!f.skill || c.meta.skills.includes(f.skill as string)),
+       );
+       return {
+@@ -274,8 +274,8 @@ export const studyCommands: Record<string, Command> = {
+     options: { skill: { type: "string" } },
+     async run(_, f) {
+       const lib = openLibrary();
+-      // One sync of the files for all three views (each opened its own: ~35 ms apiece at 950 sources).
+-      const index = openIndex(lib);
++      // One skill reads its own highlight logs directly. Don't scan unrelated notes for search.
++      const index = f.skill ? openForReview(lib) : openIndex(lib);
+       try {
+         // A skill page asks for its one skill each time it opens: that reads the one skill, not all of them and the total.
+         const one = f.skill ? skillReport(lib, f.skill as string, new Date(), index) : undefined;
+diff --git a/packages/core/src/cards.ts b/packages/core/src/cards.ts
+index d3d727aae..9c171be13 100644
+--- a/packages/core/src/cards.ts
++++ b/packages/core/src/cards.ts
+@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
+ import { basename, join } from "node:path";
+ import { z } from "zod";
+ import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
+-import { localMarkdownNames, requireLocal, visible, writeAtomic } from "./fsutil.ts";
++import { fileStamp, localMarkdownNames, localStat, requireLocal, visible, writeAtomic } from "./fsutil.ts";
+ import { isUlid, nowIso, ulid } from "./ids.ts";
+ import { AiStamp, Evidence, readable } from "./items.ts";
+ import { paths, type Library } from "./library.ts";
+@@ -121,9 +121,10 @@ export function cardFiles(lib: Library): string[] {
+ 
+ /** Every card, once per id: a copy iCloud or Finder made ("<id> 2.md") is left out for the file named
+  *  by the id; `ore doctor` names the copy. With `item`, only that source's exercises are read after syncing
+- *  their disposable membership cache (file metadata is still checked so hand edits are noticed). */
+-export function listCards(lib: Library, item?: string): Card[] {
+-  if (item !== undefined) return sourceCards(lib, item);
++ *  their disposable membership cache (file metadata is still checked so hand edits are noticed).
++ *  Only a read-only list can substitute a copy when the original is busy. */
++export function listCards(lib: Library, item?: string, { readOnly = false } = {}): Card[] {
++  if (item !== undefined) return sourceCards(lib, item, readOnly);
+   return uniqueCards(readable(cardFiles(lib), readCardFile));
+ }
+ 
+@@ -165,32 +166,45 @@ function uniqueCards<T extends CardFile>(cards: T[]): T[] {
+ // while listCards has always read them. Keep the same ordering and duplicate winner as that reader.
+ const Membership = z.object({
+   version: z.literal(1),
+-  files: z.array(z.object({ path: z.string(), mtime: z.number(), ctime: z.number().optional(), size: z.number(),
++  files: z.array(z.object({ path: z.string(), mtime: z.number(), ctime: z.number().optional(), size: z.number(), stamp: z.string(),
+     meta: z.object({ id: z.string(), item: z.string() }).nullable() })),
+ });
+ type MembershipFile = z.infer<typeof Membership>["files"][number];
+ 
+-function sourceCards(lib: Library, item: string): Card[] {
++function sourceCards(lib: Library, item: string, readOnly: boolean): Card[] {
+   const cache = join(lib.root, ".index", "cards-by-source.json");
+   let previous: MembershipFile[] = [];
+   try { previous = Membership.parse(JSON.parse(readFileSync(cache, "utf8"))).files; } catch { /* rebuild */ }
+   const known = new Map(previous.map((f) => [f.path, f]));
+   const parsed = new Map<string, Card>();
+-  const files = readable(cardFiles(lib), (path): MembershipFile => {
++  const names = cardFiles(lib);
++  const files = readable(names, (path): MembershipFile => {
+     const stat = statSync(path);
+-    const fingerprint = { path, mtime: stat.mtimeMs, ctime: stat.ctimeMs, size: stat.size };
++    const stamp = fileStamp(stat);
+     const had = known.get(path);
+-    if (had && had.mtime === fingerprint.mtime && had.ctime === fingerprint.ctime && had.size === fingerprint.size) return had;
++    if (had?.meta && had.stamp === stamp) return had;
+     const card = readable([path], readCardFile)[0];
+     if (card) parsed.set(path, card);
+-    return { ...fingerprint, meta: card ? { id: card.meta.id, item: card.meta.item } : null };
++    return { path, mtime: stat.mtimeMs, ctime: stat.ctimeMs, size: stat.size, stamp, meta: card ? { id: card.meta.id, item: card.meta.item } : null };
+   });
+   if (JSON.stringify(files) !== JSON.stringify(previous)) {
+     // Cache failures never prevent reading canonical files. A later call simply rebuilds it.
+     try { writeAtomic(cache, JSON.stringify({ version: 1, files })); } catch { /* disposable */ }
+   }
+-  const members = uniqueCards(files.filter((f): f is MembershipFile & { meta: NonNullable<MembershipFile["meta"]> } => f.meta !== null));
+-  return readable(members.filter((f) => f.meta.item === item).map((f) => f.path), (path) => parsed.get(path) ?? readCardFile(path));
++  const knownCards = files.filter((f): f is MembershipFile & { meta: NonNullable<MembershipFile["meta"]> } => f.meta !== null);
++  const members = uniqueCards(knownCards);
++  // Only the full list can pick the readable winner across sources when a cached original is busy.
++  if (readOnly && (members.length !== knownCards.length || files.length !== names.length))
++    return listCards(lib).filter(c => c.meta.item === item);
++  const mine = members.filter(f => f.meta.item === item);
++  // A cold read can miss the original altogether. A change must never go to its substitute.
++  if (!readOnly) for (const f of mine) {
++    if (preferredCardFile(f) || !isUlid(f.meta.id)) continue;
++    const original = paths.card(lib, f.meta.id);
++    if (localStat(original) && !knownCards.some(c => c.path === original))
++      throw new Error(`The original exercise ${f.meta.id} could not be read. Try again in a moment.`);
++  }
++  return readable(mine.map(f => f.path), (path) => parsed.get(path) ?? readCardFile(path));
+ }
+ 
+ export function findCard(lib: Library, ref: string): Card {
+diff --git a/packages/core/src/db.ts b/packages/core/src/db.ts
+index 9c5bb8d94..55813dd9a 100644
+--- a/packages/core/src/db.ts
++++ b/packages/core/src/db.ts
+@@ -895,7 +895,7 @@ export function withIndex<T>(lib: Library, index: LibraryIndex | undefined, f: (
+ /** Give a short, competing refresh time to finish. If the writer still owns
+  *  the index, build just the rows for this read from the files. Keep the
+  *  writer's database intact and never return a queue from an old snapshot. */
+-function openForReview(lib: Library): LibraryIndex {
++export function openForReview(lib: Library): LibraryIndex {
+   const file = paths.index(lib);
+   let damaged = false;
+   try { return refreshIndex(lib, "review", 200).index; }
+diff --git a/packages/core/test/skill-stats-work.test.ts b/packages/core/test/skill-stats-work.test.ts
+new file mode 100644
+index 000000000..29cdcb247
+--- /dev/null
++++ b/packages/core/test/skill-stats-work.test.ts
+@@ -0,0 +1,44 @@
++import { expect, test } from "bun:test";
++import { writeFileSync } from "node:fs";
++import { join } from "node:path";
++import { addHighlight } from "../src/annotations.ts";
++import { withIndex } from "../src/db.ts";
++import { markTried } from "../src/tries.ts";
++import { createItem } from "../src/items.ts";
++import { tempLibrary } from "./helpers.ts";
++import { readProbe } from "./helpers/read-probe.ts";
++
++test("one skill's stats survive a busy unrelated note and the next search sees its edits", async () => {
++  const lib = await tempLibrary();
++  const book = await createItem(lib, { type: "article", title: "Map", body: "Draw a route.", skills: ["learning"] });
++  const attempt = addHighlight(book, { exact: "Draw a route.", intent: "apply", note: "Before a walk" });
++  await markTried(lib, attempt.id, { reflection: "I found my way." });
++  const other = await createItem(lib, { type: "article", title: "River", body: "Water." });
++  const note = join(other.dir, "notes.md");
++  writeFileSync(note, "tributary");
++  withIndex(lib, undefined, index => expect(index.search("tributary")).toHaveLength(1));
++  const { result } = readProbe(lib, `
++    const note = ${JSON.stringify(note)};
++    let busy = false;
++    mock.module("node:fs", () => ({ ...fs,
++      statSync(path, ...args) {
++        if (busy && path === note) throw Object.assign(new Error("note busy"), { code: "EBUSY" });
++        return stat(path, ...args);
++      }
++    }));
++    const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
++    const stats = async skill => studyCommands.stats.run([], { skill }).then(r => r.data, e => e.message);
++    const healthy = await stats("learning");
++    fs.writeFileSync(note, "watershed");
++    busy = true;
++    const result = { healthy, one: await stats("learning"), all: await stats(), unknown: await stats("unknown") };
++  `);
++  expect(result.healthy).toMatchObject([{ skill: "learning", shown: { used: 1 } }]);
++  expect(result.one).toEqual(result.healthy);
++  expect(result.all).toBe("note busy");
++  expect(result.unknown).toBe('unknown skill "unknown"');
++  withIndex(lib, undefined, index => {
++    expect(index.search("watershed")).toMatchObject([{ item: other.meta.id }]);
++    expect(index.search("tributary")).toEqual([]);
++  });
++});
+diff --git a/packages/core/test/source-exercise-list.test.ts b/packages/core/test/source-exercise-list.test.ts
+new file mode 100644
+index 000000000..11e435157
+--- /dev/null
++++ b/packages/core/test/source-exercise-list.test.ts
+@@ -0,0 +1,123 @@
++import { expect, test } from "bun:test";
++import { readFileSync, statSync, writeFileSync } from "node:fs";
++import { join } from "node:path";
++import { listCards, writeNewCard } from "../src/cards.ts";
++import { createItem } from "../src/items.ts";
++import { tempLibrary } from "./helpers.ts";
++import { readProbe } from "./helpers/read-probe.ts";
++
++async function pair() {
++  const lib = await tempLibrary();
++  const source = async (title: string) => (await createItem(lib, { type: "article", title, body: title })).meta.id;
++  const a = await source("Trees"), b = await source("Stones");
++  const make = (item: string, skill: string) => writeNewCard(lib, {
++    kind: "card", item, skills: [skill], topics: [], content_type: "fact", question: "What?", answer: skill, rubric: [],
++  });
++  return { lib, a, b, card: make(a, "learning"), make };
++}
++
++test("cards --item reads only this source's warm files and keeps list order and filters", async () => {
++  const { lib, a, b, card, make } = await pair();
++  const other = make(b, "learning");
++  make(a, "habits");
++  const { reads, result } = readProbe(lib, `
++    const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
++    const list = async f => (await studyCommands.cards.run([], f)).data;
++    const item = "${a}";
++    const all = await list({});
++    const cold = await list({ item });
++    active = true;
++    const warm = await list({ item: item.slice(-18) });
++    const filtered = await list({ item, state: "draft", skill: "learning" });
++    const result = { expected: all.filter(c => c.item === item), cold, warm, filtered };
++  `);
++  expect(result.cold).toEqual(result.expected);
++  expect(result.warm).toEqual(result.expected);
++  expect(result.filtered).toMatchObject([{ id: card.meta.id }]);
++  expect(reads).not.toContain(other.path);
++});
++
++test("source membership retries a temporarily unreadable exercise even with the same stamp", async () => {
++  const { lib, a, card } = await pair();
++  const { result } = readProbe(lib, `
++    let busy = true;
++    mock.module("node:fs", () => ({ ...fs, readFileSync(p, ...args) {
++      if (busy && p === ${JSON.stringify(card.path)}) throw Object.assign(Error("busy"), { code: "EBUSY" });
++      return read(p, ...args);
++    }}));
++    const { listCards } = await import(core + "cards.ts");
++    const ids = () => listCards(lib, "${a}").map(c => c.meta.id);
++    const first = ids();
++    busy = false;
++    const result = [first, ids()];
++  `);
++  expect(result).toEqual([[], [card.meta.id]]);
++});
++
++test("a changed phone disk stamp moves a same-size exercise between sources", async () => {
++  const { lib, a, b, card } = await pair();
++  const { result } = readProbe(lib, `
++    const path = ${JSON.stringify(card.path)};
++    let diskStamp = "phone:1";
++    mock.module("node:fs", () => ({ ...fs, statSync(p, ...args) {
++      const s = stat(p, ...args);
++      return p === path ? { mtimeMs: 1, size: s.size, diskStamp } : s;
++    }}));
++    const { listCards } = await import(core + "cards.ts");
++    const ids = item => listCards(lib, item).map(c => c.meta.id);
++    const before = ids("${a}");
++    fs.writeFileSync(path, read(path, "utf8").replace("${a}", "${b}"));
++    diskStamp = "phone:2";
++    const result = [before, ids("${b}"), ids("${a}")];
++  `);
++  expect(result).toEqual([[card.meta.id], [card.meta.id], []]);
++});
++
++test("membership without a file stamp is rebuilt from the exercise", async () => {
++  const { lib, a, b, card } = await pair();
++  const { mtimeMs, ctimeMs, size } = statSync(card.path);
++  const old = { path: card.path, mtime: mtimeMs, ctime: ctimeMs, size, meta: { id: card.meta.id, item: b } };
++  writeFileSync(join(lib.root, ".index", "cards-by-source.json"), JSON.stringify({ version: 1, files: [old] }));
++  expect(listCards(lib, a).map(c => c.meta.id)).toEqual([card.meta.id]);
++});
++
++for (const warm of [true, false]) test(`a busy original leaves the copy visible only for reading (${warm ? "warm" : "cold"})`, async () => {
++  const { lib, a, b, card } = await pair();
++  const copy = card.path.replace(/\.md$/, " 2.md");
++  const content = readFileSync(card.path, "utf8").replace(a, b);
++  writeFileSync(copy, content);
++  const { result } = readProbe(lib, `
++    let busy = false;
++    mock.module("node:fs", () => ({ ...fs, readFileSync(p, ...args) {
++      if (busy && p === ${JSON.stringify(card.path)}) throw Object.assign(Error("busy"), { code: "EBUSY" });
++      return read(p, ...args);
++    }}));
++    const { listCards } = await import(core + "cards.ts");
++    const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
++    const { fileItemSkills } = await import(core + "skills.ts");
++    const item = "${b}";
++    const shown = async () => (await studyCommands.cards.run([], { item })).data.map(c => c.id);
++    if (${warm}) listCards(lib, item);
++    busy = true;
++    const visible = await shown();
++    const scoped = listCards(lib, item, { readOnly: true }).map(c => c.meta.id);
++    const filed = await fileItemSkills(lib, item, ["habits"]).then(() => true, e => e.message);
++    busy = false;
++    const result = { visible, scoped, filed, recovered: await shown() };
++  `);
++  expect(result).toEqual({ visible: [card.meta.id], scoped: [card.meta.id], filed: warm ? true : expect.stringContaining("original exercise"), recovered: [] });
++  expect(readFileSync(copy, "utf8")).toBe(content);
++});
++
++test("a failed stat cannot hide an exercise the ordinary list can still read", async () => {
++  const { lib, a, card } = await pair();
++  const { result } = readProbe(lib, `
++    mock.module("node:fs", () => ({ ...fs, statSync(p, ...args) {
++      if (p === ${JSON.stringify(card.path)}) throw Object.assign(Error("busy"), { code: "EBUSY" });
++      return stat(p, ...args);
++    }}));
++    const { listCards } = await import(core + "cards.ts");
++    const result = listCards(lib, "${a}", { readOnly: true }).map(c => c.meta.id);
++  `);
++  expect(result).toEqual([card.meta.id]);
++});
