@@ -2442,12 +2442,10 @@ export function App() {
             onSound={setSound}
             onPassages={setPassages}
             onListening={setListening}
-            onPin={(item) => void pinSource(item)}
             priority={openItem?.priority}
             onImportance={(item, p) => void setSourceImportance(item, p)}
             onReview={(item) => startReview(null, item.id)}
             onExercises={(item) => setExercisesOf({ item: item.id })}
-            onMove={(item, to) => void moveSource(item, to)}
             notesOpen={sideShown}
             sideTab={sideTab}
             onShowSide={showSide}
@@ -2539,6 +2537,7 @@ export function App() {
             skillsLoading={skillsLoading}
             // Read, though one file in it may be damaged: that one's error never holds back the rest of today.
             itemsReady={sourcesReady}
+            itemsFailed={!!listError}
             reload={homeTick}
             blocked={overlay}
             onReview={(pick, short, first, straight) => startReview(pick, undefined, short, first, straight)}

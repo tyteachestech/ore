@@ -102,7 +102,7 @@ export type SkillStatsRow = NonNullable<ReturnType<typeof skillReport>>;
 /** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69),
  *  what he missed in it, for the end screen's list (D373), and the day each exercise comes back. */
 const sessionEndJson = (lib: Library, r: EndReceipt) => {
-  const cal = (r.reviews ?? 0) > 0 && firstEndThisWeek(lib) ? calibration(readReviews(lib)) : null;
+  const cal = (r.reviews ?? 0) > 0 && firstEndThisWeek(lib) ? calibration(readReviews(lib), (card) => { try { return findCard(lib, card).meta.kind === "prompt"; } catch { return false; } }) : null;
   return { ...r, calibration: cal?.sure_right != null ? cal : null, missed: sessionMissed(lib, r.id), ahead: sessionAhead(lib, r.id) };
 };
 export type SessionEnd = ReturnType<typeof sessionEndJson>;
@@ -192,7 +192,7 @@ export const studyCommands: Record<string, Command> = {
       return withLock(paths.lock(lib), () => {
         const c = findCard(lib, id);
         const next = { ...c, meta: { ...c.meta, state } };
-        const data = { ...cardJson(lib, next, cardStates(lib)(next)), ...figureJson(lib, c) };
+        const data = { ...cardJson(lib, next, cardStates(lib)(next)), ...figureJson(lib, c), was: c.meta.state };
         writeCardMeta(c, next.meta);
         return { data, text: `${sub === "retire" ? "Retired" : "Restored"} ${c.meta.id}` };
       });
@@ -296,7 +296,8 @@ export const studyCommands: Record<string, Command> = {
         if (one) return { data: [one], text };
         const w = loadParams(lib);
         const reviews = readReviews(lib);
-        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews), ...raterStats(mergedReviews(index.cards(), reviews, w)) }, text };
+        const explains = new Set(index.cards().filter((c) => c.kind === "prompt").map((c) => c.id));
+        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews, (card) => explains.has(card)), ...raterStats(mergedReviews(index.cards(), reviews, w)) }, text };
       } finally {
         index.close();
       }
@@ -465,12 +466,12 @@ export const studyCommands: Record<string, Command> = {
   },
 
   snapshot: {
-    usage: "                              commit the library's history now (D5), as every command does once ten minutes have passed; before restoring anything from it. Waits (committed false, paused says why) while a restore is unfinished",
+    usage: "                              commit the library's history now (D5), as every command does once ten minutes have passed; before restoring anything from it. Waits (committed false, paused says why) while a restore is unfinished or another change is being saved",
     async run() {
       const lib = openLibrary();
       const r = snapshot(lib, { force: true });
-      const paused = historyPaused(lib);
-      return { data: { ...r, paused }, text: paused ? `History is paused: ${paused}` : r.committed ? "Snapshot saved" : "Nothing changed since the last snapshot" };
+      const paused = historyPaused(lib) ?? (r.busy ? "another change is being saved. Try again in a moment." : null);
+      return { data: { committed: r.committed, paused }, text: paused ? `No snapshot: ${paused}` : r.committed ? "Snapshot saved" : "Nothing changed since the last snapshot" };
     },
   },
 

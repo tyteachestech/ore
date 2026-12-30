@@ -63,12 +63,12 @@ const written = new WeakMap<Review, Review>();
 export const lineId = (r: Review): string => createHash("sha256").update(JSON.stringify(written.get(r) ?? r)).digest("hex").slice(0, 16);
 
 // What a review line needs to be replayed: looser than ReviewSchema, so a line from an older build still counts,
-// but a rating outside 1–4 or a missing state (which stopped every screen) doesn't.
+// but a rating outside 1–4, a missing state or a time that is no date (each stopped every screen) doesn't.
 // Checked by hand, not a schema: every command that schedules reads every review ever made, and the schema took
 // half of that read (14 of 28 ms at 4,400 reviews, more with each day he reviews).
 const record = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
 const replayable = (l: Record<string, unknown>): l is Review =>
-  typeof l.ts === "string" && typeof l.card === "string" && Number.isSafeInteger(l.rating) && (l.rating as number) >= 1 && (l.rating as number) <= 4 && record(l.state_before) && record(l.state_after);
+  typeof l.ts === "string" && Number.isFinite(Date.parse(l.ts)) && typeof l.card === "string" && Number.isSafeInteger(l.rating) && (l.rating as number) >= 1 && (l.rating as number) <= 4 && record(l.state_before) && record(l.state_after);
 
 /** The month logs: `2026-10.jsonl` from before, one per device (`2026-10.<device>.jsonl`), and any
  *  conflicted copy a synced folder made. */

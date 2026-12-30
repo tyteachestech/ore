@@ -2,10 +2,12 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
-import { appendJsonl, deviceLog, latestRevs, localStat, logFiles, readJsonl, readLog, revisionKey, sha256, waitingForHighlights } from "./fsutil.ts";
+import { appendJsonl, deviceLog, latestRevs, localStat, logFiles, readJsonl, readLog, revisionKey, sha256, waitingForHighlights, writeAtomic } from "./fsutil.ts";
 import { isUlid, nowIso, ulid } from "./ids.ts";
-import { AiStamp, findItem, itemFolders, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
-import type { Library } from "./library.ts";
+import { AiStamp, findItem, itemFolders, readItemDir, sourceWaiting, type Item } from "./items.ts";
+import { stringifyFrontmatter } from "./frontmatter.ts";
+import { paths, type Library } from "./library.ts";
+import { withLock } from "./lock.ts";
 import { anchor, locate, quoteSelector, wordAnchor, type Anchor } from "./anchoring.ts";
 
 export const Intent = z.enum(["keep", "card", "question", "apply"]);
@@ -148,13 +150,15 @@ export interface HighlightInput {
 export function addHighlight(item: Item, input: HighlightInput, lib?: Library): Annotation {
   const span = locate(item.body, input.exact, input.start);
   if (!span) throw new Error(`text not found in item ${item.meta.id}: "${input.exact.slice(0, 60)}"`);
-  const live = readAnnotations(item).filter((a) => !a.point);
-  const same = live.find((a) => a.start === span.start && a.end === span.end);
-  const edge = live.filter((a) => a.start < span.end && a.end > span.start && !(a.start <= span.start && a.end >= span.end));
-  const existing = same ?? (edge.length === 1 ? edge[0] : undefined);
+  // Where each passage stands now, as the page draws it: after an edit by hand its saved place can hold other words.
+  const live = readAnnotations(item).filter((a) => !a.point).flatMap((a) => { const at = anchor(item.body, a); return at ? [{ a, start: at.start, end: at.end }] : []; });
+  const same = live.find((l) => l.start === span.start && l.end === span.end);
+  const edge = live.filter((l) => l.start < span.end && l.end > span.start && !(l.start <= span.start && l.end >= span.end));
+  const over = same ?? (edge.length === 1 ? edge[0] : undefined);
+  const existing = over?.a;
   if (existing) {
     // Reselecting with a plan or question adds to this one passage, even if it grew at the same time.
-    const patch: AnnotationPatch = same ? {} : quoteSelector(item.body, Math.min(existing.start, span.start), Math.max(existing.end, span.end));
+    const patch: AnnotationPatch = same ? {} : quoteSelector(item.body, Math.min(over!.start, span.start), Math.max(over!.end, span.end));
     if (input.intent !== "keep" && !hasMark(existing, input.intent)) patch.marks = [...marksOf(existing), input.intent];
     if (input.looked_up && !existing.looked_up) patch.looked_up = true;
     if (input.note?.trim()) patch.note = input.note.trim();
@@ -350,9 +354,13 @@ export interface ReanchorReport {
 // one that moved (fresh quote + position selectors), and record the new
 // body hash. Orphans are kept untouched and reported.
 export async function reanchorItem(lib: Library, item: Item): Promise<ReanchorReport> {
-  const report = reanchorAnnotations(item);
-  if (report.hashChanged) await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, text_sha256: sha256(item.body) }));
-  return report;
+  // From the source as it is under the lock: an edit or another repair that finished while this waited is kept.
+  return withLock(paths.lock(lib), () => {
+    const now = readItemDir(item.dir);
+    const report = reanchorAnnotations(now);
+    if (report.hashChanged) writeAtomic(now.docPath, stringifyFrontmatter({ ...now.meta, text_sha256: sha256(now.body) }, now.body));
+    return report;
+  });
 }
 
 /** The annotation part of reanchoring, for a source rewrite already holding the library lock.

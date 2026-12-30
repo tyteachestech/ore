@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { AGENTS, awayAndBack, hold, inLibrary, isHeld, journey, LIB, ore, oreCalls, readToday, reveal, startReview, TESTING, textFile, unhold, until } from "../harness";
+import { AGENTS, awayAndBack, hold, inLibrary, isHeld, journey, LIB, ore, oreCalls, readToday, reveal, settled, startReview, TESTING, textFile, unhold, until } from "../harness";
 
 journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
   // A first launch: later ones open on the last numbers Home read, and the launch before this one may have read them.
@@ -137,6 +137,60 @@ journey("Home: a question read while he holds a button down waits for the press,
   await page.getByRole("dialog", { name: "What to review" }).waitFor();
   await page.keyboard.press("Escape");
   await until("the question read meanwhile is there now", async () => (await page.locator(".home-ask").innerText()) !== before);
+  // Read with nothing pressed it is drawn at once: drawn a moment later, it moved the buttons under a press begun in between.
+  await settled(page);
+  await hold(page, "due", 4);
+  await awayAndBack(page);
+  const out = () => page.evaluate(() => (window as unknown as { __ORE_INFLIGHT: string[] }).__ORE_INFLIGHT);
+  await until("only the question is still being read", async () => (await out()).length > 0 && (await out()).every((c) => c.startsWith("due")));
+  await page.evaluate(() => {
+    const w = window as unknown as { __ORE_EDIT?: object; __ORE_AFTER?: object; drawn?: boolean };
+    w.__ORE_EDIT = { due: (a: { first?: { question: string } }) => (a.first ? { ...a, first: { ...a.first, question: "Short now?" } } : a) };
+    w.__ORE_AFTER = { due: () => (w.drawn = !!document.querySelector(".home-ask")?.textContent?.includes("Short now?")) };
+  });
+  await unhold(page, "due");
+  const drawn = () => page.evaluate(() => (window as unknown as { drawn?: boolean }).drawn);
+  await until("the question is read again", async () => (await drawn()) !== undefined);
+  if (!(await drawn())) throw new Error("the question was in, and not yet drawn: a press begun now is moved");
+});
+
+journey("Home: at launch the buttons stand where they will before the sources are read", async (page) => {
+  const choose = page.getByRole("button", { name: "Choose skills" });
+  const jump = page.locator(".jump-row");
+  // With sources beside today's path, and with none: every source put away.
+  await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual") }');
+  const launch = async (alone: boolean) => {
+    await page.reload();
+    await page.locator(".home-ask").waitFor();
+    if (await jump.count()) throw new Error("the sources were there already, so this proves nothing");
+    const before = (await choose.boundingBox())!;
+    await page.evaluate('window.__ORE_HOLD = {}; window.__ORE_RELEASE("ls")');
+    if (!alone) await jump.first().waitFor();
+    else await until("the sources are read", () => page.evaluate(() => (window as unknown as { __ORE_LOG: string[] }).__ORE_LOG.some((l) => l.startsWith("ls --all"))));
+    await page.waitForTimeout(100);
+    const after = (await choose.boundingBox())!;
+    return { before, after, moved: Math.abs(before.x - after.x) > 1 || Math.abs(before.y - after.y) > 1 };
+  };
+  const beside = await launch(false);
+  if (beside.moved) throw new Error(`Choose skills moved as the sources came: ${JSON.stringify(beside)}`);
+  // Its list, whether the bare one or the one with what couldn't be read, or null for none kept yet.
+  await page.addInitScript(() => {
+    type List = { status: string }[];
+    const put = (l: List) => l.map((i) => ({ ...i, status: "archived" }));
+    (window as unknown as { __ORE_EDIT: object }).__ORE_EDIT = { ls: (a: List | { items: List } | null) => (Array.isArray(a) ? put(a) : a && { ...a, items: put(a.items) }) };
+  });
+  // None that could be read: the path doesn't wait at the side of an empty column.
+  await page.evaluate(() => localStorage.setItem("ore.today-beside", "1"));
+  await page.addInitScript('if (sessionStorage.unread) window.__ORE_FAIL = { "ls --all": "The library is busy." }, window.__ORE_HOLD = {}');
+  await page.evaluate(() => (sessionStorage.unread = "1"));
+  await page.reload();
+  await page.locator(".home-ask").waitFor();
+  await until("with no source read the path stands alone", async () => !(await page.locator(".home-cols[data-beside]").count()));
+  await page.evaluate(() => (sessionStorage.unread = ""));
+  await launch(true); // the first launch without any learns it
+  const alone = await launch(true);
+  if (await jump.count()) throw new Error("a source stands beside the path, so this proves nothing");
+  if (alone.moved) throw new Error(`Choose skills moved with no source beside it: ${JSON.stringify(alone)}`);
 });
 
 journey("Home: the path starts with the question his session opens with, and one button, and a press on it opens Review on that very question", async (page) => {

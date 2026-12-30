@@ -143,7 +143,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
       (r) => {
         // The toast of an earlier failure goes once his words are in the file.
         if (unsaved.get(key) && (unsaved.delete(key), true)) notify("Notes saved", "quiet", undefined, undefined, undefined, undefined, `note-save ${key}`);
-        wrote.current.set(key, r.text);
+        wrote.current.set(key, r.merged ? t : r.text); // his run ends in his own words, never in what was merged in
         if (r.kept_from_feed) kept.current?.();
         // What the editor shows now, as above: a key pressed in its last 200 ms is not in the draft yet, and
         // showing the merged text over it would drop those words.
@@ -154,11 +154,10 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
         // A drawing open over the note stays open: showing the merged text replaces the editor under it, which
         // closed the sheet mid-stroke (real-use round 11). His draft is kept and merged again once it closes.
         if (owner.current === key && r.merged && draft.current === t && !document.querySelector(".diagram")) {
-          // An outside change merged in doesn't start a new run: his typing before it stays one step.
-          const run = opened.current.get(key);
+          // His typing up to here is one step, and what he types over the merged text the next: one step across
+          // both would take the other writer's words back with his.
+          checkpoint(key, t);
           apply(r.text);
-          if (run !== undefined) opened.current.set(key, run);
-          wrote.current.set(key, r.text);
           return true;
         }
         bases.current.set(key, r.merged ? t : r.text);
@@ -175,7 +174,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
         return false;
       },
     );
-  }, [key, notify, queue]);
+  }, [apply, checkpoint, key, notify, queue]);
   saveAgain.current = flush;
 
   // Capture the editor before its passive cleanup clears pull and destroys it. This applies

@@ -474,3 +474,28 @@ test("taking an answer's line back out keeps what he types while it is on its wa
   expect(notes.text).toBe("First. Typed meanwhile.\n- The answer.");
   await act(async () => root.unmount());
 });
+
+test("Undo of his typing takes back his words alone when a save merged another writer's in", async () => {
+  let notes!: Notes;
+  const steps: { undo?: () => Promise<unknown> }[] = [];
+  const keep = ((message: string, _kind: string, undo?: () => Promise<unknown>) => (message === "Edited the note" && steps.push({ undo }), forget())) as unknown as Parameters<typeof useSourceNote>[1];
+  const Probe = () => ((notes = useSourceNote("merged", keep)), null);
+  disk.merged = "one";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  await act(async () => notes.edit("one, edited"));
+  outside = "\n\nfrom the iPhone";
+  await act(async () => void (await notes.flush()));
+  expect(notes.text).toBe("one, edited\n\nfrom the iPhone");
+  await act(async () => notes.edit("one, edited\n\nfrom the iPhone\n\nand more"));
+  await act(async () => root.unmount());
+  await Bun.sleep(5);
+  expect(steps.length).toBe(2);
+  // Each inverse is a change from his own words, so the merge on disk leaves the iPhone's line in.
+  calls.length = 0;
+  for (const s of steps.toReversed()) await s.undo!();
+  expect(calls.map((c) => c.slice(2, 4))).toEqual([
+    ["--set=one, edited\n\nfrom the iPhone", "--base=one, edited\n\nfrom the iPhone\n\nand more"],
+    ["--set=one", "--base=one, edited"],
+  ]);
+});

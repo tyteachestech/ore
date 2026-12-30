@@ -4,6 +4,7 @@ import { build, serveBuilt } from "./built";
 import { newMutedPage } from "./test-page";
 import { controlsScript, KNOWN } from "./controls";
 import { middayZone } from "./midday";
+import { quietTwice } from "./settled";
 import { chromium, devices, webkit, type Browser, type Locator, type Page } from "playwright";
 import type { CardFull, ReviewOpening } from "../src/ore";
 import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -271,6 +272,11 @@ async function open(url: string, engine: Engine): Promise<Page> {
         heard.push(`${Math.round(performance.now())} ${type} ${(at.getAttribute?.("aria-label") ?? at.textContent ?? "").trim().slice(0, 24)}`);
         if (heard.length > 8) heard.shift();
       }, true);
+    window.addEventListener("keydown", (e) => {
+      // Never what is typed: only the keys that do something by themselves.
+      if (e.key.length > 1 || e.metaKey || e.ctrlKey) heard.push(`${Math.round(performance.now())} keydown ${e.metaKey ? "⌘" : ""}${e.ctrlKey ? "⌃" : ""}${e.key}`);
+      if (heard.length > 8) heard.shift();
+    }, true);
   });
   if (process.env.ORE_E2E_SLOW) await page.addInitScript(`window.__ORE_SLOW = ${process.env.ORE_E2E_SLOW}`);
   if (process.env.ORE_E2E_CPU && engine === "chromium") await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.ORE_E2E_CPU) });
@@ -613,9 +619,8 @@ async function calm(page: Page) {
 /** Waits for every `ore` call the page has made to answer, however long a slow machine takes (past the library
  *  lock's 15 s, so a write stuck there answers with its error first); a call that never answers is named. */
 export async function settled(page: Page, ms = 20_000) {
-  // Quiet at two looks running: an Undo that writes in steps is quiet between them too (F3261).
-  let quiet = 0;
-  await until("its ore calls have answered", async () => (quiet = (await page.evaluate(() => (window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING)) ? 0 : quiet + 1) > 1, ms).catch(async () => {
+  const quiet = quietTwice();
+  await until("its ore calls have answered", async () => quiet(await page.evaluate(() => { const w = window as unknown as { __ORE_PENDING?: number; __ORE_SEQ?: number }; return [w.__ORE_PENDING ?? 0, w.__ORE_SEQ ?? 0] as const; })), ms).catch(async () => {
     throw new Error(`ore calls still in flight: ${JSON.stringify(await page.evaluate(() => (window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT))}`);
   });
 }
@@ -1426,7 +1431,7 @@ export async function run() {
         const calls = page && await Promise.race([Bun.sleep(5000).then(() => "the page stopped answering"), page.evaluate(() => {
           const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_LOG?: string[]; __TAPS?: string[]; __PRESSES?: string[] };
           // Touches and the scrolls around them, in ms of the page's clock (`readerStill`, F856).
-          return `ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}; last presses: ${JSON.stringify(w.__PRESSES ?? [])}${w.__TAPS ? `; last taps: ${w.__TAPS.join(" ")}` : ""}`;
+          return `page open ${Math.round(performance.now())} ms; ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}; last presses: ${JSON.stringify(w.__PRESSES ?? [])}${w.__TAPS ? `; last taps: ${w.__TAPS.join(" ")}` : ""}`;
         }).catch((e: Error) => `the page is gone: ${e.message.split("\n")[0]}`)]);
         dead = !!calls?.startsWith("the page ");
         // The error's first two lines, then from Playwright's call log what it waited for and the end: what was

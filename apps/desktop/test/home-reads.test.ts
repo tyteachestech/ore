@@ -29,7 +29,7 @@ function home(rereadLocal = async () => {}, store = createStore()) {
     useEffect(fn: () => void | (() => void)) { const cleanup = fn(); if (cleanup) cleanups.push(cleanup); },
     useLayoutEffect(fn: () => void) { fn(); },
     useLibraryChanges: () => 0, useDay: () => "2026-11-24", reload: 0,
-    store, rereadLocal, letGo: () => undefined,
+    store, rereadLocal, letGo: () => undefined, drawNow: (change: () => void) => change(),
     ore: () => new Promise<Snapshot>((resolve, reject) => replies.push({ resolve, reject })),
     lastToday: () => cached,
     rememberToday: (t: Snapshot) => { cached = t; },

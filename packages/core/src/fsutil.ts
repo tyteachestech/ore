@@ -90,6 +90,24 @@ export function writeAtomic(path: string, content: string | Uint8Array): void {
   renameSync(tmp, path);
 }
 
+/** Runs `write`, which changes several of `files` (all there already), as one change: a file iCloud hasn't
+ *  downloaded stops it before the first write, and a write that fails puts back the ones before it, so trying again
+ *  starts from the same place. Under the library's lock. */
+export function together<T>(files: string[], write: () => T): T {
+  for (const file of files) requireLocal(file);
+  const was = files.map((file) => [file, readFileSync(file, "utf8")] as const);
+  try {
+    return write();
+  } catch (e) {
+    let failed: string | undefined;
+    for (const [file, text] of was) {
+      try { if (readFileSync(file, "utf8") !== text) writeAtomic(file, text); } catch (undo) { failed ??= errorLine(undo); }
+    }
+    if (failed) throw new Error(`${errorLine(e)} Couldn’t put back what was already changed. ${failed}`);
+    throw e;
+  }
+}
+
 // One JSON object per line. O_APPEND keeps concurrent single-line appends intact. A file whose last line
 // lost its newline (a crash or a sync mid-write, an editor that drops the final newline) gets one first,
 // so the new record never joins that line and makes both unreadable.

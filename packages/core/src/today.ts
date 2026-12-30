@@ -9,7 +9,7 @@ import type { Library } from "./library.ts";
 import { readReviews, type reviewHistory, type Review } from "./reviews.ts";
 import { readSessions } from "./sessions.ts";
 import { loadSkills, unfiled, type Skill } from "./skills.ts";
-import { localDay } from "./ids.ts";
+import { localDay, reviewDay } from "./ids.ts";
 import { firstAnswers } from "./then-now.ts";
 import { loadParams, merged, nextState, zoneOf } from "./scheduler.ts";
 import { activeMs as active, medians, orderedDue, selectDue, selectDueFrom, type QueueOptions } from "./study.ts";
@@ -54,12 +54,12 @@ export interface SkillShown {
 
 /** First proof of each kind, including retired exercises. Reviews arrive in time order. Only the first answer to an
  *  exercise in a day can prove anything: a retry comes minutes after he saw the answer. */
-export function shown(cards: Pick<CardRow, "id" | "kind" | "skills">[], reviews: Pick<Review, "card" | "ts" | "rating" | "variant">[], skill: string, tries: Annotation[] = [], onProof?: (review: Pick<Review, "card" | "ts" | "rating" | "variant">, kind: "explained" | "applied") => void): SkillShown {
+export function shown(cards: Pick<CardRow, "id" | "kind" | "skills">[], reviews: Pick<Review, "card" | "ts" | "rating" | "variant" | "tz">[], skill: string, tries: Annotation[] = [], onProof?: (review: Pick<Review, "card" | "ts" | "rating" | "variant">, kind: "explained" | "applied") => void): SkillShown {
   const mine = new Map(cards.filter((c) => c.skills.includes(skill)).map((c) => [c.id, c.kind]));
   const first = new Map<string, string>(), explained = new Set<string>(), applied = new Set<string>();
   const days = new Map<string, number>();
   for (const r of firstAnswers(reviews.filter((r) => mine.has(r.card)))) {
-    const day = localDay(r.ts);
+    const day = reviewDay(r);
     let gain = 0;
     if (mine.get(r.card) === "prompt" && r.rating >= 3 && first.has(r.card) && first.get(r.card)! < day && !explained.has(r.card)) {
       explained.add(r.card);
@@ -84,7 +84,7 @@ export function shown(cards: Pick<CardRow, "id" | "kind" | "skills">[], reviews:
 export function shownTries(index: LibraryIndex, only?: string): Map<string, Annotation[]> {
   const groups = new Map<string, Annotation[]>();
   for (const item of index.items()) {
-    if (only && !item.skills.includes(only)) continue;
+    if (!item.skills.length || (only && !item.skills.includes(only))) continue; // filed nowhere: under no skill to show
     const dir = dirname(join(index.lib.root, item.path));
     let tries: Annotation[];
     // A log that can't be read now (still in iCloud, no permission) leaves out its own tries, never the whole of Home.

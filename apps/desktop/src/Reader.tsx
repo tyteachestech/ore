@@ -863,12 +863,10 @@ type Props = {
   onSound?: (sound: boolean) => void;
   onPassages?: (places: { id: string; back: boolean; forward: boolean }) => void;
   onListening?: (listening: boolean) => void;
-  onPin: (item: Item) => void;
   /** The importance he set on the source, as the app's list has it now (after an undo, or a write that failed). */
   priority?: Priority;
   /** Sets how much the source matters, over its skills' importance ("" hands it back): the Mac's menus. */
   onImportance?: (item: Item, p: Priority | "") => void;
-  onMove: (item: Item, to: Item["status"]) => void;
   /** A highlight to scroll to once the text is ready (a question on the skill page, D47), or
    *  `q:start:end[:n]`, a quote a card or citation points to (D99; n a count, so a repeat click jumps again; a citation's quote on the next line, `citedRange`), or a ⌘K match: `find:<words>` in the text (the find
    *  bar opens on those words at their first place), `note:<words>` in the source note (the note opens,
@@ -4240,9 +4238,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const copy = (c: Cited, done: string) => copyCited(c).then(() => p.notify(done), (e) => p.notify(errorText(e), "error"));
   /** Pin or unpin the open source (⌥⌘P or its ⋯ menu), shown at once. */
   const pin = () => {
-    if (!doc) return;
-    setDoc((cur) => cur && { ...cur, pinned_at: cur.pinned_at ? undefined : new Date().toISOString() });
-    p.onPin(doc);
+    if (doc) void sourceList.pin(doc);
   };
   const pinRef = useRef(pin);
   pinRef.current = pin;
@@ -4252,7 +4248,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (doc && a) void copy(citeQuote(a.exact, doc, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
   };
 
-  /** The open source's rename and filing are the lists' (list-actions.ts), this page's one source as the list:
+  /** The open source’s rename, filing, pin and move are the lists’ (list-actions.ts), this page's one source as the list:
    *  shown at once, on the history. Counted in the window's store from when it is asked (store.ts): a read of this
    *  source begun around it keeps the skills as he set them, and this page and the lists read its row again once it
    *  settles. The Questions list reads again once one has landed (`filed`). */
@@ -4398,10 +4394,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         ...(doc.archived_at ? [] : [{ id: "pin", label: doc.pinned_at ? "Unpin" : "Pin to top", hint: label(keys.pin), run: pin }]),
         ...group([
         ...(doc.status === "done"
-          ? [{ id: "toread", label: "Move to To read", run: () => {
-              setDoc((cur) => cur && { ...cur, status: "reading" });
-              p.onMove(doc, "reading");
-            } }]
+          ? [{ id: "toread", label: "Move to To read", run: () => void sourceList.moveTo(doc, "reading") }]
           : !canFinish ? []
           : [{ id: "finish", label: "Finish source", hint: label(keys["finish-source"]), run: () => p.setFinishing(true) }]),
         ...(p.onReview ? [{ id: "review-source", label: "Review this source", run: () => p.onReview!(doc) }] : []),

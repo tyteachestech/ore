@@ -44,6 +44,10 @@ describe("a damaged library", () => {
     expect(readReviews(lib).map((r) => r.ts)).toEqual([good.ts]);
     const report = await doctor(lib);
     expect(report.issues.filter((i) => i.message.includes("not a valid review")).length).toBe(bad.length);
+    // Text that is no date stopped Home and Review for every exercise.
+    writeFileSync(log, [good, { ...good, ts: "2026-14-05T17:00:00.000Z" }].map((l) => JSON.stringify(l)).join("\n") + "\n");
+    expect(readReviews(lib).map((r) => r.ts)).toEqual([good.ts]);
+    expect((await doctor(lib)).issues.find((i) => i.message.includes("is not a date"))?.message).toContain("line 2");
   });
 
   test("a damaged fsrs-params.json falls back to the default weights", async () => {

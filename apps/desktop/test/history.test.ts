@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { History } from "../src/history";
+import { History, Stale } from "../src/history";
 
 const log: string[] = [];
 const step = (name: string, redoable = true) => ({
@@ -254,4 +254,47 @@ test("an undo that can never apply says why and leaves the history: the next ⌘
   expect(failed).toEqual(["undo b: that rating is no longer in the library"]);
   expect(h.canRedo).toBe(false);
   expect(h.undo()).toBe(ok);
+});
+
+/** A step whose writes settle when told to. */
+const held = (name: string, ran: string[]) => {
+  let settle!: (e?: unknown) => void;
+  const write = (what: string) => () => (ran.push(`${what} ${name}`), new Promise<void>((ok, no) => (settle = (e) => (e ? no(e) : ok()))));
+  return { message: name, undo: write("undo"), redo: write("redo"), settle: (e?: unknown) => settle(e) };
+};
+
+test("Redo pressed while its Undo is out does nothing when that Undo fails: what it would do again still stands", async () => {
+  for (const [error, left] of [[new Stale("changed since"), false], [new Error("disk full"), true]] as const) {
+    const ran: string[] = [], h = new History();
+    const a = held("a", ran);
+    h.push(a);
+    h.undo();
+    h.redo();
+    a.settle(error);
+    await Bun.sleep(0);
+    expect(ran).toEqual(["undo a"]);
+    expect([h.canUndo, h.canRedo]).toEqual([left, false]);
+    if (left) expect((h.undo(), ran)).toEqual(["undo a", "undo a"]); // and it can be tried again
+  }
+});
+
+test("a step whose Undo fails late goes back under what he did since, and a failed Redo he has moved on from is gone", async () => {
+  const ran: string[] = [], h = new History();
+  const [z, a, b, c] = ["z", "a", "b", "c"].map((n) => held(n, ran)) as [ReturnType<typeof held>, ReturnType<typeof held>, ReturnType<typeof held>, ReturnType<typeof held>];
+  h.push(z);
+  h.push(a);
+  h.undo();
+  h.push(b);
+  a.settle(new Error("disk full"));
+  await Bun.sleep(0);
+  expect(h.undoName).toBe("b");
+  h.undo();
+  b.settle();
+  await Bun.sleep(0);
+  expect(h.undoName).toBe("a");
+  h.redo();
+  h.push(c);
+  b.settle(new Error("disk full"));
+  await Bun.sleep(0);
+  expect([h.undoName, h.canRedo]).toEqual(["c", false]);
 });

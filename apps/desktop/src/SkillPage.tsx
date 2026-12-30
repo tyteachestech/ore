@@ -554,8 +554,8 @@ export function Goal({ skill, onChanged, notify }: { skill: Skill; onChanged: ()
       write: (value) => ore("skills", "set", skill.id, opt("goal", value)),
       settled: onChanged,
     }));
-    // The field opens again with what he typed, so a failed save loses nothing.
-    if (!ok) setDraft(v);
+    // The field opens again with what he typed, so a failed save loses nothing. One open again already holds newer words.
+    if (!ok) setDraft((now) => now ?? v);
   };
   if (draft !== null)
     return (
@@ -652,7 +652,8 @@ export function RecallMarks({ host, parts, onRecall, last }: { host: { current: 
   }, [host, parts]);
   return (
     <>
-      {at.map(({ i, top, left }) => (
+      {/* Placed for the parts as they were a frame ago: one deleted since has no heading to name. */}
+      {at.filter(({ i }) => parts[i]).map(({ i, top, left }) => (
         <Hint key={i} text={`Write “${parts[i]!.heading}” from memory, then compare`}>
           <button className="part-recall-mark" data-part={i} style={{ top, left }} aria-label={`Recall ${parts[i]!.heading} from memory`} onMouseDown={(e) => e.stopPropagation()} onClick={() => onRecall(i)}>
             Recall{last?.(i) && <small>{last(i)}</small>}

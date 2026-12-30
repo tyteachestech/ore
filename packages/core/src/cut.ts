@@ -139,19 +139,22 @@ function apply(lib: Library, item: Item, c: Omit<Cut, "removed" | "before" | "af
   const cut: Cut = { ...c, before: body.slice(Math.max(0, c.at - CONTEXT), c.at), after: body.slice(end, end + CONTEXT), removed: [], retained: [] };
   const next = body.slice(0, cut.at) + body.slice(end);
   const len = cut.text.length;
+  const later: [Annotation, Parameters<typeof reviseAnnotation>[2]][] = [];
   for (const a of readAnnotations(item)) {
     // A question whose passage is already cut still refers to the old body.
     if (hasMark(a, "question") && body.slice(a.start, a.end) !== a.exact) continue;
     if (a.end <= cut.at) continue;
-    if (a.start >= end) reviseAnnotation(item, a, quoteSelector(next, a.start - len, a.end - len));
+    if (a.start >= end) later.push([a, quoteSelector(next, a.start - len, a.end - len)]);
     else if (!hasMark(a, "question")) {
       cut.removed.push(a);
-      reviseAnnotation(item, a, { status: "deleted" });
+      later.push([a, { status: "deleted" }]);
     } else cut.retained!.push(a);
   }
-  writeAtomic(item.docPath, stringifyFrontmatter({ ...item.meta, text_sha256: sha256(next) }, next));
+  // The record first: text whose way back can't be written stays.
   mkdirSync(stashDir(lib, item.meta.id), { recursive: true });
   writeAtomic(join(stashDir(lib, item.meta.id), `${cut.id}.json`), JSON.stringify(cut));
+  for (const [a, patch] of later) reviseAnnotation(item, a, patch);
+  writeAtomic(item.docPath, stringifyFrontmatter({ ...item.meta, text_sha256: sha256(next) }, next));
   return cut;
 }
 
@@ -268,7 +271,9 @@ export async function restoreCut(lib: Library, ref: string, cutId: string): Prom
     const body = item.body;
     const len = cut.text.length;
     const { before = "", after = "" } = cut;
-    const back = before || after ? body.includes(before + cut.text + after) : body.slice(cut.at, cut.at + len) === cut.text;
+    // The gap it left still stands: it goes there, whatever repeats the same words elsewhere (each lesson's opening).
+    const gap = !!before && !!after && placeBack(body, cut) === cut.at && body.slice(cut.at - before.length, cut.at + after.length) === before + after;
+    const back = gap ? false : before || after ? body.includes(before + cut.text + after) : body.slice(cut.at, cut.at + len) === cut.text;
     const found = back ? null : placeBack(body, cut);
     // Placed by one side's context only, the text may already sit on the other side of that spot: a restore from
     // the library's history brought it back while this record stayed in .ore (history recovery pass, restore-02).

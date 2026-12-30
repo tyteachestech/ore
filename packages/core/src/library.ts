@@ -18,7 +18,7 @@ export function openLibrary(explicit?: string): Library {
     // A library that lost only its skills.yaml (iCloud hasn't downloaded it, a sync renamed it "skills 2.yaml")
     // must not read as "no library": the app answers that with `ore init`, which would write a fresh one over his.
     // Folders that hold something, so an `ore init` cut off before it wrote skills.yaml can still run again.
-    if (existsSync(join(root, ".skills.yaml.icloud")) || ["items", "cards", "reviews"].some((d) => existsSync(join(root, d)) && readdirSync(join(root, d)).some((n) => !n.startsWith(".")))) {
+    if (existsSync(join(root, ".skills.yaml.icloud")) || ["items", "cards", "reviews", "skills"].some((d) => existsSync(join(root, d)) && readdirSync(join(root, d)).some((n) => !n.startsWith(".")))) {
       const why = existsSync(join(root, ".skills.yaml.icloud"))
         ? "iCloud hasn't downloaded it yet: open the folder in Finder to download it"
         : "put it back (a synced copy may be named “skills 2.yaml”), or restore it from the library's history";

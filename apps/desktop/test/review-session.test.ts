@@ -247,7 +247,7 @@ test("practice reads the same source and skill filters before and after it start
   t.waiting[2]!.land([]);
   await tick();
   t.waiting[3]!.land([due("a")]);
-  expect(await available).toEqual(new Set(["a"]));
+  expect([...(await available).keys()]).toEqual(["a"]);
   expect(t.calls.filter((c) => c.endsWith("--early"))).toEqual(Array(2).fill("due --review --skill=s --source=I --early"));
   stop();
 });
@@ -293,7 +293,7 @@ test("an exercise rated on another device leaves the session, in practice too; t
   const later = "2026-11-29T00:00:00Z"; // a and b were rated on the iPhone
   t.waiting[3]!.land([due("a", { due: later }), due("b", { due: later }), due("c")]);
   const left = await available;
-  expect(left).toEqual(new Set(["c"]));
+  expect([...left.keys()]).toEqual(["c"]);
   t.s.stillDue(left, true, true);
   expect(t.ids()).toEqual(["a", "c"]);
   t.s.stillDue(left, true, false);
@@ -644,7 +644,7 @@ test("a Later whose exercise has left the session leaves the history, and the pr
   const t = await open();
   t.on("a");
   t.s.later();
-  t.s.stillDue(new Set(["b", "c"]), true, false);
+  t.s.stillDue(new Map(["b", "c"].map((id) => [id, due(id)])), true, false);
   expect(t.ids()).toEqual(["b", "c"]);
   await t.steps[0]!.undo!();
   await tick();
@@ -1492,4 +1492,125 @@ test("the end asks for no plan once he has turned those questions off", async ()
     for (let i = 0; i < 9 && !t.s.end; i++) await tick();
     expect(t.s.end?.tries).toEqual(ask_plans ? [{ id: "t1" }] as never : []);
   }
+});
+
+// The Astra swarm of 2026-12-30: what an Undo, a Redo or a read of what is due meets when something else crosses it.
+
+test("⌘Z held behind one that fails tries that one again, never the rating under it", async () => {
+  const t = await open({ slow: ["review"] });
+  const { h, press } = withHistory(t);
+  for (const id of ["a", "b"]) {
+    void t.rate(id);
+    await tick(); t.waiting.shift()!.land(); await tick();
+  }
+  press();
+  await tick();
+  press();
+  t.waiting.shift()!.fail("Disk full");
+  await tick(); await tick(); await tick();
+  expect(t.wrote("review").slice(2)).toEqual(["review b --undo=t2", "review b --undo=t2"]);
+  t.waiting.shift()!.land();
+  await tick();
+  expect([t.ids(), t.s.done, h.undoName, h.redoName]).toEqual([["b", "c"], 1, "Rating", "Rating"]);
+  t.stop(); t.s.gone();
+});
+
+test("Undo leaves out an exercise answered elsewhere since, and brings back the one it is for", async () => {
+  const t = await open();
+  await t.rate("a");
+  t.s.stillDue(new Map([["c", due("c")]]), true, false); // b answered in the quick quiz
+  expect(t.ids()).toEqual(["c"]);
+  await t.steps[0]!.undo!();
+  expect(t.ids()).toEqual(["a", "c"]);
+});
+
+test("a miss after one elsewhere is the retry: the exercise doesn't come a third time, and the one on screen stays", async () => {
+  const t = await open();
+  const turn = t.s.turn;
+  t.s.stillDue(new Map(["a", "b", "c"].map((id) => [id, due(id, { relearn: id === "a" })])), true, false);
+  expect([t.ids(), t.s.turn]).toEqual([["a", "b", "c"], turn]);
+  await t.rate("a", 1);
+  expect(t.ids()).toEqual(["b", "c"]);
+});
+
+test("an older rating's own Undo is refused while a newer one stands, and an older Redo while another exercise is open", async () => {
+  const t = await open();
+  await t.rate("a");
+  await t.rate("b");
+  await expect(t.steps[0]!.undo!()).rejects.toThrow("Undo the newer ratings first.");
+  await t.steps[1]!.undo!();
+  await t.steps[0]!.undo!();
+  await expect(t.steps[1]!.redo!()).rejects.toThrow("Another exercise is open.");
+  expect(t.wrote("review").filter((c) => c.includes("--rating"))).toHaveLength(2);
+  expect([t.ids(), t.s.done]).toEqual([["a", "b", "c"], 0]);
+});
+
+test("what is still due, read before an Undo landed, is read again: the exercise it brought back stays", async () => {
+  const t = await open({ slow: ["due"], begin: false });
+  const stop = t.s.begin();
+  await tick(); t.waiting.shift()!.land(); await tick();
+  await t.rate("a");
+  const available = t.s.availableExercises();
+  await tick();
+  await t.steps[0]!.undo!();
+  t.waiting.shift()!.land([due("b"), due("c")]); // as it stood before the Undo
+  await tick();
+  t.waiting.shift()!.land([due("a"), due("b"), due("c")]);
+  t.s.stillDue(await available, false, false);
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  stop();
+});
+
+test("a new exercise retired after a miss goes back to the draft its file held", async () => {
+  const t = await open();
+  t.route(async (args, canned) => (args[0] === "card" && args[1] === "retire" ? { was: "draft" } : canned()));
+  await t.s.retire({ id: "a", state: "live" }, false);
+  await t.steps[0]!.undo!();
+  expect(t.wrote("card restore")).toEqual(["card restore a --state=draft"]);
+});
+
+test("leaving the end screen while an Undo saves keeps the session ended", async () => {
+  for (const leaveAt of ["review", "session"]) {
+    const t = await open({ queue: [due("a")], slow: [leaveAt], begin: false });
+    const stop = t.s.begin();
+    const land = async () => { t.waiting.shift()?.land(); await tick(); await tick(); };
+    if (leaveAt === "session") await tick(), await land();
+    else await tick();
+    void t.rate("a");
+    await tick();
+    while (!t.s.end) await land();
+    void t.steps[0]!.undo!();
+    await tick();
+    t.s.leave(); stop(); t.s.gone(); // the Undo, or the session's reopening, still out
+    while (t.waiting.length) await land();
+    const sessions = t.wrote("session").filter((c) => !c.startsWith("session start"));
+    expect([leaveAt, sessions.at(-1)]).toEqual([leaveAt, "session end S1"]);
+  }
+});
+
+test("a check that lands while its rating is given again goes on the new one", async () => {
+  const t = await open({ slow: ["review"] });
+  let land!: (g: Grade) => void;
+  void t.s.rate({ card: card("a"), rating: 3, answer: "mine", grade: null, late: new Promise<Grade>((ok) => void (land = ok)), inHead: false, noteSeen: true });
+  await tick(); t.waiting.shift()!.land(); await tick();
+  void t.steps[0]!.undo!();
+  await tick(); t.waiting.shift()!.land(); await tick();
+  void t.steps[0]!.redo!();
+  await tick();
+  land({ rating: 2, ai: { vendor: "claude", model: "m", prompt_version: "grade@5" } } as Grade);
+  await tick();
+  t.waiting.shift()!.land();
+  await tick();
+  expect(t.wrote("review a").at(-1)).toBe("review a --grade=t2 --ai-rating=2 --ai-by=claude m grade@5");
+});
+
+test("Undo last rating is offered only while the window's history still holds that rating", async () => {
+  const t = await open();
+  let held = true;
+  const { notify } = t.s.screen;
+  t.s.screen.notify = (...a) => Object.assign(notify(...a), { live: () => held });
+  await t.rate("a");
+  expect(t.s.canUndo).toBe(true);
+  held = false;
+  expect(t.s.canUndo).toBe(false);
 });

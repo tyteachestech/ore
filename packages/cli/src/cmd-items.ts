@@ -510,11 +510,11 @@ export const itemCommands: Record<string, Command> = {
   },
 
   answer: {
-    usage: '<question> [--text "<his words>" [--item <source>] [--quote "<passage>"]] [--done | --card] [--remove <ts> | --edit <ts> --text "<new words>"]   add to his answer (D75), or rewrite or remove one piece of it; --done closes it, --card closes it and drafts a card from his answer in the background',
-    options: { text: { type: "string" }, item: { type: "string" }, quote: { type: "string" }, done: { type: "boolean" }, card: { type: "boolean" }, remove: { type: "string" }, edit: { type: "string" } },
+    usage: '<question> [--text "<his words>" [--item <source>] [--quote "<passage>"]] [--done | --card] [--at <ts>] [--remove <ts> | --edit <ts> --text "<new words>"] [--if-text "<the words it had>"]   add to his answer (D75), or rewrite or remove one piece of it (--if-text: refused when that piece has other words now; --at: when a piece put back was first written); --done closes it, --card closes it and drafts a card from his answer in the background',
+    options: { text: { type: "string" }, item: { type: "string" }, quote: { type: "string" }, done: { type: "boolean" }, card: { type: "boolean" }, remove: { type: "string" }, edit: { type: "string" }, "if-text": { type: "string" }, at: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
-      const { question, item } = await answerQuestion(lib, need(ref, "<question>"), { text: str(f.text), item: str(f.item), quote: str(f.quote), done: !!f.done, card: !!f.card, remove: str(f.remove), edit: str(f.edit) });
+      const { question, item } = await answerQuestion(lib, need(ref, "<question>"), { text: str(f.text), item: str(f.item), quote: str(f.quote), done: !!f.done, card: !!f.card, remove: str(f.remove), edit: str(f.edit), ifText: str(f["if-text"]), at: str(f.at) });
       const enrich = f.card ? startEnrich(lib, [item.meta.id]) : "skipped";
       const view = markView(question, "question");
       return { data: { ...view, enrich }, text: `Question ${question.id}: ${view.status === "done" ? "answered" : "open"}, ${question.answers?.length ?? 0} contribution(s)${f.card ? `; card draft ${enrich}` : ""}` };
@@ -585,7 +585,7 @@ export const itemCommands: Record<string, Command> = {
   },
 
   tried: {
-    usage: '<try> [--text "<how it went>"] [--next "<plan>" [--if-plan "<the plan it replaces>"] | --again] [--at <ts>] [--undo] | <try> --last <its ts> [--text "<its words>"] [--next "<plan>"] [--mine] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --at: when a use saved again was first saved; --last changes the use saved last instead of adding one (--mine: that use makes the try his); --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
+    usage: '<try> [--text "<how it went>"] [--next "<plan>" [--if-plan "<the plan it replaces>"] | --again] [--at <ts>] [--undo [--last <its ts>]] | <try> --last <its ts> [--text "<its words>"] [--next "<plan>"] [--mine] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back (with --last and the use as it was saved, that use alone comes off, or it is refused when changed since); --at: when a use saved again was first saved; --last changes the use saved last instead of adding one (--mine: that use makes the try his); --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
     options: { text: { type: "string" }, next: { type: "string" }, "if-plan": { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, at: { type: "string" }, last: { type: "string" }, mine: { type: "boolean" }, line: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();

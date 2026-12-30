@@ -143,7 +143,7 @@ export function useToast() {
         history.current.hold(step, write);
         write.catch(forget);
       };
-      return Object.assign(forget, { undo: () => void (step && takeBack.current(step)), hold });
+      return Object.assign(forget, { undo: () => void (step && takeBack.current(step)), hold, live: () => !!step && history.current.holds(step) });
     },
     [show, commit],
   );

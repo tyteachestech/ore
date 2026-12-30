@@ -1,4 +1,4 @@
-import { explanationPair, explanationQuestion } from "./then-now.ts";
+import { explanationPair, explanationQuestion, recalledFirst } from "./then-now.ts";
 export { THEN_NOW_BACK_DAYS } from "./then-now.ts";
 import { returnAfter, returnRecall } from "./return.ts";
 import { readFileSync, unlinkSync } from "node:fs";
@@ -10,7 +10,7 @@ import { readReviews } from "./reviews.ts";
 import { findCard } from "./cards.ts";
 import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
-import { desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
+import { desiredRetention, loadSkills, reviewSettings, sourcePriority, type Skill } from "./skills.ts";
 import { ACTIVE_CAP_MS, sessionQueue } from "./study.ts";
 import { shown, type GemGrade } from "./today.ts";
 
@@ -206,8 +206,10 @@ export function sessionMissed(lib: Library, id: string): { card: string; questio
 /** When each exercise reviewed in session `id` comes back, and its first skill, soonest first: the end screen puts them on
  *  the days ahead. A retired or deleted one comes back no more, so it has no day. */
 export function sessionAhead(lib: Library, id: string): { due: string; skill: string }[] {
+  const all = readReviews(lib), own = new Set(all.filter((x) => x.session === id).map((x) => x.card));
+  // As the queue has it: reviews another device sent since, some made earlier, move the day.
   const last = new Map<string, string>();
-  for (const x of readReviews(lib)) if (x.session === id) last.set(x.card, x.state_after.due);
+  for (const x of merged(all.filter((x) => own.has(x.card)), retentions(lib, loadSkills(lib).skills), loadParams(lib))) last.set(x.card, x.state_after.due);
   return [...last].flatMap(([card, due]) => {
     try {
       const { state, skills } = findCard(lib, card).meta;
@@ -218,13 +220,10 @@ export function sessionAhead(lib: Library, id: string): { due: string; skill: st
   }).sort((x, y) => Date.parse(x.due) - Date.parse(y.due));
 }
 
-function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, items?: ReturnType<typeof sessionQueue>["items"]): EndReceipt {
-  if (!id) throw new Error("no open session (ore session start)");
-  if (!readSessions(lib).some((r) => r.type === "start" && r.id === id)) throw new Error(`no session ${id}`);
-  const w = loadParams(lib);
-  const skills = loadSkills(lib).skills;
+/** The target recall of an exercise, undefined for one whose file is gone. */
+function retentions(lib: Library, skills: Skill[], items?: ReturnType<typeof sessionQueue>["items"]): (card: string) => number | undefined {
   const known = new Map<string, number | undefined>();
-  const retention = (card: string) => {
+  return (card) => {
     if (known.has(card)) return known.get(card);
     let k: number | undefined;
     try {
@@ -236,6 +235,14 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
     known.set(card, k);
     return k;
   };
+}
+
+function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, items?: ReturnType<typeof sessionQueue>["items"]): EndReceipt {
+  if (!id) throw new Error("no open session (ore session start)");
+  if (!readSessions(lib).some((r) => r.type === "start" && r.id === id)) throw new Error(`no session ${id}`);
+  const w = loadParams(lib);
+  const skills = loadSkills(lib).skills;
+  const retention = retentions(lib, skills, items);
   const target = (card: string) => retention(card) ?? 0.9; // a card file gone since: the default target
   // Its gems read the merged history (`merged`), as Home's do.
   const all = merged(readReviews(lib), retention, w);
@@ -280,9 +287,10 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
   }
   const extra = Math.round(kept.filter((x) => pastGoal.has(x.ts + x.card)).reduce((n, x) => n + gain(x), 0));
   // A comparison stays rare on the end screen; it remains available on the skill. Only for one he recalled at its
-  // first answer: a retry minutes after a miss is no recall after months.
+  // first answer: a retry minutes after a miss, in this session or the one before, is no recall after months.
   const pairShown = readSessions(lib).some((r) => r.type === "end" && r.id !== id && r.then_now && +now - Date.parse(r.ts) < THEN_NOW_EVERY_DAYS * 864e5);
-  const thenNow = pairShown ? undefined : explanationPair(all, (r) => explanationQuestion(lib, r), new Set(kept));
+  const recalled = recalledFirst(all);
+  const thenNow = pairShown ? undefined : explanationPair(all, (r) => explanationQuestion(lib, r), new Set(kept.filter((x) => recalled.has(x))));
   let longest = 0, longestOf: (typeof kept)[number] | undefined;
   for (const x of kept) {
     if (!(x.state_before.reps > 0 && x.state_before.last_review)) continue;

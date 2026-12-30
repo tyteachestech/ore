@@ -1,5 +1,5 @@
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { PICK_CHANGED, PLAN_CHANGED, triedText } from "../../../packages/core/src/marks";
+import { PICK_CHANGED, PLAN_CHANGED, USE_CHANGED, triedText } from "../../../packages/core/src/marks";
 import { Grow } from "./Grow";
 import { Stale } from "./history";
 import { Hint } from "./Hint";
@@ -128,7 +128,7 @@ const owed = new Set<string>();
 
 const stale = (e: unknown): never => {
   const message = errorText(e);
-  throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
+  throw message.includes(PLAN_CHANGED) || message.includes(USE_CHANGED) ? new Stale(message) : e;
 };
 
 /** Changes the use he saved last: its words, the plan from here on, or that it makes the try his. `t`: the try as it
@@ -152,7 +152,7 @@ export const amendUse = (t: Try, text: string, mine: boolean, next?: string, /**
       clearTryMoment(t.id);
       // His again to practise: the round closes with the words it had, under the plan it had.
       if (mine) await ore("tried", t.id, ...(was ? [opt("text", was)] : []), ...(next && t.note ? [opt("next", t.note)] : ["--again"]));
-      else await ore("tried", t.id, which, opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : []));
+      else await ore("tried", t.id, which, opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : [])).catch(stale);
       for (const heard of useStands) heard(keyOf(t.id, text, next), false);
     },
   };
@@ -174,8 +174,8 @@ export const writeUse = (t: Try, text: string, mine: boolean, next?: string, col
   },
   undo: async () => {
     clearTryMoment(t.id);
-    await ore("tried", t.id, "--undo");
-    if (!mine) await ore("tried", t.id, "--undo");
+    // The use as it was saved, and that one alone: another window or the phone may have written since.
+    await ore("tried", t.id, "--undo", opt("last", at), ...(text ? [opt("text", text)] : []), ...(mine ? ["--mine"] : next ? [opt("next", next)] : [])).catch(stale);
     for (const heard of useStands) heard(keyOf(t.id, text, next), false);
   },
   };
@@ -564,8 +564,10 @@ export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan:
   const [plan, setPlanState] = useState(() => addDrafts.get(skill)?.plan ?? "");
   const [when, setWhenState] = useState(() => addDrafts.get(skill)?.when ?? "");
   const keep = (p: string, w: string) => (p.trim() || w.trim() ? addDrafts.set(skill, { plan: p, when: w }) : addDrafts.delete(skill));
-  const setPlan = (p: string) => (setPlanState(p), keep(p, when));
-  const setWhen = (w: string) => (setWhenState(w), keep(plan, w));
+  /** He has typed since the add went out: a failed one leaves what he has now. */
+  const typed = useRef(false);
+  const setPlan = (p: string) => ((typed.current = true), setPlanState(p), keep(p, when));
+  const setWhen = (w: string) => ((typed.current = true), setWhenState(w), keep(plan, w));
   const first = useRef<HTMLTextAreaElement>(null);
   useFocusWhileMounted(first, () => document.querySelector<HTMLElement>(".forge-head :is(.icon-btn, .desk-new)"));
   // One add at a time: a double-click or a second Enter while it is out would make the try twice.
@@ -573,10 +575,11 @@ export function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan:
   const add = () => {
     if (!plan.trim() || adding.current) return;
     adding.current = true;
+    typed.current = false;
     // Out of the drafts while it is being added, so a + opened meanwhile can't add it twice; back if it fails.
     const draft = addDrafts.get(skill);
     addDrafts.delete(skill);
-    void onAdd(plan.trim(), when.trim()).then((ok) => (ok ? onClose() : ((adding.current = false), draft && addDrafts.set(skill, draft))));
+    void onAdd(plan.trim(), when.trim()).then((ok) => (ok ? onClose() : ((adding.current = false), draft && !typed.current && !addDrafts.get(skill) && addDrafts.set(skill, draft))));
   };
   const keys = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     keepKeysIn(e);

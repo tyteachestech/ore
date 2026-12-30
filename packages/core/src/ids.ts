@@ -58,5 +58,9 @@ export function localDay(d: Date | string): string {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 }
 
+/** The day a review was made, on the clock he had then: a trip across time zones moves no review to another day.
+ *  A line with no offset, or a damaged one, is read on the clock here. */
+export const reviewDay = (r: { ts: string; tz?: number }) => (!(Math.abs(r.tz!) <= 1440) ? localDay(r.ts) : new Date(Date.parse(r.ts) + r.tz! * 60_000).toISOString().slice(0, 10));
+
 /** The day a moment falls on, numbered, on a clock `tz` minutes ahead of UTC (this computer's when a review saved none). */
 export const dayNumber = (iso: string, tz = -new Date(iso).getTimezoneOffset()) => Math.floor((Date.parse(iso) + tz * 60_000) / 86_400_000);

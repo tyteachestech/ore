@@ -17,6 +17,9 @@ test("no pair from blank answers, different questions or different cases; curren
   }
   expect(explanationPair([first, r("a", 200, "now")], () => undefined, every)).toBeUndefined();
 });
+test("an answer edited by hand into a number is passed over, not fatal", () => {
+  expect(explanationPair([r("a", 0, 42 as unknown as string), r("a", 1, "first"), r("a", 200, "now")], () => "Question", every)).toMatchObject({ then: "first", now: "now" });
+});
 test("a miss, or a retry the same day, is never what he knows now", () => {
   const all = [r("a", 0, "first"), r("a", 200, "wrong", { rating: 1 }), r("a", 200.01, "copied")];
   expect(explanationPair(all, () => "Question", recalledFirst(all))).toBeUndefined();

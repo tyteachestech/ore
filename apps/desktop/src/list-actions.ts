@@ -67,28 +67,29 @@ export function sourceActions(env: SourceLists) {
 
   /** Archives a source (hidden from lists and search, files and exercises kept), or brings one back, with Undo.
    *  Both under the source's key, so an Archive and a Restore of one source are written in the order he made them. */
+  // Each field's Undo goes back to what was last saved (`valueChange`), not to a change still on screen that then failed.
   const fileAway = (item: Item, archived: boolean) =>
-    change({
+    change(valueChange({
       message: `${archived ? "Archived" : "Restored"} “${item.title}”`,
-      key: item.id,
+      key: item.id, field: `source ${item.id} archived`, before: !archived, after: archived,
       show: (on) => {
-        away([item], on === archived);
-        if (!on) env.cursor?.set(item.id);
+        away([item], on);
+        if (on !== archived) env.cursor?.set(item.id);
       },
-      write: (on) => ore("archive", item.id, ...(on === archived ? [] : ["--undo"])),
-    });
+      write: (on) => ore("archive", item.id, ...(on ? [] : ["--undo"])),
+    }));
   const archive = (item: Item) => fileAway(item, true);
   const restore = (item: Item) => fileAway(item, false);
 
   /** Moves a source between To read and Done, with Undo (the finish step stays the way to finish one). */
   const moveTo = (item: Item, to: Item["status"]) =>
-    change({
+    change(valueChange<Pick<Item, "status" | "finished_at">>({
       message: `Moved ${inQuotes(item.title)} to ${to === "done" ? "Done" : "To read"}`,
-      key: item.id,
+      key: item.id, field: `source ${item.id} status`, before: { status: item.status, finished_at: item.finished_at }, after: { status: to },
       // At once, so a swiped row doesn't come back to its old section while the write runs.
-      show: (on) => patch(item.id, (i) => ({ ...i, status: on ? to : item.status })),
-      write: (on) => ore("status", item.id, ...statusArgs(item, on ? to : item.status)),
-    });
+      show: ({ status }) => patch(item.id, (i) => ({ ...i, status })),
+      write: (v) => ore("status", item.id, ...statusArgs({ ...item, ...v }, v.status)),
+    }));
 
   const savePin = async (id: string, ...flags: string[]) => {
     const saved = await ore<PinChange>("pin", id, ...flags);
@@ -98,15 +99,15 @@ export function sourceActions(env: SourceLists) {
   const pin = (item: Item) => {
     const was = item.pinned_at;
     const now = was ? undefined : new Date().toISOString();
-    return change({
+    return change(valueChange({
       message: now ? `Pinned “${item.title}”` : `Unpinned “${item.title}”`,
       kind: "quiet",
-      key: item.id,
-      show: (on) => patch(item.id, (i) => ({ ...i, pinned_at: on ? now : was })),
+      key: item.id, field: `source ${item.id} pin`, before: was, after: now,
+      show: (pinned_at) => patch(item.id, (i) => ({ ...i, pinned_at })),
       // The time it shows is the time it saves: stamped when the write ran (a write can wait behind a check of the
       // list), a pin listed after one pinned later, and a move's ⌘Z, which puts back the shown time, misplaced it (F2179).
-      write: (on) => savePin(item.id, ...(on ? (now ? ["--at", now] : ["--undo"]) : was ? ["--at", was] : ["--undo"])),
-    });
+      write: (at) => savePin(item.id, ...(at ? ["--at", at] : ["--undo"])),
+    }));
   };
   /** A pinned source moved to `to` among `pinned`, the pinned of its list in their order. */
   const movePinned = (item: Item, pinned: Item[], to: number) => {
@@ -114,13 +115,13 @@ export function sourceActions(env: SourceLists) {
     if (from < 0 || to === from) return;
     const rest = pinned.filter((i) => i.id !== item.id);
     const at = pinBetween(rest[to - 1]?.pinned_at, rest[to]?.pinned_at);
-    void change({
+    void change(valueChange({
       message: `Moved “${item.title}”`,
       kind: "quiet",
-      key: item.id,
-      show: (on) => patch(item.id, (i) => ({ ...i, pinned_at: on ? at : item.pinned_at })),
-      write: (on) => savePin(item.id, "--at", on ? at : item.pinned_at!),
-    });
+      key: item.id, field: `source ${item.id} pin`, before: item.pinned_at, after: at,
+      show: (pinned_at) => patch(item.id, (i) => ({ ...i, pinned_at })),
+      write: (at) => savePin(item.id, ...(at ? ["--at", at] : ["--undo"])),
+    }));
   };
   /** Move up and Move down among the pinned: a menu's way to the drag. */
   const pinMoves = (item: Item, pinned: Item[]) => {
@@ -168,24 +169,22 @@ export function sourceActions(env: SourceLists) {
     const edit = (skills: string[], cards?: CardSkills) => ore<{ cards_before?: CardSkills } | undefined>("edit", item.id, "--skills", skills.join(","), ...(cards ? [opt("cards", JSON.stringify(cards))] : []));
     // Each exercise gets back its own skills, not every skill the source had (Codex sweep 3): the write says which.
     let cards: CardSkills | undefined;
-    let refused = false;
+    const value = {
+      field: `source ${item.id} skills`, before, after: next,
+      rebase: (saved: unknown) => (String(saved) === String(before) ? next : unfile(saved as string[], before, next)),
+    };
     const what = env.here ? "" : `${inQuotes(item.title)} `;
     return change({
       message: next.includes(changed.id) ? `Filed ${what}under ${changed.name}` : `Removed ${what}from ${changed.name}`,
       slot: `refile:${item.id}`,
       // One source's filings are written in the order he ticked them.
       key: item.id,
-      // Undo and Redo show the list their write saves. A write that failed takes only its own skill back:
-      // another filing he made meanwhile stays.
-      show: (on) => {
-        const [to, from] = on ? [next, before] : [before, next];
-        const back = refused;
-        refused = false;
-        patch(item.id, (i) => ({ ...i, skills: back ? unfile(i.skills, from, to) : to }));
-      },
+      // Each filing is its own ticks on the list last saved: one that failed before it takes nothing with it, on
+      // the screen, in the file or in this one's Undo.
+      value,
+      show: (on) => patch(item.id, (i) => ({ ...i, skills: on ? value.after : value.before })),
       write: (on) =>
-        (on ? edit(next).then((r) => void (cards ??= r?.cards_before)) : edit(before, cards).then(() => (revived.length ? rearchive(revived) : undefined)))
-          .catch((e) => ((refused = true), Promise.reject(e)))
+        (on ? edit(value.after).then((r) => void (cards ??= r?.cards_before)) : edit(value.before, cards).then(() => (revived.length ? rearchive(revived) : undefined)))
           .finally(() => {
             if (archivedOne) env.reloadSkills();
           }),

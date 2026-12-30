@@ -57,12 +57,13 @@ const CALIBRATION_DAYS = 84;
 /** A confidence tap shows its bar from this many answers (D165); Sure's line keeps D69's 20. */
 export const MIN_LEVEL_N = 10;
 /** Calibration (D69): of his Explain answers marked Sure in the last 12 weeks, the share the AI's
- *  key-point check rated Good or Easy. Only typed, AI-graded answers count: the check is independent
+ *  key-point check rated Good or Easy. Only typed, AI-graded answers count, and only to Explain exercises
+ *  (`explains`; a Fact's near miss is checked by the AI too, D400): the check is independent
  *  of his own rating, and on Fact cards the confidence key also reveals the answer. Null below 20.
  *  `levels`: the same share for each tap (D165), null below MIN_LEVEL_N. */
-export function calibration(reviews: Review[], now = new Date()): { sure_n: number; sure_right: number | null; levels: { confidence: 1 | 2 | 3; n: number; right: number | null }[] } {
+export function calibration(reviews: Review[], explains: (card: string) => boolean, now = new Date()): { sure_n: number; sure_right: number | null; levels: { confidence: 1 | 2 | 3; n: number; right: number | null }[] } {
   const since = now.getTime() - CALIBRATION_DAYS * 864e5;
-  const counted = reviews.filter((r) => r.ai_rating !== undefined && !r.in_head && Date.parse(r.ts) >= since && Date.parse(r.ts) <= now.getTime());
+  const counted = reviews.filter((r) => r.ai_rating !== undefined && explains(r.card) && !r.in_head && Date.parse(r.ts) >= since && Date.parse(r.ts) <= now.getTime());
   const at = (c: number) => counted.filter((r) => r.confidence === c);
   const share = (rs: Review[]) => rs.filter((r) => r.ai_rating! >= 3).length / rs.length;
   const sure = at(3);

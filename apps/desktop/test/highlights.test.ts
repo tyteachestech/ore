@@ -680,3 +680,18 @@ test("the colour a highlight changes from and to is the one on the page: several
   expect(tints(one, "question", true)).toEqual(["card", "keep"]);
   expect(tints(one, "keep", true)).toEqual(["card", "keep"]);
 });
+
+test("words typed in a highlight opened again while its note saves stay kept, whether that save lands or fails", async () => {
+  for (const lands of [true, false]) {
+    const t = open([ann("a", { note: "" })]);
+    t.unsaved.set("a", { note: "A", was: "" });
+    const saved = t.hl.setNote("a", "A");
+    const write = await t.last("annotate a --field keep --note=A --note-was=");
+    t.unsaved.set("a", { note: "A and a new thought", was: "A" });
+    if (lands) write.ok();
+    else write.fail("offline");
+    await saved;
+    // Over what the library holds now, so the next opening offers them.
+    expect(t.unsaved.get("a")).toEqual({ note: "A and a new thought", was: lands ? "A" : "" });
+  }
+});

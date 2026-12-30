@@ -6,7 +6,7 @@ import { listCards, writeNewCard } from "../src/cards.ts";
 import { addText } from "../src/ingest/index.ts";
 import { findItem } from "../src/items.ts";
 import { paths } from "../src/library.ts";
-import { PLAN_CHANGED } from "../src/marks.ts";
+import { PLAN_CHANGED, USE_CHANGED } from "../src/marks.ts";
 import { withLock } from "../src/lock.ts";
 import { addTry, listTries, markTried, planTry, reflections, tryingNow, useCount } from "../src/tries.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -332,4 +332,50 @@ test("the use saved last takes his words, a next plan or makes the try his, with
   expect(back).toMatchObject({ status: "open", note: "Shoes and socks" });
   expect(back.uses).toMatchObject([{ ts: worded.uses![0]!.ts, plan: "Shoes by the door", reflection: "Ran" }]);
   expect(back.used_under).toBeUndefined();
+});
+
+test("Undo of a use takes off that use alone: a later use, a plan written since and an earlier use stay", async () => {
+  const lib = await tempLibrary();
+  const { tried: t } = await addTry(lib, { skill: "learning", plan: "Shoes by the door" });
+  const a = "2026-12-01T08:00:00.000Z", b = "2026-12-02T08:00:00.000Z", c = "2026-12-03T08:00:00.000Z";
+  await markTried(lib, t.id, { again: true, at: a, reflection: "First" });
+  await markTried(lib, t.id, { next: "Socks too", at: b, reflection: "Second" });
+  await markTried(lib, t.id, { again: true, at: c, reflection: "On the iPhone" });
+  const undo = { undo: true, last: b, reflection: "Second", next: "Socks too" };
+  const back = (await markTried(lib, t.id, undo)).tried;
+  expect(back).toMatchObject({ status: "open", note: "Socks too" }); // the later use was made under it
+  expect(back.uses!.map((u) => u.reflection)).toEqual(["First", "On the iPhone"]);
+  await expect(markTried(lib, t.id, undo)).rejects.toThrow(USE_CHANGED); // again, after a reply that was lost: "First" stays
+  await expect(markTried(lib, t.id, { undo: true, last: c })).rejects.toThrow(USE_CHANGED); // its words were added since
+  // Newest, and its plan still stands: the plan before it comes back. One written since stays.
+  await markTried(lib, t.id, { next: "Bag packed", at: b });
+  expect((await markTried(lib, t.id, { undo: true, last: b, next: "Bag packed" })).tried.note).toBe("Socks too");
+  await markTried(lib, t.id, { next: "Bag packed", at: b });
+  await planTry(lib, t.id, { plan: "Written on the iPhone" });
+  expect((await markTried(lib, t.id, { undo: true, last: b, next: "Bag packed" })).tried.note).toBe("Written on the iPhone");
+  // The use that made it his, and nothing else.
+  await markTried(lib, t.id, { reflection: "Every day", at: b });
+  const open = (await markTried(lib, t.id, { undo: true, last: b, reflection: "Every day", mine: true })).tried;
+  expect(open).toMatchObject({ status: "open", note: "Written on the iPhone" });
+  expect(open.uses!.map((u) => u.reflection)).toEqual(["First", "On the iPhone"]);
+});
+
+test("Undo of a use takes back the plan it made when the try had none before", async () => {
+  const lib = await tempLibrary();
+  const item = findItem(lib, (await addText(lib, "# Running\n\nLay your shoes out at night.\n")).meta.id);
+  const t = addHighlight(item, { exact: "Lay your shoes out at night.", intent: "apply" });
+  await markTried(lib, t.id, { reflection: "Went well", next: "New plan" });
+  const last = readAnnotations(item)[0]!.uses!.at(-1)!.ts;
+  const { tried } = await markTried(lib, t.id, { undo: true, last, reflection: "Went well", next: "New plan" });
+  expect([tried.uses, tried.note]).toEqual([[], undefined]);
+});
+
+test("clearing a plan is refused too when the plan was changed since", async () => {
+  const lib = await tempLibrary();
+  const src = await addText(lib, ARTICLE, { skills: ["storytelling"] });
+  const a = addHighlight(findItem(lib, src.meta.id), { exact: "Keep the rest.", intent: "apply" });
+  const last = (await markTried(lib, a.id, { again: true })).tried.uses![0]!.ts;
+  await markTried(lib, a.id, { last, next: "Cut the intro", ifPlan: "" });
+  await planTry(lib, a.id, { plan: "Cut the outro" });
+  await expect(markTried(lib, a.id, { last, next: "", ifPlan: "Cut the intro" })).rejects.toThrow(PLAN_CHANGED);
 });

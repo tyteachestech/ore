@@ -175,6 +175,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
         if (UndoSchema.safeParse(l.value).success || LateGradeSchema.safeParse(l.value).success) continue;
         const r = ReviewSchema.safeParse(l.value);
         if (!r.success) add("error", f, `line ${l.line}: not a valid review (${errorLine(r.error)}), so it is skipped; fix or delete that line`);
+        else if (!Number.isFinite(Date.parse(r.data.ts))) add("error", f, `line ${l.line}: ${r.data.ts} is not a date, so the review is skipped; fix or delete that line`);
         else if (!cardIds.has(r.data.card)) add("warn", f, `line ${l.line}: card ${r.data.card} not found`);
         // A device whose clock ran ahead: the card's schedule counts from that review until the day it names.
         else if (Date.parse(r.data.ts) > Date.now() + 864e5) add("warn", f, `line ${l.line}: dated ${r.data.ts.slice(0, 10)}, ahead of today (a clock was wrong), so card ${r.data.card} is scheduled from then; delete that line if it never happened`);

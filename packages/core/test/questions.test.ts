@@ -4,6 +4,7 @@ import { pendingHighlights } from "../src/ai/enrich.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
 import { findItem, setItemArchived } from "../src/items.ts";
 import { answerQuestion, listQuestions, matchQuestion } from "../src/questions.ts";
+import { ANSWER_CHANGED } from "../src/marks.ts";
 import { tempLibrary } from "./helpers.ts";
 import { setSystemTime } from "bun:test";
 import { reviseAnnotation } from "../src/annotations.ts";
@@ -148,4 +149,21 @@ describe("questions → answers and sources (D75)", () => {
     expect(listQuestions(lib, { item: src.meta.id }).map((q) => q.id)).toEqual([mine.id]);
     expect(findItem(lib, src.meta.id).meta.question_matches).toBeUndefined();
   });
+});
+
+test("a piece of an answer changed elsewhere since is neither rewritten nor removed, and one put back keeps its time", async () => {
+  const lib = await tempLibrary();
+  const { annotation: q } = await addSnippet(lib, { text: "Why space practice?", intent: "question" });
+  const ts = (await answerQuestion(lib, q.id, { text: "First words" })).question.answers![0]!.ts;
+  await answerQuestion(lib, q.id, { edit: ts, text: "Second words", ifText: "First words" });
+  await answerQuestion(lib, q.id, { edit: ts, text: "Corrected on the iPhone" });
+  await expect(answerQuestion(lib, q.id, { edit: ts, text: "First words", ifText: "Second words" })).rejects.toThrow(ANSWER_CHANGED);
+  await expect(answerQuestion(lib, q.id, { remove: ts, ifText: "Second words" })).rejects.toThrow(ANSWER_CHANGED);
+  await answerQuestion(lib, q.id, { remove: ts, ifText: "Corrected on the iPhone" });
+  await expect(answerQuestion(lib, q.id, { remove: ts, ifText: "Corrected on the iPhone" })).rejects.toThrow(ANSWER_CHANGED);
+  const put = { text: "Corrected on the iPhone", at: ts };
+  expect((await answerQuestion(lib, q.id, put)).question.answers!.map((a) => a.ts)).toEqual([ts]);
+  const twice = (await answerQuestion(lib, q.id, put)).question.answers!.map((a) => a.ts);
+  expect(new Set(twice).size).toBe(2); // a time already taken is never shared
+  await expect(answerQuestion(lib, q.id, { text: "x", at: "soon" })).rejects.toThrow("--at");
 });

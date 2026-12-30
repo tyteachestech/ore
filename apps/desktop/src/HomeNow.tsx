@@ -1,7 +1,7 @@
 // What Home reads beside today's numbers: the exercise the next session opens with, his questions and his plans.
 import { useEffect, useRef, useState } from "react";
 import { askAhead } from "./ahead";
-import { letGo } from "./drag";
+import { drawNow, letGo } from "./drag";
 import { localDay } from "../../../packages/core/src/ids";
 import { loadPath } from "./home-path";
 import { ore, PHONE, type Question, type ReviewOpening, type Today, type Try } from "./ore";
@@ -34,8 +34,8 @@ export function useOpening(today: Today | null, pick: string[] | null, paused: b
     // On the iPhone this runs on the screen's own thread, so the screen is drawn first.
     const t = setTimeout(() => {
       askAhead<ReviewOpening>(...openingArgs(pickArgs(picked === null ? null : picked.split(",")))).finally(letGo).then(
-        (o) => live && setFirst(o?.first?.question ? { id: o.first.id, question: o.first.question, skill: o.queue[0]?.skills[0] } : null),
-        () => live && setFirst(null),
+        (o) => live && drawNow(() => setFirst(o?.first?.question ? { id: o.first.id, question: o.first.question, skill: o.queue[0]?.skills[0] } : null)),
+        () => live && drawNow(() => setFirst(null)),
       );
     }, PHONE ? 350 : 0);
     return () => { live = false; clearTimeout(t); };
@@ -72,7 +72,7 @@ export function useOpenThings(reload: number): { questions: Question[]; tries: T
       const kept = loadPath(localDay(new Date())).plan;
       const more = kept && !tries.some((t) => t.id === kept) ? (await ore<Try[]>("tries").then(list, () => [])).filter((t) => t.id === kept) : [];
       await letGo();
-      if (live && read.lands()) setOpen((lastOpen = { questions, tries: [...tries, ...more] }));
+      if (live && read.lands()) drawNow(() => setOpen((lastOpen = { questions, tries: [...tries, ...more] })));
     };
     void load();
     return () => { live = false; };

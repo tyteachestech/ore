@@ -26,7 +26,7 @@ import { Roll } from "./Roll";
 import { count, errorText, load, save, useKeptScroll, useDay, useLibraryChanges } from "./util";
 import { focusQuietly } from "./focus-near";
 import { SkillDrops, useSkillDrag } from "./SkillDrops";
-import { letGo } from "./drag";
+import { drawNow, letGo } from "./drag";
 import { TitleField } from "./TitleField";
 import { keepFocusNear } from "./focus-near";
 import { ExerciseText } from "./ExerciseText";
@@ -104,6 +104,8 @@ export function rowLine(item: Pick<Item, "words" | "type" | "video" | "status" |
 
 /** The room today's question and the line under it took, in px, for the next launch to hold while it is read. */
 const ROOM = "ore.today-room";
+/** Whether the last launch had sources beside today's path ("" for none): the next one stands it there at once. */
+const BESIDE = "ore.today-beside";
 
 /** Back restores the step that led away from Home (Finder). */
 let focusOnBack: string | null = null;
@@ -127,7 +129,7 @@ export function EmptyStart({ onAdd, children }: { onAdd?: () => void; children: 
   );
 }
 
-export function Home({ onAdd, items, empty, skills, skillsLoading = false, itemsReady = true, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, sourceMenu, onRename, onCopy, onRetry, onDragSkill, onDropOnSkill }: {
+export function Home({ onAdd, items, empty, skills, skillsLoading = false, itemsReady = true, itemsFailed = false, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, sourceMenu, onRename, onCopy, onRetry, onDragSkill, onDropOnSkill }: {
   items: Item[];
   /** The library has no sources yet (loaded, not loading): Home says how to add the first. */
   empty?: boolean;
@@ -137,6 +139,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   skillsLoading?: boolean;
   /** `items` is this launch's whole list, not none yet or last time's. */
   itemsReady?: boolean;
+  /** They couldn't be read: nothing is on its way to stand beside today's path. */
+  itemsFailed?: boolean;
   /** Changes whenever Home should reload today's numbers (after a review). */
   reload: number;
   /** Review or a sheet is open over Home: its keys are theirs, even while focus is still on the page. */
@@ -187,9 +191,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
       (t) => {
         if (!read.lands()) return;
         rememberToday(t);
-        setToday(t);
-        setError(null);
-        setTrying(false);
+        drawNow(() => (setToday(t), setError(null), setTrying(false)));
       },
       (e) => {
         if (!read.newest()) return;
@@ -413,7 +415,10 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   ];
   // While the day's numbers can't be read, Try again is the one thing to press.
   const on = today ? steps.find((s) => !s.done)?.kind : undefined;
-  const beside = !PHONE && steps.length > 0 && jump.length > 0;
+  // Until the sources are read the path already stands where it will: moved over as they came, Start review went from
+  // under the press on it.
+  const beside = !PHONE && steps.length > 0 && (jump.length > 0 || (!itemsReady && !itemsFailed && load(BESIDE) !== ""));
+  useEffect(() => { if (itemsReady && today) save(BESIDE, jump.length ? "1" : ""); }, [itemsReady, !!today, !jump.length]);
   /** How full the way on from a step is: whole once it is done, and the review's by its minutes. */
   const state = (kind: (typeof steps)[number]["kind"]) => {
     const done = !!steps.find((s) => s.kind === kind)?.done;

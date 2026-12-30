@@ -1254,10 +1254,8 @@ function LibraryApp() {
               return c ? lessonsOf(items ?? [], c.id) : undefined;
             })()}
             onOpenLesson={(id) => open(id)}
-            onPin={(item) => void pin(item)}
             onReview={(item) => setReviewing({ pick: null, source: item.id, run: 0 })}
             onExercises={(item) => setExercisesOf({ item: item.id })}
-            onMove={(item, to) => void moveTo(item, to)}
             jumpTo={jumpTo}
             blocked={false}
             targets={targets}

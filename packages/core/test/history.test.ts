@@ -152,7 +152,7 @@ describe("library history after a restore (D5)", () => {
     snapshot(lib, { force: true });
     note(lib.root, "half\n");
     const nested = tryWithLock(join(lib.root, ".ore", "snapshot.lock"), () => snapshot(lib, { force: true }));
-    expect(nested).toEqual({ committed: false });
+    expect(nested).toEqual({ committed: false, busy: true });
     expect(git(lib.root, "diff", "--cached", "--quiet").exitCode).toBe(0); // nothing staged by the second one
   });
 
