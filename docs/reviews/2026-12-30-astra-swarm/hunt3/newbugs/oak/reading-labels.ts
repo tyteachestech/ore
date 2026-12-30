@@ -1,0 +1,37 @@
+// Compare Skill > Reading on the phone with global Search. No on-disk library.
+import { strict as assert } from "node:assert";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { Database, ready } from "../../../apps/desktop/src/phone/sqlite.ts";
+import { ranked } from "../../../apps/desktop/src/match.ts";
+import { landing, searchFieldsOf } from "../../../apps/desktop/src/ore.ts";
+import { LibraryIndex } from "../../../packages/core/src/db.ts";
+const desk = resolve("apps/desktop");
+const source = (p: string) => readFileSync(join(desk, "src", p), "utf8");
+const old = execFileSync("git", ["show", "4e4f32f9b:apps/desktop/src/phone/PhoneApp.tsx"], { encoding: "utf8" });
+assert.ok(old.includes("const found: Line[] = q ? ranked(mine, q, searchFieldsOf(mine, skills)).map("));
+assert.ok(source("phone/PhoneApp.tsx").includes("[...readingSearch.byTitle, ...readingSearch.byText]"));
+assert.ok(source("source-rows.ts").includes('oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within")'));
+await ready(Bun.resolveSync("sql.js/dist/sql-wasm.wasm", desk));
+const db = new Database("reading-labels");
+db.exec(readFileSync("packages/core/src/db.ts", "utf8").match(/const SCHEMA = `([^`]+)`/)![1]!);
+const lib = new LibraryIndex(db as any, { root: import.meta.dir });
+const mine = [{ id: "a", type: "article", title: "Oaks", skills: ["trees"] }];
+const skills = [{ id: "trees", name: "Trees" }];
+const insert = "insert into fts values (?, ?, 'a', ?, ?, '')";
+db.run(insert, ["item", "a", "Oaks", "An oak tree grows here."]);
+db.run(insert, ["annotation", "h", "keep: Oaks", "An oak tree"]);
+db.run(insert, ["annotation", "k", "card: Oaks", "grows here"]);
+db.run(insert, ["notes", "a", "My notes: Oaks", "Check the acorns."]);
+const results = ["notes", "keep", "card", "acorn"].map(query => {
+  const old = ranked(mine, query, searchFieldsOf(mine as any, skills));
+  const rest = mine.filter(i => !old.includes(i)).map(i => i.id);
+  const now = lib.search(query, Infinity, true, rest);
+  const global = lib.search(query, 500, false, rest, undefined, { fold: true });
+  return { query, old: old.length, reading: old.length + now.length, global: global.length, snippet: now[0]?.snippet, destination: now[0] && landing(now[0], query) };
+});
+console.table(results);
+assert.deepEqual(results.map(r => r.global), [0, 0, 0, 1]);
+assert.deepEqual(results.map(r => r.old), [0, 0, 0, 0]);
+assert.deepEqual(results.map(r => r.reading), [0, 0, 0, 1]);

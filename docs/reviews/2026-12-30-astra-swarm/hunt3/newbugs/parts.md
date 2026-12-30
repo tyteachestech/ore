@@ -1,0 +1,3 @@
+- done A — Words, review, questions and pending attempts [1, 2, 10, 11], including shared Review, recall and draft paths.
+- done B — Navigation, lists, reading, selection and return paths [3, 4, 7, 9, 13], including PhoneApp, SkillPage and Palette interactions.
+- done C — Adding, speed, search, touch and redundant work [5, 6, 8, 12, 14], including Reader, styles, database and cross-device callers.
