@@ -469,7 +469,8 @@ journey("Home: a review started there keeps its exercise through Open in source,
   await page.keyboard.press("Escape");
   await page.locator(".review-rate").waitFor();
   if ((await page.locator(".review-card").getAttribute("data-id")) !== card) throw new Error("Back from the source opened another exercise");
-  if (calls.calls.some((a) => a[0] === "session")) throw new Error("Back from the source started a new session");
+  // Only a start: under test React runs the opening twice, and the spare session's end can come this late (F3275).
+  if (calls.calls.some((a) => a[0] === "session" && a[1] === "start")) throw new Error("Back from the source started a new session");
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
   const row = page.locator(".home-thing").first();

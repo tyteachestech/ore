@@ -397,8 +397,18 @@ export function sweep(phone: boolean) {
 
   // A press that changes nothing he can see: no element added, removed or changed, no focus moved, nothing scrolled,
   // within a second of it. Not for a field (the caret is its answer) nor for a link out of the app.
+  // A menu opens as its button goes down: on a busy machine it stands there finished before the click comes, so that
+  // press is answered already (F3274).
+  let down: [Element, string | null] | null = null;
+  addEventListener("pointerdown", (e) => {
+    const el = (e.target as Element | null)?.closest?.(CONTROLS);
+    down = el ? [el, el.getAttribute("aria-expanded")] : null;
+  }, true);
   addEventListener("click", (e) => {
     const el = (e.target as Element | null)?.closest?.(CONTROLS);
+    const [pressed, expanded] = down ?? [];
+    down = null;
+    if (el && el === pressed && el.getAttribute("aria-expanded") !== expanded) return;
     if (!el || !live(el) || el.matches("input, textarea, select, [contenteditable='true'], a[href^='http'], a[target]") || el.closest(TEXT)) return;
     // Already what a press would make it (the tab he is on, the choice that is picked): nothing to change.
     if (el.matches('[aria-selected="true"], [aria-checked="true"][role="radio"], [aria-current]:not([aria-current="false"]), [data-state="active"]')) return;
