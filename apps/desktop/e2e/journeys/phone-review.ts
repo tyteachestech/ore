@@ -1325,16 +1325,13 @@ journey("phone: a tap on the next exercise counts while it is still sliding in",
     await full.locator(`.review-card:not([data-id="${was}"])`).waitFor();
   };
   await tap(page, button("No idea"));
-  // Each exercise from here is held where its slide starts, so a tap meets it moving on any machine.
+  // Each exercise from here is held just into its slide, so a tap meets it moving on any machine. By a style, not a
+  // pause from a frame: where frames are slow, the slide was over before the next one came.
   await page.evaluate(() => {
-    const w = window as any;
-    const slides = () => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === "card-in");
-    const hold = () => {
-      for (const a of slides()) if (a.playState === "running") (a.pause(), (a.currentTime = 20));
-      w.__hold = requestAnimationFrame(hold);
-    };
-    hold();
-    w.__letGo = () => (cancelAnimationFrame(w.__hold), slides().forEach((a) => a.finish()));
+    const held = document.createElement("style");
+    held.textContent = ".review-card { animation-play-state: paused !important; animation-delay: -20ms !important; }";
+    document.head.append(held);
+    (window as any).__letGo = () => held.remove();
   });
   const sliding = () => card.evaluate((el) => el.getAnimations().some((a) => (a as CSSAnimation).animationName === "card-in" && a.playState === "paused"));
   // A real touch where the button is now. `counted`: what it asked for shows by the second frame after it.
