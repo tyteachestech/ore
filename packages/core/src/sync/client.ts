@@ -102,7 +102,7 @@ export interface Answer {
 const inside = (folder: string) => (path: string) => path.toLowerCase().startsWith(folder + "/");
 /** With one such folder, every main folder that lost all its files, however few: he is asked about them together. One
  *  source alone can be ten files, and deleting it is an ordinary thing to do. */
-async function emptied(known: State["files"][string][], listed: Set<string>, same: (f: SyncedFile) => Promise<boolean | undefined>, asks: boolean): Promise<Emptied[]> {
+async function emptied(known: State["files"][string][], listed: Set<string>, same: (f: SyncedFile, path?: string) => Promise<boolean | undefined>, asks: boolean): Promise<Emptied[]> {
   const names = new Set([...listed].map((p) => p.toLowerCase()));
   const here = (f: SyncedFile) => names.has(f.path.toLowerCase());
   const gone: Emptied[] = [];
@@ -116,6 +116,10 @@ async function emptied(known: State["files"][string][], listed: Set<string>, sam
     let his = false;
     // Ore writes the same `.skill` beside each note it begins, so that one says nothing.
     for (const f of all) if (!asked && !his && here(f) && !f.path.endsWith("/.skill")) his = (await same(f)) !== false;
+    // Moved within it, as skills into a group folder in Finder: no loss either.
+    const end = (path: string) => path.slice(path.lastIndexOf("/"));
+    const old = new Set(all.map((f) => f.path)), moved = [...listed].filter((p) => inside(folder)(p) && !old.has(p) && !p.endsWith("/.skill"));
+    for (const p of asked || his ? [] : moved) for (const f of all) if (!his && !here(f) && end(f.path) === end(p)) his = (await same(f, p)) === true;
     if (his) continue;
     const files = all.filter((f) => !here(f)).map((f) => f.path);
     // By source and by exercise: one whose log alone is missing counts too.
@@ -312,8 +316,8 @@ export async function sync(device: Device): Promise<Result> {
     const listed = new Set(await device.files.list());
     if (settings && !listed.has(SETTINGS)) throw new Error(LIBRARY_GONE);
     // Whether a file is as it synced: undefined for one that can't be read now.
-    const same = async (f: SyncedFile) => {
-      const bytes = await device.files.read(f.path).catch((e) => {
+    const same = async (f: SyncedFile, path = f.path) => {
+      const bytes = await device.files.read(path).catch((e) => {
         if (e instanceof Away) return undefined;
         throw e;
       });

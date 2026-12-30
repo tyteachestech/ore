@@ -17,6 +17,7 @@ export function syncAnswered() {
   answers++;
   if (emptied) problem = "";
   emptied = undefined;
+  window.dispatchEvent(new window.Event(SYNC_UPDATED));
 }
 const asksForSignIn = /sign in to Ore Cloud|check that Ore Sync is on and you’re signed in/i;
 let signIn = 0;

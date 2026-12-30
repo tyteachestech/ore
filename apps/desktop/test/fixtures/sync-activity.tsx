@@ -93,18 +93,23 @@ if (mode === "status") {
   const tell = syncTeller("this Mac", () => {});
   await show(async () => ({ notes: [], lastComplete: at }));
   assert.equal(button("Delete everywhere…"), undefined);
+  await press("Sync now"); // the question then comes from an earlier pass, with this one still to run
   const underWay = syncAttempt(tell);
   await act(async () => tell({ changed: 0, conflicts: [], emptied: [{ folder: "cards", count: 40 }] }));
-  assert.match(host.textContent!, /40 exercises are gone/);
+  assert.ok(button("Put back"));
   const asked: unknown[] = [];
   window.addEventListener("ore:sync-request", (e) => asked.push((e as CustomEvent).detail ?? null));
   await press("Put back");
+  assert.equal(button("Put back"), undefined, "answered, the buttons go at once");
   // Answered: however long it takes, the question is not asked again until a sync begun since asks it.
   await act(async () => underWay({ changed: 0, conflicts: [], emptied: [{ folder: "cards", count: 40 }] }));
+  assert.doesNotMatch(host.textContent!, /are gone/);
+  await act(async () => void window.dispatchEvent(new window.Event("ore:sync-checked")));
   assert.doesNotMatch(host.textContent!, /are gone/);
   assert.equal(button("Put back"), undefined);
   assert.equal(button("Delete everywhere…"), undefined);
   await act(async () => (tell({ changed: 0, conflicts: [], emptied: [{ folder: "cards", count: 40 }] }), void window.dispatchEvent(new window.Event("ore:sync-checked"))));
+  assert.match(host.textContent!, /40 exercises are gone/);
   // Deleting asks once more, and says what goes.
   await act(async () => {
     button("Delete everywhere…")!.focus();

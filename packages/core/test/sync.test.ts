@@ -2332,6 +2332,24 @@ describe("a library that lost its files", () => {
       expect(mac.text()).toEqual({ ...start, "feeds.yaml": one });
     });
 
+    test("skill folders moved into a group folder in Finder are no loss", async () => {
+      const { server, mac, start } = await emptiedMac();
+      const all: Record<string, string> = { ...start };
+      for (const id of "abcdef") Object.assign(all, { [`skills/${id}/notes.md`]: `# ${id}\n`, [`skills/${id}/.skill`]: `${id}\n` });
+      for (const [path, text] of Object.entries(all)) mac.map.set(path, enc.encode(text));
+      await sync(mac.d);
+      for (const path of Object.keys(all)) if (path.startsWith("skills/")) {
+        mac.map.set(path.replace("skills/", "skills/Work/"), mac.map.get(path)!);
+        mac.map.delete(path);
+      }
+      expect((await sync(mac.d)).emptied).toBeUndefined();
+      const [phone] = await devices(1, server.remote);
+      phone!.d.keys = mac.d.keys;
+      await sync(phone!.d);
+      expect(phone!.text()).toEqual(mac.text());
+      expect(phone!.map.has("skills/Work/a/notes.md")).toBe(true);
+    });
+
     test("a loss is asked about though another device deleted some of the files meanwhile", async () => {
       const { server, mac, start } = await emptiedMac();
       for (const [path, text] of Object.entries(start)) mac.map.set(path, enc.encode(text));
