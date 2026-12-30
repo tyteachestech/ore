@@ -821,6 +821,8 @@ journey("review: under a long answer in a short window the four ratings stay in 
     // chat open, which leaves the column only the right of the window.
     for (const width of [760, 800, 840, 880]) {
       await page.setViewportSize({ width, height: 480 });
+      // Looked at once the four stand at the new width: a moment before, they were clear of a radio they then slid under.
+      await until("the four fill their line", () => page.evaluate(() => Math.abs([...document.querySelectorAll(".review-rate button")].at(-1)!.getBoundingClientRect().right - document.querySelector(".review-rate")!.getBoundingClientRect().right) < 1));
       const bad = (await seen()).filter((b) => b.underOrb);
       if (bad.length) throw new Error(`at ${width}px wide a rating is under a corner button: ${JSON.stringify(bad)}`);
     }

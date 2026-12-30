@@ -2561,9 +2561,8 @@ button.quiz-mark:hover, button.quiz-mark:focus-visible { background: var(--bg-ho
    them must not pull a different point under the pointer. */
 :where(:root:not(.phone)) .review:not(.quick *) .review-body > .review-card:has(> .quiz-points) { margin-top: 0; }
 body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
-/* Under 840px the centred column would start under the mole, whatever room the radio takes on the right,
-   so there the page and the bar start to his right. */
-@media (max-width: 840px) { :where(:root:not(.phone)) :is(.review-body, .review-bar):not(.quick *) { padding-left: 76px; } }
+/* Up to 840px the centred column would run under the mole or the radio, so there the page and the bar stand between them. */
+@media (max-width: 840px) { :where(:root:not(.phone)) :is(.review-body, .review-bar):not(.quick *) { padding-inline: 76px; } }
 .review-rate button { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: none; font: 500 13px/20px var(--font); color: var(--muted); }
 .review-rate button > span { position: absolute; bottom: 0; left: var(--at); transform: translateX(-50%); padding: 0 6px; border-radius: 6px; transition: color var(--t-1) ease; }
 .review-rate button[data-on] { color: var(--text); }
@@ -3972,12 +3971,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .review:has(.review-bar) .review-chat { height: min(600px, calc(100vh - 142px)); }
 .review:has(.review-bar .review-rate) .review-chat { height: min(600px, calc(100vh - 181px)); }
 .review-body { transition: padding-left var(--t-3) var(--ease-out); }
-/* In a window too narrow for the exercise to clear him, it ends to the radio's left, as it starts to his right. */
-:where(:root:not(.phone)) .review-body:not(.quick *) { padding-right: clamp(24px, calc(832px - 100vw), 76px); }
 /* With his chat open the column has only the right of the window, so it ends to the radio's left as well. */
 @media (min-width: 880px) { :root .review:has(.review-chat) :is(.review-body, .review-bar) { padding-left: 432px; padding-right: 76px; } }
-/* The ratings bar keeps the page's side padding, so the four stay under the exercise wherever it stands (D364). */
-:where(:root:not(.phone)) .review-bar:not(.quick *) { padding-right: clamp(24px, calc(832px - 100vw), 76px); }
 /* The answer row is wider than the column, so it needs the radio's room in a wider window. */
 @media (max-width: 1111px) { :where(:root:not(.phone)) .answer-bar:not(.quick *) { padding-right: 76px; } }
 /* A suggested exercise in his bubble is set apart by its label and space, never a frame in a frame. */
