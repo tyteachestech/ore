@@ -11,7 +11,7 @@ import { useTries, type Sub } from "../Forge";
 import { HeadSearch } from "../HeadSearch";
 import { toOpenTab } from "../HeadTabs";
 import { escTaken, Hint } from "../Hint";
-import { Archive, BookOpen, NoteIcon, Plus, Question as QuestionIcon, TryIcon, type Icon } from "../icons";
+import { ArrowLeft, Archive, BookOpen, House as HouseIcon, NoteIcon, Plus, Question as QuestionIcon, TryIcon, type Icon } from "../icons";
 import { ImportanceIcon, levelOf } from "../importance";
 import { is, isNotes } from "../keys";
 import { MoreButton } from "../Menu";
@@ -23,7 +23,7 @@ import { SkillName } from "../Skills";
 import { focusQuietly, load, save, usable } from "../util";
 import { noteParts } from "../../../../packages/core/src/note-parts";
 import { citesOf, headingsOf, Margin, plain, wordsOf } from "./Margin";
-import { QuestionsView } from "./QuestionsView";
+import { questionActions, QuestionsView } from "./QuestionsView";
 import { dropHeld, useHeld } from "../PartRecall";
 import { keepListScroll } from "../list-scroll";
 import { useSkillRecall } from "./recall-run";
@@ -31,13 +31,14 @@ import { cameWords, canRecall, RecallMenu, useRecalls } from "./RecallMenu";
 import { questionOpened, wantedQuestion } from "./open-question";
 import { Strip } from "./Strip";
 import { TriesView } from "./TriesView";
+import { mode, SkillPageHome, SkillPath, tryActions, SkillSide, useSkillOpening, type HomeData } from "./SkillHome";
 
 import "./skill.css";
 
 const DiagramFocus = lazy(() => import("./DiagramFocus"));
 
-type View = "note" | "read" | "questions" | "tries";
-const VIEWS: [View, string, Icon][] = [["note", "Note", NoteIcon], ["read", "Reading", BookOpen], ["questions", "Questions", QuestionIcon], ["tries", "Tries", TryIcon]];
+type View = "home" | "note" | "read" | "questions" | "tries";
+const VIEWS: [View, string, Icon][] = [["home", "Home", HouseIcon], ["note", "Note", NoteIcon], ["read", "Reading", BookOpen], ["questions", "Questions", QuestionIcon], ["tries", "Tries", TryIcon]];
 /** The room a drawing needs beside its text: under this the page is one column of text with drawings across it. */
 const WIDE = 1320, TEXT = 480, GAP = 48;
 
@@ -58,7 +59,9 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const qs = useQuestions("skill", skill.id);
   const edits = useQuestionEdits(qs.setQs, notify, qs.writing);
 
-  const [tab, setTab] = useHeld<Exclude<View, "tries">>(`tab ${skill.id}`, "note");
+  const [tab, setTab] = useHeld<Exclude<View, "tries">>(`tab ${skill.id}`, mode() === "tab" || mode() === "page" ? "home" : "note");
+  const m = mode(), hub = m === "page";
+  const first = useSkillOpening(skill.id);
   const view: View = sub ? "tries" : tab;
   const [question, setQuestion] = useHeld<string | null>(`question ${skill.id}`, null);
   const [asking, setAsking] = useState(false);
@@ -85,6 +88,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     const first = el.scrollTop > 0 && [...ed.querySelectorAll<HTMLElement>(":scope > :is(p, h1, h2, h3, h4)")].find((b) => b.getBoundingClientRect().top >= top);
     if (first) window.getSelection()?.collapse(first, 0);
   };
+  const toHome = () => show("home");
   const toNote = () => (show("note"), requestAnimationFrame(enterNote));
   const openQuestion = useCallback((id: string) => (setAsking(false), setQuestion(id), setTab("questions")), []);
   useEffect(() => {
@@ -249,12 +253,12 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   });
   // Esc on any other tab is back on the note, once what is open in it has had the key.
   useEffect(() => {
-    if (view === "note") return;
+    if (view === (hub || m === "tab" ? "home" : "note")) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || blocked || escTaken(e)) return;
       if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true'], [role='menu'], [role='dialog']") || document.querySelector("[data-radix-popper-content-wrapper]")) return;
       e.preventDefault();
-      toNote();
+      if (hub || m === "tab") toHome(); else toNote();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -269,12 +273,18 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     el.scrollTo({ top: 0 });
   }, [view, status, question, sub, inFocus]);
 
+  const d: HomeData = {
+    skill, first: skill.archived ? null : first, toread: shelf?.toread ?? [], questions: qs.qs ?? [], tries: tries.ts ?? [], parts, recalls,
+    onReview: () => onReviewSkill?.(), onRead: onOpenSource, onReading: () => show("read"), onAdd: onAddSource, onTry: openTry, onTries: () => show("tries"),
+    onQuestion: openQuestion, onQuestions: () => (setQuestion(null), show("questions")), onAsk: () => (setAsking(true), show("questions")), onNote: toNote, onPart: (i) => toPart(i), onRecall: recall.start,
+    ofItem: (i) => sources?.actions?.(i) ?? [], ofTry: (t) => tryActions(t, tries), ofAsked: (q) => questionActions(q, { edits, onSource: (id, at) => (at && onOpenAt ? onOpenAt(id, at) : onOpenSource(id)) }),
+  };
   const lists: [string, string][] = [["toread", "To read"], ["done", "Done"], ...(sources?.archived || status === "archived" ? [["archived", "Archived"] as [string, string]] : [])];
   const empty = loaded && !text.trim();
   const openPart = opened ? partOf(opened.dom) : -1;
 
   return (
-    <div className="skill-page desk" data-color={skill.color} data-view={view} ref={page}>
+    <div className="skill-page desk" data-color={skill.color} data-view={view} data-home={m} ref={page}>
       {find.open && (
         <FindBar
           roots={() => [find.note || onNote ? sheet.current : pane.current]} scope={find.note ? "note" : "page"} within={onNote ? scroller.current : pane.current}
@@ -286,7 +296,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           }}
         />
       )}
-      <header className="desk-bar" data-tauri-drag-region>
+      <header className="desk-bar" data-quiet={m !== "now" && (view === "home" || m === "side") || undefined} data-tauri-drag-region>
         <BadgePicker skill={skill} onChanged={onSkillChanged} notify={notify} />
         <div className="desk-head-row" data-tauri-drag-region>
           <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
@@ -297,10 +307,10 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
           )}
           <span className="fold-fill" />
           {onNote && parts.length > 1 && <Contents parts={parts.map((p) => ({ depth: p.depth, text: plain(p.heading) }))} part={part} onPick={toPart} />}
-          <Hint text={`Add a source to ${skill.name}`} keys="add">
+          {!(hub && view === "home") && <Hint text={`Add a source to ${skill.name}`} keys="add">
             <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={15} weight="bold" aria-hidden="true" /></button>
-          </Hint>
-          {!skill.archived && loaded && !inFocus && (!canRecall(skill, parts, drawings, recall.onTen) ? (
+          </Hint>}
+          {!skill.archived && loaded && !inFocus && !(hub && view === "home") && (!canRecall(skill, parts, drawings, recall.onTen) ? (
             <button className="pill-btn small desk-recall" aria-label="Write what you know" onClick={() => recall.whole("warm")}>Write<span>what you know</span></button>
           ) : (
             <RecallMenu
@@ -314,15 +324,16 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         {/* What the skill is for, straight under its name; the icon stands beside the two. */}
         <Goal skill={skill} onChanged={onSkillChanged} notify={notify} />
         <div className="desk-nav" data-tauri-drag-region>
-          <Tabs.Root value={view} onValueChange={(v) => show(v as View)} className="desk-tabs">
+          {hub ? (view !== "home" && <button className="desk-home" onClick={toHome}><ArrowLeft size={15} aria-hidden="true" />Overview</button>) : m === "side" ? null : <Tabs.Root value={view} onValueChange={(v) => show(v as View)} className="desk-tabs">
             <Tabs.List className="side-tabs" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
-              {VIEWS.map(([id, name, Mark]) => <Tabs.Trigger key={id} value={id}><Mark size={15} aria-hidden="true" />{name}</Tabs.Trigger>)}
+              {VIEWS.filter(([id]) => m === "tab" || id !== "home").map(([id, name, Mark]) => <Tabs.Trigger key={id} value={id}><Mark size={15} aria-hidden="true" />{name}</Tabs.Trigger>)}
             </Tabs.List>
-          </Tabs.Root>
-          {stats && <StrengthLine s={stats} />}
+          </Tabs.Root>}
+          {stats && !(hub && view !== "home") && <StrengthLine s={stats} />}
         </div>
       </header>
       <div className="desk-body">
+        <div className="desk-main" style={m === "side" ? undefined : { display: "contents" }}>
         <div
           className="desk-note" ref={scroller} data-away={!onNote || undefined} inert={!onNote} data-beside={beside || undefined}
           onScroll={(e) => {
@@ -335,11 +346,11 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         >
           <div className="desk-sheet">
             <div onMouseDown={(e) => e.stopPropagation()}>
-              <Strip
+              {m === "now" && <Strip
                 toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}
                 onRead={onOpenSource} onReading={() => show("read")} onAdd={onAddSource} onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion}
                 onQuestions={() => show("questions")} onAsk={() => (setAsking(true), show("questions"))}
-              />
+              />}
             </div>
             <section className="skill-note" data-tone="note" ref={sheet} data-wide={beside > 0 || undefined}>
               <SkillThenNow pair={stats?.then_now} />
@@ -352,7 +363,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
         </div>
         {!onNote && (
           <div className="desk-pane" ref={pane} data-pane={inFocus ? "recall" : view}>
-            {inFocus ? <div className="desk-recalling">{recall.view}</div> : view === "read" ? (
+            {inFocus ? <div className="desk-recalling">{recall.view}</div> : view === "home" ? (m === "page" ? <SkillPageHome d={d} /> : <SkillPath d={d} />) : view === "read" ? (
               <div className="desk-reading">
                 <div className="desk-reading-head">
                   <Tabs.Root value={status} onValueChange={(v) => sources?.go(v as Tab, false)}>
@@ -378,6 +389,8 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
             )}
           </div>
         )}
+        </div>
+        {m === "side" && <SkillSide d={d} at={view} />}
       </div>
       {opened && (
         <Suspense fallback={null}>

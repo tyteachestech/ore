@@ -2489,7 +2489,7 @@ export function App() {
             key={skill}
             skill={skillOf(skill)}
             onReview={(item) => startReview(null, item)}
-            sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
+            sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails, actions: rowActions }}
             shelf={items ? shelf : undefined}
             unread={!!listError}
             onReviewSkill={() => startReview([skill])}

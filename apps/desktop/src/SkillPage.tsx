@@ -35,13 +35,14 @@ import { cameWords, canRecall, RecallMenu, useRecalls } from "./skill/RecallMenu
 import { toFirstRow } from "./skill/rows";
 import { Strip } from "./skill/Strip";
 import { TriesView } from "./skill/TriesView";
+import { mode, SkillPageHome, SkillPath, tryActions, useSkillOpening, type HomeData } from "./skill/SkillHome";
 
 import { useDrawingFocus } from "./skill/useDrawingFocus";
 
 export type Props = {
   skill: Skill;
   /** The Mac's page tabs beside Note (D437): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
-  sources?: { status: string; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: ReactNode };
+  sources?: { status: string; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: ReactNode; actions?: (i: Item) => MenuAction[] };
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
   search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
   targets: LinkTarget[];
@@ -220,6 +221,14 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     at.animate?.([{ background: "color-mix(in srgb, var(--question-solid) 34%, transparent)" }, { background: "transparent" }], { duration: 1800, easing: "ease-out" });
   };
   const shown = tries.open;
+  const [noteOpen, setNoteOpen] = useState(false);
+  const m = mode(), hub = m === "page" && !noteOpen, first = useSkillOpening(skill.id);
+  const d: HomeData = {
+    skill, first, toread: shelf?.toread ?? [], questions: qs.qs ?? [], tries: tries.ts ?? [], parts: noteParts_, recalls,
+    onReview: () => onReviewSkill?.(), onRead: onOpenSource, onReading: () => setSheet("sources"), onAdd: onAddSource, onTry: (id) => onSub(`try:${id}`), onTries: () => onSub("forge"),
+    onQuestion: (id) => askSheet(id), onQuestions: () => askSheet(null), onAsk: () => askSheet(null, true), onNote: () => setNoteOpen(true), onPart: (i) => (setNoteOpen(true), requestAnimationFrame(() => toPart(i))), onRecall: recall.start,
+    ofItem: (i) => sources?.actions?.(i) ?? [], ofTry: (t) => tryActions(t, tries), ofAsked: () => [],
+  };
   // A try's page, or Tries: also for a try that is gone (removed, or a link from before), once the tries are read.
   if (onSubPage)
     return (
@@ -229,7 +238,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
     );
   return (
     <div
-      className="skill-page pocket"
+      className="skill-page pocket" data-hub={m === "page" && !noteOpen || undefined}
       data-color={skill.color}
       ref={pageRef}
     >
@@ -271,13 +280,13 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
         {stats && <StrengthLine s={stats} />}
       </header>
       <>
-          <Strip
+          {m === "page" ? (noteOpen ? <button className="skill-back" style={{ minHeight: 44 }} onClick={() => setNoteOpen(false)}><ArrowLeft size={18} aria-hidden="true" />Overview</button> : <SkillPageHome d={d} />) : m === "side" || m === "tab" ? <SkillPath d={d} small /> : <Strip
             toread={shelf?.toread} tries={tries.ts} questions={qs.qs} failed={{ sources: !shelf && !!unread, tries: !!tries.error, questions: !!qs.failed }}
             onRead={onOpenSource} onReading={() => setSheet("sources")} onAdd={onAddSource} onTry={(id) => onSub(`try:${id}`)} onTries={() => onSub("forge")}
             onQuestion={(id) => askSheet(id)} onQuestions={() => askSheet(null)} onAsk={() => askSheet(null, true)}
-          />
+          />}
           {/* The note is the page (D438): read and written in place, as in Apple Notes. */}
-          <section className="skill-note phone-skill-note" data-tone="note" ref={noteCol}>
+          <section className="skill-note phone-skill-note" style={hub ? { display: "none" } : undefined} data-tone="note" ref={noteCol}>
             <SkillThenNow pair={stats?.then_now} />
             {recall.warmUp && (
               <div className="warm-up">
@@ -297,7 +306,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             phone.bar,
           )}
           {/* Liquid Glass's floating toolbar: what sits beside the note, one tap away. */}
-          <nav className="phone-skill-tools" aria-label={`${skill.name} tools`}>
+          <nav className="phone-skill-tools" style={m === "page" ? { display: "none" } : undefined} aria-label={`${skill.name} tools`}>
             <button onClick={() => setSheet("sources")}><BookOpen size={20} aria-hidden="true" />Reading</button>
             <button onClick={() => askSheet(null)}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
             <button onClick={() => onSub("forge")}><TryIcon size={20} aria-hidden="true" />Tries</button>

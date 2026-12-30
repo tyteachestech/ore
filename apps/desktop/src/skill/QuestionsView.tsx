@@ -95,7 +95,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
 }
 
 /** What he can do to a question, from its row and on its page. */
-function questionActions(q: Question, { edits, onSource }: Pick<Common, "edits" | "onSource">, more: MenuAction[] = []): MenuAction[] {
+export function questionActions(q: Question, { edits, onSource }: Pick<Common, "edits" | "onSource">, more: MenuAction[] = []): MenuAction[] {
   const done = q.status === "done";
   return [
     ...(typedQuestion(q) ? [] : [{ id: "open", label: "Open passage", run: () => onSource(q.item, q.id) }]),
