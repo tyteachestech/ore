@@ -466,12 +466,12 @@ export const studyCommands: Record<string, Command> = {
   },
 
   snapshot: {
-    usage: "                              commit the library's history now (D5), as every command does once ten minutes have passed; before restoring anything from it. Waits (committed false, paused says why) while a restore is unfinished",
+    usage: "                              commit the library's history now (D5), as every command does once ten minutes have passed; before restoring anything from it. Waits (committed false, paused says why) while a restore is unfinished or another change is being saved",
     async run() {
       const lib = openLibrary();
       const r = snapshot(lib, { force: true });
-      const paused = historyPaused(lib);
-      return { data: { ...r, paused }, text: paused ? `History is paused: ${paused}` : r.committed ? "Snapshot saved" : "Nothing changed since the last snapshot" };
+      const paused = historyPaused(lib) ?? (r.busy ? "another change is being saved. Try again in a moment." : null);
+      return { data: { committed: r.committed, paused }, text: paused ? `No snapshot: ${paused}` : r.committed ? "Snapshot saved" : "Nothing changed since the last snapshot" };
     },
   },
 

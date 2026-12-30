@@ -1100,9 +1100,12 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
   const { title, body } = titled(md.title, saved.body);
   // A pasted page's charts, drawn as it was read (F744), beside the images it shows.
   const assets = [...((draft?.assets) ?? []), ...saved.assets];
-  const same = sameText(lib, body) ?? (body === saved.body ? undefined : sameText(lib, saved.body));
+  // Looked for again under the write lock: the same words pasted twice at once are one source.
+  const already = () => sameText(lib, body) ?? (body === saved.body ? undefined : sameText(lib, saved.body));
+  const same = already();
   if (same) return keep(lib, same, opts);
-  return createFiledItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
+  const made = await createFiledItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills }, already);
+  return made.already ? keep(lib, made, opts) : made;
 }
 
 /** Pasted text under its title. A first line that is the whole title, on its own, is its heading: the reader leaves out

@@ -84,7 +84,7 @@ export function shown(cards: Pick<CardRow, "id" | "kind" | "skills">[], reviews:
 export function shownTries(index: LibraryIndex, only?: string): Map<string, Annotation[]> {
   const groups = new Map<string, Annotation[]>();
   for (const item of index.items()) {
-    if (only && !item.skills.includes(only)) continue;
+    if (!item.skills.length || (only && !item.skills.includes(only))) continue; // filed nowhere: under no skill to show
     const dir = dirname(join(index.lib.root, item.path));
     let tries: Annotation[];
     // A log that can't be read now (still in iCloud, no permission) leaves out its own tries, never the whole of Home.

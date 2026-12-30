@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type * as YAMLLib from "yaml";
 import { z } from "zod";
 import { cardsForChange, checkReceiptExercises, listCards, writeCardMeta } from "./cards.ts";
@@ -6,7 +7,7 @@ import { withReviewIndex } from "./db.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
 import { saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
-import { errorLine, localMarkdownNames, localStat, requireLocal, writeAtomic } from "./fsutil.ts";
+import { errorLine, localMarkdownNames, localStat, requireLocal, together, writeAtomic } from "./fsutil.ts";
 import { createItem, findItem, itemsForChange, parseItemMeta, SuggestedSkill, updateItemMeta, type Item, type ItemMeta, type NewItem } from "./items.ts";
 import { isUlid, nowIso, slugify } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
@@ -217,7 +218,7 @@ const newSkillId = (lib: Library, skills: Skill[], name: string): string => {
   let id = base;
   // A deleted skill's note stays on disk (removeSkill), so its folder's id is taken too: a new skill of
   // the same name starts with its own empty note (Codex sweep 3).
-  const taken = (id: string) => skills.some((s) => s.id === id) || existsSync(skillDir(lib, id));
+  const taken = (id: string) => skills.some((s) => s.id === id) || existsSync(skillDir(lib, id)) || existsSync(join(paths.skillNotes(lib), `.${id}.icloud`));
   for (let n = 2; taken(id); n++) id = `${base}-${n}`;
   return id;
 };
@@ -447,33 +448,36 @@ export async function acceptSuggestedSkill(lib: Library, ref: string): Promise<{
     const s = item.meta.suggested_skill;
     if (!s) throw new Error(`${item.meta.id} has no suggested skill`);
     const exercises = listCards(lib, item.meta.id);
+    const topicFiles = item.meta.topics.flatMap((slug) => readTopic(lib, slug) ?? []);
     const skills = loadSkills(lib).skills;
     let skill = matchSkill(skills, s.name);
     const created = !skill;
-    if (!skill) {
-      skill = { id: newSkillId(lib, skills, s.name), name: s.name, priority: NEW_SKILL_PRIORITY, ...(s.hook ? { hook: s.hook } : {}) };
-      const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
-      (doc.get("skills") as YAMLLib.YAMLSeq).add(doc.createNode(skill));
-      writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
-    }
-    const id = skill.id;
-    const archived = !!skill.archived;
-    if (skill.archived) skill = { ...skill, archived: undefined };
-    unarchiveFiled(lib, [id]);
-    const cards: string[] = [], topics: string[] = [];
-    const undo = { suggestion: s, skill: id, created, archived, filed: !item.meta.skills.includes(id), cards, topics };
-    const meta = parseItemMeta({ ...item.meta, skills: [...new Set([...item.meta.skills, id])], suggested_skill: undefined });
-    writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-    for (const c of exercises.filter((c) => !c.meta.skills.includes(id))) {
-      writeCardMeta(c, { ...c.meta, skills: [...c.meta.skills, id] });
-      cards.push(c.meta.id);
-    }
-    for (const t of meta.topics.map((slug) => readTopic(lib, slug)))
-      if (t && !t.meta.skills.includes(id)) {
-        writeTopic({ ...t, meta: { ...t.meta, skills: [...t.meta.skills, id] } });
-        topics.push(t.slug);
+    return together([paths.skills(lib), item.docPath, ...exercises.map((c) => c.path), ...topicFiles.map((t) => t.path)], () => {
+      if (!skill) {
+        skill = { id: newSkillId(lib, skills, s.name), name: s.name, priority: NEW_SKILL_PRIORITY, ...(s.hook ? { hook: s.hook } : {}) };
+        const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
+        (doc.get("skills") as YAMLLib.YAMLSeq).add(doc.createNode(skill));
+        writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
       }
-    return { skill, created, item: meta, undo };
+      const id = skill.id;
+      const archived = !!skill.archived;
+      if (skill.archived) skill = { ...skill, archived: undefined };
+      unarchiveFiled(lib, [id]);
+      const cards: string[] = [], topics: string[] = [];
+      const undo = { suggestion: s, skill: id, created, archived, filed: !item.meta.skills.includes(id), cards, topics };
+      const meta = parseItemMeta({ ...item.meta, skills: [...new Set([...item.meta.skills, id])], suggested_skill: undefined });
+      writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+      for (const c of exercises.filter((c) => !c.meta.skills.includes(id))) {
+        writeCardMeta(c, { ...c.meta, skills: [...c.meta.skills, id] });
+        cards.push(c.meta.id);
+      }
+      for (const t of topicFiles)
+        if (!t.meta.skills.includes(id)) {
+          writeTopic({ ...t, meta: { ...t.meta, skills: [...t.meta.skills, id] } });
+          topics.push(t.slug);
+        }
+      return { skill, created, item: meta, undo };
+    });
   });
 }
 
@@ -553,13 +557,15 @@ export async function undoSuggestedSkill(lib: Library, ref: string, input: Sugge
         }
       } else if (setArchived(doc, id, true)) yaml = doc.toString({ lineWidth: 0 });
     }
-    writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-    if (!id) return meta;
-    for (const c of exercises) if (cards.has(c.meta.id) && c.meta.skills.includes(id)) writeCardMeta(c, { ...c.meta, skills: off(c.meta.skills) });
-    for (const t of topics)
-      if (r.topics.includes(t.slug) && t.meta.skills.includes(id)) writeTopic({ ...t, meta: { ...t.meta, skills: off(t.meta.skills) } });
-    if (yaml !== undefined) writeAtomic(paths.skills(lib), yaml);
-    return meta;
+    return together([item.docPath, ...(yaml === undefined ? [] : [paths.skills(lib)]), ...exercises.filter((c) => cards.has(c.meta.id)).map((c) => c.path), ...topics.filter((t) => r.topics.includes(t.slug)).map((t) => t.path)], () => {
+      writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+      if (!id) return meta;
+      for (const c of exercises) if (cards.has(c.meta.id) && c.meta.skills.includes(id)) writeCardMeta(c, { ...c.meta, skills: off(c.meta.skills) });
+      for (const t of topics)
+        if (r.topics.includes(t.slug) && t.meta.skills.includes(id)) writeTopic({ ...t, meta: { ...t.meta, skills: off(t.meta.skills) } });
+      if (yaml !== undefined) writeAtomic(paths.skills(lib), yaml);
+      return meta;
+    });
   });
 }
 
@@ -738,26 +744,28 @@ export async function removeSkill(lib: Library, id: string, opts: { archive?: bo
     const one = new (loadYaml().Document)([]);
     (one.contents as YAMLLib.YAMLSeq).items.push(list.items[i]!);
     const removed: RemovedSkill = { skill, yaml: one.toString({ lineWidth: 0 }), at: i, items: [], cards: [], topics: [] };
-    for (const item of sources) {
-      if (!item.meta.skills.includes(id)) continue;
-      const skills = item.meta.skills.filter((s) => s !== id);
-      const archive = !!opts.archive && !skills.length && !item.meta.archived_at;
-      const meta = parseItemMeta({ ...item.meta, skills, ...(archive ? { archived_at: nowIso() } : {}) });
-      writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-      removed.items.push({ id: item.meta.id, archived: archive, at: item.meta.skills.indexOf(id) });
-    }
-    for (const c of exercises.filter((c) => c.meta.skills.includes(id))) {
-      writeCardMeta(c, { ...c.meta, skills: c.meta.skills.filter((s) => s !== id) });
-      removed.cards.push({ id: c.meta.id, at: c.meta.skills.indexOf(id) });
-    }
-    for (const t of topics.filter((t) => t.meta.skills.includes(id))) {
-      writeTopic({ ...t, meta: { ...t.meta, skills: t.meta.skills.filter((s) => s !== id) } });
-      removed.topics.push({ id: t.slug, at: t.meta.skills.indexOf(id) });
-    }
-    // Last, so a run cut off midway leaves the skill still there: running it again finishes the job.
-    list.items.splice(i, 1);
-    writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
-    return { skill, untagged: removed.items.length, archived: removed.items.filter((x) => x.archived).length, removed };
+    const filed = sources.filter((x) => x.meta.skills.includes(id)), theirs = exercises.filter((c) => c.meta.skills.includes(id)), under = topics.filter((t) => t.meta.skills.includes(id));
+    return together([paths.skills(lib), ...filed.map((x) => x.docPath), ...theirs.map((c) => c.path), ...under.map((t) => t.path)], () => {
+      for (const item of filed) {
+        const skills = item.meta.skills.filter((s) => s !== id);
+        const archive = !!opts.archive && !skills.length && !item.meta.archived_at;
+        const meta = parseItemMeta({ ...item.meta, skills, ...(archive ? { archived_at: nowIso() } : {}) });
+        writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+        removed.items.push({ id: item.meta.id, archived: archive, at: item.meta.skills.indexOf(id) });
+      }
+      for (const c of theirs) {
+        writeCardMeta(c, { ...c.meta, skills: c.meta.skills.filter((s) => s !== id) });
+        removed.cards.push({ id: c.meta.id, at: c.meta.skills.indexOf(id) });
+      }
+      for (const t of under) {
+        writeTopic({ ...t, meta: { ...t.meta, skills: t.meta.skills.filter((s) => s !== id) } });
+        removed.topics.push({ id: t.slug, at: t.meta.skills.indexOf(id) });
+      }
+      // Last, so a run cut off midway leaves the skill still there: running it again finishes the job.
+      list.items.splice(i, 1);
+      writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
+      return { skill, untagged: removed.items.length, archived: removed.items.filter((x) => x.archived).length, removed };
+    });
   });
 }
 
@@ -778,19 +786,21 @@ export async function restoreSkill(lib: Library, input: RemovedSkill): Promise<S
     const topics = topicsForChange(lib, [...order.keys()]);
     const kept = r.yaml === undefined ? undefined : (loadYaml().parseDocument(r.yaml).contents as YAMLLib.YAMLSeq<YAMLLib.YAMLMap> | null)?.items?.[0];
     const node = kept && typeof kept.get === "function" && kept.get("id") === id ? kept : (doc.createNode(r.skill) as YAMLLib.YAMLMap);
-    if (!list.items.length) list.flow = false; // a list the delete emptied was written `[]`; it goes back as lines
-    list.items.splice(Math.min(r.at, list.items.length), 0, node);
-    writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
-    for (const item of sources) {
-      const was = back.get(item.meta.id);
-      if (!was || item.meta.skills.includes(id)) continue;
-      const { archived_at, ...rest } = item.meta;
-      const meta = parseItemMeta({ ...rest, skills: putBack(item.meta.skills, id, was.at), ...(was.archived ? {} : archived_at ? { archived_at } : {}) });
-      writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-    }
-    for (const c of exercises) if (cards.has(c.meta.id) && !c.meta.skills.includes(id)) writeCardMeta(c, { ...c.meta, skills: putBack(c.meta.skills, id, cards.get(c.meta.id)) });
-    for (const t of topics) if (!t.meta.skills.includes(id)) writeTopic({ ...t, meta: { ...t.meta, skills: putBack(t.meta.skills, id, order.get(t.slug)) } });
-    return r.skill;
+    return together([paths.skills(lib), ...sources.map((x) => x.docPath), ...exercises.map((c) => c.path), ...topics.map((t) => t.path)], () => {
+      if (!list.items.length) list.flow = false; // a list the delete emptied was written `[]`; it goes back as lines
+      list.items.splice(Math.min(r.at, list.items.length), 0, node);
+      writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
+      for (const item of sources) {
+        const was = back.get(item.meta.id);
+        if (!was || item.meta.skills.includes(id)) continue;
+        const { archived_at, ...rest } = item.meta;
+        const meta = parseItemMeta({ ...rest, skills: putBack(item.meta.skills, id, was.at), ...(was.archived ? {} : archived_at ? { archived_at } : {}) });
+        writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+      }
+      for (const c of exercises) if (cards.has(c.meta.id) && !c.meta.skills.includes(id)) writeCardMeta(c, { ...c.meta, skills: putBack(c.meta.skills, id, cards.get(c.meta.id)) });
+      for (const t of topics) if (!t.meta.skills.includes(id)) writeTopic({ ...t, meta: { ...t.meta, skills: putBack(t.meta.skills, id, order.get(t.slug)) } });
+      return r.skill;
+    });
   });
 }
 

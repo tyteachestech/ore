@@ -37,7 +37,9 @@ function paused(lib: Library): string | null {
   return null;
 }
 
-export function snapshot(lib: Library, opts: { force?: boolean; now?: number } = {}): { committed: boolean } {
+/** `busy`: a write or another snapshot held the lock, so nothing was looked at: not the same as nothing to save. */
+export type Snapshot = { committed: boolean; busy?: boolean };
+export function snapshot(lib: Library, opts: { force?: boolean; now?: number } = {}): Snapshot {
   // Best effort, for every caller: no git, a broken repo or a busy one never fails a command (SPEC History;
   // session end forces one and had no catch, SNAPSHOT-03).
   try {
@@ -48,13 +50,13 @@ export function snapshot(lib: Library, opts: { force?: boolean; now?: number } =
     mkdirSync(join(lib.root, ".ore"), { recursive: true });
     // One snapshot at a time: a second one's staging, outside the library lock, changed the files the first had
     // staged before it committed, so a snapshot could hold half of a later write (SNAPSHOT-01, F643's guard).
-    return tryWithLock(join(lib.root, ".ore", "snapshot.lock"), () => take(lib, m, now)) ?? { committed: false };
+    return tryWithLock(join(lib.root, ".ore", "snapshot.lock"), () => take(lib, m, now)) ?? { committed: false, busy: true };
   } catch {
     return { committed: false };
   }
 }
 
-function take(lib: Library, m: string, now: number): { committed: boolean } {
+function take(lib: Library, m: string, now: number): Snapshot {
   writeFileSync(m, ""); // before git runs: a library where git fails tries again in ten minutes, not on every command
   if (historyPaused(lib)) return { committed: false };
   // A killed writeAtomic can leave .<name>.<pid>.<time>.tmp beside the original. Only the
@@ -68,7 +70,7 @@ function take(lib: Library, m: string, now: number): { committed: boolean } {
   if (!staged) {
     writeFileSync(m, "");
     utimesSync(m, new Date(0), new Date(0)); // a write was out: the next command snapshots, not one ten minutes on
-    return { committed: false };
+    return { committed: false, ...(staged === undefined ? { busy: true } : {}) };
   }
   if (git(lib, "diff", "--cached", "--quiet").exitCode === 0) return { committed: false };
   return { committed: git(lib, "commit", "-q", "--no-verify", "-m", `Snapshot ${new Date(now).toISOString()}`).exitCode === 0 };
