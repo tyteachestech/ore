@@ -82,9 +82,19 @@ export class History {
   /** The newest undo or redo still out: the next one runs after it, so writes land in the order he asked. */
   private tail: Promise<unknown> | null = null;
 
+  /** The steps now undone in the library, whatever the stacks say while a write is out. */
+  private undone = new WeakSet<Step>();
+
   /** Runs one undo or redo of `step` once its turn comes: after the step's own write (`hold`), and after every
-   *  undo and redo asked before it. With nothing out it runs at once. A step whose write failed is not run. */
-  private turn(step: Step, run: () => Promise<unknown>): Promise<unknown> {
+   *  undo and redo asked before it. With nothing out it runs at once. A step whose write failed is not run, and nor
+   *  is a redo whose undo failed (or an undo whose redo did): what it would do again still stands. */
+  private turn(step: Step, what: "undo" | "redo"): Promise<unknown> {
+    const run = async () => {
+      if (this.undone.has(step) === (what === "undo")) return;
+      await step[what]!();
+      if (what === "undo") this.undone.add(step);
+      else this.undone.delete(step);
+    };
     const prior = this.tail;
     const wait = step.pending;
     const p = !prior && !wait
@@ -114,16 +124,22 @@ export class History {
   /** A write that failed leaves the library as it was, so its step goes back: ⌘Z (or ⇧⌘Z) tries it again. One
    *  that can never apply (`Stale`: what it would take back is gone or was changed since) leaves the history, so the
    *  next ⌘Z goes on to the step before (history recovery pass, app-02). */
-  private watch(step: Step, run: Promise<unknown>, what: "undo" | "redo") {
+  private watch(step: Step, run: Promise<unknown>, what: "undo" | "redo", /** The steps that stood before it on its stack. */ under: Step[]) {
+    const branch = this.branch;
     run.then(() => this.onLanded?.(step), (e) => {
       const [from, to] = what === "undo" ? [this.future, this.past] : [this.past, this.future];
-      const i = from.indexOf(step);
-      if (i >= 0) from.splice(i, 1);
-      if (!(e instanceof Stale) && !to.includes(step)) to.push(step);
+      const drop = (list: Step[]) => void (list.includes(step) && list.splice(list.indexOf(step), 1));
+      drop(from);
+      if (e instanceof Stale) drop(to);
+      // Back where it was, under anything he did since; a redo he has done something new after is over.
+      else if (!to.includes(step) && (what === "undo" || branch === this.branch)) to.splice(to.findLastIndex((s) => under.includes(s)) + 1, 0, step);
       this.onChange?.();
       this.onFail?.(step, e, what);
     });
   }
+
+  /** Counts the times the redo steps were let go. */
+  private branch = 0;
 
   /** A new step; anything undone before it can no longer be redone. */
   push(step: Step) {
@@ -131,6 +147,7 @@ export class History {
     forgetTyping();
     this.past = [...this.past.slice(1 - LIMIT), step];
     this.future = [];
+    this.branch++;
     this.onChange?.();
   }
 
@@ -139,8 +156,9 @@ export class History {
   undo(): Step | undefined {
     const step = this.past.pop();
     if (!step) return;
-    this.watch(step, this.turn(step, step.undo), "undo");
+    this.watch(step, this.turn(step, "undo"), "undo", [...this.past]);
     this.future = step.redo ? [...this.future, step] : [];
+    if (!step.redo) this.branch++;
     this.onChange?.();
     return step;
   }
@@ -150,7 +168,7 @@ export class History {
     const step = this.future.pop();
     if (!step?.redo) return;
     this.past.push(step);
-    this.watch(step, this.turn(step, step.redo), "redo");
+    this.watch(step, this.turn(step, "redo"), "redo", [...this.future]);
     this.onChange?.();
     return step;
   }
@@ -159,10 +177,12 @@ export class History {
    *  step). Returns false when it was already undone or forgotten. */
   take(step: Step): boolean {
     if (!this.past.includes(step)) return false;
+    const under = this.past.slice(0, this.past.indexOf(step));
     this.past = this.past.filter((s) => s !== step);
-    const run = this.turn(step, step.undo);
+    const run = this.turn(step, "undo");
     this.future = step.redo ? [...this.future.filter((s) => s !== step), step] : [];
-    this.watch(step, run, "undo");
+    if (!step.redo) this.branch++;
+    this.watch(step, run, "undo", under);
     this.onChange?.();
     return true;
   }
@@ -170,9 +190,10 @@ export class History {
   /** Does one undone step again, from its own toast's Redo. */
   again(step: Step): boolean {
     if (!step.redo || !this.future.includes(step)) return false;
+    const under = this.future.slice(0, this.future.indexOf(step));
     this.future = this.future.filter((s) => s !== step);
     this.past.push(step);
-    this.watch(step, this.turn(step, step.redo), "redo");
+    this.watch(step, this.turn(step, "redo"), "redo", under);
     this.onChange?.();
     return true;
   }

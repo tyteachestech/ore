@@ -1,4 +1,4 @@
-import { hasMark, markStatus, markText, plannedText, markView, PICK_CHANGED, PLAN_CHANGED, withMarkText } from "./marks.ts";
+import { hasMark, markStatus, markText, plannedText, markView, PICK_CHANGED, PLAN_CHANGED, USE_CHANGED, withMarkText } from "./marks.ts";
 import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type AnnotationPatch } from "./annotations.ts";
 import { addSnippet } from "./ingest/index.ts";
 import { listItems, type Item } from "./items.ts";
@@ -171,7 +171,9 @@ export interface TriedInput {
   at?: string;
   mine?: boolean;
   /** One step back (Undo): a tried try goes back to "to try" and its reflection goes too; a try
-   *  re-planned with `next` gets its last round back as it was. Redo sends the step again. */
+   *  re-planned with `next` gets its last round back as it was. Redo sends the step again.
+   *  With `last`, that one use comes off whole, given as it was saved (`reflection`, `next`, `mine`): uses and plans
+   *  written since stay, and a use changed since is refused. */
   undo?: boolean;
 }
 
@@ -187,6 +189,16 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
     const planned = plannedText(annotation) || undefined;
     const reflection = input.reflection?.trim() || undefined;
     const next = input.next?.trim() || undefined;
+    if (input.undo && input.last !== undefined) {
+      const mine = status === "done" && annotation.done_at === input.last;
+      const uses = annotation.uses ?? [], use = mine ? annotation : uses.find((u) => u.ts === input.last);
+      if (!use || mine !== !!input.mine || use.reflection !== reflection) throw new Error(USE_CHANGED);
+      if (mine) return { tried: save({ status: "open", reflection: undefined, line: undefined, done_at: undefined, used_under: undefined }), item, card: false };
+      const was = uses.at(-1) === use ? uses.at(-1)!.plan : undefined;
+      // His plan goes back only while it is still the one this use gave it. His note on the passage was the plan unless he wrote one.
+      const back = next && status === "open" && plan === next && was !== undefined ? { note: was === plannedText(withMarkText(annotation, "apply", "")) ? undefined : was } : {};
+      return { tried: save({ uses: uses.filter((u) => u !== use), ...back }), item, card: false };
+    }
     if (input.undo) {
       const last = status === "open" && !annotation.reflection ? annotation.uses?.at(-1) : undefined;
       // His note on the passage was the plan, unless he had written one, which a try he keeps going with still holds.
@@ -195,7 +207,7 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
         : save({ status: "open", reflection: undefined, line: undefined, done_at: undefined, used_under: undefined });
       return { tried, item, card: false };
     }
-    if (next && input.ifPlan !== undefined && input.ifPlan !== (plan ?? "")) throw new Error(PLAN_CHANGED);
+    if (input.next !== undefined && input.ifPlan !== undefined && input.ifPlan !== (plan ?? "")) throw new Error(PLAN_CHANGED);
     if (input.last !== undefined) {
       const last = status === "open" ? annotation.uses?.at(-1) : undefined;
       if (!last || last.ts !== input.last) throw new Error("This try has no saved use to change. Reopen it to see the latest changes.");

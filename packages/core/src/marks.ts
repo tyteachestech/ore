@@ -2,6 +2,7 @@ import type { Annotation, AnnotationStatus, Intent } from "./annotations.ts";
 
 /** A later choice makes this Undo inapplicable. The command bridge carries the message as text. */
 export const PICK_CHANGED = "This choice changed. Check the latest plan.";
+export const USE_CHANGED = "This use changed since you saved it, so it stays.";
 export const PLAN_CHANGED = "This plan changed. Check the latest version before saving.";
 
 export const MARKS = ["card", "question", "apply"] as const;

@@ -1,5 +1,5 @@
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { PICK_CHANGED, PLAN_CHANGED, triedText } from "../../../packages/core/src/marks";
+import { PICK_CHANGED, PLAN_CHANGED, USE_CHANGED, triedText } from "../../../packages/core/src/marks";
 import { Grow } from "./Grow";
 import { Stale } from "./history";
 import { Hint } from "./Hint";
@@ -128,7 +128,7 @@ const owed = new Set<string>();
 
 const stale = (e: unknown): never => {
   const message = errorText(e);
-  throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
+  throw message.includes(PLAN_CHANGED) || message.includes(USE_CHANGED) ? new Stale(message) : e;
 };
 
 /** Changes the use he saved last: its words, the plan from here on, or that it makes the try his. `t`: the try as it
@@ -152,7 +152,7 @@ export const amendUse = (t: Try, text: string, mine: boolean, next?: string, /**
       clearTryMoment(t.id);
       // His again to practise: the round closes with the words it had, under the plan it had.
       if (mine) await ore("tried", t.id, ...(was ? [opt("text", was)] : []), ...(next && t.note ? [opt("next", t.note)] : ["--again"]));
-      else await ore("tried", t.id, which, opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : []));
+      else await ore("tried", t.id, which, opt("text", was), ...(next ? [opt("next", t.note ?? ""), opt("if-plan", next)] : [])).catch(stale);
       for (const heard of useStands) heard(keyOf(t.id, text, next), false);
     },
   };
@@ -174,8 +174,8 @@ export const writeUse = (t: Try, text: string, mine: boolean, next?: string, col
   },
   undo: async () => {
     clearTryMoment(t.id);
-    await ore("tried", t.id, "--undo");
-    if (!mine) await ore("tried", t.id, "--undo");
+    // The use as it was saved, and that one alone: another window or the phone may have written since.
+    await ore("tried", t.id, "--undo", opt("last", at), ...(text ? [opt("text", text)] : []), ...(mine ? ["--mine"] : next ? [opt("next", next)] : [])).catch(stale);
     for (const heard of useStands) heard(keyOf(t.id, text, next), false);
   },
   };

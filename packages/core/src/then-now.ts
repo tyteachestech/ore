@@ -27,7 +27,8 @@ export function firstAnswers<R extends Pick<Review, "card" | "ts" | "rating">>(r
 export function explanationPair(reviews: readonly Review[], question: (r: Review) => string | undefined, latest: ReadonlySet<Review>): ExplanationPair | undefined {
   const groups = new Map<string, Review[]>();
   for (const r of reviews) {
-    if (!r.answer?.trim() || !r.question_hash) continue;
+    // A line edited by hand can hold a number, and its rating still counts.
+    if (typeof r.answer !== "string" || !r.answer.trim() || !r.question_hash) continue;
     const key = JSON.stringify([r.card, r.variant, r.question_hash]);
     const group = groups.get(key) ?? [];
     group.push(r);
