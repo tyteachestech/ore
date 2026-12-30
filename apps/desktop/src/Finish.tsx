@@ -4,15 +4,16 @@ import { KeyPointIcon, KeyPointOff, CaretDown, CaretUp, Check, Circle, CircleHal
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Grow } from "./Grow";
-import { draftExercises, drafting } from "./drafting";
+import { draftExercises, drafting, isDrafting } from "./drafting";
 import { ExerciseText } from "./ExerciseText";
 import { spoken } from "./math-md";
 import { Hint } from "./Hint";
-import { is } from "./keys";
+import { inTextField, is } from "./keys";
 import { cancelOre, ore, oreJob, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Prequestion, type Skill } from "./ore";
 import { leftForMac } from "./home-path";
+import { statusArgs } from "./list-actions";
 import { stampBefore, VIDEO_END } from "./transcript";
-import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
+import { errorText, focusPicked, inQuotes, kept, stepLabel, type Notify } from "./util";
 import { Spinner, OVER_MS, useLate, Working } from "./Working";
 
 /** What Finish needs from the source note: wait for a pending edit before the CLI appends to notes.md, then show the
@@ -51,7 +52,7 @@ type Props = NotesSync & {
 const SURE = ["Guess", "Think so", "Sure"] as const;
 
 // Typed text survives closing the panel (Esc) and reopening it while the reader stays open (D52).
-type Draft = { step: number; recall: string; answers: string[]; conf: (number | undefined)[]; use: string; leave: string; qs: Prequestion[]; feedback?: boolean };
+type Draft = { step: number; recall: string; answers: string[]; conf: (number | undefined)[]; use: string; leave: string; qs: Prequestion[]; feedback?: boolean; unsaved?: boolean };
 const drafts = new Map<string, Draft>();
 /** It survives quitting the app too (for a day, `kept`), once he has typed something: kept without the questions
  *  (they are read from the source again) but with what they were and when it was written, so a draft for questions
@@ -92,6 +93,8 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
   const upTo = useMemo(() => partway ? (stampBefore(doc.body, reached) ?? headingBefore(doc.body, reached, doc.title)) : undefined, [partway, doc.body, reached, doc.title]);
   const [step, setStep] = useState(draft?.step ?? 0); // 0 recall, 1..n questions, n + 1 done
   const [recall, setRecall] = useState(draft?.recall ?? doc.recall?.text ?? "");
+  /** Marked done without saving it: the receipt leaves it out, and it stays in the panel for an Undo to go back to. */
+  const [unsaved, setUnsaved] = useState(draft?.unsaved ?? false);
   const [answers, setAnswers] = useState(() => draft?.answers ?? qs.map((q) => q.after ?? ""));
   const [conf, setConf] = useState<(number | undefined)[]>(() => draft?.conf ?? qs.map((q) => q.confidence));
   const [use, setUse] = useState(draft?.use ?? "");
@@ -127,12 +130,12 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
   const isChecked = qi >= 0 && checked[qi]!;
 
   useEffect(() => {
-    drafts.set(doc.id, { step, recall, answers, conf, use, leave, qs, feedback: wantFeedback });
+    drafts.set(doc.id, { step, recall, answers, conf, use, leave, qs, feedback: wantFeedback, unsaved });
     // Once the source is Done only the closing card's line is his unsaved work.
     const typed = marked ? !!use.trim() : wantFeedback || recall !== (doc.recall?.text ?? "") || answers.some((a, i) => a !== (qs[i]?.after ?? "")) || !!use.trim() || leave !== (doc.leave_out?.text ?? "");
-    if (typed) keptDrafts.set(doc.id, marked ? { step, recall: "", answers: [], conf: [], use, leave: "", asked: askedIn(qs) } : { step, recall, answers, conf, use, leave, feedback: wantFeedback, asked: askedIn(qs) });
+    if (typed) keptDrafts.set(doc.id, marked ? { step, recall: "", answers: [], conf: [], use, leave: "", asked: askedIn(qs) } : { step, recall, answers, conf, use, leave, feedback: wantFeedback, unsaved, asked: askedIn(qs) });
     else keptDrafts.delete(doc.id);
-  }, [doc.id, step, recall, answers, conf, use, leave, qs, marked, wantFeedback]);
+  }, [doc.id, step, recall, answers, conf, use, leave, qs, marked, wantFeedback, unsaved]);
 
   // D56: key points for every prequestion, written while he does the free recall.
   const pointsRun = useRef<Promise<unknown> | null>(null);
@@ -216,25 +219,75 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
     f?.setSelectionRange(f.value.length, f.value.length);
   }, [step, isChecked]);
 
-  /** `back`: settles once he is back from the panel; a failure says so only then, in front of "Finished …". */
-  function enrich(back: Promise<unknown>) {
-    // Drafts review items from Card highlights and the prequestions (D19), after the recall
-    // feedback so the prompts' rubrics include what he missed.
-    // Run in the app, not detached, so a failure says why at once, wherever he has gone, with a retry.
-    const run = () => draftExercises(doc.id, doc.title, ore, notify, back);
-    if (PHONE) return; // Cards are drafted on the Mac (D78.3); said once in the panel, not as a failure.
-    // Being drafted from here on, the wait for the recall's feedback included: Review this source says so (F734).
-    if (feedbackRun.current) void drafting(doc.id, feedbackRun.current.then(run, run));
-    else void run();
-  }
-
   /** Saving the recall failed: offer a way out that doesn't need it. */
   const [recallFailed, setRecallFailed] = useState(false);
 
   const [moment, setMoment] = useState(false);
+  // A source is finished at the status write, even if he leaves the Reader before it lands.
+  // Only the explicit Done closes the Reader. Either exit drafts once and reveals the same step.
+  const away = useRef(false);
+  const complete = useRef<((left: boolean) => void) | null>(null);
+  useEffect(() => {
+    away.current = false;
+    return () => {
+      away.current = true;
+      complete.current?.(true);
+    };
+  }, []);
+
   async function markDone() {
-    await ore("status", doc.id, "done");
-    setMarked(true);
+    const message = `Finished ${inQuotes(doc.title)}`;
+    let active = true;
+    let started = false;
+    let gone: (() => void) | undefined;
+    // A drafting failure waits until he is back from the panel, in front of “Finished …”.
+    const back = new Promise<void>((ok) => (gone = ok));
+    const draft = () => {
+      if (!active) {
+        started = false; // Undo during feedback. A later Redo can still draft.
+        return;
+      }
+      return draftExercises(doc.id, doc.title, ore, notify, back);
+    };
+    const finishWork = (left: boolean) => {
+      if (!active) return;
+      if (!started && !PHONE) {
+        started = true;
+        // Include what he missed in the rubrics. Review counts this wait as drafting (F734).
+        const feedback = feedbackRun.current;
+        if (feedback) void drafting(doc.id, feedback.then(draft, draft));
+        else void draft();
+      }
+      if (left && gone) {
+        forget.show?.(message + (isDrafting(doc.id) ? " · drafting its exercises" : ""));
+        gone();
+        gone = undefined;
+      }
+    };
+    const restore = async (on: boolean) => {
+      // Record Undo at the press, before waiting for the save: he may leave in between.
+      if (!on) active = false;
+      if (!(await saved)) return;
+      try {
+        await ore("status", doc.id, ...statusArgs(doc, on ? "done" : "reading")); // a source Done before keeps its first date
+        active = on;
+      } catch (e) {
+        active = !on;
+        if (away.current) finishWork(true);
+        throw e;
+      }
+      if (!away.current) {
+        setMarked(on);
+        onMarked?.(on);
+      } else if (on) finishWork(true);
+    };
+    const forget = notify(message, "quiet", () => restore(false), () => restore(true));
+    const write = ore("status", doc.id, "done");
+    const saved = write.then(() => true, () => (forget(), false));
+    await write;
+    complete.current = finishWork;
+    if (away.current) finishWork(true);
+    else setMarked(true);
     // The recall and answers he didn't save are left behind with the source Done; only the closing card's line remains.
     dropDraft(doc.id);
   }
@@ -281,6 +334,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       if (left === null) return;
       if (recall.trim()) {
         await ore("recall", doc.id, opt("text", recall.trim()));
+        setUnsaved(false);
         onNotes();
         // Feedback on the recall is AI, which the phone can't run (D78.3): nothing to wait for or fail.
         if (!PHONE) setWantFeedback(true);
@@ -325,8 +379,7 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
   const saveUse = () => ore("notes", doc.id, opt("append", use.trim()), opt("heading", "Use and connections")).then(onNotes);
   const used = notes?.match(/(?:^|\n)## Use and connections\n([\s\S]*?)(?=\n## |$)/)?.[1]!.trim();
 
-  // Its step goes on the history only after the write and the moment (App's onDone): ⌘Z meanwhile waits for it
-  // (F481), so it takes back the finish, not the step before it.
+  // Keep Undo behind the optional line and the closing moment.
   const finish = (then?: () => void) => whileOut(finishNow(then));
   async function finishNow(then?: () => void) {
     setBusy(true);
@@ -335,22 +388,21 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
       if (use.trim()) await saveUse();
     } catch (e) {
       notify(errorText(e), "error");
-      onMarked?.(false);
+      if (!away.current) onMarked?.(false);
       setBusy(false);
       return;
     }
-    onMarked?.(true);
+    if (!away.current) onMarked?.(true);
     dropDraft(doc.id);
     // Drafting starts at once, so a window closed during the moment still drafts the cards.
-    let gone = () => {};
-    enrich(new Promise<void>((ok) => (gone = ok)));
+    complete.current?.(false);
     // Done on "Done with this source?": a second of "Source finished" before going back (D106).
     if (!marked) {
       setMoment(true);
       await new Promise((go) => setTimeout(go, 1100));
     }
-    (then ?? onDone)();
-    gone();
+    if (!away.current) (then ?? onDone)();
+    complete.current?.(true);
   }
 
   /** Quizzed without finishing: the source stays in To read and nothing is drafted yet; the next
@@ -374,14 +426,16 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
     });
   }
 
-  /** "Just mark done": straight to the closing card; its Done drafts the cards. */
+  /** "Just mark done": straight to the closing card. Leaving it starts drafting. */
   async function skipQuiz() {
     setSkipping(true);
     try {
       const left = await applyScope(false);
       if (left === null) return;
       await markDone();
+      if (away.current) return;
       onMarked?.(true);
+      setUnsaved(true);
       setStep(left + 1);
     } catch (e) {
       notify(errorText(e), "error");
@@ -465,9 +519,10 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (blocked) return;
+      if (blocked || e.defaultPrevented || e.isComposing) return;
       const t = e.target as HTMLElement;
-      const typing = t.tagName === "INPUT" || t.tagName === "TEXTAREA";
+      const typing = inTextField(e);
+      if (t.closest?.(".tutor") || (typing && !panel.current?.contains(t))) return;
       if (is(e, "finish")) {
         e.preventDefault();
         primary();
@@ -707,9 +762,9 @@ export function Finish({ doc, reached, notes, blocked, setReveal, keyPoint, onCa
               </div>
             </div>
           )}
-          {(recall.trim() || !!(made && (made.highlights || made.questions))) && (
+          {((recall.trim() && !unsaved) || !!(made && (made.highlights || made.questions))) && (
             <ul className="quiz-made-list">
-              {recall.trim() && <li>Your recall, saved to the source note</li>}
+              {recall.trim() && !unsaved && <li>Your recall, saved to the source note</li>}
               {!!made?.highlights && <li>{made.highlights} {made.highlights === 1 ? "highlight" : "highlights"}</li>}
               {!!made?.questions && <li>{made.questions} {made.questions === 1 ? "question" : "questions"}, {doc.skills.length ? "waiting on the skill page" : "in Collected"}</li>}
             </ul>

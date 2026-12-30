@@ -38,7 +38,8 @@ export const marksAfter = (a: Annotation, intent: Intent, on: boolean): Mark[] =
 /** Apply only what changed during the first save. A selection that extends an older passage
  *  inherits its other marks, writing and history even if he typed before its id came back. */
 function pendingEdits(saved: Annotation, draft: Annotation, row: Annotation) {
-  let a = saved;
+  const resized = draft.start !== row.start || draft.exact !== row.exact;
+  let a = resized ? { ...saved, exact: row.exact, start: row.start, end: row.end } : saved;
   for (const mark of MARKS) {
     if (hasMark(draft, mark) || hasMark(row, mark)) a = marked(a, mark, hasMark(row, mark));
   }
@@ -90,7 +91,7 @@ export function highlights(io: {
 
   const idOf = (id: string) => saved.get(id) ?? id;
   let editNumber = 0;
-  type Edit = Mark | `text:${Field}`;
+  type Edit = "span" | Mark | `text:${Field}`;
   const edits = new Map<string, Partial<Record<Edit, number>>>();
   const editing = (id: string, field: Edit) => {
     const n = ++editNumber;
@@ -351,6 +352,35 @@ export function highlights(io: {
 
   return {
     spanStep,
+    /** An edge he let go: shown and on the history at once, even while a stand-in waits for its id; Undo waits for
+     *  the write. `moved` paints a span on the page: the one Undo or Redo brings, or with `failed` the last one saved,
+     *  which a refused move goes back to, never to an edge that was itself refused. */
+    async resize<S extends Pick<Annotation, "exact" | "start">>(id: string, from: S, to: S, moved: (at: S, failed?: true) => void) {
+      const current = editing(id, "span"), base = baseOf<S>(id, "span", from);
+      let before = from;
+      const show = ({ exact, start }: S) =>
+        set((l) => l.map((a) => same(a.id, id) ? { ...a, exact, start, end: start + exact.length } : a));
+      show(to);
+      const wake = wakeOnLanding();
+      const write = track(realId(id).then((rid) => annotateWaking(wake, rid, [opt("exact", to.exact), "--start", String(to.start)])));
+      const step = () => spanStep(idOf(id), before, to, (on) => moved(on ? to : before));
+      const forget = io.notify("Moved the highlight’s edge", "quiet", () => step().remove(), () => step().bring());
+      forget.hold(write);
+      try {
+        await write;
+        before = base.saved;
+        base.saved = to;
+      } catch (e) {
+        forget();
+        if (current()) {
+          show(base.saved);
+          moved(base.saved, true);
+        }
+        throw e;
+      } finally {
+        settledBase(base);
+      }
+    },
     /** The highlights on screen. */
     list: () => list,
     set,

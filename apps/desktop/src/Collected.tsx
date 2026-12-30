@@ -94,6 +94,14 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
   }, [anns, ready]);
   useEffect(() => {
     if (!pop) return;
+    // A second mark before +1 clears restarts the same pop. Replacing the button
+    // would drop a press or keyboard focus when the feedback changes.
+    if (!PHONE && pop.n > 1) {
+      const chip = chips.current.get(pop.intent);
+      for (const a of chip?.getAnimations?.() ?? []) {
+        if ("animationName" in a && a.animationName === "collected-pop") a.currentTime = 0;
+      }
+    }
     const t = setTimeout(() => setPop(null), 1760); // past the "+1" (820ms in, 900ms long: styles.css)
     return () => clearTimeout(t);
   }, [pop]);
@@ -133,7 +141,6 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
     return (
       <div className="collected" role="group" aria-label="Collected in this source">
         <button
-          key={!PHONE && pop ? `all-${pop.n}` : "all"}
           ref={(el) => INTENTS.forEach((i) => void (el ? chips.current.set(i, el) : chips.current.delete(i)))}
           className={`collected-chip all${pop ? " pop" : ""}`}
           aria-label={`${total} collected`}
@@ -155,14 +162,13 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
         return (
           <Hint key={i} text={`${collectedCount(i, counts[i]).toLowerCase()} collected here`} keys="collected" side="top">
             <button
-              key={popping ? `${i}-${pop.n}` : i}
               ref={(el) => void (el ? chips.current.set(i, el) : chips.current.delete(i))}
               className={`collected-chip ${i}${popping ? " pop" : ""}`}
               aria-label={collectedCount(i, counts[i])}
               aria-pressed={kind === i}
               onClick={() => onOpen(i)}
             >
-              {popping && <span className="plus" aria-hidden="true">+1</span>}
+              {popping && <span key={pop.n} className="plus" aria-hidden="true">+1</span>}
               <Glyph size={15} weight="fill" aria-hidden="true" />
               {counts[i]}
             </button>

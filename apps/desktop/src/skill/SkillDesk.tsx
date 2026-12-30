@@ -65,6 +65,10 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
   const [tab, setTab] = useHeld<Exclude<View, "tries">>(`tab ${skill.id}`, "home");
   const first = useSkillOpening(skill, blocked);
   const view: View = sub ? "tries" : tab, home = view === "home";
+  // Show from Add opens Reading over a remembered Note, also when this page is already here; his next press on a tab still counts.
+  useLayoutEffect(() => {
+    if (sources?.reveal) setTab("read");
+  }, [sources?.reveal]);
   const [question, setQuestion] = useHeld<string | null>(`question ${skill.id}`, null);
   const [asking, setAsking] = useState(false);
   const [since] = useState(() => Date.now());

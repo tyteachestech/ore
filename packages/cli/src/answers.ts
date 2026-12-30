@@ -4,7 +4,7 @@
 // imports these and nothing else from here; before this file it kept its own copies, and one had drifted (a search
 // hit's `item` and `snippet`).
 import type {
-  AnchoredAnnotation, archiveSkill, setItemArchived, setItemPinned, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
+  AnchoredAnnotation, appendNote, archiveSkill, setItemArchived, setItemPinned, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 export type { AddedCourse, AddedSource, AppliedFiling, InboxImports, QuestionList, SavedTry, SourceList, TryList } from "./cmd-items.ts";
@@ -57,6 +57,7 @@ export type Explained = Said<typeof explainTerm>;
 export type Recap = Said<typeof recapAt>;
 /** `ore research`. */
 export type Research = Said<typeof research>;
+export type AppendedNote = Awaited<ReturnType<typeof appendNote>>;
 /** `ore notes`; `kept_from_feed` when the line he wrote kept a Feed post as a source. */
 export type Notes = NotesResult & { kept_from_feed?: boolean; /** An append: whether the note lacked it, so this put it there. */ added?: boolean };
 /** `ore diagram`. */

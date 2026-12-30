@@ -18,7 +18,7 @@ import { useQuestionDraft } from "./Questions";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
 import { SearchButton, SearchField } from "./HeadSearch";
-import { blocksOf, FocusBox, startBlock, textRange } from "./Focus";
+import { blocksOf, FocusBox, lastBlockBefore, startBlock, textRange } from "./Focus";
 import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./still";
@@ -979,11 +979,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const [sure, setSure] = useState<string | null>(null);
   const pickedId = popup?.id ?? null;
   useEffect(() => setSure(null), [pickedId]);
+  const pickedWords = hl.find(pickedId)?.exact.replace(/\s+/g, " ").trim() || null;
   useEffect(() => {
-    p.onPicked?.(pickedId ? annOf(pickedId)?.exact.replace(/\s+/g, " ").trim() || null : null);
+    p.onPicked?.(pickedWords);
     return () => p.onPicked?.(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickedId]);
+  }, [pickedId, pickedWords]);
   const [zoom, setZoom] = useState<Zoomed | null>(null);
   const zoomed = useRef(false);
   zoomed.current = !!zoom;
@@ -2605,7 +2606,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   function onSource(run: () => void) {
     if (!PHONE) return run();
     p.onCloseSide();
-    setTimeout(run, 320);
+    // Let the close commit even without a slide. Leaving this source detaches its scroller.
+    setTimeout(() => { if (scrollRef.current) run(); }, still() ? 0 : 320);
   }
 
   /** Where he is, as a source offset: the word being spoken, or the block a third of the way down. */
@@ -2639,7 +2641,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       range = skeletonRange(index, words.pos[currentWord.current]!, words.end[currentWord.current]!);
     } else {
       const view = band();
-      const last = blocksOf(docEl.current).findLast((b) => rectOf(b).top < view.bottom - 24);
+      const last = lastBlockBefore(docEl.current, view.bottom - 24);
       range = last ? textRange(last, last) : null;
     }
     const q = range && sourceQuote(src, doc.body, index, range);
@@ -2884,9 +2886,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   function moveBetween(id: string, from: Range, to: Range) {
     return (on: boolean) => {
-      ranges.current.set(id, on ? to : from);
+      ranges.current.set(idOf(id), on ? to : from);
       setRepaint((n) => n + 1);
-      setPopup((cur) => (cur?.id === id ? null : cur));
+      setPopup((cur) => (sameId(cur?.id, id) ? null : cur));
     };
   }
 
@@ -2911,22 +2913,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // the edge back, and the highlight is untouched again.
     const wasFresh = sameId(fresh.current, id);
     if (wasFresh) fresh.current = null;
-    let rid: string | undefined;
     ranges.current.set(id, range);
-    setAnns((l) => l.map((x) => (isAnn(x, id) ? { ...x, exact: q.exact, start: q.start, end: q.start + q.exact.length } : x)));
     setRepaint((n) => n + 1);
     openPopup(id, range);
     try {
-      rid = await realId(id);
-      await annotate(rid, opt("exact", q.exact), "--start", String(q.start));
-      const s = hl.spanStep(rid, from, to, moveBetween(rid, from.range, to.range));
-      p.notify("Moved the highlight’s edge", "quiet", s.remove, s.bring);
+      await hl.resize(id, from, to, (at, failed) => {
+        ranges.current.set(idOf(id), at.range);
+        setRepaint((n) => n + 1);
+        setPopup((cur) => (!sameId(cur?.id, id) ? cur : failed && cur ? { ...cur, ...popupAt(at.range) } : null));
+        if (failed && wasFresh && fresh.current === null) fresh.current = idOf(id);
+      });
     } catch (e) {
-      ranges.current.set(id, was);
-      setAnns((l) => l.map((x) => (isAnn(x, id) ? { ...x, exact: from.exact, start: from.start, end: from.start + from.exact.length } : x)));
-      setRepaint((n) => n + 1);
-      setPopup((cur) => (cur?.id === id ? { ...cur, ...popupAt(was) } : cur));
-      if (wasFresh && fresh.current === null) fresh.current = rid ?? id;
       p.notify(placeError(e), "error");
     }
   }
@@ -4012,7 +4009,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // The bar waits for his finger to lift: come up under a long press still held, the lift lands on the bar and
     // iOS runs the selection from there back to the start of the text (F2374).
     let down = false;
-    let waiting = false;
+    let waiting: StaticRange | null = null;
     /** The selection at its last change, to tell a handle he moves from a new selection. */
     let seen: Range | null = null;
     const selected = () => {
@@ -4022,8 +4019,23 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const r = sel.getRangeAt(0);
       return el.contains(r.startContainer) && el.contains(r.endContainer) ? r : null;
     };
+    const offer = () => {
+      timer = 0;
+      const held = waiting;
+      waiting = null;
+      const r = selected();
+      if (!r) return setTouchSel(null);
+      // The handles may have moved before selectionchange arrives. A live Range would move with them.
+      if (held && (r.startContainer !== held.startContainer || r.startOffset !== held.startOffset ||
+          r.endContainer !== held.endContainer || r.endOffset !== held.endOffset)) return settle();
+      if (down) return void (waiting = new StaticRange(r));
+      touchRange.current = r.cloneRange();
+      setTouchSel("ready");
+    };
     const settle = () => {
       clearTimeout(timer);
+      timer = 0;
+      waiting = null;
       const now = selected();
       // A handle moved before the bar first came up: the page stays under it, as it does after (below).
       if (now && seen && !down && keepsEnd(seen, now) && String(seen) !== String(now)) cleared.current = seen;
@@ -4032,24 +4044,22 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // Clear the full-width bar as soon as the handle moves. Waiting for the colours left the
       // bottom line under a button, so dragging to it could no longer turn the page.
       setTouchSel("moving");
-      timer = window.setTimeout(() => {
-        if ((waiting = down)) return;
-        const r = selected();
-        if (!r) return setTouchSel(null);
-        touchRange.current = r.cloneRange();
-        setTouchSel("ready");
-      }, 300);
+      timer = window.setTimeout(offer, 300);
     };
     // The page moving the selection clear of the bar (below) is no scroll of his: the bar stays.
     const scrolled = () => performance.now() > clearing.current && settle();
-    const pressed = () => void (down = true);
+    const moved = () => { if (waiting || timer) settle(); };
+    const pressed = () => { down = true; moved(); };
     const lifted = (e: globalThis.TouchEvent) => {
       down = e.touches.length > 0;
-      if (!down && waiting) settle();
+      if (e.type === "touchcancel") return moved();
+      // Let the lift finish before showing the bar, without waiting another 300 ms on the same words.
+      if (!down && waiting) timer = window.setTimeout(offer, 0);
     };
     document.addEventListener("selectionchange", settle);
     document.addEventListener("scroll", scrolled, true);
     document.addEventListener("touchstart", pressed, { passive: true });
+    document.addEventListener("touchmove", moved, { passive: true });
     document.addEventListener("touchend", lifted);
     document.addEventListener("touchcancel", lifted);
     return () => {
@@ -4057,6 +4067,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       document.removeEventListener("selectionchange", settle);
       document.removeEventListener("scroll", scrolled, true);
       document.removeEventListener("touchstart", pressed);
+      document.removeEventListener("touchmove", moved);
       document.removeEventListener("touchend", lifted);
       document.removeEventListener("touchcancel", lifted);
     };

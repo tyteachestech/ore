@@ -85,3 +85,64 @@ test("the plan on today's path is the one asked about; without it, the one left 
   store.set("ore.path", JSON.stringify({ day: "2000-01-01", plan: "new" }));
   expect(firstAsked(plans)?.id).toBe("old");
 });
+
+test("only the check-in uses the picker’s plan preference, once, while it is current", async () => {
+  const { askAhead } = await import("../src/ahead");
+  const { asksPlans } = await import("../src/try-asked");
+  const { ore } = await import("../src/ore");
+  const g = globalThis as { window?: unknown };
+  const was = g.window;
+  let reads = 0, fail = false;
+  let enabled: boolean | undefined;
+  g.window = { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
+    if (args[0] === "goal") return {};
+    reads++;
+    if (fail) throw new Error("Library busy");
+    return { review: { ask_plans: enabled } };
+  } } };
+  try {
+    enabled = false;
+    askAhead("settings");
+    expect(await asksPlans()).toBe(false); // Ten minutes reads independently
+    expect(await asksPlans(() => true)).toBe(false);
+    expect(reads).toBe(2);
+    enabled = undefined; // an older library
+    expect(await asksPlans(() => true)).toBe(true);
+    expect(reads).toBe(3);
+    for (const on of [false, true]) {
+      askAhead("settings");
+      await ore("goal", `--ask-plans=${on}`); // change and Undo
+      enabled = on;
+      expect(await asksPlans(() => true)).toBe(on);
+    }
+    fail = true;
+    askAhead("settings");
+    fail = false;
+    expect(await asksPlans(() => true)).toBe(true);
+    fail = true;
+    expect(await asksPlans(() => true)).toBe(false);
+  } finally {
+    dropAhead();
+    g.window = was;
+  }
+});
+
+test("a late failure after leaving the check-in never requests fresh settings", async () => {
+  const { askAhead } = await import("../src/ahead");
+  const { asksPlans } = await import("../src/try-asked");
+  const g = globalThis as { window?: unknown };
+  const was = g.window;
+  let calls = 0;
+  g.window = { __TAURI_INTERNALS__: { invoke: async () => { calls++; throw new Error("Busy"); } } };
+  try {
+    let live = true;
+    askAhead("settings");
+    const result = asksPlans(() => live);
+    live = false;
+    expect(await result).toBe(false);
+    expect(calls).toBe(1);
+  } finally {
+    dropAhead();
+    g.window = was;
+  }
+});

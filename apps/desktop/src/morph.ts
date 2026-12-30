@@ -73,6 +73,8 @@ export function morph(change: () => void) {
   if (root.hasAttribute("data-keys") || root.classList.contains("phone") || motion.matches) return change();
   const page = card();
   const was = page?.getBoundingClientRect();
+  const tools = page?.querySelector(".reader-tools");
+  const right = tools?.getBoundingClientRect().right;
   const open = new Map([...document.querySelectorAll<HTMLElement>(PANES)].map((el) => [el, { box: el.getBoundingClientRect(), floating: el.matches(".float"), home: el.parentElement!, top: el.scrollTop, picture: el.matches(".sidebar") ? null : pictureOf(el) }]));
   /** Floated out by the pointer, the sidebar is already in view where it docks, and let go it sinks back the way it came. */
   const floated = !!document.querySelector(".app > .sidebar.peek");
@@ -124,7 +126,11 @@ export function morph(change: () => void) {
     moves.push(sheet.animate([px(was), px(end)], { ...timing, fill: "forwards" }));
     page.dataset.morph = "";
     const by = was.left + was.width / 2 - (end.left + end.width / 2);
-    for (const el of parts(page)) moves.push(el.animate([{ translate: `${by}px 0` }, { translate: "0 0" }], timing));
+    for (const el of parts(page)) {
+      // The Reader's tools follow their right edge, including the inset beside the panel toggle.
+      const dx = el === tools && right !== undefined ? right - el.getBoundingClientRect().right : by;
+      if (dx) moves.push(el.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], timing));
+    }
     undo.push(() => (sheet.remove(), delete page.dataset.morph));
   }
   const resize = (event: PointerEvent) => {

@@ -43,14 +43,14 @@ import { useDrawingFocus } from "./skill/useDrawingFocus";
 export type Props = {
   skill: Skill;
   /** The Mac's page tabs beside Note (D437): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
-  sources?: { status: string; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: ReactNode };
+  sources?: { status: string; reveal?: string | null; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: ReactNode };
   /** A source's menu, as its row in the lists has it, and Rename… typed on its cover. */
   sourceMenu?: (i: Item) => MenuAction[];
   onRename?: (i: Item, title: string) => Promise<boolean>;
   /** The Mac's: a cover dragged onto a sidebar skill. */
   drop?: SkillDrop;
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
-  search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
+  search: { value: string; set: (v: string, input?: InputEvent) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
   targets: LinkTarget[];
   blocked: boolean;
   onOpen: (t: Omit<LinkTarget, "title">) => void;

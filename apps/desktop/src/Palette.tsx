@@ -2,6 +2,8 @@ import { more } from "./more";
 import { fold as foldWords, matchSpans, nameRank, RANK, rankScore } from "./match";
 import { CaretRight, Folder, GraduationCap, X } from "./icons";
 import { Command } from "cmdk";
+import { flushSync } from "react-dom";
+import { LongList } from "./Lite";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { SkillIcon } from "./IconPicker";
 import { SkillChips, SkillSaid } from "./Skills";
@@ -277,6 +279,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
  *  (`ore search`, SQLite FTS5) in their own group below. */
 export function Palette({ actions, recent, items, loading, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, left, giveBack, leave }: Props) {
   const [q, setQ] = useState(left?.current?.q ?? "");
+  const pasted = useRef<string | null>(null);
   const [page, setPage] = useState<Page | null>(null);
   const query = q.trim();
   const link = !page && onLink ? linkOf(q) : null;
@@ -366,6 +369,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   };
 
   useEffect(() => {
+    const paste = pasted.current === q;
+    pasted.current = null;
     if (page || query.length < 2) return;
     let live = true;
     const t = setTimeout(() => {
@@ -384,7 +389,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           setError(`Couldn’t search the text: ${errorText(e)}`);
         },
       );
-    }, 150);
+    }, paste ? 0 : 150);
     return () => {
       live = false;
       clearTimeout(t);
@@ -704,13 +709,15 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         value={selected}
         onValueChange={setSelected}
         onKeyDownCapture={(e) => {
+          // cmdk moves among mounted options. Give it the whole list before the first
+          // navigation key, even if the phone has drawn only the first screen so far.
+          if (PHONE && !arrowing && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) flushSync(() => setArrowing(true));
           // A button owns Return. Otherwise cmdk activates the selected
           // result before the browser can click Try again, Clear or Cancel.
           if (e.key === "Enter" && (e.target as HTMLElement).closest("button")) e.stopPropagation();
         }}
         onKeyDown={(e) => {
           if (e.key === "Meta") setNumbers(true);
-          if (PHONE && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) setArrowing(true);
           // ⌘1–⌘9 run a row here, before the app's ⌘1/⌘2 (To read, Done) see them.
           const n = e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code) ? quick[Number(e.code.slice(5)) - 1] : undefined;
           if (n) {
@@ -750,6 +757,12 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             ref={inputRef}
             className="panel-input"
             value={q}
+            // cmdk passes only the value. Read how it arrived before the change handler runs.
+            onInputCapture={(e) => {
+              const input = e.nativeEvent as InputEvent;
+              const value = e.currentTarget.value;
+              pasted.current = value !== q && input.inputType === "insertFromPaste" && !input.isComposing ? value : null;
+            }}
             onValueChange={(v) => {
               setQ(v);
               setError(null);
@@ -787,20 +800,23 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
           {/* Before a word is typed an empty list has nothing to miss: "No matches" over an empty library said he had searched (F2292). */}
           {!searchError && (!page || page.kind === "source") && (query || loading || searching) && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
-          {groups.map((g, i) => (
+          {groups.map((g, i) => {
+            const rows = g.rows.map((r) => {
+              const i = numbers ? quick.indexOf(r) : -1;
+              return (
+                <Command.Item key={r.value} value={r.value} onSelect={() => pick(r)}>
+                  {r.label}
+                  {i >= 0 ? <kbd>⌘{i + 1}</kbd> : r.extra}
+                </Command.Item>
+              );
+            });
             // Its heading and which showing of it this is, so a group keeps its items while groups move.
-            <Command.Group key={`${g.heading} ${groups.slice(0, i).filter((h) => h.heading === g.heading).length}`} heading={g.heading || undefined}>
-              {g.rows.map((r) => {
-                const i = numbers ? quick.indexOf(r) : -1;
-                return (
-                  <Command.Item key={r.value} value={r.value} onSelect={() => pick(r)}>
-                    {r.label}
-                    {i >= 0 ? <kbd>⌘{i + 1}</kbd> : r.extra}
-                  </Command.Item>
-                );
-              })}
-            </Command.Group>
-          ))}
+            return (
+              <Command.Group key={`${g.heading} ${groups.slice(0, i).filter((h) => h.heading === g.heading).length}`} heading={g.heading || undefined}>
+                {PHONE ? <LongList upTo={arrowing ? rows.length : 0}>{rows}</LongList> : rows}
+              </Command.Group>
+            );
+          })}
         </Command.List>
         {PHONE && searchError && <div className="phone-error"><p role="alert">{searchError}</p>{retryButton}</div>}
         {!PHONE && query && stepInto && <SourcePreview key={selected + stepInto.text_sha256} item={stepInto} skills={skillById} hit={hits.find((h) => h.key === selected)} query={query} />}

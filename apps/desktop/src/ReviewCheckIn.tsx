@@ -41,7 +41,7 @@ export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under, 
     // An immediately discarded mount (Strict Mode) starts no library read.
     queueMicrotask(async () => {
       if (!live) return;
-      const plans = await asksPlans() ? await plansFor(pick) : [];
+      const plans = await asksPlans(() => live) && live ? await plansFor(pick) : [];
       if (!live) return;
       const today = dayOf(Date.now());
       setPlan(firstAsked(plans.filter(x => dayOf(x.ts) < today && askable(x))) ?? null);

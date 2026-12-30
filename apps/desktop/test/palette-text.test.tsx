@@ -183,3 +183,61 @@ test("⌘K previews only the selected source and ignores a late answer for the p
     at.remove();
   }
 });
+
+test("a completed paste searches once without the typing delay and a replacement owns the result", async () => {
+  const { jest } = await import("bun:test");
+  const [{ createRoot }, { Palette }] = await Promise.all([import("react-dom/client"), import("../src/Palette")]);
+  const queries: string[] = [];
+  let late!: (hits: unknown[]) => void;
+  Object.assign(w, {
+    __TAURI_INTERNALS__: {
+      convertFileSrc: (p: string) => p,
+      invoke: async (_: string, { args }: { args: string[] }) => {
+        if (args[0] !== "search") return [];
+        queries.push(args[1]!);
+        if (queries.length === 1) return new Promise<unknown[]>((resolve) => { late = resolve; });
+        if (queries.length === 2) throw new Error("Index busy");
+        return [];
+      },
+    },
+  });
+  const at = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(at);
+  const none = () => {};
+  jest.useFakeTimers();
+  const advance = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+  try {
+    await act(async () => root.render(<Palette actions={[]} recent={[]} items={[]} retrySources={async () => {}} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={none} onAsk={none} onCreated={none} onClose={none} />));
+    const input = at.querySelector<HTMLInputElement>("[cmdk-input]")!;
+    const edit = (value: string, inputType = "insertFromPaste", isComposing = false) => act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, value);
+      input.dispatchEvent(new w.InputEvent("input", { bubbles: true, inputType, isComposing }) as unknown as Event);
+    });
+    await edit("a");
+    await advance(170);
+    await edit("typed", "insertText");
+    await advance(50);
+    await edit("composing", "insertFromPaste", true);
+    await advance(50);
+    expect(queries).toEqual([]);
+    await edit("first");
+    await advance(1);
+    expect(queries).toEqual(["--query=first"]);
+    expect(at.querySelector('[data-value="ask"]')).toBeNull();
+    await edit("second");
+    await advance(1);
+    expect(at.textContent).toContain("Index busy");
+    await act(async () => late([{ kind: "item", ref: "old", title: "Stale result" }]));
+    expect(at.textContent).toContain("Index busy");
+    expect(at.textContent).not.toContain("Stale result");
+    await edit("third", "insertText");
+    await advance(50);
+    expect(queries).toEqual(["--query=first", "--query=second"]);
+    await advance(150);
+    expect(queries).toEqual(["--query=first", "--query=second", "--query=third"]);
+  } finally {
+    await act(async () => root.unmount());
+    at.remove();
+    jest.useRealTimers();
+  }
+});
