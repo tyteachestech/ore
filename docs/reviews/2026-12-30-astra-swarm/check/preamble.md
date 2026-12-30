@@ -1,6 +1,6 @@
 # Astra swarm: checking (read this first)
 
-Other agents hunted for improvements to Ore. Their reports are in `codex-in/<area>/report.md`, with their scripts and shots beside them. You did not write them. **Your job is to prove them wrong.** Read `CLAUDE.md`, `docs/reviews/2026-12-30-astra-swarm/README.md` and `docs/design/what-ore-optimizes-for.md` first. Start helper agents, up to six at a time and one area each; a helper starts none of its own, and only you run scripts.
+Other agents hunted for improvements to Ore. Their reports are in `codex-in/<area>/report.md`, with their scripts and shots beside them. You did not write them. **Your job is to prove them wrong.** Read `CLAUDE.md`, `codex-in/README.md` and `docs/design/what-ore-optimizes-for.md` first. Start helper agents, up to six at a time and one area each; a helper starts none of its own, and only you run scripts.
 
 For each finding:
 1. Run its proof again from a clean start, twice. No proof, or it passes: **refuted**.
