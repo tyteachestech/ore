@@ -1019,6 +1019,8 @@ export async function pictureOpen(page: Page) {
 export async function tap(page: Page, target: Locator) {
   const el = target.first();
   await el.scrollIntoViewIfNeeded();
+  // Home's buttons are in their place, unseen, until its question is read.
+  await until(`${target} takes a touch`, () => el.evaluate((e) => getComputedStyle(e).pointerEvents !== "none"));
   let b = await el.boundingBox();
   for (let i = 0; i < 20; i++) {
     await Bun.sleep(50);

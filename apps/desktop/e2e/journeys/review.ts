@@ -413,6 +413,8 @@ journey("review: Esc keeps a half-typed answer and how sure he was, for when the
   const start = async (only: RegExp | null) => {
     await page.getByRole("button", { name: "Choose skills" }).click();
     await pick.waitFor();
+    // Just after Undo its row can still be missing. It then came in, unticked, among the clicks below.
+    if (only) await pick.getByRole("checkbox", { name: only }).waitFor();
     for (const row of await pick.getByRole("checkbox").all()) {
       const want = !only || only.test(await row.innerText());
       if ((await row.getAttribute("aria-checked") === "true") !== want) await row.click();
@@ -432,8 +434,11 @@ journey("review: Esc keeps a half-typed answer and how sure he was, for when the
   // Retired, which leaves Review with nothing else to ask, and brought back, it is kept as before.
   await page.keyboard.press("Shift+Meta+Backspace");
   await page.locator(".toast", { hasText: "Exercise retired" }).waitFor();
+  // The toast doesn't wait for the save: a review started before it lands finds nothing to ask.
+  const back = page.waitForResponse((r) => r.request().postData()?.includes('"card","restore"') === true);
   await page.keyboard.press("Meta+z");
   await page.locator(".toast", { hasText: "Undone: Exercise retired" }).waitFor();
+  await back;
   await start(/Teaching/);
   await until("the answer is there after Undo and leaving", async () => (await field.inputValue()) === "half an answer");
   await field.fill("");

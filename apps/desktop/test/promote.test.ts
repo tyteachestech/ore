@@ -283,13 +283,15 @@ test("a commit that reached master only inside a merged branch was never tested 
 });
 
 test("promotion and offline rollback exchange the entire app and CLI together", async () => {
-  const { sha, ci, app, go, read } = fixture();
+  const { sha, ci, app, state, go, read } = fixture();
   const shell = () => readFileSync(join(app, "Contents/MacOS/ore"), "utf8");
   await go("promote", sha);
   expect([shell(), read()]).toEqual(["new shell", "#!/bin/sh\necho new\n"]);
   ci.missing = "test.yml";
   await go("rollback", sha);
   expect([shell(), read()]).toEqual(["old shell", "old"]);
+  // Automatic installs hold off, or they would put back the build just removed (D433).
+  expect(readFileSync(join(state, "paused"), "utf8").trim()).toBe(sha);
   await expect(go("rollback", sha)).rejects.toThrow();
   expect(read()).toBe("old");
 });
