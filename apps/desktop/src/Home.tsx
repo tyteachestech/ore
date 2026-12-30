@@ -26,7 +26,7 @@ import { Roll } from "./Roll";
 import { count, errorText, load, save, useKeptScroll, useDay, useLibraryChanges } from "./util";
 import { focusQuietly } from "./focus-near";
 import { DndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
-import { pointer, RowSensor, skillUnder } from "./drag";
+import { letGo, pointer, RowSensor, skillUnder } from "./drag";
 import { TitleField } from "./TitleField";
 import { keepFocusNear } from "./focus-near";
 import { ExerciseText } from "./ExerciseText";
@@ -183,7 +183,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const refresh = useCallback((retry = false) => {
     const read = todayReads.begin(["today"]);
     const load = () => ore<Today>("today");
-    (retry ? rereadLocal().then(load) : load()).then(
+    (retry ? rereadLocal().then(load) : load()).finally(letGo).then(
       (t) => {
         if (!read.lands()) return;
         rememberToday(t);
@@ -389,6 +389,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
     const row = backTo.current && root.current?.querySelector<HTMLElement>(`${backTo.current} .home-open`);
     // Wait for the skills before deciding where to land when Today already knows review is due.
     if (!row && today?.due && !canStart && skillsLoading && !error) return;
+    // Until his questions and plans are read, his own next step may not show, and focus would land on a source beside it.
+    if (!row && !ready && !error && !root.current?.querySelector(".home-go")) return;
     // The step he is on, else the first one he can move through with the arrows (F401).
     const el = row || root.current?.querySelector<HTMLElement>(".home-go") || root.current?.querySelector<HTMLElement>(".home-open") || root.current?.querySelector<HTMLElement>("button:not([disabled]), a[href]");
     if (el) {
