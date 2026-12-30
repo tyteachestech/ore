@@ -92,12 +92,12 @@ function swallowLift(next: "touchstart" | "pointerdown") {
   const done = () => {
     clearTimeout(t);
     removeEventListener("click", swallow, true);
-    removeEventListener(next, done, true);
+    for (const after of [next, "keydown"]) removeEventListener(after, done, true);
     for (const up of LIFTS) removeEventListener(up, lifted, true);
   };
   addEventListener("click", swallow, true);
-  addEventListener(next, done, true); // The next touch's click is a real tap,
-  for (const up of LIFTS) addEventListener(up, lifted, true); // and so is a pointer's or a key's once the lift has passed.
+  for (const after of [next, "keydown"]) addEventListener(after, done, true); // The next touch's or key's click is a real one,
+  for (const up of LIFTS) addEventListener(up, lifted, true); // and so is any once the lift has passed.
 }
 const LIFTS = ["touchend", "touchcancel", "pointerup"] as const;
 
