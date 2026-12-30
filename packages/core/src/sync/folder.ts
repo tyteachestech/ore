@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
-import { writeAtomic } from "../fsutil.ts";
+import { requireLocal, writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
 import { Away, BlockedPath, Changed, LIBRARY_GONE, synced, type Files } from "./client.ts";
@@ -43,10 +43,15 @@ function onDisk<T>(path: string, operation: () => T): T {
   }
 }
 
-/** Which file or folder stands at a path, whatever it is called or holds. */
+/** Which file or folder stands at a path, whatever it is called or holds; undefined when none does. */
+function identityIfHere(path: string) {
+  const s = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  return s && [s.dev, s.ino, s.birthtimeNs].join(":");
+}
 export function identity(path: string) {
-  const s = lstatSync(path, { bigint: true });
-  return [s.dev, s.ino, s.birthtimeNs].join(":");
+  const id = identityIfHere(path);
+  if (!id) throw new Error(`“${path}” isn’t there.`);
+  return id;
 }
 
 const SETTINGS = "skills.yaml"; // Every save makes it a new file.
@@ -60,7 +65,10 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   // The main folders this sync began with, before the slow look for offloaded files. An empty one made in a lost one's
   // place has the name only.
   const began = new Map<string, string>();
-  for (const top of OWN) if (top !== SETTINGS && existsSync(join(lib.root, top))) began.set(top, identity(join(lib.root, top)));
+  for (const top of OWN) {
+    const id = top === SETTINGS ? undefined : identityIfHere(join(lib.root, top));
+    if (id) began.set(top, id);
+  }
   // Where the disk reads Cards/ and cards/ as one folder, as a Mac's does, a path under either is in the main one.
   const folds = [...began].some(([top, id]) => existsSync(join(lib.root, top.toUpperCase())) && identity(join(lib.root, top.toUpperCase())) === id);
   const spelled = (p: string) => (folds ? p.toUpperCase().toLowerCase() : p); // Upper first: it also turns ſ into s.
@@ -75,21 +83,26 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   // Asked of a file's own folder and the settings before every read and write, so a pull never makes a lost folder again
   // and its files then pass for deleted, and of all of them before sync looks for deletes.
   const had = new Set(known.map(topOf));
+  // One that should be here and wasn't: whatever is made in its place since is another.
+  for (const top of had) if (OWN.includes(top) && top !== SETTINGS && !began.has(top) && !existsSync(standIn(join(lib.root, top)))) began.set(top, "");
   // A file read or written now is known from now on: a first pull that finds the same file here takes it without a write.
   const seen = new Set(known);
+  // The folder a path is in, when this sync made it itself.
+  const made = (p: string) => {
+    const top = topOf(p);
+    if (OWN.includes(top) && top !== SETTINGS && !began.has(top)) began.set(top, identity(join(lib.root, top)));
+  };
   const see = (p: string) => {
     seen.add(p);
-    const top = topOf(p);
-    had.add(top);
-    // One this sync made itself.
-    if (OWN.includes(top) && top !== SETTINGS && !began.has(top)) began.set(top, identity(join(lib.root, top)));
+    had.add(topOf(p));
+    made(p);
   };
   const whole = (tops = OWN) => {
     for (const top of tops) {
       if (!OWN.includes(top)) continue;
       const full = join(lib.root, top);
-      const here = existsSync(full);
-      if (here ? began.has(top) && began.get(top) !== identity(full) : (had.has(top) || began.has(top)) && !away(top) && !existsSync(standIn(full))) throw new Error(LIBRARY_GONE);
+      const id = identityIfHere(full);
+      if (id ? began.has(top) && began.get(top) !== id : (had.has(top) || began.has(top)) && !away(top) && !existsSync(standIn(full))) throw new Error(LIBRARY_GONE);
     }
   };
   const at = (p: string) => {
@@ -187,8 +200,11 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
         // no such file to rename, so nothing ever lands in another one. The name is short, so one of 255 characters fits.
         const staged = join(dirname(full), `.ore.${process.pid}.${Date.now()}.tmp`);
         try {
-          onDisk(p, () => (mkdirSync(dirname(full), { recursive: true }), writeFileSync(staged, bytes)));
+          onDisk(p, () => mkdirSync(dirname(full), { recursive: true }));
+          made(p); // Known while it is still empty.
+          onDisk(p, () => writeFileSync(staged, bytes));
           unchanged(p, before);
+          requireLocal(full);
           onDisk(p, () => renameSync(staged, full));
         } finally {
           rmSync(staged, { force: true });

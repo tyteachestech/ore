@@ -225,8 +225,8 @@ test("a linked folder cannot redirect a pulled write or hide a synced child as d
   const a = await mac();
   const b = await mac();
   const name = "skills/linked/note.md";
-  const files = folderFiles(openLibrary(a.root), [name]);
   mkdirSync(a.file("skills"));
+  const files = folderFiles(openLibrary(a.root), [name]);
   symlinkSync(b.root, a.file("skills/linked"));
   await expect(files.write(name, new TextEncoder().encode("secret"), null)).rejects.toThrow();
   expect(existsSync(b.file("note.md"))).toBe(false);

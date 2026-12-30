@@ -1329,6 +1329,44 @@ describe("a library that lost its files", () => {
       expect(await Bun.file(join(lib.root, path)).text()).toBe("long\n");
     });
 
+    test("a folder already gone as a sync begins, with an empty one made in its place meanwhile, is not taken for it", async () => {
+      const lib = await tempLibrary();
+      rmSync(join(lib.root, "cards"), { recursive: true });
+      const files = folderFiles(lib, ["cards/c0.md"]);
+      mkdirSync(join(lib.root, "cards"));
+      await expect(files.list()).rejects.toThrow(LIBRARY_GONE);
+    });
+
+    test("a main folder this sync makes, swapped at any moment since, never loses what was written in it", async () => {
+      let step = 1;
+      for (let from = 1; from <= step; from++) {
+        const lib = await tempLibrary();
+        const cards = join(lib.root, "cards");
+        rmSync(cards, { recursive: true });
+        let swapped = false;
+        step = 0;
+        const files = folderFiles({ ...lib, get root() {
+          if (++step === from && existsSync(cards)) (renameSync(cards, join(lib.root, ".ore/moved")), mkdirSync(cards), (swapped = true));
+          return lib.root;
+        } });
+        await files.write("cards/c0.md", enc.encode("new\n"), null).catch(() => {});
+        const steps = step;
+        // Stopped, or the exercise went into the folder it knows: never known as written and missing from it.
+        const out = await files.list().catch((e: Error) => e.message);
+        if (swapped && out !== LIBRARY_GONE) expect(out).toContain("cards/c0.md");
+        step = steps;
+      }
+      expect(step).toBeGreaterThan(5);
+    });
+
+    test("an exercise beside its iCloud stand-in is never written over", async () => {
+      const lib = await tempLibrary();
+      await Bun.write(join(lib.root, "cards/c0.md"), "here\n");
+      await Bun.write(join(lib.root, "cards/.c0.md.icloud"), "");
+      await expect(folderFiles(lib, ["cards/c0.md"]).write("cards/c0.md", enc.encode("new\n"), enc.encode("here\n"))).rejects.toThrow();
+      expect(await Bun.file(join(lib.root, "cards/c0.md")).text()).toBe("here\n");
+    });
+
     test("F2409: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [start]);
