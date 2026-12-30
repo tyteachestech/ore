@@ -501,3 +501,18 @@ test("in Review, going on saves what he wrote about the use, once, and a save th
   await act(async () => root.unmount());
   at.remove();
 });
+
+test("in Review, going on still starts the review when a redo cleared the draft under words he sees", async () => {
+  const { Did, drafts } = await import("../src/Forge");
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  let closed = 0;
+  drafts.set("redone", "The shoes got me out");
+  await act(async () => root.render(<TooltipProvider><Did keeps t={{ id: "redone", status: "open", note: "Ask" } as never} skip="Start review" onward="Start review" onSave={async () => true} onClose={() => void closed++} /></TooltipProvider>));
+  drafts.delete("redone");
+  await act(async () => [...at.querySelectorAll("button")].find((b) => b.textContent === "Start review")!.click());
+  expect(closed).toBe(1);
+  await act(async () => root.unmount());
+  at.remove();
+});

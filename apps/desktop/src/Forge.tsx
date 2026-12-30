@@ -427,12 +427,14 @@ export const keepField = (e: { preventDefault: () => void }) => e.preventDefault
 export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps, out }: { t: Try; /** Holds the way on, for an Esc pressed outside the fields. */ out?: { current: (() => void) | null }; /** Going on saves what he wrote, for a use that is already saved ("Start review"). */ keeps?: boolean; onSkip?: () => void; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
   const [v, setV] = useState(() => drafts.get(t.id) ?? "");
   const [next, setNext] = useState(() => nexts.get(t.id) ?? "");
+  const live = useRef({ v, next });
+  live.current = { v, next };
   /** Saved: the plan from here on, over what the mole says back. */
   const [saved, setSaved] = useState<string | null>(null);
   // ⌘Z puts his two answers back in their fields, and ⇧⌘Z saves them again. Words he changed in between stay.
   const told = useRef<{ use: string; v: string; next: string; plan: string } | null>(null);
   const wrote = nextPlan(t, next), planned = wrote && wrote !== (t.note ?? "") ? wrote : undefined;
-  useEffect(() => {
+  useLayoutEffect(() => { // as it is drawn: a redo landing before a later effect ran was never heard
     const heard = (which: string, stands: boolean) => {
       // A form opened again since (⌘Z took the use itself back too) holds the words from their draft: once they stand, they are said.
       const was = told.current ?? (stands && !saving.current ? { use: keyOf(t.id, v.trim(), planned), v, next, plan: planned ?? planOf(t) } : null);
@@ -464,7 +466,9 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps,
     void onSave(text, mine, mine ? undefined : planned).then((ok) => {
       saving.current = false;
       setPending(false);
-      if (!ok || (drafts.get(t.id) ?? "") !== v || (nexts.get(t.id) ?? "") !== next) return;
+      // What the fields hold now, not their drafts: a redo can clear those under a form just drawn with his words.
+      const now = field.current ? live.current : { v: drafts.get(t.id) ?? "", next: nexts.get(t.id) ?? "" };
+      if (!ok || now.v !== v || now.next !== next) return;
       drafts.delete(t.id);
       if (!mine) nexts.delete(t.id); // a tool has no next plan: the words wait for "Try it again"
       if (!field.current) return;
