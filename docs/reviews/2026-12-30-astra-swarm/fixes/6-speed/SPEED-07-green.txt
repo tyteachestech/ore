@@ -1,0 +1,7 @@
+reducedJump 44 2 3 51 4 
+reducedJump 35 2 3 45 4 
+reducedJump 37 2 3 45 4 
+reducedJump 29 2 3 45 4 
+reducedJump 31 2 3 45 4 
+Collected waits for the slide only when motion is enabled [ [ '0s', 0 ], [ '0s', 0 ], [ '0s', 0 ], [ '0s', 0 ], [ '0s', 0 ] ]
+PASS

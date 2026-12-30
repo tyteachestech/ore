@@ -1,0 +1,30 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/try-asked.test.ts:
+(pass) only the check-in uses the picker’s plan preference, once, while it is current [2.22ms]
+
+ 1 pass
+ 6 filtered out
+ 0 fail
+ 9 expect() calls
+Ran 1 test across 1 file. [277.00ms]
+Choose skills reuses the plan preference at confirmation [ 0, 0, 0, 0, 0 ]
+PASS
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/try-asked.test.ts:
+(pass) a try asked about once today is not asked again today, wherever it was asked (F2301) [2.87ms]
+(pass) a try he wrote up rests a few days before it is asked about again (F2301) [0.07ms]
+(pass) a session ends on the plan of a try that is new or left alone a few days, and asks for one plan once in that time [0.65ms]
+(pass) yesterday's question does not count today [0.02ms]
+(pass) the check-in uses the plans the picker asked for, and asks for them itself for another pick [0.74ms]
+(pass) the plan on today's path is the one asked about; without it, the one left alone longest [0.06ms]
+(pass) only the check-in uses the picker’s plan preference, once, while it is current [0.59ms]
+(pass) a late failure after leaving the check-in never requests fresh settings [0.13ms]
+
+ 8 pass
+ 0 fail
+ 35 expect() calls
+Ran 8 tests across 1 file. [193.00ms]
+Choose skills reuses the plan preference at confirmation [ 0, 0, 0, 0, 0 ]
+PASS

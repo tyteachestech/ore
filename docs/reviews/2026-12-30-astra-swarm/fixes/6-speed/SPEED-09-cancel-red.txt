@@ -1,0 +1,128 @@
+old { settings: 1, started: 1, asked: true }
+off { settings: 1, started: 1, asked: false }
+cancel { settings: 2, started: 1, asked: true }
+failed { settings: 2, started: 1, asked: false }
+today { settings: 0, started: 1, asked: false }
+resting { settings: 1, started: 1, asked: false }
+wake { settings: 2, started: 1, asked: false }
+skip { settings: 1, started: 1, asked: false }
+escape { settings: 2, started: 0, asked: false }
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+2 !== 1
+
+    at ~/Developer/ore-swarm-fix/codex-out/fix-speed/checkin.cjs:51:12
+    at async run (~/Developer/ore-swarm-fix/codex-out/fix-speed/lab.cjs:98:2) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 2,
+  expected: 1,
+  operator: 'strictEqual'
+}
+[
+  'Home\n' +
+    'Feed\n' +
+    'All sources\n' +
+    'No skill\n' +
+    'Ty Teaches Tech\n' +
+    'AI\n' +
+    'Learning\n' +
+    'Teaching\n' +
+    'Creator Business\n' +
+    'Craft\n' +
+    'Storytelling & Writing\n' +
+    'Creativity\n' +
+    'Distributed Systems\n' +
+    'Life\n' +
+    'Habits\n' +
+    'Focus & Attention\n' +
+    'Self-Regulation & Motivation\n' +
+    'Spanish\n' +
+    'Piano\n' +
+    'Personal Finance\n' +
+    'Stoicism\n' +
+    '+ Add\n' +
+    'What is the key idea behind agent memory?\n' +
+    'AI\n' +
+    'Start review\n' +
+    '2 minutes\n' +
+    'Choose skills\n' +
+    '0\n' +
+    'of 10 min\n' +
+    "Done:A beginner's guide to leader election\n" +
+    'How would I test this?\n' +
+    '1 reading may answer it\n' +
+    'Jump back in\n' +
+    '\n' +
+    'The complete guide to incubation (with examples, pitfalls, and a worked case study from a real project)\n' +
+    '\n' +
+    '2 min left\n' +
+    'Lena Fischer\n' +
+    '\n' +
+    '\n' +
+    'What I learned about notification hygiene\n' +
+    '\n' +
+    '1 min left\n' +
+    'Ana Ruiz\n' +
+    '\n' +
+    '\n' +
+    'Context windows | Full lecture\n' +
+    '\n' +
+    '1 min left\n' +
+    'Maya Patel\n' +
+    '\n' +
+    '\n' +
+    'What I learned about constraints and creativity\n' +
+    '\n' +
+    '4 min left\n' +
+    'Maya Patel\n' +
+    '\n' +
+    '\n' +
+    'Retrieval-augmented generation, explained\n' +
+    '\n' +
+    '2 min left\n' +
+    'Sam Okafor\n' +
+    '\n' +
+    '\n' +
+    'Why implementation intentions matters more than you think\n' +
+    '\n' +
+    '2 min left\n' +
+    'Sam Okafor',
+  [
+    { cmd: 'ls --cached --all', s: 168, e: 254 },
+    { cmd: 'ls --all', s: 168, e: 263 },
+    { cmd: 'skills', s: 168, e: 236 },
+    {
+      cmd: 'due --review --start --with-today --with-first',
+      s: 287,
+      e: 358
+    },
+    { cmd: 'tries --now', s: 886, e: 957 },
+    { cmd: 'settings', s: 886, e: 1492 },
+    {
+      cmd: 'due --review --start --with-today --with-first',
+      s: 886,
+      e: 968
+    },
+    { cmd: 'ls --all', s: 1338, e: 1439 },
+    { cmd: 'today', s: 1345, e: 1450 },
+    { cmd: 'questions', s: 1345, e: 1431 },
+    { cmd: 'tries --now', s: 1345, e: 1431 },
+    { cmd: 'today', s: 1346, e: 1448 },
+    { cmd: 'questions', s: 1346, e: 1433 },
+    { cmd: 'tries --now', s: 1346, e: 1503 },
+    {
+      cmd: 'due --review --start --with-today --with-first',
+      s: 1347,
+      e: 1509
+    },
+    {
+      cmd: 'due --review --start --with-today --with-first',
+      s: 1450,
+      e: 1525
+    },
+    { cmd: 'settings', s: 1492, e: 1544 },
+    { cmd: 'tries --now', s: 1544 }
+  ],
+  'http://localhost:1861/'
+]

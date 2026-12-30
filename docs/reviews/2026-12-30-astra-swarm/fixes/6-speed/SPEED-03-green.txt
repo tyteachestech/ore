@@ -1,0 +1,12 @@
+newSelection 13 0 1 6 0 
+keepTap 30 1 6 44 6 
+newSelection 11 0 1 6 0 
+keepTap 34 1 6 41 6 
+newSelection 7 0 1 6 0 
+keepTap 30 1 6 44 6 
+newSelection 14 0 1 6 0 
+keepTap 34 1 6 44 6 
+newSelection 12 0 1 6 0 
+keepTap 31 1 6 44 6 
+Lifting settled words offers Keep without a second 300 ms timer [ 0, 0, 0, 0, 0 ]
+PASS

@@ -1,0 +1,122 @@
+Choose skills reuses the plan preference at confirmation [ 1, 1, 1, 1, 1 ]
+node:assert:95
+  throw new AssertionError(obj);
+  ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   1,
++   1,
++   1,
++   1,
++   1
+-   0,
+-   0,
+-   0,
+-   0,
+-   0
+  ]
+
+    at Object.<anonymous> (~/Developer/ore-swarm-fix/codex-out/fix-speed/review-check.cjs:8:8)
+    at Module._compile (node:internal/modules/cjs/loader:1730:14)
+    at Object..js (node:internal/modules/cjs/loader:1895:10)
+    at Module.load (node:internal/modules/cjs/loader:1465:32)
+    at Function._load (node:internal/modules/cjs/loader:1282:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:170:5)
+    at node:internal/main/run_main_module:36:49 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [ 1, 1, 1, 1, 1 ],
+  expected: [ 0, 0, 0, 0, 0 ],
+  operator: 'deepStrictEqual'
+}
+
+Node.js v22.15.0
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/try-asked.test.ts:
+103 |   try {
+104 |     enabled = false;
+105 |     askAhead("settings");
+106 |     expect(await asksPlans()).toBe(false); // Ten minutes reads independently
+107 |     expect(await asksPlans("check-in")).toBe(false);
+108 |     expect(reads).toBe(2);
+                        ^
+error: expect(received).toBe(expected)
+
+Expected: 2
+Received: 3
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/try-asked.test.ts:108:19)
+(fail) only the check-in uses the picker’s plan preference, once, while it is current [2.12ms]
+
+ 0 pass
+ 6 filtered out
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [268.00ms]
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/try-asked.test.ts:
+138 |     let live = true;
+139 |     askAhead("settings");
+140 |     const result = asksPlans(() => live);
+141 |     live = false;
+142 |     expect(await result).toBe(false);
+143 |     expect(calls).toBe(1);
+                        ^
+error: expect(received).toBe(expected)
+
+Expected: 1
+Received: 2
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/try-asked.test.ts:143:19)
+(fail) a late failure after leaving the check-in never requests fresh settings [2.40ms]
+
+ 0 pass
+ 7 filtered out
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [6.45s]
+Choose skills reuses the plan preference at confirmation [ 1, 1, 1, 1, 1 ]
+node:assert:95
+  throw new AssertionError(obj);
+  ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   1,
++   1,
++   1,
++   1,
++   1
+-   0,
+-   0,
+-   0,
+-   0,
+-   0
+  ]
+
+    at Object.<anonymous> (~/Developer/ore-swarm-fix/codex-out/fix-speed/review-check.cjs:8:8)
+    at Module._compile (node:internal/modules/cjs/loader:1730:14)
+    at Object..js (node:internal/modules/cjs/loader:1895:10)
+    at Module.load (node:internal/modules/cjs/loader:1465:32)
+    at Function._load (node:internal/modules/cjs/loader:1282:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:170:5)
+    at node:internal/main/run_main_module:36:49 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [ 1, 1, 1, 1, 1 ],
+  expected: [ 0, 0, 0, 0, 0 ],
+  operator: 'deepStrictEqual'
+}
+
+Node.js v22.15.0

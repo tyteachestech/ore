@@ -1,0 +1,61 @@
+bm stopped offsets [ '863', '1017', '1171', '1248', '1416' ] blocks [ 9000, 9000, 9000, 9000, 9000 ]
+bi stopped offsets [ '863', '1017', '1171', '1248', '1339' ] blocks [ 9000, 9000, 9000, 9000, 9000 ]
+node:internal/assert/utils:281
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: saving a position near the start must not visit the tail of the book
+    at Object.<anonymous> (~/Developer/ore-swarm-fix/codex-out/fix-speed/book-check.cjs:11:8)
+    at Module._compile (node:internal/modules/cjs/loader:1730:14)
+    at Object..js (node:internal/modules/cjs/loader:1895:10)
+    at Module.load (node:internal/modules/cjs/loader:1465:32)
+    at Function._load (node:internal/modules/cjs/loader:1282:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:170:5)
+    at node:internal/main/run_main_module:36:49 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/last-block.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+SyntaxError: Export named 'lastBlockBefore' not found in module '~/Developer/ore-swarm-fix/apps/desktop/src/Focus.tsx'.
+-------------------------------
+
+
+ 0 pass
+ 1 fail
+ 1 error
+Ran 1 test across 1 file. [270.00ms]
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/last-block.test.ts:
+26 |   let visits = 0;
+27 |   doc.lastElementChild!.firstElementChild!.getBoundingClientRect = () => (visits++, rect(210));
+28 |   expect(lastBlockBefore(doc, 100)?.tagName).toBe("P");
+29 |   expect(lastBlockBefore(doc, 110)?.textContent).toBe("first");
+30 |   expect(lastBlockBefore(doc, 111)?.tagName).toBe("TD");
+31 |   expect(visits).toBe(0);
+                      ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 3
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/last-block.test.ts:31:18)
+(fail) the last block reached stops at the reading edge, without measuring later chapters [2.46ms]
+(pass) expanded matter outside the slabs and unsplit text still count [0.84ms]
+
+ 1 pass
+ 1 fail
+ 7 expect() calls
+Ran 2 tests across 1 file. [182.00ms]

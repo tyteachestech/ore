@@ -1,0 +1,37 @@
+reducedJump 341 4 7 62 4 
+reducedJump 335 4 7 56 4 
+reducedJump 334 4 7 56 4 
+reducedJump 334 4 7 56 4 
+reducedJump 338 4 6 50 4 
+Collected waits for the slide only when motion is enabled [ [ '0s', 1 ], [ '0s', 1 ], [ '0s', 1 ], [ '0s', 1 ], [ '0s', 1 ] ]
+node:assert:95
+  throw new AssertionError(obj);
+  ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   1,
++   1,
++   1,
++   1,
++   1
+-   0,
+-   0,
+-   0,
+-   0,
+-   0
+  ]
+
+    at process.<anonymous> (~/Developer/ore-swarm-fix/codex-out/fix-speed/phone.cjs:29:20)
+    at process.emit (node:events:518:28)
+    at process.callbackTrampoline (node:internal/async_hooks:130:17) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [ 1, 1, 1, 1, 1 ],
+  expected: [ 0, 0, 0, 0, 0 ],
+  operator: 'deepStrictEqual'
+}
+
+Node.js v22.15.0

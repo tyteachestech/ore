@@ -1,0 +1,13 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/last-block.test.ts:
+(pass) the last block reached stops at the reading edge, without measuring later chapters [2.93ms]
+(pass) expanded matter outside the slabs and unsplit text still count [1.12ms]
+
+ 2 pass
+ 0 fail
+ 9 expect() calls
+Ran 2 tests across 1 file. [129.00ms]
+bm stopped offsets [ '863', '1017', '1171', '1248', '1416' ] blocks [ 171, 171, 171, 171, 171 ]
+bi stopped offsets [ '863', '1017', '1171', '1248', '1339' ] blocks [ 171, 171, 171, 171, 171 ]
+PASS

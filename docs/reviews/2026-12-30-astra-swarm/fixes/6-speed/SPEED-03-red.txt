@@ -1,0 +1,42 @@
+newSelection 316 0 2 6 0 
+keepTap 35 1 6 44 6 
+newSelection 315 0 2 6 0 
+keepTap 26 1 6 41 6 
+newSelection 309 0 2 6 0 
+keepTap 28 1 6 44 6 
+newSelection 310 0 2 6 0 
+keepTap 30 1 6 44 6 
+newSelection 312 0 2 6 0 
+keepTap 32 1 6 44 6 
+Lifting settled words offers Keep without a second 300 ms timer [ 1, 1, 1, 1, 1 ]
+node:assert:95
+  throw new AssertionError(obj);
+  ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   1,
++   1,
++   1,
++   1,
++   1
+-   0,
+-   0,
+-   0,
+-   0,
+-   0
+  ]
+
+    at process.<anonymous> (~/Developer/ore-swarm-fix/codex-out/fix-speed/mark.cjs:37:20)
+    at process.emit (node:events:518:28)
+    at process.callbackTrampoline (node:internal/async_hooks:130:17) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [ 1, 1, 1, 1, 1 ],
+  expected: [ 0, 0, 0, 0, 0 ],
+  operator: 'deepStrictEqual'
+}
+
+Node.js v22.15.0
