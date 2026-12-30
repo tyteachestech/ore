@@ -3823,6 +3823,13 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 :root:not(.phone) :is(.app.tutoring .reader, .reader.quizzing) .reader-scroll > .page { margin-right: 52px; }
 /* A source with the sidebar folded: the reading column starts to the mole's right, never under him (F450). */
 :root:not(.phone) .app.collapsed .reader-scroll > .page { margin-left: max(52px, 50% - var(--measure) / 2 - var(--lead)); }
+/* In a narrow window he is smaller there, and so is the room kept for him: beside its note a source had 190 px of text. */
+@media (max-width: 879px) {
+  :root:not(.phone):has(.app.collapsed .reader) .tutor-bubble:not(.review *) { left: 12px; bottom: 12px; scale: 0.7; transform-origin: 0 100%; }
+  :root:not(.phone) .app.collapsed .reader-scroll > .page { margin-left: 16px; }
+  :root:not(.phone) .app.collapsed .reader-scroll > .page:not(.video) { padding-right: 24px; }
+  :root:not(.phone) .app.collapsed .reader-scroll .popup { max-width: calc(100% - 16px); }
+}
 :root:not(.phone) .app.collapsed .side-quest-back { left: 84px; max-width: min(460px, calc(100% - 104px)); }
 .popover.radio { width: 300px; padding: 10px; }
 /* The set's display: what is on, for how long, and the sound itself moving. */
