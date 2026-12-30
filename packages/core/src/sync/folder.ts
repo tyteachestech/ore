@@ -62,8 +62,9 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   const began = new Map<string, string>();
   for (const top of OWN) if (top !== SETTINGS && existsSync(join(lib.root, top))) began.set(top, identity(join(lib.root, top)));
   // Where the disk reads Cards/ and cards/ as one folder, as a Mac's does, a path under either is in the main one.
-  const folds = [...began.keys()].some((top) => existsSync(join(lib.root, top.toUpperCase())));
-  const topOf = (p: string) => (folds ? p.split("/")[0]!.toLowerCase() : p.split("/")[0]!);
+  const folds = [...began].some(([top, id]) => existsSync(join(lib.root, top.toUpperCase())) && identity(join(lib.root, top.toUpperCase())) === id);
+  const spelled = (p: string) => (folds ? p.toUpperCase().toLowerCase() : p); // Upper first: it also turns ſ into s.
+  const topOf = (p: string) => spelled(p).split("/")[0]!;
   const offloaded = dataless(lib.root, "sync");
   if (offloaded.has("")) throw new Error("Download your library folder in Finder, then try syncing again.");
   const away = (path: string) => {
@@ -183,7 +184,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
         const full = unchanged(p, before);
         if (existsSync(full)) onDisk(p, () => unlinkSync(full));
         // Folders the delete left empty go too, as on the device it came from.
-        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && !OWN.includes(relative(lib.root, d)) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
+        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && !OWN.includes(spelled(relative(lib.root, d))) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
       }),
   };
 }

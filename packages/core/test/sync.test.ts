@@ -1226,6 +1226,33 @@ describe("a library that lost its files", () => {
       expect(deletes(server)).toBe(0);
     });
 
+    test.skipIf(process.platform !== "darwin")("the last exercise of a folder spelled Cards/ goes, and the folder stays", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [{ "skills.yaml": "skills: []\n", "Cards/c0.md": "question: 0\n" }]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      rmSync(join(lib.root, "cards"), { recursive: true });
+      mkdirSync(join(lib.root, "Cards"));
+      const state = emptyState();
+      const run = () => sync({ keys: phone!.d.keys, remote: server.remote, files: folderFiles(lib, Object.values(state.files).flatMap((f) => (f.hash === null ? [] : [f.path]))), state });
+      await run();
+      phone!.map.delete("Cards/c0.md");
+      await sync(phone!.d);
+      await run();
+      expect(readdirSync(join(lib.root, "Cards"))).toEqual([]);
+    });
+
+    test("a folder in capitals beside the main one, on a disk that tells them apart, syncs as its own", async () => {
+      const lib = await tempLibrary();
+      if (existsSync(join(lib.root, "ITEMS"))) return;
+      mkdirSync(join(lib.root, "ITEMS"));
+      rmSync(join(lib.root, "cards"), { recursive: true });
+      await Bun.write(join(lib.root, "Cards/x.md"), "mine\n");
+      const files = folderFiles(lib);
+      expect(await files.read("Cards/x.md")).toEqual(enc.encode("mine\n"));
+      expect(await files.list()).toContain("Cards/x.md");
+    });
+
     test("F2409: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [start]);
