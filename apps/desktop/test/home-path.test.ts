@@ -19,6 +19,9 @@ test("the reading is the one that may settle today's question, then one nearly r
   // The question's own source leads even before he has opened it, ahead of any other he is in or nearly through.
   const own = run({ readTo: (id) => (id === "b" ? 0.8 : 0), questions: [ask("q", { matches: [{ item: "c" }] })] }).path;
   expect([own.read?.item.id, own.ask?.fed]).toEqual(["c", true]);
+  // One whose only skill he archived waits off Home (D173).
+  const away = source("d", { status: "inbox", skills: ["old"] });
+  expect(run({ items: [a, b, away], skills: [...skills, { id: "old", name: "Old", archived: true } as unknown as Skill], questions: [ask("q", { matches: [{ item: "d" }] })] }).path.read?.item.id).toBe("a");
   // Of its own sources, the one he is in goes first.
   expect(run({ items: [c, a, b], questions: [ask("q", { matches: [{ item: "c" }, { item: "b" }] })] }).path.read?.item.id).toBe("b");
   // One he never opened comes in from To read only for the question.
