@@ -162,6 +162,11 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
       // Before and after: a folder put back while the rest is being listed was listed without its files.
       whole();
       walk(lib.root, out);
+      // One the walk missed that is there after all isn't gone: its folder went and came back meanwhile. A new spelling
+      // of a name is the same file on some disks, and only the spelling it has now is listed.
+      const plain = (p: string) => p.normalize("NFC").toUpperCase();
+      const listed = new Set(out.map(plain));
+      for (const p of seen) if (!listed.has(plain(p)) && !away(p) && existsSync(join(lib.root, p)) && lstatSync(join(lib.root, p)).isFile()) out.push(p);
       whole();
       // An offloaded directory hides its children. They did not disappear from the other device.
       return offloaded.size ? [...new Set([...out, ...[...seen].filter(away)])] : out;
@@ -177,6 +182,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
         onDisk(p, () => writeAtomic(full, bytes));
+        at(p); // Its folder may have been swapped since: then this went into another one.
         see(p);
       }),
     remove: (p, before) =>

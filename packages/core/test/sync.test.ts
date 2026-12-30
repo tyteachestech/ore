@@ -1088,6 +1088,8 @@ describe("a library that lost its files", () => {
     const { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } = await import("node:fs");
     const start: Record<string, string> = { "skills.yaml": "skills: []\n", "reviews/2026.jsonl": "{}\n", "sessions/2026-12.jsonl": "{}\n" };
     for (const top of ["items", "cards"]) for (let i = 0; i < 3; i++) start[`${top}/s${i}/doc.md`] = `${top} ${i}\n`;
+    /** The disk reads Cards/ and cards/ as one folder, as a Mac's usually does. */
+    const FOLDS = existsSync(import.meta.dir.toUpperCase());
     async function linkedFolder() {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [start]);
@@ -1210,7 +1212,7 @@ describe("a library that lost its files", () => {
     });
 
     // Only a disk that reads Cards/ and cards/ as one folder, as a Mac's does.
-    test.skipIf(process.platform !== "darwin")("an exercise coming in under Cards/ is not written into another folder standing in for cards/", async () => {
+    test.skipIf(!FOLDS)("an exercise coming in under Cards/ is not written into another folder standing in for cards/", async () => {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [{ "skills.yaml": "skills: []\n", "Cards/new.md": "question: new\n" }]);
       await sync(phone!.d);
@@ -1226,7 +1228,7 @@ describe("a library that lost its files", () => {
       expect(deletes(server)).toBe(0);
     });
 
-    test.skipIf(process.platform !== "darwin")("the last exercise of a folder spelled Cards/ goes, and the folder stays", async () => {
+    test.skipIf(!FOLDS)("the last exercise of a folder spelled Cards/ goes, and the folder stays", async () => {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [{ "skills.yaml": "skills: []\n", "Cards/c0.md": "question: 0\n" }]);
       await sync(phone!.d);
@@ -1242,15 +1244,50 @@ describe("a library that lost its files", () => {
       expect(readdirSync(join(lib.root, "Cards"))).toEqual([]);
     });
 
-    test("a folder in capitals beside the main one, on a disk that tells them apart, syncs as its own", async () => {
+    test.skipIf(FOLDS)("a folder in capitals beside the main one, on a disk that tells them apart, syncs as its own", async () => {
       const lib = await tempLibrary();
-      if (existsSync(join(lib.root, "ITEMS"))) return;
       mkdirSync(join(lib.root, "ITEMS"));
       rmSync(join(lib.root, "cards"), { recursive: true });
       await Bun.write(join(lib.root, "Cards/x.md"), "mine\n");
       const files = folderFiles(lib);
       expect(await files.read("Cards/x.md")).toEqual(enc.encode("mine\n"));
       expect(await files.list()).toContain("Cards/x.md");
+    });
+
+    test("exercises moved away and back at any moment of the listing are never missing from it", async () => {
+      const lib = await tempLibrary();
+      for (const [path, text] of Object.entries(start)) await Bun.write(join(lib.root, path), text);
+      const [cards, away] = [join(lib.root, "cards"), join(lib.root, ".ore/moved")];
+      // Every step of the listing asks for the library's folder: gone at one step, back at the next, for each in turn.
+      let step = 0, swapAt = 0, listed = 0;
+      const back = () => existsSync(away) && (rmSync(cards, { recursive: true }), renameSync(away, cards));
+      const watched = { ...lib, get root() {
+        if (++step === swapAt) (renameSync(cards, away), mkdirSync(cards));
+        else back();
+        return lib.root;
+      } };
+      do {
+        const files = folderFiles(watched, Object.keys(start));
+        [step, swapAt] = [0, swapAt + 1];
+        const out = await files.list().catch((e: Error) => e.message);
+        back();
+        if (typeof out === "string") expect(out).toBe(LIBRARY_GONE);
+        else (listed++, expect(out).toEqual(expect.arrayContaining(Object.keys(start))));
+      } while (step >= swapAt);
+      expect(listed).toBeGreaterThan(1);
+    });
+
+    test("an exercise written as its folder is swapped is not taken for in", async () => {
+      const lib = await tempLibrary();
+      const [cards, away] = [join(lib.root, "cards"), join(lib.root, ".ore/moved")];
+      await Bun.write(join(cards, "c0.md"), "old\n");
+      const files = folderFiles(lib, ["cards/c0.md"]);
+      // Read as Ore makes sure the file is still the one it knows, after the folder itself was looked at.
+      const before = Object.defineProperty(enc.encode("old\n"), "byteLength", { get: () => {
+        if (!existsSync(away)) (renameSync(cards, away), mkdirSync(cards));
+        return 4;
+      } });
+      await expect(files.write("cards/c0.md", enc.encode("new\n"), before)).rejects.toThrow(LIBRARY_GONE);
     });
 
     test("F2409: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {
