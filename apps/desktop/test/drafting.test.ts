@@ -11,6 +11,11 @@ const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) } });
 afterAll(() => void (before ? Object.defineProperty(globalThis, "localStorage", before) : delete (globalThis as { localStorage?: unknown }).localStorage));
 beforeEach(() => void (said.length = 0));
+/** A busy machine runs the drafts late: wait for the last word said, never a set time. */
+const says = async (last: string) => {
+  for (let i = 0; i < 400 && said.at(-1) !== last; i++) await Bun.sleep(5);
+  expect(said.at(-1)).toBe(last);
+};
 
 test("as Ore opens, finished sources whose exercises failed to draft say so, and Try again drafts them all", async () => {
   // Month rehearsal, course M27: the failure came after he had quit, and three days on nothing had said a word.
@@ -32,10 +37,9 @@ test("as Ore opens, finished sources whose exercises failed to draft say so, and
   // One run at a time, and each counts as being drafted while it waits its turn.
   again();
   expect(isDrafting("c")).toBe(true);
-  await Bun.sleep(20);
+  await says("Exercises for 2 sources drafted.");
   expect(calls).toEqual(["enrich a", "enrich c"]);
   expect(most).toBe(1);
-  expect(said.at(-1)).toBe("Exercises for 2 sources drafted.");
   // The next day it has said this already; another failure is news.
   said.length = 0;
   tellUndrafted(failed, ore, notify);
@@ -43,22 +47,21 @@ test("as Ore opens, finished sources whose exercises failed to draft say so, and
   tellUndrafted([item("a", "Codex took too long."), failed[2]!], ore, notify);
   expect(said).toEqual(["Exercises for “A” weren’t drafted: Codex took too long."]);
   again();
-  await Bun.sleep(20);
+  await says("Exercises for “A” drafted.");
 });
 
 test("Review this source drafts only that one, and what else failed is said again after it", async () => {
   const calls: string[] = [];
   const ore = async (...args: string[]) => (calls.push(args[1]!), args[1] === "k" ? { item: "k", cards: [{}] } : Promise.reject(new Error("Claude is signed out.")));
   draftAgain("k", "K", ore, notify);
-  await Bun.sleep(1);
-  expect(said.at(-1)).toBe("Exercises for “K” drafted.");
+  await says("Exercises for “K” drafted.");
   await draftExercises("x", "X", ore, notify);
   draftAgain("k", "K", ore, notify);
-  await Bun.sleep(1);
+  await says("Exercises for “X” weren’t drafted: Claude is signed out.");
   expect(calls).toEqual(["k", "x", "k"]);
-  expect(said.at(-1)).toBe("Exercises for “X” weren’t drafted: Claude is signed out.");
+  said.length = 0;
   again();
-  await Bun.sleep(1);
+  await says("Exercises for “X” weren’t drafted: Claude is signed out.");
   expect(calls).toEqual(["k", "x", "k", "x"]);
   // Drafted at last, so the tests after this one (another file's too) start with none left to say.
   await draftExercises("x", "X", async () => ({ item: "x", cards: [{}] }), notify);

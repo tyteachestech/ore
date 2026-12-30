@@ -3693,6 +3693,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* The recovery code's field took the row and left its name a letter wide (F1372): the field goes under it. */
 .phone .phone-settings .settings-row:has(input.sync-code) { flex-direction: column; align-items: stretch; }
 .phone .phone-settings .settings-row:has(input.sync-code) .settings-row-control { max-width: none; }
+/* Sync status with Delete everywhere: two buttons left the words a column of one word a line. */
+.phone .phone-settings .settings-row:has(.danger + .settings-btn) { flex-direction: column; align-items: stretch; }
 .phone .phone-settings input.sync-code { height: 44px; font-size: 16px; }
 .phone .phone-settings .apple-btn { flex: 1; }
 .phone .phone-settings .apple-btn { height: 44px; border-radius: 8px; font-size: 19px; }

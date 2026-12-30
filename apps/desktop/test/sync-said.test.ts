@@ -1,6 +1,6 @@
 // What Ore Sync says after each sync, on the Mac and the iPhone (src/sync-said.ts).
 import { expect, test } from "bun:test";
-import { syncProblem, syncTeller } from "../src/sync-said";
+import { syncEmptied, syncProblem, syncTeller } from "../src/sync-said";
 
 test("a refusal or failure is said once while it lasts, and again once it comes back after a good sync", () => {
   const said: string[] = [];
@@ -21,6 +21,27 @@ test("a refusal or failure is said once while it lasts, and again once it comes 
     "Both devices edited this note. See Note history in Settings › Ore Cloud.",
     "Ore Sync couldn’t sync: offline",
   ]);
+});
+
+test("a folder found empty is said once, with where to choose, until a sync goes through (F2162)", () => {
+  const said: string[] = [];
+  const tell = syncTeller("this Mac", (t) => said.push(t));
+  const gone = { changed: 0, conflicts: [], emptied: [{ folder: "cards", count: 40 }] };
+  tell(gone);
+  tell(gone);
+  expect(said).toEqual(["40 exercises are gone from this device’s library. Sync is paused, so your other devices keep them. Put them back, or delete them everywhere. You can choose in Settings › Ore Cloud."]);
+  expect(syncEmptied()).toEqual(gone.emptied);
+  tell({ changed: 0, conflicts: [] });
+  expect(syncEmptied()).toBeUndefined();
+  expect(syncProblem()).toBe("");
+  tell(gone);
+  expect(said).toHaveLength(2);
+  // His answer lost with the line, or another folder found empty too: said again.
+  tell(new Error("Can’t reach Ore Cloud. Check your connection."));
+  tell(gone);
+  tell({ ...gone, emptied: [{ folder: "items", count: 1200 }, ...gone.emptied] });
+  expect(said).toHaveLength(4);
+  expect(said[3]).toStartWith("1,200 sources and 40 exercises are gone");
 });
 
 test("a failure that follows another is said too, so a library that can't be verified is never hidden behind an earlier wait (F2479)", () => {
@@ -73,4 +94,11 @@ test("a copy this device held with no shared history is said once, with where it
   said.length = 0;
   syncTeller("this iPhone", (t) => said.push(t))({ changed: 1, conflicts: [], replaced: ["n.md"] });
   expect(said).toEqual(["The synced copy of n.md replaced the one on this iPhone. This iPhone’s copy is set aside on this iPhone."]);
+});
+
+test("many files changed on both devices are said in one line", () => {
+  const said: string[] = [];
+  const tell = syncTeller("this Mac", (t) => said.push(t));
+  tell({ changed: 4, conflicts: ["cards/a.md", "cards/b.md", "cards/c.md", "cards/d.md"] });
+  expect(said).toEqual(["4 files changed on both devices: kept this Mac’s, the others are versions."]);
 });

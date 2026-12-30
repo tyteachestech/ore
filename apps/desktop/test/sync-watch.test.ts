@@ -91,7 +91,7 @@ test("Sync now pressed during a sync gets a fresh pass and says it is done once;
     mock.module("./src/ore.ts", () => ({
       ore: async (...a) => {
         if (a[1] === "status") return { on: true, signedIn: true };
-        calls.push("sync");
+        calls.push(a.join(" "));
         await new Promise((r) => (release = r));
         return { changed: 0, conflicts: [] };
       },
@@ -103,7 +103,7 @@ test("Sync now pressed during a sync gets a fresh pass and says it is done once;
     const stop = keepInSync(() => {}, () => {});
     dispatchEvent(new Event("focus"));
     await tick();
-    dispatchEvent(new Event("ore:sync-request"));
+    dispatchEvent(new CustomEvent("ore:sync-request", { detail: { folders: ["cards", "items"] } }));
     dispatchEvent(new Event("ore:sync-request"));
     await tick();
     const during = { calls: [...calls], checked };
@@ -124,10 +124,11 @@ test("Sync now pressed during a sync gets a fresh pass and says it is done once;
   expect(err).toBe("");
   expect(code).toBe(0);
   const r = JSON.parse(out);
+  // The folders he said he emptied go with that one, and with no sync after it.
   // The sync already running may have missed his change: the press waits for one that began after it.
   expect(r.during).toEqual({ calls: ["sync-watch-1", "sync"], checked: 0 });
-  expect(r.fresh).toEqual({ calls: ["sync-watch-1", "sync", "sync"], checked: 0 });
-  expect(r.done).toEqual({ calls: ["sync-watch-1", "sync", "sync"], checked: 1 });
+  expect(r.fresh).toEqual({ calls: ["sync-watch-1", "sync", "sync --emptied cards,items"], checked: 0 });
+  expect(r.done).toEqual({ calls: ["sync-watch-1", "sync", "sync --emptied cards,items"], checked: 1 });
   // The old loop's watch is stopped by its own name, which the new loop's never shares (F1300).
   expect(r.end.slice(3)).toEqual(["cancel:sync-watch-1", "sync-watch-2", "sync", "cancel:sync-watch-2"]);
 });

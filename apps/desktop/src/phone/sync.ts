@@ -3,7 +3,7 @@
 // on screen, and as it leaves (iOS gives a few seconds). The library key is the Mac's recovery code, kept in the
 // Keychain; the session stays in the shell (`sync_call`), never in the page.
 import { invoke } from "@tauri-apps/api/core";
-import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, wasHere, type Result, type State } from "../../../../packages/core/src/sync/client";
+import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, wasHere, type Answer, type Result, type State } from "../../../../packages/core/src/sync/client";
 import { fileId, fromRecoveryCode, keysFrom, recoveryCode, type Keys } from "../../../../packages/core/src/sync/crypto";
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncAttempt, syncTeller } from "../sync-said";
@@ -193,7 +193,10 @@ const report = syncTeller("this iPhone", (text, kind) => dispatchEvent(new Custo
 /** One sync, when Ore Sync is on (null when it's off). Each file's read and write runs in `turn`, between commands,
  *  never during one; the network waits in between hold nothing up. A failure is said (once), and answers null. */
 let asked: { prefix: string; turn: <T>(f: () => Promise<T>) => Promise<T> } | null = null;
-export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>, fresh = false): Promise<Result | null> {
+/** What he said of folders found empty, for the next sync alone: whether it runs or not. */
+let emptied: Answer | undefined;
+export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>, fresh = false, own?: Answer): Promise<Result | null> {
+  emptied = own ?? emptied;
   asked = { prefix, turn };
   return flight(fresh);
 }
@@ -212,6 +215,8 @@ function replaceRun() {
 }
 
 const flight = singleFlight(async (): Promise<Result | null> => {
+  const own = emptied;
+  emptied = undefined;
   if (switching || finishing || syncState().shared) return null;
   const { prefix, turn } = asked!;
   const root = syncFolder();
@@ -270,7 +275,7 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     try {
       let r: Result;
       try {
-        r = await sync({ keys, remote: httpRemote("https://sync", "", request, pushDevice()?.device), files, state, checkpoint: save, progress });
+        r = await sync({ keys, remote: httpRemote("https://sync", "", request, pushDevice()?.device), files, state, emptied: own, checkpoint: save, progress });
       } catch (e) {
         // A different code tried offline, or refused by the library, must not replace a
         // paused device’s last good history with an untouched cursor. Files the server took count
@@ -281,7 +286,7 @@ const flight = singleFlight(async (): Promise<Result | null> => {
       await save();
       if (!active()) return null;
       tell(r);
-      complete = !r.pending && !r.refused && !r.conflicts.length;
+      complete = !r.emptied && !r.pending && !r.refused && !r.conflicts.length;
       return r;
     } catch (e) {
       if (active()) tell(e instanceof Error ? e : new Error(String(e)));
