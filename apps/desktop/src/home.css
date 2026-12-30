@@ -87,7 +87,7 @@
 
 /* Jump back in: the sources to go back to, each with its picture. The third column is its pin's, and its ⋯'s on hover. */
 .home-jump { max-width: 720px; margin: 48px auto 0; }
-.home-jump h2 { margin: 0 0 14px; font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: -0.01em; }
+.home-jump h2 { margin: 0 0 14px; font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.01em; }
 .jump-row { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr) 26px; column-gap: 16px; align-items: center; padding: 9px 10px; margin-inline: -10px; border-radius: 10px; }
 .jump-row .thumb { width: 96px; height: 54px; border-radius: 6px; object-fit: cover; color: var(--muted); }
 .jump-title { max-width: 100%; border-radius: 4px; text-align: left; font-size: 15px; font-weight: 500; line-height: 20px; }
@@ -114,7 +114,7 @@
 [data-beside] .home-node { background: var(--bg-active); }
 [data-beside] .home-node > svg { width: 16px; height: 16px; }
 [data-beside] .home-title { font-size: 15px; line-height: 20px; }
-[data-beside] .home-step[data-on] .home-title { font-size: 22px; line-height: 28px; }
+[data-beside] .home-step[data-on] .home-title { font-size: 20px; line-height: 26px; }
 [data-beside] .home-sub { font-size: 13px; }
 [data-beside] .home-sub { display: flex; flex-wrap: wrap; column-gap: 10px; }
 [data-beside] .home-sub > .home-time { padding: 0; font: inherit; }
