@@ -385,7 +385,7 @@ const phoneSteps: typeof steps = [
       [() => page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap(), ".review-q"],
     ]);
   }],
-  // From each tap to the first frame that answers it (F-new-rate-step-slide). Timed as a whole, a third of it was the
+  // From each tap to the first frame that answers it (F3276). Timed as a whole, a third of it was the
   // driver waiting for the next exercise to finish sliding in: a tap counts before that (phone-review.ts).
   ["iPhone: rate 5 exercises", async (page) => {
     const rated: Result[] = [];
