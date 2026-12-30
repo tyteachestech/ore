@@ -2295,13 +2295,14 @@ describe("a library that lost its files", () => {
       }
     });
 
-    test("settings he changed in a library with no skills yet come back over a fresh library's", async () => {
+    test.each(["", "items/"])("settings he changed in a library with no skills yet come back over a fresh library's (copied back first: %p)", async (first) => {
       const { mac, start } = await emptiedMac();
       const his = { ...start, "skills.yaml": "ai: codex\nskills: []\n" };
       for (const [path, text] of Object.entries(his)) mac.map.set(path, enc.encode(text));
       await sync(mac.d);
       mac.map.clear();
       mac.map.set("skills.yaml", enc.encode(defaultSkillsYaml()));
+      if (first) for (const [path, text] of Object.entries(his)) if (path.startsWith(first)) mac.map.set(path, enc.encode(text));
       const { emptied } = await sync(mac.d);
       const { replaced } = await sync({ ...mac.d, emptied: { folders: emptied!.map((e) => e.folder), back: true } });
       expect(replaced).toEqual(["skills.yaml"]);

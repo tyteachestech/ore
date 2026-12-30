@@ -512,8 +512,8 @@ const fresh = (common: Uint8Array, local: Uint8Array, own?: boolean) => {
   const ids = (settings: Uint8Array) => [...linesOf(settings)].flatMap((line) => /^[\s-]*id:\s*(.+?)\s*$/.exec(line)?.[1] ?? []);
   const [his, here] = [ids(common), new Set(ids(local))];
   const kept = his.filter((id) => here.has(id)).length;
-  if (own) return his.length > 0 && !kept;
-  return his.length ? kept * 2 < his.length : [...linesOf(local)].every((line) => /^(#|ai: claude$|skills: \[\]$)/.test(line));
+  if (his.length) return own ? !kept : kept * 2 < his.length;
+  return [...linesOf(local)].every((line) => /^(#|ai: claude$|skills: \[\]$)/.test(line));
 };
 /** Whether a file has words `common` lacks. */
 const adds = (common: Uint8Array, local: Uint8Array) => {
@@ -651,7 +651,7 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
     // Set aside first: a crash after it only sets the same copy aside again.
     if (stale) {
       await d.files.keep(path, local);
-      const { length } = (result.replaced ??= (d.state.unsaid ??= { conflicts: [] }).replaced ??= []);
+      const { length } = (result.replaced ??= d.state.unsaid!.replaced ??= []);
       if (!result.replaced.includes(path)) result.replaced.push(path);
       // Saved for the first alone, since there may be hundreds: shut down here, the next sync still says it.
       if (!length) await d.checkpoint?.();
