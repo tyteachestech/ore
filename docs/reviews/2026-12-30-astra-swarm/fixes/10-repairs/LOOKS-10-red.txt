@@ -1,0 +1,52 @@
+before-Add-390-reg-0-light {"label":"Add","gap":88.01950073242188,"left":88.01950073242188,"lines":1,"center":195,"top":162,"right":380,"columns":"132.015625px 105.96875px 132.015625px","weight":"600"}
+before-Add-390-reg-0-dark {"label":"Add","gap":88.01950073242188,"left":88.01950073242188,"lines":1,"center":195,"top":162,"right":380,"columns":"132.015625px 105.96875px 132.015625px","weight":"600"}
+before-Add-390-max-0-light {"label":"Add","gap":47.191139221191406,"left":53.737998962402344,"lines":1,"center":194.99999237060547,"top":437.8009948730469,"right":380,"columns":"97.734375px 174.53125px 97.734375px","weight":"600"}
+before-Add-390-max-0-dark {"label":"Add","gap":47.191139221191406,"left":53.737998962402344,"lines":1,"center":194.99999237060547,"top":162,"right":380,"columns":"97.734375px 174.53125px 97.734375px","weight":"600"}
+before-Add-375-max-1-light {"label":"Add","gap":36.641639709472656,"left":44.375999450683594,"lines":1,"center":187.49999237060547,"top":339,"right":365,"columns":"88.375px 178.25px 88.375px","weight":"700"}
+before-Add-375-max-1-dark {"label":"Add","gap":36.641639709472656,"left":44.375999450683594,"lines":1,"center":187.49999237060547,"top":339,"right":365,"columns":"88.375px 178.25px 88.375px","weight":"700"}
+before-Add-320-max-0-light {"label":"Add","gap":12.191139221191406,"left":18.737998962402344,"lines":1,"center":159.99999237060547,"top":339,"right":310,"columns":"62.734375px 174.53125px 62.734375px","weight":"600"}
+before-Add-320-max-0-dark {"label":"Add","gap":12.191139221191406,"left":18.737998962402344,"lines":1,"center":159.99999237060547,"top":339,"right":310,"columns":"62.734375px 174.53125px 62.734375px","weight":"600"}
+before-Add-320-max-1-light {"label":"Add","gap":9.141639709472656,"left":16.875999450683594,"lines":1,"center":159.99999237060547,"top":339,"right":310,"columns":"60.875px 178.25px 60.875px","weight":"700"}
+before-Add-320-max-1-dark {"label":"Add","gap":9.141639709472656,"left":16.875999450683594,"lines":1,"center":159.99999237060547,"top":339,"right":310,"columns":"60.875px 178.25px 60.875px","weight":"700"}
+before-Follow-390-reg-0-light {"label":"Follow","gap":81.42575073242188,"left":88.01950073242188,"lines":1,"center":195,"top":307.25,"right":380,"columns":"132.015625px 105.96875px 132.015625px","weight":"600"}
+before-Follow-390-reg-0-dark {"label":"Follow","gap":81.42575073242188,"left":88.01950073242188,"lines":1,"center":195,"top":307.25,"right":380,"columns":"132.015625px 105.96875px 132.015625px","weight":"600"}
+before-Follow-390-max-0-light {"label":"Follow","gap":14.409889221191406,"left":53.737998962402344,"lines":1,"center":194.99999237060547,"top":257.375,"right":380,"columns":"97.734375px 174.53125px 97.734375px","weight":"600"}
+before-Follow-390-max-0-dark {"label":"Follow","gap":14.409889221191406,"left":53.737998962402344,"lines":1,"center":194.99999237060547,"top":257.375,"right":380,"columns":"97.734375px 174.53125px 97.734375px","weight":"600"}
+before-Follow-375-max-1-light {"label":"Follow","gap":3.0635147094726562,"left":44.375999450683594,"lines":1,"center":187.49999237060547,"top":257.375,"right":365,"columns":"88.375px 178.25px 88.375px","weight":"700"}
+before-Follow-375-max-1-dark {"label":"Follow","gap":3.0635147094726562,"left":44.375999450683594,"lines":1,"center":187.49999237060547,"top":257.375,"right":365,"columns":"88.375px 178.25px 88.375px","weight":"700"}
+before-Follow-320-max-0-light {"label":"Follow","gap":-20.590110778808594,"left":18.737998962402344,"lines":1,"center":159.99999237060547,"top":257.375,"right":310,"columns":"62.734375px 174.53125px 62.734375px","weight":"600"}
+before-Follow-320-max-0-dark {"label":"Follow","gap":-20.590110778808594,"left":18.737998962402344,"lines":1,"center":159.99999237060547,"top":257.375,"right":310,"columns":"62.734375px 174.53125px 62.734375px","weight":"600"}
+before-Follow-320-max-1-light {"label":"Follow","gap":-24.436485290527344,"left":16.875999450683594,"lines":1,"center":159.99999237060547,"top":257.375,"right":310,"columns":"60.875px 178.25px 60.875px","weight":"700"}
+before-Follow-320-max-1-dark {"label":"Follow","gap":-24.436485290527344,"left":16.875999450683594,"lines":1,"center":159.99999237060547,"top":257.375,"right":310,"columns":"60.875px 178.25px 60.875px","weight":"700"}
+AssertionError [ERR_ASSERTION]: Heading must leave the controls at least 8pt
+    at run.wire.wire (~/Developer/ore-swarm-fix-5/codex-out/fix-regress/header.cjs:30:2)
+    at async run (~/Developer/ore-swarm-fix-5/codex-out/fix-regress/kit.cjs:17:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/dynamic-type.test.ts:
+ 95 | 
+ 96 | // At 320 pt the longest action is wider than half the space around a one-line title.
+ 97 | test("Add gives Follow its full width at large text and lets the heading wrap between the buttons", () => {
+ 98 |   const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+ 99 |   const header = css.match(/\.add-link header \{([^}]+)\}/)?.[1] ?? "";
+100 |   expect(header).toContain("minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr)");
+                       ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr)"
+Received: " flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; margin: 0 -8px 12px; font: 600 17px var(--font); "
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/dynamic-type.test.ts:100:18)
+(fail) Add gives Follow its full width at large text and lets the heading wrap between the buttons [0.54ms]
+
+ 0 pass
+ 8 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [45.00ms]

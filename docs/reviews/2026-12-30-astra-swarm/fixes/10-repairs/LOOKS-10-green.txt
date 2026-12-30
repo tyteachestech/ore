@@ -1,0 +1,62 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/motion.test.ts:
+(pass) curves are only defined as tokens [0.45ms]
+(pass) no transition or animation of 400ms or less carries its own duration [0.47ms]
+(pass) the spring is kept for moments: nothing that opens, slides or toggles uses it [30.13ms]
+(pass) standing buttons give once under a press (F3236) [34.43ms]
+
+apps/desktop/test/phone-add-link.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) phone Add routes a confirmed feed to Follow (PARITY-19) [519.64ms]
+(pass) phone Add routes a feed submitted before the preview to Follow (PARITY-19) [3.94ms]
+(pass) phone Add routes an article that advertises a different feed to Add (PARITY-19) [511.54ms]
+(pass) phone Add routes an offline link to Add (PARITY-19) [5.56ms]
+(pass) phone Add routes a list of links to Add (PARITY-19) [4.33ms]
+(pass) phone Add leaves Enter and Escape to composition (PARITY-22) [4.82ms]
+(pass) phone Follow leaves Enter and Escape to composition (PARITY-22) [1.97ms]
+(pass) a refused page offers paste in both Add and Coming in, with Mac retry only when shared (PARITY-28) [425.14ms]
+(pass) Go joins a pending feed preview and follows the exact link once (PARITY-19) [506.87ms]
+
+apps/desktop/test/dynamic-type.test.ts:
+(pass) the iPhone's text size > every fixed font size and line height follows --type; relative ones are left alone [0.17ms]
+(pass) the iPhone's text size > the app's own CSS has no fixed font size left over [3.35ms]
+(pass) the iPhone's text size > a title grows less than body text, as iOS's Large Title does [0.04ms]
+(pass) the iPhone's text size > the scale is iOS's body size over 17pt, up to the first accessibility size [0.02ms]
+(pass) the iPhone's text size > a source on the iPhone reads at 20px on 24px margins, and at every iOS text size no smaller than iOS's own body [0.54ms]
+(pass) the iPhone's Bold Text > each weight goes one step heavier under --bold, as iOS's text does: regular to semibold, semibold to bold [0.11ms]
+(pass) the iPhone's Bold Text > a font's own faces keep their weights; only the rules that use them step up [0.20ms]
+(pass) the iPhone's Bold Text > the app's own CSS has no fixed weight left over, and the size step still reads it [4.29ms]
+(pass) Add gives Follow its full width at large text and lets the heading wrap between the buttons [0.34ms]
+
+apps/desktop/test/tokens.test.ts:
+(pass) command and passage groups use the quiet section label [0.79ms]
+(pass) every corner is one of the steps: 2 4 6 8 10 12 14, a pill or a circle [0.85ms]
+(pass) every text size is on the ramp, or named with why it differs [0.76ms]
+(pass) a deep shadow is --float; written out only where a thing is held or pushed, not floating [0.31ms]
+(pass) every Geist face leaves out the small omega, which it draws as a capital one [0.62ms]
+
+ 27 pass
+ 0 fail
+ 112 expect() calls
+Ran 27 tests across 4 files. [2.31s]
+source-Add-390-reg-0-light {"label":"Add","gap":88.01950073242188,"left":88.01950073242188,"lines":1,"center":195,"top":162,"right":380,"columns":"122.015625px 105.96875px 122.015625px","weight":"600"}
+source-Add-390-reg-0-dark {"label":"Add","gap":88.01950073242188,"left":88.01950073242188,"lines":1,"center":195,"top":162,"right":380,"columns":"122.015625px 105.96875px 122.015625px","weight":"600"}
+source-Add-390-max-0-light {"label":"Add","gap":47.191139221191406,"left":53.737998962402344,"lines":1,"center":194.99999237060547,"top":162,"right":380,"columns":"87.734375px 174.53125px 87.734375px","weight":"600"}
+source-Add-390-max-0-dark {"label":"Add","gap":47.191139221191406,"left":53.737998962402344,"lines":1,"center":194.99999237060547,"top":162,"right":380,"columns":"87.734375px 174.53125px 87.734375px","weight":"600"}
+source-Add-375-max-1-light {"label":"Add","gap":36.641639709472656,"left":44.375999450683594,"lines":1,"center":187.49999237060547,"top":339,"right":365,"columns":"78.375px 178.25px 78.375px","weight":"700"}
+source-Add-375-max-1-dark {"label":"Add","gap":36.641639709472656,"left":44.375999450683594,"lines":1,"center":187.49999237060547,"top":339,"right":365,"columns":"78.375px 178.25px 78.375px","weight":"700"}
+source-Add-320-max-0-light {"label":"Add","gap":12.191139221191406,"left":18.737998962402344,"lines":1,"center":159.99999237060547,"top":339,"right":310,"columns":"52.734375px 174.53125px 52.734375px","weight":"600"}
+source-Add-320-max-0-dark {"label":"Add","gap":12.191139221191406,"left":18.737998962402344,"lines":1,"center":159.99999237060547,"top":339,"right":310,"columns":"52.734375px 174.53125px 52.734375px","weight":"600"}
+source-Add-320-max-1-light {"label":"Add","gap":10.001014709472656,"left":16.016624450683594,"lines":1,"center":159.14061737060547,"top":339,"right":310,"columns":"50.015625px 178.25px 51.734375px","weight":"700"}
+source-Add-320-max-1-dark {"label":"Add","gap":10.001014709472656,"left":16.016624450683594,"lines":1,"center":159.14061737060547,"top":339,"right":310,"columns":"50.015625px 178.25px 51.734375px","weight":"700"}
+source-Follow-390-reg-0-light {"label":"Follow","gap":81.42575073242188,"left":88.01950073242188,"lines":1,"center":195,"top":307.25,"right":380,"columns":"122.015625px 105.96875px 122.015625px","weight":"600"}
+source-Follow-390-reg-0-dark {"label":"Follow","gap":81.42575073242188,"left":88.01950073242188,"lines":1,"center":195,"top":307.25,"right":380,"columns":"122.015625px 105.96875px 122.015625px","weight":"600"}
+source-Follow-390-max-0-light {"label":"Follow","gap":14.409889221191406,"left":53.737998962402344,"lines":1,"center":194.99999237060547,"top":257.375,"right":380,"columns":"87.734375px 174.53125px 87.734375px","weight":"600"}
+source-Follow-390-max-0-dark {"label":"Follow","gap":14.409889221191406,"left":53.737998962402344,"lines":1,"center":194.99999237060547,"top":257.375,"right":380,"columns":"87.734375px 174.53125px 87.734375px","weight":"600"}
+source-Follow-375-max-1-light {"label":"Follow","gap":10.001014709472656,"left":37.438499450683594,"lines":1,"center":180.56249237060547,"top":257.375,"right":365,"columns":"71.4375px 178.25px 85.3125px","weight":"700"}
+source-Follow-375-max-1-dark {"label":"Follow","gap":10.001014709472656,"left":37.438499450683594,"lines":1,"center":180.56249237060547,"top":257.375,"right":365,"columns":"71.4375px 178.25px 85.3125px","weight":"700"}
+source-Follow-320-max-0-light {"label":"Follow","gap":40.6539306640625,"left":40.65393829345703,"lines":2,"center":140.33594131469727,"top":229.375,"right":310,"columns":"44px 152.671875px 83.328125px","weight":"600"}
+source-Follow-320-max-0-dark {"label":"Follow","gap":40.6539306640625,"left":40.65393829345703,"lines":2,"center":140.33594131469727,"top":229.375,"right":310,"columns":"44px 152.671875px 83.328125px","weight":"600"}
+source-Follow-320-max-1-light {"label":"Follow","gap":38.40174865722656,"left":38.40174865722656,"lines":2,"center":139.34375,"top":229.375,"right":310,"columns":"44px 150.6875px 85.3125px","weight":"700"}
+source-Follow-320-max-1-dark {"label":"Follow","gap":38.40174865722656,"left":38.40174865722656,"lines":2,"center":139.34375,"top":229.375,"right":310,"columns":"44px 150.6875px 85.3125px","weight":"700"}

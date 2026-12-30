@@ -1,0 +1,24 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/question-note.test.tsx:
+105 |   expect(first.readOnly).toBe(true);
+106 |   await open("second");
+107 |   const second = await type("How could I test this next week?");
+108 |   await act(async () => saved.resolve());
+109 |   expect(reloads).toBe(1);
+110 |   expect(closed).toBe(0);
+                       ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/question-note.test.tsx:110:18)
+      at async withRoot (~/Developer/ore-swarm-fix-5/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) a saved question and its Undo and Redo refresh the list without closing a newer question [18.82ms]
+
+ 0 pass
+ 2 filtered out
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [209.00ms]

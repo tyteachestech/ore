@@ -1,0 +1,24 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/questions.test.ts:
+(pass) a saved long typed question is routed to its answer form [40.54ms]
+(pass) a question's one line: a highlight's passage reads without its Markdown, a typed question stays as typed [0.59ms]
+
+apps/desktop/test/question-note.test.tsx:
+(pass) his answer goes into a note with no heading, signed with the sources of its pieces and no other [68.13ms]
+(pass) a new skill asks him to write what he knows until there is something to recall, goal or not [0.04ms]
+(pass) a saved question and its Undo and Redo refresh the list without closing a newer question [5.92ms]
+
+apps/desktop/test/skill-contents.test.ts:
+(pass) Contents and Recall skip quoted headings with the same name, retaining missing and repeated part positions [1.14ms]
+(pass) phone Contents waits for the chosen heading and tracks its part after a quotation [0.63ms]
+(pass) Contents names and reaches underlined, highlighted and coloured headings by their visible words [0.20ms]
+
+apps/desktop/test/skill-parts.test.ts:
+(pass) a comment in a code block starts no part: a drawing opens beside its own part's words, and each source is under its part [0.21ms]
+(pass) a try's plan keeps one When, typed again or not [0.04ms]
+
+ 10 pass
+ 0 fail
+ 44 expect() calls
+Ran 10 tests across 4 files. [338.00ms]

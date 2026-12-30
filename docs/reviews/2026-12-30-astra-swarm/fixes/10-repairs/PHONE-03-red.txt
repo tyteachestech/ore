@@ -1,0 +1,32 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-add.test.ts:
+(pass) phone Add: links are queued, any other words are one text source, as in the Mac's Add box [0.35ms]
+(pass) a paste of only invisible characters is empty, on the Mac and the phone (F557) [0.03ms]
+(pass) a pasted list keeps its HTML, so its items come in as a list (F556) [0.05ms]
+49 |   `);
+50 |   const run = new Function("args", "parseArgs", js + 'return send("mine");');
+51 |   const { parseArgs } = await import("node:util");
+52 |   for (const args of [["peek"], ["feed", "find"], ["feed", "follow"]]) {
+53 |     const result = await run([...args, "https://example.org/feed", "--json"], parseArgs);
+54 |     expect(result).toEqual(args[1] === "follow" ? { queued: true, stdin: "mine" } : { queued: false, stdin: "other command" });
+                        ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "queued": false,
+-   "stdin": "other command",
++   "queued": true,
++   "stdin": "mine",
+  }
+
+- Expected  - 2
++ Received  + 2
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-add.test.ts:54:20)
+(fail) Add previews take neither the phone's command queue nor stdin, but Follow still takes both [2.10ms]
+
+ 3 pass
+ 1 fail
+ 14 expect() calls
+Ran 4 tests across 1 file. [173.00ms]

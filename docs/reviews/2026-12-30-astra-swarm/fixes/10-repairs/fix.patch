@@ -1,0 +1,539 @@
+diff --git a/apps/desktop/src/Questions.tsx b/apps/desktop/src/Questions.tsx
+index f2b85ea09..a880cc936 100644
+--- a/apps/desktop/src/Questions.tsx
++++ b/apps/desktop/src/Questions.tsx
+@@ -481,10 +481,11 @@ export function useQuestionDraft(open = false) {
+ /** A question typed in place. Enter or clicking away saves it under these skills. Esc drops it. */
+ /** `item`: the source he is asking from. A question lives under skills (D75), and is marked as one this source
+  *  may answer: Collected lists only this source's questions (D219), so it would vanish as he asked it. */
+-export function AskQuestion({ skills, item, onDone, notify, editor }: {
++export function AskQuestion({ skills, item, onClose, onChanged, notify, editor }: {
+   skills: string[];
+   item?: string;
+-  onDone: (added: boolean) => void;
++  onClose?: () => void;
++  onChanged: () => void;
+   notify: Notify;
+   editor?: ReturnType<typeof useQuestionDraft>;
+ }) {
+@@ -492,7 +493,7 @@ export function AskQuestion({ skills, item, onDone, notify, editor }: {
+   const local = useQuestionDraft(true);
+   const { draft, setDraft } = editor ?? local;
+   const { text = "", busy, error } = draft ?? {};
+-  const cancel = () => (setDraft(null), onDone(false));
++  const cancel = () => (setDraft(null), onClose?.());
+   // Asked (Enter) or dropped (Esc), focus goes back to the + that opened it; opened with nothing focused (a
+   // click in WebKit, a key), to the panel's own Ask a question. A click away leaves it where it landed.
+   const [opener] = useState(() => document.activeElement as HTMLElement | null);
+@@ -532,13 +533,16 @@ export function AskQuestion({ skills, item, onDone, notify, editor }: {
+           });
+         return r;
+       })());
+-      giveBack();
+-      // A late answer belongs to this question, even if he cancelled and started another.
+-      setDraft((current) => current === pending ? null : current);
+-      onDone(true);
+       // Asking goes on the history: ⌘Z takes the question back, ⇧⌘Z asks it again.
+-      const set = (status: string) => ore("annotate", r.annotation.id, "--status", status).then(() => onDone(true));
++      const set = (status: string) => ore("annotate", r.annotation.id, "--status", status).then(() => onChanged());
+       notify("Question added", "quiet", () => set("deleted"), () => set("open"));
++      // The sheet can reopen with a new field while this save is out. Only close our own.
++      setDraft((current) => current === pending ? null : current);
++      if (field.current) {
++        giveBack();
++        onClose?.();
++      }
++      onChanged();
+     } catch (e) {
+       setDraft((current) => current === pending ? { text, error: errorText(e) } : current);
+     }
+@@ -777,7 +781,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
+             skills={skills.map((s) => s.id)}
+             item={item}
+             notify={notify}
+-            onDone={(added) => { if (added) reload(); }}
++            onChanged={reload}
+           />
+         )}
+         {show && failed && (
+diff --git a/apps/desktop/src/Review.tsx b/apps/desktop/src/Review.tsx
+index 1ec63141b..90afe9f92 100644
+--- a/apps/desktop/src/Review.tsx
++++ b/apps/desktop/src/Review.tsx
+@@ -93,7 +93,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+   /** Set to what Esc does without the end screen, for a palette action to leave Review first. */
+   leave?: MutableRefObject<(() => Promise<void>) | null>;
+   skills: Skill[];
+-  onOpenSource: (item: string, at?: string) => void;
++  onOpenSource: (item: string, at: string | undefined, exercise: string) => void;
+   /** Ends the session and opens that skill's Dig. */
+   onDig?: (skill: string) => void;
+   onClose: (again?: KeepGoing) => void;
+@@ -687,7 +687,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+       dropAhead();
+       try {
+         await ore("variant", "reject", id, variant);
+-        const original = await ore<CardFull>("card", "show", id);
++        const original = await loadCard(id, () => ore<CardFull>("card", "show", id));
+         reset();
+         setCard(original);
+         s.clock();
+@@ -725,7 +725,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+     ];
+     if (!changed.length) return;
+     dropAhead();
+-    const saved = await ore<CardFull>("card", "set", c.id, ...changed, ...(ai !== undefined ? [opt("ai", JSON.stringify(ai))] : []), ...variantOpt(c));
++    const saved = await loadCard(c.id, () => ore<CardFull>("card", "set", c.id, ...changed, ...(ai !== undefined ? [opt("ai", JSON.stringify(ai))] : []), ...variantOpt(c)));
+     const s = now.current;
+     setCard((cur) => (cur?.id === c.id ? saved : cur));
+     // New key points: the AI's grade was for the old ones, so it goes (and one still on its way). A point
+@@ -1279,7 +1279,7 @@ function Session({ pick, source, short = false, first, skills, onOpenSource, onD
+                       </span>
+                       <button
+                         // The session stays open: leaving the source picks it up again on this card.
+-                        onClick={() => onOpenSource(passage.item, passage.quotes[quoteAt]?.at)}
++                        onClick={() => onOpenSource(passage.item, passage.quotes[quoteAt]?.at, card.id)}
+                       >
+                         Open in source <ArrowSquareOut size={12} aria-hidden="true" />
+                       </button>
+diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
+index 0bc8468a1..c5c5f981f 100644
+--- a/apps/desktop/src/phone/PhoneApp.tsx
++++ b/apps/desktop/src/phone/PhoneApp.tsx
+@@ -236,7 +236,7 @@ function focusDestination() {
+ }
+ 
+ /** Where he was, so a relaunch comes back to it, as Apple's apps do. */
+-type Place = { tab: TabId; skill: string | null; /** The skill's Tries, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean } | null };
++type Place = { tab: TabId; skill: string | null; /** The skill's Tries, or one try's page, open over its page. */ skillSub?: Sub; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; /** It was Done already: he is rereading it. */ done?: boolean; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean; paused?: { before: string | null; exercise: string } } | null };
+ export const PLACE = "ore-phone-place";
+ function loadPlace(): Place {
+   try {
+@@ -633,7 +633,9 @@ function LibraryApp() {
+   useEffect(() => void (finishing || setRecorded(false)), [finishing]);
+   /** `source`: Review this source, only its exercises. While paused on a passage, keep the Reader
+    *  that launched Review (if any) separate from the source he is looking at. */
+-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; first?: string; straight?: boolean; run: number; paused?: { before: string | null } } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
++  const [reviewing, setReviewing] = useState<(Place["review"] & { first?: string; straight?: boolean; run: number }) | null>(
++    start.review && { ...start.review, first: start.review.paused?.exercise, straight: !!start.review.paused, run: 0 },
++  );
+   const [reviewOver, setReviewOver] = useState(false);
+   const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
+   /** The skill whose editor (name, icon, colour, collection) is open. */
+@@ -722,7 +724,7 @@ function LibraryApp() {
+ 
+   useEffect(() => {
+     try {
+-      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewOver ? null : reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
++      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewOver ? null : reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short, paused: openId ? reviewing.paused : undefined } } satisfies Place));
+     } catch {}
+   }, [tab, skill, skillSub, course, settings, openId, noting, side, finishing, recorded, reviewing, reviewOver]);
+   /** The Mac's changes have come in: every screen reads again, and the reminders follow a goal met there. */
+@@ -1275,9 +1277,11 @@ function LibraryApp() {
+   }, [reviewing]);
+ 
+   // A full screen opens over the tabs, which stay underneath for the swipe back to reveal.
+-  const paused = !!reviewing?.paused && readerOpen;
++  // Keep the same session underneath the passage (even while it reopens) and a skill its note linked to.
++  const paused = !!reviewing?.paused && (!!openId || (!!skill && backToSourceNote.current?.skill === skill));
++  const linkedSkill = paused && !openId;
+   const review = reviewing && (!reviewing.source || confirmed || items?.some((i) => i.id === reviewing.source && !i.unavailable)) ? (
+-      <Screen className="phone-full" onBack={endReview} covered={paused}>
++      <Screen key="review" className="phone-full" onBack={endReview} covered={paused}>
+         <Boundary onBack={endReview}>
+           <Review
+             key={reviewing.run}
+@@ -1288,8 +1292,8 @@ function LibraryApp() {
+             straight={reviewing.straight}
+             skills={skills}
+             paused={paused}
+-            onOpenSource={(item, at) => {
+-              setReviewing({ ...reviewing, paused: { before: openId } });
++            onOpenSource={(item, at, exercise) => {
++              setReviewing({ ...reviewing, paused: { before: openId, exercise } });
+               open(item, at);
+             }}
+             // Keep going after the mole's two minutes is a full session, as on the Mac.
+@@ -1681,6 +1685,7 @@ function LibraryApp() {
+           </LibraryPage>
+         </Screen>
+       )}
++      {linkedSkill && review}
+       {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
+       {skill && skillOf && (
+         <Screen className="phone-full" onBack={skillBack} toTabs={backToSourceNote.current?.skill !== skill} stay={viaForge}>
+@@ -1717,7 +1722,7 @@ function LibraryApp() {
+               onFound={() => setSkillFind(null)}
+               sub={skillSub}
+               onSub={(sub) => { if (sub !== "note") setSkillFind(null); setDirectPlan(null); setSkillSub(sub); }}
+-              phone={{ bar: skillBar, onCloseReading: () => setPicking(null), covered: !!(openId || adding || exercisesOf || course || reviewing || settings || (skillSub && skillSub !== "note")) }}
++              phone={{ bar: skillBar, onCloseReading: () => setPicking(null), covered: !!(openId || adding || exercisesOf || course || (reviewing && !paused) || settings || (skillSub && skillSub !== "note")) }}
+             >
+               {(() => {
+                 const { hits } = readingSearch;
+@@ -1780,7 +1785,7 @@ function LibraryApp() {
+           <PhoneSettings switching={switching} reload={tick} notify={notify} />
+         </Screen>
+       )}
+-      {review}
++      {!linkedSkill && review}
+       {reader}
+       {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onClose={() => setExercisesOf(null)} />}
+       {asking && asking !== "loading" && (
+diff --git a/apps/desktop/src/phone/core.ts b/apps/desktop/src/phone/core.ts
+index bcf1db7dd..ca0ed8eaa 100644
+--- a/apps/desktop/src/phone/core.ts
++++ b/apps/desktop/src/phone/core.ts
+@@ -368,8 +368,8 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
+     const importing = args[0] === "inbox" && args.includes("--import");
+     if (importing) await loadShared();
+     // The Mac's changes first: a command writes whole files, and one run on an older copy saved over them.
+-    // A peek (the add sheet's line) touches no file: it never waits on, or holds up, a write (a hung page held Add, F79).
+-    const out = args[0] === "peek" || (importing && args.includes("--owe")) || feedCheck(args)
++    // A site still answering Add's preview must not hold up opening a saved source.
++    const out = addPreview(args) || (importing && args.includes("--owe")) || feedCheck(args)
+       ? await command<T>(lib, args, input)
+       : await exclusive(async () => {
+           // Excerpts read the same in-memory files as the list. Wait for any write in progress,
+@@ -397,6 +397,7 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
+ }
+ 
+ const feedCheck = (args: string[]) => args[0] === "feed" && args.includes("--refresh") && args.slice(1).every((a) => a === "--refresh" || a === "--json");
++const addPreview = (args: string[]) => args[0] === "peek" || (args[0] === "feed" && args[1] === "find");
+ 
+ async function command<T>({ commands, errorLine, importOnPhone, refreshOnPhone }: typeof import("ore-commands"), args: string[], input: string | null): Promise<T> {
+   const [name, ...rest] = args;
+@@ -413,7 +414,7 @@ async function command<T>({ commands, errorLine, importOnPhone, refreshOnPhone }
+   const { values, positionals } = parseArgs({ args: rest.filter((a) => a !== "--json"), options: { json: { type: "boolean" }, ...cmd.options }, allowPositionals: true, strict: true });
+   // Downloads outside the queue can't replace a concurrent command's input.
+   const download = name === "inbox" && values.import && values.owe ? importOnPhone : feedCheck(args) ? refreshOnPhone : null;
+-  if (!download && name !== "peek") stdin = input ?? "";
++  if (!download && !addPreview(args)) stdin = input ?? "";
+   try {
+     const out = download
+       ? { data: await download((f) => exclusive(async () => (await freshen(), f()))) }
+diff --git a/apps/desktop/src/review-session.ts b/apps/desktop/src/review-session.ts
+index bec529971..43acf1a4c 100644
+--- a/apps/desktop/src/review-session.ts
++++ b/apps/desktop/src/review-session.ts
+@@ -6,6 +6,7 @@ import { newSession, rated, sfx, warm } from "./sfx";
+ import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today, type Try } from "./ore";
+ import type { ReviewSettings } from "../../../packages/cli/src/answers";
+ import { Stale } from "./history";
++import { store } from "./store";
+ import { errorText, type Forget, type Notify } from "./util";
+ 
+ /** Core's words (`undoReview`) for a rating Undo that can never apply: gone from the log (a restore from the
+@@ -521,11 +522,13 @@ export class ReviewSession<S> {
+     this.forecasts.set(card, { day, history: fresh.history });
+     this.changed();
+   }
+-  load = async (id: string) => {
++  // An edit and the original after Bad version also return a full exercise, with dates
++  // for the day the command started. Use those before asking for the same history again.
++  load = async (id: string, request?: () => Promise<CardFull>) => {
+     const day = localDay();
+-    const card = await this.run<CardFull>("card", "show", id, "--review");
++    const card = await (request ? request() : this.run<CardFull>("card", "show", id, "--review"));
+     if (card.id !== id) throw new Error("This exercise changed. Close Review and start again.");
+-    this.forecasts.set(card, { day, history: card.history });
++    if (card.history) this.forecasts.set(card, { day, history: card.history });
+     return card;
+   };
+   dropAhead = () => void (this.ahead = null);
+@@ -568,6 +571,15 @@ export class ReviewSession<S> {
+   aside(on: boolean) {
+     this.reading = on;
+     this.pause();
++    // The passage's editor can change the answer under a checked exercise. Ask that one
++    // afresh, keeping the session and Later order. An unrelated edit leaves the check intact.
++    if (on) return store.follow("exercises", (keys) => {
++      if (this.ahead && keys.includes(`exercises/${this.ahead.id}`)) this.dropAhead();
++      if (this.queue?.[0] && keys.includes(`exercises/${this.queue[0].id}`)) {
++        this.turn++;
++        this.changed();
++      }
++    });
+   }
+   private hidden = false;
+   private reading = false;
+diff --git a/apps/desktop/src/skill/Margin.tsx b/apps/desktop/src/skill/Margin.tsx
+index 7ff471e59..eed464274 100644
+--- a/apps/desktop/src/skill/Margin.tsx
++++ b/apps/desktop/src/skill/Margin.tsx
+@@ -1,15 +1,20 @@
+ // What hangs beside the note: each part's own evidence, level with the line it belongs to. The source a line came
+ // from, the question still open about it, the try that uses it. Laid over the page, never in the note's Markdown.
+ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+-import type { Question, Try } from "../ore";
++import { SKILL_COLORS, type Question, type Try } from "../ore";
+ import { planOf, usesOf, whenSaid } from "../Forge";
+ import { questionText } from "../Questions";
+ import { noteLines, partHeads, type NotePart } from "../../../../packages/core/src/note-parts";
+ import { SourceLine, useSources } from "./sources";
+ import { QuestionMark, TryMark } from "./Marks";
+ 
+-/** A heading's words as drawn: its Markdown marks and link targets off. */
+-export const plain = (t: string) => t.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\s+/g, " ").trim();
++/** A heading's words as drawn: strip Markdown and the editor's paired marks (editor/colors.ts). */
++const color = `\\s+data-color="(?:${SKILL_COLORS.join("|")})"`;
++const highlight = new RegExp(`<mark(?:${color})?\\s*>(.*?)</mark>`, "g");
++const colored = new RegExp(`<span${color}\\s*>(.*?)</span>`, "g");
++export const plain = (t: string) => t
++  .replace(/<u\s*>(.*?)<\/u>/g, "$1").replace(highlight, "$1").replace(colored, "$1")
++  .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\s+/g, " ").trim();
+ 
+ /** Each part's own heading in the drawn note, in order; a part folded away has none. */
+ export function headingsOf(box: HTMLElement, parts: NotePart[]): (HTMLElement | undefined)[] {
+diff --git a/apps/desktop/src/skill/QuestionsView.tsx b/apps/desktop/src/skill/QuestionsView.tsx
+index d3982cc49..c9c87fb41 100644
+--- a/apps/desktop/src/skill/QuestionsView.tsx
++++ b/apps/desktop/src/skill/QuestionsView.tsx
+@@ -94,7 +94,7 @@ export function QuestionsView({ one, query: asked, open, onOpen, asking, onAskin
+           {(all.length > 6 || searching) && <HeadSearch label="Search questions" value={query} onChange={setQuery} open={searching} setOpen={setSearching} onKeys={toFirstRow} />}
+           {PHONE && <Hint text="Ask a question"><button className="icon-btn" aria-label="Ask a question" onClick={() => onAsking(true)}><Plus size={14} weight="bold" aria-hidden="true" /></button></Hint>}
+         </div>}
+-        {asking && <AskQuestion skills={[c.skill.id]} notify={c.notify} onDone={(added) => (onAsking(false), added && (c.qs.reload(), c.onAdded()))} />}
++        {asking && <AskQuestion skills={[c.skill.id]} notify={c.notify} onClose={() => onAsking(false)} onChanged={() => (c.qs.reload(), c.onAdded())} />}
+         {c.qs.failed && <div className="empty-state err" role="alert"><p>{c.qs.failed}</p><button className="pill-btn" onClick={c.qs.retry}>Try again</button></div>}
+         {loading && late && <p className="quiet"><Working label="Loading questions…" /></p>}
+         {find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
+diff --git a/apps/desktop/src/styles.css b/apps/desktop/src/styles.css
+index acfde215a..9533788f3 100644
+--- a/apps/desktop/src/styles.css
++++ b/apps/desktop/src/styles.css
+@@ -4244,7 +4244,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
+ /* Add keeps its submit button next to the title and both pickers above the keyboard, even for a long paste. */
+ .phone .add-link:has(header) { gap: 0; padding-inline: 18px; max-height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top, 0px)); overflow-y: auto; }
+ .phone .add-link::before { flex: none; }
+-.add-link header { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; margin: 0 -8px 12px; font: 600 17px var(--font); }
++/* Center the title while it fits. At large text Follow needs its full width before the title wraps. */
++.add-link header { flex: none; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr); column-gap: 10px; align-items: center; text-align: center; margin: 0 -8px 12px; font: 600 17px var(--font); }
+ .add-link header button { display: grid; place-items: center; justify-self: start; min-width: 44px; min-height: 44px; color: var(--text); }
+ .add-link header button[type="submit"] { justify-self: end; font: 600 16px var(--font); }
+ .add-link header button:disabled { color: var(--faint); }
+diff --git a/apps/desktop/test/dynamic-type.test.ts b/apps/desktop/test/dynamic-type.test.ts
+index 758acb8c0..c7610560e 100644
+--- a/apps/desktop/test/dynamic-type.test.ts
++++ b/apps/desktop/test/dynamic-type.test.ts
+@@ -92,3 +92,11 @@ describe("the iPhone's Bold Text", () => {
+     }
+   });
+ });
++
++// At 320 pt the longest action is wider than half the space around a one-line title.
++test("Add gives Follow its full width at large text and lets the heading wrap between the buttons", () => {
++  const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
++  const header = css.match(/\.add-link header \{([^}]+)\}/)?.[1] ?? "";
++  expect(header).toContain("minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr)");
++  expect(header).toMatch(/column-gap: [1-9]\d*px/);
++});
+diff --git a/apps/desktop/test/phone-add.test.ts b/apps/desktop/test/phone-add.test.ts
+index 9de55f5d3..7e67d6fa8 100644
+--- a/apps/desktop/test/phone-add.test.ts
++++ b/apps/desktop/test/phone-add.test.ts
+@@ -30,3 +30,27 @@ test("a pasted list keeps its HTML, so its items come in as a list (F556)", () =
+   expect(pastedHtml(clip("<ul class=x><li>One</li></ul>"))).toBe("<ul class=x><li>One</li></ul>");
+   expect(pastedHtml(clip("<p>Just <b>words</b></p>"))).toBeNull();
+ });
++
++test("Add previews take neither the phone's command queue nor stdin, but Follow still takes both", async () => {
++  // Run the phone's dispatch and command against a recording queue, without installing its global Bun shim.
++  const core = await Bun.file(new URL("../src/phone/core.ts", import.meta.url)).text();
++  const dispatch = core.slice(core.indexOf("const importing = args"), core.indexOf("// A pull might"));
++  const commands = core.slice(core.indexOf("const feedCheck = "), core.indexOf("// JSON round trip"));
++  const js = new Bun.Transpiler({ loader: "ts" }).transformSync(`
++    let stdin = "other command", queued = false;
++    const freshen = async () => {}, isTauri = () => false, callsAi = () => false;
++    const exclusive = f => (queued = true, f());
++    const answer = data => data, lib = { commands: { [args[0]]: { run: () => ({data:true}) } } };
++    ${commands.replaceAll("import.meta.env.DEV", "false")}
++    async function send(input) {
++      ${dispatch}
++      return {queued, stdin};
++    }
++  `);
++  const run = new Function("args", "parseArgs", js + 'return send("mine");');
++  const { parseArgs } = await import("node:util");
++  for (const args of [["peek"], ["feed", "find"], ["feed", "follow"]]) {
++    const result = await run([...args, "https://example.org/feed", "--json"], parseArgs);
++    expect(result).toEqual(args[1] === "follow" ? { queued: true, stdin: "mine" } : { queued: false, stdin: "other command" });
++  }
++});
+diff --git a/apps/desktop/test/phone-review.test.ts b/apps/desktop/test/phone-review.test.ts
+index a1a370c1b..1094906ea 100644
+--- a/apps/desktop/test/phone-review.test.ts
++++ b/apps/desktop/test/phone-review.test.ts
+@@ -72,3 +72,36 @@ test("the phone refreshes an open skill after a swipe and its pending rating, an
+   session.Review.onLogged();
+   expect(reads()).toBe(2);
+ });
++
++test("a skill linked from the passage's note keeps Review paused until Back", () => {
++  const paused = stack.slice(stack.indexOf("const paused = "), stack.indexOf("const review = "));
++  const check = new Function("openId", "readerOpen", "skill", "backToSourceNote", ts.transformSync(`
++    const reviewing = { paused: { before: null } };
++    ${paused}
++    return paused;
++  `));
++  const link = { current: { source: "passage", skill: "learning" } };
++  expect(check(null, false, "learning", link)).toBe(true);
++  expect(check("passage", true, null, { current: null })).toBe(true);
++  expect(check(null, false, "other", link)).toBe(false);
++});
++
++test("relaunch on a passage restores the pause, its exercise and the source underneath Review", () => {
++  const save = phone.slice(phone.indexOf("localStorage.setItem(PLACE"), phone.indexOf("} catch", phone.indexOf("localStorage.setItem(PLACE")));
++  const load = phone.slice(phone.indexOf("const [reviewing, setReviewing]"), phone.indexOf("const [reviewOver"));
++  const reopen = new Function("previous", ts.transformSync(`
++    const tab = "today", skill = null, skillSub = null, course = null, settings = false, openId = "passage";
++    const previews = {current:new Map()}, items = [], recorded = false, noting = false, side = "note", finishing = false, reviewOver = false;
++    let start;
++    const PLACE = "place", localStorage = { setItem: (_, value) => start = JSON.parse(value) };
++    { const reviewing = previous; ${save} }
++    const useState = initial => [initial];
++    ${load}
++    return reviewing;
++  `));
++  for (const before of [null, "origin"]) {
++    const paused = { before, exercise: "checked" };
++    expect(reopen({ pick: ["a"], short: true, paused })).toMatchObject({ pick: ["a"], short: true, paused, first: "checked" });
++  }
++  expect(reopen({ pick: null, source: "original" }).paused).toBeUndefined();
++});
+diff --git a/apps/desktop/test/question-note.test.tsx b/apps/desktop/test/question-note.test.tsx
+index e1455b66f..262f595b8 100644
+--- a/apps/desktop/test/question-note.test.tsx
++++ b/apps/desktop/test/question-note.test.tsx
+@@ -73,3 +73,46 @@ test("a new skill asks him to write what he knows until there is something to re
+   expect(canRecall(skill, [], [], undefined, true)).toBe(true);
+   expect(canRecall({ ...skill, goal: undefined } as Skill, [], [], undefined, true)).toBe(false);
+ });
++
++test("a saved question and its Undo and Redo refresh the list without closing a newer question", () => withRoot(async (w, slot, root) => {
++  const saved = Promise.withResolvers<void>();
++  const writes: string[] = [];
++  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
++    writes.push(args[0]!);
++    if (args[0] === "snippet") await saved.promise;
++    return { annotation: { id: "q" } };
++  } } });
++  let closed = 0, reloads = 0;
++  let undo: () => Promise<void>, redo: () => Promise<void>;
++  const open = (key: string) => act(async () => root.render(<TooltipProvider><QuestionsView
++    key={key} skill={{ id: "s", name: "Learning" } as Skill} qs={{ qs: [], reload: () => reloads++ } as never}
++    edits={{ setStatus() {}, remove() {} }} parts={[]} cites={[]} noteText="" append={async () => true} strike={async () => {}}
++    notify={((_m: string, _k: string, u: typeof undo, r: typeof redo) => { undo = u; redo = r; }) as never}
++    open={null} onOpen={() => {}} asking onAsking={(on) => { if (!on) closed++; }}
++    onSource={() => {}} onPart={() => {}} onReview={() => {}} onAdded={() => {}} /></TooltipProvider>));
++  const type = async (words: string) => {
++    const input = slot.querySelector<HTMLInputElement>(".q-ask input")!;
++    await act(async () => {
++      Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value")!.set!.call(input, words);
++      input.dispatchEvent(new Event("input", { bubbles: true }));
++      input.dispatchEvent(new w.KeyboardEvent("keyup", { bubbles: true }) as unknown as Event);
++    });
++    return input;
++  };
++  await open("first");
++  const first = await type("Which prompts promote transfer?");
++  await act(async () => void first.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }) as unknown as Event));
++  expect(first.readOnly).toBe(true);
++  await open("second");
++  const second = await type("How could I test this next week?");
++  await act(async () => saved.resolve());
++  expect(reloads).toBe(1);
++  expect(closed).toBe(0);
++  await act(async () => undo());
++  await act(async () => redo());
++  expect(reloads).toBe(3);
++  expect(closed).toBe(0);
++  expect(second.value).toBe("How could I test this next week?");
++  expect(document.activeElement).toBe(second);
++  expect(writes).toEqual(["snippet", "annotate", "annotate"]);
++}));
+diff --git a/apps/desktop/test/review-session.test.ts b/apps/desktop/test/review-session.test.ts
+index 97976079d..4fa0c7186 100644
+--- a/apps/desktop/test/review-session.test.ts
++++ b/apps/desktop/test/review-session.test.ts
+@@ -1651,3 +1651,52 @@ test("a new day's forecast belongs only to the same turn, including after undoin
+     expect(t.wrote("card show a --review")).toHaveLength(2);
+   } finally { setSystemTime(); }
+ });
++
++test("a wording saved in the passage while paused reopens only that exercise and drops a stale prefetch", async () => {
++  const { touches } = await import("../../../packages/cli/src/answers");
++  const { store } = await import("../src/store");
++  const edit = (id: string, save = Promise.resolve()) => store.writing(touches(["card", "set", id, "--answer=Correction"]), save);
++  const t = await open();
++  t.on("a");
++  t.s.later();
++  const turn = t.s.turn;
++  t.s.loadAhead("c");
++  const leave = t.s.aside(true);
++  try {
++    await edit("a");
++    await edit("b", Promise.reject(new Error("failed"))).catch(() => {});
++    expect(t.s.turn).toBe(turn);
++    await edit("c");
++    expect(t.s.turn).toBe(turn);
++    await edit("b");
++    expect(t.s.turn).toBeGreaterThan(turn);
++    expect(t.ids()).toEqual(["b", "c", "a"]);
++  } finally {
++    leave?.();
++    t.s.aside(false);
++  }
++  await t.rate("b");
++  expect(t.s.takeAhead("c")).toBeUndefined();
++  expect(t.wrote("session start")).toHaveLength(1);
++});
++
++test("an edit or the original after Bad version keeps the forecast from the command's starting day", async () => {
++  const t = await open();
++  const saved = { ...card("a"), answer: "Corrected", history: { next: { 1: "tomorrow" } } } as CardFull;
++  try {
++    setSystemTime(new Date(2026, 2, 7, 23, 59));
++    const edited = await t.s.load("a", async () => saved);
++    expect(t.s.forecast(edited)).toEqual(saved.history);
++    await t.s.refreshForecast(edited);
++    expect(t.wrote("card show")).toHaveLength(0);
++
++    const reply = Promise.withResolvers<CardFull>();
++    const pending = t.s.load("a", () => reply.promise);
++    setSystemTime(new Date(2026, 2, 8, 0, 1));
++    reply.resolve({ ...saved });
++    const original = await pending;
++    expect(t.s.forecast(original)).toBeUndefined();
++    await t.s.refreshForecast(original);
++    expect(t.wrote("card show a --review")).toHaveLength(1);
++  } finally { setSystemTime(); }
++});
+diff --git a/apps/desktop/test/skill-contents.test.ts b/apps/desktop/test/skill-contents.test.ts
+index 86356a1ce..3588e3a84 100644
+--- a/apps/desktop/test/skill-contents.test.ts
++++ b/apps/desktop/test/skill-contents.test.ts
+@@ -44,3 +44,11 @@ test("phone Contents waits for the chosen heading and tracks its part after a qu
+   view.spy(box);
+   expect(part).toBe(1);
+ });
++
++test("Contents names and reaches underlined, highlighted and coloured headings by their visible words", () => {
++  const parts = noteParts('## <u>Delayed tests</u>\n\n## <mark>Retrieval cues</mark>\n\n## <span data-color="blue">**When**</span> to <mark data-color="red">try</mark>');
++  box.innerHTML = '<div class="note-editor"><h2 id="a"><u>Delayed tests</u></h2><h2 id="b"><mark data-color="yellow">Retrieval cues</mark></h2><h2 id="c"><span data-color="blue"><strong>When</strong></span> to <mark data-color="red">try</mark></h2></div>';
++  expect(parts.map(p => plain(p.heading))).toEqual(["Delayed tests", "Retrieval cues", "When to try"]);
++  expect(headingsOf(box, parts).map(h => h?.id)).toEqual(["a", "b", "c"]);
++  expect(plain("A <span>literal</span> example")).toBe("A <span>literal</span> example");
++});
+diff --git a/packages/cli/src/answers.ts b/packages/cli/src/answers.ts
+index 3b6450959..12f65a4ab 100644
+--- a/packages/cli/src/answers.ts
++++ b/packages/cli/src/answers.ts
+@@ -158,6 +158,7 @@ export function touches(args: readonly string[]): string[] {
+     case "annotate":
+       return has("--field") ? (args.includes("--field=question") ? ["questions/list"] : args.includes("--field=apply") ? ["tries"] : []) : has("--status") ? ["questions/list", "tries"] : args.includes("--mark=apply") ? ["tries"] : [];
+     case "card":
++      if (sub === "set" && args[2]) return [`exercises/${args[2]}`];
+       return sub === "retire" || sub === "restore" ? ["questions", "today"] : [];
+     // A rating or its undo: no screen reads again for it, but a queue read before it is old (ahead.ts).
+     case "review":

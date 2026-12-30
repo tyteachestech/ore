@@ -1,0 +1,80 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/ai-commands.test.ts:
+(pass) only a command that answers with what the AI said must answer: not his own marks stored by check --covered [0.07ms]
+(pass) the phone and the mock bridge ask the same list which commands call the AI [0.39ms]
+
+apps/desktop/test/phone-shims.test.ts:
+(pass) phone fs stand-in has every function the core imports [17.38ms]
+(pass) phone os stand-in has every function the core imports [4.28ms]
+(pass) phone util stand-in has every function the core imports [2.91ms]
+(pass) phone child_process stand-in has every function the core imports [2.96ms]
+(pass) phone crypto stand-in has every function the core imports [2.91ms]
+(pass) every Node module the core imports has a phone stand-in [2.97ms]
+
+apps/desktop/test/phone-add-link.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) phone Add routes a confirmed feed to Follow (PARITY-19) [522.19ms]
+(pass) phone Add routes a feed submitted before the preview to Follow (PARITY-19) [3.51ms]
+(pass) phone Add routes an article that advertises a different feed to Add (PARITY-19) [505.15ms]
+(pass) phone Add routes an offline link to Add (PARITY-19) [2.56ms]
+(pass) phone Add routes a list of links to Add (PARITY-19) [2.07ms]
+(pass) phone Add leaves Enter and Escape to composition (PARITY-22) [2.47ms]
+(pass) phone Follow leaves Enter and Escape to composition (PARITY-22) [2.05ms]
+(pass) a refused page offers paste in both Add and Coming in, with Mac retry only when shared (PARITY-28) [419.53ms]
+(pass) Go joins a pending feed preview and follows the exact link once (PARITY-19) [507.36ms]
+
+apps/desktop/test/phone-require.test.ts:
+(pass) the phone's require answers every module the core loads on first use (F609) [6.03ms]
+(pass) the phone's createHash makes every kind of hash the core asks for (F595) [4.85ms]
+
+apps/desktop/test/phone-add.test.ts:
+(pass) phone Add: links are queued, any other words are one text source, as in the Mac's Add box [0.20ms]
+(pass) a paste of only invisible characters is empty, on the Mac and the phone (F557) [0.03ms]
+(pass) a pasted list keeps its HTML, so its items come in as a list (F556) [0.05ms]
+(pass) Add previews take neither the phone's command queue nor stdin, but Follow still takes both [0.99ms]
+
+apps/desktop/test/feed-actions.test.ts:
+(pass) Undo of Mark read restores each selected post's own state [2.96ms]
+(pass) Undo of Mark unread restores each selected post's own state [2.34ms]
+(pass) Mark read with nothing to change adds no write or Undo step [0.03ms]
+(pass) Mark read and Undo on unread posts still change the whole selection [1.19ms]
+(pass) failed Mark read preserves saved predecessors and newer fields: undo (feeds-04) [3.78ms]
+(pass) failed Mark read preserves saved predecessors and newer fields: rollback (feeds-04) [1.19ms]
+(pass) failed Mark read preserves saved predecessors and newer fields: overlapping selection (feeds-04) [1.18ms]
+(pass) Undo restores mixed saved read states after a failed predecessor (feeds-04) [2.45ms]
+(pass) Read later on a pick puts on Later only the posts not there yet, in one write; Undo takes those off again (D385) [1.31ms]
+(pass) a mute whose save fails takes back only its own word: one added meanwhile stays on screen and is saved [1.37ms]
+(pass) Undo of a mute takes off that word and leaves a later one; Undo of an unmute puts the word back where it was [4.69ms]
+(pass) a view lists its posts: Unread leaves read ones out, Later holds only what is on it, and the post being read keeps its row [0.10ms]
+(pass) By feed lists each feed's five newest of what the view shows, in the feeds' order, an empty feed too [0.07ms]
+(pass) leaving a post he highlighted keeps it and says so; one he left untouched is dropped with nothing said [0.22ms]
+(pass) a post opened again while its own close is out opens once that close has landed (F2429) [1.26ms]
+(pass) a post that loads late, after he has it open by a second ask, is left open (F2429) [0.03ms]
+(pass) leaving a post whose note has not saved keeps its preview for the next leave; a source that is no preview is left alone [0.04ms]
+(pass) leaving a post when the close write fails keeps its preview, so the next leave tries again (F976) [0.06ms]
+(pass) Move up twice before the screen draws again moves the feed two places (F977) [0.30ms]
+(pass) Unfollow takes the feed and its posts off the screen, and Undo puts both back where they were [1.31ms]
+(pass) Unfollow leaves what he kept for Later on the screen, and Undo after a new read shows each post once (F2455) [1.21ms]
+(pass) a late Feed read keeps the order saved from cached posts (library) [2.58ms]
+(pass) a late Feed read keeps the order saved from cached posts (refresh) [2.33ms]
+(pass) a feed moved up is saved as the feeds' whole order, with Undo [1.19ms]
+(pass) a post's day counts calendar days, not 24-hour spans (F988) [2.75ms]
+(pass) a post from another year says which (F2898) [0.12ms]
+(pass) a post dated a day at midnight UTC shows that day west of London [0.20ms]
+(pass) a read of the Feed that left before a mark never draws over it: it is asked again once the mark is written (real-use round 13) [3.47ms]
+(pass) an empty Recent says where the posts went: read, kept as sources, or none; Later posts are not Recent's (real-use round 18) [0.05ms]
+(pass) a delayed saved Feed never replaces current posts or a mark and an empty cache never claims there are no posts [20.58ms]
+(pass) saved posts still show when a second read starts before they come back, while the check is out [3.48ms]
+(pass) a late Feed read or failure cannot replace the newer check or a newer local read [4.71ms]
+(pass) a new mark while waiting for the previous Feed write must reach disk before a read starts [1.18ms]
+(pass) a delayed Feed check cannot bring back a post kept during the check [1.21ms]
+(pass) a save that never answers holds the Feed's next read only so long, then the read goes ahead; one that answers is still waited for [31.16ms]
+(pass) a Feed read out while a post is kept from the Reader beside it is asked again once that saved; one opened meanwhile waits for it [5.83ms]
+(pass) every Feed write a screen makes counts on the Feed's key; reads and a check of the sites count nothing [0.05ms]
+(pass) a Feed read out when a highlight beside it kept the post is asked again: the Reader says the Feed changed [3.54ms]
+
+ 61 pass
+ 0 fail
+ 243 expect() calls
+Ran 61 tests across 6 files. [2.34s]

@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/review-session.test.ts:
+1667 |     await edit("b", Promise.reject(new Error("failed"))).catch(() => {});
+1668 |     expect(t.s.turn).toBe(turn);
+1669 |     await edit("c");
+1670 |     expect(t.s.turn).toBe(turn);
+1671 |     await edit("b");
+1672 |     expect(t.s.turn).toBeGreaterThan(turn);
+                            ^
+error: expect(received).toBeGreaterThan(expected)
+
+Expected: > 2
+Received: 2
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/review-session.test.ts:1672:22)
+(fail) a wording saved in the passage while paused reopens only that exercise and drops a stale prefetch [6.29ms]
+
+ 0 pass
+ 84 filtered out
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [321.00ms]

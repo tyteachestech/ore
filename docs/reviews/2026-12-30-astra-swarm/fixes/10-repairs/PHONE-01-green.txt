@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/questions.test.ts:
+(pass) a saved long typed question is routed to its answer form [42.63ms]
+(pass) a question's one line: a highlight's passage reads without its Markdown, a typed question stays as typed [0.57ms]
+
+apps/desktop/test/question-note.test.tsx:
+(pass) his answer goes into a note with no heading, signed with the sources of its pieces and no other [69.80ms]
+(pass) a new skill asks him to write what he knows until there is something to recall, goal or not [0.04ms]
+(pass) a saved question and its Undo and Redo refresh the list without closing a newer question [5.79ms]
+
+apps/desktop/test/questions-reads.test.ts:
+(pass) a skill page opened while an answer from the Reader still saves waits for it, never showing the question open first [6.23ms]
+(pass) a questions read crossed by a question write from another screen never lands, and is read again once it saved [7.37ms]
+(pass) the page's own question write counts in the window's store, so another screen's read waits for it too [4.24ms]
+(pass) a question save that hangs holds a page's first read back only HUNG [1.48ms]
+(pass) every question write counts, whichever screen made it: an answer's Undo, Ask a question and its Undo [13.74ms]
+(pass) a try removed, and put back either way, has the skill's counts read again [0.07ms]
+
+ 11 pass
+ 0 fail
+ 55 expect() calls
+Ran 11 tests across 3 files. [547.00ms]

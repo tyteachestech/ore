@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-review.test.ts:
+79 |     const reviewing = { paused: { before: null } };
+80 |     ${paused}
+81 |     return paused;
+82 |   `));
+83 |   const link = { current: { source: "passage", skill: "learning" } };
+84 |   expect(check(null, false, "learning", link)).toBe(true);
+                                                    ^
+error: expect(received).toBe(expected)
+
+Expected: true
+Received: false
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-review.test.ts:84:48)
+(fail) a skill linked from the passage's note keeps Review paused until Back [1.08ms]
+
+ 0 pass
+ 3 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [29.00ms]

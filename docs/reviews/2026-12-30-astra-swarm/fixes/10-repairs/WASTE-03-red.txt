@@ -1,0 +1,30 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/review-session.test.ts:
+1684 |   const t = await open();
+1685 |   const saved = { ...card("a"), answer: "Corrected", history: { next: { 1: "tomorrow" } } } as CardFull;
+1686 |   try {
+1687 |     setSystemTime(new Date(2026, 2, 7, 23, 59));
+1688 |     const edited = await t.s.load("a", async () => saved);
+1689 |     expect(t.s.forecast(edited)).toEqual(saved.history);
+                                        ^
+error: expect(received).toEqual(expected)
+
+- {
+-   "next": {
+-     "1": "tomorrow",
+-   },
+- }
++ undefined
+
+- Expected  - 5
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/review-session.test.ts:1689:34)
+(fail) an edit or the original after Bad version keeps the forecast from the command's starting day [5.83ms]
+
+ 0 pass
+ 85 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [208.00ms]

@@ -1,0 +1,37 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-review.test.ts:
+ 99 |     ${load}
+100 |     return reviewing;
+101 |   `));
+102 |   for (const before of [null, "origin"]) {
+103 |     const paused = { before, exercise: "checked" };
+104 |     expect(reopen({ pick: ["a"], short: true, paused })).toMatchObject({ pick: ["a"], short: true, paused, first: "checked" });
+                                                               ^
+error: expect(received).toMatchObject(expected)
+
+  {
+-   "first": "checked",
+-   "paused": {
+-     "before": null,
+-     "exercise": "checked",
+-   },
+    "pick": [
+      "a",
+    ],
++   "run": 0,
+    "short": true,
++   "source": undefined,
+  }
+
+- Expected  - 5
++ Received  + 2
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/phone-review.test.ts:104:58)
+(fail) relaunch on a passage restores the pause, its exercise and the source underneath Review [2.06ms]
+
+ 0 pass
+ 3 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [30.00ms]

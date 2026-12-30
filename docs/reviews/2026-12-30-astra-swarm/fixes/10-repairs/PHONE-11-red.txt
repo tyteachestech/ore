@@ -1,0 +1,33 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/skill-contents.test.ts:
+(pass) Contents and Recall skip quoted headings with the same name, retaining missing and repeated part positions [2.75ms]
+(pass) phone Contents waits for the chosen heading and tracks its part after a quotation [0.82ms]
+46 | });
+47 | 
+48 | test("Contents names and reaches underlined, highlighted and coloured headings by their visible words", () => {
+49 |   const parts = noteParts('## <u>Delayed tests</u>\n\n## <mark>Retrieval cues</mark>\n\n## <span data-color="blue">**When**</span> to <mark data-color="red">try</mark>');
+50 |   box.innerHTML = '<div class="note-editor"><h2 id="a"><u>Delayed tests</u></h2><h2 id="b"><mark data-color="yellow">Retrieval cues</mark></h2><h2 id="c"><span data-color="blue"><strong>When</strong></span> to <mark data-color="red">try</mark></h2></div>';
+51 |   expect(parts.map(p => plain(p.heading))).toEqual(["Delayed tests", "Retrieval cues", "When to try"]);
+                                                ^
+error: expect(received).toEqual(expected)
+
+  [
+-   "Delayed tests",
+-   "Retrieval cues",
+-   "When to try",
++   "<u>Delayed tests</u>",
++   "<mark>Retrieval cues</mark>",
++   "<span data-color="blue">When</span> to <mark data-color="red">try</mark>",
+  ]
+
+- Expected  - 3
++ Received  + 3
+
+      at <anonymous> (~/Developer/ore-swarm-fix-5/apps/desktop/test/skill-contents.test.ts:51:44)
+(fail) Contents names and reaches underlined, highlighted and coloured headings by their visible words [0.63ms]
+
+ 2 pass
+ 1 fail
+ 8 expect() calls
+Ran 3 tests across 1 file. [7.33s]
