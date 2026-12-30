@@ -623,11 +623,12 @@ journey("review: the screen reader's summary counts the key points as he has mar
 // F2084. An exercise he once held four weeks, last seen 38 days ago.
 async function heldMemory(page: Page) {
   await withReviewExercise(page, ({ history }) => {
-    history.reviews = [80, 66, 38].map((ago) => ({ ts: new Date(Date.now() - ago * 86_400_000).toISOString(), rating: 3 }));
+    history.reviews = [80, 66, 38].map((ago) => ({ ts: new Date(Date.now() - ago * 86_400_000).toISOString(), rating: 3, strong: ago / 2 }));
+    history.strong = { 1: 3, 2: 40, 3: 121, 4: 200 };
   });
 }
 
-journey("review: Good over a miss takes a second press, and a miss names the gap he once held; ⌘Z takes both back (D237, D479)", async (page) => {
+journey("review: Good over a miss takes a second press, and a miss drops its line with no number; ⌘Z takes both back (D237, D479)", async (page) => {
   await heldMemory(page);
   await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 1, gaps: [], feedback: "", covered: [false, false] } }));
   await startReview(page, /Teaching/);
@@ -636,7 +637,7 @@ journey("review: Good over a miss takes a second press, and a miss names the gap
   await page.getByRole("radio", { name: "Sure", exact: true }).click();
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await page.locator(".review-rate .rate-1.suggested").waitFor();
-  await page.getByRole("img", { name: "3 reviews. Longest held: 4 weeks" }).waitFor();
+  await page.getByRole("img", { name: "3 reviews. Longest gap recalled: 4 weeks" }).waitFor();
   const was = await q.innerText();
   await page.waitForTimeout(400); // a rating key right after the answer shows is ignored
   // Good, two steps over the marks: it waits, says why, and nothing is recorded.
@@ -664,11 +665,11 @@ journey("review: Good over a miss takes a second press, and a miss names the gap
   await guard.waitFor({ state: "detached" });
   while (await missed.count()) await missed.first().click();
   await page.locator(".review-rate .rate-1.suggested").waitFor();
-  // Again, what the marks say, goes in at one press: it says what he held, never that it is lost.
+  // Again, what the marks say, goes in at one press: its line drops, with no number.
   await page.keyboard.press("1");
   const moment = page.locator('.review-moment[data-kind="miss"]');
   await moment.waitFor();
-  if ((await moment.innerText()).trim() !== "Held 4 weeks before") throw new Error(`the moment says: ${await moment.innerText()}`);
+  if ((await moment.locator(".moment-why").count()) || !(await moment.locator(".memory-dot[data-now][data-missed]").count())) throw new Error(`the moment after a miss: ${await moment.innerHTML()}`);
   // ⌘Z: the rating and its moment are both taken back.
   await page.keyboard.press("Meta+z");
   await moment.waitFor({ state: "detached" });
@@ -691,7 +692,10 @@ journey("what a rating won shows as a chip in the head bar (F140)", async (page)
     await page.keyboard.press("3");
     const moment = page.locator(".review-moment");
     await moment.waitFor();
-    if ((await moment.innerText()).trim() !== "Longest gap yet · 5 weeks") throw new Error(`the chip says: ${await moment.innerText()}`);
+    // One number, and how long it should stay strong is drawn ahead of the line; moment-chip.test.tsx has
+    // the hover (D479).
+    const why = moment.locator(".moment-why");
+    if ((await why.innerText()) !== "+3 months" || !(await moment.locator(".memory-ahead").count())) throw new Error(`the chip says: ${await moment.innerHTML()}`);
     // The chip sits in the head bar: over no part of the exercise, on one line.
     const m = await moment.evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -699,13 +703,11 @@ journey("what a rating won shows as a chip in the head bar (F140)", async (page)
     });
     if (m.over > 0 || m.height > 44) throw new Error(`the chip is not in the head bar: ${JSON.stringify(m)}`);
     await page.keyboard.press("Meta+z");
-    await moment.waitFor({ state: "detached" });
-    // Rated again after ⌘Z it is still his longest gap: the rating he took back doesn't count against it.
     await page.locator(".review-rate").waitFor();
     await page.waitForTimeout(400);
     await page.keyboard.press("3");
     await moment.waitFor();
-    if (!(await moment.innerText()).includes("Longest gap yet")) throw new Error(`rated again, the chip says: ${await moment.innerText()}`);
+    if ((await why.innerText()) !== "+3 months") throw new Error(`rated again, the chip says: ${await why.innerText()}`);
     // Taken back again: the journeys after this one review the same exercise.
     await page.keyboard.press("Meta+z");
     await moment.waitFor({ state: "detached" });

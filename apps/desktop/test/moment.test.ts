@@ -1,15 +1,16 @@
 import { expect, test } from "bun:test";
-import { heightsOf, span, stepsOf } from "../src/memory";
+import { about, heightsOf, span, stepsOf } from "../src/memory";
 import { momentFor } from "../src/moment";
 import type { CardHistory } from "../src/ore";
 
 const NOW = new Date(2026, 10, 12, 12).getTime();
 const DAY = 86_400_000;
 type R = 1 | 2 | 3 | 4;
-/** Reviews that many days ago, each with its rating. */
-const h = (past: [ago: number, rating: R][], o: { longest?: number; applied?: boolean } = {}) => ({
-  reviews: past.map(([ago, rating]) => ({ ts: new Date(NOW - ago * DAY).toISOString(), rating })),
-  longest_days: o.longest ?? 400,
+/** Reviews that many days ago, each with its rating, the last one strong for 10 days. A recall now makes it `strong`. */
+const h = (past: [ago: number, rating: R][], o: { strong?: number; applied?: boolean } = {}) => ({
+  reviews: past.map(([ago, rating]) => ({ ts: new Date(NOW - ago * DAY).toISOString(), rating, strong: 10 })),
+  strong: { 1: 2, 2: 17, 3: o.strong ?? 45, 4: 90 },
+  decay: -0.1542,
   applied: !!o.applied,
   next: { 1: "a", 2: "h", 3: "g", 4: "e" },
 }) as unknown as CardHistory;
@@ -31,12 +32,12 @@ test("the relearn pass on the day of a miss is no gap held, and an evening to th
   expect(stepsOf(h([[30, 3], [10, 1], [9.99, 3]]).reviews).map((x) => [x.rating, x.held])).toEqual([[3, 0], [1, 0]]);
   // Two looks on a day, the second a miss: the day ends on the miss.
   expect(stepsOf(h([[30, 3], [10, 3], [9.99, 1]]).reviews).map((x) => [x.rating, x.held, x.best])).toEqual([[3, 0, 0], [1, 0, 20]]);
-  const night = [new Date(2026, 10, 1, 22), new Date(2026, 10, 2, 7)].map((d) => ({ ts: d.toISOString(), rating: 3 as R }));
+  const night = [new Date(2026, 10, 1, 22), new Date(2026, 10, 2, 7)].map((d) => ({ ts: d.toISOString(), rating: 3 as R, strong: 10 }));
   expect(stepsOf(night)[1]!.held).toBe(1);
 });
 
 test("a second go minutes later is no gap held, even across midnight, and the day keeps every rating he gave", () => {
-  const at = (d: number, hour: number, min: number, rating: R) => ({ ts: new Date(2026, 10, d, hour, min).toISOString(), rating });
+  const at = (d: number, hour: number, min: number, rating: R) => ({ ts: new Date(2026, 10, d, hour, min).toISOString(), rating, strong: 10 });
   const s = stepsOf([at(1, 12, 0, 3), at(9, 23, 55, 1), at(10, 0, 5, 3)]);
   expect(s.map((x) => [x.rating, x.held, x.day.map((r) => r.rating)])).toEqual([[3, 0, [3]], [1, 0, [1, 3]]]);
 });
@@ -60,30 +61,35 @@ test("a gap is said in the unit a person would use, never more than he held", ()
   expect([1, 13, 14, 27, 60, 61, 95, 729, 730].map(span)).toEqual(["1 day", "13 days", "2 weeks", "3 weeks", "8 weeks", "2 months", "3 months", "23 months", "2 years"]);
 });
 
-test("each rating says what it showed: a recall its gap, a miss only a gap of a week or more held before (D479)", () => {
-  expect(line([[70, 3], [56, 3]], 3)).toBe("held: Held 8 weeks");
-  expect(line([[70, 3], [56, 3]], 2)).toBe("held: Held 8 weeks"); // Hard is still a recall
-  expect(line([[70, 3], [42, 3]], 1)).toBe("miss: Held 4 weeks before");
-  // Nothing worth naming: a first look, a second one the same day, a short gap missed, a second miss running, no history.
+test("an estimate is said to the nearest, and nothing under half a day", () => {
+  expect([0.4, 0.6, 9, 13.6, 34, 46, 60, 113, 729, 1345].map(about)).toEqual(["", "1 day", "9 days", "2 weeks", "5 weeks", "7 weeks", "2 months", "4 months", "2 years", "4 years"]);
+});
+
+test("a recall shows one number, the days it adds, and says the total apart; a miss only its line, once he held it a week (D479)", () => {
+  expect(line([[70, 3], [56, 3]], 3)).toBe("held: +5 weeks");
+  expect(momentFor(h([[70, 3], [56, 3]]), 3, { now: NOW })!.total).toBe("Strong for about 6 weeks");
+  expect(line([[70, 3], [56, 3]], 2)).toBe("held: +7 days"); // Hard is still a recall
+  expect(momentFor(h([[70, 3], [42, 3]]), 1, { now: NOW })).toMatchObject({ kind: "miss", line: "" });
+  expect(momentFor(h([[70, 3], [42, 3]]), 1, { now: NOW })!.total).toBeUndefined();
+  // Nothing to show: a first look, a second one the same day, a short gap missed, a second miss running, a recall that added nothing, no history.
   expect(line([], 3)).toBeNull();
   expect(line([[0.01, 3]], 3)).toBeNull();
+  expect(line([[70, 3], [42, 3], [0.01, 3]], 1)).toBeNull();
   expect(line([[9, 3], [6, 3]], 1)).toBeNull();
   expect(line([[70, 3], [42, 3], [5, 1]], 1)).toBeNull();
+  expect(line([[70, 3], [56, 3]], 3, { strong: 10.2 })).toBeNull();
   expect(momentFor(undefined, 3)).toBeNull();
 });
 
-test("winning a memory back is said once, when he passes the gap he had, with the reviews it took", () => {
-  const lost: [number, R][] = [[107, 3], [79, 3], [40, 1], [33, 3]];
-  expect(line(lost, 3)).toBe("back: Past 4 weeks again, in 2 reviews");
-  expect(line([[80, 3], [52, 3], [20, 1], [10, 3]], 3)).toBe("held: Held 10 days"); // not there yet
-  expect(line([[140, 3], [112, 3], [73, 1], [66, 3], [33, 3]], 3)).toBe("held: Held 4 weeks"); // already back
+test("winning a memory back shows once, when he passes the gap he had", () => {
+  const m = momentFor(h([[107, 3], [79, 3], [40, 1], [33, 3]]), 3, { now: NOW })!;
+  expect([m.kind, m.line, m.past]).toEqual(["back", "+5 weeks", 28]);
+  expect(line([[80, 3], [52, 3], [20, 1], [10, 3]], 3)).toBe("held: +5 weeks"); // not there yet
+  expect(line([[140, 3], [112, 3], [73, 1], [66, 3], [33, 3]], 3)).toBe("held: +5 weeks"); // already back
 });
 
-test("his longest gap across anything, and the first time he solves one as a new case, say so instead (D462, D66)", () => {
-  expect(line([[70, 3], [38, 3]], 3, { longest: 30 })).toBe("longest: Longest gap yet · 5 weeks");
-  // The next exercise was fetched before the last rating was in the log, so this session's own longest counts too.
-  expect(momentFor(h([[70, 3], [38, 3]], { longest: 30 }), 3, { now: NOW, longest: 53 })!.kind).toBe("held");
+test("the first time he solves one as a new case says so instead (D66)", () => {
   expect(line([[70, 3], [38, 3]], 3, { remix: true })).toBe("applied: Solved a new case");
-  expect(line([[70, 3], [38, 3]], 2, { remix: true })).toBe("held: Held 5 weeks");
-  expect(line([[70, 3], [38, 3]], 3, { remix: true, applied: true })).toBe("held: Held 5 weeks");
+  expect(line([[70, 3], [38, 3]], 2, { remix: true })).toBe("held: +7 days");
+  expect(line([[70, 3], [38, 3]], 3, { remix: true, applied: true })).toBe("held: +5 weeks");
 });
