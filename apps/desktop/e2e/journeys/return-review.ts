@@ -1,4 +1,4 @@
-import { journey, reveal, oreCalls, until, tap, phoneTab, phoneWith, PHONE_LIB } from "../harness";
+import { journey, reveal, oreCalls, skillTab, until, tap, phoneNote, phoneTab, phoneWith, PHONE_LIB } from "../harness";
 
 journey("return: Home and What to review hide the backlog until the session ends", async (page) => {
   const log = oreCalls(page);
@@ -57,6 +57,7 @@ journey("phone: a skill compares his first and latest explanations after six mon
   }, async () => {
     await phoneTab(page, "Skills");
     await tap(page, page.locator(".phone-skills button").filter({ hasText: /^Learning/ }));
+    await phoneNote(page);
     await tap(page, page.getByRole("button", { name: "Then and now", exact: true }));
     await page.getByText("My first explanation", { exact: true }).waitFor();
     await page.getByText("My latest explanation", { exact: true }).waitFor();
@@ -74,6 +75,7 @@ journey("skill: Then and now unfolds both own explanations beside the note", asy
   });
   try {
     await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await skillTab(page, "Note");
     const compare = page.getByRole("button", { name: "Then and now", exact: true });
     await compare.focus();
     await page.keyboard.press("Enter");

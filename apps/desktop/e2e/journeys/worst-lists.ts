@@ -105,11 +105,11 @@ journey("worst case: a skill's proof counts fit beside its goal", async (page) =
     if (await page.locator(".desk-head-row").evaluate((e) => e.scrollWidth > e.clientWidth)) wrong.push(`at ${w} the header's first line runs out of the window`);
     // What is in the bar above it stands side by side, whole or gone (F3232).
     const over = await page.locator(".desk-bar").evaluate((bar) => {
-      const shown = [...bar.querySelectorAll(".skill-badge, .skill-name button, .skill-importance, .desk-tabs")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+      const shown = [...bar.querySelectorAll(".skill-badge, .skill-name button, .skill-importance, .skill-goal, .skill-shown")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
       return shown.some((r, i) => shown.slice(0, i).some((o) => r.left < o.right - 1 && o.left < r.right - 1 && r.top < o.bottom - 1 && o.top < r.bottom - 1));
     });
     if (w >= 1280 && (await page.locator(".desk-bar .skill-name button").evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.clientWidth - 11; }))) wrong.push(`at ${w} the name is cut with room to spare`);
-    if (over) wrong.push(`at ${w} the bar's name, importance and tabs lie over each other`);
+    if (over) wrong.push(`at ${w} the bar's name, importance, goal and progress lie over each other`);
     const lines = await level.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(e.getBoundingClientRect().height / Math.max(...[...r.getClientRects()].map((x) => x.height))); });
     if (lines > 1) wrong.push(`at ${w} the level takes ${lines} lines`);
   }

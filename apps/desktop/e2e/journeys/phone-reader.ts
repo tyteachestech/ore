@@ -894,7 +894,7 @@ journey("phone: a correction to a saved answer shows when its question is left a
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await skillSheet(page, "Questions");
-  await tap(page, page.getByRole("button", { name: "Ask a question" }));
+  await tap(page, page.locator(".phone-sheet").getByRole("button", { name: "Ask a question" }));
   await page.getByRole("textbox", { name: "New question" }).fill(q);
   await page.keyboard.press("Enter");
   const head = page.locator(".phone-sheet .desk-row").filter({ hasText: q });
@@ -1225,7 +1225,7 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   await tap(page, retry);
   await skill.getByText("What will you do differently next time?").waitFor();
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
-  await skill.locator(".phone-skill-note").waitFor();
+  await skill.locator(".sh-ask").waitFor();
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
   await skill.waitFor({ state: "detached" });
   await phoneTab(page, "Sources");

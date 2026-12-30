@@ -65,6 +65,7 @@ const ICON_ONLY_OK: Record<string, string> = {
   "phone/PhoneApp.tsx Add a source": "the phone app: a touch screen has no hover",
   "phone/PhoneSheet.tsx Close": "the phone app's sheets: a touch screen has no hover",
   "SkillPage.tsx Contents": "phone only (in the iPhone's bar): a touch screen has no hover",
+  "SkillPage.tsx Recall": "phone only (beside Note on the iPhone's overview): a touch screen has no hover",
   "SkillPage.tsx Ask a question": "phone only (the iPhone's Questions sheet): a touch screen has no hover",
   "SkillPage.tsx Add a source to ${skill.name}": "phone only (the iPhone's Sources sheet): a touch screen has no hover",
   "Menu.tsx label": "the phone's action sheet trigger (ActionSheet, PHONE): a touch screen has no hover",

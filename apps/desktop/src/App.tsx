@@ -73,7 +73,8 @@ import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
 import { keepInSync } from "./sync";
 import { keepListScroll } from "./list-scroll";
-import { forgetView } from "./skill/SkillDesk";
+import type { SkillDrop } from "./SkillDrops";
+import { forgetView, openOnNote } from "./skill/SkillDesk";
 import { count, errorText, focusQuietly, inOrder, inQuotes, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
 import { setTheme, THEMES, useTheme } from "./theme";
@@ -949,14 +950,14 @@ export function App() {
     }
   }, [openId, reviewing?.paused]);
 
-  /** A link in a note (D39): a source opens in the reader, a skill opens its page. */
+  /** A link in a note (D39): a source opens in the reader, a skill opens its page, or its note when the link quotes it (`note`). */
   const openLink = useCallback(
-    (t: Omit<LinkTarget, "title">) => {
+    (t: Omit<LinkTarget, "title">, note = false) => {
       // A link outlives what it points at (a skill deleted, a source folder removed in Finder).
       const there = t.kind === "skill" ? skills.some((s) => s.id === t.id) : !sourcesReady || !!listError || !items || [...items, ...archived].some((i) => i.id === t.id);
       if (!there) return notify(`That ${t.kind === "skill" ? "skill" : "source"} is no longer in your library. Edit the link to point somewhere else, or remove it.`, "error");
       if (t.kind === "item") openSource(t.id, t.highlight && `ann:${t.highlight}`);
-      else openSkill(t.id);
+      else (note && openOnNote(t.id), openSkill(t.id));
     },
     [openSource, openSkill, skills, items, archived, notify, sourcesReady, listError],
   );
@@ -1503,6 +1504,14 @@ export function App() {
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
 
+  /** A source dragged from Home or a skill's overview onto a sidebar skill. */
+  const skillDrop: SkillDrop = {
+    onDragSkill: setHomeDrop,
+    onDropOnSkill: (i, id) => {
+      const k = skills.find((x) => x.id === id);
+      if (k && !i.skills.includes(k.id)) void fileSource(i, k);
+    },
+  };
   /** Open original / Reveal in Finder for a source. The reader handles its own keys (it knows when recall is closed-book). */
   const original = useCallback(
     (item: Item, how: "open" | "reveal") => void (how === "open" ? openOriginal(item) : revealInFinder(item)).catch((e) => notify(errorText(e), "error")),
@@ -1511,6 +1520,8 @@ export function App() {
   useEffect(() => {
     if (openId || overlay || onHome || !current) return;
     const onKey = (e: KeyboardEvent) => {
+      // A skill's other pages have no list: a key there is for the cover it was pressed on.
+      if (document.querySelector(".skill-page.desk:not([data-view='read'])")) return;
       // In a field (the filter, the skill note, a new question) these act on the text, not a row.
       if ((is(e, "original") || is(e, "archive")) && inTextField(e)) return;
       if (is(e, "copy") && !window.getSelection()?.toString() && (many.length > 1 || keyed)) {
@@ -2492,9 +2503,12 @@ export function App() {
             skill={skillOf(skill)}
             onReview={(item) => startReview(null, item)}
             sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
+            sourceMenu={rowActions}
+            onRename={(i, t) => retitle(i.id, i.title, t.trim())}
+            drop={skillDrop}
             shelf={items ? shelf : undefined}
             unread={!!listError}
-            onReviewSkill={() => startReview([skill])}
+            onReviewSkill={(short, first, straight) => startReview([skill], undefined, short, first, straight)}
             search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
             targets={targets}
             blocked={overlay}
@@ -2534,11 +2548,7 @@ export function App() {
             // (D232, D234), so its menu shows them as the lists' do.
             sourceMenu={rowActions}
             onCopy={(i) => copySources([i])}
-            onDragSkill={setHomeDrop}
-            onDropOnSkill={(i, id) => {
-              const k = skills.find((x) => x.id === id);
-              if (k && !i.skills.includes(k.id)) void fileSource(i, k);
-            }}
+            {...skillDrop}
             onRename={(i, t) => retitle(i.id, i.title, t.trim())}
             onRetry={reload}
           />

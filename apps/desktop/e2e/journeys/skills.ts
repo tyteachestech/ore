@@ -330,10 +330,10 @@ journey("skill page: the sources' folder tabs show To read, Done and the row det
   await page.keyboard.press("Escape");
   await tabs.getByRole("tab", { name: "To read" }).click();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  // A skill opens on its note (D440); its Reading tab has the lists of sources, with the same tabs.
+  // A skill opens on its overview; its Reading has the lists of sources, with the same tabs.
   const on = (name: string) => tabs.getByRole("tab", { name }).getAttribute("aria-selected");
-  await page.locator(".skill-note").waitFor();
-  if (await tabs.count()) throw new Error("the sources' tabs show over the note");
+  await page.locator(".sh-ask").waitFor();
+  if (await tabs.count()) throw new Error("the sources' tabs show on the overview");
   await page.keyboard.press("Meta+1");
   await until("⌘1 opens To read", async () => (await on("To read")) === "true");
   if (await page.locator(".skill-page .hero-strength").count()) throw new Error("the iPhone's gems in the header show on the Mac's skill page");
@@ -1060,6 +1060,7 @@ journey("delete skill: with its note open and just edited, ⌘Z still puts the s
     await page.reload();
     const row = page.locator(".sidebar .side-item", { hasText: "Tended lately" }).first();
     await row.click();
+    await skillTab(page, "Note");
     const note = page.locator(".note-editor [contenteditable=true]").first();
     await until("the skill's note takes the caret", async () => (await note.click(), await note.evaluate((e) => e.contains(document.activeElement))));
     await page.keyboard.type("Use exit tickets to decide what to teach next.");
@@ -1134,7 +1135,7 @@ journey("All sources: an unavailable document keeps its name, the rest open duri
   }
 });
 
-journey("The strip and Tries keep a readable plan beside a download warning and retry", async (page) => {
+journey("The overview and Tries keep a readable plan beside a download warning and retry", async (page) => {
   const plan = "Practice my outline before recording";
   const { id } = await ore("try", "--skill=learning", "--plan", plan) as { id: string };
   await ore("try", id, "--pick");
@@ -1145,7 +1146,7 @@ journey("The strip and Tries keep a readable plan beside a download warning and 
   try {
     await page.getByRole("button", { name: /^Learning/ }).first().click();
     const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
-    await page.locator(".desk-cell[data-kind=try]").filter({ hasText: plan }).waitFor();
+    await page.locator(".sh-does").filter({ hasText: plan }).waitFor();
     await skillTab(page, "Tries");
     await warning.waitFor({ timeout: 2000 });
     const row = tryRow(page, plan);

@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { ownClock, withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, journey, openSource, ore, oreCalls, ratingLanded, reveal, startReview, TESTING, until } from "../harness";
+import { ownClock, withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, journey, openSource, ore, oreCalls, ratingLanded, reveal, startReview, TESTING, until, skillTab } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -203,6 +203,7 @@ journey("review: a key pressed in Review never types into the skill note selecte
   // Codex UX sweep 13: with the skill note's text selected, ⌘R and then E (Edit, not yet offered) replaced the whole
   // note with "e" and saved it. Review had the focus; WebKit typed into the selection the page behind still held.
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   const pm = page.locator(".skill-note .ProseMirror");
   await pm.waitFor();
   await pm.click();

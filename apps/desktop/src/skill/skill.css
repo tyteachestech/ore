@@ -1,5 +1,5 @@
 /* The Mac's skill page (SkillDesk.tsx). Words in a column, drawings at the page's width, and beside each line what
-   belongs to it. One level of surfaces: the strip and the open record are raised, all else is on the page. */
+   belongs to it. One level of surfaces: the open record is raised, all else is on the page. */
 .skill-page.desk { display: flex; flex-direction: column; overflow: hidden; --edge: clamp(28px, 4vw, 52px); --note: 720px; }
 /* The skill in one place: its icon beside two lines that start at one edge, its name and what it is for, then the tabs
    with what he has shown at their right. */
@@ -11,21 +11,20 @@
 .desk-bar .pill-btn.desk-recall { height: 32px; margin-left: 8px; padding-inline: 14px; border-radius: 8px; font-size: 13px; }
 .desk-bar .skill-importance { margin-left: -4px; }
 .desk-nav { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 36px; margin-top: 18px; }
-.desk-tabs { flex: none; }
-.desk-tabs .side-tabs button { padding: 0 12px; font-size: 13px; }
 .desk-nav .skill-shown { flex-wrap: nowrap; }
 .desk-nav .shown-counts { flex-wrap: nowrap; white-space: nowrap; }
 /* Less room: the line goes, then the counts take their own row. */
 @container desk-bar (max-width: 960px) { .desk-nav .shown-line { display: none; } }
 @container desk-bar (max-width: 760px) { .desk-nav { flex-wrap: wrap; } .desk-nav .shown-counts { flex-wrap: wrap; } }
-@container desk-bar (max-width: 620px) { .desk-tabs .side-tabs svg, .desk-recall > span { display: none; } }
-@container desk-bar (max-width: 460px) { .desk-tabs .side-tabs button { padding: 0 8px; } .desk-bar .skill-name { font-size: 24px; } }
+@container desk-bar (max-width: 620px) { .desk-recall > span { display: none; } }
+@container desk-bar (max-width: 460px) { .desk-bar .skill-name { font-size: 24px; } }
 .desk-recall:has(> span) { gap: 0.28em; }
 .desk-body { position: relative; flex: 1; min-height: 0; }
 .desk-note, .desk-pane { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
 .desk-note { container: desk / inline-size; }
 /* Laid out while another tab is over it, so it keeps its place to the pixel; out of sight and out of reach. */
 .desk-note[data-away] { visibility: hidden; }
+.desk-note:focus { outline: none; }
 .desk-pane { background: var(--bg); }
 .desk-sheet { max-width: 1520px; padding: 14px var(--edge) var(--mole-room); }
 
@@ -47,34 +46,19 @@
 .desk-mark[data-landed] { animation: mark-landed var(--t-moment) var(--ease-spring); }
 @keyframes mark-landed { from { transform: scale(0.7); } }
 
-/* What he came for: read on, his try, the question nearest an answer. */
-.desk-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 38px; }
-.desk-cell { display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 48px; padding: 14px 16px; border-radius: 12px; background: var(--bg-raised); text-align: left; transition: background var(--t-1) var(--ease-out); }
-.desk-cell.read { gap: 14px; }
-.desk-cell:hover { background: var(--bg-hover); }
-.desk-cell > svg { flex: none; margin-top: 2px; }
-/* None yet: the icon stands where the mark will. */
-.desk-cell[data-kind] > svg { margin: 4px; }
 .skill-page [data-kind="try"] > svg { color: var(--apply-solid); }
 :is(.desk, .pocket, .phone-skill-sheet) [data-kind="question"] > svg { color: var(--question-solid); }
-.desk-cell .words { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.desk-cell .t { font-size: 14px; font-weight: 500; line-height: 19px; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.desk-cell .s { font-size: 12px; line-height: 17px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.desk :is(.desk-cell, .desk-source, .desk-hang, .desk-row, .desk-new, .desk-may button, .desk-earned button, .desk-asked, .desk-pieces .pic, .desk-goes):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.desk :is(.desk-source, .desk-hang, .desk-row, .desk-new, .desk-may button, .desk-earned button, .desk-asked, .desk-pieces .pic, .desk-goes):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* A source's picture, 16:9, his place along its foot. */
 .desk-pic { position: relative; flex: none; display: block; overflow: hidden; border-radius: 6px; aspect-ratio: 16 / 9; background: var(--bg-hover); }
 .desk-pic .thumb { width: 100%; height: 100%; border-radius: inherit; }
-.desk-cell .desk-pic { width: 96px; }
 button:hover > .desk-pic .thumb { filter: none; }
 
 /* The spread. */
 .desk .skill-note { --words: 640px; --side: 372px; position: relative; padding: 0; margin: 0; background: none; border-radius: 0; }
 @container desk (max-width: 1080px) { .desk .skill-note { --words: 540px; --side: calc(100% - 540px - 36px); } }
 @container desk (max-width: 860px) { .desk .skill-note { --words: 640px; } .desk-margin { display: none; } }
-@container desk (max-width: 720px) {
-  .desk-cell.read .desk-pic { display: none; }
-}
 @container desk-pane (max-width: 720px) { .desk .row .row-q.said > span { display: none; } .desk .row .row-q.said { width: auto; } }
 .desk .skill-note .note-editor { --note-size: 16px; min-height: 40vh; }
 .desk .ProseMirror > * { max-width: var(--words); }
@@ -299,20 +283,12 @@ button:hover > .desk-pic .thumb { filter: none; }
 @media (prefers-reduced-motion: reduce) { .focus, .desk-answer .now, .desk-log > div[data-new] { animation: none; } .focus-el, .question-mark > span, .desk-steps li::after { transition: none; } .desk-mark[data-landed] { animation: none; } }
 .desk .skill-back { display: inline-flex; align-items: center; gap: 6px; }
 
-/* The iPhone's skill page: the same three things to do under the goal, the note under them, and the four tabs as its
-   toolbar. A list, or the one that is open, takes the whole width. */
+/* The iPhone's skill page: its overview under the goal, the note over that with Recall as its toolbar. A list, or the one that is open, takes the whole width. */
 .phone .phone-skill .pocket .skill-goal-row { flex-wrap: nowrap; align-items: flex-start; }
 /* The icon stands on the first of its lines. */
 .phone .phone-skill .pocket .skill-goal:not(.editing) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; align-content: center; }
 .phone .phone-skill .pocket .skill-goal:not(.editing) svg { margin-top: 4px; }
 .phone .pocket-lines { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: 0 0 -8px -8px; }
-.pocket .desk-strip { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 0 30px; border-radius: 16px; background: var(--bg-raised); overflow: hidden; }
-/* Every title at one edge, and what it is about at the right, as a list row has it. */
-.pocket .desk-cell { flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border-radius: 0; background: none; }
-.pocket .desk-cell:active { background: var(--bg-hover); }
-.pocket .desk-cell .desk-pic { width: 88px; }
-.pocket .desk-cell .t { font-size: 16px; line-height: 21px; }
-.pocket .desk-cell .s { font-size: 14px; line-height: 19px; -webkit-line-clamp: 1; }
 
 /* A drawing keeps its own size, up to a width its words can be read at, and a wide one is swiped along, off both edges of the page. */
 .phone .pocket .note-editor .note-diagram { margin: 4px -20px; padding: 0 20px; border-radius: 0; background: none; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
@@ -321,8 +297,8 @@ button:hover > .desk-pic .thumb { filter: none; }
 .phone .pocket .note-editor .note-diagram svg { width: auto; max-width: 860px; max-height: none; height: auto; }
 .phone .pocket .part-recall-mark small { display: none; }
 
-.phone .phone-skill-tools { height: 60px; border-radius: 24px; }
-.phone .phone-skill-tools button { flex-direction: column; gap: 3px; border-radius: 20px; font-size: 12px; }
+.phone .phone-skill-tools { left: 50%; right: auto; transform: translateX(-50%); height: 56px; }
+.phone .phone-skill-tools button { padding: 0 24px; }
 .phone .desk-recall-pop { width: min(360px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto; border-radius: 18px; }
 .phone .desk-recall-pop button { align-items: center; min-height: 48px; font-size: 16px; }
 .phone .desk-recall-pop small { font-size: 13px; }

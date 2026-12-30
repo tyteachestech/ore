@@ -7,9 +7,9 @@ import { newMutedPage } from "../e2e/test-page";
 import { phoneFeedSite, phoneShell, serveShell } from "./mock/phone-shell";
 import type { Round } from "./bench-ux";
 
-/** An iPhone skill page he can use: it opens on its note (D438), its sources and questions a tap away in sheets.
+/** An iPhone skill page he can use: its overview is up, with what it asks of him and its reading.
  *  Checked on the real page like the Mac's `skillReady` (`e2e/journeys/phone-notes.ts`). */
-export const phoneSkillReady = `shown(".phone-skill .phone-skill-note")`;
+export const phoneSkillReady = `shown(".phone-skill .sh-ask") && seen(".phone-skill .sh-cover, .phone-skill .sh-open")`;
 type Sample = { url: string; publication: string; post: string; title: string; visibility: string };
 
 export async function openPhoneHome(page: Page, url: string) {

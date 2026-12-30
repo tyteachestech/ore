@@ -238,11 +238,11 @@ async function localRetry(mode: string) {
     await act(async () => root.render(<HintProvider><SkillPage skill={{ id, name: id, priority: "P1" }}
       search={{ value: "", set: noop, keys: noop }} targets={[]} blocked={false} phone={{ bar: null }}
       onOpen={noop} onQuestion={noop} onReview={noop} onOpenSource={noop} onAdded={noop} onAddSource={noop}
-      onSkillChanged={noop} importance={[]} onBringBack={noop} notify={() => assert.fail()} onFound={noop} sub={null} onSub={noop}>
+      shelf={{ toread: [], finished: 0, archived: 0 }} onSkillChanged={noop} importance={[]} onBringBack={noop} notify={() => assert.fail()} onFound={noop} sub={null} onSub={noop}>
       Sources
     </SkillPage></HintProvider>));
-    // On the iPhone the questions are a sheet from the page's toolbar (D438); it opens on the body.
-    const open = [...host.querySelectorAll<HTMLButtonElement>(".phone-skill-tools button")].find((b) => b.textContent === "Questions");
+    // On the iPhone the questions are a sheet from their name on the overview; it opens on the body.
+    const open = host.querySelector<HTMLButtonElement>('.sh-name[data-to="Questions"]');
     if (open && !document.querySelector(".phone-sheet")) await act(async () => open.click());
   };
   if (mode === "feed") {
