@@ -2,9 +2,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { z } from "zod";
 import { markTried } from "../src/tries.ts";
 import { tryLine } from "../src/ai/tries.ts";
-import { runChatTurn } from "../src/ai/adapter.ts";
+import { runAgent, runChatTurn } from "../src/ai/adapter.ts";
 import { addHighlight, findAnnotation } from "../src/annotations.ts";
 import { digAnswer, digAsk } from "../src/ai/dig.ts";
 import { endDig, readDigs, startDig } from "../src/digs.ts";
@@ -210,4 +211,39 @@ test("Try feedback retries a blank reply and trims the readable replacement", as
   await tryLine(lib, a.id);
   expect(findAnnotation(lib, a.id).annotation.line?.text).toBe("Keep recalling.");
   expect(readFileSync(join(dir, "count"), "utf8")).toBe("2");
+});
+
+// F3338: a page he imports could have steered a call that held his mail, files and screen.
+test("Codex runs with none of his own tools, on the model, effort and provider his config names", async () => {
+  const home = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = dir;
+  process.env.ORE_AI = "codex";
+  writeFileSync(join(dir, "config.toml"), `model = 'his-model'\nmodel_reasoning_effort = "xhigh"\nmodel_provider = "azure"\n\n[mcp_servers.mail]\ncommand = "mail"\n\n[model_providers.azure]\nbase_url = "https://a.example/v1"\n`);
+  writeFileSync(join(dir, "codex"), `#!${process.execPath}
+const fs = require("node:fs"), a = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(join(dir, "argvs"))}, JSON.stringify(a) + "\\n");
+console.log(JSON.stringify({ type: "thread.started", thread_id: "th-1" }));
+fs.writeFileSync(a[a.indexOf("-o") + 1], JSON.stringify({ ok: true }));
+`);
+  chmodSync(join(dir, "codex"), 0o755);
+  try {
+    const chat = { prompt: "tutor", system: "s", message: "m", schema: {}, cwd: dir } as const;
+    await runChatTurn(lib, chat);
+    await runChatTurn(lib, { ...chat, session: "th-1" });
+    await runAgent(lib, { prompt: "tutor", input: {}, schema: z.object({ ok: z.boolean() }), cwd: dir });
+    await runAgent(lib, { prompt: "tutor", input: {}, schema: z.object({ ok: z.boolean() }), cwd: dir, web: true });
+    const runs = readFileSync(join(dir, "argvs"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
+    expect(runs).toHaveLength(4);
+    for (const a of runs) {
+      expect(a).toContain("--ignore-user-config");
+      for (const off of ["features.apps=false", "features.plugins=false", "features.computer_use=false"]) expect(a).toContain(off);
+      expect(a[a.indexOf("-m") + 1]).toBe("his-model");
+      for (const kept of ['model_reasoning_effort="xhigh"', 'model_provider="azure"', 'model_providers.azure.base_url="https://a.example/v1"']) expect(a).toContain(kept);
+      expect(a.join(" ")).not.toContain("mcp_servers");
+    }
+    expect(runs.map((a) => a.includes("web_search=disabled"))).toEqual([true, true, true, false]);
+  } finally {
+    if (home === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = home;
+  }
 });

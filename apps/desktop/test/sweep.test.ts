@@ -1,7 +1,7 @@
 // The Codex sweep runner and its Mac load guard (retro 2026-11-15: five testers at once froze Tyler's Mac).
 import { describe, expect, test } from "bun:test";
 import { freePercent, isClaude, isTylers, parsePs, refusal, testers, toStop, type Proc } from "../scripts/mac-load";
-import { alone, copyLibrary, fill, next, pickPorts, seedLabel, type Tester } from "../scripts/sweep";
+import { alone, codexCommand, copyLibrary, fill, next, pickPorts, seedLabel, type Tester } from "../scripts/sweep";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -169,4 +169,13 @@ describe("a tester from a library folder (F360)", () => {
     expect(seedLabel({ name: "old", seed: "seed", scale: 5, from: "libs/old" })).toBe("from libs/old");
     expect(seedLabel({ name: "big", seed: "big", scale: 5 })).toBe("seed big ×5");
   });
+});
+
+test("a sweep names its own model and Codex settings, and its testers stay in the sandbox with none of Tyler's tools", () => {
+  expect(codexCommand({}, "/wt").join(" ")).toContain("-m gpt-6.3-astra -c model_reasoning_effort=high");
+  const own = codexCommand({ model: "x", model_reasoning_effort: "xhigh", "agents.max": 6 }, "/wt").join(" ");
+  expect(own).toContain("-m x -c model_reasoning_effort=xhigh -c agents.max=6");
+  expect(own).toContain("--ignore-user-config");
+  expect(own).toContain("web_search=disabled");
+  expect(own).toContain("--sandbox workspace-write -C /wt");
 });

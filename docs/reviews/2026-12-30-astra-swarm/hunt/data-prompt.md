@@ -1,0 +1,2 @@
+## Your area: data
+What he saved is still there and still right. Parts: skills, sources and exercises written by `packages/core/src` (locks, crashes midway, hand-edited files); undo and history; scheduling, the queue and stats replayed from the log; Ore Sync (read `packages/core/src/sync` and `docs/reviews/promises.md`; its fixes of 2026-12-30 are the newest code). For every promise in the first two tables of `promises.md`, try to break it with a small random script. Sync and file-format fixes are never shipped by the swarm: report them with proof.

@@ -1,0 +1,2 @@
+## Your area: work the app does for nothing
+Parts: reads and writes per `ore` command and per screen (counted on a generated big library), repeated parsing and SQL; React renders that change nothing, effects that run each render, listeners and timers that outlive their screen; the bundle (what loads before Home needs it) and CSS no element matches; memory that grows over a hundred opened sources and fifty reviews. Give counts before and after a patched copy. A clean-up with no number behind it is not a finding: `docs/reviews` shows the code is near its floor.

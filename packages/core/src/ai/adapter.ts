@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { AiStamp } from "../items.ts";
 import type { Library } from "../library.ts";
 import { loadSkills, type AiJob } from "../skills.ts";
+import { CODEX_BARE } from "./codex-bare.ts";
 import { aiModel, JOB_OF } from "./models.ts";
 import { loadPrompt, type PromptName } from "./prompts.ts";
 import { logUsage } from "../usage.ts";
@@ -423,11 +424,31 @@ export function codexWebSeen(stdout: string): WebSeen {
   return seen;
 }
 
-function codexConfiguredModel(): string | undefined {
-  const p = join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "config.toml");
-  if (!existsSync(p)) return undefined;
-  const top = readFileSync(p, "utf8").split(/^\[/m)[0]!;
-  return top.match(/^model\s*=\s*"([^"]+)"/m)?.[1];
+type CodexConfig = Record<string, unknown> & { model?: string; model_provider?: string; model_providers?: Record<string, unknown> };
+
+/** His own Codex config, which `CODEX_BARE` keeps Codex from reading. */
+function codexConfig(): CodexConfig {
+  try {
+    return Bun.TOML.parse(readFileSync(join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "config.toml"), "utf8")) as CodexConfig;
+  } catch { return {}; } // none, or one Codex itself would refuse
+}
+const codexConfiguredModel = () => codexConfig().model;
+
+/** A setting as `-c` flags, a table one flag per value. */
+const codexFlags = (key: string, v: unknown): string[] =>
+  v === undefined ? [] : v && typeof v === "object" && !Array.isArray(v)
+    ? Object.entries(v).flatMap(([k, x]) => codexFlags(`${key}.${k}`, x))
+    : ["-c", `${key}=${JSON.stringify(v)}`];
+
+/** What every `codex exec` Ore starts carries: none of his tools, and no web unless the task searches it, but still
+ *  the model, effort, provider and sign-in he set up there. */
+function codexBare(model: string | undefined, web = false): string[] {
+  const c = codexConfig(), m = model ?? c.model;
+  return [
+    ...CODEX_BARE, ...(web ? [] : ["-c", "web_search=disabled"]), ...(m ? ["-m", m] : []),
+    ...["model_reasoning_effort", "model_provider", "openai_base_url", "cli_auth_credentials_store"].flatMap((k) => codexFlags(k, c[k])),
+    ...(c.model_provider ? codexFlags(`model_providers.${c.model_provider}`, c.model_providers?.[c.model_provider]) : []),
+  ];
 }
 
 /** The thread a `codex exec --json` run started, which `exec resume` picks up. */
@@ -451,7 +472,7 @@ async function runCodex(system: string, message: string, schema: object, task: A
     bin, ...(task.web ? ["--search"] : []), "exec",
     "--json", "--output-schema", schemaPath, "-o", outPath,
     "--skip-git-repo-check", ...(task.session ? [] : ["--ephemeral"]), "-s", "read-only", "-C", task.cwd,
-    ...(model ? ["-m", model] : []),
+    ...codexBare(model, task.web),
     // A thread picked up again already holds the instructions (as `runChatTurn` resumes one, D61).
     ...(resume ? ["resume", resume] : []), piped ? "-" : prompt,
   ];
@@ -607,7 +628,7 @@ export async function runChatTurn(lib: Library, a: { prompt: PromptName; system:
   const piped = Buffer.byteLength(message) > ARG_BYTES;
   const cmd = [
     bin, "exec", "--json", "--output-schema", schemaPath, "-o", outPath,
-    "--skip-git-repo-check", "-s", "read-only", "-C", a.cwd, ...(model ? ["-m", model] : []),
+    "--skip-git-repo-check", "-s", "read-only", "-C", a.cwd, ...codexBare(model),
     ...(a.session ? ["resume", a.session] : []), piped ? "-" : message,
   ];
   try {
