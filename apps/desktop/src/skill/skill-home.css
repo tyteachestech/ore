@@ -1,7 +1,7 @@
 /* A skill's overview, Mac and iPhone (SkillHome.tsx). One level of boxes: the try and the note are panels, the rest lies on the page. */
 .desk-pane[data-pane="home"] { padding: 14px var(--edge) var(--mole-room); }
 .sh { max-width: 1240px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 40px; align-items: start; }
-.sh-lead { padding: 14px 0 4px; }
+.sh-lead { padding: 14px 0 4px; min-height: 152px; /* its usual height, so nothing under it moves as it comes */ }
 .sh-lead .home-title { font-size: 30px; line-height: 38px; letter-spacing: -0.02em; text-wrap: balance; max-width: 500px; }
 .sh-lead > p { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
 .sh-lead > .desk-pic { width: 200px; border-radius: 10px; margin-bottom: 16px; }
@@ -27,6 +27,7 @@
 .sh-cover { display: flex; flex-direction: column; min-width: 0; text-align: left; border-radius: 10px; }
 .sh-cover .desk-pic { width: 100%; border-radius: 10px; margin-bottom: 10px; }
 .sh-cover:hover .s, .sh-part:hover b { color: var(--text); }
+.sh-cover .row-rename { width: 100%; height: 32px; padding: 0 8px; }
 .sh :is(button.sh-cover, .sh-does, .sh-open, .sh-part):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .sh-cover .t, .sh-open .t { font-size: 14px; line-height: 19px; font-weight: 500; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .sh-cover .s, .sh-open .s { margin-top: 2px; font-size: 12.5px; line-height: 17px; color: var(--muted); }
@@ -95,3 +96,4 @@
 .desk-bar .desk-home { padding-right: 10px; }
 .sh-cell { display: grid; min-width: 0; }
 .phone .sh-open .t { -webkit-line-clamp: 3; }
+.phone .sh-cover .row-rename { height: 44px; }

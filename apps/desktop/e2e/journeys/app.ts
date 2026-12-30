@@ -141,6 +141,7 @@ journey("menus: a letter typed to pick a right-click menu item never types into 
   // Codex UX sweep 15: Review was guarded (sweep 14), but a right-click menu was not: E, to reach Edit skill…, replaced
   // the selected skill note with "e" and saved it. Typing goes only where the focus is, app-wide.
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await skillTab(page, "Note");
   const pm = page.locator(".skill-note .ProseMirror");
   await pm.waitFor();
   await pm.click();

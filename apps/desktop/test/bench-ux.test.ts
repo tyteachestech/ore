@@ -178,8 +178,8 @@ async function timeScreens(hide?: "before" | "rating", audioNode?: unknown) {
   doc.addEventListener("click", (event) => {
     const label = (event.target as { textContent?: string }).textContent;
     if (label === "Learning") {
-      show('<section class="skill-note"><div class="ProseMirror">My note</div></section>');
-      ready.set(now + 40, () => show('<button class="desk-cell"><span class="t">Why?</span></button>'));
+      show('<div class="sh"></div>');
+      ready.set(now + 40, () => show('<button class="sh-ask">Why?</button><button class="sh-open">What for?</button>'));
     }
     if (label === "Feed") {
       show('<div class="feed-list">Opening your feeds…</div>');

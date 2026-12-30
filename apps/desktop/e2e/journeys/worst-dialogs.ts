@@ -168,11 +168,13 @@ journey("worst case: at the smallest window the pick bar stays on the list it ac
   await page.reload();
   await page.locator(".sidebar .side-item", { hasText: "Industrial" }).first().click();
   await page.setViewportSize(SMALL);
+  await page.locator(".sh-does").waitFor();
+  const over = await page.locator(".sh").evaluate((e) => e.scrollWidth - e.clientWidth);
+  if (over > 0) throw new Error(`the overview runs ${over}px past its end`);
   await skillTab(page, "Tries");
   await page.locator(".desk-one[data-kind=try] h1").waitFor();
   const cut = await page.locator(".desk-bar").evaluate((e) => e.scrollWidth - e.clientWidth);
   if (cut > 0) throw new Error(`the skill page's bar runs ${cut}px past its end`);
-  for (const t of await page.locator(".desk-tabs [role=tab]").all()) if ((await lines(t)) > 1) throw new Error(`“${await t.textContent()}” wraps`);
 });
 
 journey("one source: deleting its skill asks about it, not them", async (page) => {

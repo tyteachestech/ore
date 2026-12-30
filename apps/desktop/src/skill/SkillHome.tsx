@@ -137,7 +137,7 @@ function Trying({ tries, failed, onTry, onTries, menus }: Pick<SkillHomeProps, "
 }
 
 /** What there is to read, as a shelf of covers. */
-function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus, blocked }: Pick<SkillHomeProps, "skill" | "onRead" | "onReading" | "onAdd" | "onRename" | "menus" | "blocked"> & { reads: Item[]; failed: boolean }) {
+function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus, blocked }: Pick<SkillHomeProps, "skill" | "onRead" | "onReading" | "onAdd" | "onRename" | "menus" | "blocked"> & { /** Undefined until read. */ reads: Item[] | undefined; failed: boolean }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const shelf = useRef<HTMLDivElement>(null);
   const actions = (i: Item) => menus.source(i).flatMap((a) => (a.id !== "rename" ? [a] : onRename ? [{ ...a, run: () => setRenaming(i.id) }] : []));
@@ -153,7 +153,7 @@ function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus
   return (
     <section className="sh-read" aria-label="Reading">
       <Head name="Reading" Mark={BookOpen} onAll={onReading} onNew={onAdd} newLabel={`Add a source to ${skill.name}`} />
-      {reads.length ? (
+      {reads?.length ? (
         <div className="sh-shelf" ref={shelf}>
           {reads.map((i) => renaming === i.id ? (
             <div key={i.id} className="sh-cover">
@@ -169,7 +169,7 @@ function Shelf({ skill, reads, failed, onRead, onReading, onAdd, onRename, menus
             </WithMenu>
           ))}
         </div>
-      ) : failed ? <Broken onClick={onReading}>Your sources didn’t load</Broken> : <First onClick={onAdd}>Add something to read</First>}
+      ) : failed ? <Broken onClick={onReading}>Your sources didn’t load</Broken> : reads && <First onClick={onAdd}>Add something to read</First>}
     </section>
   );
 }
@@ -251,11 +251,11 @@ export function SkillHome(d: SkillHomeProps) {
   // The large one waits for all it is chosen from: a second choice under his pointer is worse than a moment of none.
   const ready = d.first !== undefined && (!!d.toread || failed.sources) && (!!d.parts || failed.note) && !!d.recalls;
   const late = useLate(!ready, 300);
-  if (!ready) return late ? <div className="sh"><div className="sh-lead"><Working label={`Opening ${skill.name}…`} /></div></div> : null;
-  const lead = leadOf({ first: d.first ?? null, toread, worth: d.onRecall && worth, failed: failed.sources });
+  const lead = ready ? leadOf({ first: d.first ?? null, toread, worth: d.onRecall && worth, failed: failed.sources }) : null;
   const now = readOn(toread);
   const reads = [...(now ? [now] : []), ...toread.filter((i) => i !== now)].slice(0, 5);
-  const big = lead.kind === "review" ? { title: <ExerciseText text={lead.first.question} inline />, verb: "Start review", go: () => d.onReview(false), press: () => d.onReview(false, true) }
+  const big = !lead ? null
+    : lead.kind === "review" ? { title: <ExerciseText text={lead.first.question} inline />, verb: "Start review", go: () => d.onReview(false), press: () => d.onReview(false, true) }
     : lead.kind === "read" ? { title: lead.item.title, sub: howFar(lead.item), verb: lead.item.status === "reading" ? "Keep reading" : "Start reading", go: () => d.onRead(lead.item.id) }
     : lead.kind === "recall" ? { title: plain(lead.part.p.heading), sub: lead.part.r ? `Last recalled ${day(lead.part.r.at)}` : "In your note, not recalled yet", verb: "Recall", go: () => d.onRecall!(lead.part.i) }
     : lead.kind === "failed" ? { title: "Your sources didn’t load", verb: "Open Reading", go: d.onReading }
@@ -263,18 +263,21 @@ export function SkillHome(d: SkillHomeProps) {
   return (
     <div className="sh" onKeyDown={moveOn}>
       <section className="sh-lead" aria-label="Next">
-        {lead.kind === "read" && <Picture item={lead.item} />}
-        <button className="home-title sh-ask" onClick={big.press ?? big.go}><span>{big.title}</span></button>
-        {big.sub && <p>{big.sub}</p>}
-        <div className="home-acts">
-          <button className="pill-btn home-go" onClick={big.go}>{big.verb}</button>
-          {lead.kind === "review" && <Hint text="A short review: it ends by itself after about two minutes"><button className="settings-btn home-quiet" onClick={() => d.onReview(true)}>2 minutes</button></Hint>}
-        </div>
+        {lead && big ? <>
+          {lead.kind === "read" && <Picture item={lead.item} />}
+          <button className="home-title sh-ask" onClick={big.press ?? big.go}><span>{big.title}</span></button>
+          {big.sub && <p>{big.sub}</p>}
+          <div className="home-acts">
+            <button className="pill-btn home-go" onClick={big.go}>{big.verb}</button>
+            {lead.kind === "review" && <Hint text="A short review: it ends by itself after about two minutes"><button className="settings-btn home-quiet" onClick={() => d.onReview(true)}>2 minutes</button></Hint>}
+          </div>
+        </> : late && <Working label={`Opening ${skill.name}…`} />}
       </section>
       <Trying tries={d.tries} failed={failed.tries} onTry={d.onTry} onTries={d.onTries} menus={d.menus} />
-      {(reads.length > 0 || d.past > 0 || (lead.kind !== "add" && lead.kind !== "failed")) && <Shelf {...d} reads={reads} failed={failed.sources} />}
+      {/* With nothing here at all, the large one asks for the first source. */}
+      {(reads.length > 0 || d.past > 0 || (lead?.kind !== "add" && lead?.kind !== "failed")) && <Shelf {...d} reads={d.toread && reads} failed={failed.sources} />}
       <Asking {...d} failed={failed.questions} />
-      <NotePage {...d} parts={shown} next={lead.kind === "recall" ? undefined : worth?.i} ready={!!d.parts} failed={failed.note} />
+      <NotePage {...d} parts={shown} next={!lead || lead.kind === "recall" ? undefined : worth?.i} ready={!!d.parts} failed={failed.note} />
     </div>
   );
 }

@@ -55,10 +55,11 @@ journey("try it: 3 marks a technique, the Forge makes it the one he is trying, e
   await page.reload();
   await openTry();
   await round.waitFor();
-  // Over the note it is the one he is on, with what happened the last time (D472).
-  await skillTab(page, "Note");
-  const now = page.locator(".desk-cell[data-kind=try]").filter({ hasText: PLAN });
-  await now.filter({ hasText: "Last time: Caught two gaps before recording" }).click();
+  // On the overview it is the one he is on, with how far it has come and what happened the last time.
+  await page.locator(".desk-home").click();
+  const now = page.locator(".sh-plan").filter({ hasText: PLAN });
+  await now.filter({ hasText: "Caught two gaps before recording" }).locator(".sh-steps [aria-current]", { hasText: "Used" }).waitFor();
+  await page.locator(".sh-try").getByRole("button", { name: "I used it" }).click();
   await whatHappened(page).fill("Faster this time");
   await page.getByRole("button", { name: "Save", exact: false }).last().click();
   await until("the second use is kept", async () => ((await ore("tries")) as { note?: string; uses?: unknown[] }[]).find((t) => t.note === PLAN)?.uses?.length === 2);
@@ -70,7 +71,7 @@ journey("try it: 3 marks a technique, the Forge makes it the one he is trying, e
   const tool = page.getByRole("region", { name: "Part of how I work" }).locator(".desk-row").filter({ hasText: PLAN });
   await tool.waitFor();
   // Real use has its own line on the page, beside the gems and never in them.
-  await skillTab(page, "Note");
+  await page.locator(".desk-home").click();
   await page.locator(".skill-shown").getByText("Part of how I work 1", { exact: true }).waitFor();
   if (await now.count()) throw new Error("a try that is his is still the one in the works");
   // ⌘Z takes it back: it is the one he is trying again, with its two uses.

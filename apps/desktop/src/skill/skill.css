@@ -282,8 +282,7 @@ button:hover > .desk-pic .thumb { filter: none; }
 @media (prefers-reduced-motion: reduce) { .focus, .desk-answer .now, .desk-log > div[data-new] { animation: none; } .focus-el, .question-mark > span, .desk-steps li::after { transition: none; } .desk-mark[data-landed] { animation: none; } }
 .desk .skill-back { display: inline-flex; align-items: center; gap: 6px; }
 
-/* The iPhone's skill page: the same three things to do under the goal, the note under them, and the four tabs as its
-   toolbar. A list, or the one that is open, takes the whole width. */
+/* The iPhone's skill page: its overview under the goal, the note over that with Recall as its toolbar. A list, or the one that is open, takes the whole width. */
 .phone .phone-skill .pocket .skill-goal-row { flex-wrap: nowrap; align-items: flex-start; }
 /* The icon stands on the first of its lines. */
 .phone .phone-skill .pocket .skill-goal:not(.editing) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; align-content: center; }
@@ -297,8 +296,8 @@ button:hover > .desk-pic .thumb { filter: none; }
 .phone .pocket .note-editor .note-diagram svg { width: auto; max-width: 860px; max-height: none; height: auto; }
 .phone .pocket .part-recall-mark small { display: none; }
 
-.phone .phone-skill-tools { height: 60px; border-radius: 24px; }
-.phone .phone-skill-tools button { flex-direction: column; gap: 3px; border-radius: 20px; font-size: 12px; }
+.phone .phone-skill-tools { left: 50%; right: auto; transform: translateX(-50%); height: 56px; }
+.phone .phone-skill-tools button { padding: 0 24px; }
 .phone .desk-recall-pop { width: min(360px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto; border-radius: 18px; }
 .phone .desk-recall-pop button { align-items: center; min-height: 48px; font-size: 16px; }
 .phone .desk-recall-pop small { font-size: 13px; }

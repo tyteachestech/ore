@@ -628,17 +628,21 @@ export async function noteSaved(page: Page) {
   await settled(page);
 }
 
-/** A Mac skill page opens on its note (D440): this opens its Reading tab on To read (⌘1). */
+/** A Mac skill page opens on its overview: this opens its Reading on To read (⌘1). */
 export async function toRead(page: Page) {
   await page.locator(".skill-page").waitFor();
   await page.keyboard.press("Meta+1");
   await page.locator(".desk-reading-head").getByRole("tab", { name: "To read", selected: true }).waitFor();
 }
 
-/** One of a Mac skill page's tabs, as a click opens it. */
+/** One of a Mac skill page's own pages, as a click on its name on the overview opens it; from another, back there first. */
 export async function skillTab(page: Page, name: "Note" | "Reading" | "Questions" | "Tries") {
-  await page.locator(".desk-tabs").getByRole("tab", { name, exact: true }).click();
+  await page.locator(".skill-page").waitFor();
+  if (await page.locator(".desk-home").count()) await page.locator(".desk-home").click();
+  await page.locator(`.sh-name[data-to="${name}"]`).click();
 }
+/** The skill page is on this one of its pages: "home" is its overview. */
+export const onSkill = (page: Page, view: "home" | "note" | "read" | "questions" | "tries") => page.locator(`.skill-page[data-view="${view}"]`).waitFor();
 /** A try on a skill's Tries tab, in its list; and the one open beside the list. */
 export const tryRow = (page: Page, text: string) => page.locator(".desk-row[data-kind=try]").filter({ hasText: text });
 export const tryPage = (page: Page) => page.locator(".desk-one[data-kind=try]");
@@ -1061,22 +1065,29 @@ export async function phoneTab(page: Page, name: "Today" | "Feed" | "Sources" | 
   if (await button.getAttribute("aria-current") !== "page") await tap(page, button);
 }
 
-/** On a skill's page, opens one of its sheets from the floating toolbar (D438): its
- *  sources or its questions. Answers the sheet, once it has slid up. */
+/** On a skill's overview, opens one of its sheets by its name there: its sources or its questions. Answers the sheet,
+ *  once it has slid up. */
 export async function skillSheet(page: Page, name: "Reading" | "Questions") {
   await slid(page);
-  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: name }));
+  await tap(page, page.locator(`.sh-name[data-to="${name}"]`));
   const sheet = page.locator(".phone-sheet");
   await sheet.waitFor();
   await atRest(sheet); // a fixed wait can end before a slow machine has begun the rise
   return sheet;
 }
 
-/** Opens a skill's Tries from its toolbar. */
+/** Opens a skill's Tries from its overview. */
 export async function phoneTries(page: Page) {
   await slid(page);
-  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: "Tries" }));
+  await tap(page, page.locator('.sh-name[data-to="Tries"]'));
   await page.locator(".phone-skill nav[aria-label=Tries]").waitFor();
+}
+
+/** Opens a skill's note from its overview, its words drawn. */
+export async function phoneNote(page: Page) {
+  await slid(page);
+  await tap(page, page.locator('.sh-name[data-to="Note"]'));
+  await page.locator(".phone-skill-note .ProseMirror").waitFor();
 }
 
 /** Opens a source from the Sources tab, by its title. */

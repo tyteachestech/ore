@@ -219,11 +219,13 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
 
   // Recall, its recap, Ten minutes and the Dig, in the note's place.
   const openAt = onOpenAt ?? ((id: string) => onOpenSource(id));
+  /** Where the recall that is on was started: it takes that page's place, and waits there if he goes to another. */
+  const [recallOn, setRecallOn] = useHeld<"home" | "note">(`recall on ${skill.id}`, "note");
   const recall = useSkillRecall({
-    skill, notes, parts, tries, blocked, readNext: shelf?.toread[0], notify, host: sheet, home: home ? page : undefined, toPart, onStart: () => home || show("note"), onNote: toNote,
+    skill, notes, parts, tries, blocked, readNext: shelf?.toread[0], notify, host: sheet, home: recallOn === "home" ? page : undefined, toPart, onStart: () => (setRecallOn(home ? "home" : "note"), home || show("note")), onNote: toNote,
     tenButton: () => page.current?.querySelector<HTMLElement>(".desk-recall") ?? null, onOpenSource, onOpenAt: openAt, onPassage: onQuestion, onReviewSkill,
   });
-  const inFocus = (home || view === "note") && !!recall.view;
+  const inFocus = view === recallOn && !!recall.view;
   const onNote = view === "note" && !recall.view;
 
   // Find on the page (⌘F), and a ⌘K match in the note.
@@ -258,14 +260,13 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   });
-  // Esc on any of its pages is back on the overview, once what is open there has had the key. In the note's text the
-  // editor has it first (a menu, a selected block).
+  // Esc on any of its pages is back on the overview, once what is open there has had the key. In the note's text Esc
+  // selects the block, then lets go of the text, as in the reader: the next one leaves.
   useEffect(() => {
     if (home) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || blocked || escTaken(e)) return;
-      const at = e.target as HTMLElement | null;
-      if ((!at?.closest?.(".skill-note .ProseMirror") && at?.closest?.("input, textarea, [contenteditable='true'], [role='menu'], [role='dialog']")) || document.querySelector("[data-radix-popper-content-wrapper]")) return;
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true'], [role='menu'], [role='dialog']") || document.querySelector("[data-radix-popper-content-wrapper]")) return;
       e.preventDefault();
       toHome();
     };

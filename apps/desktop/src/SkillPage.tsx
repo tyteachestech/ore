@@ -150,7 +150,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
   // Tries, or a try, he reopens the app on takes the keys. The same wrapper
   // stays mounted when another device removes the plan under the caret.
   const subRef = useRef<HTMLDivElement>(null);
-  const onSubPage = !!sub && (sub === "forge" || !!tries.ts);
+  const onSubPage = !!sub && !onNote && (sub === "forge" || !!tries.ts);
   useEffect(() => {
     if (onSubPage && document.activeElement === document.body) subRef.current?.focus({ preventScroll: true });
   }, [onSubPage, tries.open?.id]);
