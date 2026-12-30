@@ -4,7 +4,7 @@ Read with the root `AGENTS.md`. What a screen is for comes first: `docs/design/w
 
 ## UI quality bar
 - **Match the best app that already does it** (Notion, Raindrop, Linear, Raycast, ChatGPT). Name the app and how it behaves there. Before building toward it, audit its behaviour into a tested checklist (`test/notion-parity.test.ts` is the model). Ask Tyler only about clashes with Markdown or the purpose rule, in one list.
-- **The mole and his chat copy Notion AI** (Tyler, 2026-12-29, D-new-notion-ai-mole): a circle at the bottom left on every screen, a floating chat, a side panel by choice. Before changing either, see how Notion AI does it and check `docs/reviews/2026-12-29-notion-ai-parity.md`; update its row in the same PR.
+- **The mole and his chat copy Notion AI** (Tyler, 2026-12-29, D492): a circle at the bottom left on every screen, a floating chat, a side panel by choice. Before changing either, see how Notion AI does it and check `docs/reviews/2026-12-29-notion-ai-parity.md`; update its row in the same PR.
 - **Proven controls.**
   - Radix primitives for popovers, tabs and menus; cmdk for command lists.
   - Icons only from `src/icons.tsx` (MingCute: line for what a control does, solid for what a thing is, D466; a missing one is a row in `scripts/line-icons.ts`). Skill icons only from `src/skill-icon-set.ts` (no emoji).

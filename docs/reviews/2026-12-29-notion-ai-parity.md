@@ -1,6 +1,6 @@
 # The mole's chat: Notion AI parity (2026-12-29)
 
-Tyler: "the mole and the ai should mimic notion's ai exactly" (D-new-notion-ai-mole). This lists how Notion AI's chat behaves and where Ore's stands. Sources: Notion's help pages, read 2026-12-29 ([Notion Agent](https://www.notion.com/help/notion-agent), [get started](https://www.notion.com/help/guides/get-started-with-your-personal-agent-in-notion), [everything you can do](https://www.notion.com/help/guides/everything-you-can-do-with-notion-ai)), and Mobbin's screenshots of the Mac and iPhone apps. Not checked: Notion signed in, so hover states, timings and exact sizes are read off pictures.
+Tyler: "the mole and the ai should mimic notion's ai exactly" (D492). This lists how Notion AI's chat behaves and where Ore's stands. Sources: Notion's help pages, read 2026-12-29 ([Notion Agent](https://www.notion.com/help/notion-agent), [get started](https://www.notion.com/help/guides/get-started-with-your-personal-agent-in-notion), [everything you can do](https://www.notion.com/help/guides/everything-you-can-do-with-notion-ai)), and Mobbin's screenshots of the Mac and iPhone apps. Not checked: Notion signed in, so hover states, timings and exact sizes are read off pictures.
 
 | Notion AI | Ore | Checked by |
 | --- | --- | --- |

@@ -14,7 +14,7 @@ function quizRequest(page: Page, ...skills: string[]) {
   });
 }
 
-journey("tutor mole: it sits at the bottom left on every screen, a quiz panel's too, and pages keep room to scroll clear of it (D-new-notion-ai-mole)", async (page) => {
+journey("tutor mole: it sits at the bottom left on every screen, a quiz panel's too, and pages keep room to scroll clear of it (D492)", async (page) => {
   const button = page.getByRole("button", { name: "Open the tutor" });
   const vp = page.viewportSize()!;
   const check = async (where: string, scroller: string) => {
