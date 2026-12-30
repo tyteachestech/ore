@@ -58,6 +58,8 @@ export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under, 
 
   /** He said yes: leaving the questions after it is no "Not yet". */
   const used = useRef(false);
+  /** The questions after it are open: Esc saves what he wrote there. */
+  const out = useRef<(() => void) | null>(null);
   if (plan === null) return children;
   // The first exercise starts on a clear screen. A plan just made his keeps its moment: that press is what starts it.
   const pass = () => { if (plan) clearTryMoment(plan.id, "first"); setPlan(null); };
@@ -70,7 +72,7 @@ export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under, 
           e.preventDefault();
           e.stopPropagation();
           if (waiting) onClose();
-          else notYet();
+          else (out.current ?? notYet)();
         }}>
         <div className="review-head" data-tauri-drag-region>
           <span className="review-head-gap" />
@@ -87,7 +89,7 @@ export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under, 
               {later && <button className="settings-btn" onClick={pass}>Skip check-in</button>}
             </div>
           ) : (
-            <Question t={plan} color={skills.find((s) => s.id === (plan.activeSkill ?? pick?.[0]))?.color} notify={notify} pass={pass} notYet={notYet} onUsed={(yes) => void (used.current = yes)} />
+            <Question t={plan} color={skills.find((s) => s.id === (plan.activeSkill ?? pick?.[0]))?.color} notify={notify} pass={pass} notYet={notYet} onUsed={(yes) => void (used.current = yes)} out={out} />
           )}
         </div>
       </div>
@@ -95,7 +97,7 @@ export function ReviewCheckIn({ pick, skills, onClose, notify, giveBack, under, 
   );
 }
 
-function Question({ t: asked, color, notify, pass, notYet, onUsed }: { t: Try; color?: string; notify: Notify; pass: () => void; notYet: () => void; onUsed: (yes: boolean) => void }) {
+function Question({ t: asked, color, notify, pass, notYet, onUsed, out }: { out: { current: (() => void) | null }; t: Try; color?: string; notify: Notify; pass: () => void; notYet: () => void; onUsed: (yes: boolean) => void }) {
   const [t, setT] = useState(asked);
   /** As it stands in the library: the use just saved, and a plan changed elsewhere meanwhile. */
   const reads = useRef(0);
@@ -145,7 +147,7 @@ function Question({ t: asked, color, notify, pass, notYet, onUsed }: { t: Try; c
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
-    const ok = await change(notify, { message: "Ore won’t ask about your plans. Settings › Review turns it back on.", kind: "made",
+    const ok = await change(notify, { message: "Turned off “Ask about your plans” in Settings", kind: "made",
       write: on => ore("goal", `--ask-plans=${!on}`) });
     saving.current = false;
     setBusy(false);
@@ -158,7 +160,7 @@ function Question({ t: asked, color, notify, pass, notYet, onUsed }: { t: Try; c
       {t.when && <p className="checkin-when">{whenSaid(t.when)}</p>}
       {!t.point && planOf(t) && <p className="checkin-when said">“<Formulas text={passageText(t.exact, true)} />”</p>}
       {busy && <Working label="Saving…" />}
-      {used ? <Did t={t} keeps skip="Start review" onward="Start review" onSave={addWords} onClose={pass} /> : <div className="try-did-actions">
+      {used ? <Did t={t} keeps out={out} skip="Start review" onward="Start review" onSave={addWords} onClose={pass} /> : <div className="try-did-actions">
         <button className="pill-btn" disabled={busy} onClick={() => void save()}>{habit ? "Yes" : "Yes, I used it"}</button>
         <Hint text={<>{habit ? "Still practising" : "Not yet"} <kbd>Esc</kbd></>}><button className="settings-btn" onClick={habit ? pass : notYet}>{habit ? "Still practising" : "Not yet"}</button></Hint>
         <button className="quiz-ghost" disabled={busy} onClick={() => void disable()}>Don’t ask me these</button>

@@ -143,7 +143,7 @@ export const amendUse = (t: Try, text: string, mine: boolean, next?: string, /**
       if (mine) showTryMoment(t, "habit", color);
       // Redone: the words Undo put back in their fields are saved again, so they wait there no longer.
       if (undone && drafts.get(t.id)?.trim() === text) drafts.delete(t.id);
-      if (undone && nexts.get(t.id)?.trim() === next) nexts.delete(t.id);
+      if (undone && nextPlan(t, nexts.get(t.id) ?? "") === next) nexts.delete(t.id);
       if (undone && text) askMole(t.id); // Undo took his line with the words
       for (const heard of useStands) heard(keyOf(t.id, text, next), true);
     },
@@ -392,7 +392,9 @@ export const whenSaid = (when?: string): string | undefined => {
  *  only for the rest. */
 export const nextPlan = (t: Try, said: string): string => {
   const next = said.trim();
-  const lead = !t.when && /^when\b.+?,?\s+I(?:[’']ll| will)\s+/is.exec(planOf(t))?.[0];
+  // The I'll after the comma, or the only one: "When I think I'll be late, I'll text her".
+  const plan = planOf(t), lone = (plan.match(/\bI(?:[’']ll| will)\s/gi) ?? []).length === 1;
+  const lead = !t.when && (/^when\b.+?,\s+I(?:[’']ll| will)\s+/is.exec(plan) ?? (lone ? /^when\b.+?\s+I(?:[’']ll| will)\s+/is.exec(plan) : null))?.[0];
   return next && lead && !/^when\b/i.test(next) ? lead + next.replace(/^I(?:[’']ll| will)\s+/i, "") : next;
 };
 
@@ -412,7 +414,7 @@ export const keepField = (e: { preventDefault: () => void }) => e.preventDefault
  *  he'll do next time, which is the plan from then on. Enter goes from the first to the second, then saves; "Part of how I work"
  *  makes it a tool. On the Mac the mole's line on it comes back here, and he can go on without waiting for it. Esc
  *  closes and keeps both drafts. */
-export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps }: { t: Try; /** Going on saves what he wrote, for a use that is already saved ("Start review"). */ keeps?: boolean; onSkip?: () => void; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
+export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps, out }: { t: Try; /** Holds the way on, for an Esc pressed outside the fields. */ out?: { current: (() => void) | null }; /** Going on saves what he wrote, for a use that is already saved ("Start review"). */ keeps?: boolean; onSkip?: () => void; onSave: (text: string, mine: boolean, next?: string) => Promise<boolean>; onClose: () => void; /** The way on without answering, with its words ("Not yet"). */ skip: string; /** The way on once he has answered ("Start review"). */ onward: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
   const [v, setV] = useState(() => drafts.get(t.id) ?? "");
   const [next, setNext] = useState(() => nexts.get(t.id) ?? "");
   /** Saved: the plan from here on, over what the mole says back. */
@@ -422,15 +424,17 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps 
   const planned = next.trim() && nextPlan(t, next) !== (t.note ?? "") ? nextPlan(t, next) : undefined;
   useEffect(() => {
     const heard = (which: string, stands: boolean) => {
-      const was = told.current;
+      // A form opened again since (⌘Z took the use itself back too) holds the words from their draft: once they stand, they are said.
+      const was = told.current ?? (stands && !saving.current ? { use: keyOf(t.id, v.trim(), planned), v, next, plan: planned ?? planOf(t) } : null);
       if (!was || which !== was.use || v !== was.v || next !== was.next) return;
       if (stands) (drafts.delete(t.id), nexts.delete(t.id));
       else (v && drafts.set(t.id, v), next && nexts.set(t.id, next));
+      told.current = was;
       setSaved(stands ? was.plan : null);
     };
     useStands.add(heard);
     return () => void useStands.delete(heard);
-  }, [t.id, v, next]);
+  }, [t, v, next, planned]);
   useEffect(() => { if (saved === null && told.current !== null) field.current?.focus(); }, [saved]);
   const field = useRef<HTMLTextAreaElement>(null);
   const nextField = useRef<HTMLTextAreaElement>(null);
@@ -463,6 +467,11 @@ export function Did({ t, onSave, onClose, skip, onward, onEscape, onSkip, keeps 
     });
   };
   const leave = () => (keeps && (v.trim() || planned) ? save(false, true) : onClose());
+  useEffect(() => {
+    if (!out) return;
+    out.current = saved === null ? leave : onClose;
+    return () => void (out.current = null);
+  });
   if (saved !== null) return <Told t={t} plan={saved} onward={onward} onClose={onClose} onEscape={onEscape} />;
   // A thing done once can end here too, and what he wrote last time is in front of him (D465).
   const last = t.uses?.findLast((u) => u.reflection)?.reflection;

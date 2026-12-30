@@ -104,7 +104,7 @@ function videoLinks(document: Document, url: string) {
   }
   // A sound beside the words (a score's, on Wikipedia) is a link to it. Only its line for browsers that can't play one was
   // left, saying that this one can't.
-  for (const audio of document.querySelectorAll("audio")) {
+  for (const audio of [...document.querySelectorAll("audio")].reverse()) { // each figure's links go in after it, so the last first
     const src = [audio, ...audio.querySelectorAll("source")].map((node) => mediaUrl(node, "src")).find(Boolean);
     const link = document.createElement("a");
     link.href = src ?? "";

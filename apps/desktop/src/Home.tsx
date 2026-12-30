@@ -379,7 +379,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
   const elapsed = today ? minutesText(today.active_ms, today.counts ? today.goal_ms : 0) : "";
   const message = today && !(empty && today.due === 0) ? subline(today, empty, !!read) : "";
   // Before his first exercise there is nothing to recall, and a tick there would say he had done something.
-  const recall = !!today && !empty && (!!today.exercises || !!today.active_ms || !!today.due || (itemsReady && !path.read && !!items.length));
+  const recall = !!today && !empty && (!!today.exercises || !!today.active_ms || !!today.due || (ready && !path.read && !!items.length));
   const steps = [
     ...(recall ? [{ kind: "review" as const, done: reviewed }] : []),
     ...(path.read && (today || error) ? [{ kind: "read" as const, done: path.read.done }] : []),

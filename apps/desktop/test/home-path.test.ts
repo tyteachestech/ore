@@ -64,6 +64,8 @@ test("what he read today in another source counts from where he began the day, a
   const at = (x: number, more = {}) => ({ items: [a, { ...long, ...more } as Item], reading: [a, long], readTo: (id: string) => (id === "b" ? x : 0) });
   const { kept } = run(at(0.1));
   expect(kept).toMatchObject({ read: "a", from: { b: 0.1 } });
+  // One left for the Mac's quiz counts from there too: scrolling on in it a little reads nothing.
+  expect(run({ ...at(0.6), leftAt: (id) => (id === "b" ? "2026-12-28T15:00:00Z" : "") }).kept.from).toEqual({ b: 0.6 });
   const later = { kept, movedAt: (id: string) => (id === "b" ? new Date(now + 60_000).toISOString() : "") };
   expect(run({ ...at(0.12), ...later }).path.read).toMatchObject({ item: { id: "b" }, done: false });
   expect(run({ ...at(0.4), ...later }).path.read).toMatchObject({ item: { id: "b" }, done: true });
@@ -84,6 +86,8 @@ test("a source he finished today is today's reading, whichever it is and wheneve
   const items = [a, { ...b, status: "done", finished_at: today } as Item, c], reading = [a];
   expect(run({ items, reading }).path.read).toMatchObject({ item: { id: "b" }, done: true });
   expect(run({ items, reading, kept: { day, read: "a", from: {}, at: yesterday } }).path.read).toMatchObject({ item: { id: "b" }, done: true });
+  // One finished before he chose leaves what he chose then.
+  expect(run({ items, reading, kept: { day, read: "a", from: {}, at: new Date(now + 1000).toISOString() } }).path.read).toMatchObject({ item: { id: "a" }, done: false });
   // One finished before today leaves the day's reading open.
   expect(run({ items: [a, { ...b, status: "done", finished_at: yesterday } as Item], reading }).path.read).toMatchObject({ item: { id: "a" }, done: false });
 });
@@ -130,5 +134,7 @@ test("Home opens on what a long case asks, not on its first lines", () => {
   const long = `A support lead plans: "I'll meet Noor every week and let her set the agenda. But when she brings up moving into data work, I'll change the subject." ${asks}`;
   expect(asking(long)).toBe(asks);
   expect(asking(`${long} Answer in two lines.`)).toBe(`${asks} Answer in two lines.`);
+  const case_ = long.replace(asks, "");
+  expect(asking(`${case_}What does this plan get wrong by the handbook's own rules? Why?`)).toBe("What does this plan get wrong by the handbook's own rules? Why?");
   for (const whole of ["What is spacing? Say why.", `${long} It costs $5.`, long.replace("?", ".")]) expect(asking(whole)).toBe(whole);
 });

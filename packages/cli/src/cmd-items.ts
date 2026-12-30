@@ -692,6 +692,7 @@ export const itemCommands: Record<string, Command> = {
       }
       if ([f.set, f.append, f.attach].filter((v) => v !== undefined).length > 1) throw new Error("give at most one of --set, --append or --attach");
       if (f.heading !== undefined && f.append === undefined) throw new Error("--heading goes with --append");
+      if (f.at !== undefined && f.heading === undefined) throw new Error("--at goes with --heading");
       if (f.base !== undefined && f.set === undefined) throw new Error("--base goes with --set");
       if (f.attach !== undefined) {
         const path = need(str(f.attach), "--attach");

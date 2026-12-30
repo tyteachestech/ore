@@ -53,6 +53,7 @@ journey("Home: focus starts at Start review, returns there from a palette-opened
     const el = document.activeElement;
     return el?.matches("button") ? el.textContent?.trim() : el?.tagName;
   });
+  await readToday(page, AGENTS); // open: a source the seed finished today would close the step
   await start.waitFor();
   const launch = await focused();
   await page.keyboard.press("Meta+k");

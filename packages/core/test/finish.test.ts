@@ -92,3 +92,15 @@ describe("prequestion attempts and free recall (D18)", () => {
     expect(appendNoteText("## Ideas\n\nA.\n\n### Recall\n\nold", "New.", "Recall")).toBe("## Ideas\n\nA.\n\n### Recall\n\nold\n\n## Recall\n\nNew.");
   });
 });
+
+test("ore notes --append refuses a place with no heading to put it under, rather than writing somewhere else", async () => {
+  const { lib, id } = await setup();
+  const { itemCommands } = await import("../../cli/src/cmd-items.ts");
+  const was = process.env.ORE_LIBRARY;
+  process.env.ORE_LIBRARY = lib.root;
+  try {
+    await expect((async () => itemCommands.notes!.run([id], { append: "More", at: "1:Why" }))()).rejects.toThrow("--at goes with --heading");
+  } finally {
+    if (was === undefined) delete process.env.ORE_LIBRARY; else process.env.ORE_LIBRARY = was;
+  }
+});

@@ -75,7 +75,9 @@ const NEARLY = 0.7;
 export function asking(question: string): string {
   if (question.length <= 150 || /[$`]/.test(question)) return question;
   const said = [...new Intl.Segmenter("en", { granularity: "sentence" }).segment(question.trim())].map((s) => s.segment.trim()).filter(Boolean);
-  const at = said.findLastIndex((s) => /\?["”’')]*$/.test(s));
+  const asks = (s?: string) => /\?["”’')]*$/.test(s ?? "");
+  let at = said.findLastIndex(asks);
+  while (asks(said[at - 1])) at--; // "Is that a mistake? Why?" is asked together
   return at < 0 ? question : said.slice(at).join(" ");
 }
 
@@ -112,13 +114,14 @@ export function todaysPath({ items, reading, skills, questions, tries, kept, rea
   const over = (i: Item) => (i.status === "done" ? before(i.finished_at) : before(left(i)));
   const waits = (i: Item) => i.status !== "done" && !i.archived_at && !left(i);
   const open = reading.filter(waits);
-  const from = kept.from ?? Object.fromEntries(items.filter((i) => waits(i) && readTo(i.id) > 0).map((i) => [i.id, readTo(i.id)]));
+  const from = kept.from ?? Object.fromEntries(items.filter((i) => i.status !== "done" && !i.archived_at && readTo(i.id) > 0).map((i) => [i.id, readTo(i.id)]));
   const read = (i: Item) => {
     const at = readTo(i.id), start = from[i.id] ?? 0;
     return i.status === "done" || today(left(i)) || (at - start) * lengthOf(i) >= SITTING_MIN || (at >= AT_END && start < AT_END);
   };
   const chosen = items.find((i) => i.id === kept.read && !i.archived_at && !over(i));
-  const finished = items.filter((i) => i.status === "done" && !i.archived_at && today(i.finished_at)).sort((a, b) => b.finished_at!.localeCompare(a.finished_at!))[0];
+  // Since the last choice: what he had finished before it gives way to what he chose then.
+  const finished = items.filter((i) => i.status === "done" && !i.archived_at && today(i.finished_at) && i.finished_at! > (kept.at ?? "")).sort((a, b) => b.finished_at!.localeCompare(a.finished_at!))[0];
   // Opened only to check something is not read on in, and a reading he has done stays. One he read to its end counts too.
   const instead = chosen && !read(chosen)
     ? finished ?? items.filter((i) => !i.archived_at && !i.preview && !over(i) && movedAt(i.id) > (kept.at ?? "")).sort((a, b) => movedAt(b.id).localeCompare(movedAt(a.id)))[0] : undefined;

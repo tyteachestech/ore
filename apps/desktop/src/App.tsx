@@ -1237,6 +1237,8 @@ export function App() {
         setEditing(null);
         setDeleting(null);
       };
+      // Pressed in a field: a name being typed is saved as a click away saves it, before the page goes.
+      const leave = () => (close(), inTextField(e) && (e.target as HTMLElement).blur());
       if (is(e, "palette")) {
         close();
         setPalette(!palette);
@@ -1263,10 +1265,10 @@ export function App() {
         if (is(e, "nav-back")) history.back();
         else history.forward();
       } else if (is(e, "home")) {
-        close();
+        leave();
         goHome();
       } else if (is(e, "go-feed")) {
-        close();
+        leave();
         goFeed();
       } else if (is(e, "review")) {
         close();
@@ -1293,7 +1295,7 @@ export function App() {
       } else {
         const s = TABS.find((x) => is(e, x.key));
         if (s) {
-          close();
+          leave();
           go(s.id);
         }
       }

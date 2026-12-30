@@ -454,7 +454,22 @@ test("Next time I'll keeps the When of a plan written in one line", async () => 
   expect(nextPlan(t, "I’ll crouch down first")).toBe("When he whines at the door, I'll crouch down first");
   expect(nextPlan(t, "When he is hungry, I'll feed him")).toBe("When he is hungry, I'll feed him");
   expect(nextPlan(t, " ")).toBe("");
+  // His moment can hold an I'll of its own.
+  expect(nextPlan({ note: "When I think I'll be late, I'll text her" } as never, "ring her")).toBe("When I think I'll be late, I'll ring her");
+  expect(nextPlan({ note: "When he whines I will ask for the lorry" } as never, "crouch")).toBe("When he whines I will crouch");
   expect(nextPlan({ note: "ask for the lorry", when: "he whines" } as never, "crouch")).toBe("crouch");
+});
+
+test("a next plan taken back and given again waits as a draft no longer, also where its When was filled in", async () => {
+  const { amendUse, nextPlan, nexts } = await import("../src/Forge");
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async () => ({}) } });
+  const t = { id: "again", status: "open", note: "When he whines, I'll ask", uses: [{ ts: "2026-12-30T10:00:00Z" }] } as never;
+  const use = amendUse(t, "", false, nextPlan(t, "crouch"));
+  await use.run();
+  await use.undo();
+  nexts.set("again", "crouch"); // what the open form puts back
+  await use.run();
+  expect(nexts.get("again")).toBeUndefined();
 });
 
 test("in Review, going on saves what he wrote about the use, once, and a save that fails keeps him and his words there", async () => {

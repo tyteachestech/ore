@@ -13,6 +13,15 @@ const caughtUp = () => ({
   goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 0, skills: [], week: [], unreadable: [],
 } as unknown as Today);
 
+// Before any test that reads his questions and plans: here they never arrive.
+test("a new library shows no ticked review step while his questions and plans are still being read", () => withRoot(async (w, slot, root) => {
+  rememberToday({ ...caughtUp(), exercises: 0 } as Today);
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => (args[0] === "today" ? { ...caughtUp(), exercises: 0 } : new Promise(() => {})) } });
+  const item = { id: "first", title: "Story spine", status: "inbox", type: "article", words: 300, skills: [] } as unknown as Item;
+  await act(async () => root.render(<TooltipProvider><Home items={[item]} skills={[]} reload={0} onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} /></TooltipProvider>));
+  expect(slot.querySelector("[data-step='review']")).toBeNull();
+}));
+
 // First in the file: a later one starts from the questions the last one read.
 test("this morning's path outlives a launch where the sources land last, and questions that can't be read leave the reading", () => withRoot(async (w, slot, root) => {
   const item = { id: "source", title: "Story spine", status: "reading", type: "article", words: 300, skills: [] } as unknown as Item;

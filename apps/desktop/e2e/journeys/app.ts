@@ -780,6 +780,14 @@ journey("undo that fails, quiet step: a rename's failed ⌘Z stays on the histor
   await fail(null);
   await page.keyboard.press("Meta+z");
   await until("⌘Z again takes it back", async () => (await title()) === AGENTS);
+  // ⌘1 from the field he is typing in saves the name, as a click away does.
+  await page.locator(".doc-head h1").click();
+  await page.getByLabel("Title").fill("Agents, left by a key");
+  await page.keyboard.press("Meta+1");
+  await page.locator(".doc-head").waitFor({ state: "detached" });
+  await until("the name he left by a key is saved", async () => ((await ore("ls")) as { title: string }[]).some((i) => i.title === "Agents, left by a key"));
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z takes that back too", async () => ((await ore("ls")) as { title: string }[]).some((i) => i.title === AGENTS));
 });
 
 journey("a side pane sliding shut never holds up the next press or key, and leaves nothing behind (D461)", async (page) => {
