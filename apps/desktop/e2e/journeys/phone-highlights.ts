@@ -161,6 +161,27 @@ journey("phone: the highlight bar waits for a long press to lift (F2374)", async
   await bar.waitFor();
 }, "phone");
 
+journey("phone: lift offers settled words at once, but a moved handle still has to settle", async (page) => {
+  await phoneSource(page, TESTING);
+  await slid(page);
+  const bar = page.locator(".touch-highlight");
+  for (const move of [true, false]) {
+    await finger(page, "touchstart", 120, 500);
+    await page.evaluate(() => {
+      const t = document.createTreeWalker(document.querySelector(".phone-reader .doc p")!, NodeFilter.SHOW_TEXT).nextNode()!;
+      getSelection()!.setBaseAndExtent(t, 0, t, 4);
+    });
+    await page.waitForTimeout(550);
+    if (move) await page.evaluate(() => getSelection()!.extend(getSelection()!.anchorNode!, 7));
+    await finger(page, "touchend", 120, 500);
+    await page.waitForTimeout(100);
+    if (await bar.count() !== Number(!move)) throw new Error(move ? "bar appeared before the new words settled" : "lift started another wait");
+    await bar.waitFor();
+    await page.evaluate(() => getSelection()!.removeAllRanges());
+    await bar.waitFor({ state: "detached" });
+  }
+}, "phone");
+
 journey("phone: a word selected where the highlight bar shows is moved clear of it, its end handle too (F2374)", async (page) => {
   // A long press on a word low on the screen: the bar with the four kinds came up over the word and its handles,
   // so the selection couldn't be seen or changed, and a second press there made a highlight.

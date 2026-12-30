@@ -1201,3 +1201,28 @@ journey("highlight: three marks on one passage keep their own words in the popup
   const { annotations } = (await ore("show", source.id)) as { annotations: { marks?: string[] }[] };
   if (annotations.length !== 1 || annotations[0]?.marks?.join() !== "card,question,apply") throw new Error(`saved highlights: ${JSON.stringify(annotations)}`);
 });
+
+journey("tutor: a reading starter sends the passage as resized, once", async (page) => {
+  await page.keyboard.press("Meta+n");
+  await page.getByLabel("Link, file path or text").fill("# Resized selection\n\nUse the smallest example that proves the point clearly.");
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("Use the smallest", { exact: false }).waitFor();
+  await select(page, "Use the smallest");
+  await settled(page);
+  const to = await pointAt(page, "clearly");
+  const knob = (await page.locator(".grab-edge.end").boundingBox())!;
+  await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+  await settled(page);
+  await page.keyboard.press("Meta+j");
+  const chip = page.locator(".tutor-chip", { hasText: "Use the smallest" });
+  const words = await chip.locator(".tutor-chip-title").innerText();
+  if (!words.includes("the point")) throw new Error(`the selection did not grow: ${words}`);
+  const sent = page.waitForRequest((r) => r.postData()?.includes('"tutor","Explain this simply"') ?? false);
+  await page.getByRole("button", { name: "Explain this simply" }).click();
+  if (!(await sent).postDataJSON().args.includes(`--selected=${words}`)) throw new Error("the starter left the selection behind");
+  await page.locator(".ask-selected").filter({ hasText: words }).waitFor();
+  if (await chip.count()) throw new Error("the selection stayed for another message");
+});

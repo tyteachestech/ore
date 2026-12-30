@@ -278,3 +278,34 @@ test("the line he wrote on where he'd use a source, as in a finish on the iPhone
     expect(at.textContent).not.toContain("More.");
   }, undefined, notes);
 });
+
+test("Finish takes ⌘⌫ from its answer and leaves the tutor and other editors alone", async () => {
+  const q = question("How does water climb?");
+  const doc = { id: "finish-focused-keys", title: "Plants", body: "Water moves up.", skills: [], prequestions: [q] } as unknown as Doc;
+  const writes: string[][] = [];
+  await finish(doc, (args) => {
+    writes.push(args);
+    return { ...q, after: "no idea" };
+  }, async ({ at, click }) => {
+    await click("Skip to questions");
+    const answer = at.querySelector("textarea")!;
+    const press = (field: HTMLElement, handled = false, isComposing = false) => act(async () => {
+      const key = new window.KeyboardEvent("keydown", { code: "Backspace", key: "Backspace", metaKey: true, bubbles: true, cancelable: true, isComposing });
+      if (handled) key.preventDefault();
+      field.dispatchEvent(key);
+    });
+    const tutor = document.createElement("aside");
+    tutor.innerHTML = "<textarea></textarea><button>Close</button>";
+    document.body.append(tutor);
+    for (const mode of ["tutor float", "tutor", ""]) {
+      tutor.className = mode;
+      await press(tutor.querySelector("textarea")!);
+      if (mode) await press(tutor.querySelector("button")!);
+    }
+    await press(answer, true);
+    await press(answer, false, true);
+    expect(writes).toEqual([]);
+    await press(answer);
+    expect(writes).toEqual([["prequestion", doc.id, "1", "--after=no idea"]]);
+  });
+});

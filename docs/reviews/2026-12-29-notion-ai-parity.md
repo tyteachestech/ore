@@ -14,7 +14,7 @@ Tyler: "the mole and the ai should mimic notion's ai exactly" (D492). This lists
 | A round arrow down when the end is out of view | Same, while a reply is coming in below | e2e "tutor scroll" |
 | Message box: context pills on top, the words, then + at the left and a round send at the right | Same | shots |
 | The open page rides along as context, and × leaves it out | Same | e2e "tutor skill page" |
-| Words selected on the page ride along | Same | e2e "words he selects" |
+| Words selected on the page ride along | Same, including resized selections and reading starters | e2e "words he selects" and "a reading starter sends the passage as resized" |
 | @ mentions a page | Same, sources and skills | e2e "tutor @" |
 | + attaches files and images | Same, with Mention and Quiz me | e2e "tutor files" |
 | Send turns into Stop while it writes | Same | e2e "tutor stop and copy" |

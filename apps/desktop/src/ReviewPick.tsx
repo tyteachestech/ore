@@ -10,7 +10,7 @@ import { PHONE, type Skill, type Today } from "./ore";
 import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
 import { askAhead, dropAhead } from "./ahead";
 import { openingArgs, pickArgs } from "./review-session";
-import { plansAhead } from "./try-asked";
+import { checkedIn, plansAhead } from "./try-asked";
 import { load, save } from "./util";
 import { NO_SKILL } from "../../../packages/core/src/no-skill";
 import { localDay } from "../../../packages/core/src/ids";
@@ -132,6 +132,7 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
     // On the phone these run on the screen's own thread, so they wait for the sheet to have risen.
     const t = setTimeout(() => {
       plansAhead(pick);
+      if (!PHONE && !checkedIn()) askAhead("settings");
       askAhead(...openingArgs(pickArgs(pick)));
     }, PHONE ? 350 : 0);
     return () => {

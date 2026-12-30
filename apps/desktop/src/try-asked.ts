@@ -3,7 +3,7 @@ import { askAhead, orAhead } from "./ahead";
 import { planOf } from "./Forge";
 import { loadPath } from "./home-path";
 import type { ReviewSettings } from "../../../packages/cli/src/answers";
-import { ore, type Try } from "./ore";
+import { ore, PHONE, type Try } from "./ore";
 import { pickArgs } from "./review-session";
 import { kept, load, save, useLibraryChanges } from "./util";
 
@@ -55,7 +55,14 @@ export function markAsked(id: string) {
 export const askable = (t: Pick<Try, "id" | "uses" | "done_at">, now = Date.now()) => !askedToday(t.id) && !resting(t, now);
 
 /** Whether Ore may ask about his plans at all: Settings › Review › Ask about your plans. No if it can't be read. */
-export const asksPlans = () => ore<{ review: ReviewSettings }>("settings").then((d) => d?.review?.ask_plans !== false, () => false);
+export function asksPlans(checkingIn?: () => boolean) {
+  // Only the check-in can take the picker's read. Ten minutes may be open underneath it.
+  // Leaving Review wakes the library. Don't retry a now stale read for a check-in he left.
+  const read: Promise<{ review: ReviewSettings }> = checkingIn && !PHONE
+    ? orAhead((...args) => checkingIn() ? ore(...args) : Promise.reject(), ["settings"])
+    : ore("settings");
+  return read.then((d) => d?.review?.ask_plans !== false, () => false);
+}
 /** The same for a screen: no until it is read. */
 export function useAsksPlans(): boolean {
   const [enabled, setEnabled] = useState(false);

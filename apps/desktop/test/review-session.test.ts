@@ -1614,3 +1614,20 @@ test("Undo last rating is offered only while the window's history still holds th
   held = false;
   expect(t.s.canUndo).toBe(false);
 });
+
+test("the Undo button stays while an undo saves, when its step is off the history", async () => {
+  const t = await open();
+  let held = true;
+  const { notify } = t.s.screen;
+  t.s.screen.notify = (...a) => Object.assign(notify(...a), { live: () => held });
+  await t.rate("a");
+  let land = () => {};
+  t.route((_, canned) => new Promise((ok) => (land = () => ok(canned()))));
+  held = false;
+  const undoing = t.steps[0]!.undo!();
+  await tick();
+  expect([t.s.busy, t.s.canUndo]).toEqual([true, true]);
+  land();
+  await undoing;
+  expect([t.s.busy, t.s.canUndo]).toEqual([false, false]);
+});

@@ -1,6 +1,6 @@
 import { lastKey } from "./input-mode";
 import { useLate, Working } from "./Working";
-import { isDrafting, tellUndrafted } from "./drafting";
+import { tellUndrafted } from "./drafting";
 import { addedAgain, courseAdded, importHistory } from "./import-actions";
 import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
@@ -58,7 +58,7 @@ import { TYPE_GAP, typeJump, typesTitle } from "./typeahead";
 import { store } from "./store";
 import { change, type Change } from "./change";
 import { skillJump } from "./cite-pills";
-import { skillActions, sourceActions, statusArgs, type Lists } from "./list-actions";
+import { skillActions, sourceActions, type Lists } from "./list-actions";
 import { useMenu } from "./menubar";
 import { setQuizShortcut, setTray, trayOn } from "./quick";
 import { SkillPage } from "./SkillPage";
@@ -223,6 +223,7 @@ export function App() {
   };
   /** The row menus' "Show" submenu: toggling keeps it open, so he sees the rows change (Linear's Display properties). */
   const showMenu: MenuAction = { id: "show", label: "Show", divider: true, run: () => {}, sub: DETAILS.map((d) => ({ id: d.id, label: d.label, checked: details.includes(d.id), keep: true, run: () => toggleDetail(d.id) })) };
+  const [revealAdded, setRevealAdded] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   /** Sources picked with ⇧ or ⌘ (Linear, Finder), by id; the row actions then act on all of them.
    *  `anchor` is where a ⇧ range starts. */
@@ -571,7 +572,11 @@ export function App() {
         setStatus(done ? "done" : "toread");
         setPlace("sources");
         setSkill((k) => (k && to.includes(k) ? k : (to[0] ?? null)));
+        setSub(null);
+        setSkillFind(undefined);
         setCursor(at);
+        setKeyed(true);
+        setRevealAdded(at);
         setOpenId(null);
         setFinishing(false);
       };
@@ -1326,6 +1331,13 @@ export function App() {
    *  finds it), then sources whose text, highlights or note match (`ore search`), each with its line. */
   const filterRef = useRef<HTMLInputElement>(null);
   const q = query.trim();
+  const pasted = useRef<string | null>(null);
+  const searchSources = (value: string, input?: InputEvent) => {
+    const next = value.trim();
+    pasted.current = next !== q && input?.inputType === "insertFromPaste" && !input.isComposing ? next : null;
+    setQuery(value);
+    setCursor(null);
+  };
   /** Each source whose text, highlights or notes hold the words: its best match's line and where opening it lands
    *  (as ⌘K's does). Every source that has one, so a tab or filter is never left with only those that made a
    *  cut across the whole library. `error`: why searching the text failed, so it never reads as "nothing matches". */
@@ -1352,6 +1364,8 @@ export function App() {
   const flushWanted = useRef(0);
   useEffect(() => {
     if (!q || !sourcesReady) return;
+    const paste = pasted.current === q;
+    pasted.current = null;
     let live = true;
     const t = setTimeout(() => {
       oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
@@ -1365,7 +1379,7 @@ export function App() {
         },
         (e) => live && setHits({ q, snip: new Map(), at: new Map(), error: errorText(e) }),
       );
-    }, 120);
+    }, paste ? 0 : 120);
     return () => {
       live = false;
       clearTimeout(t);
@@ -1562,6 +1576,30 @@ export function App() {
     if (onSkillPage && skillPageShown.current !== skill && !overlay) listRef.current?.focus({ preventScroll: true });
     skillPageShown.current = onSkillPage ? skill : null;
   }, [onSkillPage, skill, overlay]);
+
+  // Show is a one-time request, not a change to where Back opens a skill. Wait for the
+  // added row, letting go of only the filters that exclude it and opening its course if needed.
+  useEffect(() => {
+    if (!revealAdded) return;
+    if (openId || place !== "sources" || cursor !== revealAdded) return setRevealAdded(null);
+    const item = inSkill.find((i) => i.id === revealAdded);
+    // Moved to another skill since, or archived, it is not in this list to be shown.
+    if (!item && items?.some((i) => i.id === revealAdded)) return setRevealAdded(null);
+    if (!item || overlay) return;
+    if (!passes(item, filters)) return setFilters(filters.filter((f) => passes(item, [f])));
+    if (!found) {
+      if (q) {
+        if (hits.q === q) setQuery("");
+      } else if (item.course && !openCourses.includes(item.course.id)) toggleCourse(item.course.id, true);
+      else if (item.course && status === "done" && !groups.some(([l]) => l?.kind === "course" && l.id === item.course?.id)) setStatus("toread");
+      else if (onSkillPage && !showAll) setShowAll(true);
+      else setRevealAdded(null);
+      return;
+    }
+    listRef.current?.focus({ preventScroll: true });
+    document.getElementById(`row-${revealAdded}`)?.scrollIntoView({ block: "nearest" });
+    setRevealAdded(null);
+  }, [revealAdded, cursor, openId, place, items, inSkill, overlay, filters, found, q, hits.q, openCourses, status, groups, onSkillPage, showAll]);
 
   // The row he moved to stays in view, and a new search or filter starts at its first row. Never just because the library
   // was read again: each read makes its rows anew, and one that came while he scrolled took him back up (F2402).
@@ -1807,7 +1845,6 @@ export function App() {
 
 
   const moveSource = sourceList.moveTo;
-  const writeStatus = (item: Item, to: Item["status"]) => ore("status", item.id, ...statusArgs(item, to));
   const pinSource = sourceList.pin;
   const setSourceImportance = sourceList.setImportance;
   /** A pinned source moved among the pinned of this list (drag, or Move up/down), to `to` among them. */
@@ -2298,10 +2335,7 @@ export function App() {
               placeholder={filters.length ? "" : "Search"}
               spellCheck={false}
               aria-label="Search sources"
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setCursor(null);
-              }}
+              onChange={(e) => searchSources(e.target.value, e.nativeEvent as InputEvent)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   e.preventDefault();
@@ -2481,7 +2515,6 @@ export function App() {
             onChanged={() => void refresh(openId ? [openId] : undefined)}
             onSkillsChanged={reloadSkills}
             onDone={() => {
-              // The panel showed the moment (D71); the toast takes a mistaken Done back (D106).
               // Only the source he finished closes: one he opened during the moment's second stays, and so does a
               // Finish he started on it (Codex UX sweeps 16, 17).
               const item = openItem;
@@ -2490,7 +2523,6 @@ export function App() {
                 setFinishing(false);
               }
               void refresh();
-              if (item) notify(`Finished ${inQuotes(item.title)}${isDrafting(item.id) ? " · drafting its exercises" : ""}`, "info", () => writeStatus(item, "reading").finally(() => void refresh()), () => writeStatus(item, "done").finally(() => void refresh()));
             }}
             notify={notify}
             progress={progress}
@@ -2500,14 +2532,14 @@ export function App() {
             key={skill}
             skill={skillOf(skill)}
             onReview={(item) => startReview(null, item)}
-            sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
+            sources={{ status, reveal: revealAdded, archived: archivedInSkill.length > 0, go, details: rowDetails }}
             sourceMenu={rowActions}
             onRename={(i, t) => retitle(i.id, i.title, t.trim())}
             drop={skillDrop}
             shelf={items ? shelf : undefined}
             unread={!!listError}
             onReviewSkill={(short, first, straight) => startReview([skill], undefined, short, first, straight)}
-            search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
+            search={{ value: query, set: searchSources, keys: searchKeys }}
             targets={targets}
             blocked={overlay}
             onOpen={openLink}

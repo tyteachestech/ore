@@ -273,6 +273,43 @@ async function localRetry(mode: string) {
   assert.equal(reads, 4);
 }
 
+async function searchResults() {
+  const { Profiler } = await import("react");
+  const { Palette } = await import("../../src/Palette");
+  const hits = Array.from({ length: 189 }, (_, n) => ({ kind: "item", ref: String(n), title: `Report ${n}`, snippet: "Choosing [durability]" }));
+  let answered!: () => void;
+  const searched = new Promise<void>((resolve) => { answered = resolve; });
+  mock.module("../../src/phone/core", () => ({ run: async () => { answered(); return hits; } }));
+  Object.assign(globalThis, { Event: w.Event, KeyboardEvent: w.KeyboardEvent, CSS: w.CSS, localStorage: w.localStorage });
+  const rows = () => host.querySelectorAll('[role="option"][data-value^="text "]');
+  const none = () => {};
+  const opened: string[] = [];
+  let first = 0;
+  const count = () => { if (!first) first = rows().length; };
+  await act(async () => root.render(
+    <Profiler id="search" onRender={count}>
+      <Palette actions={[]} recent={[]} items={[]} retrySources={async () => {}} skills={[]} skill={null}
+        onSkill={none} onSkillNote={none} onOpen={(id) => opened.push(id)} onCreated={none} onClose={none} />
+    </Profiler>
+  ));
+  const field = host.querySelector<HTMLInputElement>("[cmdk-input]")!;
+  const press = (key: string) => act(async () => {
+    field.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }) as unknown as Event);
+  });
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, "durability");
+    field.dispatchEvent(new w.InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }) as unknown as Event);
+  });
+  await act(async () => { await searched; });
+  assert.ok(first > 0 && first < hits.length, `first paint waited for ${first} rows`);
+  assert.equal(rows().length, hits.length, "every option is available without scrolling");
+  await press("End");
+  assert.equal(rows()[hits.length - 1]!.getAttribute("aria-selected"), "true");
+  await press("ArrowUp");
+  await press("Enter");
+  assert.deepEqual(opened, [hits.at(-2)!.ref]);
+}
+
 async function tab() {
   const { Trap } = await import("../../src/Trap");
   await act(async () => root.render(
@@ -302,6 +339,7 @@ try {
   if (["feed", "questions", "questions-note"].includes(process.argv[2]!)) await localRetry(process.argv[2]!);
   else if (process.argv[2] === "pull") await pullSearch();
   else if (process.argv[2] === "deferred") await deferredSwipe();
+  else if (process.argv[2] === "search-results") await searchResults();
   else if (process.argv[2] === "tab") await tab();
   else if (process.argv[2] === "sections") await sections();
   else if (process.argv[2] === "row" || process.argv[2] === "overlap") await rowSwipe();

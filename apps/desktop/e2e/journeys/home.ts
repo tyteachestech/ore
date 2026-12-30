@@ -349,6 +349,9 @@ journey("Home: Back puts Home where it was scrolled, and focus on the row he ope
   await readToday(page, TESTING);
   const home = page.locator(".home");
   await page.locator(".home-thing").last().waitFor();
+  // Once today's question is in: its words move the steps, which take no press for a moment then (`data-moved`), and
+  // Playwright scrolls Home elsewhere to try its click again. Back rightly returned to that place (CI on #1018).
+  await page.locator(".home-cols:not([data-moved]) .home-ask").waitFor();
   await page.locator(".home-thing").last().scrollIntoViewIfNeeded();
   const want = await home.evaluate((el) => el.scrollTop);
   if (want < 40) throw new Error(`Home doesn't scroll at 480 high (${want})`);

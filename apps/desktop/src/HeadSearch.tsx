@@ -3,7 +3,7 @@ import { Hint } from "./Hint";
 import { MagnifyingGlass } from "./icons";
 import { useFocusBack } from "./util";
 
-type Search = { label: string; value: string; onChange: (v: string) => void; open: boolean; setOpen: (o: boolean) => void; onKeys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
+type Search = { label: string; value: string; onChange: (v: string, input?: InputEvent) => void; open: boolean; setOpen: (o: boolean) => void; onKeys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
 
 /** A section's search (D203), Linear's: a magnifying glass in the header that becomes a field. What is
  *  typed narrows the section's rows, best match first. Esc clears it, then closes it; so does leaving it empty. */
@@ -40,7 +40,7 @@ export function SearchField({ label, value, onChange, open, setOpen, onKeys, cla
         value={value}
         spellCheck={false}
         aria-label={label}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value, e.nativeEvent as InputEvent)}
         // Back in the field after ↓ took him to the rows: open again, so Esc clears before it closes.
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}

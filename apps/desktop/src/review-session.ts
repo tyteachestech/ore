@@ -141,7 +141,9 @@ export class ReviewSession<S> {
   }
   get canUndo() {
     // The window's history holds only so many steps: a rating it has let go of can't be taken back.
-    return this.undos.at(-1)?.forget.live?.() ?? this.undos.length > 0;
+    // While an undo saves, its step is off the history and may come back: the button stays, disabled.
+    const last = this.undos.at(-1);
+    return !!last && (this.busy || (last.forget.live?.() ?? true));
   }
 
   /** This window's session, named by id in every call: the main window and the quick quiz can each have
