@@ -185,13 +185,13 @@ journey("Home: a source whose doc.md can't be read gets one quiet line that show
     // A day not begun: the path is chosen with this file in the library, and the line stands under all of it.
     await page.evaluate(() => addEventListener("pagehide", () => localStorage.removeItem("ore.path")));
     // The question can take four lines, so the line waits for it: it left the pointer before its hint opened.
-    await page.addInitScript("window.__ORE_SLOW = { due: new Promise((ok) => (window.__DUE = ok)) }");
+    await page.addInitScript('window.__ORE_SLOW = { due: 60_000 }');
     await page.reload();
     const line = page.getByRole("button", { name: "1 source couldn’t be read" });
     await page.locator(".home-title.waits").waitFor({ state: "attached" });
     await page.locator(".home-read").waitFor();
     if (await line.count()) throw new Error("the line stands before the question that will push it down");
-    await page.evaluate("window.__DUE()");
+    await page.evaluate('window.__ORE_SLOW = {}; window.__ORE_RELEASE("due")');
     await line.waitFor();
     await page.locator(".home-read").waitFor({ timeout: 2000 });
     await line.hover();
@@ -199,6 +199,7 @@ journey("Home: a source whose doc.md can't be read gets one quiet line that show
     await line.click();
     await until("the folder shown in Finder", () => page.evaluate((d) => JSON.stringify((window as unknown as { __ORE_REVEALED?: string[] }).__ORE_REVEALED) === JSON.stringify([`${d}/doc.md`]), dir));
     rmSync(dir, { recursive: true, force: true });
+    await page.addInitScript("window.__ORE_SLOW = {}");
     await page.reload();
     await page.locator(".home-path h1").waitFor();
     await until("the line gone with the folder", async () => !(await line.isVisible()));
