@@ -323,13 +323,18 @@ test("an upgrade keeps paused history only for the same key and folder, even aft
     const differentKey = await last();
     remote = () => { throw new Error("offline"); };
     await run();
+    // The line drops at the first send: the server took nothing it answered for.
+    let puts = 0;
+    writeFileSync("/lib/skills.yaml", "s");
+    remote = (p, method) => { if (method === "PUT") { puts++; throw new Error("dropped"); } return Response.json({ seq: 0, entries: [] }); };
+    await run();
     await leaveSync();
     await joinSync(recoveryCode(raw));
     const same = await last();
     await mountDisk("/lib", "/other", invoke, { local: true, syncing: true });
-    console.log(JSON.stringify({ differentKey, same, differentFolder: await last() }));
+    console.log(JSON.stringify({ differentKey, puts, same, differentFolder: await last() }));
   `);
-  expect(out).toEqual({ differentKey: null, same: 123, differentFolder: null });
+  expect(out).toEqual({ differentKey: null, puts: 1, same: 123, differentFolder: null });
 });
 
 // F1743

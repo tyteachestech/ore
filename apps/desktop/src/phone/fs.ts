@@ -1,4 +1,4 @@
-import { Away, Changed, type Files, type State } from "../../../../packages/core/src/sync/client";
+import { Away, Changed, wasHere, type Files, type State } from "../../../../packages/core/src/sync/client";
 import { openStore, stored } from "./device-store";
 import { isUlid } from "../../../../packages/core/src/ids";
 import { FRESH_MS, listed, PICTURE, recentScan } from "./scan-files";
@@ -800,7 +800,7 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
         // As on Mac, the generated link is not a file to upload. A file or
         // subtree it displaced must still return Away, never a deletion.
         for (const p of paths) if (blockedPath(p)) paths.delete(p);
-        for (const f of Object.values(history.files)) if (f.hash !== null && blockedPath(f.path)) paths.add(f.path);
+        for (const f of Object.values(history.files)) if (wasHere(f) && blockedPath(f.path)) paths.add(f.path);
       }
       return [...paths];
     }),

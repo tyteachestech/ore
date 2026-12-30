@@ -156,8 +156,11 @@ export function sweep(phone: boolean) {
   // still cut once any slide (300 ms, `--t-4`) has had time to end. Timed by an animation, which runs on real time: a
   // journey's faked clock fires the page's timers early (fastForward) or never (pause). On a dot of its own, unseen,
   // outside <body>: WebKit never ends an animation with nothing to draw.
+  const dots = new WeakSet<Node>();
   const later = (ms: number) => {
-    const dot = document.documentElement.appendChild(document.createElement("i"));
+    const dot = document.createElement("i");
+    dots.add(dot);
+    document.documentElement.append(dot);
     dot.style.cssText = "position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none";
     return dot.animate([{ opacity: 0 }, { opacity: 0 }], ms).finished.then(() => dot.remove());
   };
@@ -168,6 +171,15 @@ export function sweep(phone: boolean) {
         cut.delete(el);
         const b = el.isConnected && offScreen(el);
         if (b) add("off screen", el, `it runs from ${Math.round(b.left)} to ${Math.round(b.right)} on a ${innerWidth} px screen`);
+      }));
+  };
+  // Unseen for a moment is a menu's first frame, or its last: a finding only once any fade has had time to end.
+  const unseen = new Map<Element, Promise<void>>();
+  const stillUnseen = (el: Element) => {
+    if (!unseen.has(el))
+      unseen.set(el, later(400).then(() => {
+        unseen.delete(el);
+        if (el.isConnected && live(el) && !moving(el) && seen(el).whole && opacity(el) < 0.05) add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)");
       }));
   };
 
@@ -352,7 +364,7 @@ export function sweep(phone: boolean) {
       if (offScreen(el)) stillCut(el);
       if (!whole) continue;
       cutText(el);
-      if (opacity(el) < 0.05) { add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)"); continue; }
+      if (opacity(el) < 0.05) { stillUnseen(el); continue; }
       const t = touch(el);
       if (!t || (t[0] >= 43 && t[1] >= 43) || (edge && t[0] >= 43)) continue;
       const top = over(el);
@@ -417,7 +429,10 @@ export function sweep(phone: boolean) {
     const seenChange = () => (changed = true);
     // Its own pressed look fading back is not an answer: a move counts only on something else.
     const seenMove = (m: Event) => { if (!(m.target instanceof Node && el.contains(m.target))) changed = true; };
-    const mo = new MutationObserver(seenChange);
+    // The sweep's own waiting (`later`) is no answer either.
+    const mo = new MutationObserver((all) => {
+      if (all.some((m) => !dots.has(m.target) && !(m.type === "childList" && [...m.addedNodes, ...m.removedNodes].every((n) => dots.has(n))))) changed = true;
+    });
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
     for (const t of ["scroll", "focusin", "focusout", "pagehide", "play", "pause"]) addEventListener(t, seenChange, { capture: true, once: true });
     for (const t of ["animationstart", "transitionrun"]) addEventListener(t, seenMove, true);
@@ -484,7 +499,7 @@ export function sweep(phone: boolean) {
     look();
     ring();
     keyRing();
-    await Promise.all([...cut.values(), ...dim.values()]);
+    await Promise.all([...cut.values(), ...dim.values(), ...unseen.values()]);
     return [...found.values()];
   };
 }
