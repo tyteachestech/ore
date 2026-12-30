@@ -67,7 +67,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   const began = new Map<string, string>();
   const missing = new Set<string>();
   for (const top of OWN) {
-    if (top === SETTINGS) continue;
+    if (top === SETTINGS || known.includes(top)) continue; // A file by that name is only a file.
     const id = identityIfHere(join(lib.root, top));
     if (id) began.set(top, id);
     else if (!existsSync(standIn(join(lib.root, top)))) missing.add(top);
@@ -75,7 +75,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   // Where the disk reads Cards/ and cards/ as one folder, as a Mac's does, a path under either is in the main one.
   const folds = [...began].some(([top, id]) => existsSync(join(lib.root, top.toUpperCase())) && identity(join(lib.root, top.toUpperCase())) === id);
   const spelled = (p: string) => (folds ? p.toUpperCase().toLowerCase() : p); // Upper first: it also turns ſ into s.
-  const topOf = (p: string) => spelled(p).split("/")[0]!;
+  const topOf = (p: string) => (p.includes("/") ? spelled(p).split("/")[0]! : p === SETTINGS ? p : "");
   const offloaded = dataless(lib.root, "sync");
   if (offloaded.has("")) throw new Error("Download your library folder in Finder, then try syncing again.");
   const away = (path: string) => {
@@ -215,7 +215,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
           alone(p);
           onDisk(p, () => renameSync(staged, full));
         } finally {
-          rmSync(staged, { force: true });
+          if (existsSync(staged)) rmSync(staged); // A path too long for the disk can't be removed either.
         }
         see(p);
       }),

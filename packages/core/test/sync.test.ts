@@ -398,6 +398,37 @@ describe("devices in step", () => {
     });
   }
 
+  test("a path that fits the disk but leaves no room for a name beside it holds back only that file", async () => {
+    const { remote } = standIn();
+    const lib = await tempLibrary();
+    let path = "deep/";
+    const room = (process.platform === "darwin" ? 1024 : 4096) - 6 - lib.root.length - 1;
+    while (path.length + 201 < room - 4) path += "d".repeat(200) + "/";
+    path += "d".repeat(room - 5 - path.length) + "/a.md";
+    const [sender] = await devices(1, remote, [{ [path]: "remote", "later.md": "later" }]);
+    await sync(sender!.d);
+    const files = folderFiles(lib);
+    const blocked = await sync({ keys: sender!.d.keys, remote, files, state: emptyState() });
+    expect(blocked.pending).toBe(true);
+    expect(dec.decode((await files.read("later.md"))!)).toBe("later");
+  });
+
+  test("a file named like a main folder syncs as any other, and is saved again and again", async () => {
+    const { rmSync } = await import("node:fs");
+    const { remote } = standIn();
+    const [sender] = await devices(1, remote, [{ skills: "one" }]);
+    const lib = await tempLibrary();
+    rmSync(join(lib.root, "skills"), { recursive: true, force: true });
+    const state = emptyState();
+    const mac = () => sync({ keys: sender!.d.keys, remote, files: folderFiles(lib, Object.values(state.files).map((f) => f.path)), state });
+    for (const text of ["one", "two", "three"]) {
+      sender!.map.set("skills", enc.encode(text));
+      await sync(sender!.d);
+      await mac();
+      expect(await Bun.file(join(lib.root, "skills")).text()).toBe(text);
+    }
+  });
+
   test("renaming a blocked file on the sender clears the wait without deleting the Mac folder", async () => {
     const { remote, head } = standIn();
     const [sender] = await devices(1, remote, [{ notes: "original" }]);
