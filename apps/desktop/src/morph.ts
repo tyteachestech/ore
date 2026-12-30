@@ -39,9 +39,9 @@ function fitTutor(el: HTMLElement, before: DOMRect, timing: KeyframeAnimationOpt
   moves.push(surface.animate([bounds(before, !floating), bounds(after, floating)], timing));
   const left = before.left - after.left, right = before.right - after.right;
   const top = before.top - after.top, bottom = before.bottom - after.bottom;
-  for (const part of el.querySelectorAll(".tutor-title, .tutor-head, .tutor-turns, .tutor-foot")) {
-    const header = part.matches(".tutor-title, .tutor-head");
-    const x = part.matches(".tutor-title") ? left : header ? right : (left + right) / 2;
+  for (const part of el.querySelectorAll(".tutor-name, .tutor-head, .tutor-turns, .tutor-foot")) {
+    const header = part.matches(".tutor-name, .tutor-head");
+    const x = part.matches(".tutor-name") ? left : header ? right : (left + right) / 2;
     const from: Keyframe = { translate: x + "px " + (header ? top : bottom) + "px" };
     const to: Keyframe = { translate: "0px 0px" };
     // The @ picker extends above the field, and must still take a click during the move.
@@ -85,7 +85,7 @@ export function morph(change: () => void) {
   const now = new Set(document.querySelectorAll<HTMLElement>(PANES));
   /** Off the edge the pane sits on; the floating tutor shrinks to the mole it came from. */
   const away = (el: Element, box: DOMRect): Keyframe =>
-    el.matches(".float") ? { opacity: 0, transform: "scale(0.96)", transformOrigin: "100% 100%" } : floated && el.matches(".sidebar") ? { opacity: 0, transform: "translateX(-24px)" } : { transform: `translateX(${el.matches(".sidebar") ? -box.right : innerWidth - box.left}px)` };
+    el.matches(".float") ? { opacity: 0, transform: "scale(0.96)", transformOrigin: "0% 100%" } : floated && el.matches(".sidebar") ? { opacity: 0, transform: "translateX(-24px)" } : { transform: `translateX(${el.matches(".sidebar") ? -box.right : innerWidth - box.left}px)` };
   const rest: Keyframe = { opacity: 1, transform: "none" };
 
   for (const el of now) if (!open.has(el)) moves.push(el.animate([away(el, el.getBoundingClientRect()), rest], timing));

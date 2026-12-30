@@ -155,7 +155,7 @@ journey("worst case: at the smallest window the pick bar stays on the list it ac
     await bar.waitFor();
     await until("the bar has settled", () => bar.evaluate((e) => e.getAnimations().length === 0));
     const [b, main, mole] = [await box(bar), await box(page.locator("main.main")), await box(page.locator(".tutor-bubble"))];
-    if (b.x < main.x || b.x + b.width > mole.x) throw new Error(`the bar runs from ${b.x} to ${b.x + b.width}: the list starts at ${main.x}, the mole at ${mole.x}`);
+    if (b.x < main.x || b.x < mole.x + mole.width) throw new Error(`the bar runs from ${b.x}: the list starts at ${main.x}, the mole ends at ${mole.x + mole.width}`);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   const [w, m] = [await box(bar), await box(page.locator("main.main"))];

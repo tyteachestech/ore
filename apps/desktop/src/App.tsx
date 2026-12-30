@@ -2386,10 +2386,10 @@ export function App() {
             </Hint>
           </div>
         )}
-        {/* The tutor's mole floats at the bottom right (D160). Its live line stays when the mole hides (an overlay),
+        {/* The tutor's mole floats at the bottom left (D492). Its live line stays when the mole hides (an overlay),
             so VoiceOver hears a reply that lands then (D159). */}
         {tutorButton}
-        {/* The ambience radio, the mole's twin at the bottom left (D254). */}
+        {/* The ambience radio, the mole's twin at the bottom right (D254). */}
         {!PHONE && <Radio open={radioOpen} onOpenChange={setRadioOpen} />}
         {!PHONE && <FullText />}
         <span className="sr-only" role="status">{unheard.said ? `The tutor answered: ${unheard.said}` : ""}</span>

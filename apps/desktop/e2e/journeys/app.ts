@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, readToday, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead, skillTab } from "../harness";
+import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, readToday, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead, skillTab, chatMode } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 import { skillReady, visibility } from "../../scripts/bench-ux";
 
@@ -1206,16 +1206,16 @@ journey("a toast stands left of the open tutor, never over its field (F447)", as
   const clear = async (how: string) => {
     const [t, u] = [await toast.boundingBox(), await tutor.boundingBox()];
     if (!t || !u) throw new Error(`no toast or no tutor to measure (${how})`);
-    if (t.x + t.width > u.x) throw new Error(`the toast (to x ${Math.round(t.x + t.width)}) is over the ${how} tutor (from x ${Math.round(u.x)})`);
+    if (t.x + t.width > u.x && t.x < u.x + u.width) throw new Error(`the toast (x ${Math.round(t.x)} to ${Math.round(t.x + t.width)}) is over the ${how} tutor (x ${Math.round(u.x)} to ${Math.round(u.x + u.width)})`);
   };
   try {
     await clear("floating");
-    await tutor.getByRole("button", { name: "Dock to the side" }).click();
-    await tutor.getByRole("button", { name: "Float over the page" }).waitFor();
+    await chatMode(page, "Sidebar");
+    await page.locator("aside.tutor:not(.float)").waitFor();
     await clear("docked");
   } finally {
     // The tutor floating again, as every other journey finds it, and the source back in To read.
-    await tutor.getByRole("button", { name: "Float over the page" }).click().catch(() => {});
+    await chatMode(page, "Floating").catch(() => {});
     await page.keyboard.press("Escape");
     await page.keyboard.press("Meta+z");
     await inLibrary(page, [TESTING]);

@@ -1,6 +1,6 @@
 // The ambience radio and the mole in their corners, over Review and the other screens (D254).
 import { type Page } from "playwright";
-import { journey, openSource, ore, startReview, TESTING, until } from "../harness";
+import { journey, openSource, ore, startReview, TESTING, until, addToMessage, chatMode } from "../harness";
 
 journey("D254: palette plays and stops ambience; closing the panel keeps the sound, reopening keeps the channel", async (page) => {
   const command = async (name: string) => {
@@ -27,13 +27,11 @@ journey("D254: palette plays and stops ambience; closing the panel keeps the sou
   await page.getByRole("button", { name: "Ambience", exact: true }).waitFor();
 });
 
-journey("ambience radio: the mole's twin at the bottom left; its pads play a channel and stop it, Esc closes, ⌥⌘A opens, a missing file says so (D254)", async (page) => {
+journey("ambience radio: the mole's twin at the bottom right; its pads play a channel and stop it, Esc closes, ⌥⌘A opens, a missing file says so (D254)", async (page) => {
   const orb = page.getByRole("button", { name: /^Ambience/ });
   const vp = page.viewportSize()!;
   const b = (await orb.boundingBox())!;
-  if (Math.abs(b.x - 16) > 1 || Math.abs(vp.height - (b.y + b.height) - 16) > 1) throw new Error(`the radio is not 16px in from the bottom left corner (${b.x}, ${b.y})`);
-  const room = await page.locator(".sidebar").evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
-  if (room < vp.height - b.y) throw new Error(`the sidebar keeps ${room}px at its foot, less than the radio's ${vp.height - b.y}px`);
+  if (Math.abs(vp.width - (b.x + b.width) - 16) > 1 || Math.abs(vp.height - (b.y + b.height) - 16) > 1) throw new Error(`the radio is not 16px in from the bottom right corner (${b.x}, ${b.y})`);
   await orb.click();
   const pop = page.locator(".popover.radio");
   await pop.waitFor();
@@ -93,7 +91,7 @@ journey("ambience radio over Review: Esc closes the radio only, and its number k
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-journey("ambience radio over Review: its button stays at the bottom left and one click opens it (F95)", async (page) => {
+journey("ambience radio over Review: its button stays at the bottom right and one click opens it (F95)", async (page) => {
   await startReview(page, null);
   const orb = page.getByRole("button", { name: /^Ambience/ });
   const b = (await orb.boundingBox())!;
@@ -145,8 +143,7 @@ journey("the mole and the ambience radio never cover the last of a screen: every
     const size = page.viewportSize()!;
     for (const [width, height] of [[size.width, size.height], [720, 480]] as const) {
       await page.setViewportSize({ width, height });
-      // The app answers a new size when it has drawn again (a narrow window folds the sidebar and moves the radio into
-      // the top bar, F450), which on a busy runner came after 300 ms and after two frames: read until the screen at this
+      // The app answers a new size when it has drawn again (a narrow window folds the sidebar, F450), which on a busy runner came after 300 ms and after two frames: read until the screen at this
       // size is clear, so what fails is a screen that stays covered, never one still moving.
       let hit: string[] = [];
       await until(`${where} at ${width} × ${height} ends clear of the corners`, async () => !(hit = await underTheCorners(page)).length).catch(() => {});
@@ -187,9 +184,9 @@ journey("the mole and the ambience radio never cover the last of a screen: every
   await page.keyboard.press("Escape");
 });
 
-// F450: with the sidebar folded in a narrow window the reading column starts at the window's edge, and the
-// ambience radio's corner sat over the first letters of its lines.
-journey("ambience: in a narrow window with the sidebar folded the radio sits in the top bar, clear of the source's text, and still opens (F450)", async (page) => {
+// F450: with the sidebar folded in a narrow window the reading column starts at the window's edge, and the round
+// button in the bottom left corner sat over the first letters of its lines.
+journey("the corners: in a narrow window with the sidebar folded the source's text starts clear of the mole, and the radio still opens (F450)", async (page) => {
   const size = page.viewportSize()!;
   await openSource(page, TESTING);
   await page.setViewportSize({ width: 760, height: 600 });
@@ -201,11 +198,11 @@ journey("ambience: in a narrow window with the sidebar folded the radio sits in 
     await page.locator(".app.collapsed").waitFor();
     const orb = page.getByRole("button", { name: /^Ambience/ });
     const over = () => page.evaluate(() => {
-      const o = document.querySelector(".radio-orb")!.getBoundingClientRect(), d = document.querySelector(".reader-scroll")!.getBoundingClientRect();
+      const o = document.querySelector(".tutor-bubble")!.getBoundingClientRect(), d = document.querySelector(".reader-scroll")!.getBoundingClientRect();
       const text = document.querySelector(".reader-scroll .doc")!.getBoundingClientRect();
       return o.bottom > d.top && o.right > text.left && o.left < text.right;
     });
-    await until("the radio is clear of the reading column", async () => !(await over()));
+    await until("the mole is clear of the reading column", async () => !(await over()));
     await orb.click();
     const screen = page.locator(".popover.radio");
     await screen.waitFor();
@@ -215,6 +212,34 @@ journey("ambience: in a narrow window with the sidebar folded the radio sits in 
     await screen.waitFor({ state: "detached" });
   } finally {
     if (!folded) await page.getByRole("button", { name: "Show sidebar" }).click();
+    await page.setViewportSize(size);
+  }
+});
+
+journey("the corners: the radio stands clear of the source's lines beside the docked tutor and Finish, and over Review it keeps the window's corner", async (page) => {
+  const size = page.viewportSize()!;
+  await openSource(page, TESTING);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  const orb = page.locator(".radio-orb");
+  const gap = () => page.evaluate(() => document.querySelector(".radio-orb")!.getBoundingClientRect().left - document.querySelector(".reader-scroll .doc")!.getBoundingClientRect().right);
+  try {
+    await page.keyboard.press("Meta+j");
+    await chatMode(page, "Sidebar");
+    await until("the lines end before the radio beside the docked tutor", async () => (await gap()) >= 0);
+    await addToMessage(page, /^Quiz me/);
+    await page.locator(".review").waitFor();
+    await until("over Review the radio is in the window's corner", async () => { const b = (await orb.boundingBox())!; return Math.abs(1100 - b.x - b.width - 16) <= 1; });
+    await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" });
+    await chatMode(page, "Floating");
+    await page.keyboard.press("Meta+j");
+    await page.locator("aside.tutor").waitFor({ state: "detached" });
+    await openSource(page, TESTING);
+    await page.getByRole("button", { name: "Finish", exact: true }).click();
+    await page.locator("section.quiz").waitFor();
+    await until("the lines end before the radio beside Finish", async () => (await gap()) >= 0);
+    await page.keyboard.press("Escape");
+  } finally {
     await page.setViewportSize(size);
   }
 });

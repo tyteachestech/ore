@@ -1334,6 +1334,7 @@ journey("all sources: a filter tag's × fits its button, a highlighted filter ro
   await page.getByRole("option", { name: "Kind" }).click();
   const row = page.locator(".filter-menu [cmdk-item][data-selected=true]").first();
   await row.locator(".filter-n").waitFor();
+  await atRest(row); // the highlight fades in: read on its first frame it was no colour at all, 3.22:1
   const ratio = await row.locator(".filter-n").evaluate((n) => {
     const rgb = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
     const lum = (c: number[]) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i]!, 0);

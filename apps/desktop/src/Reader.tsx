@@ -2434,19 +2434,23 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** The popup's centre across the page, kept inside it. */
   function leftFor(x: number, box: DOMRect) {
-    // Half the widest popup (a long note's, .popup.wide), plus room; on a page narrower than that, its middle,
-    // where a popup is as wide as the page lets it be (styles.css, .popup).
-    const half = Math.min(230, box.width / 2);
+    // Half the widest popup (a long note's, .popup.wide), plus room; on a page narrower than that, the pane's middle,
+    // where a popup may also use the edge the page leaves the corner buttons (styles.css, .popup).
+    const pane = box.width < 460 ? scrollRef.current?.getBoundingClientRect() ?? box : box;
+    const from = pane.left - box.left, half = Math.min(230, pane.width / 2);
     // The phone page starts at x=0 and carries the popup as it slides back from the note.
     // Subtracting its moving left edge here leaves the popup off screen when the slide ends.
-    return PHONE ? innerWidth / 2 : Math.min(Math.max(x - box.left, half), box.width - half);
+    if (PHONE) return innerWidth / 2;
+    // The floating tutor stands over the page's left: the popup starts after it where the page has the room.
+    const chat = p.floatingTutor ? (document.querySelector(".tutor.float")?.getBoundingClientRect().right ?? 0) + 8 - box.left : 0;
+    return Math.min(Math.max(x - box.left, from + half, chat + half), from + pane.width - half);
   }
 
   /** Beside the passage when there is room, either in the page's gutter or below all the
    *  content of an open source note. Collected, the original, the outline and the tutor keep
    *  their space. A fixed popup can cross the page's scroll edge without moving its field. */
   function marginForHighlight(line: DOMRect, view: { top: number; bottom: number }, height: number) {
-    if (PHONE || p.floatingTutor || !docEl.current || !scrollRef.current || !line.width) return null;
+    if (PHONE || !docEl.current || !scrollRef.current || !line.width) return null;
     const size = { width: popupRef.current?.offsetWidth ?? 360, height };
     const top = view.top + 8, bottom = view.bottom - 8;
     const left = docEl.current.getBoundingClientRect().right + 24;
@@ -2461,7 +2465,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return marginPlace(line, {
       left: Math.max(left, panel.left + 8), right: panel.right - 8,
       top: Math.max(top, panel.top + 8, side.lastElementChild.getBoundingClientRect().bottom + 16),
-      bottom: Math.min(bottom, panel.bottom - 76), // the tutor button
+      bottom: Math.min(bottom, panel.bottom - 76), // the radio's button
     }, size);
   }
 
