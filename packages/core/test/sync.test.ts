@@ -1126,6 +1126,40 @@ describe("a library that lost its files", () => {
       expect(await Bun.file(join(lib.root, "items/new/doc.md")).text()).toBe("new\n");
     });
 
+    test.each([["stays away", false, false], ["comes back empty", true, false], ["comes back empty and takes a new edit", true, true]])("exercises that go while the Mac waits on the server, in a folder that %s, are never sent as deletes", async (_, again, edit) => {
+      const server = standIn();
+      const only: Record<string, string> = { "skills.yaml": "skills: []\n" };
+      for (let i = 0; i < 12; i++) only[`cards/c${i}.md`] = `question: ${i}\n`;
+      const [phone] = await devices(1, server.remote, [only]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      rmSync(join(lib.root, "skills.yaml"));
+      const state = emptyState();
+      const run = (remote = server.remote) =>
+        sync({ keys: phone!.d.keys, remote, files: folderFiles(lib, Object.values(state.files).flatMap((f) => (f.hash === null ? [] : [f.path]))), state });
+      await run();
+      if (edit) {
+        phone!.map.set("cards/c0.md", enc.encode((only["cards/c0.md"] = "question: edited on the phone\n")));
+        await sync(phone!.d);
+      }
+      const [cards, away] = [join(lib.root, "cards"), join(lib.root, ".ore/moved")];
+      const waiting = { ...server.remote, changes: async (since: number) => {
+        const answer = await server.remote.changes(since);
+        renameSync(cards, away);
+        if (again) mkdirSync(cards);
+        return answer;
+      } };
+      await expect(run(waiting)).rejects.toThrow(LIBRARY_GONE);
+      expect(deletes(server)).toBe(0);
+      await sync(phone!.d);
+      expect(phone!.text()).toMatchObject(only);
+      // Put back, sync goes on.
+      rmSync(cards, { recursive: true, force: true });
+      renameSync(away, cards);
+      await run();
+      expect(deletes(server)).toBe(0);
+    });
+
     test("a folder that goes during the Mac's very first pull is never sent as deletes", async () => {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [start]);
