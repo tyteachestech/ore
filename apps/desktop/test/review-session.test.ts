@@ -1795,3 +1795,50 @@ test("a new exercise the queue dropped as it was retired in the passage comes ba
     expect(t.ids()).toEqual(["a", "b", "c"]);
   }
 });
+
+test("one retired and brought back in the passage never returns once it was answered, here or elsewhere", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const there = async (t: Awaited<ReturnType<typeof open>>, inside = async () => {}) => {
+    t.s.aside(true);
+    for (const sub of ["retire", "restore"]) await store.writing(touches(["card", sub, "b"]), Promise.resolve());
+    await inside();
+    t.s.aside(false);
+    await tick();
+  };
+  const here = await open();
+  await there(here);
+  await here.rate("a");
+  await here.rate("b");
+  await there(here);
+  expect(here.ids()).toEqual(["c"]);
+
+  const rig = { queue: [due("a"), due("b"), due("c")] };
+  const elsewhere = await open(rig);
+  await there(elsewhere, async () => {
+    rig.queue = [due("a"), due("c")];
+    elsewhere.s.stillDue(await elsewhere.s.availableExercises(), true, true);
+  });
+  expect(elsewhere.ids()).toEqual(["a", "c"]);
+});
+
+test("one the queue let go while it was retired stays when he brings it back and takes back a rating", async () => {
+  const { touches } = await import("../../../packages/cli/src/answers");
+  const { store } = await import("../src/store");
+  const rig = { queue: [due("a"), due("c")], retired: ["b"] };
+  const t = await open({ ...rig, queue: [due("a"), due("b"), due("c")] });
+  t.route(async (args, canned) => (args[0] === "due" ? rig.queue : args[0] === "card" && args[1] === "show" ? { ...card(args[2]!), ...(rig.retired.includes(args[2]!) && { state: "retired" }) } : canned()));
+  t.s.aside(true);
+  await store.writing(touches(["card", "retire", "b"]), Promise.resolve());
+  t.s.stillDue(await t.s.availableExercises(), true, true); // Ore came back to the front
+  expect(t.ids()).toEqual(["a", "c"]);
+  rig.queue = [due("a"), due("b"), due("c")];
+  rig.retired = [];
+  await store.writing(touches(["card", "restore", "b"]), Promise.resolve());
+  t.s.aside(false);
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  await t.rate("a");
+  await t.steps.at(-1)!.undo!();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+});

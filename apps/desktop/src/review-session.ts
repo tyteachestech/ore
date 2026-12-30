@@ -619,10 +619,17 @@ export class ReviewSession<S> {
         if (this.ahead?.id === id) this.dropAhead();
         this.setQueue(this.queue.filter((e) => e.id !== id));
       } else if (!this.queue.some((e) => e.id === id) && (back || this.retired.has(id))) {
-        const { entry, at } = this.aways.get(id)!;
+        const held = this.aways.get(id);
+        // Only one still due: not one answered elsewhere meanwhile, nor one whose check above could not be read.
+        if (!held || !(await this.availableExercises()).has(id)) return;
+        while (this.busy) await this.idle();
+        if (!this.mounted) return;
+        if (this.reading) return void (this.crossed.includes(id) || this.crossed.push(id));
+        const { entry, at } = held;
         await this.hold(async () => {
           if (this.end) await this.reopen(this.end);
           this.retired.delete(id);
+          this.passed.delete(id);
           this.dropAhead();
           // Never over the one he is on.
           this.setQueue((this.queue ?? []).toSpliced(Math.max(1, at), 0, entry));
@@ -899,6 +906,7 @@ export class ReviewSession<S> {
     // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
     const on = this.screen.shown();
     const answered = on?.id === id && on.answered ? { shown: on.shown, elapsed } : undefined;
+    this.aways.delete(id);
     this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered }];
     // Every rating is a step, a miss too: a rating always moves "Exercise N of M" on, and a miss adds its retry
     // as one more step (D59).
