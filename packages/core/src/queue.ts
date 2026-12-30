@@ -108,9 +108,16 @@ export function placeRetries(queue: QueueEntry[], retries: QueueEntry[], reviews
     const between = miss < 0 ? RELEARN_GAP : recent.length - miss - 1;
     return Math.min(RELEARN_GAP - between, out.length);
   };
-  // Back to front, so an earlier slot isn't moved by a later insert; within a slot, most urgent first (D22).
+  // Front to back, each place counting the retries already put before it: three misses in a row each wait three
+  // reviews, not three, four and five. Within a slot, most urgent first (D22).
   const placed = [...retries].sort(compare).map((e) => ({ e, i: at(e) }));
-  for (const i of [...new Set(placed.map((p) => p.i))].sort((a, b) => b - a)) out.splice(i, 0, ...placed.filter((p) => p.i === i).map((p) => p.e));
+  let next = 0;
+  for (const i of [...new Set(placed.map((p) => p.i))].sort((a, b) => a - b)) {
+    const slot = placed.filter((p) => p.i === i).map((p) => p.e);
+    next = Math.max(i, next);
+    out.splice(next, 0, ...slot);
+    next += slot.length;
+  }
   return out;
 }
 

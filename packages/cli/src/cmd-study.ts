@@ -102,7 +102,7 @@ export type SkillStatsRow = NonNullable<ReturnType<typeof skillReport>>;
 /** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69),
  *  what he missed in it, for the end screen's list (D373), and the day each exercise comes back. */
 const sessionEndJson = (lib: Library, r: EndReceipt) => {
-  const cal = (r.reviews ?? 0) > 0 && firstEndThisWeek(lib) ? calibration(readReviews(lib)) : null;
+  const cal = (r.reviews ?? 0) > 0 && firstEndThisWeek(lib) ? calibration(readReviews(lib), (card) => { try { return findCard(lib, card).meta.kind === "prompt"; } catch { return false; } }) : null;
   return { ...r, calibration: cal?.sure_right != null ? cal : null, missed: sessionMissed(lib, r.id), ahead: sessionAhead(lib, r.id) };
 };
 export type SessionEnd = ReturnType<typeof sessionEndJson>;
@@ -296,7 +296,8 @@ export const studyCommands: Record<string, Command> = {
         if (one) return { data: [one], text };
         const w = loadParams(lib);
         const reviews = readReviews(lib);
-        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews), ...raterStats(mergedReviews(index.cards(), reviews, w)) }, text };
+        const explains = new Set(index.cards().filter((c) => c.kind === "prompt").map((c) => c.id));
+        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews, (card) => explains.has(card)), ...raterStats(mergedReviews(index.cards(), reviews, w)) }, text };
       } finally {
         index.close();
       }

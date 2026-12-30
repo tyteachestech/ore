@@ -1,4 +1,4 @@
-import { explanationPair, explanationQuestion, recalledFirst } from "./then-now.ts";
+import { explanationPair, explanationQuestion, recalledFirst, retries } from "./then-now.ts";
 import { returnAfter } from "./return.ts";
 import { visibleWords } from "./marks.ts";
 import { dirname, join } from "node:path";
@@ -218,8 +218,9 @@ function dueInputs(index: LibraryIndex, now: Date, reviews: Review[], receipts: 
     if (own) own.push(r);
     else ownToday.set(r.card, [r]);
   }
+  const again = retries(reviews);
   return {
-    returning: !!returnAfter(reviews, receipts, now), now, today, ownToday, items, cards: index.cards(), skills: file.skills,
+    again, returning: !!returnAfter(reviews, receipts, now), now, today, ownToday, items, cards: index.cards(), skills: file.skills,
     settings: reviewSettings(lib, file), newToday: firstSeenToday(reviews, today),
   };
 }
@@ -227,7 +228,7 @@ function dueInputs(index: LibraryIndex, now: Date, reviews: Review[], receipts: 
 /** A skill or source can include exercises excluded from the day. Reapply its rules
  *  to the same inputs, including archived skills and drafts held back by the limit. */
 export function selectDueFrom(inputs: ReturnType<typeof dueInputs>, opts: QueueOptions) {
-  const { now, today, ownToday, items, cards, skills, settings, newToday } = inputs;
+  const { again, now, today, ownToday, items, cards, skills, settings, newToday } = inputs;
   const limit = opts.newLimit !== false;
   const newLeft = limit ? Math.max(0, settings.new_per_day - newToday) : Infinity;
   const picked = opts.skills && new Set(opts.skills);
@@ -243,7 +244,8 @@ export function selectDueFrom(inputs: ReturnType<typeof dueInputs>, opts: QueueO
     // A miss today owes one relearn pass (D21) until he answers the card again, in this session or a
     // later one today: the session ending as the goal closes (D65), or Esc then ⌘R, doesn't drop it.
     const own = ownToday.get(c.id);
-    const relearn = own?.length === 1 && own[0]!.rating === 1;
+    // One missed again just past midnight had its pass: yesterday's miss was minutes before.
+    const relearn = own?.length === 1 && own[0]!.rating === 1 && !again.has(own[0]!);
     // Due from the start of its day (D60): at the minute he last rated it, tonight's exercises undid a morning that counted.
     // Never on the day he rated it: a day on from 0:15 is 23:15 the same date when the clocks go back.
     const ready = !c.fsrs || (localDay(c.fsrs.due) <= today && !(c.fsrs.last_review && localDay(c.fsrs.last_review) === today));

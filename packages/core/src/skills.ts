@@ -379,6 +379,9 @@ export async function arrangeSkills(lib: Library, layout: SkillLayout): Promise<
     const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
     const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
     const byId = new Map(list.items.map((m) => [String(m.get("id")), m]));
+    // Two entries with one id (an edit by hand, a sync that kept both): saving the order would keep only the last.
+    const twice = list.items.find((m) => byId.get(String(m.get("id"))) !== m);
+    if (twice) throw new Error(`skills.yaml lists "${twice.get("id")}" twice. Give one of the two another id, or remove it, then try again.`);
     const seen = new Set<string>();
     const names = new Set<string>();
     const order: YAMLLib.YAMLMap[] = [];
