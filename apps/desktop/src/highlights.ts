@@ -342,8 +342,8 @@ export function highlights(io: {
       if (!r?.stands) return r;
       // Reworded on another screen, which this one hadn't read: that question stands, and shows here too.
       show(!on);
-      const { stands: _, ...there } = r;
-      set((l) => l.map((a) => (a.id === id ? { ...there, ...(a.anchor && a.exact === there.exact && a.start === there.start && { anchor: a.anchor }) } : a)));
+      // Just the question: an edit of his may be on its way, and the next read brings whatever else changed.
+      set((l) => l.map((a) => (a.id === id ? withMarkText(marked(a, "question", hasMark(r, "question")), "question", markText(r, "question")) : a)));
       throw new Stale("Left as it is: the question was changed since");
     };
     return { remove: () => go(false), bring: () => go(true) };
