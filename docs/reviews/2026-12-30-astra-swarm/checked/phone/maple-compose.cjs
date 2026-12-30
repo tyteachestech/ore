@@ -1,0 +1,27 @@
+// A WebKit composition confirmation is not a request to submit a name or cue.
+require('./maple-run.cjs')(async(p,tap)=>{
+  const assert=require('node:assert/strict')
+  const confirm=async(field)=>field.evaluate(el=>{
+    const e=new KeyboardEvent('keydown',{key:'Enter',code:'Enter',isComposing:true,keyCode:229,which:229,bubbles:true,cancelable:true})
+    const accepted=el.dispatchEvent(e)
+    return {accepted,composing:e.isComposing,code:e.keyCode}
+  })
+  await tap(p.getByRole('button',{name:'Settings',exact:true}))
+  const plan=p.locator('.settings-plan input')
+  await plan.fill('my morning 珈')
+  const cue=await confirm(plan)
+  await p.waitForTimeout(300)
+  cue.focus=await plan.evaluate(el=>el===document.activeElement)
+  await tap(p.locator('.phone-back'))
+  await tap(p.locator('.phone-tabs button').filter({hasText:'Skills'}))
+  await tap(p.locator('.phone-skills section button').filter({hasText:/^Piano$/}))
+  await tap(p.locator('.phone-skill .skill-name button'))
+  const input=p.locator('.phone-skill .skill-name input')
+  await input.fill('音楽')
+  const name=await confirm(input)
+  await p.waitForTimeout(500)
+  name.focus=await input.isVisible()
+  name.rendered=await p.locator('.phone-skill .skill-name').innerText()
+  console.log({cue,name})
+  assert.ok(cue.focus&&name.focus,'Composing Return must keep the draft editable')
+}).catch(e=>{console.error(e);process.exitCode=1})
