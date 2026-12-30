@@ -7,8 +7,8 @@ export type Change = {
   message: string;
   /** Source rows this change writes, for a bounded read after it settles. Omitted means a full refresh. */
   sources?: readonly string[];
-  /** "quiet": a small, frequent step, on the history with no toast. */
-  kind?: "info" | "quiet";
+  /** "quiet": a small, frequent step, on the history with no toast. "made": one he can't see, said on the iPhone too. */
+  kind?: "info" | "made" | "quiet";
   /** Puts the change on the screen (true) or takes it off (false), at once, before anything is written. Called
    *  again with the other value when a write fails, so calling it twice with the same value must be harmless. */
   show?: (on: boolean, fields?: readonly string[]) => void;

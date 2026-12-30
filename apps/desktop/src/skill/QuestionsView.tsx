@@ -32,8 +32,9 @@ type Common = {
   edits: Edits;
   parts: NotePart[];
   cites: string[][];
-  noteText: string;
-  append: (t: string, heading: string, at?: number, stepless?: boolean) => Promise<boolean>;
+  /** Null until it is read. */
+  noteText: string | null;
+  append: (t: string, heading?: string, at?: number, stepless?: boolean) => Promise<boolean>;
   strike: (line: string) => Promise<void>;
   onSource: (id: string, at?: string) => void;
   onPart: (i: number, words?: string) => void;
@@ -42,10 +43,19 @@ type Common = {
   notify: Notify;
 };
 
+const opening = (words: string) => plain(words).slice(0, 48).toLowerCase();
+/** The sources a line is signed with. */
+const SIGNED = / \((?:(?:, )?\[[^\]]*\]\([^)]*\))+\)$/;
+/** The bullet that says just this. */
+const bulletOf = (text: string, words: string) => text.split("\n").find((l) => /^- /.test(l) && plain(l.slice(2).replace(SIGNED, "")).toLowerCase() === opening(words));
+/** Whether the note has these words: a few of them only as a line of their own. */
+const holds = (text: string, words: string): boolean =>
+  opening(words).length < 8 ? !!bulletOf(text, words) : plain(text).toLowerCase().includes(opening(words));
 /** The part whose lines hold these words, wherever he has moved them since. */
 function partHolding(text: string, parts: NotePart[], words: string): number {
-  const want = plain(words).slice(0, 48).toLowerCase();
-  return want.length < 8 || !plain(text).toLowerCase().includes(want) ? -1 : parts.findIndex((p) => plain(p.lines.join(" ")).toLowerCase().includes(want));
+  if (!holds(text, words)) return -1;
+  const want = opening(words), bullet = want.length < 8 && plain(bulletOf(text, words)!.slice(2));
+  return parts.findIndex((p) => (bullet ? p.lines.some((l) => plain(l) === bullet) : plain(p.lines.join(" ")).toLowerCase().includes(want)));
 }
 
 export function QuestionsView({ one, query: asked, open, onOpen, asking, onAsking, ...c }: Common & { /** The iPhone: the list or the one that is open, never both. */ one?: boolean; /** The iPhone's sheet has the search in its own head. */ query?: string; open: string | null; onOpen: (id: string | null) => void; asking: boolean; onAsking: (on: boolean) => void }) {
@@ -126,25 +136,30 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
   // A dig kept in the note is a recall under its date, no part an answer belongs to.
   const homes = parts.flatMap((p, i) => (DIG.test(p.heading) ? [] : [i]));
   const goes = part ?? (homes.includes(home) ? home : homes.at(-1) ?? -1);
-  const line = (words: string) => {
-    const from = q.answers.findLast((a) => a.item)?.item ?? (own ? undefined : q.item);
-    const title = from && (sources.get(from)?.title ?? q.answers.find((a) => a.item === from)?.item_title ?? q.item_title);
-    return `- ${words.replace(/\s*\n\s*/g, " ")}${from && title ? ` ([${title.replace(/[[\]]/g, "")}](ore:item/${from}))` : ""}`;
+  /** A note with no heading takes it too, after his words there (or before the first dig). */
+  const takes = noteText !== null;
+  // Signed with the sources its pieces came from. The one he only asked it in may say the opposite.
+  const line = (words: string, pieces: { item?: string }[] = q.answers) => {
+    const from = [...new Map(pieces.flatMap((a) => (a.item ? [[a.item, sources.get(a.item)?.title ?? q.answers.find((b) => b.item === a.item)?.item_title] as const] : [])))];
+    const links = from.flatMap(([id, title]) => (title ? [`[${title.replace(/[[\]]/g, "")}](ore:item/${id})`] : []));
+    return `- ${words.replace(/\s*\n\s*/g, " ")}${links.length ? ` (${links.join(", ")})` : ""}`;
   };
-  const toNote = (words: string) => (goes >= 0 ? append(line(words), parts[goes]!.heading, goes) : Promise.resolve(false));
+  const to = { heading: parts[goes]?.heading, at: goes >= 0 ? goes : undefined };
+  const toNote = (words: string) => append(line(words), to.heading, to.at);
   const a = useAnswer({
     q, notify, onRewrite: qs.reload, onWriting: qs.writing,
     onSaved: (saved, how, words) => {
       // Its line in the note is part of the answer: one Undo takes back both.
-      const put = how !== "contribution" && words && goes >= 0 ? { line: line(words), heading: parts[goes]!.heading, at: goes } : null;
+      const put = how !== "contribution" && words && takes ? { line: line(words, saved.question.answers), ...to } : null; // its pieces as saved: one he has just removed is out
+      let added: Promise<boolean> | undefined;
       const step: Notify = !put ? notify : (message, kind, undo, redo) => notify(
         message, kind,
-        undo && (async () => (await undo(), await strike(put.line))),
-        redo && (async () => (await redo(), void (await append(put.line, put.heading, put.at, true)))),
+        undo && (async () => (await undo(), void ((await added) && (await strike(put.line))))),
+        redo && (async () => (await redo(), void (await (added = append(put.line, put.heading, put.at, true))))),
       );
       announce(q, saved, how, step, qs.reload);
       qs.reload();
-      if (put) void append(put.line, put.heading, put.at, true);
+      if (put) added = append(put.line, put.heading, put.at, true);
     },
   });
   const { text, setText, busy, answers, card } = a;
@@ -186,7 +201,8 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
   };
   const openQuestion = () => onSource(q.item, q.id);
   const actions = questionActions(q, { edits, onSource }, done ? [] : [{ id: "research", label: "Find more to read", run: () => void seek() }]);
-  const inNote = done && last ? partHolding(noteText, parts, last.text) : -1;
+  const inNote = done && last ? partHolding(noteText ?? "", parts, last.text) : -1;
+  const put = inNote >= 0 || (!!last && holds(noteText ?? "", last.text));
   const pieces = done ? answers.slice(0, -1) : answers;
   const place = goes >= 0 && (
     <MoreButton
@@ -205,16 +221,16 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
           <MoreButton label="Question actions" actions={actions} className="icon-btn" />
         </header>
       </WithMenu>
-      {!own && <button className="desk-asked" onClick={openQuestion}>“{passageText(q.exact, true)}” <span>{q.item_title}</span></button>}
+      {!own && <button className="desk-asked" onClick={openQuestion}><q>{passageText(q.exact, true)}</q> <span>{q.item_title}</span></button>}
 
       {done && last && (
         <section className="desk-answer" aria-label="Your answer">
           {pieces.length > 0 && <div className="then"><h2>First <small>{day(pieces[0]!.ts)}</small></h2><p>{pieces[0]!.text}</p></div>}
           <div className="now"><h2>Now <small>{day(last.ts)}</small></h2><p>{last.text}</p>{last.item && <button className="desk-asked" onClick={() => onSource(last.item!)}><span>{last.item_title}</span></button>}</div>
           <div className="desk-earned">
-            {inNote >= 0 ? (
-              <button onClick={() => onPart(inNote, last.text)}><Check size={14} aria-hidden="true" /><span>In your note, under <b>{plain(parts[inNote]!.heading)}</b></span><ArrowRight size={13} aria-hidden="true" /></button>
-            ) : !busy && goes >= 0 && (
+            {put ? (
+              <button onClick={() => onPart(inNote, last.text)}><Check size={14} aria-hidden="true" /><span>In your note{inNote >= 0 && <>, under <b>{plain(parts[inNote]!.heading)}</b></>}</span><ArrowRight size={13} aria-hidden="true" /></button>
+            ) : !busy && takes && (
               <div className="desk-put">{place}<button className="settings-btn" onClick={() => void toNote(last.text)}>Add to your note</button></div>
             )}
             {card && card.state !== "retired" ? (

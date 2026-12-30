@@ -78,3 +78,13 @@ test("a hyphenated word is searched as one word, in a short source and a long on
   expect(index.search("self-").length).toBe(3);
   index.close();
 });
+
+test("a word in the address of a picture is no match, and what the picture says is", async () => {
+  const lib = await tempLibrary();
+  await createItem(lib, { type: "article", title: "Tantrums", body: "![A calm child](https://img.example/x(1)?src=IyL&size=huge_jpg)\n\nMost end with a hug, says one study.\n" });
+  const index = openIndex(lib);
+  expect(index.search("hug")[0]!.snippet).toContain("end with a [hug], says");
+  expect(index.search("huge")).toEqual([]);
+  expect(index.search("calm")).toHaveLength(1);
+  index.close();
+});

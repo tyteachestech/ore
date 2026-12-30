@@ -46,6 +46,7 @@ describe("skill notes (D41)", () => {
     const { lib } = await setup();
     expect(getNotes(lib, { skill: "learning" })).toEqual({ skill: "learning", text: "", path: "skills/learning/notes.md", dir: join(lib.root, "skills/learning") });
     const r = await appendNote(lib, { skill: "learning" }, "Retrieval beats rereading.", "Recall");
+    expect([r.added, (await appendNote(lib, { skill: "learning" }, "Retrieval beats rereading.", "Recall")).added]).toEqual([true, false]);
     expect(r.text).toBe("## Recall\n\nRetrieval beats rereading.");
     expect(readFileSync(skillNotesPath(lib, "learning"), "utf8")).toBe(r.text);
     await setNotes(lib, { skill: "learning" }, "# Learning\n");

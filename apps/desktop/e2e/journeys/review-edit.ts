@@ -266,12 +266,10 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
 });
 
 journey("review: a day after he last touched what he is trying, a session starts by asking if he did it; Not yet goes on, it asks once a day, and what he writes is a use (D324)", async (page) => {
-  // His own try, the one left alone longest: every other one in the works is touched now.
+  // His own try, the newest plan, so the one on today's path.
   const mine = (await ore("try", "--skill", "habits", "--plan", "Shoes by the door", "--when", "I lock up at night")) as { id: string };
   try {
     await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
-    await Bun.sleep(1100);
-    for (const t of (await ore("tries", "--now")) as { id: string }[]) if (t.id !== mine.id) await ore("try", t.id, "--pick");
     await page.reload();
     await page.locator(".side-item").first().waitFor();
     await startReview(page, null);
@@ -350,7 +348,6 @@ journey("review: ⌘Z while the check-in's use is being saved takes back that us
   const mine = (await ore("try", "--skill", "habits", "--plan", "Stretch at the kettle", "--when", "the kettle boils")) as { id: string };
   try {
     await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
-    for (const t of (await ore("tries", "--now")) as { id: string }[]) if (t.id !== mine.id) await ore("try", t.id, "--pick");
     await ownClock(page, new Date(Date.now() + 26 * 3600e3));
     await page.reload();
     await page.locator(".side-item").first().waitFor();
@@ -391,12 +388,12 @@ journey("review: the end asks for the plan he is on from memory, Enter shows the
     await page.locator(".side-item").first().waitFor();
     await toEnd();
     const plan = page.locator(".end-plan");
-    await plan.filter({ hasText: "What’s your plan for Habits?" }).waitFor();
+    await plan.filter({ hasText: "When I lock up at night, what’s your plan?" }).waitFor();
     if ((await plan.innerText()).includes("Shoes by the door")) throw new Error("the plan he should say from memory is on screen");
     await until("the field has the keys", () => plan.locator("textarea").evaluate((el) => el === document.activeElement));
     await page.keyboard.type("Put my shoes out at night");
     await page.keyboard.press("Enter");
-    await plan.filter({ hasText: "I lock up at night" }).filter({ hasText: "Shoes by the door" }).filter({ hasText: "Put my shoes out at night" }).waitFor();
+    await plan.filter({ hasText: "Shoes by the door" }).filter({ hasText: "Put my shoes out at night" }).waitFor();
     await page.keyboard.press("Enter");
     await page.locator(".review").waitFor({ state: "detached" });
     await toEnd();
@@ -824,6 +821,8 @@ journey("review: under a long answer in a short window the four ratings stay in 
     // chat open, which leaves the column only the left of the window.
     for (const width of [760, 800, 840, 880]) {
       await page.setViewportSize({ width, height: 480 });
+      // Looked at once the four stand at the new width: a moment before, they were clear of a radio they then slid under.
+      await until("the four fill their line", () => page.evaluate(() => Math.abs([...document.querySelectorAll(".review-rate button")].at(-1)!.getBoundingClientRect().right - document.querySelector(".review-rate")!.getBoundingClientRect().right) < 1));
       const bad = (await seen()).filter((b) => b.underOrb);
       if (bad.length) throw new Error(`at ${width}px wide a rating is under a corner button: ${JSON.stringify(bad)}`);
     }
@@ -999,8 +998,6 @@ journey("review: optional plan check-ins and becoming part of how I work", async
   try {
     await ore("goal", "--ask-plans=true");
     for (let n = 0; n < 3; n++) await ore("tried", mine.id, "--again");
-    await Bun.sleep(1100);
-    for (const t of await ore("tries", "--now") as { id: string }[]) if (t.id !== mine.id) await ore("try", t.id, "--pick");
     await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
     await ownClock(page, new Date(Date.now() + 5 * 86400e3));
     await page.reload();
@@ -1019,6 +1016,19 @@ journey("review: optional plan check-ins and becoming part of how I work", async
     await page.evaluate(() => { localStorage.removeItem("ore.try-checkin"); localStorage.removeItem("ore.try-asked"); });
     await startReview(page, null, false, "check-in");
     await page.getByText("Did it come up?", { exact: true }).waitFor();
+    // Esc from beside the fields goes on, and saves his words as it does.
+    await page.getByRole("button", { name: "Yes, I used it" }).click();
+    await page.getByLabel("What happened").fill("Kettle again");
+    await page.getByRole("button", { name: "Leave review" }).focus();
+    await page.keyboard.press("Escape");
+    await page.locator(".review-q").waitFor();
+    const wroteUp = async () => (await ore("tries") as TryRec[]).find(t => t.uses?.some(u => (u as { reflection?: string }).reflection === "Kettle again"));
+    await until("Esc saved his words", async () => !!(await wroteUp()));
+    const used = (await wroteUp())!.id;
+    for (const _ of [1, 2]) await ore("tried", used, "--undo");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => { localStorage.removeItem("ore.try-checkin"); localStorage.removeItem("ore.try-asked"); });
+    await startReview(page, null, false, "check-in");
     await page.getByRole("button", { name: "Don’t ask me these" }).click();
     await page.locator(".review-q").waitFor();
     await page.keyboard.press("Escape");

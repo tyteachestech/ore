@@ -51,9 +51,11 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
   const site = (url: string) => URL.parse(url)?.host ?? "";
   /** Sites that said they are asked too fast, and the seconds each wants. */
   const busy = new Map<string, number>();
+  /** Their pictures still to ask for. */
+  const refused = new Set<string>();
   const one = async (url: string) => {
     const host = site(url);
-    if (busy.has(host)) return;
+    if (busy.has(host)) return void refused.add(url);
     // One written into the page itself (every chart of a post made from a notebook), or a file beside a saved page.
     const written = /^data:([^;]+);base64,(.+)$/.exec(url);
     if (written || url.startsWith("file:")) {
@@ -76,7 +78,7 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
       const ext = EXT[type] ?? (/octet-stream$/.test(type) ? FILE_EXT[extname(new URL(from).pathname).slice(1).toLowerCase()] : undefined);
       if (!res?.ok || !ext || Number(res.headers.get("content-length") ?? 0) > MAX_IMAGE) {
         void res?.body?.cancel().catch(() => {});
-        if (busy.has(host)) return;
+        if (busy.has(host)) return void refused.add(url);
         continue;
       }
       const data = new Uint8Array(await res.arrayBuffer().catch(() => new ArrayBuffer(0)));
@@ -90,12 +92,18 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
     for (let i = 0; i < left.length; i += 6) await Promise.all(left.slice(i, i + 6).map(one));
   };
   await all(urls);
-  // Refused for asking too fast: that site's rest once more, after the moment it asks for.
-  const soon = [...busy].filter(([, wait]) => wait <= LONGEST);
-  if (soon.length) {
-    await new Promise((done) => setTimeout(done, Math.max(...soon.map(([, wait]) => wait)) * 1000));
-    for (const [host] of soon) busy.delete(host);
-    await all(urls.filter((u) => !saved.has(u) && soon.some(([host]) => site(u) === host)));
+  // Refused for asking too fast: that site's rest again, after the moment it asks for, while more come each time
+  // (Wikipedia sent 13 of an article's 43, and one more go left 30 as links), five times and a minute of waiting at most.
+  for (let round = 0, had = -1, left = 60; round < 5 && saved.size > had; round++) {
+    const soon = new Map([...busy].filter(([, wait]) => wait <= LONGEST));
+    const wait = Math.max(...soon.values());
+    if (!soon.size || wait > left) break;
+    [had, left] = [saved.size, left - wait];
+    await new Promise((done) => setTimeout(done, wait * 1000));
+    const again = [...refused].filter((u) => soon.has(site(u)));
+    for (const host of soon.keys()) busy.delete(host);
+    for (const u of again) refused.delete(u);
+    await all(again);
   }
   const out = body.replace(IMAGE, (all, pre, url, post) => (saved.has(url) ? `${pre}assets/${saved.get(url)!.name}${post}` : all));
   const assets = [...new Map([...saved.values()].map((a) => [a.name, a])).values()];

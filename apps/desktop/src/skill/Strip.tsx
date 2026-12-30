@@ -2,7 +2,7 @@
 // answering. One of each; the rest are a tab away.
 import { AskIcon, Plus, TryIcon } from "../icons";
 import type { Item, Question, Try } from "../ore";
-import { TryLine } from "../Forge";
+import { TryLine, whenSaid } from "../Forge";
 import { questionText } from "../Questions";
 import { QuestionMark, TryMark } from "./Marks";
 import { howFar, Picture } from "./sources";
@@ -56,7 +56,7 @@ export function Strip({ toread, tries, questions, failed, onRead, onReading, onA
         {now ? <TryMark key={now.id} t={now} size={28} /> : <TryIcon size={16} aria-hidden="true" />}
         <span className="words">
           <span className="t">{now ? <TryLine t={now} /> : failed.tries ? "Your tries didn’t load" : !tries ? null : tries.length ? "Pick what to try next" : "Plan something to try"}</span>
-          {now && <span className="s">{last ? `Last time: ${last}` : now.when}</span>}
+          {now && <span className="s">{last ? `Last time: ${last}` : whenSaid(now.when)}</span>}
         </span>
       </button>
       <button className="desk-cell" data-kind="question" disabled={!questions && !failed.questions} onClick={() => (q ? onQuestion(q.id) : failed.questions ? onQuestions() : onAsk())}>

@@ -29,5 +29,7 @@ describe("key presses kept in a field or popover", () => {
     expect([k, n, z].map((key) => reaches("TEXTAREA", key!))).toEqual([true, true, true]);
     expect([k, n, z].map((key) => reaches("DIV", key!))).toEqual([false, false, true]);
     expect(reaches("TEXTAREA", { code: "KeyK", key: "k" })).toBe(false);
+    // ⌘0 to Home did nothing from a plan's or a question's field (month 7).
+    expect(["Digit0", "Digit1", "Digit2", "Digit3"].map((code) => reaches("TEXTAREA", { code, key: code.at(-1)!, metaKey: true }))).toEqual([true, true, true, true]);
   });
 });

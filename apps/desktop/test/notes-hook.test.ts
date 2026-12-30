@@ -40,8 +40,13 @@ let outside: string | null = null;
       return { text: disk[id!], dir: `/lib/${id}`, merged: true };
     }
     if (set?.startsWith("--set=")) disk[id!] = set.slice(6);
-    if (set?.startsWith("--append=")) disk[id!] += `\n\n## ${args[3]!.slice("--heading=".length)}\n\n${set.slice("--append=".length)}`;
-    return { text: disk[id!], dir: `/lib/${id}`, merged: false };
+    if (set?.startsWith("--append=") && outside !== null) {
+      disk[id!] += outside;
+      outside = null;
+    }
+    const was = disk[id!];
+    if (set?.startsWith("--append=") && !disk[id!]!.includes(set.slice("--append=".length))) disk[id!] += `\n\n## ${args[3]!.slice("--heading=".length)}\n\n${set.slice("--append=".length)}`;
+    return { text: disk[id!], dir: `/lib/${id}`, merged: false, ...(set?.startsWith("--append=") && { added: disk[id!] !== was }) };
   },
 };
 
@@ -425,6 +430,24 @@ test("words whose save failed are kept in the page's storage, for when the app i
   expect(notes.text).toBe("Written while the disk was full.");
   expect(disk.full).toBe("Written while the disk was full.");
   await act(async () => again.unmount());
+});
+
+test("an answer's line says whether it put itself in the note: one he already had is not taken out with the answer", async () => {
+  Object.assign(globalThis, { CustomEvent: w.CustomEvent });
+  let notes!: Notes;
+  const Probe = () => ((notes = useSourceNote("mine", () => forget())), null);
+  disk.mine = "- Wait.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  await act(async () => new Promise((r) => setTimeout(r, 10)));
+  const put: boolean[] = [];
+  await act(async () => void put.push(await notes.append("- Wait.", "Part", undefined, true)));
+  await act(async () => void put.push(await notes.append("- Ask.", "Part", undefined, true)));
+  // One a sync brings as this is on its way is his too.
+  outside = "\n- Synced.";
+  await act(async () => void put.push(await notes.append("- Synced.", "Part", undefined, true)));
+  expect(put).toEqual([false, true, false]);
+  await act(async () => root.unmount());
 });
 
 test("taking an answer's line back out keeps what he types while it is on its way", async () => {

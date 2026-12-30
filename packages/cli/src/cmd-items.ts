@@ -671,7 +671,7 @@ export const itemCommands: Record<string, Command> = {
   },
 
   notes: {
-    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" --heading "<h>" [--at <n>] | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present; --at: at the end of the note\'s n-th heading of levels 1 to 3, which must have that name), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
+    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" [--heading "<h>" [--at <n>]] | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present; --at: at the end of the note\'s n-th heading of levels 1 to 3, which must have that name), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
     options: { stdin: { type: "boolean" }, skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, heading: { type: "string" }, at: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
@@ -691,7 +691,8 @@ export const itemCommands: Record<string, Command> = {
         [f.set, f.base] = [sent.set, sent.base];
       }
       if ([f.set, f.append, f.attach].filter((v) => v !== undefined).length > 1) throw new Error("give at most one of --set, --append or --attach");
-      if ((f.heading !== undefined) !== (f.append !== undefined)) throw new Error("--append and --heading go together");
+      if (f.heading !== undefined && f.append === undefined) throw new Error("--heading goes with --append");
+      if (f.at !== undefined && f.heading === undefined) throw new Error("--at goes with --heading");
       if (f.base !== undefined && f.set === undefined) throw new Error("--base goes with --set");
       if (f.attach !== undefined) {
         const path = need(str(f.attach), "--attach");
@@ -700,7 +701,7 @@ export const itemCommands: Record<string, Command> = {
       }
       const r0 =
         f.set !== undefined ? await setNotes(lib, note, str(f.set) ?? "", f.base === undefined ? undefined : (str(f.base) ?? ""))
-        : f.append !== undefined ? await appendNote(lib, note, str(f.append) ?? "", str(f.heading) ?? "", undefined, place(f.at))
+        : f.append !== undefined ? await appendNote(lib, note, str(f.append) ?? "", f.heading === undefined ? undefined : str(f.heading) ?? "", undefined, place(f.at))
         : getNotes(lib, note);
       // A line in a Feed post's note keeps the post (an emptied note doesn't).
       const kept = typeof note === "string" && (f.set !== undefined || f.append !== undefined) && r0.text.trim() !== "" && (await keptFromFeed(lib, findItem(lib, note)));

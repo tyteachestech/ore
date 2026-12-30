@@ -30,7 +30,7 @@ export const typedQuestion = (q: Pick<Question, "typed">): boolean => q.typed;
 type Saved = { question: Annotation & { answers?: Question["answers"] }; added?: string; again?: string[] };
 
 /** Unsent answers, per question, kept when the box closes and when the app is opened again. */
-const drafts = kept<string>("ore.answer-drafts", 30 * 24 * 3600_000);
+export const drafts = kept<string>("ore.answer-drafts", 30 * 24 * 3600_000);
 /** A piece's correction whose save failed as its box closed (its question folded), by question and piece. */
 const pieceDrafts = new Map<string, string>();
 
