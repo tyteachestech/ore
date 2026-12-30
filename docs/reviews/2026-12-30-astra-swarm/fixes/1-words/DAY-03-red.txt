@@ -1,0 +1,28 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/highlights.test.ts:
+683 | 
+684 | test("Undo during a resize waits for the edge, keeps the note and redoes just the edge", async () => {
+685 |   const a = ann("a", { exact: "one two", end: 7, note: "mine" });
+686 |   const t = open([a]);
+687 |   const moved: boolean[] = [];
+688 |   const save = t.hl.resize(a.id, a, { start: 0, exact: "one" }, (on) => moved.push(on));
+                          ^
+TypeError: t.hl.resize is not a function. (In 't.hl.resize(a.id, a, { start: 0, exact: "one" }, (on) => moved.push(on))', 't.hl.resize' is undefined)
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/highlights.test.ts:688:21)
+(fail) Undo during a resize waits for the edge, keeps the note and redoes just the edge [4.24ms]
+704 | 
+705 | test("two quick edge moves wait for the real id and a failed second move restores the first", async () => {
+706 |   const t = open();
+707 |   const { save } = making(t);
+708 |   const first = { start: 0, exact: "one" };
+709 |   const one = t.hl.resize("pending-1", ann("pending-1"), first);
+                         ^
+TypeError: t.hl.resize is not a function. (In 't.hl.resize("pending-1", ann("pending-1"), first)', 't.hl.resize' is undefined)
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/highlights.test.ts:709:20)
+(fail) two quick edge moves wait for the real id and a failed second move restores the first [4.04ms]
+
+ 0 pass
+ 42 filtered out
+ 2 fail
+Ran 2 tests across 1 file. [511.00ms]

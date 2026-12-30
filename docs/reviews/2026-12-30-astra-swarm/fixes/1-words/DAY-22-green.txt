@@ -1,0 +1,152 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/course-add-undo.test.ts:
+(pass) course re-add Undo and Redo include restored and filed lessons on the added branch [0.57ms]
+(pass) course re-add Undo and Redo include restored and filed lessons on the filled branch [0.04ms]
+(pass) course re-add Undo and Redo include restored and filed lessons on the kept branch [0.03ms]
+(pass) course re-add Undo and Redo include restored and filed lessons on the partial branch [0.02ms]
+(pass) a course whose every lesson failed is not called already here, and the failure names it [0.10ms]
+
+apps/desktop/test/source-refresh.test.ts:
+(pass) Mac: refreshing one source keeps the other source’s read error until a full read succeeds [0.88ms]
+(pass) F294 Mac: one archive reads one changed row; Undo and filing do the same [0.95ms]
+(pass) F294 Mac: an overlapping full read still refreshes unrelated rows and cannot land late [0.27ms]
+(pass) F294 Mac: a failed first write rolls back without a needless read [0.27ms]
+(pass) iPhone: refreshing one source keeps the other source’s read error until a full read succeeds [0.25ms]
+(pass) F294 iPhone: one archive reads one changed row; Undo and filing do the same [0.32ms]
+(pass) F294 iPhone: an overlapping full read still refreshes unrelated rows and cannot land late [0.28ms]
+(pass) F294 iPhone: a failed first write rolls back without a needless read [0.11ms]
+(pass) an indexed library opens during a slow refresh, then both lists switch to current files (Mac) [0.19ms]
+(pass) an indexed library opens during a slow refresh, then both lists switch to current files (iPhone) [2.69ms]
+(pass) Mac: a second launch read keeps the preview until a current list arrives [0.48ms]
+(pass) Mac: a preview missing the open source cannot confirm it is gone [0.15ms]
+(pass) Mac: a late saved list cannot replace current source rows [0.12ms]
+(pass) Mac: pinning from the saved list and moving up before the pin saves keeps the move and its Undo [0.58ms]
+(pass) Mac: two queued edits of a stale preview both protect an outside filing [0.24ms]
+(pass) Mac: a pin does not authorize a queued filing over a new outside edit [0.31ms]
+(pass) Mac: a change made from the saved list, once saved, does not refuse his next change to that row [0.54ms]
+(pass) Mac: filing from a saved list cannot overwrite a change made while Ore was closed [0.19ms]
+(pass) iPhone: a second launch read keeps the preview until a current list arrives [0.12ms]
+(pass) iPhone: a preview missing the open source cannot confirm it is gone [0.09ms]
+(pass) iPhone: a late saved list cannot replace current source rows [0.08ms]
+(pass) iPhone: pinning from the saved list and moving up before the pin saves keeps the move and its Undo [0.38ms]
+(pass) iPhone: two queued edits of a stale preview both protect an outside filing [0.16ms]
+(pass) iPhone: a pin does not authorize a queued filing over a new outside edit [0.31ms]
+(pass) iPhone: a change made from the saved list, once saved, does not refuse his next change to that row [0.33ms]
+(pass) iPhone: filing from a saved list cannot overwrite a change made while Ore was closed [0.11ms]
+(pass) a late tab request reads the preview once and cannot replace a newer list [0.11ms]
+(pass) iPhone lists ready sources before a slow inbox answers and after it fails [0.16ms]
+(pass) iPhone keeps checking a retried inbox after showing the new sources [0.18ms]
+(pass) iPhone Search clears its failed title read as soon as titles recover during an inbox retry [0.13ms]
+(pass) iPhone reports a failed source read while it finishes checking the inbox [0.15ms]
+(pass) an iPhone inbox retry follows the latest refresh without holding navigation [0.14ms]
+(pass) a source the AI files after the add loses No skill by itself, and its row is then left alone [0.23ms]
+(pass) reading a just-added source again fails quietly and is tried again, and one gone from the library is dropped [0.18ms]
+(pass) a just-added source's late answer never replaces rows read after it was asked [0.12ms]
+
+apps/desktop/test/lines.test.ts:
+(pass) a row that leaves the list hands the selection to the row after it [0.08ms]
+(pass) a selected lesson whose course is collapsed hands the selection to its course, not past it [0.03ms]
+(pass) a course's lessons listed one by one stand in course order, in the places their touches give them (month rehearsal) [0.29ms]
+(pass) a course he is reading stands where its open lesson was last touched, not where a finished one was [0.11ms]
+
+apps/desktop/test/import-actions.test.ts:
+(pass) import Undo and Redo keep later filings and the exercise's original skill [694.27ms]
+(pass) a malformed import filing refuses the entire change [251.18ms]
+(pass) import Undo and Redo touch only the topic skills added by sharing on Mac [421.75ms]
+(pass) a shared file carries both changes back to Mac Undo [600.27ms]
+(pass) import Undo and Redo touch only the topic skills added by sharing on iPhone [356.49ms]
+(pass) a shared file carries both changes back to iPhone Undo [511.89ms]
+(pass) Undo and Redo restore the playlist order without new skills [499.75ms]
+(pass) Undo and Redo restore the playlist order with new skills [645.34ms]
+(pass) Undo and Redo of a new lesson leave an exercise created after import alone (F1820) [426.62ms]
+(pass) Undo pauses automatic retrieval of a partial shared playlist until Redo [629.42ms]
+(pass) Undo of Keep as source survives opening the post and a later enrichment stamp [314.62ms]
+(pass) Redo of Keep as source survives leaving the Reader after Undo [631.91ms]
+(pass) adding an open Feed preview by Mac Add can be undone until it has work of its own [477.23ms]
+(pass) adding an open Feed preview by Mac share can be undone until it has work of its own [472.29ms]
+(pass) adding an open Feed preview by iPhone share can be undone until it has work of its own [411.74ms]
+(pass) Redo of a Feed import with a filing leaves history when its preview has expired [302.52ms]
+(pass) Redo never adopts a Finder edit made after Feed Undo [298.78ms]
+(pass) a synced post edited after Feed Undo survives close without a local receipt (F1822) [415.26ms]
+(pass) a synced post edited after Feed Undo survives cleanup without a local receipt (F1822) [223.91ms]
+(pass) leaving an ordinary Feed preview still discards it immediately [112.25ms]
+(pass) a note arriving after Undo outlives the Feed preview and its Redo [299.79ms]
+(pass) Undo of a Feed import leaves a post filed later safe from close and cleanup [236.18ms]
+(pass) a kept source with nothing new has no Undo [238.19ms]
+(pass) a failed batch Undo or Redo leaves every source as it was and permits retry [1238.24ms]
+(pass) overlapping filing and import Undo settle in the order asked [436.16ms]
+(pass) a refused source save rolls back exercise, topic and archived skill edits before import retry [627.64ms]
+(pass) Undo and Redo restore only the skills revived by a new source [582.59ms]
+(pass) Undo and Redo restore only the skills revived by a kept source [652.69ms]
+(pass) Undo and Redo restore only the skills revived by a iPhone share [599.29ms]
+(pass) a failed import Redo restores the skill archive as well as the source [842.87ms]
+(pass) import Redo leaves a later filing to its owner on the next Undo [450.99ms]
+(pass) a failed batch Undo leaves a filing another device already removed alone [411.68ms]
+(pass) import Redo preserves independent exercise and topic filings on the next Undo [455.07ms]
+(pass) an import leaves a source and skill archived on another device alone [472.69ms]
+(pass) an import leaves a source and skill restored on another device alone [587.93ms]
+(pass) replaying a filing does not revive a skill archived after the import [428.91ms]
+(pass) Undo of a Feed import keeps the other device’s rename through close and cleanup [305.05ms]
+(pass) Undo of a Feed import keeps the other device’s archive through close and cleanup [291.40ms]
+(pass) Undo of a Feed import keeps the other device’s pin through close and cleanup [292.10ms]
+(pass) Undo of a Feed import keeps the other device’s text through close and cleanup [237.51ms]
+(pass) Undo of a Feed import keeps the other device’s rename with an enrichment stamp through close and cleanup [230.75ms]
+(pass) Undo of a Later-only post keeps it reachable after unfollowing (cached: false) [244.23ms]
+(pass) Undo of a Later-only post keeps it reachable after unfollowing (cached: true) [245.20ms]
+(pass) Undo of Keep as source protects a rename made on another device [418.17ms]
+
+apps/desktop/test/source-filters.test.ts:
+(pass) All sources filters (D286) > values in a field widen, fields narrow together [0.09ms]
+(pass) All sources filters (D286) > unfiled sources are found under No skill [0.10ms]
+(pass) All sources filters (D286) > a field's values list most sources first, an author without one left out [0.04ms]
+(pass) All sources filters (D286) > picking toggles, and a field with nothing picked goes [0.08ms]
+(pass) All sources filters (D286) > All sources shows the Filter word and the tags in its search, and the empty list says so [0.43ms]
+(pass) filters after review (D286) > unticking a chip's last value keeps its list open until it closes [0.22ms]
+(pass) filters after review (D286) > an open course lists only its lessons the filters keep [0.09ms]
+(pass) filters after review (D286) > a filter that hides picked sources lets go of the pick [0.07ms]
+(pass) filters after review (D286) > a closed chip builds no option list [0.02ms]
+(pass) a file that imports as an article shows and filters as what its kept original is [0.08ms]
+
+apps/desktop/test/add-keeps-draft.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) a Browser tab that fails to come in leaves what he typed in the box, and the field has the keys again [21.82ms]
+You called act(async () => ...) without await. This could lead to unexpected testing behaviour, interleaving multiple act calls and mixing their scopes. You should - await act(async () => ...);
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+(pass) an add that fails after he closed the box is back in it at the next open [7.50ms]
+(pass) a Browser tab he cancels leaves what he typed in the box [8.68ms]
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+(pass) an add he cancels after closing the box is back in it at the next open [6.64ms]
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+(pass) adds that fail after he closed the box come back one at a time, after what he left there since [14.07ms]
+(pass) while an add runs, its skills can't be changed [3.08ms]
+(pass) a link to a PDF is named in the box, and its site's feed is not offered in its place (month rehearsal, mind M21) [1211.80ms]
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. 
+(pass) a skill made in the box and ↵ again at once: the add waits for the skill and goes in it [19.90ms]
+
+apps/desktop/test/phone-add.test.ts:
+(pass) phone Add: links are queued, any other words are one text source, as in the Mac's Add box [0.12ms]
+(pass) a paste of only invisible characters is empty, on the Mac and the phone (F557) [0.03ms]
+(pass) a pasted list keeps its HTML, so its items come in as a list (F556) [0.05ms]
+
+apps/desktop/test/course-filters.test.ts:
+(pass) course kind filters show matching lessons in their own tabs on both devices [0.10ms]
+(pass) course author filters show matching lessons in their own tabs on both devices [0.02ms]
+(pass) unfiltered courses stay grouped until every lesson is done; Archive stays flat [0.06ms]
+
+apps/desktop/test/show-added.test.tsx:
+(pass) Show an addition opens Reading over the remembered Note once [73.21ms]
+(pass) Show an addition opens Reading over the mounted Note once [8.66ms]
+
+ 114 pass
+ 0 fail
+ 483 expect() calls
+Ran 114 tests across 9 files. [21.25s]

@@ -1,0 +1,30 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/tutor-selection.test.tsx:
+17 |     <Tutor chat={chat} docked={false} onFit={() => {}} reading={{ id: "s", title: "Controls", skills: [] }}
+18 |       selection={words} lastSelection={() => words} skillPage={null} sources={[]} skills={[]}
+19 |       onOpen={() => {}} onClose={() => {}} onQuiz={() => {}} onWrite={() => {}} />
+20 |   </HintProvider>));
+21 |   await act(async () => slot.querySelector<HTMLButtonElement>(".tutor-starters button")!.click());
+22 |   expect(sent[0]).toMatchObject({ message: "Explain this simply", selected: words, item: "s" });
+                       ^
+error: expect(received).toMatchObject(expected)
+
+  {
+    "item": "s",
+    "message": "Explain this simply",
+-   "selected": "Withhold the notes.",
++   "title": "Controls",
+  }
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/tutor-selection.test.tsx:22:19)
+      at async withRoot (~/Developer/ore-swarm-fix/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) a reading starter takes the selected words once and leaves the typed draft and its files [76.54ms]
+
+ 0 pass
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [280.00ms]

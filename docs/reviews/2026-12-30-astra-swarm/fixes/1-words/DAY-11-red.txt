@@ -1,0 +1,27 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/finish-exit.test.tsx:
+79 | test("a recall left unsaved is absent from the Finish receipt, even over an earlier recall", () => panel(async ({ click, reply, slot }) => {
+80 |   reply.set("recall", () => { throw new Error("disk full"); });
+81 |   reply.set("show", () => ({ annotations: [{ intent: "keep" }] }));
+82 |   await click("Continue");
+83 |   await click("Mark done without saving");
+84 |   expect(slot.querySelector(".quiz-made-list")?.textContent).toBe("1 highlight");
+                                                                  ^
+error: expect(received).toBe(expected)
+
+Expected: "1 highlight"
+Received: "Your recall, saved to the source note1 highlight"
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:84:62)
+      at async <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:42:11)
+      at async withRoot (~/Developer/ore-swarm-fix/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) a recall left unsaved is absent from the Finish receipt, even over an earlier recall [27.47ms]
+(pass) Finish counts a recall saved on retry even if feedback fails [8.07ms]
+(pass) Finish with no recall or highlights omits the list [5.45ms]
+
+ 2 pass
+ 4 filtered out
+ 1 fail
+ 5 expect() calls
+Ran 3 tests across 1 file. [278.00ms]

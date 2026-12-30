@@ -1,0 +1,52 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/keys.test.ts:
+(pass) shortcut editor (Settings › Keyboard shortcuts) > a combo another command has is refused, then taken with replace, leaving that one not assigned [0.54ms]
+(pass) shortcut editor (Settings › Keyboard shortcuts) > the diagram editor's keys only clash with each other [0.15ms]
+(pass) shortcut editor (Settings › Keyboard shortcuts) > Review's own keys clash only with the keys that work in Review [0.15ms]
+(pass) shortcut editor (Settings › Keyboard shortcuts) > any shortcut can be removed, and a menu click still runs it [0.34ms]
+(pass) shortcut editor (Settings › Keyboard shortcuts) > undo puts back the keymap as it was [0.10ms]
+(pass) shortcut editor (Settings › Keyboard shortcuts) > reserved and modifier rules still hold [0.01ms]
+(pass) shortcut editor (Settings › Keyboard shortcuts) > the Mac's own keys and the app's fixed ones are refused, so a global shortcut never takes paste or select-all from a field [0.12ms]
+(pass) shortcut editor: Review's keys > Undo and Redo work in Review too, so Review's own keys meet them [0.02ms]
+(pass) shortcut editor: Review's keys > Review's rating and confidence digits are taken for every key that works in Review [0.06ms]
+(pass) shortcut editor: the player's second keys (YouTube's K J L) > K, J and L are second keys for play, back and forward, and L stays Listen [0.03ms]
+(pass) shortcut editor: the player's second keys (YouTube's K J L) > Listen works only on a source with no sound of its own, so it never meets the keys that need one [0.05ms]
+(pass) shortcut editor: the player's second keys (YouTube's K J L) > they still meet every key that works on a playing source, and read-aloud's own keys meet Listen [0.05ms]
+(pass) every shortcut has its own name, so the editor's messages say which one [0.08ms]
+(pass) a key he saved on a command wins over a new default on the same key, which loads not assigned [1.56ms]
+(pass) a saved shortcut the rules now refuse is dropped when the keymap loads [1.25ms]
+(pass) the shortcuts sheet lists no key for the main-point line, which D32 dropped [0.08ms]
+(pass) the sheet lists the Go to keys in the order of their digits: Home ⌘0, To read ⌘1, Done ⌘2, Feed ⌘3 [0.07ms]
+(pass) the highlight popup's three buttons are 1, 2 and 3, left to right, and 0 clears them (Tyler, 2026-12-30) [1.31ms]
+(pass) New exercises a day offers the value in the library when it is off the list, so one is always shown picked [55.53ms]
+
+apps/desktop/test/finish-busy.test.ts:
+(pass) Continue says what it is waiting for: a part left out, the key points of a source finished partway, or a save [0.12ms]
+
+apps/desktop/test/tutor.test.ts:
+(pass) @ lists skills and sources whose name holds the query, a name starting with it first, then a word starting with it [0.15ms]
+(pass) @ leaves out what he already pointed at, and lists eight at most [0.08ms]
+(pass) a message on a skill's page points at the @s in effect and that skill, once even if he @s it too [0.03ms]
+
+apps/desktop/test/finish.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) Finish links both key points to one shared passage (F905) [108.84ms]
+(pass) a key point the check left out goes from the screen with its mark [19.36ms]
+(pass) No idea after Sure is never told he was sure (F2431) [12.63ms]
+(pass) No idea in Finish shows the key points as missed at once and asks no AI (F2315) [7.55ms]
+(pass) a check that fails after he has gone on is not the next question's failure (F2432) [12.94ms]
+(pass) Finish with an AI that doesn't answer says it is slow and lets him go on with every question [9.63ms]
+(pass) Finish with an AI that doesn't answer says it is slow and lets him go on with every question [6.85ms]
+(pass) a partway finish marks his answer on the key points he had read, and one found nowhere [8.44ms]
+(pass) a heading over the source's first words is never the place he read to [13.04ms]
+(pass) a finish partway, before its questions are made, saves where he stopped for them [9.02ms]
+(pass) a finish begun on the iPhone covers what he read there, though the Mac's own place is half way [0.16ms]
+(pass) a question answered only past where he stopped is not marked against him [6.42ms]
+(pass) the line he wrote on where he'd use a source, as in a finish on the iPhone, shows over the field on the next finish [4.07ms]
+(pass) Finish takes ⌘⌫ from its answer and leaves the tutor and other editors alone [8.00ms]
+
+ 37 pass
+ 0 fail
+ 141 expect() calls
+Ran 37 tests across 4 files. [394.00ms]

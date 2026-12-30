@@ -1,0 +1,23 @@
+bun test v1.4.4 (38afee6c8)
+
+packages/core/test/notes.test.ts:
+250 |   const { lib, id } = await setup();
+251 |   const quote = () => appendNote(lib, id, "> Withhold the notes.", "From the tutor");
+252 |   for (const line of ["My control.", "My control.\n\nA second thought.\n"]) {
+253 |     await setNotes(lib, id, line);
+254 |     const added = await quote();
+255 |     expect(added.before).toBe(line);
+                               ^
+error: expect(received).toBe(expected)
+
+Expected: "My control."
+Received: undefined
+
+      at <anonymous> (~/Developer/ore-swarm-fix/packages/core/test/notes.test.ts:255:26)
+(fail) Undo a tutor quote keeps the line saved before the append, also after Redo [43.74ms]
+
+ 0 pass
+ 15 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [135.00ms]

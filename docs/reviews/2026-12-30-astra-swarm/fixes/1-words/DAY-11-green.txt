@@ -1,0 +1,47 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/finish-busy.test.ts:
+(pass) Continue says what it is waiting for: a part left out, the key points of a source finished partway, or a save [0.09ms]
+
+apps/desktop/test/finish.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) Finish links both key points to one shared passage (F905) [148.37ms]
+(pass) a key point the check left out goes from the screen with its mark [17.23ms]
+(pass) No idea after Sure is never told he was sure (F2431) [11.00ms]
+(pass) No idea in Finish shows the key points as missed at once and asks no AI (F2315) [7.60ms]
+(pass) a check that fails after he has gone on is not the next question's failure (F2432) [13.16ms]
+(pass) Finish with an AI that doesn't answer says it is slow and lets him go on with every question [6.50ms]
+(pass) Finish with an AI that doesn't answer says it is slow and lets him go on with every question [5.62ms]
+(pass) a partway finish marks his answer on the key points he had read, and one found nowhere [8.26ms]
+(pass) a heading over the source's first words is never the place he read to [10.19ms]
+(pass) a finish partway, before its questions are made, saves where he stopped for them [7.13ms]
+(pass) a finish begun on the iPhone covers what he read there, though the Mac's own place is half way [0.13ms]
+(pass) a question answered only past where he stopped is not marked against him [6.51ms]
+(pass) the line he wrote on where he'd use a source, as in a finish on the iPhone, shows over the field on the next finish [3.69ms]
+(pass) Finish takes ⌘⌫ from its answer and leaves the tutor and other editors alone [10.03ms]
+
+apps/desktop/test/finish-exit.test.tsx:
+(pass) Finish owns Undo and drafts once on Home [17.72ms]
+(pass) Finish owns Undo and drafts once on Done [8.04ms]
+(pass) Finish owns Undo and drafts once on Home while saving [4.76ms]
+(pass) an undone or failed Finish leaves nothing to draft on exit [6.98ms]
+(pass) a recall left unsaved is absent from the Finish receipt, even over an earlier recall [5.46ms]
+(pass) Finish counts a recall saved on retry even if feedback fails [4.69ms]
+(pass) Finish with no recall or highlights omits the list [3.45ms]
+(pass) Undo during the status save still owns the finish after navigation [3.16ms]
+(pass) Redo can draft once if Undo stopped Finish while waiting for feedback [4.58ms]
+
+packages/core/test/finish.test.ts:
+(pass) prequestion attempts and free recall (D18) > before/after and recall round-trip through doc.md; body and text_sha256 untouched [45.72ms]
+(pass) prequestion attempts and free recall (D18) > prequestion n out of range and flag validation [17.12ms]
+(pass) prequestion attempts and free recall (D18) > new recall text overwrites the old and clears its feedback [18.85ms]
+(pass) prequestion attempts and free recall (D18) > finishing again: a recall that grows the earlier one takes its place in the note; a new one goes beside it [27.44ms]
+(pass) prequestion attempts and free recall (D18) > a recall that grows the earlier one replaces it only under its own heading, never his other sections [0.06ms]
+(pass) prequestion attempts and free recall (D18) > a line for a note with no heading goes after what he has there, and before the first heading or a dig [0.26ms]
+(pass) prequestion attempts and free recall (D18) > his wording of a recalled part goes at the end of that part, found by its place, whatever its level (D441) [0.10ms]
+(pass) ore notes --append refuses a place with no heading to put it under, rather than writing somewhere else [26.90ms]
+
+ 32 pass
+ 0 fail
+ 130 expect() calls
+Ran 32 tests across 4 files. [627.00ms]

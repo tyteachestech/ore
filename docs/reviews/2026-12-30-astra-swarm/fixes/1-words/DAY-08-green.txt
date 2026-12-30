@@ -1,0 +1,87 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/anchor-reader.test.ts:
+(pass) core locates the same shown passage as the reader across links and entities (F6) [14.03ms]
+(pass) a selection after an emoji uses the same offsets as the shown-text map (F6) [0.15ms]
+
+apps/desktop/test/tutor.test.ts:
+(pass) @ lists skills and sources whose name holds the query, a name starting with it first, then a word starting with it [0.13ms]
+(pass) @ leaves out what he already pointed at, and lists eight at most [0.07ms]
+(pass) a message on a skill's page points at the @s in effect and that skill, once even if he @s it too [0.05ms]
+
+apps/desktop/test/highlights.test.ts:
+(pass) a new highlight shows at once under a stand-in, and answers to either id once it is saved [5.45ms]
+(pass) a type and a note given before the save lands are kept through it, and written to the saved highlight in order [11.93ms]
+(pass) ⌘Z right after a drag takes the new highlight back once its save is in, whole, and ⇧⌘Z brings it back [11.66ms]
+(pass) a passage already highlighted gives that highlight back: no second one, its step resizes the original [5.22ms]
+(pass) a highlight whose save fails leaves the list and the history [6.75ms]
+(pass) a type that fails to save goes back to what it was, off the history, and says why [5.47ms]
+(pass) clearing every mark that fails to save brings them all back [5.24ms]
+(pass) a type's Undo writes the old type after it, and one that fails is the history's to report [10.29ms]
+(pass) the same type again changes nothing on the history [5.15ms]
+(pass) a note that fails to save is kept for the next time its highlight opens [6.43ms]
+(pass) a removed highlight goes at once with its step held for the write, and comes back if the write fails [9.25ms]
+(pass) a fresh highlight he drops leaves no step behind [6.46ms]
+(pass) a key point typed with nothing selected shows at once, then is the saved one with its step; a failed save takes it off [7.87ms]
+(pass) a looked-up mark shows at once and stays when its save fails [5.25ms]
+(pass) writes to one highlight go out one at a time, in the order he made them [7.73ms]
+(pass) a read again keeps his copy of a highlight until every write to it has landed [7.78ms]
+(pass) a read again keeps a highlight still being made, and lists it once when its save has landed [5.17ms]
+(pass) a highlight saved while the library was being read stays when that older read arrives [6.52ms]
+(pass) a highlight grown over a passage keeps its new span when an older read arrives [5.22ms]
+(pass) a highlight he removed stays gone, and one ⌘Z brought back stays, when the library is read again before the write lands [7.59ms]
+(pass) ⌘Z right after a drag over a passage already highlighted leaves that older highlight alone [5.19ms]
+(pass) a highlight removed from the list while it is still saving is removed under its saved id [6.39ms]
+(pass) a typed key point still saving takes a change under its saved id [9.12ms]
+(pass) a typed key point removed while it is still saving goes, and stays gone [6.49ms]
+(pass) a highlight removed twice while it is still saving, or taken back with ⌘Z first, is removed once [6.42ms]
+(pass) a typed key point takes what the library saved when he changed nothing meanwhile [3.89ms]
+(pass) a type set on a new highlight while it saves stays when the save gives back the highlight already there [6.25ms]
+(pass) a change or a removal that landed while an older read was out stays when that read arrives [7.86ms]
+(pass) another source opened takes the library's list whole [3.87ms]
+(pass) the closing count waits for every change still saving, the ones begun meanwhile too [10.26ms]
+(pass) Undo after removing a highlight restores it with the note that was still saving [7.80ms]
+(pass) a failed earlier highlight intent edit leaves the newer successful edit visible [6.55ms]
+(pass) a failed earlier highlight note edit leaves the newer successful edit visible [6.41ms]
+(pass) a failed highlight type edit cannot roll back a later choice of the same type [7.73ms]
+(pass) an older note failure on a stand-in cannot hide an edit under its saved id [6.41ms]
+(pass) Undo of a note change leaves a note restored since, and says so [6.47ms]
+(pass) a note the library kept above another window's shows as stored, and its Undo leaves both and says so [6.47ms]
+(pass) one passage can request practice, ask a question and plan a try before its first save lands [10.34ms]
+(pass) a failed plan save and a merged question leave the note and each other alone, even after hiding the fields [11.64ms]
+(pass) extending a try with a key point keeps the plan and shows the new mark from the save [3.98ms]
+(pass) undoing an extension by shortcut takes back its new Try it in the same step and preserves a later Question [6.44ms]
+(pass) the colour a highlight changes from and to is the one on the page: several marks read as plain [3.85ms]
+(pass) Undo during a resize waits for the edge, keeps the note and redoes just the edge [7.84ms]
+(pass) two quick edge moves wait for the real id and a failed second move restores the first [6.48ms]
+
+apps/desktop/test/tutor-selection.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) a reading starter takes the selected words once and leaves the typed draft and its files [85.69ms]
+
+apps/desktop/test/tutor-waiting.test.tsx:
+(pass) a message waiting on a reply is in its chat after a relaunch, the one on screen [59.05ms]
+(pass) a message waiting on a reply is in its chat after a relaunch, one he had left [28.42ms]
+(pass) a message waiting on a reply stays kept while the library can't be read, and has a chat of its own if its chat is gone [28.10ms]
+(pass) a crash just after a waiting message was saved never adds it twice: the app left it waiting [27.26ms]
+(pass) a crash just after a waiting message was saved never adds it twice: the app sent it as its reply landed [28.35ms]
+(pass) only words for the chat on screen wake the miner's lamp, even after switching back or stopping [21.68ms]
+(pass) a reply failing in a chat he left leaves the message waiting in this one [23.04ms]
+(pass) a message waiting in a chat he left stays kept when that chat can't be read as its reply lands [22.96ms]
+(pass) two waiting messages that join keep the words each was asked about [20.12ms]
+
+apps/desktop/test/reader-source.test.ts:
+(pass) leaving before the read starts or before its answer never opens or marks a source [2.79ms]
+(pass) a successful return clears an opening error and only the latest read can affect the document [7.58ms]
+(pass) keep the skills and highlight saves that cross a read, recover drafts only against their original notes [9.33ms]
+(pass) a failed reread leaves the open page, reports unreadable text once and distinguishes a removed source [10.15ms]
+(pass) check only the open source for prequestions and discard a check overtaken by a fresh read [7.79ms]
+(pass) Try again checks the folder once before reopening, even when another wake follows [7.68ms]
+(pass) an author typed while the page reads again after a rename stays on screen (month rehearsal, mind M33) [9.56ms]
+(pass) a filing saved from another screen while the source is open shows in the Reader once it lands [6.57ms]
+(pass) a course's filing reaches its open lesson, and a filing that saves while the Reader reads again is read after [10.32ms]
+
+ 68 pass
+ 0 fail
+ 309 expect() calls
+Ran 68 tests across 6 files. [1053.00ms]

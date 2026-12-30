@@ -1,0 +1,110 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/finish-exit.test.tsx:
+46 | for (const exit of ["Home", "Done", "Home while saving"]) {
+47 |   test(`Finish owns Undo and drafts once on ${exit}`, () => panel(async ({ click, calls, reply, leave, history, slot }) => {
+48 |     const save = Promise.withResolvers<void>();
+49 |     if (exit === "Home while saving") reply.set("status", () => save.promise);
+50 |     await click("Just mark done");
+51 |     expect(history.undoName).toContain("Finished");
+                                  ^
+error: Received value must be an array type, or both received and expected values must be strings.
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:51:30)
+      at async <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:42:11)
+      at async withRoot (~/Developer/ore-swarm-fix/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Finish owns Undo and drafts once on Home [23.29ms]
+46 | for (const exit of ["Home", "Done", "Home while saving"]) {
+47 |   test(`Finish owns Undo and drafts once on ${exit}`, () => panel(async ({ click, calls, reply, leave, history, slot }) => {
+48 |     const save = Promise.withResolvers<void>();
+49 |     if (exit === "Home while saving") reply.set("status", () => save.promise);
+50 |     await click("Just mark done");
+51 |     expect(history.undoName).toContain("Finished");
+                                  ^
+error: Received value must be an array type, or both received and expected values must be strings.
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:51:30)
+      at async <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:42:11)
+      at async withRoot (~/Developer/ore-swarm-fix/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Finish owns Undo and drafts once on Done [6.59ms]
+46 | for (const exit of ["Home", "Done", "Home while saving"]) {
+47 |   test(`Finish owns Undo and drafts once on ${exit}`, () => panel(async ({ click, calls, reply, leave, history, slot }) => {
+48 |     const save = Promise.withResolvers<void>();
+49 |     if (exit === "Home while saving") reply.set("status", () => save.promise);
+50 |     await click("Just mark done");
+51 |     expect(history.undoName).toContain("Finished");
+                                  ^
+error: Received value must be an array type, or both received and expected values must be strings.
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:51:30)
+      at async <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:42:11)
+      at async withRoot (~/Developer/ore-swarm-fix/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Finish owns Undo and drafts once on Home while saving [4.30ms]
+71 |   reply.delete("status");
+72 |   await click("Just mark done");
+73 |   await act(async () => { history.undo(); });
+74 |   await leave();
+75 |   expect(calls.some(([cmd]) => cmd === "enrich")).toBe(false);
+76 |   expect(calls.at(-1)?.[2]).toBe("reading");
+                                 ^
+error: expect(received).toBe(expected)
+
+Expected: "reading"
+Received: undefined
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:76:29)
+      at async <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:42:11)
+      at async withRoot (~/Developer/ore-swarm-fix/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) an undone or failed Finish leaves nothing to draft on exit [8.79ms]
+
+ 0 pass
+ 4 fail
+ 6 expect() calls
+Ran 4 tests across 1 file. [294.00ms]
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/finish-exit.test.tsx:
+110 |   await click("Just mark done");
+111 |   await act(async () => { history.undo(); });
+112 |   await leave();
+113 |   await act(async () => save.resolve());
+114 |   expect(calls.filter(([cmd]) => cmd === "status").map((a) => a[2])).toEqual(["done", "reading"]);
+115 |   expect(calls.some(([cmd]) => cmd === "enrich")).toBe(false);
+                                                        ^
+error: expect(received).toBe(expected)
+
+Expected: false
+Received: true
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:115:51)
+      at async <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:42:11)
+      at async withRoot (~/Developer/ore-swarm-fix/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Undo during the status save still owns the finish after navigation [25.82ms]
+
+ 0 pass
+ 7 filtered out
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [316.00ms]
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/finish-exit.test.tsx:
+127 |   expect(calls.some(([cmd]) => cmd === "enrich")).toBe(false);
+128 |   await act(async () => { history.undo(); });
+129 |   await act(async () => feedback.resolve());
+130 |   expect(calls.some(([cmd]) => cmd === "enrich")).toBe(false);
+131 |   await act(async () => { history.redo(); });
+132 |   expect(calls.filter(([cmd]) => cmd === "enrich")).toHaveLength(1);
+                                                          ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 1
+Received length: 0
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:132:53)
+      at async <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish-exit.test.tsx:42:11)
+      at async withRoot (~/Developer/ore-swarm-fix/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Redo can draft once if Undo stopped Finish while waiting for feedback [30.61ms]
+
+ 0 pass
+ 8 filtered out
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [283.00ms]

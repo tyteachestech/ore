@@ -1,0 +1,38 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/show-added.test.tsx:
+24 |   if (mounted) {
+25 |     await show();
+26 |     expect(view()).toBe("note");
+27 |   }
+28 |   await show("added");
+29 |   expect(view()).toBe("read");
+                      ^
+error: expect(received).toBe(expected)
+
+Expected: "read"
+Received: "note"
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/show-added.test.tsx:29:18)
+      at async withRoot (~/Developer/ore-swarm-fix/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Show an addition opens Reading over the remembered Note once [82.42ms]
+24 |   if (mounted) {
+25 |     await show();
+26 |     expect(view()).toBe("note");
+27 |   }
+28 |   await show("added");
+29 |   expect(view()).toBe("read");
+                      ^
+error: expect(received).toBe(expected)
+
+Expected: "read"
+Received: "note"
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/show-added.test.tsx:29:18)
+      at async withRoot (~/Developer/ore-swarm-fix/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Show an addition opens Reading over the mounted Note once [8.51ms]
+
+ 0 pass
+ 2 fail
+ 3 expect() calls
+Ran 2 tests across 1 file. [363.00ms]

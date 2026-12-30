@@ -1,0 +1,36 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/finish.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+302 |       await press(tutor.querySelector("textarea")!);
+303 |       if (mode) await press(tutor.querySelector("button")!);
+304 |     }
+305 |     await press(answer, true);
+306 |     await press(answer, false, true);
+307 |     expect(writes).toEqual([]);
+                         ^
+error: expect(received).toEqual(expected)
+
+- []
++ [
++   [
++     "prequestion",
++     "finish-focused-keys",
++     "1",
++     "--after=no idea",
++   ],
++ ]
+
+- Expected  - 1
++ Received  + 8
+
+      at <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish.test.tsx:307:20)
+      at async finish (~/Developer/ore-swarm-fix/apps/desktop/test/finish.test.tsx:41:11)
+      at async <anonymous> (~/Developer/ore-swarm-fix/apps/desktop/test/finish.test.tsx:286:9)
+(fail) Finish takes ⌘⌫ from its answer and leaves the tutor and other editors alone [161.30ms]
+
+ 0 pass
+ 13 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [263.00ms]
