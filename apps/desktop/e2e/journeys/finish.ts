@@ -95,11 +95,12 @@ journey("prequestion: a visible No idea and Save & next advance once, like ? and
   await field.press("Shift+Enter");
   await page.keyboard.type("feel easy?");
   // Typing scrolls the page to its line, and that scroll can land after the pointer does, 40 ms later in one run. It
-  // closes the hint, which then waits for the pointer to leave: faster than any hand, so the scroll goes first.
-  await page.evaluate(() => new Promise<void>((done) => {
+  // closes the hint, which then waits for the pointer to leave: faster than any hand, so the scroll goes first. The
+  // page hears of a scroll as it draws its next frame, which a busy machine can put off for longer than any fixed wait.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
     let quiet = setTimeout(done, 150);
     addEventListener("scroll", () => { clearTimeout(quiet); quiet = setTimeout(done, 150); }, true);
-  }));
+  }))));
   await save.hover();
   await hint.filter({ hasText: "↵" }).waitFor({ timeout: 2400 });
   await save.click();
