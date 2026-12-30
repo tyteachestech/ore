@@ -8618,6 +8618,31 @@ describe("shapes the live check found", () => {
     expect(kept).not.toContain("other.example");
   });
 
+  test("a site that sends a few pictures at a time is asked again while more come", async () => {
+    const PNG = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(200, 1)]);
+    const pictures = Array.from({ length: 30 }, (_, i) => `<figure><img src="https://site.example/${i}.png" alt="Picture ${i}"></figure>`).join("");
+    let asked = 0;
+    let stuck = false;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.endsWith(".png")) return new Response(page("Scores", `<h1>Scores</h1>${prose("scores", 6)}${pictures}`), { headers: { "content-type": HTML } });
+      return !stuck && asked++ % 14 < 8 ? new Response(Buffer.concat([PNG, Buffer.from(url)]), { headers: { "content-type": "image/png" } })
+        : new Response("Too Many Requests", { status: 429, headers: { "content-type": "text/plain", "retry-after": "0" } });
+    }) as typeof fetch;
+    expect((await addSource(await tempLibrary(), "https://site.example/scores")).body).not.toContain("https://site.example/");
+    // One that sends no more is left alone.
+    stuck = true;
+    expect((await addSource(await tempLibrary(), "https://site.example/scores")).body.match(/\]\(https:/g)).toHaveLength(30);
+  });
+
+  test("a sound beside a score is a link to it, and a chord's kind is raised as the page has it", async () => {
+    const doc = await htmlToDoc(page("Cadence", `<h1>Cadence</h1>${prose("cadences", 6)}<figure><img src="https://site.example/score.png" alt="A score" width="400" height="120"><audio controls><source src="//site.example/score.mp3" type="audio/mpeg"><p>Audio playback is not supported in your browser. You can <a href="//site.example/score.mp3">download the audio file</a>.</p></audio></figure><p>The major seventh is written G<sup>△7</sup>, the diminished D<sup>°7</sup> or vii<sup>⦰7</sup>, and 2<sup>n</sup> is a power.</p>${prose("chords", 4)}<audio><source src="/click.mp3">Your browser can’t play this.</audio>`), "https://site.example/cadence");
+    expect(doc.markdown).toContain("[Listen](https://site.example/score.mp3)");
+    expect(doc.markdown).toContain("![A score](https://site.example/score.png)");
+    expect(doc.markdown).not.toMatch(/browser|<audio|click\.mp3/);
+    expect(doc.markdown).toContain("written G△⁷, the diminished D°⁷ or vii⦰⁷, and 2ⁿ is a power");
+  });
+
   test("a long page of numbered sections comes in whole, its cross-references with their words", async () => {
     const section = (n: number) => `<section id="s${n}"><h2 id="n-${n}"><a href="#section-${n}" class="section-number selfRef">${n}. </a><a href="#n-${n}" class="section-name selfRef">Rule ${n}</a></h2>
       <p id="p-${n}">Rule ${n} follows what <a href="#section-1" class="auto internal xref">Section 1</a> says about messages between a client and a server, and adds one case of its own.<a href="#p-${n}" class="pilcrow">¶</a></p>${prose(`rule ${n}`, 2)}</section>`;

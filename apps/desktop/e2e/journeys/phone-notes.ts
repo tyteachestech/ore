@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
+import { createItem } from "../../../../packages/core/src/items";
 import type { Locator, Page } from "playwright";
 import { AGENTS, editorAwake, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab, phoneTries } from "../harness";
 import { phoneSkillReady } from "../../scripts/bench-phone-ux";
@@ -332,6 +333,31 @@ const openLearning = async (page: Page) => {
   await page.locator(".phone-skill-note h2").filter({ hasText: "Spacing" }).waitFor();
   await slid(page);
 };
+
+journey("phone: a small drawing in a skill's note keeps to the page, and a question on a long passage has its answer box in sight (month 7)", async (page) => {
+  const said = "Many years ago, in a study of chimpanzees, researchers saw them make up after a fight. ".repeat(5).trim();
+  let item = "";
+  await withParts(page, async () => {
+    const dir = join(PHONE_LIB, "skills", "learning");
+    mkdirSync(join(dir, "diagrams"), { recursive: true });
+    writeFileSync(join(dir, "diagrams", "loop.excalidraw"), JSON.stringify({ type: "excalidraw", version: 2, elements: [{ id: "a", type: "rectangle", x: 0, y: 0, width: 160, height: 70, angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, roughness: 0, opacity: 100, seed: 1, version: 1, isDeleted: false, boundElements: [], groupIds: [], roundness: null }], appState: {}, files: {} }));
+    const cli = join(import.meta.dir, "../../../../packages/cli/src/ore.ts");
+    const ore = async (...args: string[]) => JSON.parse(await $`bun ${cli} ${args} --json`.env({ ...process.env, ORE_LIBRARY: PHONE_LIB }).quiet().text()) as { id: string };
+    const made = await createItem({ root: PHONE_LIB }, { type: "article", title: "Making up", skills: ["learning"], body: `${said}\n\nMore words after it.\n` });
+    item = made.dir;
+    await ore("highlight", made.meta.id, "--exact", said, "--intent", "question", "--note", "How do I tell a real wish to make up from a test?");
+    await page.reload();
+    await openLearning(page);
+    const drawing = page.locator(".phone-skill-note .note-diagram");
+    await drawing.locator("svg").waitFor();
+    const [wide, room] = await drawing.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    if (wide! > room!) throw new Error(`a drawing 160 wide is blown up to ${wide} on a page of ${room}`);
+    const sheet = await skillSheet(page, "Questions");
+    await tap(page, sheet.locator(".desk-row").filter({ hasText: "a real wish to make up" }));
+    const box = (await sheet.locator(".desk-write textarea").boundingBox())!, view = (await sheet.boundingBox())!;
+    if (box.y + box.height > view.y + view.height) throw new Error("the answer box is below the sheet's foot, out of sight");
+  }, PARTS_NOTE + "\n![Diagram](diagrams/loop.excalidraw)\n").finally(() => item && rmSync(item, { recursive: true, force: true }));
+}, "phone");
 
 journey("phone: Recall a part of the skill note in a full sheet: he marks what he left out (no AI on the phone), reads where a source says it, and his draft outlives the sheet", async (page) => {
   const repeated = "Pulling information out of memory beats putting it back in.";

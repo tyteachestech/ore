@@ -214,7 +214,7 @@ function One({ q, onStay, skill, qs, edits, parts, cites, noteText, append, stri
           <MoreButton label="Question actions" actions={actions} className="icon-btn" />
         </header>
       </WithMenu>
-      {!own && <button className="desk-asked" onClick={openQuestion}>“{passageText(q.exact, true)}” <span>{q.item_title}</span></button>}
+      {!own && <button className="desk-asked" onClick={openQuestion}><q>{passageText(q.exact, true)}</q> <span>{q.item_title}</span></button>}
 
       {done && last && (
         <section className="desk-answer" aria-label="Your answer">

@@ -90,9 +90,12 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
     for (let i = 0; i < left.length; i += 6) await Promise.all(left.slice(i, i + 6).map(one));
   };
   await all(urls);
-  // Refused for asking too fast: that site's rest once more, after the moment it asks for.
-  const soon = [...busy].filter(([, wait]) => wait <= LONGEST);
-  if (soon.length) {
+  // Refused for asking too fast: that site's rest again, after the moment it asks for, while more come each time
+  // (Wikipedia sent 13 of an article's 43, and one more go left 30 as links).
+  for (let round = 0, had = -1; round < 5 && saved.size > had; round++) {
+    const soon = [...busy].filter(([, wait]) => wait <= LONGEST);
+    if (!soon.length) break;
+    had = saved.size;
     await new Promise((done) => setTimeout(done, Math.max(...soon.map(([, wait]) => wait)) * 1000));
     for (const [host] of soon) busy.delete(host);
     await all(urls.filter((u) => !saved.has(u) && soon.some(([host]) => site(u) === host)));
