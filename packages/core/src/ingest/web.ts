@@ -618,7 +618,7 @@ function hiddenLabels(document: Document) {
   const text = (e: Element) => (e.textContent ?? "").replace(/\s+/g, " ").trim();
   const hidden = [...document.querySelectorAll(".visually-hidden, .sr-only")];
   const shown = new Set(hidden.some((e) => text(e).length > 80) ? [...document.querySelectorAll("p, div")].filter((e) => !hidden.some((h) => h.contains(e) || e.contains(h))).map(text) : []);
-  for (const e of hidden) if (/^(?:(?:image|photo|picture|figure|media|video|caption|body)s?|(?:image|photo|picture|figure|media|video) caption)[:,]?$/i.test(text(e)) || (text(e).length > 80 && shown.has(text(e)))) e.remove();
+  for (const e of hidden) if (/^(?:(?:image|photo|picture|figure|media|caption|body)s?|(?:image|photo|picture|figure|media|video) caption)[:,]?$/i.test(text(e)) || (text(e).length > 80 && shown.has(text(e)))) e.remove();
 }
 
 /** A "Further reading" list whose entries are headings that are links: the reader takes the link off a heading, so each is a line. */
@@ -1494,16 +1494,29 @@ function figureLinks(doc: Document) {
  *  only the picture and the caption, so such a figure is a plain box of its parts (ProPublica's comparisons). */
 function figureWords(doc: Document) {
   const box = maker(doc);
+  const unseen = ".sr-only, .visually-hidden, .screen-reader-text, [class*='share' i], [class*='social' i], button";
   for (const figure of doc.querySelectorAll("figure:not([class*='ltx_']):not(:has(figure))")) {
     // The extractor takes a caption's inner box for one of the page's own, and may leave it out as links to share (BBC).
-    // An opening picture boxed with its credit's link was a badge to it, and went.
-    for (const d of figure.querySelectorAll("figcaption div, div:has(img)")) d.replaceWith(...d.childNodes);
-    if (!figure.querySelector("img, picture") || !Array.from(figure.querySelectorAll("h2, h3, h4, h5, h6, p, ul, ol, dl, table, pre, blockquote")).some((e) => e.textContent!.trim() && !e.querySelector("img, picture") && !e.closest("figcaption, [class*='caption' i], [class*='credit' i], noscript, button, table:has(img)"))) continue;
+    for (const d of figure.querySelectorAll("figcaption div")) {
+      if (d.querySelector("p, div, ul, ol")) d.replaceWith(...d.childNodes);
+      else d.replaceWith(Object.assign(box("p"), { innerHTML: d.innerHTML }));
+    }
+    // An opening picture boxed with its credit's link was a badge to it, and went. One the page hides (its dark twin) stays hidden.
+    for (const d of figure.querySelectorAll("div:has(img):has(a[href])")) {
+      if (!d.hasAttribute("hidden") && !/display\s*:\s*none/i.test(d.getAttribute("style") ?? "") && !/(?:^|\s)(?:hidden|invisible)(?:\s|$)/.test(d.getAttribute("class") ?? "")) d.replaceWith(...d.childNodes);
+    }
+    const own = (e: Element) => {
+      if (!e.textContent!.trim() || e.querySelector("img, picture") || e.closest(`figcaption, [class*='caption' i], [class*='credit' i], noscript, table:has(img), ${unseen}`)) return false;
+      const linked = Array.from(e.querySelectorAll("a[href]")).reduce((n, a) => n + a.textContent!.trim().length, 0);
+      return linked * 2 < e.textContent!.trim().length;
+    };
+    if (!figure.querySelector("img, picture") || !Array.from(figure.querySelectorAll("h2, h3, h4, h5, h6, p, ul, ol, dl, table, pre, blockquote")).some(own)) continue;
     const parts = box("div");
     if (figure.id) parts.id = figure.id;
     parts.append(...figure.childNodes);
+    for (const e of parts.querySelectorAll(unseen)) if (!e.querySelector("img, picture, table")) e.remove();
     // A picture only a page without scripts shows, when it is the one there is.
-    if (!parts.querySelector('img:not(noscript img)')) for (const n of parts.querySelectorAll('noscript:has(img)')) n.replaceWith(...n.childNodes);
+    if (!parts.querySelector("img:not(noscript img)")) for (const n of parts.querySelectorAll("noscript:has(img)")) n.replaceWith(...n.childNodes);
     for (const c of parts.querySelectorAll("figcaption")) {
       const p = box(c.querySelector("p, ul, ol") ? "div" : "p");
       p.append(...c.childNodes);
@@ -1514,11 +1527,13 @@ function figureWords(doc: Document) {
 }
 
 /** A heading inside the link to itself (`<a class="anchor" href="#x"><h2>`): the extractor takes such a link for the sign
- *  beside a heading, and the heading went with it (fasterthanli.me). */
+ *  beside a heading, and the heading went with it (fasterthanli.me). One that leads elsewhere on the page is a contents card. */
 function linkedHeads(doc: Document) {
   for (const a of doc.querySelectorAll('a[href^="#"]')) {
     const head = a.querySelector("h1, h2, h3, h4, h5, h6");
     if (!head) continue;
+    const place = doc.getElementById(a.getAttribute("href")!.slice(1));
+    if (place && !a.contains(place)) continue;
     if (a.id && !head.id) head.id = a.id;
     a.replaceWith(...a.childNodes);
   }
@@ -1536,18 +1551,18 @@ function printHidden(doc: Document) {
 }
 
 /** An article's last sections, when they are short: the extractor takes them for a sign-up box, and a guide that ends in lists
- *  lost its last chapter (sqlstyle.guide). A sign-up box has something to press; a section with nothing to press is the
- *  article's, and code in its heading says so. */
+ *  lost its last chapter (sqlstyle.guide). Two or more with nothing to press in or under them are the article's, and code in
+ *  their headings says so; one alone may be the site's (its tags, a line on the author). */
 function lastSections(doc: Document) {
   const words = (e: Element) => (e.textContent!.match(/\S+/g) ?? []).length;
+  const press = "a[href], button, input, form, iframe";
+  const sites = /^(?:tags?|topics?|categor|related|share|follow|subscri|sign up|newsletter|comments?|leave a|about (?:the )?(?:author|us|me)|(?:read|see|more) )/i;
   for (const parent of new Set(Array.from(doc.querySelectorAll("h2, h3, h4, h5, h6"), (h) => h.parentElement!))) {
-    if (words(parent) < 300) continue;
+    const heads: Element[] = [];
     let e = parent.lastElementChild;
-    // The site's own boxes under the text (share buttons, scripts).
-    while (e && !/^(?:H[2-6]|P|UL|OL|DL)$/.test(e.tagName)) e = e.previousElementSibling;
-    for (; e && words(e) <= 25 && !e.querySelector("a[href], button, input, form, iframe") && e.tagName !== "HR"; e = e.previousElementSibling) {
-      if (/^H[2-6]$/.test(e.tagName) && e.textContent!.trim()) e.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
-    }
+    for (; e && words(e) <= 25 && !e.matches(`hr, ${press}`) && !e.querySelector(press); e = e.previousElementSibling) if (/^H[2-6]$/.test(e.tagName) && e.textContent!.trim()) heads.push(e);
+    if (heads.length < 2 || heads.some((h) => sites.test(h.textContent!.trim())) || words(parent) < 300) continue;
+    for (const h of heads) h.append(Object.assign(doc.createElement("code"), { textContent: POINT }));
   }
 }
 

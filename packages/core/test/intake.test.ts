@@ -185,6 +185,30 @@ describe("import coverage: web pages", () => {
       const page = web("parts-in-odd-boxes.html").replace(/<h2 id="units">[\s\S]*<\/ul>/, "<h2>Stay by the river</h2><p>One letter a month.</p><p><a href='/join'>Join us</a></p>");
       expect((await htmlToDoc(page, "https://rivers.example/gauge/")).markdown).not.toContain("Stay by the river");
     });
+    // What the fixes above must leave as it was (the review of #1013): the same page, with one part put in.
+    const withPart = async (part: string, at: "middle" | "end" = "middle") => {
+      const page = web("parts-in-odd-boxes.html");
+      return (await htmlToDoc(at === "end" ? page.replace(/<h2 id="units">[\s\S]*<\/ul>/, part) : page.replace('<a id="recording"', `${part}<a id="recording"`), "https://rivers.example/gauge/")).markdown;
+    };
+    test("the site's own boxes at the end still go", async () => {
+      for (const end of [
+        "<h2>Stay by the river</h2><p>One letter a month.</p><div><form><input><button>Join</button></form></div>",
+        "<h3>Tags</h3><ul><li>rivers</li><li>gauges</li></ul>",
+        "<h3>About the author</h3><p>Ana Ruiz writes on rivers.</p>",
+      ]) expect(await withPart(end, "end")).toEndWith("so a wave from a passing boat does not reach it.\n");
+    });
+    test("cards that lead to the page's own sections are not sections", async () => {
+      expect(await withPart('<div class="cards"><a class="anchor-card" href="#recording"><h3>Recording gauges</h3><p>A pen and a float</p></a><a class="anchor-card" href="#flow"><h3>From height to flow</h3><p>How to draw the curve</p></a></div>')).not.toContain("### From height to flow");
+    });
+    test("a figure's hidden twin, share links and boxed credit stay as they were", async () => {
+      expect(await withPart('<figure><div style="display:none"><img src="/phone.png" alt="Small"></div><div><img src="/desk.png" alt="Large"></div><figcaption>The flow</figcaption></figure>')).not.toContain("![Small]");
+      const shared = await withPart('<figure><img src="/weir.png" alt="A weir"><ul class="share"><li><a href="https://x.com/share">Tweet</a></li></ul><p class="sr-only">Open image in viewer</p><figcaption><div>The bridge in flood</div><div>Photo by Ana Ruiz</div></figcaption></figure>');
+      expect(shared).toMatch(/!\[A weir\]\([^)]+\)\n\nThe bridge in flood\n\nPhoto by Ana Ruiz\n/);
+      expect(shared).not.toContain("Tweet");
+    });
+    test("a word only a screen reader says stays where it is all a cell has", async () => {
+      expect(await withPart('<table><tr><th>Lesson</th><th>Kind</th></tr><tr><td>One</td><td><svg></svg><span class="sr-only">Video</span></td></tr></table>')).toContain("| One | Video |");
+    });
     test("a picture hidden only on paper, or boxed with its credit at the top, stays", async () => {
       const { markdown } = await read();
       expect(markdown).toContain("![A painted staff in the water](");
@@ -204,6 +228,7 @@ describe("import coverage: web pages", () => {
     });
     test("WordPress's link to an author's other posts is no second author", () => {
       expect(cleanAuthor("Ana Ruiz, View all posts by Ana Ruiz")).toBe("Ana Ruiz");
+      expect(cleanAuthor("View all posts by Ana Ruiz, Ben Lee")).toBe("Ana Ruiz, Ben Lee");
     });
   });
 

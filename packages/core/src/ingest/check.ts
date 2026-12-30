@@ -193,7 +193,8 @@ export function authorList(creators: string[], { field = false } = {}): string |
 /** An author as a page names one, or undefined when it isn't a name: a sentence fragment, a list of initials, a long blurb. */
 export function cleanAuthor(a: string | undefined): string | undefined {
   // WordPress names the link to their other posts too: "Ana Ruiz, View all posts by Ana Ruiz".
-  const s = fileAuthor(a?.replace(/\s+/g, " ").replace(/,? ?\b(?:view|see|read|show) (?:all|more) (?:posts|articles|stories) by\b[^,]*/gi, ""));
+  const named = a?.replace(/\s+/g, " ").replace(/\b(?:view|see|read|show) (?:all|more) (?:posts|articles|stories) by /gi, "");
+  const s = fileAuthor(named === a?.replace(/\s+/g, " ") ? named : [...new Set(named!.split(/\s*,\s*/).map((n) => n.trim()))].join(", "));
   if (!s || s.length > 120 || !/^[\p{Lu}\p{Lo}\d@]/u.test(s)) return undefined;
   const parts = s.split(/\s*,\s*/);
   if (parts.length > 1 && parts.every((p) => p.replace(/\W/g, "").length <= 3)) return undefined;
