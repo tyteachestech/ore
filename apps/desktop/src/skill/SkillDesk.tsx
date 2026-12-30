@@ -11,7 +11,7 @@ import { useTries, type Sub } from "../Forge";
 import { HeadSearch } from "../HeadSearch";
 import { toOpenTab } from "../HeadTabs";
 import { escTaken, Hint } from "../Hint";
-import { ArrowLeft, Archive, Plus } from "../icons";
+import { Pickaxe, ArrowLeft, Archive, Plus } from "../icons";
 import { ImportanceIcon, levelOf } from "../importance";
 import { is, isNotes } from "../keys";
 import { MoreButton } from "../Menu";
@@ -367,7 +367,7 @@ export function SkillDesk({ skill, sources, search, targets, blocked, onOpen, on
                 onReview={(short, straight) => onReviewSkill?.(short, first?.id, straight)} onRead={onOpenSource} onReading={() => show("read")} onAdd={onAddSource}
                 onTry={openTry} onTries={() => show("tries")} onQuestion={openQuestion} onQuestions={() => (setQuestion(null), show("questions"))} onAsk={() => (setAsking(true), show("questions"))}
                 onNote={toNote} onPart={toPart} onRecall={skill.archived ? undefined : recall.start} onWrite={skill.archived ? toNote : () => recall.whole("warm")} onRename={onRename}
-                recallMenu={!skill.archived && loaded && recallMenu(<button className="settings-btn sh-verb desk-recall">Recall</button>)}
+                recallMenu={!skill.archived && loaded && recallMenu(<Hint text="Recall from memory"><button className="icon-btn desk-recall" aria-label="Recall"><Pickaxe size={16} aria-hidden="true" /></button></Hint>)}
                 menus={{ source: (i) => sourceMenu?.(i) ?? [], try: (t) => tryActions(t, tries, onQuestion), question: (q) => questionActions(q, { edits, onSource: fromQuestion }) }}
               />
             ) : view === "read" ? (
