@@ -1,0 +1,78 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/list-actions.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) Archive takes a source to the Archive list at once; Undo brings it back and selects it; Restore is its mirror [18.43ms]
+(pass) a Restore asked for while the source's Archive still saves is written after it (F622) [5.43ms]
+(pass) Move to Done shows at once; taken back, a finished source keeps the day it was finished [4.03ms]
+(pass) a pin writes the time it shows, so a pin saved late still lists where it showed, and Move up's ⌘Z puts it back (F2179) [1.80ms]
+(pass) Undo of an Unpin puts the source back where it was among the pinned; Move up lands between its neighbours [5.02ms]
+(pass) Undo of a filing under an archived skill archives the skill again, and each exercise gets its own skills back (F620) [3.76ms]
+(pass) several sources filed under an archived skill: one Undo gives each its skills back and archives the skill again (F620) [4.77ms]
+(pass) several archived as one step: one Undo brings all back, in place of the Archive list, and the selection returns [3.48ms]
+(pass) several moved to Done, one of which fails: the ones written are written back and nothing has changed [2.38ms]
+(pass) Undo of Archive course brings back the lessons it archived, not one archived before (F573) [3.57ms]
+(pass) a skill moved to a collection shows at once and is written as a whole layout, archived skills kept in theirs [5.62ms]
+(pass) a collection renamed or deleted takes its archived skills with it (F621) [3.97ms]
+(pass) Undo on an older collection rename's toast leaves a later rename of another collection alone (F1011) [7.91ms]
+(pass) Undo on an older skill move's toast leaves a later rename of another collection alone (real-use round 5) [6.81ms]
+(pass) Undo on an older skill move's toast leaves a later move of another skill alone (real-use round 17) [6.80ms]
+(pass) a move that emptied its collection is taken back to where the collection stood; a move up is one skill's step too (code review, #669) [0.11ms]
+(pass) a level picked on an archived skill brings it back too, as one step: both written, both taken back [3.37ms]
+(pass) a later move of one source waits for an older batch touching that source [3.33ms]
+(pass) Undo of importance after an earlier failed save restores the last saved importance [2.16ms]
+(pass) a failed batch filing puts its revived skill back in Archive with no Undo left [0.38ms]
+(pass) archiving a skill after its failed importance edit does not save that failed importance [3.85ms]
+(pass) list title Undo and Redo preserve a newer external title (PHONE-03) [5.24ms]
+(pass) importance Undo leaves an importance set outside since (a restore from the history), and says so [3.24ms]
+(pass) several sources given an importance, or pinned, as one step: one Undo gives each back what it had (real-use rounds 8 to 13) [9.20ms]
+(pass) a filing whose save fails takes only its own skill back: one ticked meanwhile stays [2.06ms]
+(pass) the Reader files and renames its open source through the same code: no title in its toast, a revived skill archived again on Undo [5.97ms]
+(pass) a long title is cut inside a toast's message, so what the message is for is always read [8.02ms]
+
+apps/desktop/test/lines.test.ts:
+(pass) a row that leaves the list hands the selection to the row after it [0.07ms]
+(pass) a selected lesson whose course is collapsed hands the selection to its course, not past it [0.02ms]
+(pass) a course's lessons listed one by one stand in course order, in the places their touches give them (month rehearsal) [0.28ms]
+(pass) a course he is reading stands where its open lesson was last touched, not where a finished one was [0.11ms]
+
+apps/desktop/test/phone-course-menu.test.ts:
+(pass) phone course action for reading then inbox is Continue on lesson 1 (PARITY-33) [0.07ms]
+(pass) phone course action for done then inbox is Open on lesson 2 (PARITY-33) [0.01ms]
+(pass) phone course action for done then done is Open on lesson 1 (PARITY-33)
+
+apps/desktop/test/course-filters.test.ts:
+(pass) course kind filters show matching lessons in their own tabs on both devices [0.09ms]
+(pass) course author filters show matching lessons in their own tabs on both devices
+(pass) unfiltered courses stay grouped until every lesson is done; Archive stays flat [0.06ms]
+
+ 37 pass
+ 0 fail
+ 154 expect() calls
+Ran 37 tests across 4 files. [389.00ms]
+{
+  start: "reading",
+  next: "lesson0",
+  status: "reading",
+  mac: "Continue",
+  ios: "Continue",
+}
+{
+  start: "done",
+  next: "lesson1",
+  status: "inbox",
+  mac: "Open",
+  ios: "Open",
+}
+--- 33 light injected true
+Paused [ 'Continue', 'Show lessons', 'Archive course' ]
+Paused width/focus/reduced [ 390, 390, 'popover menu-list fade-more', false ]
+Unread [ 'Open', 'Show lessons', 'Archive course' ]
+Unread width/focus/reduced [ 390, 390, 'menu-item', false ]
+PASS 33
+--- 33 dark injected true
+Paused [ 'Continue', 'Show lessons', 'Archive course' ]
+Paused width/focus/reduced [ 390, 390, 'popover menu-list fade-more', true ]
+Unread [ 'Open', 'Show lessons', 'Archive course' ]
+Unread width/focus/reduced [ 390, 390, 'menu-item', true ]
+PASS 33

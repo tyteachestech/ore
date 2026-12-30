@@ -1,0 +1,26 @@
+--- 12 light injected true
+due [ 'ai', 'learning', 'teaching', 'storytelling-writing' ]
+Start review [ 'Start review' ]
+review width/focus/reduced [ 390, 390, 'pick-row', false ]
+checked [ 'Learning\n3 exercises ready' ]
+Start review [ 'Start review' ]
+sessions 1 review { pick: [ 'learning' ] }
+PASS 12
+--- 12 dark injected true
+due [ 'ai', 'learning', 'teaching', 'storytelling-writing' ]
+Start review [ 'Start review' ]
+review width/focus/reduced [ 390, 390, 'pick-row', true ]
+checked [ 'Learning\n3 exercises ready' ]
+Start review [ 'Start review' ]
+sessions 1 review { pick: [ 'learning' ] }
+PASS 12
+--- cancel light injected true
+due [ [ 'ai', 'learning', 'teaching', 'storytelling-writing' ], 0 ]
+Start review [ 'Start review' ]
+reviews, pickers [ 0, 0 ]
+PASS cancel
+--- single light injected true
+due [ [ 'learning' ], 0 ]
+Start review [ 'Start review' ]
+reviews, pickers [ 1, 0 ]
+PASS single

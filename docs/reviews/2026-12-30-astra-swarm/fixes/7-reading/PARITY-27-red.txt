@@ -1,0 +1,38 @@
+--- 27 light injected true
+[
+  'Does this hold for kids?',
+  [
+    'Notes on spaced repetition scheduling (FSRS)',
+    'The Testing Effect: Why Retrieval Beats Rereading'
+  ]
+]
+matches []
+shelf width/focus/reduced [ 390, 390, 'phone-sheet', false ]
+27 Expected values to be strictly equal:
+
+0 !== 2
+ at is the hypercorrection effect?
+Start review
+2 minutes
+Tries
+Plan something to try
+Reading
+The Testing Effect: Why Retrieval Beats Rereading
+Started · 1 min
+Lecture 4 the testing effect
+Not started · 1 min
+Questions
+Does this hold for kids?
+2 readings may answer it
+The gap only shows after a delay
+Nothing on it yet
+Note
+Write what you know
+Reading
+Up next
+Lecture 4 the testing effect
+1 min
+The Testing Effect: Why Retrieval Beats Rereading
+1 min
+Done
+Notes on spaced repetition scheduling (FSRS)

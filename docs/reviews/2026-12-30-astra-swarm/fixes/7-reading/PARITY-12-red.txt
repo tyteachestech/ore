@@ -1,0 +1,91 @@
+--- 12 light injected true
+due [ 'ai', 'learning', 'teaching', 'storytelling-writing' ]
+Start review [ 'Start review' ]
+review width/focus/reduced [ 390, 390, 'review', false ]
+12 Skipped What to review 
+
+Lecture 4 the testing effect
+
+New
+1 min
+
+
+A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build
+
+New
+1 min
+
+
+Building Effective Agents
+
+New
+1 min
+Erik Schluntz and Barry Zhang
+
+
+The Testing Effect: Why Retrieval Beats Rereading
+
+1 min left
+
+Today
+Feed
+Sources
+Skills
+Search
+Exercise 1. What is the hypercorrection effect?
+Learning
+
+What is the hypercorrection effect?
+
+How sure are you?
+Guess
+Think so
+Sure
+Hint
+No idea
+Check
+--- single light injected true
+due [ [ 'learning' ], 0 ]
+Start review [ 'Start review' ]
+reviews, pickers [ 0, 0 ]
+single Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
+-   1,
+    0,
++   0
+  ]
+ Today
+What is the hypercorrection effect?
+Learning
+0
+of 10 min
+Start review
+2 minutes
+Done:Notes on spaced repetition scheduling (FSRS)
+The gap only shows after a delay
+Learning
+Jump back in
+
+Lecture 4 the testing effect
+
+New
+1 min
+
+
+A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build
+
+New
+1 min
+
+
+The Testing Effect: Why Retrieval Beats Rereading
+
+1 min left
+
+Today
+Feed
+Sources
+Skills
+Search

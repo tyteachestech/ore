@@ -1,0 +1,72 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-course-menu.test.ts:
+20 |     const opened: string[] = [];
+21 |     const [action, show] = actions((id: string) => opened.push(id))(course);
+22 |     expect(show.label).toBe("Show lessons");
+23 |     action.run();
+24 |     expect(opened).toEqual([target]);
+25 |     expect(action.label).toBe(label);
+                              ^
+error: expect(received).toBe(expected)
+
+Expected: "Continue"
+Received: "Open"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-3/apps/desktop/test/phone-course-menu.test.ts:25:26)
+(fail) phone course action for reading then inbox is Continue on lesson 1 (PARITY-33) [0.93ms]
+20 |     const opened: string[] = [];
+21 |     const [action, show] = actions((id: string) => opened.push(id))(course);
+22 |     expect(show.label).toBe("Show lessons");
+23 |     action.run();
+24 |     expect(opened).toEqual([target]);
+25 |     expect(action.label).toBe(label);
+                              ^
+error: expect(received).toBe(expected)
+
+Expected: "Open"
+Received: "Continue"
+
+      at <anonymous> (~/Developer/ore-swarm-fix-3/apps/desktop/test/phone-course-menu.test.ts:25:26)
+(fail) phone course action for done then inbox is Open on lesson 2 (PARITY-33) [0.07ms]
+(pass) phone course action for done then done is Open on lesson 1 (PARITY-33) [0.01ms]
+
+ 1 pass
+ 2 fail
+ 9 expect() calls
+Ran 3 tests across 1 file. [87.00ms]
+--- 33 light injected true
+Paused [ 'Open', 'Show lessons', 'Archive course' ]
+Paused width/focus/reduced [ 390, 390, 'popover menu-list fade-more', false ]
+Unread [ 'Continue', 'Show lessons', 'Archive course' ]
+Unread width/focus/reduced [ 390, 390, 'menu-item', false ]
+33 Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   'Open',
+    'Continue',
+-   'Open'
+  ]
+ Sources
+To read
+Done
+Filter
+Select
+Unread course
+2 · Unread lesson 2
+Paused course
+1 · Paused lesson 1
+Lecture 4 the testing effect
+1 min
+A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build
+1 min
+Building Effective Agents
+1 min · Erik Schluntz and Barry Zhang
+The Testing Effect: Why Retrieval Beats Rereading
+1 min
+Today
+Feed
+Sources
+Skills
+Search

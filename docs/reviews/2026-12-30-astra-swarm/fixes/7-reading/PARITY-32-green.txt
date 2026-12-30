@@ -1,0 +1,46 @@
+--- 32 light injected true
+Ty Teaches Tech [
+  'Ty Teaches Tech\ncollection',
+  'Rename collection “Ty Teaches Tech”…'
+]
+results width/focus/reduced [ 390, 390, 'panel-input', false ]
+heading width/focus/reduced [ 390, 390, '', false ]
+Ty Teaches Tech [
+  'Ty Teaches Tech\ncollection',
+  'Rename collection “Ty Teaches Tech”…'
+]
+rename width/focus/reduced [ 390, 390, 'field phone-collection-name', false ]
+renamed [ 'Teaching projects', 'Craft', 'Life' ]
+PASS 32
+--- 32 dark injected true
+Ty Teaches Tech [
+  'Ty Teaches Tech\ncollection',
+  'Rename collection “Ty Teaches Tech”…'
+]
+results width/focus/reduced [ 390, 390, 'panel-input', true ]
+heading width/focus/reduced [ 390, 390, '', true ]
+Ty Teaches Tech [
+  'Ty Teaches Tech\ncollection',
+  'Rename collection “Ty Teaches Tech”…'
+]
+rename width/focus/reduced [ 390, 390, 'field phone-collection-name', true ]
+renamed [ 'Teaching projects', 'Craft', 'Life' ]
+PASS 32
+--- archived light injected true
+Visible headings [ 'Ty Teaches Tech', 'Craft' ]
+Life []
+PASS archived
+--- 32 dark injected true
+Ty Teaches Tech [
+  'Ty Teaches Tech\ncollection',
+  'Rename collection “Ty Teaches Tech”…'
+]
+results width/focus/reduced [ 390, 390, 'panel-input', true ]
+heading width/focus/reduced [ 390, 390, '', true ]
+Ty Teaches Tech [
+  'Ty Teaches Tech\ncollection',
+  'Rename collection “Ty Teaches Tech”…'
+]
+rename width/focus/reduced [ 390, 390, 'field phone-collection-name', true ]
+renamed [ 'Teaching projects', 'Craft', 'Life' ]
+PASS 32

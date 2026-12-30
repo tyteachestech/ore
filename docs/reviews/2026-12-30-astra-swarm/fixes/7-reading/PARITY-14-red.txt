@@ -1,0 +1,108 @@
+--- 14 light injected true
+select [
+  'Open',
+  'Rename…',
+  'Review this source',
+  'Edit exercises…',
+  'Pin to top',
+  'Move to Done',
+  'Skills',
+  'Importance',
+  'Archive'
+]
+14 Missing Select g
+The Testing Effect: Why Retrieval Beats Rereading
+Started · 1 min
+Lecture 4 the testing effect
+Not started · 1 min
+Questions
+Does this hold for kids?
+Nothing on it yet
+The gap only shows after a delay
+Nothing on it yet
+Note
+Write what you know
+Reading
+Up next
+Lecture 4 the testing effect
+1 min
+The Testing Effect: Why Retrieval Beats Rereading
+1 min
+Done
+Notes on spaced repetition scheduling (FSRS)
+Open
+Rename…
+Review this source
+Edit exercises…
+Pin to top
+Move to Done
+Skills
+Importance
+Archive
+--- 14-open light injected true
+editor width/focus/reduced [ 390, 390, 'phone-sheet', false ]
+inert editor 1
+14-open Expected values to be strictly equal:
+
+1 !== 0
+ mber after one week?
+About 50% more than the rereading group.
+Explain why rereading creates an illusion of competence.
+Rereading builds fluency; familiarity feels like knowing, so learners overrate what they can recall.
+What is the hypercorrection effect?
+High-confidence errors, once corrected, are remembered better than low-confidence ones.
+Reading
+Up next
+Lecture 4 the testing effect
+1 min
+The Testing Effect: Why Retrieval Beats Rereading
+1 min
+Done
+Notes on spaced repetition scheduling (FSRS)
+--- 14-search light injected true
+select [
+  'Open',
+  'Select',
+  'Rename…',
+  'Review this source',
+  'Edit exercises…',
+  'Pin to top',
+  'Move to Done',
+  'Skills',
+  'Importance',
+  'Archive'
+]
+pick width/focus/reduced [ 390, 390, '', false ]
+total bars, active bars, inert bars 1 0 1
+14-search Expected values to be strictly equal:
+
+0 !== 1
+ w you can do?
+Explained 1
+Applied 1
+
+What is the hypercorrection effect?
+Start review
+2 minutes
+Tries
+Plan something to try
+Reading
+The Testing Effect: Why Retrieval Beats Rereading
+Started · 1 min
+Lecture 4 the testing effect
+Not started · 1 min
+Questions
+Does this hold for kids?
+Nothing on it yet
+The gap only shows after a delay
+Nothing on it yet
+Note
+Write what you know
+1 picked
+Mark done
+Skills
+Archive
+Lecture 4 the testing effect
+1 min
+The Testing Effect: Why Retrieval Beats Rereading
+1 min

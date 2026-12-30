@@ -1,0 +1,68 @@
+--- 01 light injected true
+before 2 picked
+Mark done
+Skills
+Archive
+after [] [ 'Tap sources to pick them' ]
+file width/focus/reduced [ 390, 390, '', false ]
+after undo and one tap 1 picked
+Mark done
+Skills
+Archive
+PASS 01
+--- 01 dark injected true
+before 2 picked
+Mark done
+Skills
+Archive
+after [] [ 'Tap sources to pick them' ]
+file width/focus/reduced [ 390, 390, '', true ]
+after undo and one tap 1 picked
+Mark done
+Skills
+Archive
+PASS 01
+--- refuse light injected true
+before 2 picked
+Mark done
+Skills
+Archive
+after [
+  'Lecture 4 the testing effect\n1 min',
+  'The Testing Effect: Why Retrieval Beats Rereading\n1 min'
+] [ '2 picked\nMark done\nSkills\nArchive' ]
+file width/focus/reduced [ 390, 390, '', false ]
+PASS refuse
+--- move light injected true
+before 2 picked
+Mark done
+Skills
+Archive
+Mark done 2 picked
+To read
+Skills
+Archive
+To read 2 picked
+Mark done
+Skills
+Archive
+PASS move
+--- 14-stale light injected true
+actions width/focus/reduced [ 390, 390, 'panel sheet action-sheet', false ]
+in Reading after filing [ 'Tap sources to pick them' ] 0
+after refused save [ '1 picked\nMark done\nSkills\nArchive' ] 1
+PASS 14-stale
+--- 14-undo dark injected true
+PASS 14-undo
+--- 01 light injected true
+before 2 picked
+Mark done
+Skills
+Archive
+after [] [ 'Tap sources to pick them' ]
+file width/focus/reduced [ 390, 390, '', false ]
+after undo and one tap 1 picked
+Mark done
+Skills
+Archive
+PASS 01

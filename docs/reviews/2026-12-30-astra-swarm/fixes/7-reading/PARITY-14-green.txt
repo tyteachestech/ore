@@ -1,0 +1,94 @@
+--- 14-open light injected true
+editor width/focus/reduced [ 390, 390, 'panel exercises fade-more', false ]
+inert editor 0
+PASS 14-open
+--- 14 light injected true
+select [
+  'Open',
+  'Select',
+  'Rename…',
+  'Review this source',
+  'Edit exercises…',
+  'Pin to top',
+  'Move to Done',
+  'Skills',
+  'Importance',
+  'Archive'
+]
+pick width/focus/reduced [ 390, 390, 'phone-sheet', false ]
+total bars, active bars, inert bars 1 1 0
+{ x: 20, y: 768, width: 350, height: 56 }
+PASS 14
+--- 14-search light injected true
+select [
+  'Open',
+  'Select',
+  'Rename…',
+  'Review this source',
+  'Edit exercises…',
+  'Pin to top',
+  'Move to Done',
+  'Skills',
+  'Importance',
+  'Archive'
+]
+pick width/focus/reduced [ 390, 390, '', false ]
+total bars, active bars, inert bars 1 1 0
+{ x: 20, y: 768, width: 350, height: 56 }
+PASS 14-search
+--- 14-open dark injected true
+editor width/focus/reduced [ 390, 390, 'panel exercises fade-more', true ]
+inert editor 0
+PASS 14-open
+--- 14 dark injected true
+select [
+  'Open',
+  'Select',
+  'Rename…',
+  'Review this source',
+  'Edit exercises…',
+  'Pin to top',
+  'Move to Done',
+  'Skills',
+  'Importance',
+  'Archive'
+]
+pick width/focus/reduced [ 390, 390, 'phone-sheet', true ]
+total bars, active bars, inert bars 1 1 0
+{ x: 20, y: 768, width: 350, height: 56 }
+PASS 14
+--- 14-search dark injected true
+select [
+  'Open',
+  'Select',
+  'Rename…',
+  'Review this source',
+  'Edit exercises…',
+  'Pin to top',
+  'Move to Done',
+  'Skills',
+  'Importance',
+  'Archive'
+]
+pick width/focus/reduced [ 390, 390, '', true ]
+total bars, active bars, inert bars 1 1 0
+{ x: 20, y: 768, width: 350, height: 56 }
+PASS 14-search
+--- 14-file light injected true
+actions width/focus/reduced [ 390, 390, 'panel sheet action-sheet', false ]
+in Reading after filing [ 'Tap sources to pick them' ] 0
+remaining in Sources [
+  'Lecture 4 the testing effect\n1 min',
+  'A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build\n' +
+    '1 min',
+  'Building Effective Agents\n1 min · Erik Schluntz and Barry Zhang',
+  'The Testing Effect: Why Retrieval Beats Rereading\n1 min'
+]
+PASS 14-file
+--- 14-stale light injected true
+actions width/focus/reduced [ 390, 390, 'panel sheet action-sheet', false ]
+in Reading after filing [ 'Tap sources to pick them' ] 0
+after refused save [ '1 picked\nMark done\nSkills\nArchive' ] 1
+PASS 14-stale
+--- 14-undo dark injected true
+PASS 14-undo

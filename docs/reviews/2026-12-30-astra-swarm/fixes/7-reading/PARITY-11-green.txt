@@ -1,0 +1,114 @@
+--- 11 light injected true
+morning walk [
+  'Skill note\n' +
+    'Habits\n' +
+    'Week 1 Kept the morning walk most days; missed it when the…'
+]
+note width/focus/reduced [ 390, 390, '', false ]
+{
+  count: '1/14',
+  field: {
+    x: 20,
+    y: 52,
+    width: 350,
+    height: 44,
+    top: 52,
+    right: 370,
+    bottom: 96,
+    left: 20
+  },
+  hit: {
+    x: 88,
+    y: 162.234375,
+    width: 102,
+    height: 20.015625,
+    top: 162.234375,
+    right: 190,
+    bottom: 182.25,
+    left: 88
+  },
+  scroll: 0
+}
+next {
+  count: '10/14',
+  field: {
+    x: 20,
+    y: 52,
+    width: 350,
+    height: 44,
+    top: 52,
+    right: 370,
+    bottom: 96,
+    left: 20
+  },
+  hit: {
+    x: 88,
+    y: 686.734375,
+    width: 102,
+    height: 20.015625,
+    top: 686.734375,
+    right: 190,
+    bottom: 706.75,
+    left: 88
+  },
+  scroll: 497
+}
+later width/focus/reduced [ 390, 390, '', false ]
+PASS 11
+--- 11 dark injected true
+morning walk [
+  'Skill note\n' +
+    'Habits\n' +
+    'Week 1 Kept the morning walk most days; missed it when the…'
+]
+note width/focus/reduced [ 390, 390, '', true ]
+{
+  count: '1/14',
+  field: {
+    x: 20,
+    y: 52,
+    width: 350,
+    height: 44,
+    top: 52,
+    right: 370,
+    bottom: 96,
+    left: 20
+  },
+  hit: {
+    x: 88,
+    y: 162.234375,
+    width: 102,
+    height: 20.015625,
+    top: 162.234375,
+    right: 190,
+    bottom: 182.25,
+    left: 88
+  },
+  scroll: 0
+}
+next {
+  count: '10/14',
+  field: {
+    x: 20,
+    y: 52,
+    width: 350,
+    height: 44,
+    top: 52,
+    right: 370,
+    bottom: 96,
+    left: 20
+  },
+  hit: {
+    x: 88,
+    y: 686.734375,
+    width: 102,
+    height: 20.015625,
+    top: 686.734375,
+    right: 190,
+    bottom: 706.75,
+    left: 88
+  },
+  scroll: 497
+}
+later width/focus/reduced [ 390, 390, '', true ]
+PASS 11

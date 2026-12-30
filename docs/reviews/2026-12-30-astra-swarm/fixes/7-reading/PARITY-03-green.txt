@@ -1,0 +1,14 @@
+--- 03 light injected true
+New collection [ 'New collection…' ]
+skill width/focus/reduced [ 390, 390, 'phone-back', false ]
+open 1 mapping
+after undo 0
+after redo 1
+PASS 03
+--- 03 dark injected true
+New collection [ 'New collection…' ]
+skill width/focus/reduced [ 390, 390, 'phone-back', true ]
+open 1 mapping
+after undo 0
+after redo 1
+PASS 03

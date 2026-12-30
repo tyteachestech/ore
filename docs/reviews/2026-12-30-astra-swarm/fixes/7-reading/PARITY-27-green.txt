@@ -1,0 +1,80 @@
+--- 27 light injected true
+[
+  'Does this hold for kids?',
+  [
+    'Notes on spaced repetition scheduling (FSRS)',
+    'The Testing Effect: Why Retrieval Beats Rereading'
+  ]
+]
+matches [
+  'The Testing Effect: Why Retrieval Beats Rereading\n' +
+    '1 min · Does this hold for kids?',
+  'Notes on spaced repetition scheduling (FSRS)\nDoes this hold for kids?'
+]
+shelf width/focus/reduced [ 390, 390, 'phone-sheet', false ]
+found width/focus/reduced [ 390, 390, '', false ]
+found [
+  'The Testing Effect: Why Retrieval Beats Rereading\n' +
+    '1 min · Does this hold for kids?'
+]
+PASS 27
+--- 27 dark injected true
+[
+  'Does this hold for kids?',
+  [
+    'Notes on spaced repetition scheduling (FSRS)',
+    'The Testing Effect: Why Retrieval Beats Rereading'
+  ]
+]
+matches [
+  'The Testing Effect: Why Retrieval Beats Rereading\n' +
+    '1 min · Does this hold for kids?',
+  'Notes on spaced repetition scheduling (FSRS)\nDoes this hold for kids?'
+]
+shelf width/focus/reduced [ 390, 390, 'phone-sheet', true ]
+found width/focus/reduced [ 390, 390, '', true ]
+found [
+  'The Testing Effect: Why Retrieval Beats Rereading\n' +
+    '1 min · Does this hold for kids?'
+]
+PASS 27
+--- 27 light injected true
+[
+  'Does this hold for kids?',
+  [
+    'Notes on spaced repetition scheduling (FSRS)',
+    'The Testing Effect: Why Retrieval Beats Rereading'
+  ]
+]
+matches [
+  'The Testing Effect: Why Retrieval Beats Rereading\n' +
+    '1 min · Does this hold for kids?',
+  'Notes on spaced repetition scheduling (FSRS)\nDoes this hold for kids?'
+]
+shelf width/focus/reduced [ 390, 390, 'phone-sheet', false ]
+found width/focus/reduced [ 390, 390, '', false ]
+found [
+  'The Testing Effect: Why Retrieval Beats Rereading\n' +
+    '1 min · Does this hold for kids?'
+]
+PASS 27
+--- 27 dark injected true
+[
+  'Does this hold for kids?',
+  [
+    'Notes on spaced repetition scheduling (FSRS)',
+    'The Testing Effect: Why Retrieval Beats Rereading'
+  ]
+]
+matches [
+  'The Testing Effect: Why Retrieval Beats Rereading\n' +
+    '1 min · Does this hold for kids?',
+  'Notes on spaced repetition scheduling (FSRS)\nDoes this hold for kids?'
+]
+shelf width/focus/reduced [ 390, 390, 'phone-sheet', true ]
+found width/focus/reduced [ 390, 390, '', true ]
+found [
+  'The Testing Effect: Why Retrieval Beats Rereading\n' +
+    '1 min · Does this hold for kids?'
+]
+PASS 27

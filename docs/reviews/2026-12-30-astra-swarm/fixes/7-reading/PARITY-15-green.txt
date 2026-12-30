@@ -1,0 +1,8 @@
+--- 15 light injected true
+rename width/focus/reduced [ 390, 390, 'row-rename', false ]
+refused Why retrieval helps [ 'Busy' ]
+PASS 15
+--- 15 dark injected true
+rename width/focus/reduced [ 390, 390, 'row-rename', true ]
+refused Why retrieval helps [ 'Busy' ]
+PASS 15

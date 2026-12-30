@@ -1,0 +1,27 @@
+--- 01 light injected true
+before 2 picked
+Mark done
+Skills
+Archive
+after [] [ '2 picked\nMark done\nSkills\nArchive' ]
+file width/focus/reduced [ 390, 390, 'pick-skills', false ]
+01 Archive still targets hidden sources
+
+1 !== 0
+ Sources
+To read
+Done
+Learning
+
+No sources here match these filters. Clear them
+
+Today
+Feed
+Sources
+Skills
+Search
+2 picked
+Mark done
+Skills
+Archive
+Removed 2 sources from Learning
