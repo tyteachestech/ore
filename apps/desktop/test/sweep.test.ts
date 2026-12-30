@@ -1,7 +1,7 @@
 // The Codex sweep runner and its Mac load guard (retro 2026-11-15: five testers at once froze Tyler's Mac).
 import { describe, expect, test } from "bun:test";
 import { freePercent, isClaude, isTylers, parsePs, refusal, testers, toStop, type Proc } from "../scripts/mac-load";
-import { alone, codexCommand, copyLibrary, fill, next, pickPorts, seedLabel, type Tester } from "../scripts/sweep";
+import { alone, codexCommand, copyLibrary, fill, next, pickPorts, portFree, seedLabel, type Tester } from "../scripts/sweep";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -127,6 +127,21 @@ test("a Claude session is known by its program, not by words in its arguments", 
 describe("sweep runner", () => {
   test("ports skip the ones WebKit refuses and the ones in use", () => {
     expect(pickPorts(4, 1719, (p) => p !== 1722)).toEqual([1721, 1724, 1725, 1726]);
+  });
+
+  test("a port held on one address only is not free", () => {
+    for (const hostname of ["127.0.0.1", "::1"]) {
+      let held: ReturnType<typeof Bun.serve>;
+      try {
+        held = Bun.serve({ port: 0, hostname, fetch: () => new Response() });
+      } catch (e) {
+        if ((e as { code?: string }).code === "EAFNOSUPPORT") continue; // the cloud has no IPv6
+        throw e;
+      }
+      expect(portFree(held.port!)).toBe(false);
+      held.stop(true);
+      expect(portFree(held.port!)).toBe(true);
+    }
   });
 
   test("prompts get this run's ports and folders, and other braces stay", () => {

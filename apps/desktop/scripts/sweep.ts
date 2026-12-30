@@ -77,13 +77,17 @@ export function next(waiting: Tester[], running: Tester[], since = Infinity): Te
   return waiting.find((t) => (alone(t) ? running.length === 0 : true));
 }
 
-function portFree(p: number): boolean {
-  try {
-    Bun.serve({ port: p, hostname: "::", fetch: () => new Response() }).stop(true);
-    return true;
-  } catch {
-    return false;
-  }
+/** Whether nobody holds a port. A server on one address (Playwright's on `::1`) doesn't stop another from taking all of
+ *  them, so each is tried: two sweeps at once shared one browser. */
+export function portFree(p: number): boolean {
+  return ["127.0.0.1", "::1", "::"].every((hostname) => {
+    try {
+      Bun.serve({ port: p, hostname, fetch: () => new Response() }).stop(true);
+      return true;
+    } catch (e) {
+      return (e as { code?: string }).code === "EAFNOSUPPORT"; // a machine without IPv6
+    }
+  });
 }
 
 async function up(url: string, ms = 180_000): Promise<void> {
@@ -192,7 +196,8 @@ async function main() {
     // The bridge's AI and clock come only from sweep.json, never from the shell that started the sweep.
     for (const k of Object.keys(process.env)) if (/^ORE_(MOCK_|AI|BRIDGE_)/.test(k)) delete process.env[k];
     const bridge = start(["bun", `${mock}/bridge.ts`], `bridge-${t.name}.log`, { env: { ...bridgeEnv, PORT: String(p.bridge), ORE_LIBRARY: lib } });
-    const phone = start(["bunx", "vite", "--port", String(p.phone), "--strictPort"], `phone-${t.name}.log`, { cwd: join(root, "apps/desktop"), env: { ORE_PHONE: "1", ORE_PHONE_LIBRARY: `${lib}-phone` } });
+    // One page per tester from one checkout, which Vite refuses without --bypass-lock.
+    const phone = start(["bunx", "vite", "--port", String(p.phone), "--strictPort", "--bypass-lock"], `phone-${t.name}.log`, { cwd: join(root, "apps/desktop"), env: { ORE_PHONE: "1", ORE_PHONE_LIBRARY: `${lib}-phone` } });
     try {
       await up(`http://localhost:${p.mac}/`);
       await up(`http://localhost:${p.phone}/src/main.tsx`);
