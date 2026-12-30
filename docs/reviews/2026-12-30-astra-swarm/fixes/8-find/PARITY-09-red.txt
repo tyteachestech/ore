@@ -1,0 +1,32 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-search.test.ts:
+(pass) FTS5 folded and expanded matches keep real words and exclude generated labels [5.03ms]
+193 |       const title = 'Study "tips"*';
+194 |       add("item", "a", title, "");
+195 |       for (const mode of [{ fold: true }, { only: "a" }]) {
+196 |         for (const [q, ref] of Object.entries({ card: "n", cafe: "h", "forests caf": "h", "self-consist": "h", "勉強": "h", b12: "k", water: "q", [title]: "a", keep: "", notes: "", forests: "" })) {
+197 |           const hits = lib.search(q, 20, false, undefined, undefined, mode);
+198 |           expect([q, hits.map(h => h.ref)]).toEqual([q, ref ? [ref] : []]);
+                                                  ^
+error: expect(received).toEqual(expected)
+
+  [
+    "card",
+-   [
+-     "n",
+-   ],
++   [],
+  ]
+
+- Expected  - 3
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/phone-search.test.ts:198:45)
+(fail) FTS4 folded and expanded matches keep real words and exclude generated labels [5.62ms]
+
+ 1 pass
+ 14 filtered out
+ 1 fail
+ 23 expect() calls
+Ran 2 tests across 1 file. [87.00ms]

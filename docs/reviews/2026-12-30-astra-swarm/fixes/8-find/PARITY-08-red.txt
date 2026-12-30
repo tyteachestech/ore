@@ -1,0 +1,112 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/phone-search.test.ts:
+168 |           lib.db.run("insert into sources (path, id, indexed, archived, preview) values (?, ?, 1, ?, ?)", [id, id, archived, preview]);
+169 |           lib.db.run("insert into fts values ('item', ?, ?, 'Title', 'Retrieval', '')", [id, id]);
+170 |         }
+171 |       })();
+172 |       const groups = (limit: number) => lib.search("retriev", limit, false, ["old", "feed", "z", "a"], undefined, { fold: true });
+173 |       expect(groups(2).map(h => [h.item, h.matches])).toEqual([["z", 1], ["a", 501]]);
+                                                            ^
+error: expect(received).toEqual(expected)
+
+  [
+    [
+      "z",
+      1,
+    ],
+    [
+      "a",
+-     501,
++     1,
+    ],
+  ]
+
+- Expected  - 1
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/phone-search.test.ts:173:55)
+(fail) FTS5 counts distinct places before limiting sources in last-touched order [5.68ms]
+168 |           lib.db.run("insert into sources (path, id, indexed, archived, preview) values (?, ?, 1, ?, ?)", [id, id, archived, preview]);
+169 |           lib.db.run("insert into fts values ('item', ?, ?, 'Title', 'Retrieval', '')", [id, id]);
+170 |         }
+171 |       })();
+172 |       const groups = (limit: number) => lib.search("retriev", limit, false, ["old", "feed", "z", "a"], undefined, { fold: true });
+173 |       expect(groups(2).map(h => [h.item, h.matches])).toEqual([["z", 1], ["a", 501]]);
+                                                            ^
+error: expect(received).toEqual(expected)
+
+- [
+-   [
+-     "z",
+-     1,
+-   ],
+-   [
+-     "a",
+-     501,
+-   ],
+- ]
++ []
+
+- Expected  - 10
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/phone-search.test.ts:173:55)
+(fail) FTS4 counts distinct places before limiting sources in last-touched order [8.25ms]
+
+ 0 pass
+ 14 filtered out
+ 2 fail
+ 2 expect() calls
+Ran 2 tests across 1 file. [135.00ms]
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/native-interaction.test.ts:
+18 |   ["search-back", "iPhone Search folds in recent order and restores expanded places on Back"],
+19 |   ["tab", "Mac sheets recover a lost ⌥Tab at the first or last reachable control"],
+20 | ] as const) test(name, async () => {
+21 |   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/native-interaction.tsx"), mode], { env: { ...process.env, VITE_PHONE: mode === "tab" ? "0" : "1" }, stdout: "pipe", stderr: "pipe" });
+22 |   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+23 |   expect({ code, output: code ? out + err : "" }).toEqual({ code: 0, output: "" });
+                                                       ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "code": 0,
+-   "output": "",
++   "code": 1,
++   "output": 
++ "Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
++ 330 |   jest.useFakeTimers();
++ 331 |   try {
++ 332 |     await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} retrySources={async () => {}} skills={[]} skill={null}
++ 333 |       onSkill={none} onSkillNote={none} onOpen={none} onCreated={none} onClose={none} left={left} />));
++ 334 |     await act(async () => void jest.advanceTimersByTime(200));
++ 335 |     assert.ok(calls[0]?.[0].includes("--fold"), "Search must group before its limit");
++                  ^
++ AssertionError: Search must group before its limit
++  generatedMessage: false,
++      actual: false,
++    expected: true,
++    operator: "==",
++        diff: "simple",
++        code: "ERR_ASSERTION"
++ 
++       at searchBack (~/Developer/ore-swarm-fix-4/apps/desktop/test/fixtures/native-interaction.tsx:335:12)
++ 
++ Bun v1.4.4 (macOS arm64)
++ "
++ ,
+  }
+
+- Expected  - 2
++ Received  + 23
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/native-interaction.test.ts:23:51)
+(fail) iPhone Search folds in recent order and restores expanded places on Back [269.15ms]
+
+ 0 pass
+ 11 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [304.00ms]

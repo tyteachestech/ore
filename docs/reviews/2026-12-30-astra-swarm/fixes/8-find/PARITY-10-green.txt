@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/native-interaction.test.ts:
+(pass) iPhone note Find stays in the active pane, returns focus and clears on leaving [274.05ms]
+
+ 1 pass
+ 13 filtered out
+ 0 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [308.00ms]

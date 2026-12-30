@@ -1,0 +1,51 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/native-interaction.test.ts:
+20 |   ["note-find", "iPhone note Find stays in the active pane, returns focus and clears on leaving"],
+21 |   ["tab", "Mac sheets recover a lost ⌥Tab at the first or last reachable control"],
+22 | ] as const) test(name, async () => {
+23 |   const p = Bun.spawn([process.execPath, join(import.meta.dir, "fixtures/native-interaction.tsx"), mode], { env: { ...process.env, VITE_PHONE: mode === "tab" ? "0" : "1" }, stdout: "pipe", stderr: "pipe" });
+24 |   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+25 |   expect({ code, output: code ? out + err : "" }).toEqual({ code: 0, output: "" });
+                                                       ^
+error: expect(received).toEqual(expected)
+
+  {
+-   "code": 0,
+-   "output": "",
++   "code": 1,
++   "output": 
++ "Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
++ 422 |   }
++ 423 |   const draw = (q: string) => act(async () => root.render(<Source jump={`note:${q}`} />));
++ 424 |   const click = (name: string) => act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!.click());
++ 425 |   await draw("copper");
++ 426 |   assert.equal(host.querySelector(".find-count")?.textContent, "1/2");
++ 427 |   assert.ok(host.querySelector(".mynotes:not([inert]) .find-bar"), "Find must be in the active note");
++                ^
++ AssertionError: Find must be in the active note
++  generatedMessage: false,
++      actual: null,
++    expected: true,
++    operator: "==",
++        diff: "simple",
++        code: "ERR_ASSERTION"
++ 
++       at noteFind (~/Developer/ore-swarm-fix-4/apps/desktop/test/fixtures/native-interaction.tsx:427:10)
++ 
++ Bun v1.4.4 (macOS arm64)
++ "
++ ,
+  }
+
+- Expected  - 2
++ Received  + 23
+
+      at <anonymous> (~/Developer/ore-swarm-fix-4/apps/desktop/test/native-interaction.test.ts:25:51)
+(fail) iPhone note Find stays in the active pane, returns focus and clears on leaving [255.20ms]
+
+ 0 pass
+ 13 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [294.00ms]

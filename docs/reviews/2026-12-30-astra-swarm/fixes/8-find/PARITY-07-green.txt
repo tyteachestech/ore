@@ -1,0 +1,10 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/native-interaction.test.ts:
+(pass) iPhone Reading searches the skill after titles, handles stale and failed reads and opens at the passage [1398.36ms]
+
+ 1 pass
+ 12 filtered out
+ 0 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [1444.00ms]

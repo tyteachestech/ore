@@ -1,0 +1,14 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/native-interaction.test.ts:
+(pass) iPhone Search folds in recent order and restores expanded places on Back [2270.96ms]
+
+apps/desktop/test/phone-search.test.ts:
+(pass) FTS5 counts distinct places before limiting sources in last-touched order [14.06ms]
+(pass) FTS4 counts distinct places before limiting sources in last-touched order [26.91ms]
+
+ 3 pass
+ 25 filtered out
+ 0 fail
+ 11 expect() calls
+Ran 3 tests across 2 files. [2.42s]
