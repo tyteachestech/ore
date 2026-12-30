@@ -55,6 +55,26 @@ test("an answer brought back or judged surer in the other window is cleared once
   expect(quiz.answers(card)).toEqual({});
 });
 
+test("the answer he broke off last is known, today's only, and not one with no words in it", () => {
+  const [w] = windows();
+  expect(w.newest()).toBeUndefined();
+  const day = 24 * 3600_000, now = Date.now();
+  w.set("old", { text: "Two days ago", asked: "" }, now - 2 * day);
+  expect(w.newest()).toBeUndefined();
+  w.set("first", { text: "He learns", asked: "" }, now - 2000);
+  w.set("last", { text: "He learns that how", asked: "" }, now - 1000);
+  w.set("bare", { text: " ", asked: "" }, now);
+  expect(w.newest()).toBe("last");
+  // Put off with Later it waits its turn; taken back, or typed in again, it is what he is doing.
+  w.putOff("last", true);
+  expect(w.newest()).toBe("first");
+  w.putOff("last", false);
+  expect(w.newest()).toBe("last");
+  w.putOff("last", true);
+  w.keep({ ...card, id: "last" }, "He learns that how much");
+  expect(w.newest()).toBe("last");
+});
+
 test("a draft typed for another wording of the exercise is dropped as it opens", () => {
   const [review] = windows();
   review.keep(card, "an answer to the old words");
