@@ -360,6 +360,16 @@ test("Undo of a use takes off that use alone: a later use, a plan written since 
   expect(open.uses!.map((u) => u.reflection)).toEqual(["First", "On the iPhone"]);
 });
 
+test("Undo of a use takes back the plan it made when the try had none before", async () => {
+  const lib = await tempLibrary();
+  const item = findItem(lib, (await addText(lib, "# Running\n\nLay your shoes out at night.\n")).meta.id);
+  const t = addHighlight(item, { exact: "Lay your shoes out at night.", intent: "apply" });
+  await markTried(lib, t.id, { reflection: "Went well", next: "New plan" });
+  const last = readAnnotations(item)[0]!.uses!.at(-1)!.ts;
+  const { tried } = await markTried(lib, t.id, { undo: true, last, reflection: "Went well", next: "New plan" });
+  expect([tried.uses, tried.note]).toEqual([[], undefined]);
+});
+
 test("clearing a plan is refused too when the plan was changed since", async () => {
   const lib = await tempLibrary();
   const src = await addText(lib, ARTICLE, { skills: ["storytelling"] });

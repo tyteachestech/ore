@@ -104,17 +104,21 @@ export function useAnswer({ q, item, quote, onSaved, onRewrite, onWriting, notif
     let refused = false;
     let saved: Saved["question"] | undefined;
     const answer = (...args: string[]) => ore<Saved["question"]>("answer", q.id, ...args).catch(changedSince);
+    // `before` becomes the words last saved once this write's turn comes: an edit before it may have failed.
+    const value = { field: `answer ${q.id} ${ts}`, before: from as unknown, after: to as unknown };
+    const words = (on: boolean) => String(on ? value.after : value.before);
     return change(notify, {
+      value,
       message: gone ? "Removed from your answer" : "Changed your answer",
       kind: gone ? "info" : "quiet",
       key: `answer ${q.id}`,
       show: (on) =>
         setAnswers((l) => {
-          if (!gone) return l.map((c) => (c.ts === at ? { ...c, text: on ? to : from } : c));
+          if (!gone) return l.map((c) => (c.ts === at ? { ...c, text: words(on) } : c));
           if (on) return ((refused = false), l.filter((c) => c.ts !== at));
           // A removal that failed: only this piece goes back, where it was. Another saved meanwhile keeps its words.
           if (!refused || l.some((c) => c.ts === at)) return l;
-          return [...l.slice(0, index), { ...was, ts: at }, ...l.slice(index)];
+          return [...l.slice(0, index), { ...was, text: words(false), ts: at }, ...l.slice(index)];
         }),
       // Count queued writes too so an older list cannot replace the edit (F476).
       out: (write) => {
@@ -125,12 +129,12 @@ export function useAnswer({ q, item, quote, onSaved, onRewrite, onWriting, notif
       },
       write: async (on) => {
         saved = undefined;
-        if (!gone) saved = await answer(opt("edit", at), opt("text", on ? to : from), opt("if-text", on ? from : to));
-        else if (on) saved = await answer(opt("remove", at), opt("if-text", from)).catch((e) => ((refused = true), Promise.reject(e)));
+        if (!gone) saved = await answer(opt("edit", at), opt("text", words(on)), opt("if-text", words(!on)));
+        else if (on) saved = await answer(opt("remove", at), opt("if-text", words(false))).catch((e) => ((refused = true), Promise.reject(e)));
         else {
-          saved = await answer(opt("text", from), opt("at", at), ...(was.item ? [opt("item", was.item)] : []), ...(was.quote ? [opt("quote", was.quote)] : []));
+          saved = await answer(opt("text", words(false)), opt("at", at), ...(was.item ? [opt("item", was.item)] : []), ...(was.quote ? [opt("quote", was.quote)] : []));
           const back = (at = saved.answers?.at(-1)?.ts ?? at);
-          setAnswers((l) => (l.some((c) => c.ts === back) ? l : [...l, { ...was, ts: back }]));
+          setAnswers((l) => (l.some((c) => c.ts === back) ? l : [...l, { ...was, text: words(false), ts: back }]));
         }
       },
       settled: () => {
@@ -345,17 +349,20 @@ export function Piece({ text, from, kept, onSave, onEditing }: {
 /** The toast and its Undo after a save from AnswerBox. */
 export function announce(q: Question, s: Saved, how: "contribution" | "done" | "card", notify: Notify, onUndone: () => void) {
   // The piece he added: a redo adds it again under its own time, unless another piece took it.
-  let added = s.added;
+  let added = s.added, off = false; // off: taken back already, by an Undo whose second write failed
   const words = s.question.answers?.find((a) => a.ts === added)?.text;
   // Run only from the history, which puts the step back and says why if a write fails.
   const undo = async () => {
+    // The piece first: it may have changed since, and then the question stays answered too.
+    if (added && !off) await ore("answer", q.id, opt("remove", added), ...(words === undefined ? [] : [opt("if-text", words)])).catch(changedSince);
+    off = true;
     if (how !== "contribution") await ore("annotate", q.id, "--field=question", "--status", q.status);
-    if (added) await ore("answer", q.id, opt("remove", added), ...(words === undefined ? [] : [opt("if-text", words)])).catch(changedSince);
     onUndone();
   };
   const redo = async () => {
     const r = await ore<Saved["question"]>(...s.again!, ...(added ? [opt("at", added)] : []));
     if (added) added = r.answers?.at(-1)?.ts;
+    off = false;
     onUndone();
   };
   notify(how === "contribution" ? "Added to your answer" : how === "card" ? "Answered. Exercise requested" : "Answered", "info", undo, s.again ? redo : undefined);

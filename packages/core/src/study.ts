@@ -218,7 +218,12 @@ function dueInputs(index: LibraryIndex, now: Date, reviews: Review[], receipts: 
     if (own) own.push(r);
     else ownToday.set(r.card, [r]);
   }
-  const again = retries(reviews);
+  // Answers whose last one before was a miss minutes ago: the pass that miss was owed.
+  const last = new Map<string, Review>(), again = retries(reviews);
+  for (const r of reviews) {
+    if (last.get(r.card)?.rating !== 1) again.delete(r);
+    last.set(r.card, r);
+  }
   return {
     again, returning: !!returnAfter(reviews, receipts, now), now, today, ownToday, items, cards: index.cards(), skills: file.skills,
     settings: reviewSettings(lib, file), newToday: firstSeenToday(reviews, today),

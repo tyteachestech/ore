@@ -191,12 +191,13 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
     const next = input.next?.trim() || undefined;
     if (input.undo && input.last !== undefined) {
       const mine = status === "done" && annotation.done_at === input.last;
-      const uses = annotation.uses ?? [], use = mine ? annotation : uses.find((u) => u.ts === input.last);
-      if (!use || mine !== !!input.mine || use.reflection !== reflection) throw new Error(USE_CHANGED);
+      const uses = annotation.uses ?? [], use = uses.find((u) => u.ts === input.last), held = mine ? annotation : use;
+      if (!held || mine !== !!input.mine || held.reflection !== reflection) throw new Error(USE_CHANGED);
       if (mine) return { tried: save({ status: "open", reflection: undefined, line: undefined, done_at: undefined, used_under: undefined }), item, card: false };
-      const was = uses.at(-1) === use ? uses.at(-1)!.plan : undefined;
+      if (!use) throw new Error(USE_CHANGED);
+      const was = use.plan;
       // His plan goes back only while it is still the one this use gave it. His note on the passage was the plan unless he wrote one.
-      const back = next && status === "open" && plan === next && was !== undefined ? { note: was === plannedText(withMarkText(annotation, "apply", "")) ? undefined : was } : {};
+      const back = next && status === "open" && plan === next && uses.at(-1) === use ? { note: was === plannedText(withMarkText(annotation, "apply", "")) ? undefined : was } : {};
       return { tried: save({ uses: uses.filter((u) => u !== use), ...back }), item, card: false };
     }
     if (input.undo) {

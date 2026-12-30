@@ -786,7 +786,7 @@ export async function restoreSkill(lib: Library, input: RemovedSkill): Promise<S
     const topics = topicsForChange(lib, [...order.keys()]);
     const kept = r.yaml === undefined ? undefined : (loadYaml().parseDocument(r.yaml).contents as YAMLLib.YAMLSeq<YAMLLib.YAMLMap> | null)?.items?.[0];
     const node = kept && typeof kept.get === "function" && kept.get("id") === id ? kept : (doc.createNode(r.skill) as YAMLLib.YAMLMap);
-    return together([paths.skills(lib), ...sources.map((x) => x.docPath), ...exercises.map((c) => c.path), ...topics.map((t) => t.path)], () => {
+    return together([paths.skills(lib), ...sources.map((x) => x.docPath), ...exercises.filter((c) => cards.has(c.meta.id)).map((c) => c.path), ...topics.map((t) => t.path)], () => {
       if (!list.items.length) list.flow = false; // a list the delete emptied was written `[]`; it goes back as lines
       list.items.splice(Math.min(r.at, list.items.length), 0, node);
       writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));

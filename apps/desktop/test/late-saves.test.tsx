@@ -128,3 +128,36 @@ test("Undo of a piece of his answer says which words it takes back, keeps their 
   await act(async () => expect(a.steps[0]!.redo!()).rejects.toBeInstanceOf(Stale));
   await t.done();
 });
+
+test("a second correction to a piece goes on from the words last saved when the first one failed", async () => {
+  const t = mount(), a = question(t);
+  const [old] = q.answers as [Question["answers"][number]];
+  const out = Promise.withResolvers<void>();
+  await a.show(1);
+  calls.length = 0;
+  answer = () => out.promise;
+  let first!: Promise<unknown>, second!: Promise<unknown>;
+  await act(async () => void (first = Promise.resolve(a.now.piece(old).onSave("First try"))));
+  await act(async () => void (second = Promise.resolve(a.now.piece({ ...old, text: "First try" }).onSave("Second try"))));
+  answer = () => ({ ...q, answers: [{ ...old, text: "Second try" }] });
+  await act(async () => (out.reject("Disk full"), await Promise.allSettled([first, second])));
+  expect(calls.at(-1)!.slice(2)).toEqual([`--edit=${old.ts}`, "--text=Second try", "--if-text=Old words"]);
+  expect(a.now.answers.map((c) => c.text)).toEqual(["Second try"]);
+  await t.done();
+});
+
+test("Undo of Answered leaves the question answered when the piece it added changed since, and picks up where a failed write left it", async () => {
+  const steps: Step[] = [];
+  const notify = ((_m: string, _k: string, undo?: Step["undo"]) => (undo && steps.push({ undo }), forget())) as unknown as Parameters<typeof useAnswer>[0]["notify"];
+  const piece = { ts: "2026-12-02T00:00:00.000Z", text: "Because" };
+  announce(q, { question: { ...q, answers: [...q.answers, piece] }, added: piece.ts } as unknown as Parameters<typeof announce>[1], "done", notify, () => {});
+  calls.length = 0;
+  answer = () => Promise.reject(ANSWER_CHANGED);
+  await expect(steps[0]!.undo!()).rejects.toBeInstanceOf(Stale);
+  expect(calls.map((c) => c[0])).toEqual(["answer"]);
+  answer = (args) => (args[0] === "annotate" ? Promise.reject("Disk full") : q);
+  await expect(steps[0]!.undo!()).rejects.toThrow("Disk full");
+  answer = () => q;
+  await steps[0]!.undo!();
+  expect(calls.map((c) => c[0])).toEqual(["answer", "answer", "annotate", "annotate"]);
+});

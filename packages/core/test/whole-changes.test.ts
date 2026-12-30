@@ -9,7 +9,7 @@ import { findItem, listItems, updateItemMeta } from "../src/items.ts";
 import { openLibrary, paths, type Library } from "../src/library.ts";
 import { withLock } from "../src/lock.ts";
 import { setNotes } from "../src/notes.ts";
-import { acceptSuggestedSkill, addSkill, loadSkills, removeSkill } from "../src/skills.ts";
+import { acceptSuggestedSkill, addSkill, loadSkills, removeSkill, restoreSkill } from "../src/skills.ts";
 import { shownTries } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -92,4 +92,14 @@ test("Home opens no highlights of a source filed under no skill", async () => {
   } finally {
     index.close();
   }
+});
+
+test("Undo of a deleted skill waits on no exercise filed elsewhere", async () => {
+  const lib = await tempLibrary();
+  await addSkill(lib, "Woodwork");
+  await source(lib, ["woodwork"]);
+  const other = await source(lib, ["learning"]);
+  const { removed } = await removeSkill(lib, "woodwork");
+  inCloud(other.card);
+  expect((await restoreSkill(lib, removed)).id).toBe("woodwork");
 });

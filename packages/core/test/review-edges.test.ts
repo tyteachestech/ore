@@ -38,6 +38,15 @@ test("a second miss just past midnight was the retry: with the session closed, n
   expect(dueQueue(lib, at(5))).toEqual([]);
 });
 
+test("a miss just past midnight is owed its pass when he had recalled the exercise since the miss before", async () => {
+  const { lib, make } = await setup();
+  const id = make("What helps memory?"), at = from(new Date(2027, 7, 3));
+  await recordReview(lib, id, { rating: 1, now: at(-55) });
+  await recordReview(lib, id, { rating: 2, now: at(-50) });
+  await recordReview(lib, id, { rating: 1, now: at(16) });
+  expect(dueQueue(lib, at(18)).map((q) => [q.id, q.relearn])).toEqual([[id, true]]);
+});
+
 test("Then and now takes no retry of a miss from the session before", async () => {
   const { lib, make } = await setup();
   const id = make("Why test yourself?", "prompt"), at = from(new Date(2027, 9, 14, 12));
@@ -55,6 +64,8 @@ test("the first answer of a day is by his clock then, wherever he is now, and ne
   // 10 PM and 9 AM in New York; 11 PM and 8 AM in Auckland: each pair two days, though one day in some other zone.
   for (const [a, b, tz] of [["2026-01-02T03:00:00.000Z", "2026-01-02T14:00:00.000Z", -300], ["2026-01-02T10:00:00.000Z", "2026-01-02T19:00:00.000Z", 780]] as const)
     expect(firstAnswers([r(a, 3, tz), r(b, 3, tz)]).map((x) => x.ts)).toEqual([a, b]);
+  // A damaged offset is read on the clock here, not thrown on.
+  expect(firstAnswers([r("2026-01-02T12:00:00.000Z", 3, "x" as unknown as number), r("2026-01-04T12:00:00.000Z", 3, 1e300)])).toHaveLength(2);
   // Two answers on one New York day stay one, on a clock where midnight fell between them.
   expect(firstAnswers([r("2026-01-02T23:00:00.000Z", 3, -300), r("2026-01-03T02:00:00.000Z", 3, -300)])).toHaveLength(1);
   const night = [r("2026-01-02T23:50:00.000Z", 1, 0), r("2026-01-02T23:56:00.000Z", 2, 0), r("2026-01-03T00:10:00.000Z", 3, 0), r("2026-01-04T09:00:00.000Z", 3, 0)];
