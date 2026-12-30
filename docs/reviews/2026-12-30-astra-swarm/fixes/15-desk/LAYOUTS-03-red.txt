@@ -1,0 +1,84 @@
+before reading [
+  [ null, 56, 28, null, null, undefined ],
+  [ null, 56, 28, null, null, undefined ],
+  [ null, 56, 28, null, null, undefined ]
+]
+ResizeObserver loop completed with undelivered notifications.
+positions, heights, widths, display, fill, line height [
+  [ '0.649', 56, 28, 'none', '64.900002%', 0 ],
+  [ '0.240', 56, 28, 'none', '24%', 0 ],
+  [ '0.880', 56, 28, 'none', '88%', 0 ]
+]
+thresholds [
+  [ '0.019', 56, 28, null, null, undefined ],
+  [ '0.02', 56, 28, 'none', '2%', 0 ],
+  [ '0.05', 56, 28, 'none', '5%', 0 ],
+  [ '0.24', 56, 28, 'none', '24%', 0 ],
+  [ '0.88', 56, 28, 'none', '88%', 0 ],
+  [ '0', 56, 28, null, null, undefined ]
+]
+mixed [
+  [ '0.019', 70, 96, null, null, undefined ],
+  [ '0.02', 70, 96, 'none', '2%', 0 ],
+  [ '0.05', 70, 96, 'none', '5%', 0 ],
+  [ '0.24', 70, 96, 'none', '24%', 0 ],
+  [ '0.88', 70, 96, 'block', '84.46875px', 7 ],
+  [ '0', 70, 96, null, null, undefined ]
+]
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Saved reading progress visible
+    at ~/Developer/ore-swarm-fix-9/codex-out/fix-desk/positions.cjs:27:2
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0
+before reading [
+  [ null, 56, 28, null, null, undefined ],
+  [ null, 56, 28, null, null, undefined ],
+  [ null, 56, 28, null, null, undefined ]
+]
+ResizeObserver loop completed with undelivered notifications.
+positions, heights, widths, display, fill, line height [
+  [ '0.649', 56, 28, 'none', '64.900002%', 0 ],
+  [ '0.240', 56, 28, 'none', '24%', 0 ],
+  [ '0.880', 56, 28, 'none', '88%', 0 ]
+]
+thresholds [
+  [ '0.019', 56, 28, null, null, undefined ],
+  [ '0.02', 56, 28, 'none', '2%', 0 ],
+  [ '0.05', 56, 28, 'none', '5%', 0 ],
+  [ '0.24', 56, 28, 'none', '24%', 0 ],
+  [ '0.88', 56, 28, 'none', '88%', 0 ],
+  [ '0', 56, 28, null, null, undefined ]
+]
+mixed [
+  [ '0.019', 70, 96, null, null, undefined ],
+  [ '0.02', 70, 96, 'none', '2%', 0 ],
+  [ '0.05', 70, 96, 'none', '5%', 0 ],
+  [ '0.24', 70, 96, 'none', '24%', 0 ],
+  [ '0.88', 70, 96, 'block', '84.46875px', 7 ],
+  [ '0', 70, 96, null, null, undefined ]
+]
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Saved reading progress visible
+    at ~/Developer/ore-swarm-fix-9/codex-out/fix-desk/positions.cjs:28:2
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0

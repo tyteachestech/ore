@@ -1,0 +1,57 @@
+[ 'http://localhost:2741/assets/index-CaXHiheN.js' ]
+light {"collapsed":false,"main":[216,332],"columns":0,"ask":[340,416.875],"start":[340,451.46875],"titles":[0,0,0,0,0,0],"dock":380,"overflow":119}
+dark {"collapsed":false,"main":[216,332],"columns":0,"ask":[340,416.875],"start":[340,451.46875],"titles":[0,0,0,0,0,0],"dock":380,"overflow":119}
+reduced {"collapsed":false,"main":[216,332],"columns":0,"ask":[340,416.875],"start":[340,451.46875],"titles":[0,0,0,0,0,0],"dock":380,"overflow":119}
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Home question, Start review and all titles fit the visible pane
+    at run.storage.ore.tutor.fit (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/home.cjs:19:26)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0
+[ 'http://localhost:2741/assets/index-CaXHiheN.js' ]
+light {"collapsed":false,"main":[216,440],"columns":88,"ask":[350,426.875],"start":[350,461.46875],"titles":[0,0,0,0,0,0],"dock":652,"overflow":21}
+dark {"collapsed":false,"main":[216,440],"columns":88,"ask":[350,426.875],"start":[350,461.46875],"titles":[0,0,0,0,0,0],"dock":652,"overflow":21}
+reduced {"collapsed":false,"main":[216,440],"columns":88,"ask":[350,426.875],"start":[350,461.46875],"titles":[0,0,0,0,0,0],"dock":652,"overflow":21}
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Home question, Start review and all titles fit the visible pane
+    at run.storage.ore.tutor.fit (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/home.cjs:19:26)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0
+[ 'http://localhost:2741/assets/index-CaXHiheN.js' ]
+light {"collapsed":true,"main":[8,440],"columns":368,"radio":68,"jump":40,"ask":[106,374],"start":[106,217.46875],"titles":[214,214,214,114,214,214],"dock":652,"overflow":0}
+dark {"collapsed":true,"main":[8,440],"columns":368,"radio":68,"jump":40,"ask":[106,374],"start":[106,217.46875],"titles":[214,214,214,114,214,214],"dock":652,"overflow":0}
+reduced {"collapsed":true,"main":[8,440],"columns":368,"radio":68,"jump":40,"ask":[106,374],"start":[106,217.46875],"titles":[214,214,214,114,214,214],"dock":652,"overflow":0}
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Radio clears the sources heading
+    at run.wire.wire (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/home.cjs:26:2)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0

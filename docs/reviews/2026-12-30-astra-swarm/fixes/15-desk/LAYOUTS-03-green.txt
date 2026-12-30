@@ -1,0 +1,28 @@
+before reading [
+  [ null, 56, 28, null, null, undefined ],
+  [ null, 56, 28, null, null, undefined ],
+  [ null, 56, 28, null, null, undefined ]
+]
+ResizeObserver loop completed with undelivered notifications.
+positions, heights, widths, display, fill, line height [
+  [ '0.649', 56, 28, 'block', '18.171875px', 2 ],
+  [ '0.240', 56, 28, 'block', '6.71875px', 2 ],
+  [ '0.880', 56, 28, 'block', '24.625px', 2 ]
+]
+thresholds [
+  [ '0.019', 56, 28, null, null, undefined ],
+  [ '0.02', 56, 28, 'block', '1px', 2 ],
+  [ '0.05', 56, 28, 'block', '1.390625px', 2 ],
+  [ '0.24', 56, 28, 'block', '6.71875px', 2 ],
+  [ '0.88', 56, 28, 'block', '24.625px', 2 ],
+  [ '0', 56, 28, null, null, undefined ]
+]
+mixed [
+  [ '0.019', 70, 96, null, null, undefined ],
+  [ '0.02', 70, 96, 'block', '1.90625px', 2 ],
+  [ '0.05', 70, 96, 'block', '4.796875px', 2 ],
+  [ '0.24', 70, 96, 'block', '23.03125px', 2 ],
+  [ '0.88', 70, 96, 'block', '84.46875px', 7 ],
+  [ '0', 70, 96, null, null, undefined ]
+]
+PASS

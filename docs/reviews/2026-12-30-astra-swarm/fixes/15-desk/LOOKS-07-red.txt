@@ -1,0 +1,38 @@
+light [ -6, 0, 'Choose skills' ]
+dark [ -6, 0, 'Choose skills' ]
+reduced [ -6, 0, 'Choose skills' ]
+picker [ 'Deselect all' ] review 0
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: right edge starts review
+    at run.wire.p.addInitScript.window.__ORE_EDIT.today (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/actions.cjs:16:2)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0
+light [ -6, 0, 'Choose skills' ]
+dark [ -6, 0, 'Choose skills' ]
+reduced [ -6, 0, 'Choose skills' ]
+picker [ 'Deselect all' ] review 0
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: right edge starts review
+    at run.wire.p.addInitScript.window.__ORE_EDIT.today (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/actions.cjs:16:2)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0

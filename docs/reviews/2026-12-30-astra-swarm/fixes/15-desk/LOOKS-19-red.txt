@@ -1,0 +1,19 @@
+light rest 596.34375 hover 614.34375 shift 18
+dark rest 596.34375 hover 614.34375 shift 18
+reduced rest 596.34375 hover 614.34375 shift 18
+- button "Recall Spaced retrieval practice": Spaced retrieval practice Recall
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Following recall target stays put
+    at ~/Developer/ore-swarm-fix-9/codex-out/fix-desk/recall.cjs:18:2
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0

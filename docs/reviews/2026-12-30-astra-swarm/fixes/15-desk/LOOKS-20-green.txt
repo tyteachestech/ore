@@ -1,0 +1,85 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/skill-home.test.tsx:
+(pass) Tries and Questions show their own delayed waits until each loads or fails [23.10ms]
+(pass) Questions offers Ask once, including when every question is done [5.80ms]
+
+ 2 pass
+ 0 fail
+ 21 expect() calls
+Ran 2 tests across 1 file. [282.00ms]
+light - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question" [ 0 ]
+dark - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question" [ 0 ]
+reduced - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question" [ 0 ]
+[ 'field', 'New question', [ 'New question' ] ]
+PASS
+
+Phone overview count, then separate sheet focus check (see ask-phone-after.txt for failed field assertion)
+light - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question" [ 0 ]
+dark - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question" [ 0 ]
+reduced - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question" [ 0 ]
+[ 'phone-sheet', 'Questions', [] ]
+[
+  'focusin field New question',
+  'focusout field New question',
+  'focusin phone-sheet Questions',
+  'focusout phone-sheet Questions',
+  'focusin field New question',
+  'focusout field New question',
+  'focusin phone-sheet Questions'
+] - dialog "Questions":
+  - button "Expand sheet"
+  - heading "Questions" [level=2]
+  - button "Search questions"
+  - button "Ask a question"
+  - button "Close"
+  - navigation "Questions"
+  - paragraph: What do you want to be able to answer about Habits?
+  - button "Ask a question"
+inside sheet - dialog "Questions":
+  - button "Expand sheet"
+  - heading "Questions" [level=2]
+  - button "Search questions"
+  - button "Ask a question"
+  - button "Close"
+  - navigation "Questions":
+    - textbox "New question":
+      - /placeholder: What do you want to find out?
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/skill-home.test.tsx:
+(pass) Tries and Questions show their own delayed waits until each loads or fails [30.29ms]
+(pass) Questions offers Ask once, including when every question is done [9.74ms]
+
+ 2 pass
+ 0 fail
+ 24 expect() calls
+Ran 2 tests across 1 file. [436.00ms]
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/skill-home.test.tsx:
+(pass) Tries and Questions show their own delayed waits until each loads or fails [23.66ms]
+(pass) Questions offers Ask once, including when every question is done [9.50ms]
+
+ 2 pass
+ 0 fail
+ 24 expect() calls
+Ran 2 tests across 1 file. [238.00ms]

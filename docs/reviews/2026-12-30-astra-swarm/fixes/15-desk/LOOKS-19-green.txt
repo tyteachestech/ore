@@ -1,0 +1,6 @@
+light rest 596.34375 hover 596.34375 shift 0
+dark rest 596.34375 hover 596.34375 shift 0
+reduced rest 596.34375 hover 596.34375 shift 0
+- button "Recall Spaced retrieval practice": Spaced retrieval practice Recall
+arrow Recall Spaced retrieval practice shift 0
+PASS

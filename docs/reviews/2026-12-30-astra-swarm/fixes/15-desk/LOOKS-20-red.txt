@@ -1,0 +1,118 @@
+light - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question"
+  - button "Ask a question" [ 0, 0 ]
+dark - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question"
+  - button "Ask a question" [ 0, 0 ]
+reduced - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question"
+  - button "Ask a question" [ 0, 0 ]
+[ 'field', 'New question', [ 'New question' ] ]
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: One Ask a question action
+
+2 !== 1
+
+    at run.wire.wire (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/ask.cjs:15:9)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 2,
+  expected: 1,
+  operator: 'strictEqual'
+}
+
+Node.js v22.15.0
+light - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question"
+  - button "Ask a question" [ 0, 0 ]
+dark - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question"
+  - button "Ask a question" [ 0, 0 ]
+reduced - region "Questions":
+  - heading "Questions" [level=2]:
+    - button "Questions"
+  - button "Ask a question"
+  - button "Ask a question" [ 0, 0 ]
+[ 'phone-sheet', 'Questions', [] ]
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: One Ask a question action
+
+2 !== 1
+
+    at run.wire.wire (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/ask.cjs:15:9)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 2,
+  expected: 1,
+  operator: 'strictEqual'
+}
+
+Node.js v22.15.0
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/skill-home.test.tsx:
+47 |     await act(async () => root.render(<HintProvider>
+48 |       <SkillHome {...overview} questions={questions} failed={{ ...ok, questions: failed }} />
+49 |     </HintProvider>));
+50 |     const buttons = [...slot.querySelectorAll<HTMLButtonElement>(".sh-asks button")];
+51 |     const ask = buttons.filter((b) => (b.ariaLabel || b.textContent) === "Ask a question");
+52 |     expect(ask).toHaveLength(1);
+                     ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 1
+Received length: 0
+
+      at <anonymous> (~/Developer/ore-swarm-fix-9/apps/desktop/test/skill-home.test.tsx:52:17)
+      at async <anonymous> (~/Developer/ore-swarm-fix-9/apps/desktop/test/skill-home.test.tsx:58:9)
+      at async withRoot (~/Developer/ore-swarm-fix-9/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Questions offers Ask once, including when every question is done [19.63ms]
+
+ 0 pass
+ 1 filtered out
+ 1 fail
+ 7 expect() calls
+Ran 1 test across 1 file. [291.00ms]
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/skill-home.test.tsx:
+47 |     await act(async () => root.render(<HintProvider>
+48 |       <SkillHome {...overview} questions={questions} failed={{ ...ok, questions: failed }} />
+49 |     </HintProvider>));
+50 |     const buttons = [...slot.querySelectorAll<HTMLButtonElement>(".sh-asks button")];
+51 |     const ask = buttons.filter((b) => (b.getAttribute("aria-label") || b.textContent) === "Ask a question");
+52 |     expect(ask).toHaveLength(1);
+                     ^
+error: expect(received).toHaveLength(expected)
+
+Expected length: 1
+Received length: 2
+
+      at <anonymous> (~/Developer/ore-swarm-fix-9/apps/desktop/test/skill-home.test.tsx:52:17)
+      at async <anonymous> (~/Developer/ore-swarm-fix-9/apps/desktop/test/skill-home.test.tsx:56:9)
+      at async withRoot (~/Developer/ore-swarm-fix-9/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Questions offers Ask once, including when every question is done [16.82ms]
+
+ 0 pass
+ 1 filtered out
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [232.00ms]

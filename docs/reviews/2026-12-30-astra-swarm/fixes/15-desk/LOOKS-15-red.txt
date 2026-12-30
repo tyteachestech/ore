@@ -1,0 +1,99 @@
+LOOKS-15-mac-before undefined held {
+  wait: '',
+  focus: 'pill-btn home-go',
+  opacity: '0',
+  status: [],
+  height: 80,
+  pending: [ 'due --review' ]
+}
+released {
+  wait: undefined,
+  focus: 'pill-btn home-go',
+  opacity: '1',
+  status: [],
+  height: 82,
+  pending: []
+} What is the hypercorrection effect?
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ []
+- [
+-   'Loading question…'
+- ]
+
+    at run.wire.wire (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/question.cjs:19:9)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [],
+  expected: [ 'Loading question…' ],
+  operator: 'deepStrictEqual'
+}
+
+Node.js v22.15.0
+LOOKS-15-phone-before undefined held {
+  wait: '',
+  focus: '',
+  opacity: '0',
+  status: [],
+  height: 90,
+  pending: 1
+}
+released {
+  wait: undefined,
+  focus: '',
+  opacity: '1',
+  status: [],
+  height: 94,
+  pending: 0
+} What is the hypercorrection effect?
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ []
+- [
+-   'Loading question…'
+- ]
+
+    at run.wire.wire (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/question.cjs:19:9)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [],
+  expected: [ 'Loading question…' ],
+  operator: 'deepStrictEqual'
+}
+
+Node.js v22.15.0
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/home-question.test.tsx:
+20 |       <Home items={[]} skills={[{ id: "writing", name: "Writing" } as Skill]} reload={0}
+21 |         onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
+22 |     </HintProvider>));
+23 |     expect(status()).toBeNull();
+24 |     await act(async () => void jest.advanceTimersByTime(1000));
+25 |     expect(status()?.textContent).toBe("Loading question…");
+                                       ^
+error: expect(received).toBe(expected)
+
+Expected: "Loading question…"
+Received: undefined
+
+      at <anonymous> (~/Developer/ore-swarm-fix-9/apps/desktop/test/home-question.test.tsx:25:35)
+      at async withRoot (~/Developer/ore-swarm-fix-9/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Home explains a slow first question after today arrives, then clears the status [29.01ms]
+
+ 0 pass
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [2.51s]

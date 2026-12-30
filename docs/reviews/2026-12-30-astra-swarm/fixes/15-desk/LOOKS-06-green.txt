@@ -1,0 +1,110 @@
+1280 light {
+  focus: true,
+  field: 124,
+  close: 88,
+  pane: 656,
+  list: 5144,
+  side: 0,
+  visible: true
+}
+1280 dark {
+  focus: true,
+  field: 124,
+  close: 88,
+  pane: 656,
+  list: 5144,
+  side: 0,
+  visible: true
+}
+1280 reduced {
+  focus: true,
+  field: 124,
+  close: 88,
+  pane: 656,
+  list: 5144,
+  side: 0,
+  visible: true
+}
+1280 wrap down {
+  focus: true,
+  field: 124,
+  close: 88,
+  pane: 656,
+  list: 0,
+  side: 0,
+  visible: true
+}
+780 boundary {
+  focus: true,
+  field: 95.1875,
+  close: 59.1875,
+  pane: 393.625,
+  list: 5406,
+  side: 0,
+  visible: true
+}
+780 wrap down {
+  focus: true,
+  field: 95.1875,
+  close: 59.1875,
+  pane: 393.625,
+  list: 0,
+  side: 0,
+  visible: true
+}
+779 boundary {
+  focus: true,
+  field: 52.1875,
+  close: 55.1875,
+  pane: 240,
+  list: 5511,
+  side: 0,
+  visible: true
+}
+779 wrap down {
+  focus: true,
+  field: 52.1875,
+  close: 55.1875,
+  pane: 240,
+  list: 0,
+  side: 0,
+  visible: true
+}
+720 light {
+  focus: true,
+  field: 52.1875,
+  close: 55.1875,
+  pane: 240,
+  list: 5511,
+  side: 0,
+  visible: true
+}
+720 dark {
+  focus: true,
+  field: 52.1875,
+  close: 55.1875,
+  pane: 240,
+  list: 5511,
+  side: 0,
+  visible: true
+}
+720 reduced {
+  focus: true,
+  field: 52.1875,
+  close: 55.1875,
+  pane: 240,
+  list: 5511,
+  side: 0,
+  visible: true
+}
+720 wrap down {
+  focus: true,
+  field: 52.1875,
+  close: 55.1875,
+  pane: 240,
+  list: 0,
+  side: 0,
+  visible: true
+}
+jump Keyboard shortcuts
+PASS

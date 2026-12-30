@@ -1,0 +1,137 @@
+LOOKS-16-mac-before both held {
+  pending: [ 'tries --skill=learning', 'questions --skill=learning' ],
+  rows: [ [ 'Tries', 66, 14 ], [ 'Questions', 36, 448 ] ],
+  status: [],
+  ask: 1
+} [ [ 99, 66, 36, 448, false ] ]
+tries released {
+  pending: [ 'questions --skill=learning' ],
+  rows: [
+    [ 'Tries\nPlan something to try', 110, 14 ],
+    [ 'Questions', 36, 448 ]
+  ],
+  status: [],
+  ask: 1
+}
+questions released {
+  pending: [],
+  rows: [
+    [ 'Tries\nPlan something to try', 110, 14 ],
+    [
+      'Questions\n' +
+        'Does this hold for kids?\n' +
+        'Nothing on it yet\n' +
+        'The gap only shows aft',
+      140,
+      448
+    ]
+  ],
+  status: [],
+  ask: 1
+}
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ []
+- [
+-   'Loading tries…',
+-   'Loading questions…'
+- ]
+
+    at run.wire.wire (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/sections.cjs:26:9)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [],
+  expected: [ 'Loading tries…', 'Loading questions…' ],
+  operator: 'deepStrictEqual'
+}
+
+Node.js v22.15.0
+LOOKS-16-phone-before both held {
+  pending: 2,
+  rows: [ [ 'Tries', 78, 350 ], [ 'Questions', 48, 739 ] ],
+  status: [],
+  ask: 1
+} [ [ 605, 78, 48, 739, false ] ]
+tries released {
+  pending: 1,
+  rows: [
+    [ 'Tries\nPlan something to try', 126, 350 ],
+    [ 'Questions', 48, 787 ]
+  ],
+  status: [],
+  ask: 1
+}
+questions released {
+  pending: 0,
+  rows: [
+    [ 'Tries\nPlan something to try', 126, 350 ],
+    [
+      'Questions\n' +
+        'Does this hold for kids?\n' +
+        'Nothing on it yet\n' +
+        'The gap only shows aft',
+      160,
+      787
+    ]
+  ],
+  status: [],
+  ask: 1
+}
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ []
+- [
+-   'Loading tries…',
+-   'Loading questions…'
+- ]
+
+    at run.wire.wire (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/sections.cjs:26:9)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [],
+  expected: [ 'Loading tries…', 'Loading questions…' ],
+  operator: 'deepStrictEqual'
+}
+
+Node.js v22.15.0
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/skill-home.test.tsx:
+23 |   jest.useFakeTimers();
+24 |   try {
+25 |     await show({ tries: null, questions: null });
+26 |     expect(waits()).toEqual([]);
+27 |     await act(async () => void jest.advanceTimersByTime(500));
+28 |     expect(waits()).toEqual(["Loading tries…", "Loading questions…"]);
+                         ^
+error: expect(received).toEqual(expected)
+
+- [
+-   "Loading tries…",
+-   "Loading questions…",
+- ]
++ []
+
+- Expected  - 4
++ Received  + 1
+
+      at <anonymous> (~/Developer/ore-swarm-fix-9/apps/desktop/test/skill-home.test.tsx:28:21)
+      at async withRoot (~/Developer/ore-swarm-fix-9/apps/desktop/test/fixtures/root.tsx:28:11)
+(fail) Tries and Questions show their own delayed waits until each loads or fails [17.14ms]
+
+ 0 pass
+ 1 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [308.00ms]

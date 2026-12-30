@@ -1,0 +1,106 @@
+[ 'http://localhost:2741/assets/index-CaXHiheN.js' ]
+light {"collapsed":true,"main":[8,332],"columns":244,"radio":68,"jump":72,"ask":[130,290],"start":[130,241.46875],"titles":[90,90,90,90,90,90],"dock":380,"overflow":0}
+dark {"collapsed":true,"main":[8,332],"columns":244,"radio":68,"jump":72,"ask":[130,290],"start":[130,241.46875],"titles":[90,90,90,90,90,90],"dock":380,"overflow":0}
+reduced {"collapsed":true,"main":[8,332],"columns":244,"radio":68,"jump":72,"ask":[130,290],"start":[130,241.46875],"titles":[90,90,90,90,90,90],"dock":380,"overflow":0}
+peek came and went {
+  collapsed: true,
+  main: [ 8, 332 ],
+  columns: 244,
+  radio: 68,
+  jump: 72,
+  ask: [ 130, 290 ],
+  start: [ 130, 241.46875 ],
+  titles: [ 90, 90, 90, 90, 90, 90 ],
+  dock: 380,
+  overflow: 0
+}
+widen {
+  collapsed: false,
+  main: [ 216, 1212 ],
+  columns: 932,
+  radio: 68,
+  jump: 248,
+  ask: [ 886, 1146 ],
+  start: [ 886, 997.46875 ],
+  titles: [ 350, 297, 370, 114, 315, 351 ],
+  dock: 380,
+  overflow: 0
+}
+expanded sidebar at 1100 {
+  collapsed: false,
+  main: [ 216, 712 ],
+  columns: 432,
+  radio: 68,
+  jump: 248,
+  ask: [ 314, 638.484375 ],
+  start: [ 314, 425.46875 ],
+  titles: [ 278, 278, 278, 114, 278, 278 ],
+  dock: 380,
+  overflow: 0
+}
+minimum {
+  collapsed: true,
+  main: [ 8, 332 ],
+  columns: 244,
+  radio: 68,
+  jump: 72,
+  ask: [ 130, 290 ],
+  start: [ 130, 241.46875 ],
+  titles: [ 90, 90, 90, 90, 90, 90 ],
+  dock: 380,
+  overflow: 0
+}
+PASS
+[ 'http://localhost:2741/assets/index-CaXHiheN.js' ]
+light {"collapsed":true,"main":[8,440],"columns":352,"radio":68,"jump":72,"ask":[130,398],"start":[130,241.46875],"titles":[198,198,198,114,198,198],"dock":652,"overflow":0}
+dark {"collapsed":true,"main":[8,440],"columns":352,"radio":68,"jump":72,"ask":[130,398],"start":[130,241.46875],"titles":[198,198,198,114,198,198],"dock":652,"overflow":0}
+reduced {"collapsed":true,"main":[8,440],"columns":352,"radio":68,"jump":72,"ask":[130,398],"start":[130,241.46875],"titles":[198,198,198,114,198,198],"dock":652,"overflow":0}
+peek came and went {
+  collapsed: true,
+  main: [ 8, 440 ],
+  columns: 352,
+  radio: 68,
+  jump: 72,
+  ask: [ 130, 398 ],
+  start: [ 130, 241.46875 ],
+  titles: [ 198, 198, 198, 114, 198, 198 ],
+  dock: 652,
+  overflow: 0
+}
+widen {
+  collapsed: false,
+  main: [ 216, 792 ],
+  columns: 512,
+  radio: 68,
+  jump: 248,
+  ask: [ 314, 638.484375 ],
+  start: [ 314, 425.46875 ],
+  titles: [ 350, 297, 358, 114, 315, 351 ],
+  dock: 800,
+  overflow: 0
+}
+expanded sidebar at 1100 {
+  collapsed: true,
+  main: [ 8, 440 ],
+  columns: 352,
+  radio: 68,
+  jump: 72,
+  ask: [ 130, 398 ],
+  start: [ 130, 241.46875 ],
+  titles: [ 198, 198, 198, 114, 198, 198 ],
+  dock: 652,
+  overflow: 0
+}
+minimum {
+  collapsed: true,
+  main: [ 8, 288 ],
+  columns: 200,
+  radio: 68,
+  jump: 72,
+  ask: [ 130, 246 ],
+  start: [ 130, 241.46875 ],
+  titles: [ 46, 46, 46, 46, 46, 46 ],
+  dock: 424,
+  overflow: 0
+}
+PASS

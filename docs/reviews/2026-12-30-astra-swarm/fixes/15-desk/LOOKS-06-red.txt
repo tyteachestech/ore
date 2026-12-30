@@ -1,0 +1,124 @@
+1280 light {
+  focus: true,
+  field: -5395,
+  close: -5431,
+  pane: 656,
+  list: 0,
+  side: 5519,
+  visible: false
+}
+1280 dark {
+  focus: true,
+  field: -5395,
+  close: -5431,
+  pane: 656,
+  list: 0,
+  side: 5519,
+  visible: false
+}
+1280 reduced {
+  focus: true,
+  field: -5395,
+  close: -5431,
+  pane: 656,
+  list: 0,
+  side: 5519,
+  visible: false
+}
+1280 wrap down {
+  focus: true,
+  field: 34,
+  close: -2,
+  pane: 656,
+  list: 0,
+  side: 90,
+  visible: false
+}
+780 boundary {
+  focus: true,
+  field: -5685.8125,
+  close: -5721.8125,
+  pane: 393.625,
+  list: 0,
+  side: 5781,
+  visible: false
+}
+780 wrap down {
+  focus: true,
+  field: 5.1875,
+  close: -30.8125,
+  pane: 393.625,
+  list: 0,
+  side: 90,
+  visible: false
+}
+779 boundary {
+  focus: true,
+  field: -5837.8125,
+  close: -5834.8125,
+  pane: 240,
+  list: 0,
+  side: 5890,
+  visible: false
+}
+779 wrap down {
+  focus: true,
+  field: 8.1875,
+  close: 11.1875,
+  pane: 240,
+  list: 0,
+  side: 44,
+  visible: false
+}
+720 light {
+  focus: true,
+  field: -5837.8125,
+  close: -5834.8125,
+  pane: 240,
+  list: 0,
+  side: 5890,
+  visible: false
+}
+720 dark {
+  focus: true,
+  field: -5837.8125,
+  close: -5834.8125,
+  pane: 240,
+  list: 0,
+  side: 5890,
+  visible: false
+}
+720 reduced {
+  focus: true,
+  field: -5837.8125,
+  close: -5834.8125,
+  pane: 240,
+  list: 0,
+  side: 5890,
+  visible: false
+}
+720 wrap down {
+  focus: true,
+  field: 8.1875,
+  close: 11.1875,
+  pane: 240,
+  list: 0,
+  side: 44,
+  visible: false
+}
+jump Keyboard shortcuts
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Search, Close and current option visible at 1280, 1280, 1280, 1280, 780, 780, 779, 779, 720, 720, 720, 720
+    at ~/Developer/ore-swarm-fix-9/codex-out/fix-desk/settings.cjs:24:2
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0

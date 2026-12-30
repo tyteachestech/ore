@@ -1,0 +1,10 @@
+light [ 6, 0, '2 minutes' ]
+dark [ 6, 0, '2 minutes' ]
+reduced [ 6, 0, '2 minutes' ]
+picker [] review 1
+PASS
+light [ 6, 0, 'Start review' ]
+dark [ 6, 0, 'Start review' ]
+reduced [ 6, 0, 'Start review' ]
+picker [] review 1
+PASS

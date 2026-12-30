@@ -1,0 +1,39 @@
+NHSJ7 Pin to top 0 marks
+initial [ 'Pin to top', 0 ]
+NHSJ7 Pin to top 0 marks
+6QE4V Pin to top 0 marks
+JJC91 Pin to top 0 marks
+NHSJ7 Unpin 0 marks
+6QE4V Unpin 0 marks
+JJC91 Unpin 0 marks
+N357E Pin to top 0 marks
+CCBAQ Pin to top 0 marks
+036RJ Pin to top 0 marks
+heights [
+  60, 81, 81, 81, 81, 81,
+  60, 81, 81, 81, 60, 81,
+  60, 81
+] first - button "写真で読むノート 1 min" second - 'button "بودكاست التعلّم — الحلقة ٤٢: كيف نتذكّر؟ (مع ضيف) 1 min · بودكاست التعلّم"'
+6QE4V Unpin 0 marks
+6QE4V Pin to top 0 marks
+6QE4V Unpin 0 marks
+after unpin, undo [ 'Pin to top', 0 ] [ 'Unpin', 0 ]
+large select - button "写真で読むノート 1 min"
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Pin marks agree with menus
+
+3 !== 0
+
+    at run.wire.wire (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/pins.cjs:33:9)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 3,
+  expected: 0,
+  operator: 'strictEqual'
+}
+
+Node.js v22.15.0

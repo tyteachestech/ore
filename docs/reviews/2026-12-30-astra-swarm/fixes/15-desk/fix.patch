@@ -1,0 +1,525 @@
+diff --git a/apps/desktop/e2e/journeys/home.ts b/apps/desktop/e2e/journeys/home.ts
+index eabc60550..db0440239 100644
+--- a/apps/desktop/e2e/journeys/home.ts
++++ b/apps/desktop/e2e/journeys/home.ts
+@@ -606,3 +606,39 @@ journey("Home: in a narrow window today's path comes first and the sources go un
+   const [list, path] = [(await page.locator(".home-jump").boundingBox())!, (await page.locator(".home-path").boundingBox())!];
+   if (list.y < path.y + path.height || Math.abs(list.x - path.x) > 1) throw new Error(`path ${JSON.stringify(path)}, sources ${JSON.stringify(list)}`);
+ });
++
++journey("Home: docked chat leaves the question, Start review and source titles in the visible pane", async (page) => {
++  await page.addInitScript('localStorage.setItem("ore.tutor.fit", "dock"); localStorage.setItem("ore.tutorwidth", "800")');
++  await page.reload();
++  await page.locator(".home-ask").waitFor();
++  await page.locator(".jump-title").first().waitFor();
++  await page.locator(".tutor-bubble").click();
++  await page.locator(".app.tutoring").waitFor();
++  for (const width of [1100, 720]) {
++    await page.setViewportSize({ width, height: 480 });
++    await page.locator(".app.collapsed.tutoring").waitFor();
++    await settled(page);
++    const fits = await page.locator(".home").evaluate((home) => {
++      const pane = home.getBoundingClientRect();
++      const radio = document.querySelector(".radio-orb")?.getBoundingClientRect();
++      if (radio && home.querySelector(".home-jump h2")!.getBoundingClientRect().left < radio.right) return false;
++      return [...home.querySelectorAll(".home-ask, .home-go, .jump-title")].every((el) => {
++        const box = el.getBoundingClientRect();
++        return box.width > 0 && box.left >= pane.left && box.right <= pane.right;
++      });
++    });
++    if (!fits) throw new Error(`Docked chat clipped Home at ${width}`);
++  }
++  await page.setViewportSize({ width: 1600, height: 800 });
++  await page.locator(".sidebar:not([hidden])").waitFor();
++});
++
++journey("Home: the right edge of 2 minutes starts the short review", async (page) => {
++  await page.setViewportSize({ width: 940, height: 680 });
++  await page.locator(".home-ask").waitFor();
++  await page.getByRole("button", { name: "Choose skills" }).waitFor();
++  const short = page.getByRole("button", { name: "2 minutes", exact: true });
++  const box = (await short.boundingBox())!;
++  await page.mouse.click(box.x + box.width - 3, box.y + box.height / 2);
++  await page.locator(".review-q").waitFor();
++});
+diff --git a/apps/desktop/e2e/journeys/lists.ts b/apps/desktop/e2e/journeys/lists.ts
+index 696a035a5..b6808e72b 100644
+--- a/apps/desktop/e2e/journeys/lists.ts
++++ b/apps/desktop/e2e/journeys/lists.ts
+@@ -1826,3 +1826,20 @@ journey("sidebar: No skill pressed as Ore opens, before the sources are read, li
+     await ore("archive", made.id).catch(() => {});
+   }
+ });
++
++journey("All sources: a bare icon shows even the first 2% read", async (page) => {
++  const sources = page.getByRole("button", { name: /^All sources/ });
++  await sources.click();
++  const row = page.locator(".list .row:not(.lesson):has(.thumb.none)").first();
++  const id = await row.evaluate((el) => {
++    localStorage.setItem(`ore.pos.${el.id.slice(4)}`, "0.02");
++    return el.id;
++  });
++  await page.getByRole("button", { name: "Home", exact: true }).click();
++  await page.locator(".home").waitFor();
++  await sources.click();
++  const line = page.locator(`#${id} .thumb-line`);
++  await line.waitFor();
++  if (!await line.evaluate((el) => parseFloat(getComputedStyle(el, "::after").width) >= 1 && getComputedStyle(el.parentElement!).borderRadius === "0px"))
++    throw new Error("The icon clips the start of the reading line");
++});
+diff --git a/apps/desktop/e2e/journeys/phone-lists.ts b/apps/desktop/e2e/journeys/phone-lists.ts
+index a778cca74..fa4de2e13 100644
+--- a/apps/desktop/e2e/journeys/phone-lists.ts
++++ b/apps/desktop/e2e/journeys/phone-lists.ts
+@@ -1564,3 +1564,19 @@ journey("phone: Reading names the open question a source may answer on its shelf
+     await row.waitFor();
+   });
+ }, "phone");
++
++journey("phone: Sources names a pin on its row through Unpin and Undo", async (page) => {
++  await phoneTab(page, "Sources");
++  const row = page.locator(".phone-sources li > button", { hasText: AGENTS }).first();
++  const pin = row.getByLabel("Pinned");
++  await row.scrollIntoViewIfNeeded();
++  await press(page, row);
++  await tap(page, page.getByRole("menuitem", { name: "Pin to top" }));
++  await pin.waitFor();
++  if (!/\bPinned\b/.test((await row.ariaSnapshot()).split("\n")[0]!)) throw new Error("Pinned runs into the reading time");
++  await press(page, row);
++  await tap(page, page.getByRole("menuitem", { name: "Unpin" }));
++  await pin.waitFor({ state: "detached" });
++  await page.keyboard.press("Meta+z");
++  await pin.waitFor();
++}, "phone");
+diff --git a/apps/desktop/e2e/journeys/settings.ts b/apps/desktop/e2e/journeys/settings.ts
+index 000273517..353aa07ca 100644
+--- a/apps/desktop/e2e/journeys/settings.ts
++++ b/apps/desktop/e2e/journeys/settings.ts
+@@ -947,3 +947,22 @@ journey("Settings search: ⌘F finds a setting in another section, Enter jumps t
+   await page.keyboard.press("Escape");
+   await settled(page);
+ });
++
++journey("Settings: wrapping to the last match keeps search, Close and the active option in sight", async (page) => {
++  await page.keyboard.press("Meta+Comma");
++  const input = page.getByRole("combobox", { name: "Search settings" });
++  for (const width of [780, 779]) {
++    await page.setViewportSize({ width, height: 480 });
++    await input.fill("shortcut");
++    await input.press("ArrowUp");
++    await until("the last match is visible with the focused query", () => input.evaluate((field) => {
++      const pane = field.closest(".settings-side")!;
++      const { top, bottom } = pane.getBoundingClientRect();
++      const last = pane.querySelector('.settings-result:last-child[aria-selected="true"]')?.getBoundingClientRect();
++      return document.activeElement === field && pane.querySelector(".settings-back")!.getBoundingClientRect().top >= top
++        && field.getBoundingClientRect().top >= top && !!last && last.top >= field.getBoundingClientRect().bottom && last.bottom <= bottom;
++    }));
++    await input.press("Escape");
++  }
++  await input.press("Escape");
++});
+diff --git a/apps/desktop/e2e/journeys/skill-note.ts b/apps/desktop/e2e/journeys/skill-note.ts
+index 312014dc4..26a132d5b 100644
+--- a/apps/desktop/e2e/journeys/skill-note.ts
++++ b/apps/desktop/e2e/journeys/skill-note.ts
+@@ -753,3 +753,18 @@ journey("skill page: an answer goes in a part, never in a kept Dig; Reading's ke
+     await page.locator(".desk-earned button", { hasText: "In your note, under Last" }).waitFor();
+   });
+ });
++
++journey("skill overview: showing Recall leaves the next row of headings still", async (page) => {
++  await page.setViewportSize({ width: 1280, height: 800 });
++  await page.evaluate(() => {
++    const text = ["Intro", "Spaced retrieval practice", "Evidence", "Examples"].map((h) => `## ${h}\n\nA short answer.`).join("\n\n");
++    (window as unknown as { __ORE_EDIT: object }).__ORE_EDIT = { notes: (note: object) => ({ ...note, text }) };
++  });
++  await LEARNING(page).click();
++  const part = page.getByRole("button", { name: "Recall Spaced retrieval practice" });
++  await part.scrollIntoViewIfNeeded();
++  const top = () => page.locator(".sh-part").nth(2).evaluate((el) => el.getBoundingClientRect().top - el.closest(".sh-page")!.getBoundingClientRect().top);
++  const before = await top();
++  await part.hover();
++  if ((await top()) !== before) throw new Error("Showing Recall moved the next heading");
++});
+diff --git a/apps/desktop/src/App.tsx b/apps/desktop/src/App.tsx
+index 3e6c253c8..a74f3de74 100644
+--- a/apps/desktop/src/App.tsx
++++ b/apps/desktop/src/App.tsx
+@@ -1,3 +1,4 @@
++import { clampSide } from "./split";
+ import { lastKey } from "./input-mode";
+ import { useLate, Working } from "./Working";
+ import { tellUndrafted } from "./drafting";
+@@ -1024,7 +1025,25 @@ export function App() {
+   const feedSplit = !PHONE && !!openId && place === "feed" && feedPost?.id === openId;
+   // With the note open too, in a narrow window the list gives way as the sidebar does: the post had no width left.
+   const feedAway = narrow && (sideShown || tutorDocked);
+-  const autoHide = feedSplit || (!!openId && (sideShown || tutorDocked) && narrow);
++  const onSkillPage = !openId && !!skill && skills.some((s) => s.id === skill);
++  const onHome = !openId && !onSkillPage && place === "home";
++  // Home needs the compact path (260px) and its two 32px margins. Test with the sidebar open
++  // even when folded: the dock can grow into the space a wide sidebar gives back (D193).
++  const [tightHome, setTightHome] = useState(false);
++  useLayoutEffect(() => {
++    const dock = onHome && tutorDocked && document.querySelector<HTMLElement>(".app > .tutor");
++    if (!dock) return;
++    const fit = () => {
++      const width = clampSide(dock.offsetWidth, window.innerWidth, { min: 300, less: 8 + Math.max(0, sideWidth.width - 216) });
++      setTightHome(window.innerWidth - sideWidth.width - width - 8 < 324);
++    };
++    fit();
++    const resize = new ResizeObserver(fit);
++    resize.observe(dock);
++    resize.observe(dock.parentElement!);
++    return () => resize.disconnect();
++  }, [onHome, tutorDocked, sideWidth.width]);
++  const autoHide = (onHome && tutorDocked && tightHome) || feedSplit || (!!openId && (sideShown || tutorDocked) && narrow);
+   const [showAnyway, setShowAnyway] = useState(false);
+   const [newSkill, setNewSkill] = useState(0);
+   /** A collection ⌘K found, for the sidebar to go to or rename. */
+@@ -1178,7 +1197,6 @@ export function App() {
+     openSkill(null);
+   };
+ 
+-  const onSkillPage = !openId && !!skill && skills.some((s) => s.id === skill);
+   // A skill opens on its note (D440); Back from a source opened there, on the tab he left. So the tab is let go of
+   // once he is on another skill or list.
+   const lastSkill = useRef(skill);
+@@ -1453,7 +1471,6 @@ export function App() {
+   /** The selected source; a course row stands for the lesson it opens. */
+   const current = currentLine && (currentLine.kind === "item" ? currentLine.item : lessonFirst(currentLine));
+   const currentCourse = currentLine?.kind === "course" ? currentLine : null;
+-  const onHome = !openId && !onSkillPage && place === "home";
+   const onFeed = !openId && !onSkillPage && place === "feed";
+   const firstFollow = useFirstFollow(followFeed, notify, onFeed || feedSplit);
+   const overlay = palette || adding || help || !!settings || editing !== null || deleting !== null || (reviewing !== null && !reviewing.paused) || asking !== null;
+diff --git a/apps/desktop/src/Filling.tsx b/apps/desktop/src/Filling.tsx
+index 608a20fa9..dcaae3e47 100644
+--- a/apps/desktop/src/Filling.tsx
++++ b/apps/desktop/src/Filling.tsx
+@@ -1,4 +1,4 @@
+-import { useSyncExternalStore } from "react";
++import { useSyncExternalStore, type ReactNode } from "react";
+ import { Working } from "./Working";
+ 
+ /** The source this device is filling in right now (an episode's audio coming down, then heard: D227), and
+@@ -19,10 +19,11 @@ export function useFilling(id: string): Filling | null {
+ 
+ /** A wait that says what it is doing and how far it is (the Mac's adding toast, Podcasts' download ring):
+  *  the working line, a bar once there is a fraction to draw, and what he has to do for it to finish. */
+-export function FillingLine({ filling, row }: { filling: Filling; row?: boolean }) {
++export function FillingLine({ filling, row, children }: { filling: Filling; row?: boolean; children?: ReactNode }) {
+   const label = filling.label ?? "Transcribing";
+   return (
+     <span className={`filling${row ? " in-row" : ""}`}>
++      {children}
+       <Working label={label}>
+         {!row && <span className="filling-keep">Keep Ore open to finish.</span>}
+       </Working>
+diff --git a/apps/desktop/src/Home.tsx b/apps/desktop/src/Home.tsx
+index f8b1f3136..27a2d3095 100644
+--- a/apps/desktop/src/Home.tsx
++++ b/apps/desktop/src/Home.tsx
+@@ -225,6 +225,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
+   // The review is the first step until the goal is met or nothing is left; on a day off it waits without leading.
+   const reviewed = !!today && (today.met || !today.due || !today.counts);
+   const waits = !reviewed && canStart && first === undefined;
++  // On the phone useOpening defers the read itself by 350 ms.
++  const loadingQuestion = useLate(waits && !blocked && !picking, PHONE ? 650 : 300);
+   const said = useRef<HTMLDivElement>(null);
+   const [room, setRoom] = useState(() => Number(load(ROOM)) || 0);
+   /** How tall the words over the buttons he sees are now; 0 while he sees none. */
+@@ -495,7 +497,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
+               ) : first ? (
+                 <button className="home-title home-ask" onClick={() => start(true)} aria-label={`Answer: ${first.question}`}><span><ExerciseText text={asking(first.question)} inline /></span></button>
+               ) : (
+-                <p className={`home-title${waits ? " waits" : ""}`}>{waits ? "" : "Review"}</p>
++                <p className={`home-title${waits ? " waits" : ""}`}>{waits ? loadingQuestion && <Working label="Loading question…" /> : "Review"}</p>
+               )}
+               <StepSub what={!reviewed && firstSkill && <SkillSaid skill={firstSkill} />} time={PHONE && minutesDone} />
+               </div>
+diff --git a/apps/desktop/src/home.css b/apps/desktop/src/home.css
+index 3690a5133..d70789cb4 100644
+--- a/apps/desktop/src/home.css
++++ b/apps/desktop/src/home.css
+@@ -27,6 +27,7 @@
+ .home-said { display: grid; justify-items: start; min-width: 0; width: 100%; align-content: start; }
+ .home-said[style] { align-content: end; }
+ .home-said:not([style]) > .home-title.waits { min-height: 80px; }
++.home-title.waits > .working { display: flex; color: var(--muted); font: 400 calc(14px * var(--type, 1))/1.45 var(--font); letter-spacing: normal; }
+ .home-acts[data-away], .home-cols[data-moved] .home-acts { opacity: 0; }
+ .home-acts[data-away], .home-cols[data-moved] * { pointer-events: none; }
+ .home-ask { animation: home-ask-in var(--t-3) var(--ease-out); }
+@@ -107,6 +108,10 @@
+ /* Beside each other: the sources in the main column, today's path a raised panel on the right, its steps a size down. */
+ .home-room { container-type: inline-size; }
+ .home-cols[data-beside] { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 48px; align-items: start; max-width: min(1040px, 100% - 72px); /* clear of the mole in the corner */ margin-inline: auto; padding-top: 44px; }
++.app.tutoring .home-cols[data-beside] { max-width: 1040px; }
++/* When the sidebar gives way to chat, leave the bottom left clear for the radio. */
++.app.tutoring.collapsed .home { padding-inline: 64px 16px; }
++.app.tutoring.collapsed [data-beside] > .home-path { padding-inline: 12px; }
+ [data-beside] > .home-jump { order: -1; margin: 0; max-width: none; }
+ [data-beside] > .home-path { grid-column: 2; max-width: none; margin: 0; padding: 22px 20px 24px; border-radius: 14px; background: var(--bg-raised); }
+ [data-beside] .home-step { --node: 32px; column-gap: 14px; padding-bottom: 28px; }
+@@ -126,7 +131,6 @@
+ [data-beside] .home-read > .more { top: 3px; }
+ [data-beside] .home-acts { gap: 6px; margin-top: 16px; }
+ [data-beside] .home-acts .settings-btn { background: var(--bg-active); }
+-[data-beside] .home-acts .bare { margin-left: -12px; }
+ @container (max-width: 860px) {
+   .home-cols[data-beside] { grid-template-columns: minmax(0, 1fr); row-gap: 44px; }
+   [data-beside] > .home-jump { order: 0; }
+diff --git a/apps/desktop/src/phone/PhoneApp.tsx b/apps/desktop/src/phone/PhoneApp.tsx
+index c5c5f981f..5510cf1fd 100644
+--- a/apps/desktop/src/phone/PhoneApp.tsx
++++ b/apps/desktop/src/phone/PhoneApp.tsx
+@@ -6,7 +6,7 @@ import { store } from "../store";
+ // Everything inside the screens is the Mac app's own code.
+ import { settleOpenNotes } from "../open-notes";
+ import { openUrl } from "@tauri-apps/plugin-opener";
+-import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, XSmall } from "../icons";
++import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Pin, Plus, Rss, XSmall } from "../icons";
+ import { flushSync } from "react-dom";
+ import { createContext, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+ import { Boundary } from "../Boundary";
+@@ -275,6 +275,7 @@ function SwipeRow({ id, item, row, onOpen, passage }: { id: string; item: Item;
+   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
+   const said = [item.unavailable ? "Unavailable" : rowLine(item, at), row.mayAnswer?.get(item.id)?.[0]].filter(Boolean).join(" · ");
+   const line = item.unavailable ? said : passage ?? said;
++  const pin = item.pinned_at && <><Pin className="phone-pin" role="img" aria-label="Pinned" />{" "}</>;
+   const mine = item.skills.flatMap((id) => row.skills.find((k) => k.id === id) ?? []);
+   const { side, swiped } = useRowSwipe(ref, {
+     // While he picks, a row only takes taps, as Mail's do in Select.
+@@ -307,12 +308,12 @@ function SwipeRow({ id, item, row, onOpen, passage }: { id: string; item: Item;
+           {filling ? (
+             <span className="phone-title phone-two">
+               <span>{item.title}</span>
+-              <FillingLine filling={filling} row />
++              <FillingLine filling={filling} row>{pin}</FillingLine>
+             </span>
+           ) : (
+             <span className="phone-title phone-lined">
+               <span>{item.title}</span>
+-              {line && <small className={passage ? "palette-passage" : undefined}>{line}</small>}
++              {(line || pin) && <small className={passage ? "palette-passage" : undefined}>{pin}{line}</small>}
+             </span>
+           )}
+           {/* A finished lesson's tick, as in the Mac's list of a course. */}
+diff --git a/apps/desktop/src/retro.css b/apps/desktop/src/retro.css
+index 3c226c61a..34719a642 100644
+--- a/apps/desktop/src/retro.css
++++ b/apps/desktop/src/retro.css
+@@ -443,6 +443,10 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
+ :root:not(.phone) .review-card .quiz-answer-line { padding-inline: 16px; }
+ .answer-row .quiz-sure { background: var(--bg-raised); border-radius: 12px; }
+ 
+-/* With no picture to lie on, how far he is is a plain line under the icon. */
+-/* A bare icon has no edge to draw his place along: the words beside it say it. */
++/* With no picture the phone gives the time left in words. Mac source rows need the line
++   under the icon. Square corners keep even the first pixel of a 28px track in view. */
+ .thumb-at:has(.thumb.none) .thumb-line { display: none; }
++:root:not(.phone) .list .row:not(.post) .thumb-at:has(.thumb.none) { border-radius: 0; }
++:root:not(.phone) .list .row:not(.post) .thumb-at:has(.thumb.none) .thumb-line { display: block; bottom: 1px; height: 2px; overflow: hidden; background: var(--track); }
++:root:not(.phone) .list .row:not(.post) .thumb-at:has(.thumb.none) .thumb-line::before { display: none; }
++:root:not(.phone) .list .row:not(.post) .thumb-at:has(.thumb.none) .thumb-line::after { min-width: 1px; background: var(--muted); }
+diff --git a/apps/desktop/src/skill/SkillHome.tsx b/apps/desktop/src/skill/SkillHome.tsx
+index 0bcc7c4a4..98707b840 100644
+--- a/apps/desktop/src/skill/SkillHome.tsx
++++ b/apps/desktop/src/skill/SkillHome.tsx
+@@ -123,11 +123,14 @@ function Trying({ tries, failed, onTry, onTries, menus }: Pick<SkillHomeProps, "
+   const open = tries?.filter((x) => x.status === "open") ?? [];
+   const t = open.find((x) => x.active) ?? open.find((x) => x.when) ?? open[0];
+   const last = t?.uses?.findLast((u) => u.reflection)?.reflection;
++  const waiting = !tries && !failed;
++  const late = useLate(waiting, 300);
+   return (
+-    <section className="sh-try" aria-label="Tries">
++    <section className="sh-try" aria-label="Tries" data-waiting={waiting || undefined}>
+       <Head name="Tries" Mark={TryIcon} onAll={onTries}>
+         {t && <button className="settings-btn sh-verb" onClick={() => onTry(t.id)}>{t.when || usesOf(t) ? "I used it" : "Plan it"}</button>}
+       </Head>
++      {waiting && late && <Working label="Loading tries…" />}
+       {t ? (
+         <WithMenu actions={() => menus.try(t)} hold>
+           <div className="sh-plan" onClick={besides(() => onTry(t.id))}>
+@@ -198,9 +201,12 @@ function Asking({ questions, failed, onRead, onQuestion, onQuestions, onAsk, men
+   const qs = byNear(questions ?? []).slice(0, 3);
+   const from = (q: Question) => [...new Set([...q.answers, ...q.matches].flatMap((x) => x.item ?? []))].slice(0, 3);
+   const items = useSources(qs.flatMap(from));
++  const waiting = !questions && !failed;
++  const late = useLate(waiting, 300);
+   return (
+-    <section className="sh-asks" aria-label="Questions">
+-      <Head name="Questions" Mark={QuestionIcon} onAll={onQuestions} onNew={onAsk} newLabel="Ask a question" />
++    <section className="sh-asks" aria-label="Questions" data-waiting={waiting || undefined}>
++      <Head name="Questions" Mark={QuestionIcon} onAll={onQuestions} onNew={questions && !failed && !qs.length ? undefined : onAsk} newLabel="Ask a question" />
++      {waiting && late && <Working label="Loading questions…" />}
+       {qs.map((q) => {
+         const { said, ready } = waitsOn(q);
+         return (
+diff --git a/apps/desktop/src/skill/skill-home.css b/apps/desktop/src/skill/skill-home.css
+index 6150a94c7..1e4b23194 100644
+--- a/apps/desktop/src/skill/skill-home.css
++++ b/apps/desktop/src/skill/skill-home.css
+@@ -13,6 +13,8 @@
+ .sh-name > svg:first-child { color: var(--muted); }
+ .sh-name > svg:last-child { color: var(--faint); }
+ .sh-name:hover { background: var(--bg-hover); }
++/* Hold the status line before it appears so the section below stays put. */
++.sh > [data-waiting] { display: grid; grid-template-rows: auto minmax(1lh, auto); }
+ /* Tries: the sentence he set himself, on its own panel. */
+ .sh-try { padding: 12px 18px 18px; border-radius: 16px; background: var(--bg-raised); }
+ .sh-plan { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 16px; align-items: start; }
+@@ -42,7 +44,7 @@
+ .sh-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 10px; border-radius: 12px; background: var(--bg-raised); }
+ .sh-part { min-width: 0; overflow-wrap: anywhere; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px 10px; border-radius: 8px; text-align: left; }
+ .sh-part b { max-width: 100%; font-size: 13px; line-height: 18px; font-weight: 600; margin: 1px 0 4px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+-.sh-part:is(:hover, :focus-visible, [data-next]) b { max-width: calc(100% - 64px); }
++:root:not(.phone) .sh-part:has(> span) b, .phone .sh-part:is(:hover, :focus-visible) b { max-width: calc(100% - 64px); }
+ .sh-part i { height: 5px; border-radius: 2px; background: color-mix(in srgb, var(--skill) calc(var(--ink) * 72%), var(--track)); }
+ .sh-part > span, .sh-part i { transition: opacity var(--t-1) var(--ease-out), background-color var(--t-moment) var(--ease-out); }
+ .sh-part > span { position: absolute; right: 6px; top: 5px; opacity: 0; padding: 0 10px; line-height: 26px; border-radius: 8px; background: var(--bg-active); font-size: 13px; font-weight: 500; }
+diff --git a/apps/desktop/src/styles.css b/apps/desktop/src/styles.css
+index 9533788f3..80b4edec7 100644
+--- a/apps/desktop/src/styles.css
++++ b/apps/desktop/src/styles.css
+@@ -3158,6 +3158,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
+ .phone-lined > small { font-size: 14px; line-height: 1.35; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ .phone-sources :is(.phone-lined, .phone-two) > span:first-child { font-weight: 500; overflow-wrap: anywhere; }
+ .phone-sources .phone-lined > small { color: var(--muted); }
++.phone-sources .phone-pin { width: 14px; height: 14px; vertical-align: -2px; color: var(--muted); }
+ .phone-sources .done-mark { flex: none; color: var(--muted); }
+ .phone-row-skills { display: flex; flex: none; align-items: center; gap: 6px; }
+ .phone-thumb.none svg { width: 16px; height: 16px; }
+@@ -4394,7 +4395,8 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
+ .settings-search { width: auto; margin: 0 0 8px; height: 30px; }
+ .settings-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--faint); }
+ .settings-search-clear:hover { background: var(--bg-hover); color: var(--text); }
+-.settings-results { display: flex; flex-direction: column; gap: 1px; }
++.settings-side.searching { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
++.settings-results { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; }
+ .settings-result { display: flex; flex-direction: column; justify-content: center; min-height: 40px; padding: 4px 10px; border-radius: 6px; cursor: default; }
+ .settings-result > span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .settings-result > small { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@@ -4407,8 +4409,8 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
+ @media (prefers-reduced-motion: reduce) { .settings-found { animation: none; } }
+ @media (max-width: 779px) {
+   .settings-search { flex: 1 1 90px; min-width: 90px; max-width: 180px; margin: 0; }
+-  .settings-side.searching { flex-wrap: wrap; align-content: flex-start; max-height: 50vh; overflow-y: auto; }
+-  .settings-side.searching .settings-results, .settings-side.searching .settings-none { flex: 1 0 100%; }
++  .settings-side.searching { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); max-height: 50vh; }
++  .settings-side.searching .settings-results, .settings-side.searching .settings-none { grid-column: 1 / -1; align-self: stretch; }
+ }
+ .settings-list[hidden] { display: none; }
+ /* The iPhone's: iOS Settings' search bar, 44pt to tap. */
+diff --git a/apps/desktop/test/home-question.test.tsx b/apps/desktop/test/home-question.test.tsx
+new file mode 100644
+index 000000000..c3f1cdc95
+--- /dev/null
++++ b/apps/desktop/test/home-question.test.tsx
+@@ -0,0 +1,34 @@
++import { expect, jest, test } from "bun:test";
++import { act } from "react";
++import { dropAhead } from "../src/ahead";
++import { HintProvider } from "../src/Hint";
++import { Home } from "../src/Home";
++import type { Skill, Today } from "../src/ore";
++import { rememberToday } from "../src/ReviewPick";
++import { withRoot } from "./fixtures/root";
++
++test("Home explains a slow first question after today arrives, then clears the status", () => withRoot(async (w, slot, root) => {
++  const today = { due: 1, counts: true, skills: [{ skill: "writing", due: 1 }], week: [], unreadable: [], active_ms: 0, goal_ms: 600_000 } as unknown as Today;
++  rememberToday(today);
++  const due = Promise.withResolvers<unknown>();
++  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) =>
++    args[0] === "today" ? today : args[0] === "due" ? due.promise : [] } });
++  const status = () => slot.querySelector(".home-said [role=status]");
++  jest.useFakeTimers();
++  try {
++    await act(async () => root.render(<HintProvider>
++      <Home items={[]} skills={[{ id: "writing", name: "Writing" } as Skill]} reload={0}
++        onReview={() => {}} onOpenSource={() => {}} onOpenSkill={() => {}} />
++    </HintProvider>));
++    expect(status()).toBeNull();
++    await act(async () => void jest.advanceTimersByTime(1000));
++    expect(status()?.textContent).toBe("Loading question…");
++    expect(slot.querySelector(".home-acts")?.hasAttribute("data-away")).toBe(true);
++    await act(async () => due.resolve({ first: { id: "one", question: "Where to begin?" }, queue: [{ skills: ["writing"] }] }));
++    expect(status()).toBeNull();
++    expect(slot.querySelector(".home-ask")?.textContent).toBe("Where to begin?");
++  } finally {
++    jest.useRealTimers();
++    dropAhead();
++  }
++}));
+diff --git a/apps/desktop/test/skill-home.test.tsx b/apps/desktop/test/skill-home.test.tsx
+new file mode 100644
+index 000000000..131faecb8
+--- /dev/null
++++ b/apps/desktop/test/skill-home.test.tsx
+@@ -0,0 +1,65 @@
++import { expect, jest, test } from "bun:test";
++import { act } from "react";
++import { HintProvider } from "../src/Hint";
++import type { Question, Skill } from "../src/ore";
++import { SkillHome, type SkillHomeProps } from "../src/skill/SkillHome";
++import { withRoot } from "./fixtures/root";
++
++const ok = { sources: false, tries: false, questions: false, note: false };
++const noop = () => {};
++const overview: SkillHomeProps = {
++  skill: { id: "writing", name: "Writing" } as Skill, first: null, toread: [], past: 0,
++  questions: [], tries: [], parts: [], written: false, since: 0, recalls: [], failed: ok, blocked: false,
++  onReview: noop, onRead: noop, onReading: noop, onAdd: noop, onTry: noop, onTries: noop,
++  onQuestion: noop, onQuestions: noop, onAsk: noop, onNote: noop, onPart: noop, onWrite: noop,
++  menus: { source: () => [], try: () => [], question: () => [] },
++};
++
++test("Tries and Questions show their own delayed waits until each loads or fails", () => withRoot(async (_, slot, root) => {
++  const show = (props: Partial<SkillHomeProps>) => act(async () => root.render(
++    <HintProvider><SkillHome {...overview} {...props} /></HintProvider>
++  ));
++  const waits = () => [...slot.querySelectorAll("[role=status]")].map((s) => s.textContent);
++  jest.useFakeTimers();
++  try {
++    await show({ tries: null, questions: null });
++    expect(waits()).toEqual([]);
++    await act(async () => void jest.advanceTimersByTime(500));
++    expect(waits()).toEqual(["Loading tries…", "Loading questions…"]);
++    await show({ tries: null });
++    expect(waits()).toEqual(["Loading tries…"]);
++    expect(slot.querySelector(".sh-asks .sh-first")?.textContent).toBe("Ask a question");
++    await show({ questions: null });
++    await act(async () => void jest.advanceTimersByTime(500));
++    expect(waits()).toEqual(["Loading questions…"]);
++    expect(slot.querySelector(".sh-try .sh-first")?.textContent).toBe("Plan something to try");
++    await show({ tries: null, questions: null, failed: { ...ok, questions: true, tries: true } });
++    expect(waits()).toEqual([]);
++    expect(slot.querySelector(".sh-asks .sh-first")?.textContent).toBe("Your questions didn’t load");
++    expect(slot.querySelector(".sh-try .sh-first")?.textContent).toBe("Your tries didn’t load");
++  } finally {
++    jest.useRealTimers();
++  }
++}));
++
++test("Questions offers Ask once, including when every question is done", () => withRoot(async (_, slot, root) => {
++  const check = async (questions: SkillHomeProps["questions"], failed: boolean, invitation: boolean) => {
++    await act(async () => root.render(<HintProvider>
++      <SkillHome {...overview} questions={questions} failed={{ ...ok, questions: failed }} />
++    </HintProvider>));
++    const buttons = [...slot.querySelectorAll<HTMLButtonElement>(".sh-asks button")];
++    const ask = buttons.filter((b) => (b.getAttribute("aria-label") || b.textContent) === "Ask a question");
++    expect(ask).toHaveLength(1);
++    expect(ask[0]!.matches(".sh-first")).toBe(invitation);
++    expect(slot.querySelector(".sh-asks .sh-name")?.textContent).toBe("Questions");
++  };
++  const q: Question = {
++    id: "q", item: "item", item_title: "Practice", rev: 1, ts: "2026-12-30T12:00:00Z", intent: "question", status: "open",
++    exact: "Why?", prefix: "", suffix: "", start: 0, end: 4, typed: true, answers: [], matches: [],
++  };
++  await check([], false, true);
++  await check([{ ...q, status: "done" }], false, true);
++  await check([q], false, false);
++  await check(null, false, false);
++  await check(null, true, false);
++}));

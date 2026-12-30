@@ -1,0 +1,19 @@
+[ 'http://localhost:2741/assets/index-CaXHiheN.js' ]
+light {"collapsed":true,"main":[8,440],"columns":368,"radio":68,"jump":40,"ask":[106,374],"start":[106,217.46875],"titles":[214,214,214,114,214,214],"dock":652,"overflow":0}
+dark {"collapsed":true,"main":[8,440],"columns":368,"radio":68,"jump":40,"ask":[106,374],"start":[106,217.46875],"titles":[214,214,214,114,214,214],"dock":652,"overflow":0}
+reduced {"collapsed":true,"main":[8,440],"columns":368,"radio":68,"jump":40,"ask":[106,374],"start":[106,217.46875],"titles":[214,214,214,114,214,214],"dock":652,"overflow":0}
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+AssertionError [ERR_ASSERTION]: Radio clears the sources heading
+    at run.wire.wire (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/home.cjs:26:2)
+    at async run (~/Developer/ore-swarm-fix-9/codex-out/fix-desk/kit.cjs:18:2) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}
+
+Node.js v22.15.0

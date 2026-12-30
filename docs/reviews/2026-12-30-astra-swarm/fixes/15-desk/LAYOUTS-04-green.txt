@@ -1,0 +1,31 @@
+NHSJ7 Pin to top 0 marks
+initial [ 'Pin to top', 0 ]
+NHSJ7 Pin to top 0 marks
+6QE4V Pin to top 0 marks
+JJC91 Pin to top 0 marks
+NHSJ7 Unpin 1 marks
+6QE4V Unpin 1 marks
+JJC91 Unpin 1 marks
+N357E Pin to top 0 marks
+CCBAQ Pin to top 0 marks
+036RJ Pin to top 0 marks
+heights [
+  60, 81, 81, 81, 81, 81,
+  60, 81, 81, 81, 60, 81,
+  60, 81
+] first - button "写真で読むノート Pinned 1 min":
+  - text: 写真で読むノート
+  - img "Pinned"
+  - text: 1 min second - 'button "بودكاست التعلّم — الحلقة ٤٢: كيف نتذكّر؟ (مع ضيف) Pinned 1 min · بودكاست التعلّم"':
+  - text: "بودكاست التعلّم — الحلقة ٤٢: كيف نتذكّر؟ (مع ضيف)"
+  - img "Pinned"
+  - text: 1 min · بودكاست التعلّم
+6QE4V Unpin 1 marks
+6QE4V Pin to top 0 marks
+6QE4V Unpin 1 marks
+after unpin, undo [ 'Pin to top', 0 ] [ 'Unpin', 1 ]
+large select - button "写真で読むノート Pinned 1 min":
+  - text: 写真で読むノート
+  - img "Pinned"
+  - text: 1 min
+PASS

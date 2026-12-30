@@ -1,0 +1,77 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/home-question.test.tsx:
+(pass) Home explains a slow first question after today arrives, then clears the status [33.72ms]
+
+ 1 pass
+ 0 fail
+ 5 expect() calls
+Ran 1 test across 1 file. [251.00ms]
+LOOKS-15-mac-after undefined held {
+  wait: 'Loading question…',
+  focus: 'pill-btn home-go',
+  opacity: '0',
+  status: [ 'Loading question…' ],
+  height: 80,
+  pending: [ 'due --review' ]
+}
+released {
+  wait: undefined,
+  focus: 'pill-btn home-go',
+  opacity: '1',
+  status: [],
+  height: 82,
+  pending: []
+} What is the hypercorrection effect?
+PASS
+LOOKS-15-phone-after undefined held {
+  wait: 'Loading question…',
+  focus: '',
+  opacity: '0',
+  status: [ 'Loading question…' ],
+  height: 90,
+  pending: 1
+}
+released {
+  wait: undefined,
+  focus: '',
+  opacity: '1',
+  status: [],
+  height: 94,
+  pending: 0
+} What is the hypercorrection effect?
+PASS
+LOOKS-15-mac-after saved held {
+  wait: 'Loading question…',
+  focus: 'pill-btn home-go',
+  opacity: '1',
+  status: [ 'Loading question…' ],
+  height: 92,
+  pending: [ 'due --review' ]
+}
+released {
+  wait: undefined,
+  focus: 'pill-btn home-go',
+  opacity: '1',
+  status: [],
+  height: 82,
+  pending: []
+} What is the hypercorrection effect?
+PASS
+LOOKS-15-phone-after fail held {
+  wait: 'Loading question…',
+  focus: '',
+  opacity: '0',
+  status: [ 'Loading question…' ],
+  height: 90,
+  pending: 1
+}
+released {
+  wait: undefined,
+  focus: '',
+  opacity: '1',
+  status: [],
+  height: 60,
+  pending: 0
+} Review
+PASS

@@ -1,0 +1,79 @@
+bun test v1.4.4 (38afee6c8)
+
+apps/desktop/test/skill-home.test.tsx:
+(pass) Tries and Questions show their own delayed waits until each loads or fails [25.88ms]
+
+ 1 pass
+ 0 fail
+ 9 expect() calls
+Ran 1 test across 1 file. [263.00ms]
+LOOKS-16-mac-after both held {
+  pending: [ 'tries --skill=learning', 'questions --skill=learning' ],
+  rows: [
+    [ 'Tries\nLoading tries…', 85, 14 ],
+    [ 'Questions\nLoading questions…', 55, 448 ]
+  ],
+  status: [ 'Loading tries…', 'Loading questions…' ],
+  ask: 1
+} [ [ 72, 85, 55, 448, false ], [ 365, 85, 55, 448, true ] ]
+tries released {
+  pending: [ 'questions --skill=learning' ],
+  rows: [
+    [ 'Tries\nPlan something to try', 110, 14 ],
+    [ 'Questions\nLoading questions…', 55, 448 ]
+  ],
+  status: [ 'Loading questions…' ],
+  ask: 1
+}
+questions released {
+  pending: [],
+  rows: [
+    [ 'Tries\nPlan something to try', 110, 14 ],
+    [
+      'Questions\n' +
+        'Does this hold for kids?\n' +
+        'Nothing on it yet\n' +
+        'The gap only shows aft',
+      140,
+      448
+    ]
+  ],
+  status: [],
+  ask: 1
+}
+PASS
+LOOKS-16-phone-after both held {
+  pending: 2,
+  rows: [
+    [ 'Tries\nLoading tries…', 97, 350 ],
+    [ 'Questions\nLoading questions…', 67, 758 ]
+  ],
+  status: [ 'Loading tries…', 'Loading questions…' ],
+  ask: 1
+} [ [ 629, 97, 67, 758, false ], [ 875, 97, 67, 758, true ] ]
+tries released {
+  pending: 1,
+  rows: [
+    [ 'Tries\nPlan something to try', 126, 350 ],
+    [ 'Questions\nLoading questions…', 67, 787 ]
+  ],
+  status: [ 'Loading questions…' ],
+  ask: 1
+}
+questions released {
+  pending: 0,
+  rows: [
+    [ 'Tries\nPlan something to try', 126, 350 ],
+    [
+      'Questions\n' +
+        'Does this hold for kids?\n' +
+        'Nothing on it yet\n' +
+        'The gap only shows aft',
+      160,
+      787
+    ]
+  ],
+  status: [],
+  ask: 1
+}
+PASS
