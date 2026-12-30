@@ -88,7 +88,7 @@ test("saving the order of skills refuses a file that lists one twice, and leaves
   const lib = await tempLibrary();
   const file = paths.skills(lib), text = `${readFileSync(file, "utf8").trimEnd()}\n  - id: learning\n    name: Learning\n    priority: P1\n    goal: Another aim\n`;
   writeFileSync(file, text);
-  await expect(arrangeSkills(lib, [{ collection: null, skills: ["learning"] }])).rejects.toThrow('lists "learning" twice');
+  await expect(arrangeSkills(lib, [{ collection: "", skills: ["learning"] }])).rejects.toThrow('lists "learning" twice');
   expect(readFileSync(file, "utf8")).toBe(text);
 });
 
