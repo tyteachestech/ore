@@ -4,6 +4,7 @@ import { Grow } from "./Grow";
 import { escTaken, Hint } from "./Hint";
 import { is, label, useKeymap } from "./keys";
 import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type ReviewEntry, type Skill } from "./ore";
+import { SkillSaid } from "./Skills";
 import { store } from "./store";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges } from "./util";
 import { passageText } from "./text";
@@ -314,7 +315,7 @@ export function PartRecall({ skill, part: heading, lines: current, at, next, blo
                   <p className="part-passage"><Formulas text={passageText(p.text, true)} /></p>
                 </>
               ) : (
-                <p className="quiet">None of {skill.name}’s sources says this in so many words. Your note is where it lives.</p>
+                <p className="quiet">None of <SkillSaid skill={skill} />’s sources says this in so many words. Your note is where it lives.</p>
               )}
             </div>
           ))
@@ -416,7 +417,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
         </Hint>
       </div>
       <p className="eyebrow">{ten ? "Ten minutes done" : "Recall done"}</p>
-      <h2 id="part-recall-title">What next for {skill.name}?</h2>
+      <h2 id="part-recall-title">What next for <SkillSaid skill={skill} />?</h2>
       <ul className="recap-did">
         {did.map((d) => (
           <li key={d}>{d.startsWith("Left out: ") ? <ExerciseText text={d} inline /> : d}</li>

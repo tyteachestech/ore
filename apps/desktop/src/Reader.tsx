@@ -4812,12 +4812,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                   {published && <span className="when">{published}</span>}
                   </span>}
                   {PHONE ? (
-                    doc.skills.map((s) => <SkillChip key={s} skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)
+                    doc.skills.map((s) => <SkillChip key={s} pill skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)
                   ) : suggested && !doc.skills.length ? null : (
                     // In no skill, a suggested one stands in the skill's place by itself: the faint "Skill" beside it read as empty and filled at once. Dismissed, the blank is back.
                     <SkillPicker skills={p.skills} value={doc.skills} title={doc.title} onChange={(next, _, k) => void fileUnder(next, k)} onCreate={createSkill} blank="Skill">
                       {doc.skills.length > 0 &&
-                        doc.skills.map((s) => <SkillChip key={s} skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)}
+                        doc.skills.map((s) => <SkillChip key={s} pill skill={p.skills.find((k) => k.id === s) ?? { id: s, name: s }} />)}
                     </SkillPicker>
                   )}
                   {suggested && (
@@ -5248,7 +5248,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 filter={sideFilter}
                 questions={{
                   item: doc.id,
-                  skills: doc.skills.map((s) => ({ id: s, name: p.skills.find((k) => k.id === s)?.name ?? s })),
+                  skills: doc.skills.map((s) => p.skills.find((k) => k.id === s) ?? { id: s, name: s }),
                   quote: sideQuote,
                   onClearQuote: () => setSideQuote(null),
                   onJumpQuote: (m) => onSource(() => jumpToQuote(m)),

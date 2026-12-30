@@ -12,6 +12,7 @@ import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { SkillIcon } from "./IconPicker";
+import { SkillSaid } from "./Skills";
 import { lastRead, lessonsOf, nextLesson, ore, PHONE, rereadLocal, type Item, type Skill, type Today } from "./ore";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -439,7 +440,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
               ) : (
                 <p className={`home-title${waits ? " waits" : ""}`}>{waits ? "" : "Review"}</p>
               )}
-              <Sub what={!reviewed && firstSkill?.name} time={PHONE && minutesDone} />
+              <Sub what={!reviewed && firstSkill && <SkillSaid skill={firstSkill} />} time={PHONE && minutesDone} />
               </div>
               {canStart && (
                 <div className="home-acts" data-away={(waits && !room) || undefined}>
@@ -504,7 +505,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
             {node(<QuestionMark q={path.ask.q} size={20} />, path.ask.done)}
             <div className="home-text">
               <button className="home-title home-open" onClick={goAsk}><span>{doneWord(path.ask.done)}{questionText(path.ask.q)}</span></button>
-              {!path.ask.done && <Sub what={path.ask.fed ? "The reading above may answer it" : soFar(path.ask.q) || path.ask.skill.name} />}
+              {!path.ask.done && <Sub what={path.ask.fed ? "The reading above may answer it" : soFar(path.ask.q) || <SkillSaid skill={path.ask.skill} />} />}
               {on === "ask" && <div className="home-acts"><button className="pill-btn home-go" onClick={goAsk}>Answer</button></div>}
             </div>
           </div>
@@ -515,15 +516,15 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, items
             {node(<TryMark t={path.plan.t} size={20} />, path.plan.done)}
             <div className="home-text">
               <button className="home-title home-open" onClick={goPlan}><span>{doneWord(path.plan.done)}<TryLine t={path.plan.t} /></span></button>
-              {!path.plan.done && <Sub what={path.plan.t.when || path.plan.skill.name} />}
+              {!path.plan.done && <Sub what={path.plan.t.when || <SkillSaid skill={path.plan.skill} />} />}
               {on === "plan" && <div className="home-acts"><button className="pill-btn home-go" onClick={goPlan}>Open plan</button></div>}
             </div>
           </div>
         )}
       </section>
       )}
-      {/* After the whole path, so a step that comes in never moves it from under the pointer. */}
-      {today && open && itemsReady && <Unreadable list={today.unreadable} />}
+      {/* After the whole path and its question, so neither moves it from under the pointer as it comes in. */}
+      {today && open && itemsReady && !(today.due > 0 && (canStart ? first === undefined : skillsLoading)) && <Unreadable list={today.unreadable} />}
       {picking && today && (
         <ReviewPick
           today={today}

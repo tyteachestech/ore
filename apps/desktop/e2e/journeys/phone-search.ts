@@ -280,10 +280,10 @@ journey("phone: Search shows the right recording passage and time for its link a
     await sheet.locator("input").fill(url);
     await row.waitFor();
     await row.getByText("The harbour reopened.").waitFor();
-    if (!(await row.getByText("Learning · 0:02").count())) throw new Error("the saved URL lost its skill or its opening time");
+    if ((await row.locator(".palette-detail > *").allTextContents()).join() !== "Learning,0:02") throw new Error("the saved URL lost its skill or its opening time");
     await sheet.locator("input").fill("2025");
     await row.locator("mark", { hasText: "2025" }).waitFor();
-    if (!(await row.getByText("Learning · 0:42").count())) throw new Error(`a year took the wrong time: ${await row.innerText()}`);
+    if ((await row.locator(".palette-detail > *").allTextContents()).join() !== "Learning,0:42") throw new Error(`a year took the wrong time: ${await row.innerText()}`);
   });
 }, "phone");
 
@@ -308,8 +308,8 @@ journey("phone: Search starts with Recent alone, marks what matched, and lists a
     const lecture = sheet.getByRole("option").filter({ hasText: "Lecture 4" });
     const article = sheet.getByRole("option").filter({ hasText: TESTING });
     await until("both titles have a passage", async () => (await lecture.innerText()).includes("why testing yourself") && (await article.innerText()).includes("a practice test produces"));
-    if (!await lecture.getByText("Learning · 0:00", { exact: true }).count()) throw new Error("The lecture needs its skill and time");
-    if (!await article.getByText("Learning · Teaching", { exact: true }).count()) throw new Error("The article needs both its skills");
+    if ((await lecture.locator(".palette-detail > *").allTextContents()).join() !== "Learning,0:00") throw new Error("The lecture needs its skill and time");
+    if ((await article.locator(".palette-detail > *").allTextContents()).join() !== "Learning,Teaching") throw new Error("The article needs both its skills");
     if (await article.locator("mark").count() !== 2) throw new Error("The matching word needs a mark in the title and in the passage");
     if (!await lecture.locator('.thumb.none[data-kind="audio"]').count()) throw new Error("The recording has a generic article icon");
     await sheet.locator("input").fill("why testing yourself");
@@ -317,7 +317,7 @@ journey("phone: Search starts with Recent alone, marks what matched, and lists a
     if (/…[\d:]+\]/.test(await lecture.innerText())) throw new Error("Search left part of a cut timestamp in the passage");
     await sheet.locator("input").fill("the gap only");
     await lecture.filter({ hasText: "The gap only shows" }).waitFor();
-    if (!await lecture.getByText("Learning · 0:30", { exact: true }).count()) throw new Error("The matched passage needs its own timestamp");
+    if ((await lecture.locator(".palette-detail > *").allTextContents()).join() !== "Learning,0:30") throw new Error("The matched passage needs its own timestamp");
     await sheet.locator("input").fill("tidal");
     const mark = sheet.locator("[cmdk-item] .palette-title mark").first();
     await mark.waitFor();

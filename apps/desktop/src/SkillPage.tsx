@@ -20,7 +20,7 @@ import { ShownCounts, ShownLine } from "./Shown";
 import { change, valueChange } from "./change";
 import { ore, opt, PHONE, type Item, type Question, type Skill, type SkillStats, type Tab } from "./ore";
 import { questionText, useQuestionEdits, useQuestions } from "./Questions";
-import { SkillChip, SkillName } from "./Skills";
+import { SkillChip, SkillName, SkillSaid } from "./Skills";
 import { focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
 import { useTries, type Sub } from "./Forge";
@@ -281,7 +281,7 @@ function PhoneSkillPage({ skill, sources, search, targets, blocked, onOpen, onQu
             <SkillThenNow pair={stats?.then_now} />
             {recall.warmUp && (
               <div className="warm-up">
-                <b>What do you already know about {skill.name}?</b>
+                <b>What do you already know about <SkillSaid skill={skill} />?</b>
                 <button className="warm-start" onClick={() => recall.whole("warm")}>Start</button>
               </div>
             )}
